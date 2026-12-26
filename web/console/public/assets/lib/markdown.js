@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { selectTab } from "./mdx.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
-import { base } from "./state.js";
+import { base, isConsolePage } from "./state.js";
 import { onThemeChange } from "./theme.js";
 
 // frameStyle draws a rendered document with the design system's tokens, which the frame takes from the page (tokens), as
@@ -157,7 +157,7 @@ function follow(e, frame) {
   if (href.startsWith("#")) return reveal(frame, href.slice(1), "smooth");
   const url = new URL(href, location.href);
   if (!/^(https?|mailto):$/.test(url.protocol)) return;
-  if (url.origin === location.origin && url.pathname.startsWith(base) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
+  if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
   open(url.href, "_blank", "noopener");
 }
 

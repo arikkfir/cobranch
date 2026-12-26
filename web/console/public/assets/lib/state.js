@@ -23,6 +23,17 @@ export const follows = (stop, kind = "lists") => { if (pageStops[kind]) pageStop
 export const unfollow = () => Object.keys(pageStops).forEach((kind) => follows(null, kind));
 export let carried = null; // what the next repository page says went wrong, once: a step that failed after the step before it re-rendered
 
+// isConsolePage is whether url is a page of the Console, rather than another site or one of the installation's APIs, which
+// may share its address (as /api and /auth).
+export const isConsolePage = (url) => {
+  const under = (root) => {
+    if (!root) return false;
+    const { origin, pathname } = new URL(root, location.origin), path = pathname.replace(/\/$/, "");
+    return url.origin === origin && (url.pathname === path || url.pathname.startsWith(path + "/"));
+  };
+  return url.origin === location.origin && url.pathname.startsWith(base) && !under(config.restURL) && !under(config.authURL);
+};
+
 export const setBase = (b) => { base = b; };
 export const setConfig = (c) => { config = c; };
 export const setMe = (m) => { me = m; };
