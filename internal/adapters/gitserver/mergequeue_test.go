@@ -275,7 +275,7 @@ func checkAssignerEnded(t *testing.T, q queueSetup, wantEnded code.AutoMergeReas
 	}
 	merged, wantMessage := wantEnded == code.AutoMergeMerged, ""
 	if !merged {
-		wantMessage = "Builder may no longer merge feature"
+		wantMessage = "Builder, or whoever assigned its task, may no longer merge feature"
 	}
 	if ended := b.AutoMergeEnded; b.AutoMerge != nil || ended == nil || ended.Reason != wantEnded || ended.Message != wantMessage {
 		t.Errorf("feature's auto-merge = %+v, ended %+v; want off, %s, %q", b.AutoMerge, ended, wantEnded, wantMessage)

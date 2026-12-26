@@ -342,15 +342,17 @@ func asHolder(ctx context.Context, holder MergeHolder) context.Context {
 }
 
 // holderGone says why holder may no longer make the merge of branch that err refused, or "" when err is another
-// failure.
+// failure. The refusal doesn't tell a capped holder from whoever caps them, so it names both.
 func holderGone(holder MergeHolder, branch string, err error) string {
 	switch {
 	case errors.Is(err, ErrAutoMergeHolderSuspended):
 		return holder.DisplayName + " is suspended"
-	case errors.Is(err, auth.ErrForbidden), errors.Is(err, repos.ErrNotFound):
-		return holder.DisplayName + " may no longer merge " + branch
+	case !errors.Is(err, auth.ErrForbidden) && !errors.Is(err, repos.ErrNotFound):
+		return ""
+	case holder.AssignerID != nil:
+		return holder.DisplayName + ", or whoever assigned its task, may no longer merge " + branch
 	}
-	return ""
+	return holder.DisplayName + " may no longer merge " + branch
 }
 
 // CandidateRef names a merge queue's candidate, which a run or an environment of its hidden branch is of: its number,
