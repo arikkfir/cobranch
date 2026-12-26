@@ -51,6 +51,10 @@ export function callLine(args) {
 // callText is all a call asked, each argument after its name, as its opened card shows it.
 export const callText = (args) => callArguments(args).map(([name, value]) => name + ": " + written(value)).join("\n");
 
-// followsEnd is whether a viewer who scrolled follows the end of a transcript from now on. Reaching the end follows it,
-// and scrolling up stops. Any other move, such as the browser holding the page in place as it grows, changes nothing.
-export const followsEnd = (following, { atEnd, top, lastTop }) => atEnd || (following && top >= lastTop);
+// followsEnd is whether a viewer whose page scrolled from lastTop to top follows the end of a transcript from now on.
+// Scrolling up stops, though the end may still show, unless the page only grew shorter under a viewer at its end.
+// Scrolling down until the end shows follows it.
+export function followsEnd(following, { endInView, atPageEnd, top, lastTop }) {
+  if (top < lastTop) return following && atPageEnd;
+  return following || (top > lastTop && endInView);
+}

@@ -46,10 +46,13 @@ test("callLine and callText", async (t) => {
 
 test("followsEnd", async (t) => {
   const cases = [
-    { name: "reaching the end follows it", following: false, move: { atEnd: true, top: 300, lastTop: 200 }, want: true },
-    { name: "scrolling up stops", following: true, move: { atEnd: false, top: 100, lastTop: 200 }, want: false },
-    { name: "scrolling down short of the end doesn't start", following: false, move: { atEnd: false, top: 200, lastTop: 100 }, want: false },
-    { name: "a page that grows under the viewer keeps following", following: true, move: { atEnd: false, top: 200, lastTop: 200 }, want: true },
+    { name: "scrolling down to the end follows it", following: false, move: { endInView: true, top: 300, lastTop: 200 }, want: true },
+    { name: "scrolling down short of the end doesn't", following: false, move: { endInView: false, top: 200, lastTop: 100 }, want: false },
+    { name: "scrolling up stops", following: true, move: { endInView: false, atPageEnd: false, top: 100, lastTop: 200 }, want: false },
+    { name: "scrolling up stops while the end still shows", following: true, move: { endInView: true, atPageEnd: false, top: 100, lastTop: 200 }, want: false },
+    { name: "a page that grew shorter under its end keeps following", following: true, move: { endInView: true, atPageEnd: true, top: 100, lastTop: 200 }, want: true },
+    { name: "a page that didn't move keeps following", following: true, move: { endInView: false, top: 200, lastTop: 200 }, want: true },
+    { name: "a page that didn't move doesn't start", following: false, move: { endInView: true, top: 200, lastTop: 200 }, want: false },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(followsEnd(c.following, c.move), c.want));
 });
@@ -57,13 +60,18 @@ test("followsEnd", async (t) => {
 // Element is as much of a DOM element as lib/dom.js's h, lib/icons.js's icon and the transcript use.
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", title: "", innerHTML: "", children: [], attributes: new Map(), dataset: {}, listeners: {}, scrollCount: 0 });
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", title: "", innerHTML: "", children: [], attributes: new Map(), dataset: {}, listeners: {}, isConnected: true, scrollCount: 0 });
     this.classList = { add: (...names) => { this.className = [this.className, ...names].join(" ").trim(); } };
   }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
-  scrollIntoView() { this.scrollCount++; }
+  closest() { return page; }
+  getBoundingClientRect() { return { top: -page.scrollTop, bottom: page.cardHeight - page.scrollTop }; }
+  scrollIntoView() {
+    this.scrollCount++;
+    page.scrollTo(page.cardHeight - page.clientHeight);
+  }
   append(...children) {
     for (const c of children) if (typeof c !== "string") c.parent = this;
     this.children.push(...children);
@@ -78,6 +86,21 @@ class Element {
   }
   get firstChild() { return this.children[0] || null; }
 }
+
+// page is the part of the Console's page that scrolls, 600 px tall, with a transcript cardHeight tall at its top and 300
+// px of other cards under it, as on a narrow window.
+const page = {
+  clientHeight: 600, cardHeight: 0, scrollTop: 0, listeners: new Set(),
+  get scrollHeight() { return this.cardHeight + 300; },
+  getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
+  addEventListener(_, fn) { this.listeners.add(fn); },
+  removeEventListener(_, fn) { this.listeners.delete(fn); },
+  scrollTo(top) {
+    this.scrollTop = top;
+    for (const fn of [...this.listeners]) fn();
+  },
+  open(cardHeight) { Object.assign(this, { cardHeight, scrollTop: 0, listeners: new Set() }); },
+};
 
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
 globalThis.window = globalThis;
@@ -102,16 +125,18 @@ const call = (id, name, args) => ({ kind: "turn", body: { calls: [{ id, name, ar
 const result = (callId, text, more = {}) => ({ kind: "result", body: { callId, text, ...more } });
 const numbered = (count) => Array.from({ length: count }, (_, i) => "line " + (i + 1)).join("\n");
 
-// drawn is the transcript of a task in state with entries, as the page draws it.
-async function drawn(state, entries) {
+// drawnCard is the transcript's card of a task in state with entries, as the page draws it, and the task.
+async function drawnCard(state, entries) {
   const task = { number: 7, kind: "assigned", state, agent: { id: "ag", displayName: "Builder" }, createdAt: "2026-12-25T10:00:00Z", startedAt: "2026-12-25T10:00:00Z", spentUSD: 0 };
-  const page = { entries: entries.map((e, i) => ({ seq: i + 1, createdAt: "2026-12-25T10:00:01Z", ...e })) };
-  globalThis.fetch = async () => new Response(JSON.stringify(page), { status: 200, headers: { "Content-Type": "application/json" } });
+  const answer = { entries: entries.map((e, i) => ({ seq: i + 1, createdAt: "2026-12-25T10:00:01Z", ...e })) };
+  globalThis.fetch = async () => new Response(JSON.stringify(answer), { status: 200, headers: { "Content-Type": "application/json" } });
   const card = transcriptCard(task, null);
   await card.read("/orgs/acme/tasks/7");
   card.redraw(task);
-  return card.el;
+  return { card, task };
 }
+// drawn is that card's element.
+const drawn = async (state, entries) => (await drawnCard(state, entries)).card.el;
 
 test("a transcript draws commands as a terminal and other steps as cards", async (t) => {
   const cases = [
@@ -149,9 +174,43 @@ test("a task that works opens at its newest step, and one that ended at its top"
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
+      page.open(1000);
       const el = await drawn(c.state, [call("a", "shell", { command: "make" })]);
       assert.equal(el.scrollCount, c.scrollCount);
       assert.equal(named(el, "task-cursor").length, c.cursorCount);
     });
   }
+});
+
+test("a working task's page follows its newest step until the viewer scrolls up", async (t) => {
+  const cases = [
+    { name: "left alone", cardHeight: 1000, scroll: [], want: 500 },
+    { name: "scrolled up", cardHeight: 1000, scroll: [200], want: 200 },
+    { name: "scrolled up and back to the end", cardHeight: 1000, scroll: [200, 400], want: 500 },
+    { name: "scrolled up with the end still in view", cardHeight: 590, scroll: [100, 50], want: 50 },
+    { name: "scrolled down to what is under the transcript", cardHeight: 1000, scroll: [650], want: 650 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      page.open(c.cardHeight);
+      const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
+      for (const top of c.scroll) page.scrollTo(top);
+      // A step comes, 100 px tall.
+      page.cardHeight += 100;
+      card.redraw(task);
+      assert.equal(page.scrollTop, c.want);
+    });
+  }
+  await t.test("a card that left the page lets go of it", async () => {
+    page.open(1000);
+    const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
+    assert.equal(page.listeners.size, 1);
+    card.el.isConnected = false;
+    page.scrollTo(0);
+    assert.equal(page.listeners.size, 0);
+    // A run's page puts its card back after it showed the run's definition.
+    card.el.isConnected = true;
+    card.redraw(task);
+    assert.equal(page.listeners.size, 1);
+  });
 });

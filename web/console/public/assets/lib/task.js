@@ -198,20 +198,29 @@ export function transcriptCard(t, org) {
     if (e.target.closest("summary, .task-earlier")) setFollowing(false);
   } }, list);
   const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);
-  const newest = () => el.scrollIntoView({ block: "end" });
-  // watchScroll follows the end, or stops, as the viewer scrolls the page, from the first draw that finds the card on it.
+  // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
+  const newest = () => {
+    if (scroller && el.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom) el.scrollIntoView({ block: "end" });
+  };
+  // watchScroll follows the end, or stops, as the viewer scrolls the page, from the first draw that finds the card on
+  // it. The page's scroller outlives the card, so it lets go of a card that left the page.
   const watchScroll = () => {
     if (scroller || !el.isConnected) return;
     scroller = el.closest(".app-content");
     if (!scroller) return;
     let lastTop = scroller.scrollTop;
-    scroller.addEventListener("scroll", () => {
-      if (!el.isConnected) return;
-      const end = el.getBoundingClientRect().bottom, shown = scroller.getBoundingClientRect();
-      const now = followsEnd(following, { atEnd: end > shown.top && end - shown.bottom < 24, top: scroller.scrollTop, lastTop });
-      lastTop = scroller.scrollTop;
+    const scrolled = () => {
+      if (!el.isConnected) {
+        scroller.removeEventListener("scroll", scrolled);
+        scroller = null;
+        return;
+      }
+      const end = el.getBoundingClientRect().bottom, shown = scroller.getBoundingClientRect(), top = scroller.scrollTop;
+      const now = followsEnd(following, { endInView: end > shown.top && end - shown.bottom < 24, atPageEnd: scroller.scrollHeight - scroller.clientHeight - top < 1, top, lastTop });
+      lastTop = top;
       if (now !== following) setFollowing(now);
-    }, { passive: true });
+    };
+    scroller.addEventListener("scroll", scrolled, { passive: true });
   };
   const turns = () => readable ? entries.filter((e) => e.kind === "turn").length : null;
   const calls = () => readable ? entries.reduce((n, e) => n + (e.kind === "turn" && Array.isArray(e.body.calls) ? e.body.calls.length : 0), 0) : null;
