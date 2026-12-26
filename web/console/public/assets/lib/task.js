@@ -339,17 +339,19 @@ function commandItem(s, t, opened) {
     return item;
   }
   const { text, failure } = commandOutput(s.result);
-  const lines = text ? ansiLines(text).map((runs) => terminalLine(null, logText(runs))) : [];
+  // A line draws only once it shows, since an output may hold thousands.
+  const lines = text ? ansiLines(text) : [];
+  const drawLines = (some) => some.map((runs) => terminalLine(null, logText(runs)));
   const id = s.call.id || String(s.seq);
   const hiddenCount = opened.has(id) ? 0 : earlierCount(lines.length);
   if (hiddenCount) {
     const more = terminalLine(null, h("button", { class: "task-earlier", type: "button", onclick: () => {
       opened.add(id);
-      more.replaceWith(...lines.slice(0, hiddenCount));
+      more.replaceWith(...drawLines(lines.slice(0, hiddenCount)));
     } }, "Show " + plural(hiddenCount, "earlier line")));
     item.append(more);
   }
-  item.append(...lines.slice(hiddenCount));
+  item.append(...drawLines(lines.slice(hiddenCount)));
   if (s.result.cut) item.append(terminalLine(null, h("span", { class: "log-text log-muted" }, cutNote(s.result))));
   if (failure) item.append(terminalLine(null, h("span", { class: "log-text" }, h("span", { class: "tone-danger" }, capitalized(failure)))));
   return item;
