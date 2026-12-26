@@ -29,7 +29,12 @@ type queueSetup struct {
 // mainFile, so that feature's candidate holds files its head lacks.
 func queueFeature(t *testing.T, mainMoves bool, mainFile string) queueSetup {
 	t.Helper()
-	s := newStack(t)
+	return queueFeatureFor(t, newStack(t), oliviaHolder, mainMoves, mainFile)
+}
+
+// queueFeatureFor sets up a queueSetup on s whose auto-merge is holder's, as queueFeature does for Olivia.
+func queueFeatureFor(t *testing.T, s *stack, holder code.MergeHolder, mainMoves bool, mainFile string) queueSetup {
+	t.Helper()
 	dir := clone(t, s.websiteURL(s.base, olivia))
 	mustGit(t, dir, "checkout", "-q", "-b", "main")
 	commit(t, dir, "README.md", "# Website\n")
@@ -46,7 +51,7 @@ func queueFeature(t *testing.T, mainMoves bool, mainFile string) queueSetup {
 	s.process()
 	main := mainTip(t, s)
 	store := postgres.NewCodeStore(s.pool)
-	if _, _, err := store.EnableAutoMerge(t.Context(), oliviaHolder, website, "feature", 0, code.MethodMerge); err != nil {
+	if _, _, err := store.EnableAutoMerge(t.Context(), holder, website, "feature", 0, code.MethodMerge); err != nil {
 		t.Fatal(err)
 	}
 	annotate(t, s, feature, code.AnnotationSuccessful) // feature stands Ready, which queues it
@@ -54,7 +59,7 @@ func queueFeature(t *testing.T, mainMoves bool, mainFile string) queueSetup {
 }
 
 // oliviaHolder is Olivia as she holds an auto-merge.
-var oliviaHolder = auth.Principal{ID: olivia, Kind: auth.KindUser, DisplayName: "Olivia"}
+var oliviaHolder = code.MergeHolder{Principal: auth.Principal{ID: olivia, Kind: auth.KindUser, DisplayName: "Olivia"}}
 
 // mainTip reads main's tip in Acme's website.
 func mainTip(t *testing.T, s *stack) string {
@@ -213,6 +218,93 @@ func checkQueueEnded(t *testing.T, q queueSetup, wantEnded code.AutoMergeReason,
 	if wantEnded == code.AutoMergeEjected && ended != nil && ended.Annotation != "ci/build" {
 		t.Errorf("the ejection names annotation %q, want ci/build", ended.Annotation)
 	}
+}
+
+// TestMergeQueueAssigner checks that the queue merges for an agent that turned auto-merge on in a task only while the
+// task's assigner may merge too, when it builds the candidate and again when it lands it, and turns the auto-merge off
+// once they may not.
+func TestMergeQueueAssigner(t *testing.T) {
+	t.Parallel()
+	const lost, suspended, deleted = "DELETE FROM grants WHERE principal_id = $1", "UPDATE principals SET suspended = true WHERE id = $1",
+		"DELETE FROM principals WHERE id = $1"
+	tests := []struct {
+		name string
+		// beforeBuild and beforeLanding, when set, change the assigner, $1, before the queue builds the candidate, and once
+		// ci/build passed on it.
+		beforeBuild, beforeLanding string
+		wantEnded                  code.AutoMergeReason
+	}{
+		{name: "merges while the assigner may merge", wantEnded: code.AutoMergeMerged},
+		{name: "builds nothing once the assigner lost repo.merge", beforeBuild: lost, wantEnded: code.AutoMergeHolderCannotMerge},
+		{name: "builds nothing once the assigner is suspended", beforeBuild: suspended, wantEnded: code.AutoMergeHolderCannotMerge},
+		{name: "builds nothing once the assigner is deleted", beforeBuild: deleted, wantEnded: code.AutoMergeHolderCannotMerge},
+		{name: "lands nothing once the assigner lost repo.merge", beforeLanding: lost, wantEnded: code.AutoMergeHolderCannotMerge},
+		{name: "lands nothing once the assigner is suspended", beforeLanding: suspended, wantEnded: code.AutoMergeHolderCannotMerge},
+		{name: "lands nothing once the assigner is deleted", beforeLanding: deleted, wantEnded: code.AutoMergeHolderCannotMerge},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s := newStack(t)
+			builder, assigner := addMaintainer(t, s, auth.KindAgent, "Builder"), addMaintainer(t, s, auth.KindUser, "Ada")
+			q := queueFeatureFor(t, s, code.MergeHolder{Principal: builder, AssignerID: &assigner.ID}, false, "")
+			if tt.beforeBuild != "" {
+				mustExec(t, s, tt.beforeBuild, assigner.ID)
+			}
+			q.next(t)
+			if tt.beforeBuild == "" {
+				sha, _, _, _ := q.candidate(t, 1)
+				annotate(t, s, sha, code.AnnotationSuccessful)
+				if tt.beforeLanding != "" {
+					mustExec(t, s, tt.beforeLanding, assigner.ID)
+				}
+				q.next(t)
+			}
+			checkAssignerEnded(t, q, tt.wantEnded)
+		})
+	}
+}
+
+// checkAssignerEnded checks that Builder's auto-merge of feature ended for the reason wantEnded, and that main moved
+// only if it merged.
+func checkAssignerEnded(t *testing.T, q queueSetup, wantEnded code.AutoMergeReason) {
+	t.Helper()
+	b, err := postgres.NewCodeStore(q.s.pool).Branch(t.Context(), website, "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	merged, wantMessage := wantEnded == code.AutoMergeMerged, ""
+	if !merged {
+		wantMessage = "Builder, or whoever assigned its task, may no longer merge feature"
+	}
+	if ended := b.AutoMergeEnded; b.AutoMerge != nil || ended == nil || ended.Reason != wantEnded || ended.Message != wantMessage {
+		t.Errorf("feature's auto-merge = %+v, ended %+v; want off, %s, %q", b.AutoMerge, ended, wantEnded, wantMessage)
+	}
+	if moved := mainTip(t, q.s) != q.main; moved != merged {
+		t.Errorf("main moved: %v, with the auto-merge to end as %s", moved, wantEnded)
+	}
+}
+
+// mustExec runs statement on the stack's database.
+func mustExec(t *testing.T, s *stack, statement string, args ...any) {
+	t.Helper()
+	if _, err := s.pool.Exec(t.Context(), statement, args...); err != nil {
+		t.Fatalf("%s: %v", statement, err)
+	}
+}
+
+// addMaintainer adds a principal of Acme's who maintains its website.
+func addMaintainer(t *testing.T, s *stack, kind auth.Kind, name string) auth.Principal {
+	t.Helper()
+	p := auth.Principal{ID: uuid.New(), Kind: kind, DisplayName: name}
+	var orgID *uuid.UUID
+	if kind == auth.KindAgent {
+		orgID = &acme
+	}
+	mustExec(t, s, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, $2, $3, $4)", p.ID, kind, name, orgID)
+	mustExec(t, s, "INSERT INTO grants (principal_id, role_id, scope, scope_id, source) VALUES ($1, $2, 'repository', $3, 'grant')",
+		p.ID, auth.RoleMaintainer, website)
+	return p
 }
 
 // TestMergeQueueSameFiles checks that a branch that already holds main's tip, whose candidate holds the same files as

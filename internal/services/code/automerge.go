@@ -129,18 +129,26 @@ var ErrAutoMergeHolderSuspended = errors.New("the auto-merge's holder is suspend
 // MergeDefault is the code of an auto-merge of the default branch, which merges into nothing.
 const MergeDefault = "branch.default"
 
+// MergeHolder is who an auto-merge is for, whose merge the merge queue makes, and who caps them then.
+type MergeHolder struct {
+	auth.Principal
+	// AssignerID is who assigned the task in which an agent turned the auto-merge on, without whose rights the queue
+	// doesn't merge for it: nil for a holder nobody caps, and uuid.Nil once the assigner is suspended (auth.AssignerOf).
+	AssignerID *uuid.UUID
+}
+
 // AutoMergeStore keeps branches' auto-merges.
 type AutoMergeStore interface {
 	// AutoMergeOf reads the auto-merge of the repository's live branch of name: nil while it is off,
 	// repos.ErrNotFound for no such branch.
 	AutoMergeOf(ctx context.Context, repoID uuid.UUID, name string) (*AutoMerge, error)
-	// EnableAutoMerge turns the auto-merge of the repository's live branch of name on for actor, by method, in a
+	// EnableAutoMerge turns the auto-merge of the repository's live branch of name on for holder, by method, in a
 	// transaction that names them: a new one while version is 0, or one at version (AnyAutoMerge for whichever is on)
 	// that it makes theirs, by method.
 	// It queues its merge at once when the branch is Ready, clears why it went off before and records event
 	// auto_merge.changed, and answers it with the action it took: repos.ErrNotFound for no such branch,
 	// ErrAutoMergeChanged when it is on for version 0, or at another version, or off, for any other.
-	EnableAutoMerge(ctx context.Context, actor auth.Principal, repoID uuid.UUID, name string, version int64, method MergeMethod) (AutoMerge, AutoMergeAction, error)
+	EnableAutoMerge(ctx context.Context, holder MergeHolder, repoID uuid.UUID, name string, version int64, method MergeMethod) (AutoMerge, AutoMergeAction, error)
 	// DisableAutoMerge turns the auto-merge of the repository's live branch of name off for actor while it is at
 	// version (AnyAutoMerge for any), in a transaction that names them, says it was turned off and records event
 	// auto_merge.changed: repos.ErrNotFound for no such branch, ErrAutoMergeOff when it is off, ErrAutoMergeChanged
@@ -194,7 +202,7 @@ func (s *Service) EnableAutoMerge(ctx context.Context, v Viewer, repoID uuid.UUI
 	if err := autoMergeable(b, method); err != nil {
 		return AutoMerge{}, "", err
 	}
-	am, action, err := s.store.EnableAutoMerge(ctx, v.Principal, repoID, name, version, method)
+	am, action, err := s.store.EnableAutoMerge(ctx, MergeHolder{Principal: v.Principal, AssignerID: auth.AssignerOf(ctx, v.ID)}, repoID, name, version, method)
 	if errors.Is(err, ErrAutoMergeChanged) {
 		return AutoMerge{}, "", fmt.Errorf("turning auto-merge on: %w", err)
 	}

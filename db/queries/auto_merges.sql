@@ -26,18 +26,19 @@ LEFT JOIN principals h ON h.id = a.principal_id
 LEFT JOIN principals e ON e.id = (b.auto_merge_ended ->> 'by')::uuid
 WHERE b.id = ANY (@ids::uuid[]) AND (a.branch_id IS NOT NULL OR b.auto_merge_ended IS NOT NULL);
 
--- InsertAutoMerge turns a branch's auto-merge on for its holder, queued at the branch's head when it is Ready there
--- already.
+-- InsertAutoMerge turns a branch's auto-merge on for its holder, capped by assigner_id if any, queued at the branch's
+-- head when it is Ready there already.
 -- name: InsertAutoMerge :one
-INSERT INTO auto_merges (branch_id, org_id, repo_id, principal_id, method, queued_head)
-VALUES (@branch_id, @org_id, @repo_id, @principal_id, sqlc.narg(method), sqlc.narg(queued_head))
+INSERT INTO auto_merges (branch_id, org_id, repo_id, principal_id, assigner_id, method, queued_head)
+VALUES (@branch_id, @org_id, @repo_id, @principal_id, sqlc.narg(assigner_id), sqlc.narg(method), sqlc.narg(queued_head))
 RETURNING version, created_at;
 
--- ChangeAutoMerge makes a branch's auto-merge its holder's, by method, while it is at version: since now when the
--- holder is another, and queued at the branch's head when it is Ready there and isn't queued yet. It frees any claim,
+-- ChangeAutoMerge makes a branch's auto-merge its holder's, capped by assigner_id if any, by method, while it is at
+-- version: since now when the holder is another, and queued at the branch's head when it is Ready there and isn't queued yet. It frees any claim,
 -- whose merge, of the version before, the push that records it refuses. None when it is at another version.
 -- name: ChangeAutoMerge :one
-UPDATE auto_merges SET principal_id = @principal_id, method = sqlc.narg(method), version = nextval('auto_merge_versions'),
+UPDATE auto_merges SET principal_id = @principal_id, assigner_id = sqlc.narg(assigner_id), method = sqlc.narg(method),
+    version = nextval('auto_merge_versions'),
     created_at = CASE WHEN principal_id = @principal_id THEN created_at ELSE now() END,
     queued_head = coalesce(queued_head, sqlc.narg(queued_head)), claimed_until = NULL
 WHERE branch_id = @branch_id AND version = @version

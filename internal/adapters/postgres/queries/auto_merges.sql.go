@@ -136,15 +136,17 @@ func (q *Queries) AutoMergesOf(ctx context.Context, ids []uuid.UUID) ([]AutoMerg
 }
 
 const changeAutoMerge = `-- name: ChangeAutoMerge :one
-UPDATE auto_merges SET principal_id = $1, method = $2, version = nextval('auto_merge_versions'),
+UPDATE auto_merges SET principal_id = $1, assigner_id = $2, method = $3,
+    version = nextval('auto_merge_versions'),
     created_at = CASE WHEN principal_id = $1 THEN created_at ELSE now() END,
-    queued_head = coalesce(queued_head, $3), claimed_until = NULL
-WHERE branch_id = $4 AND version = $5
+    queued_head = coalesce(queued_head, $4), claimed_until = NULL
+WHERE branch_id = $5 AND version = $6
 RETURNING version, created_at
 `
 
 type ChangeAutoMergeParams struct {
 	PrincipalID uuid.UUID
+	AssignerID  *uuid.UUID
 	Method      *string
 	QueuedHead  *string
 	BranchID    uuid.UUID
@@ -156,12 +158,13 @@ type ChangeAutoMergeRow struct {
 	CreatedAt time.Time
 }
 
-// ChangeAutoMerge makes a branch's auto-merge its holder's, by method, while it is at version: since now when the
-// holder is another, and queued at the branch's head when it is Ready there and isn't queued yet. It frees any claim,
+// ChangeAutoMerge makes a branch's auto-merge its holder's, capped by assigner_id if any, by method, while it is at
+// version: since now when the holder is another, and queued at the branch's head when it is Ready there and isn't queued yet. It frees any claim,
 // whose merge, of the version before, the push that records it refuses. None when it is at another version.
 func (q *Queries) ChangeAutoMerge(ctx context.Context, arg ChangeAutoMergeParams) (ChangeAutoMergeRow, error) {
 	row := q.db.QueryRow(ctx, changeAutoMerge,
 		arg.PrincipalID,
+		arg.AssignerID,
 		arg.Method,
 		arg.QueuedHead,
 		arg.BranchID,
@@ -203,8 +206,8 @@ func (q *Queries) DeleteOrganizationAutoMerges(ctx context.Context, orgID uuid.U
 }
 
 const insertAutoMerge = `-- name: InsertAutoMerge :one
-INSERT INTO auto_merges (branch_id, org_id, repo_id, principal_id, method, queued_head)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO auto_merges (branch_id, org_id, repo_id, principal_id, assigner_id, method, queued_head)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING version, created_at
 `
 
@@ -213,6 +216,7 @@ type InsertAutoMergeParams struct {
 	OrgID       uuid.UUID
 	RepoID      uuid.UUID
 	PrincipalID uuid.UUID
+	AssignerID  *uuid.UUID
 	Method      *string
 	QueuedHead  *string
 }
@@ -222,14 +226,15 @@ type InsertAutoMergeRow struct {
 	CreatedAt time.Time
 }
 
-// InsertAutoMerge turns a branch's auto-merge on for its holder, queued at the branch's head when it is Ready there
-// already.
+// InsertAutoMerge turns a branch's auto-merge on for its holder, capped by assigner_id if any, queued at the branch's
+// head when it is Ready there already.
 func (q *Queries) InsertAutoMerge(ctx context.Context, arg InsertAutoMergeParams) (InsertAutoMergeRow, error) {
 	row := q.db.QueryRow(ctx, insertAutoMerge,
 		arg.BranchID,
 		arg.OrgID,
 		arg.RepoID,
 		arg.PrincipalID,
+		arg.AssignerID,
 		arg.Method,
 		arg.QueuedHead,
 	)

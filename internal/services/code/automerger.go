@@ -4,8 +4,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"cobranch.dev/internal/services/auth"
 )
 
 // autoMergeLease is how long a claim holds a queued merge or a candidate, longer than building and recording a merge
@@ -21,7 +19,7 @@ type QueuedMerge struct {
 	Branch   string
 	Head     string
 	// Holder is who the merge is for, with their kind and whether they are suspended.
-	Holder auth.Principal
+	Holder MergeHolder
 	// HolderEmail is the first email the holder holds verified, which the merge's commit writes; "" for none.
 	HolderEmail string
 	Method      MergeMethod

@@ -18,12 +18,16 @@ RETURNING c.id, c.org_id, c.repo_id, c.number, c.branch_id, c.branch, c.principa
 UPDATE merge_queue_candidates SET claimed_until = NULL, due_at = CASE WHEN wake_count = @wake_count THEN timeout_at ELSE due_at END
 WHERE id = @id AND ended_at IS NULL;
 
--- QueueHolder reads who a candidate is for: their kind, name, whether they are suspended, and the first email they
--- hold verified, which its commits write.
+-- QueueHolder reads who a candidate is for: their kind, name, whether they are suspended, the first email they hold
+-- verified, which its commits write, and who caps them in the branch's auto-merge at version, if any.
 -- name: QueueHolder :one
 SELECT p.kind, p.display_name, p.username, p.suspended,
-    coalesce((SELECT e.email FROM principal_emails e WHERE e.principal_id = p.id AND e.verified ORDER BY e.created_at, e.email LIMIT 1), '')::text AS email
-FROM principals p WHERE p.id = @id;
+    coalesce((SELECT e.email FROM principal_emails e WHERE e.principal_id = p.id AND e.verified ORDER BY e.created_at, e.email LIMIT 1), '')::text AS email,
+    a.assigner_id, coalesce(g.suspended, false)::boolean AS assigner_suspended
+FROM principals p
+LEFT JOIN auto_merges a ON a.branch_id = sqlc.narg(branch_id) AND a.version = @version
+LEFT JOIN principals g ON g.id = a.assigner_id
+WHERE p.id = @id;
 
 -- QueueSettings reads what the repository's queue goes by: the annotations main requires, and main's tip, NULL
 -- without main.
@@ -56,7 +60,7 @@ ORDER BY a.queued_at, a.branch_id;
 -- ClaimQueueFront claims, until claimed_until, the first branch in the queue of a repository that tests no candidate,
 -- while it stands Ready at the head it was queued at and nobody holds it, or its claim lapsed. It skips any another
 -- transaction claims, and any of an organization or a repository being deleted. It answers the branch, who holds its
--- auto-merge, how long the candidate may take, which is default_timeout_seconds unless main's /cobranch.yaml sets it,
+-- auto-merge and who caps them, how long the candidate may take, which is default_timeout_seconds unless main's /cobranch.yaml sets it,
 -- and the number the candidate takes.
 -- name: ClaimQueueFront :one
 UPDATE auto_merges a SET claimed_until = @claimed_until::timestamptz
@@ -72,7 +76,8 @@ WHERE a.branch_id = (SELECT c.branch_id FROM auto_merges c
         ORDER BY c.claimed_until NULLS FIRST, c.queued_at, c.branch_id LIMIT 1 FOR UPDATE OF c SKIP LOCKED)
     AND b.id = a.branch_id AND p.id = a.principal_id
 RETURNING a.branch_id, a.org_id, a.repo_id, b.name AS branch_name, a.principal_id, p.kind AS principal_kind, p.display_name AS principal_name,
-    p.username AS principal_username, p.suspended AS principal_suspended,
+    p.username AS principal_username, p.suspended AS principal_suspended, a.assigner_id,
+    coalesce((SELECT g.suspended FROM principals g WHERE g.id = a.assigner_id), false)::boolean AS assigner_suspended,
     coalesce((SELECT e.email FROM principal_emails e WHERE e.principal_id = a.principal_id AND e.verified ORDER BY e.created_at, e.email LIMIT 1), '')::text AS principal_email,
     a.queued_head::text AS queued_head, a.version,
     coalesce((SELECT m.merge_queue_timeout_seconds FROM merge_requirements m WHERE m.repo_id = a.repo_id AND m.branch = 'main'),

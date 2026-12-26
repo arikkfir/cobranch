@@ -111,8 +111,9 @@ func (r *run) serverToolUses() string {
 	if inRepo {
 		out += "\n\nBefore you answer why something is as it is, or how it came to be, trace its lines to the commits that brought them, " +
 			"with git blame -l and git log. get_commit names the branch that brought a commit. Read that branch's record with get_branch, or " +
-			"get_archived_branch once it is archived, and its conversation with list_branch_threads or list_archived_branch_threads. Cite the " +
-			"branches you read, by number."
+			"get_archived_branch once it is archived, and its conversation with list_branch_threads or list_archived_branch_threads. An " +
+			"archived branch's head is kept: git fetch origin <its SHA> brings one that never merged into the workspace. Cite the branches " +
+			"you read, by number or ID."
 	}
 	return out
 }

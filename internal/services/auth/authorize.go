@@ -250,6 +250,27 @@ func assignedBy(ctx context.Context, principalID uuid.UUID) (TaskGrant, bool) {
 	return v.Credential.Task, true
 }
 
+// AssignerOf answers who caps what principalID does through the request ctx belongs to, the assigner of the task whose
+// token it comes with: nil when nobody does, and uuid.Nil once the assigner is gone. What the request leaves to be done
+// later, once its token may have expired, such as an auto-merge, keeps it for WithAssigner.
+func AssignerOf(ctx context.Context, principalID uuid.UUID) *uuid.UUID {
+	task, capped := assignedBy(ctx, principalID)
+	if !capped {
+		return nil
+	}
+	return &task.AssignerID
+}
+
+// WithAssigner returns ctx for work done as principal, capped by the assigner of assignerID as a task of theirs is, or
+// by nobody when it is nil (AssignerOf).
+func WithAssigner(ctx context.Context, principal Principal, assignerID *uuid.UUID) context.Context {
+	viewer := Authentication{User: User{Principal: principal}}
+	if assignerID != nil {
+		viewer.Credential = Credential{Kind: CredentialTaskToken, PrincipalID: principal.ID, Task: TaskGrant{AssignerID: *assignerID}}
+	}
+	return WithViewer(ctx, viewer)
+}
+
 // ErrReview is a change asked with the token of a review that a review doesn't make.
 var ErrReview = fmt.Errorf("%w: a review reads, submits its review, comments and replies, and changes nothing else", ErrForbidden)
 

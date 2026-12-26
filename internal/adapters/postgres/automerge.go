@@ -65,18 +65,18 @@ func autoMergeOf(holderID *uuid.UUID, holderName, holderUsername, method *string
 	return am
 }
 
-// EnableAutoMerge turns the auto-merge of the repository's live branch of name on for actor, by method, in a
+// EnableAutoMerge turns the auto-merge of the repository's live branch of name on for holder, by method, in a
 // transaction that names them: a new one for version 0, or one at version that it makes theirs. It queues the merge
 // at once when the branch is Ready, clears why it went off before, and records event auto_merge.changed
 // (code.AutoMergeStore).
-func (s *CodeStore) EnableAutoMerge(ctx context.Context, actor auth.Principal, repoID uuid.UUID, name string, version int64,
+func (s *CodeStore) EnableAutoMerge(ctx context.Context, holder code.MergeHolder, repoID uuid.UUID, name string, version int64,
 	method code.MergeMethod) (code.AutoMerge, code.AutoMergeAction, error) {
 	var (
 		am       code.AutoMerge
 		action   code.AutoMergeAction
 		branchID uuid.UUID
 	)
-	err := s.db.Of(Repositories, repoID).Transact(ctx, "turning auto-merge on", actor.ID, func(ctx context.Context, q *queries.Queries) error {
+	err := s.db.Of(Repositories, repoID).Transact(ctx, "turning auto-merge on", holder.ID, func(ctx context.Context, q *queries.Queries) error {
 		b, err := q.AutoMergeBranch(ctx, repoID, name)
 		if err != nil {
 			return wrapRepo("finding the branch", err)
@@ -86,7 +86,7 @@ func (s *CodeStore) EnableAutoMerge(ctx context.Context, actor auth.Principal, r
 		if b.Status != nil && *b.Status == string(code.StatusReady) {
 			queued = &b.Head
 		}
-		if am, action, err = setAutoMerge(ctx, q, b, actor, repoID, version, method, queued); err != nil {
+		if am, action, err = setAutoMerge(ctx, q, b, holder, repoID, version, method, queued); err != nil {
 			return err
 		}
 		if err := q.SetAutoMergeEnded(ctx, nil, b.ID); err != nil {
@@ -97,8 +97,8 @@ func (s *CodeStore) EnableAutoMerge(ctx context.Context, actor auth.Principal, r
 				return fmt.Errorf("notifying the Git servers: %w", err)
 			}
 		}
-		return orgEvent(ctx, q, &b.OrgID, actor.ID, "auto_merge.changed", repoID, map[string]any{
-			"branch": name, "branchID": b.ID, "action": action, "holder": actor.ID, "method": method,
+		return orgEvent(ctx, q, &b.OrgID, holder.ID, "auto_merge.changed", repoID, map[string]any{
+			"branch": name, "branchID": b.ID, "action": action, "holder": holder.ID, "method": method,
 		})
 	})
 	if err != nil {
@@ -107,17 +107,17 @@ func (s *CodeStore) EnableAutoMerge(ctx context.Context, actor auth.Principal, r
 	return am, action, s.placeInQueue(ctx, repoID, map[uuid.UUID]*code.AutoMerge{branchID: &am})
 }
 
-// setAutoMerge writes the auto-merge of branch b for actor, by method, queued at queued (nil for none): a new one for
+// setAutoMerge writes the auto-merge of branch b for holder, by method, queued at queued (nil for none): a new one for
 // version 0, or the one at version (code.AnyAutoMerge for whichever is on), which it makes theirs, as taken over when
 // someone else held it. code.ErrAutoMergeChanged when it is on for version 0, or at another version, or off, for any
 // other.
-func setAutoMerge(ctx context.Context, q *queries.Queries, b queries.AutoMergeBranchRow, actor auth.Principal, repoID uuid.UUID, version int64,
+func setAutoMerge(ctx context.Context, q *queries.Queries, b queries.AutoMergeBranchRow, holder code.MergeHolder, repoID uuid.UUID, version int64,
 	method code.MergeMethod, queued *string) (code.AutoMerge, code.AutoMergeAction, error) {
 	var methodColumn *string
 	if method != "" {
 		methodColumn = (*string)(&method)
 	}
-	am := code.AutoMerge{Holder: code.Principal{ID: actor.ID, DisplayName: actor.DisplayName, Username: actor.Username},
+	am := code.AutoMerge{Holder: code.Principal{ID: holder.ID, DisplayName: holder.DisplayName, Username: holder.Username},
 		Method: method}
 	if version == code.AnyAutoMerge && b.Version != nil {
 		version = *b.Version
@@ -126,21 +126,21 @@ func setAutoMerge(ctx context.Context, q *queries.Queries, b queries.AutoMergeBr
 	case version == 0 && b.PrincipalID != nil, version != 0 && (b.Version == nil || *b.Version != version):
 		return code.AutoMerge{}, "", code.ErrAutoMergeChanged
 	case version == 0:
-		r, err := q.InsertAutoMerge(ctx, queries.InsertAutoMergeParams{BranchID: b.ID, OrgID: b.OrgID, RepoID: repoID, PrincipalID: actor.ID,
-			Method: methodColumn, QueuedHead: queued})
+		r, err := q.InsertAutoMerge(ctx, queries.InsertAutoMergeParams{BranchID: b.ID, OrgID: b.OrgID, RepoID: repoID, PrincipalID: holder.ID,
+			AssignerID: holder.AssignerID, Method: methodColumn, QueuedHead: queued})
 		if err != nil {
 			return code.AutoMerge{}, "", fmt.Errorf("turning it on: %w", err)
 		}
 		am.Version, am.Since = r.Version, r.CreatedAt
 		return am, code.AutoMergeOn, nil
 	}
-	r, err := q.ChangeAutoMerge(ctx, queries.ChangeAutoMergeParams{PrincipalID: actor.ID, Method: methodColumn, QueuedHead: queued,
-		BranchID: b.ID, Version: version})
+	r, err := q.ChangeAutoMerge(ctx, queries.ChangeAutoMergeParams{PrincipalID: holder.ID, AssignerID: holder.AssignerID, Method: methodColumn,
+		QueuedHead: queued, BranchID: b.ID, Version: version})
 	if err != nil {
-		return code.AutoMerge{}, "", fmt.Errorf("making it %s's: %w", actor.ID, err)
+		return code.AutoMerge{}, "", fmt.Errorf("making it %s's: %w", holder.ID, err)
 	}
 	am.Version, am.Since = r.Version, r.CreatedAt
-	if *b.PrincipalID != actor.ID {
+	if *b.PrincipalID != holder.ID {
 		return am, code.AutoMergeTakenOver, nil
 	}
 	return am, code.AutoMergeOn, nil
