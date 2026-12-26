@@ -149,7 +149,7 @@ function enlarge(e) {
 // follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, with
 // the anchor they name, which their frame scrolls to once it loads; an anchor of the document by scrolling to it;
 // any other web or mail address in a new tab, and nothing else, whatever the document holds.
-function follow(e, frame) {
+export function follow(e, frame) {
   const a = e.target.closest ? e.target.closest("a[href]") : null;
   if (!a) return;
   e.preventDefault();

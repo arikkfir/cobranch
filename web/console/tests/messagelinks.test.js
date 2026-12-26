@@ -132,6 +132,7 @@ globalThis.fetch = (url) => {
 const { conversation, messageBody } = await import("../public/assets/lib/chat.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
+const { follow } = await import("../public/assets/lib/markdown.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
 const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
 
@@ -365,13 +366,16 @@ test("a link in a message keeps its title", async (t) => {
 
 test("a link opens in the Console only when it names one of its pages", async (t) => {
   // An installation may serve its APIs under the Console's own address, or each at an address of its own.
-  const oneHost = { restURL: "http://console.test/api", authURL: "http://console.test/auth" };
+  const oneHost = { restURL: "http://console.test/api", authURL: "http://console.test/auth", gitURL: "http://console.test/git" };
+  const restAtRoot = { restURL: "http://console.test", authURL: "http://console.test/auth" };
   const ownHosts = { restURL: "http://api.test", authURL: "http://auth.test" };
   const cases = [
     { name: "a branch's page", config: oneHost, href: "http://console.test/acme/web/412", console: true },
     { name: "a page whose path starts as the API's does", config: oneHost, href: "http://console.test/apiary/web", console: true },
     { name: "a file of the REST API, as a picture links to itself", config: oneHost, href: "http://console.test/api/v1/orgs/acme/repos/web/raw?path=a.webp", console: false },
     { name: "the auth server", config: oneHost, href: "http://console.test/auth/providers", console: false },
+    { name: "a repository's address for Git", config: oneHost, href: "http://console.test/git/acme/web.git", console: false },
+    { name: "a page of a Console whose origin's root is the REST API", config: restAtRoot, href: "http://console.test/acme/web/412", console: true },
     { name: "a page beside APIs of their own addresses", config: ownHosts, href: "http://console.test/acme/web/412", console: true },
     { name: "a REST API of its own address", config: ownHosts, href: "http://api.test/v1/orgs/acme", console: false },
     { name: "a page while the APIs' addresses aren't known", config: { restURL: "", authURL: "" }, href: "http://console.test/acme", console: true },
@@ -387,6 +391,12 @@ test("a link opens in the Console only when it names one of its pages", async (t
       assert.equal(link.getAttribute("data-nav") !== null, c.console);
       assert.equal(link.target === "_blank", !c.console);
       if (!c.console) assert.equal(link.href, c.href);
+      // A rendered document's links have no attributes of the Console's: a click on one asks follow.
+      const opened = [], movedBefore = moved.length;
+      globalThis.open = (url) => opened.push(url);
+      follow({ target: { closest: () => ({ getAttribute: () => c.href }) }, preventDefault() {} }, null);
+      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + new URL(c.href).pathname] : []);
+      assert.deepEqual(opened, c.console ? [] : [c.href]);
     });
   }
   setConfig(before);
