@@ -37,7 +37,7 @@ func (s *Server) BuildCandidate(ctx context.Context, f code.QueueFront) error {
 // buildCandidate does BuildCandidate's work.
 func (s *Server) buildCandidate(ctx context.Context, f code.QueueFront) error {
 	m := f.Merge
-	repo, err := s.mergingRepo(ctx, m.Holder, m.RepoID)
+	repo, err := s.mergingRepo(ctx, m.Holder.Principal, m.RepoID)
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,7 @@ func (s *Server) LandCandidate(ctx context.Context, c code.Candidate) error {
 
 // landCandidate does LandCandidate's work.
 func (s *Server) landCandidate(ctx context.Context, c code.Candidate) error {
-	repo, err := s.mergingRepo(ctx, c.Holder, c.RepoID)
+	repo, err := s.mergingRepo(ctx, c.Holder.Principal, c.RepoID)
 	if err != nil {
 		return err
 	}
@@ -125,8 +125,8 @@ func (s *Server) EndCandidate(ctx context.Context, c code.Candidate, settlement 
 	return nil
 }
 
-// mergingRepo finds repository repoID for holder, who must still see it and hold repo.merge in it: they merge
-// through the queue as they would through the merge API.
+// mergingRepo finds repository repoID for holder, who must still see it and hold repo.merge in it, as must whoever ctx
+// caps them by: they merge through the queue as they would through the merge API.
 func (s *Server) mergingRepo(ctx context.Context, holder auth.Principal, repoID uuid.UUID) (repos.Repository, error) {
 	repo, permissions, err := s.repos.ByID(ctx, auth.User{Principal: holder}, repoID)
 	switch {

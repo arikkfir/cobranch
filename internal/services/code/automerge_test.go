@@ -78,6 +78,24 @@ func (tt enableCase) run(t *testing.T) {
 	}
 }
 
+// TestEnableAutoMergeInATask checks that an auto-merge keeps who caps its holder when an agent turns it on in a task,
+// the task's assigner, and nobody when a person does.
+func TestEnableAutoMergeInATask(t *testing.T) {
+	f := mergeCase{}.fixture()
+	f.dana.Kind = auth.KindAgent
+	ctx := auth.WithViewer(t.Context(), auth.Authentication{User: auth.User{Principal: f.dana.Principal},
+		Credential: auth.Credential{Kind: auth.CredentialTaskToken, PrincipalID: f.dana.ID, Task: auth.TaskGrant{AssignerID: f.mo.ID}}})
+	if _, _, err := f.service.EnableAutoMerge(ctx, f.dana, f.repo, "feature/x", 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.service.EnableAutoMerge(t.Context(), f.mo, f.repo, "feature/x", code.AnyAutoMerge, ""); err != nil {
+		t.Fatal(err)
+	}
+	if q := f.store.Queued; len(q) != 2 || q[0].Holder.AssignerID == nil || *q[0].Holder.AssignerID != f.mo.ID || q[1].Holder.AssignerID != nil {
+		t.Errorf("queued %+v; want the agent's capped by Mo, and Mo's by nobody", q)
+	}
+}
+
 // autoMergeFor turns feature/x's auto-merge on for v.
 func (f *mergeFixture) autoMergeFor(t *testing.T, v code.Viewer) code.AutoMerge {
 	t.Helper()

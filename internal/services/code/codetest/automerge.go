@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 )
 
@@ -23,9 +22,9 @@ func (s *Store) AutoMergeOf(ctx context.Context, repoID uuid.UUID, name string) 
 	return b.AutoMerge, nil
 }
 
-// EnableAutoMerge turns the auto-merge of the repository's live branch of name on for actor: a new one for version 0,
+// EnableAutoMerge turns the auto-merge of the repository's live branch of name on for holder: a new one for version 0,
 // or one at version that it makes theirs, queued at once when the branch is Ready.
-func (s *Store) EnableAutoMerge(ctx context.Context, actor auth.Principal, repoID uuid.UUID, name string, version int64,
+func (s *Store) EnableAutoMerge(ctx context.Context, holder code.MergeHolder, repoID uuid.UUID, name string, version int64,
 	method code.MergeMethod) (code.AutoMerge, code.AutoMergeAction, error) {
 	if s.Fail != nil {
 		return code.AutoMerge{}, "", s.Fail
@@ -41,15 +40,15 @@ func (s *Store) EnableAutoMerge(ctx context.Context, actor auth.Principal, repoI
 	switch {
 	case version == 0 && b.AutoMerge != nil, version != 0 && (b.AutoMerge == nil || b.AutoMerge.Version != version):
 		return code.AutoMerge{}, "", code.ErrAutoMergeChanged
-	case b.AutoMerge != nil && b.AutoMerge.Holder.ID != actor.ID:
+	case b.AutoMerge != nil && b.AutoMerge.Holder.ID != holder.ID:
 		action = code.AutoMergeTakenOver
 	}
 	s.Versions++
-	am := code.AutoMerge{Holder: code.Principal{ID: actor.ID, DisplayName: actor.DisplayName}, Method: method, Since: s.Now, Version: s.Versions}
+	am := code.AutoMerge{Holder: code.Principal{ID: holder.ID, DisplayName: holder.DisplayName}, Method: method, Since: s.Now, Version: s.Versions}
 	s.AutoMerges[b.ID] = am
 	delete(s.AutoMergesEnded, b.ID)
 	if b.Status == code.StatusReady {
-		s.Queued = append(s.Queued, code.QueuedMerge{BranchID: b.ID, RepoID: repoID, Branch: name, Head: b.Head, Holder: actor,
+		s.Queued = append(s.Queued, code.QueuedMerge{BranchID: b.ID, RepoID: repoID, Branch: name, Head: b.Head, Holder: holder,
 			Method: method, Version: am.Version})
 	}
 	return am, action, nil

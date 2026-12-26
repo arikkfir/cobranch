@@ -130,7 +130,7 @@ func TestCodeStoreAutoMergeOnAndOff(t *testing.T) {
 // nil.
 func (f *jobsFixture) enable(ctx context.Context, actor auth.Principal, name string, at int64, method code.MergeMethod,
 	version *int64) (code.AutoMergeAction, error) {
-	am, action, err := f.c.EnableAutoMerge(ctx, actor, f.website.ID, name, at, method)
+	am, action, err := f.c.EnableAutoMerge(ctx, code.MergeHolder{Principal: actor}, f.website.ID, name, at, method)
 	if err == nil && version != nil {
 		if am.Version <= *version || am.Holder.ID != actor.ID || am.Since.IsZero() || am.Method != method {
 			return action, errors.New("an auto-merge that is not the change's")
@@ -567,6 +567,52 @@ func TestDeletedHolderEndsAutoMerge(t *testing.T) {
 	if err != nil || details["holder"] != builder.String() || details["method"] != string(code.MethodMerge) ||
 		details["reason"] != string(code.AutoMergeHolderCannotMerge) {
 		t.Errorf("the event = %v, %v; want Builder's auto-merge by merge off, holder_cannot_merge", details, err)
+	}
+}
+
+// TestAutoMergeAssigner checks that the merge queue learns who caps an agent's auto-merge, the assigner of the task that
+// turned it on, who counts as gone while suspended and stays named once deleted, until someone nobody caps takes it over.
+func TestAutoMergeAssigner(t *testing.T) {
+	t.Parallel()
+	f := newAutoMergeFixture(t)
+	ctx := context.Background()
+	builder, assigner := uuid.New(), uuid.New()
+	exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, 'agent', 'Builder', $2), ($3, 'user', 'Ada', NULL)",
+		builder, f.acme.ID, assigner)
+	holder := code.MergeHolder{Principal: auth.Principal{ID: builder, DisplayName: "Builder"}, AssignerID: &assigner}
+	am, _, err := f.c.EnableAutoMerge(ctx, holder, f.website.ID, "feature", 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.pass(t)
+	takeOver := func() {
+		if _, _, err := f.c.EnableAutoMerge(ctx, code.MergeHolder{Principal: auth.Principal{ID: f.olivia}}, f.website.ID, "feature", am.Version, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	steps := []struct {
+		name   string
+		change func()
+		want   *uuid.UUID
+	}{
+		{name: "turned on in Ada's task", change: func() {}, want: &assigner},
+		{name: "Ada suspended", want: &uuid.Nil,
+			change: func() { exec(ctx, t, f.pool, "UPDATE principals SET suspended = true WHERE id = $1", assigner) }},
+		{name: "Ada deleted", want: &assigner, change: func() { exec(ctx, t, f.pool, "DELETE FROM principals WHERE id = $1", assigner) }},
+		{name: "taken over by Olivia", change: takeOver},
+	}
+	for _, step := range steps {
+		step.change()
+		front, claimed, err := f.c.ClaimQueueFront(ctx, time.Now().Add(time.Minute))
+		if err != nil || !claimed {
+			t.Fatalf("%s: ClaimQueueFront() = %v, %v; want feature's", step.name, claimed, err)
+		}
+		if got := front.Merge.Holder.AssignerID; (got == nil) != (step.want == nil) || got != nil && *got != *step.want {
+			t.Errorf("%s: the assigner = %v, want %v", step.name, got, step.want)
+		}
+		if err := f.c.ReleaseQueueFront(ctx, front); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

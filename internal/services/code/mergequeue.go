@@ -34,7 +34,7 @@ type Candidate struct {
 	Branch           string
 	Head             string
 	AutoMergeVersion int64
-	Holder           auth.Principal
+	Holder           MergeHolder
 	// HolderEmail is the first email Holder holds verified; "" for none.
 	HolderEmail string
 	Base        string
@@ -335,14 +335,15 @@ func (m *MergeQueuer) endAutoMerge(ctx context.Context, f QueueFront, reason Aut
 	return nil
 }
 
-// asHolder is ctx for work done as holder, an auto-merge's holder, who the queue's pushes act for.
-func asHolder(ctx context.Context, holder auth.Principal) context.Context {
-	return auth.WithViewer(ctx, auth.Authentication{User: auth.User{Principal: holder}})
+// asHolder is ctx for work done as holder, an auto-merge's holder, who the queue's pushes act for, within the rights of
+// whoever caps them.
+func asHolder(ctx context.Context, holder MergeHolder) context.Context {
+	return auth.WithAssigner(ctx, holder.Principal, holder.AssignerID)
 }
 
 // holderGone says why holder may no longer make the merge of branch that err refused, or "" when err is another
 // failure.
-func holderGone(holder auth.Principal, branch string, err error) string {
+func holderGone(holder MergeHolder, branch string, err error) string {
 	switch {
 	case errors.Is(err, ErrAutoMergeHolderSuspended):
 		return holder.DisplayName + " is suspended"

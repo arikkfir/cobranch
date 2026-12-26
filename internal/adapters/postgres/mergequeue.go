@@ -202,13 +202,13 @@ func (s *CodeStore) ClaimCandidate(ctx context.Context, until time.Time) (code.C
 func readStanding(ctx context.Context, q *queries.Queries, holderID *uuid.UUID, standing *code.CandidateStanding) error {
 	c := &standing.Candidate
 	if holderID != nil {
-		h, err := q.QueueHolder(ctx, *holderID)
+		h, err := q.QueueHolder(ctx, &c.BranchID, c.AutoMergeVersion, *holderID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("reading who candidate #%d is for: %w", c.Number, err)
 		}
 		if err == nil {
-			c.Holder = auth.Principal{ID: *holderID, Kind: auth.Kind(h.Kind), DisplayName: h.DisplayName, Username: orEmpty(h.Username),
-				Suspended: h.Suspended}
+			c.Holder = mergeHolder(auth.Principal{ID: *holderID, Kind: auth.Kind(h.Kind), DisplayName: h.DisplayName, Username: orEmpty(h.Username),
+				Suspended: h.Suspended}, h.AssignerID, h.AssignerSuspended)
 			c.HolderEmail = h.Email
 		}
 	}
@@ -252,6 +252,15 @@ func (s *CodeStore) ReleaseCandidate(ctx context.Context, standing code.Candidat
 	return nil
 }
 
+// mergeHolder is principal as they hold an auto-merge, capped by the assigner of assignerID, nil for none, who counts as
+// gone while suspended, as under a task's token (AuthStore.TaskToken).
+func mergeHolder(principal auth.Principal, assignerID *uuid.UUID, assignerSuspended bool) code.MergeHolder {
+	if assignerSuspended {
+		assignerID = new(uuid.UUID)
+	}
+	return code.MergeHolder{Principal: principal, AssignerID: assignerID}
+}
+
 // ClaimQueueFront claims, until until, the first branch in the queue of a repository that tests no candidate, while
 // it stands Ready at the head it was queued at: false when none waits (code.MergeQueueStore).
 func (s *CodeStore) ClaimQueueFront(ctx context.Context, until time.Time) (code.QueueFront, bool, error) {
@@ -264,8 +273,8 @@ func (s *CodeStore) ClaimQueueFront(ctx context.Context, until time.Time) (code.
 		return code.QueueFront{}, false, fmt.Errorf("claiming the first branch of a merge queue: %w", err)
 	}
 	m := code.QueuedMerge{BranchID: r.BranchID, OrgID: r.OrgID, RepoID: r.RepoID, Branch: r.BranchName, Head: r.QueuedHead, Method: code.MethodMerge,
-		Holder: auth.Principal{ID: r.PrincipalID, Kind: auth.Kind(r.PrincipalKind), DisplayName: r.PrincipalName, Username: orEmpty(r.PrincipalUsername),
-			Suspended: r.PrincipalSuspended},
+		Holder: mergeHolder(auth.Principal{ID: r.PrincipalID, Kind: auth.Kind(r.PrincipalKind), DisplayName: r.PrincipalName,
+			Username: orEmpty(r.PrincipalUsername), Suspended: r.PrincipalSuspended}, r.AssignerID, r.AssignerSuspended),
 		HolderEmail: r.PrincipalEmail, Version: r.Version}
 	return code.QueueFront{Merge: m, Number: r.Number, Timeout: time.Duration(r.TimeoutSeconds) * time.Second}, true, nil
 }
