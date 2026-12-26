@@ -9,8 +9,9 @@ test("commandOutput", async (t) => {
   const cases = [
     { name: "what a command printed", result: { text: "one\n  two\n\n" }, want: { text: "one\n  two", failure: "" } },
     { name: "a command that printed nothing", result: { text: "(no output)" }, want: { text: "", failure: "" } },
-    { name: "a failure with what was printed before it", result: { error: true, text: "shell failed: exit status 1\n\nFAIL\n\nmore" }, want: { text: "FAIL\n\nmore", failure: "exit status 1" } },
-    { name: "a failure that printed nothing", result: { error: true, text: "shell failed: exit status 2" }, want: { text: "", failure: "exit status 2" } },
+    { name: "a failure with what was printed before it", result: { error: true, text: "shell failed: the command exited with status 1\n\nFAIL\n\nmore" }, want: { text: "FAIL\n\nmore", failure: "the command exited with status 1" } },
+    { name: "a failure that printed nothing", result: { error: true, text: "shell failed: the command exited with status 2" }, want: { text: "", failure: "the command exited with status 2" } },
+    { name: "a command that ran out of time", result: { error: true, text: "shell failed: the command ran out of its 2m0s\n\nWaiting" }, want: { text: "Waiting", failure: "the command ran out of its 2m0s" } },
     { name: "a result without text", result: {}, want: { text: "", failure: "" } },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(commandOutput(c.result), c.want));
@@ -142,7 +143,7 @@ test("a transcript draws commands as a terminal and other steps as cards", async
   const cases = [
     { name: "a command and what it printed", entries: [call("a", "shell", { command: "ls" }), result("a", "go.mod\ngo.sum")], commands: [["$ ls", "go.mod", "go.sum"]], cards: 0 },
     { name: "a command that printed nothing", entries: [call("a", "shell", { command: "true" }), result("a", "(no output)")], commands: [["$ true"]], cards: 0 },
-    { name: "a command that failed", entries: [call("a", "shell", { command: "go test" }), result("a", "shell failed: exit status 1\n\nFAIL", { error: true })], commands: [["$ go test", "FAIL", "Exit status 1"]], cards: 0 },
+    { name: "a command that failed", entries: [call("a", "shell", { command: "go test" }), result("a", "shell failed: the command exited with status 1\n\nFAIL", { error: true })], commands: [["$ go test", "FAIL", "The command exited with status 1"]], cards: 0 },
     { name: "a command that never ended", entries: [call("a", "shell", { command: "sleep 9" })], commands: [["$ sleep 9", "No answer"]], cards: 0 },
     { name: "another tool between two commands", entries: [call("a", "shell", { command: "ls" }), result("a", "x"), call("b", "read_file", { path: "x" }), result("b", "y"), call("c", "shell", { command: "pwd" }), result("c", "/w")],
       commands: [["$ ls", "x"], ["$ pwd", "/w"]], cards: 1 },
