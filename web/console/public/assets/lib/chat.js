@@ -13,7 +13,7 @@ import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { mention, principal, principalParts } from "./principal.js";
-import { agents, base, me } from "./state.js";
+import { agents, base, isConsolePage, me } from "./state.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
 export const lineLabel = (a) => a.path + ":" + a.startLine + (a.endLine > a.startLine ? "–" + a.endLine : "");
@@ -54,7 +54,7 @@ export function messageBody(html) {
     const el = document.createElement(node.tagName);
     const web = (name) => { try { const u = new URL(node.getAttribute(name) || "", location.href); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
     const tag = node.tagName, u = tag === "A" ? web("href") : tag === "IMG" ? web("src") : null;
-    if (tag === "A" && u && u.origin === location.origin && u.pathname.startsWith(base)) {
+    if (tag === "A" && u && isConsolePage(u)) {
       el.setAttribute("data-nav", "");
       el.setAttribute("href", u.pathname + u.search + u.hash);
     } else if (tag === "A" && u) Object.assign(el, { href: u.href, target: "_blank", rel: "noopener noreferrer" });

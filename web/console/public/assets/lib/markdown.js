@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { selectTab } from "./mdx.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
-import { base } from "./state.js";
+import { base, isConsolePage } from "./state.js";
 import { onThemeChange } from "./theme.js";
 
 // frameStyle draws a rendered document with the design system's tokens, which the frame takes from the page (tokens), as
@@ -149,7 +149,7 @@ function enlarge(e) {
 // follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, with
 // the anchor they name, which their frame scrolls to once it loads; an anchor of the document by scrolling to it;
 // any other web or mail address in a new tab, and nothing else, whatever the document holds.
-function follow(e, frame) {
+export function follow(e, frame) {
   const a = e.target.closest ? e.target.closest("a[href]") : null;
   if (!a) return;
   e.preventDefault();
@@ -157,7 +157,7 @@ function follow(e, frame) {
   if (href.startsWith("#")) return reveal(frame, href.slice(1), "smooth");
   const url = new URL(href, location.href);
   if (!/^(https?|mailto):$/.test(url.protocol)) return;
-  if (url.origin === location.origin && url.pathname.startsWith(base) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
+  if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
   open(url.href, "_blank", "noopener");
 }
 
