@@ -103,7 +103,7 @@ func (h *Harness) resume(ctx context.Context) (*run, error) {
 	}
 	slog.InfoContext(ctx, "Working the task", "entries", len(entries), "kind", w.Task.Kind)
 	r := &run{Harness: h, work: w, entries: entries, kit: kit, thread: w.Task.ThreadID}
-	if r.interrupted, err = interrupted(entries); err != nil {
+	if r.interrupted, r.unansweredNames, err = interrupted(entries); err != nil {
 		return nil, err
 	}
 	served := r.serverTools(ctx)
@@ -144,6 +144,8 @@ type run struct {
 	toolServed bool
 	// interrupted is the call an earlier pod may have been running when it stopped; nil for none.
 	interrupted *Call
+	// unansweredNames are the names of the calls an earlier pod left without a result, by their IDs.
+	unansweredNames map[string]string
 }
 
 // prepare readies the task's workspace, unless its kind ended it, and tells the model when a task under way got a

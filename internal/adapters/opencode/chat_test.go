@@ -210,7 +210,11 @@ func TestAskedAcrossPods(t *testing.T) {
 	first, stop := context.WithCancel(ctx)
 	go func() {
 		defer stop()
-		for !slices.Contains(api.recorded(t), "state waiting") || !slices.Contains(api.recorded(t), "calls ask") {
+		for {
+			// A transcript it can't read stops nothing here: the test's own read of it fails.
+			if lines, _ := api.lines(); slices.Contains(lines, "state waiting") && slices.Contains(lines, "calls ask") {
+				return
+			}
 			select {
 			case <-ctx.Done():
 				return

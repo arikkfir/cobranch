@@ -314,12 +314,13 @@ func (r *run) took(ctx context.Context, step Step, turn int) error {
 func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateChange) (bool, error) {
 	res := *step.Result
 	if res.Name == "" {
-		// A program ends, without naming it, a call that an earlier process of its left open: the one this transcript
+		// A program ends, without naming it, a call that an earlier process of its left open: one this transcript
 		// holds open, or else another task's of the same conversation, of which this transcript says nothing.
-		if r.interrupted == nil || r.interrupted.ID != res.CallID {
+		name, held := r.unansweredNames[res.CallID]
+		if !held {
 			return false, nil
 		}
-		res.Name = r.interrupted.Name
+		res.Name = name
 	}
 	if res.Name == finishName && !res.Failed && step.Subagent == "" {
 		select {

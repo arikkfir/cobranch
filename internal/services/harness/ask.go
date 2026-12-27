@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -75,10 +76,12 @@ func (r *run) answered(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reading the thread: %w", err)
 	}
-	// The question is the last message the task posted: it posts nothing while it waits.
+	// The question is the last message the task posted, since it posts nothing while it waits: the one with the words
+	// of the call the earlier pod stopped in, so that an older message doesn't stand in for a question that is gone.
+	words, known := r.asked()
 	var question uuid.UUID
 	for _, m := range messages {
-		if m.Task == r.work.Task.Number && !m.Deleted {
+		if m.Task == r.work.Task.Number && !m.Deleted && (!known || strings.TrimSpace(m.Body) == words) {
 			question = m.ID
 		}
 	}
@@ -90,6 +93,16 @@ func (r *run) answered(ctx context.Context) (string, error) {
 		return askedBefore + "Reading the answer failed: " + err.Error() + ". Read the thread.", nil
 	}
 	return askedBefore + answer, nil
+}
+
+// asked is the question of the ask an earlier pod stopped in, as the thread holds it, where the transcript holds that
+// call: a pod can stop before it records the turn that asked.
+func (r *run) asked() (string, bool) {
+	var a askArgs
+	if r.interrupted == nil || r.interrupted.Name != askSpec.Name || json.Unmarshal(r.interrupted.Arguments, &a) != nil {
+		return "", false
+	}
+	return strings.TrimSpace(a.Question), true
 }
 
 // moveTo records that the task moves to state, unless it is there already.

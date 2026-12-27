@@ -180,18 +180,22 @@ func toolInput(given json.RawMessage) (json.RawMessage, error) {
 }
 
 // interrupted is the call that an earlier pod may have been running when it stopped: the first of the last turn's
-// without a result, since calls run in order, finish last; nil for none.
-func interrupted(entries []agents.Entry) (*Call, error) {
+// without a result, since calls run in order, finish last; nil for none. With it come the names of all that turn's
+// calls without a result, by their IDs.
+func interrupted(entries []agents.Entry) (*Call, map[string]string, error) {
 	s, err := read(entries)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var first *Call
+	names := make(map[string]string, len(s.pending))
 	for _, c := range s.pending {
-		if c.Name != finishName {
-			return &c, nil
+		names[c.ID] = c.Name
+		if first == nil && c.Name != finishName {
+			first = &c
 		}
 	}
-	return nil, nil
+	return first, names, nil
 }
 
 // calledName is what c calls, as its model knows it: the Cobranch tool too, for a call of one.
