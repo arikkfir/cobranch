@@ -88,6 +88,13 @@ controller's defaults stand in for what is unset. */}}
   "PROVIDER_URLS" (toJson $agents.providerURLs)
   "VOLUME_SIZE" ($agents.volume | default dict).size
   "VOLUME_STORAGE_CLASS" ($agents.volume | default dict).storageClass }}
+{{- /* An upgrade with --reuse-values keeps an older version's values, which have no OpenCode: no agent runs on it. */}}
+{{- with .Values.images.openCode }}
+{{- $_ := set $agentsEnv "OPENCODE_IMAGE" (include "cobranch.image" (dict "root" $ "image" .)) }}
+{{- end }}
+{{- with ($agents.openCode | default dict).agents }}
+{{- $_ := set $agentsEnv "OPENCODE_AGENTS" (join "," .) }}
+{{- end }}
 {{- range $name, $size := dict "ARTIFACTS_DEFAULT_SIZE" $artifacts.defaultSize "ARTIFACTS_MAX_SIZE" $artifacts.maxSize }}
 {{- with $size }}
 {{- $_ := set $env $name (toString .) }}

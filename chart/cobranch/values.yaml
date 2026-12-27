@@ -15,6 +15,12 @@ images:
     repository: me-west1-docker.pkg.dev/arikkfir/cobranch/cobranch-back-office
     tag: ""
     pullPolicy: IfNotPresent
+  # OpenCode, the program that works the tasks of agents.openCode.agents, at the one version Cobranch drives, with the
+  # policy that allows it Cobranch's model provider alone: such a task's pod copies both beside the cobranch binary.
+  openCode:
+    repository: me-west1-docker.pkg.dev/arikkfir/cobranch/cobranch-opencode
+    tag: ""
+    pullPolicy: IfNotPresent
 # Secrets in the release's namespace that pull these images and agents.image: the chart's pods name them, and the
 # controller copies them into each job namespace, whose agents' pods name them too, and pull with them any image an
 # organization names for an agent: let them reach only images every organization may run.
@@ -554,6 +560,12 @@ agents:
   # gateway of yours that speaks its protocol, such as {anthropic: https://llm-gateway.example.com/anthropic}. Pods
   # reach it only outside jobs.egress.except.
   providerURLs: {}
+  openCode:
+    # The agents, by username, whose reviews OpenCode works instead of Cobranch's own loop, in the same pod and image,
+    # with images.openCode copied in: for comparing the two, until every task runs on OpenCode and this value goes.
+    # OpenCode needs an image with glibc, or with musl and the C++ standard library (libstdc++ and libgcc), as
+    # Cobranch's own has, and about 300Mi of memory beside the agent's tools.
+    agents: []
 
 # The models agents may run on, with what their tokens cost: the installation's model catalog, read from LiteLLM's
 # catalog file (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/model-catalog.mdx). Each release

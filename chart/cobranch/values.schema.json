@@ -59,6 +59,9 @@
         },
         "backOffice": {
           "$ref": "#/definitions/image"
+        },
+        "openCode": {
+          "$ref": "#/definitions/image"
         }
       },
       "required": [
@@ -997,6 +1000,19 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^https?://"
+          }
+        },
+        "openCode": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         }
       }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,6 +107,66 @@ func TestStartTaskImage(t *testing.T) {
 				t.Errorf("image pull secrets = %v, want %v", pod.Spec.ImagePullSecrets, tc.wantPullSecrets)
 			}
 		})
+	}
+}
+
+func TestStartTaskOnOpenCode(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		openCode bool
+		wantInit []string
+	}{
+		{name: "a task that OpenCode works", openCode: true, wantInit: []string{"cobranch-bin", "model-proxy", "opencode-bin"}},
+		{name: "a task of the harness's own loop", wantInit: []string{"cobranch-bin", "model-proxy"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) { checkPodOnOpenCode(t, tc.openCode, tc.wantInit) })
+	}
+}
+
+// checkPodOnOpenCode starts a task's pod, on OpenCode or not, and checks what of OpenCode it holds.
+func checkPodOnOpenCode(t *testing.T, openCode bool, wantInit []string) {
+	t.Helper()
+	policy := corev1.VolumeMount{Name: volumeBin, MountPath: "/etc/opencode", SubPath: "policy", ReadOnly: true}
+	ctx := context.Background()
+	client := fake.NewClientset()
+	cfg, l := taskConfig(), taskLaunch(1)
+	cfg.OpenCodeImage, l.OpenCode = "cobranch-opencode:v1", openCode
+	if err := New(client, cfg).StartTask(ctx, l); err != nil {
+		t.Fatalf("StartTask() = %v", err)
+	}
+	pod, err := client.CoreV1().Pods(ns).Get(ctx, "task-"+taskID.String()+"-1", metav1.GetOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range pod.Spec.InitContainers {
+		names = append(names, c.Name)
+	}
+	harness := pod.Spec.Containers[0]
+	if !slices.Equal(names, wantInit) || len(pod.Spec.Containers) != 1 || harness.Name != "harness" {
+		t.Fatalf("the pod's containers are %v before %d, want %v before the harness", names, len(pod.Spec.Containers), wantInit)
+	}
+	if got := hasEnv(harness.Env, "COBRANCH_OPENCODE_BINARIES", "/cobranch/bin/opencode-glibc,/cobranch/bin/opencode-musl"); got != openCode {
+		t.Errorf("the harness is told of OpenCode's builds: %t, want %t", got, openCode)
+	}
+	if got := slices.ContainsFunc(harness.VolumeMounts, func(m corev1.VolumeMount) bool { return reflect.DeepEqual(m, policy) }); got != openCode {
+		t.Errorf("the harness's mounts are %+v, with OpenCode's policy: %t, want %t", harness.VolumeMounts, got, openCode)
+	}
+	checkKeyOnlyInTheProxy(t, pod.Spec)
+	if openCode {
+		checkOpenCodeCopy(t, pod.Spec.InitContainers[2])
+	}
+}
+
+// checkOpenCodeCopy checks the container that copies OpenCode's builds and policy beside the cobranch binary.
+func checkOpenCodeCopy(t *testing.T, c corev1.Container) {
+	t.Helper()
+	if c.Image != "cobranch-opencode:v1" || !slices.Equal(c.Command, []string{"cp", "-R", "/opencode/.", "/cobranch/bin"}) || c.RestartPolicy != nil ||
+		!reflect.DeepEqual(c.VolumeMounts, []corev1.VolumeMount{{Name: volumeBin, MountPath: "/cobranch/bin"}}) {
+		t.Errorf("the copy of OpenCode = %+v", c)
+	}
+	if c.SecurityContext == nil || *c.SecurityContext.AllowPrivilegeEscalation || !slices.Equal(c.SecurityContext.Capabilities.Drop, []corev1.Capability{"ALL"}) {
+		t.Errorf("the copy of OpenCode's security context = %+v", c.SecurityContext)
 	}
 }
 
