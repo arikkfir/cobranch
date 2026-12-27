@@ -483,7 +483,7 @@ enum AutoMergeEndedReason {
   MERGED
   "Someone merged the branch, by a push or by asking Cobranch."
   MERGED_BY_HAND
-  "Someone holding repo.merge turned it off."
+  "Someone holding repo.merge turned it off, or a person paused the agent that held it, or closed or reassigned its issue."
   TURNED_OFF
   "Someone who may not merge the branch pushed to it."
   PUSHED

@@ -6006,7 +6006,7 @@ paths:
         Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in
         place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it
         takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers
-        409 drive.paused, and one that ended drive.ended.
+        409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6048,7 +6048,8 @@ paths:
         paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its
         repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan
         that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended
-        drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+        drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change
+        came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6080,8 +6081,8 @@ paths:
         Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a
         task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization,
         issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A
-        plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, and one whose assigner may
-        no longer assign the agent drive.assigner_gone.
+        plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, one whose assigner may
+        no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6121,7 +6122,7 @@ paths:
         Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off,
         and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the
         issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers
-        409 drive.paused, and one that ended drive.ended.
+        409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6152,8 +6153,8 @@ paths:
         Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan. A new task
         goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes agents.assign at
         the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no
-        agent's work. A drive that is neither answers 409 drive.runs, one that ended drive.ended, and one whose assigner
-        may no longer assign the agent drive.assigner_gone.
+        agent's work. A drive that is neither answers 409 drive.runs, one that ended drive.ended, one whose assigner
+        may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -14788,7 +14789,8 @@ components:
           type: string
           description: >-
             merged, by auto-merge, for its holder; merged_by_hand, by someone's push or Merge; turned_off, by someone
-            holding repo.merge; pushed, by someone who may not merge the branch; holder_cannot_merge, when the merge came
+            holding repo.merge, or by a person who paused the agent that held it, or closed or reassigned its issue;
+            pushed, by someone who may not merge the branch; holder_cannot_merge, when the merge came
             and its holder no longer held repo.merge, was suspended or gone, or when its holder was deleted; refused, when the merge was refused for
             good, such as by a main whose new /cobranch.yaml doesn't parse; archived, with the branch; ejected, by the
             merge queue, when an annotation failed on the branch's candidate, required or not, the candidate ran past the
