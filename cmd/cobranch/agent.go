@@ -95,6 +95,9 @@ func agentModel(ctx context.Context, cfg config.Agent) (harness.Model, models.Th
 	var err error
 	if settings.Thinking, err = models.ThinkingOf(ctx, settings); err != nil {
 		slog.WarnContext(ctx, "The provider didn't say how its model tells its thoughts: the task goes on without them", "error", err)
+	} else {
+		slog.InfoContext(ctx, "Working with the model", "provider", settings.Provider, "model", settings.Model,
+			"thoughtsAsked", settings.Thinking.Asked, "thinkingBudget", settings.Thinking.Budget)
 	}
 	model, err := models.New(settings)
 	if err != nil {
