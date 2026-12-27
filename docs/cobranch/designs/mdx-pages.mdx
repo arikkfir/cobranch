@@ -6,7 +6,7 @@ description: "The Console shows an .mdx file rendered, with the components it im
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-24" variant="success" /> · Builds on [code browsing](./code-browsing.mdx) and [Mermaid diagrams](./mermaid-diagrams.mdx) · No API change, no migration · One slice, [ENG-649](https://linear.app/arikkfir/issue/ENG-649)
+<Badge text="Agreed 2026-12-24" variant="success" /> · Builds on [code browsing](./code-browsing.mdx) and [Mermaid diagrams](./mermaid-diagrams.mdx) · No migration · [ENG-649](https://linear.app/arikkfir/issue/ENG-649), then in diffs [KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775) and [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776)
 
 Our designs are MDX pages, and the Console used to show each one as its source. Now an `.mdx` file opens rendered, as a Markdown file does. The page's own components run too, so a design shows its diagrams. They run in the browser, where they can't reach the viewer's session or the network.
 
@@ -30,12 +30,54 @@ Our designs are MDX pages, and the Console used to show each one as its source. 
 
 ## In a diff
 
-A changed `.mdx` file in a diff (a commit's, a branch's Files changed, an archived branch's) has Source and Preview in its card's header, as a [Markdown file](./markdown-diffs.mdx) does, and shares its remembered choice; a file renamed between `.md` and `.mdx` shows only its lines. Preview shows the page rendered as its file's page shows it, with no marks of what changed ([KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775)).
+A changed `.mdx` file in a diff (a commit's, a branch's Files changed, an archived branch's) has Source and Preview in its card's header, as a [Markdown file](./markdown-diffs.mdx) does, and shares its remembered choice; a file renamed between `.md` and `.mdx` shows only its lines. Preview shows the page rendered, with what changed marked on it ([KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775), [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776)).
 
-- **Unified shows the page after the change**, or the page before it for a file the change deleted.
-- **Split shows the page before beside the page after**, with nothing on the side the file lacks, as a Markdown file's Split does.
-- **The browser renders each page** when Preview first shows it, from the file read at that commit, as the file's page does: the API's Markdown diff renders on the server, which runs no page's code. A diff renders its pages one at a time, in its cards' order, so a branch that changes many designs starts one renderer at a time. A page that can't be shown says why in its place; a file that can't be read sends the card back to Source, and says why.
-- **No marks yet.** Marking what changed, as a Markdown file's Preview does, is [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776): the server compares two rendered documents, and it can't render an MDX page.
+**A change marked inside a page's components, in Unified**
+
+[![An MDX page's Preview in a diff: words marked in a Badge, an Aside, a tab and a card, a diagram and a table replaced, an Aside and a heading added](./mdx-pages/marks.png)](./mdx-pages/marks.png)
+
+**Split, in the dark theme**
+
+[![The same change laid out Split, the old page beside the new](./mdx-pages/marks-split-dark.png)](./mdx-pages/marks-split-dark.png)
+
+- **The marks are a Markdown file's**: blocks added and removed, words changed, folds over what didn't change, Full file that opens them, and Split with the old page beside the new. A change that shows on neither page says so.
+- **A page keeps its own layout.** The marks draw on its components as the page draws them.
+- **A drawing is replaced whole**, the old one above the new, as a diagram is. So is a chart or anything else a component draws as SVG.
+- **A tab that changed shows its content**, though it isn't the selected one, so no change hides behind a tab.
+- **A page the change added or deleted** shows plain, as its file's page does: all of it is the change.
+- **A page that can't be shown says why in its place**, at either side. Then nothing is marked: Preview shows the pages without marks, as it does when they can't be compared, and a note above them says why. A page that can't be read sends the card back to Source; Unified needs only the new one.
+
+<Sequence
+  id="fig-marks"
+  title="A changed page: the browser renders both sides, the API marks what changed"
+  label="When a viewer opens Preview, the Console reads the page from the REST API at the diff's base and at its head. It renders each in a renderer frame of its own, one after the other, and cleans the HTML of both. It sends both to the REST API, which checks that the viewer reads the repository, takes any mark out of them, compares them and answers one marked document. The Console cleans that document too, points its links and images at each side's files, and shows it in the document frame."
+  number
+  width={760}
+  actors={[
+      { id: 'a', name: 'REST API' },
+      { id: 'c', name: 'Console', tone: 'accent' },
+      { id: 'r', name: 'Renderer frames' },
+      { id: 'd', name: 'Document frame' },
+    ]}
+  steps={[
+      { from: 'a', to: 'c', text: "the page's text at the base and at the head", wrap: 200 },
+      { from: 'c', to: 'r', text: 'render the old page, then the new one', wrap: 200 },
+      { from: 'r', to: 'c', text: 'the HTML and styles of each', reply: true },
+      { from: 'c', to: 'a', text: 'both, cleaned', wrap: 200 },
+      { note: 'It takes marks out of both, then compares them.', over: ['a'] },
+      { from: 'a', to: 'c', text: 'one document, marked', reply: true },
+      { from: 'c', to: 'd', text: 'show it, cleaned again', wrap: 200 },
+    ]}
+>
+  A Markdown file needs one request instead, because the API renders it itself.
+</Sequence>
+
+- **The API compares, and only the browser renders.** `POST /v1/orgs/{org}/repos/{repo}/html-diff` takes the page's HTML before and after (`oldHTML`, `newHTML`) and answers it marked (`html`), and whether it changed (`changed`). It is a POST because two pages are too long for an address. It takes `repo.read`, is open to visitors of public repositories, and keeps nothing. The code that marks a Markdown file's change does the comparing.
+- **Links compare as the page wrote them**, so a relative link the change left alone isn't marked. After that, what was removed points at the old page's files, and the rest at the new one's.
+- **Both pages' styles apply** where they differ, the new page's last.
+- **A diff renders its pages one at a time**, in its cards' order, so a branch that changes many designs starts one renderer at a time. Each page renders once, and each pair compares once, however often the layout switches.
+- **Each side is at most 1 MiB of HTML**, as a Markdown file's is of text. The largest of our designs is about a quarter of that.
+- **Tabs are told apart by their place on the page.** A change that puts new Tabs before others marks the later ones as replaced, because their numbers moved.
 
 ## What a page may use
 
@@ -107,7 +149,7 @@ The worker keeps to the HTML limit itself: it sends no page past 5 MiB. A page's
 - **The page's code runs in a worker, in a frame of its own.** The frame runs script and nothing else. It has no origin, so it holds no session, no cookie and no storage. Its Content Security Policy lets it load only the Console's files and the modules the worker makes, and call nowhere.
 - **The worker asks the Console for each file.** The Console reads it with the viewer's own session, from the page's repository at the page's commit. The viewer may read those files already, and so could the page's author.
 - **The page shows in the document's frame, which runs nothing.** The Console first cleans the HTML with DOMPurify. That takes out scripts, event handlers, frames, forms and style elements. The Console also drops `srcset`, buttons, text areas and lists to choose from, keeping their text, and every input but a checkbox, which it disables. It keeps `style` attributes and classes, because the design drawings need them. A Markdown file keeps neither, so an MDX page keeps more. That is safe, because the frame runs no script. Links and images point where a Markdown file's do.
-- **The API does not change.** It answers an `.mdx` file as text, as before. REST, GraphQL and agents read its source.
+- **The API answers an `.mdx` file as text**, as it did before. REST, GraphQL and agents read its source. The one thing it does for these pages is [mark a change](#in-a-diff) between two of them.
 
 <Sequence
   id="fig-render"
@@ -156,17 +198,19 @@ The sidebars differ because the local installation has other data. The diagram d
 
 ## Decisions
 
-| #  | Decision                                                                                     | Rejected                                                                                                                                                  |
-| -- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1 | The browser renders the page                                                                 | Rendering on a server: Go has no MDX compiler, and the page's code would run beside the servers' secrets                                                  |
-| D2 | The page's own components run (the owner's pick, 2026-12-24)                                 | Markdown and Starlight's components alone: a design would lose its diagrams                                                                               |
-| D3 | They run in a worker, in a frame that runs script, has no origin and reaches no network      | The Console's page: the code would act with the viewer's session. The document's frame: the page would run where it shows                                 |
-| D4 | A classic worker that imports the modules                                                    | A module worker: Chromium starts none from a frame with no origin                                                                                         |
-| D5 | The Console reads the files, from the page's repository at the page's commit                 | The frame reading them itself: it would need the network and the session. Other repositories: the viewer may not read them                                |
-| D6 | The Console's own components stand in for Starlight's                                        | Starlight's: they are Astro components, which only Astro builds                                                                                           |
-| D7 | Any other package shows only what it holds                                                   | Loading packages from a CDN: an installation must work with no outside host, and the page would run code from anywhere                                    |
-| D8 | The Console cleans the page's HTML with DOMPurify                                            | Trusting the worker's HTML: the page's code wrote it                                                                                                      |
-| D9 | MDX, React and DOMPurify come in the Console's image, from its lock file                     | Committing their built files to the repository                                                                                                            |
+| #   | Decision                                                                                     | Rejected                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | The browser renders the page                                                                 | Rendering on a server: Go has no MDX compiler, and the page's code would run beside the servers' secrets                                                  |
+| D2  | The page's own components run (the owner's pick, 2026-12-24)                                 | Markdown and Starlight's components alone: a design would lose its diagrams                                                                               |
+| D3  | They run in a worker, in a frame that runs script, has no origin and reaches no network      | The Console's page: the code would act with the viewer's session. The document's frame: the page would run where it shows                                 |
+| D4  | A classic worker that imports the modules                                                    | A module worker: Chromium starts none from a frame with no origin                                                                                         |
+| D5  | The Console reads the files, from the page's repository at the page's commit                 | The frame reading them itself: it would need the network and the session. Other repositories: the viewer may not read them                                |
+| D6  | The Console's own components stand in for Starlight's                                        | Starlight's: they are Astro components, which only Astro builds                                                                                           |
+| D7  | Any other package shows only what it holds                                                   | Loading packages from a CDN: an installation must work with no outside host, and the page would run code from anywhere                                    |
+| D8  | The Console cleans the page's HTML with DOMPurify                                            | Trusting the worker's HTML: the page's code wrote it                                                                                                      |
+| D9  | MDX, React and DOMPurify come in the Console's image, from its lock file                     | Committing their built files to the repository                                                                                                            |
+| D10 | The API compares the two rendered pages, which the browser sends it                          | Comparing in the browser: a second copy of the code that marks Markdown files. Rendering on the server: D1                                                |
+| D11 | The Console cleans the pages before they are compared and the marked document after          | Cleaning in the API: DOMPurify and a second cleaner would have to agree on what a page may hold                                                           |
 
 ## Security and failure modes
 
@@ -180,11 +224,13 @@ The sidebars differ because the local installation has other data. The diagram d
 | A page imports too much or renders too much             | It can't be shown past 200 files, 10 MiB of files or 5 MiB of HTML and styles. A page whose own code sends more is refused too, but only once the Console's thread has copied it                                                                                                                                                                                      |
 | A file the page imports can't be read                   | The page can't be shown, and the reason names the file: a link, a binary file, a file over 1 MiB or one outside the repository                                                                                                                                                                                                                                        |
 | The renderer fails to load                              | After 30 seconds the page can't be shown, and its Source still is                                                                                                                                                                                                                                                                                                     |
+| A page fakes a change's marks, or hides them            | The API takes the marks' classes off both pages before it compares them. A page's own styles could still hide a mark in its own Preview, so Source stays the record of what changed                                                                                                                                                                                   |
+| Someone sends the API pages of their own to compare     | It answers only them what they sent, marked, and keeps nothing. Each side stops at 1 MiB, a visitor's request at 5 MiB, and a visitor's asks count as costly reads ([public access](./public-access.mdx))                                                                                                                                                             |
 
 ## Rollout
 
 One slice, [ENG-649](https://linear.app/arikkfir/issue/ENG-649). No API change, no migration, no setting and no manual step. The Console's image build installs the new packages from the lock file, bundles them and writes their licenses beside them. Reverting the branch takes it back out.
 
-Not in this slice: a directory whose README is `README.mdx` shows no README on its page, and an `.mdx` file in a diff shows only its lines, with no Preview. [KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775) later gave it a Preview, [in a diff](#in-a-diff).
+Not in this slice: a directory whose README is `README.mdx` shows no README on its page, and an `.mdx` file in a diff shows only its lines, with no Preview. [KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775) later gave it a Preview, and [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776) its marks, [in a diff](#in-a-diff). The marks add one API operation, with no migration, setting or manual step. An older API server answers 404 to it, and Preview then shows the pages without marks.
 
 Cobranch is a Kfirs project, created by Arik Kfir.

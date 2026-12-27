@@ -9,7 +9,7 @@
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";
 import { keptChoice, keptText } from "./choice.js";
-import { copyIcon, mdxPage, untextual } from "./code.js";
+import { copyIcon, mdxFrame, mdxPage, mdxStyle, untextual } from "./code.js";
 import { fileGaps, fileLines, gapControls, hiddenLines, rowShows, showLines, shownLines, sizeEnd, step } from "./context.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
@@ -19,7 +19,8 @@ import { plural } from "./format.js";
 import { banner, checkbox } from "./forms.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
-import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, markStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "./mdview.js";
+import { changeOf, sentence } from "./mdx.js";
+import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, markStyle, pageMarkStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "./mdview.js";
 import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
@@ -108,12 +109,12 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
     if (!expansions.has(i)) expansions.set(i, expansion(f, repo, d.head));
     return expansions.get(i);
   };
-  // The view its viewer last chose for Markdown files and MDX pages, and each such file's rendered change, or an MDX
-  // page's pages, read once it first shows.
+  // The view its viewer last chose for Markdown files and MDX pages, and each such file's rendered change, read once it
+  // first shows.
   const view = chosenView(), previews = new Map(), inTurn = oneAtATime();
   const previewFor = (f, i) => {
     if (!previewable(f)) return null;
-    if (!previews.has(i)) previews.set(i, isMDX(f.path) ? { view, page: mdxPages(repo, at, d, f, inTurn) }
+    if (!previews.has(i)) previews.set(i, isMDX(f.path) ? { view, mdx: mdxPages(repo, at, d, f, inTurn) }
       : { view, rendered: null, read() { return this.rendered ??= api("GET", previewURL(repo, d, f)).catch((err) => { this.rendered = null; throw err; }); } });
     return previews.get(i);
   };
@@ -503,25 +504,40 @@ function diffCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, prev
 }
 
 // mdxPages are MDX page f's pages in diff d, read from the repository at repo (the API's path) and rendered once each
-// first shows: page(side) answers the page before the change ("old", at d's base) or after it ("new", at its head),
-// as its file's page shows it (mdxPage), in its own padding, its frame titled by its side as renderedChange titles
-// its own. A side that can't be read is read again when next asked. inTurn (oneAtATime) renders the diff's pages one
-// after another, so that a diff of many pages, opened on Preview, starts one renderer at a time, in the cards' order.
+// first shows: page(side) answers the page before the change ("old", at d's base) or after it ("new", at its head) as
+// mdxPage renders it. A side that can't be read is read again when next asked. inTurn (oneAtATime) renders the diff's
+// pages one after another, so that a diff of many pages, opened on Preview, starts one renderer at a time, in the
+// cards' order. change() answers what changed between the two (mdxChange), compared once.
 function mdxPages(repo, at, d, f, inTurn) {
   const pages = new Map();
-  return (side) => {
+  const page = (side) => {
     if (pages.has(side)) return pages.get(side);
     const [sha, path] = side === "old" ? [d.base, f.oldPath || f.path] : [d.head, f.path];
-    const page = inTurn(() => api("GET", repo + "/blob?" + new URLSearchParams({ ref: sha, path })).then(async (b) => {
+    const rendered = inTurn(() => api("GET", repo + "/blob?" + new URLSearchParams({ ref: sha, path })).then((b) => {
       const why = untextual(b);
       if (why) throw new Error(path + " can't be read: " + why);
-      const page = await mdxPage(repo, at, sha, b);
-      if (page.tagName === "IFRAME") page.title = side === "old" ? "Rendered document, before" : "Rendered document, after";
-      return h("div", { class: "file-markdown" }, page);
+      return mdxPage(repo, at, sha, b);
     })).catch((err) => { pages.delete(side); throw err; });
-    pages.set(side, page);
-    return page;
+    pages.set(side, rendered);
+    return rendered;
   };
+  let compared = null;
+  const change = () => compared ??= mdxChange(repo, page).then((answer) => { if (answer.unmarked) compared = null; return answer; });
+  return { page, change };
+}
+
+// mdxChange is what changed between an MDX page's two sides, page("old") and page("new"), as one document with its
+// marks ({ html, style, changed }), which the API compares, or { unmarked }, why it has none: a side can't be read or
+// shown, or the two can't be compared.
+async function mdxChange(repo, page) {
+  try {
+    const [before, after] = await Promise.all([page("old"), page("new")]);
+    if (after.error !== undefined) return { unmarked: "the page can't be shown." };
+    if (before.error !== undefined) return { unmarked: "the page before it can't be shown. " + sentence(before.error) };
+    return await changeOf(before, after, (oldHTML, newHTML) => api("POST", repo + "/html-diff", { oldHTML, newHTML }));
+  } catch (err) {
+    return { unmarked: sentence(err.message) };
+  }
 }
 
 // oneAtATime answers a function that runs each work it is given, a function that answers a promise, once the work given
@@ -543,8 +559,8 @@ function oneAtATime() {
 // (comments: the diff's threads and drafting), which only Source shows. While the document folds blocks, Full file
 // opens every fold, or closes them again. A change that leaves the document as it was says so, and one that couldn't
 // be rendered says why and goes back to Source. Its viewer's choice is kept for every Markdown file (preview.view).
-// An MDX page's Preview (preview.page) shows its pages (mdxPages), without marks or folds: that after the change, or,
-// split, the one before beside it.
+// An MDX page's Preview (preview.mdx) shows its change the same way, compared once the browser has rendered both pages
+// (mdxDocuments).
 function viewSwitch(f, d, preview, card, source, comments, layout) {
   const pane = h("div", { class: "diff-preview", hidden: true });
   // Why the preview didn't show, once it didn't.
@@ -574,10 +590,9 @@ function viewSwitch(f, d, preview, card, source, comments, layout) {
     failed.hidden = true;
     pane.replaceChildren(h("p", { class: "diff-note" }, "Rendering…"));
     try {
-      const rendered = preview.page ? null : await preview.read();
-      const documents = preview.page ? await renderedPages(preview.page, layout, f.status) : rendered.changed ? renderedChange(rendered.html, layout, f.status) : null;
+      const documents = await (preview.mdx ? mdxDocuments(preview.mdx, layout, f.status) : preview.read().then((rendered) => renderedChange(rendered, layout, f.status)));
       if (shown !== "preview") return;
-      if (rendered && documents && hasFolds(rendered.html)) folds = foldsOf(documents.frames, (on) => paintFullButton(fullButton, f, on));
+      if (documents && documents.folds) folds = foldsOf(documents.frames, (on) => paintFullButton(fullButton, f, on));
       pane.replaceChildren(...previewContent(f, d, documents, comments, () => choose("source")));
       paint(value);
     } catch (err) {
@@ -593,31 +608,52 @@ function viewSwitch(f, d, preview, card, source, comments, layout) {
   return [switcher, fullButton];
 }
 
-// renderedChange is a rendered change's HTML in the frames that draw its marks, laid out as layout says: one document
-// with everything the change added and removed, or, split, the old document beside the new. A file the change added
-// has no old document, and one it deleted no new one: status (the file's) leaves that side empty, as a split's lines
-// do. It answers the element that holds them and the frames.
-function renderedChange(html, layout, status) {
+// renderedChange is change, a rendered change ({ html, changed }), in the frames that draw its marks with style, laid
+// out as layout says: one document with everything the change added and removed, or, split, the old document beside the
+// new. A file the change added has no old document, and one it deleted no new one: status (the file's) leaves that side
+// empty, as a split's lines do. It answers the element that holds them, the frames, and whether the document has folds,
+// or null for a change that leaves the document as it was.
+function renderedChange({ html, changed }, layout, status, style = markStyle) {
+  if (!changed) return null;
+  const folds = hasFolds(html);
   if (layout !== "split") {
-    const frame = renderedFrame(html, markStyle);
-    return { element: frame, frames: [frame] };
+    const frame = renderedFrame(html, style);
+    return { element: frame, frames: [frame], folds };
   }
-  const titles = { old: "Rendered document, before", new: "Rendered document, after" };
   const sides = splitSides(status).map((side) => {
     if (!side) return h("div", { class: "diff-filler" });
-    const frame = renderedFrame(html, markStyle + sideStyle(side));
-    frame.title = titles[side];
+    const frame = renderedFrame(html, style + sideStyle(side));
+    frame.title = sideTitles[side];
     return frame;
   });
-  return { element: h("div", { class: "diff-preview-split" }, sides), frames: sides.filter((el) => el.tagName === "IFRAME") };
+  return { element: h("div", { class: "diff-preview-split" }, sides), frames: sides.filter((el) => el.tagName === "IFRAME"), folds };
 }
 
-// renderedPages are an MDX page's pages as its Preview shows them, laid out as layout says: the page after the change,
-// or before it for a file the change deleted, or, split, the old page beside the new, with the side the file lacks left
-// empty, as renderedChange does.
+// sideTitles name the frame of a document's side before the change and after it.
+const sideTitles = { old: "Rendered document, before", new: "Rendered document, after" };
+
+// mdxDocuments are what an MDX page's Preview shows of its change (mdx, mdxPages), laid out as layout says: a page the
+// change left on both sides with its marks and folds, as renderedChange draws them, or null when it renders the same;
+// and one it added or deleted, or whose change has no marks, as its pages (renderedPages), with a note that says why
+// it has none.
+async function mdxDocuments(mdx, layout, status) {
+  if (splitSides(status).includes(null)) return renderedPages(mdx.page, layout, status);
+  const change = await mdx.change();
+  if (change.unmarked) return { ...await renderedPages(mdx.page, layout, status), note: "The change isn't marked: " + change.unmarked };
+  return renderedChange(change, layout, status, mdxStyle() + change.style + pageMarkStyle);
+}
+
+// renderedPages are an MDX page's pages (page, mdxPages) as its file's page shows them, in its own padding, laid out as
+// layout says: the page after the change, or before it for a file the change deleted, or, split, the old page beside
+// the new, with the side the file lacks left empty, as renderedChange does.
 async function renderedPages(page, layout, status) {
-  if (layout !== "split") return { element: await page(status === "deleted" ? "old" : "new"), frames: [] };
-  const sides = await Promise.all(splitSides(status).map((side) => (side ? page(side) : h("div", { class: "diff-filler" }))));
+  const shown = async (side) => {
+    const frame = await mdxFrame(await page(side));
+    if (frame.tagName === "IFRAME") frame.title = sideTitles[side];
+    return h("div", { class: "file-markdown" }, frame);
+  };
+  if (layout !== "split") return { element: await shown(status === "deleted" ? "old" : "new"), frames: [] };
+  const sides = await Promise.all(splitSides(status).map((side) => (side ? shown(side) : h("div", { class: "diff-filler" }))));
   return { element: h("div", { class: "diff-preview-split" }, sides), frames: [] };
 }
 
@@ -648,7 +684,8 @@ function foldsOf(frames, painted) {
 
 // previewContent is what a Markdown file's Preview shows of file f of diff d's change: how many threads, drafted
 // comments and drafted replies its lines carry, with a way to Source (toSource), which shows them; then documents, the change as the API
-// rendered it, in its frames, or, for a change that leaves the document as it was (none), a line that says so.
+// rendered it, in its frames, under the note it comes with, if any, or, for a change that leaves the document as it was
+// (none), a line that says so.
 function previewContent(f, d, documents, comments, toSource) {
   const sides = sidesOf(d, f);
   const threadCount = comments.threads ? sides.reduce((n, [sha, path]) => n + comments.threads.countAt(sha, path), 0) : 0;
@@ -657,6 +694,7 @@ function previewContent(f, d, documents, comments, toSource) {
   const sourceLink = () => h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: toSource }, "Show Source");
   const note = commentsNote(threadCount, draftCount, replyCount);
   return [...(note ? [h("p", { class: "diff-note" }, h("span", {}, note), sourceLink())] : []),
+    ...(documents && documents.note ? [h("p", { class: "diff-note" }, documents.note)] : []),
     documents ? documents.element : h("p", { class: "diff-note" }, h("span", {}, "No visible changes. See Source."))];
 }
 

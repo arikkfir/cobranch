@@ -93,6 +93,9 @@ export function commentsNote(threadCount, draftCount, replyCount = 0) {
 // The row's background is fixed to the frame, so the bar sits at its edge however deep the block is.
 const row = (kind, bar, fill) => ".md-" + kind + ":not(" + inlineOrCell + ")::before{background:linear-gradient(to right," + bar + " 0 3px," + fill + " 3px) fixed}";
 
+// anyMark lists the classes the API marks a change with.
+const anyMark = ".md-added,.md-removed,.md-changed";
+
 // inlineOrCell are the marked elements that aren't rows of their own: words, links, and a table's parts.
 const inlineOrCell = "ins,del,a,tr,td,th,thead,tbody,tfoot";
 
@@ -119,17 +122,29 @@ const foldStyle = "body>details.md-fold{padding:0}" +
   "details.md-fold[open]>summary::before{mask:" + foldGlyph + "}" +
   "details.md-fold>summary:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--color-border-focus)}";
 
-// markStyle draws a rendered change in its frame, on top of a rendered document's style, as Commit · Markdown preview
-// does: each block a row, 24px in from the card's sides; an added block on status/success with its bar, a removed one
-// struck through in fg/muted on status/danger, a changed one under a status/info bar, with its added words on
-// status/success and its removed ones struck through on status/danger; a code block's lines, whole; a drawn diagram
-// marked as the code block it was drawn from; and the blocks between changes folded (foldStyle).
-export const markStyle = "html{overflow-x:clip}body{padding:var(--space-12) 0}" +
+// rowLayout lays out a Markdown file's rendered change as Commit · Markdown preview does: each block a row, 24px in
+// from the card's sides.
+const rowLayout = "body{padding:var(--space-12) 0}" +
   blocks("*") + "{margin:0;padding:var(--space-4) var(--space-24)}" + blocks("*+*") + "{margin-top:var(--space-4)}" +
   blocks(":is(h1,h2,h3,h4,h5,h6)") + "{padding-top:var(--space-8)}" +
   blocks(":is(ul,ol)") + "{padding-block:0;padding-left:calc(var(--space-24) + var(--space-16))}li{padding-block:var(--space-4)}" +
   blocks(":is(pre,table,blockquote,hr)") + "{margin-inline:var(--space-24)}" + blocks("pre") + "{padding:var(--space-12)}" + blocks(":is(table,hr)") + "{padding:0}" +
   blocks("table") + "{max-width:calc(100% - 2 * var(--space-24))}" + blocks("blockquote") + "{padding-inline:var(--space-16)}" +
+  "figure.diagram{margin-inline:var(--space-24)}";
+
+// pageLayout lays out an MDX page's rendered change: each block as the page itself lays it out, since a component's
+// padding is part of it, in a document 24px in from the card's sides, with a fold's row still across the frame. A
+// tab's panel shows when it changed, though its tab isn't the selected one, unless its side of a split hides it
+// (sideStyle).
+const pageLayout = "body{padding:var(--space-12) var(--space-24)}body>details.md-fold>summary{margin-inline:calc(-1 * var(--space-24))}" +
+  "details.md-fold[open]>summary{margin-bottom:var(--space-12)}:where(.tab-panel[hidden]):is(" + anyMark + ",:has(" + anyMark + ")){display:block}";
+
+// marks draws a rendered change's marks in its frame, on top of a rendered document's style, as Commit · Markdown
+// preview does: an added block on status/success with its bar, a removed one struck through in fg/muted on
+// status/danger, a changed one under a status/info bar, with its added words on status/success and its removed ones
+// struck through on status/danger; a code block's lines, whole; a drawn diagram marked as the code block it was drawn
+// from; and the blocks between changes folded (foldStyle).
+const marks = "html{overflow-x:clip}" +
   ":is(.md-added,.md-removed,.md-changed):not(" + inlineOrCell + "){position:relative}" +
   ":is(.md-added,.md-removed,.md-changed):not(" + inlineOrCell + ")::before{content:\"\";position:absolute;z-index:-1;inset:0 -100vw}" +
   row("added", "var(--color-status-success-fg)", "var(--color-status-success-bg)") +
@@ -138,11 +153,15 @@ export const markStyle = "html{overflow-x:clip}body{padding:var(--space-12) 0}" 
   ".md-removed{color:var(--color-fg-muted);text-decoration:line-through}.md-removed img{opacity:.5}" +
   ":is(pre,figure.diagram).md-added,:is(tr,td,th).md-added,tr.md-added>*{background:var(--color-status-success-bg)}" +
   ":is(pre,figure.diagram).md-removed,:is(tr,td,th).md-removed,tr.md-removed>*{background:var(--color-status-danger-bg)}" +
-  "figure.diagram{margin-inline:var(--space-24)}figure.diagram.md-changed{box-shadow:inset 3px 0 0 var(--color-status-info-fg)}" +
+  "figure.diagram.md-changed{box-shadow:inset 3px 0 0 var(--color-status-info-fg)}" +
   ":is(td,th).md-changed{box-shadow:inset 3px 0 0 var(--color-status-info-fg)}" +
   ":is(ins,del,a):is(.md-added,.md-removed,.md-changed){padding:0 var(--space-2);border-radius:var(--radius-sm)}" +
   "ins.md-added{background:var(--color-status-success-bg);text-decoration:none}del.md-removed{background:var(--color-status-danger-bg)}" +
   "a.md-changed{background:var(--color-status-info-bg)}pre :is(ins,del){display:block;padding:0;border-radius:0}" + foldStyle;
+
+// markStyle draws a Markdown file's rendered change, and pageMarkStyle an MDX page's.
+export const markStyle = rowLayout + marks;
+export const pageMarkStyle = marks + pageLayout;
 
 // sideStyle draws one side of a rendered change laid out Split, after markStyle: the old document ("old"), without
 // what the change added, or the new one ("new"), without what it removed.
