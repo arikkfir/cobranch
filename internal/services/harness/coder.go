@@ -114,11 +114,14 @@ func (r *run) drive(ctx context.Context) error {
 		sctx, cancel = context.WithDeadline(ctx, r.deadline)
 		defer cancel()
 	}
-	if !r.overdue() {
-		err = r.coding(sctx, s.turns)
+	timedOut := "Timed out after " + r.kit.Timeout.String() + "."
+	if r.overdue() {
+		return recordFailure(span, r.fail(ctx, timedOut))
 	}
-	if r.overdue() && !errors.Is(err, ErrRefused) {
-		err = r.fail(ctx, "Timed out after "+r.kit.Timeout.String()+".")
+	// The program's work ends without an error only once the task ended, which a deadline that passes after it must
+	// not fail again.
+	if err = r.coding(sctx, s.turns); err != nil && r.overdue() && !errors.Is(err, ErrRefused) {
+		err = r.fail(ctx, timedOut)
 	}
 	return recordFailure(span, err)
 }

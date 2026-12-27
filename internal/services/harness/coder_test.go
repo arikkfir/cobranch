@@ -29,6 +29,8 @@ type program struct {
 	acts     []act
 	started  bool
 	closed   bool
+	// closeFor is how long the program takes to stop.
+	closeFor time.Duration
 }
 
 // act is one thing a program does: a turn of the model, a call of one of the task's tools, which it runs, the result
@@ -125,6 +127,7 @@ func (p *program) ran(ctx context.Context, c harness.Call) *harness.Result {
 }
 
 func (p *program) Close(context.Context) error {
+	time.Sleep(p.closeFor)
 	p.closed = true
 	return nil
 }
@@ -212,7 +215,30 @@ func coderCases() []harnessCase {
 				t.Errorf("%d calls of the task's tool ran at once, want one", most)
 			}
 		})
-	return append(cases, restartedCoderCases()...)
+	return slices.Concat(cases, restartedCoderCases(), timedCoderCases())
+}
+
+// timedCoderCases are the cases of a program's task at its kind's timeout.
+func timedCoderCases() []harnessCase {
+	var cases []harnessCase
+	add := adder(&cases)
+	add(harnessCase{name: "a task that ends just before its timeout", kind: &kind{kit: harness.Kit{Timeout: time.Minute}},
+		startedAgo: time.Minute - time.Second, want: kinds("input", "turn", "state"),
+		program: &program{rounds: [][]act{finishing()}, closeFor: 1100 * time.Millisecond}},
+		func(t *testing.T, c *cobranch, _ *program, _ *echo) {
+			if got := c.last(t)["state"]; got != string(agents.TaskSucceeded) {
+				t.Errorf("the task ended %v, want it left as it finished", got)
+			}
+		})
+	add(harnessCase{name: "a task past its kind's timeout", kind: &kind{kit: harness.Kit{Timeout: time.Minute}}, startedAgo: 2 * time.Minute,
+		want: kinds("state"), program: &program{rounds: [][]act{finishing()}}},
+		func(t *testing.T, c *cobranch, p *program, e *echo) {
+			failedWith("Timed out after 1m0s.")(t, c, nil, e)
+			if p.started {
+				t.Error("the program was started for a task that had timed out")
+			}
+		})
+	return cases
 }
 
 // restartedCoderCases are the cases of a program's task whose pod started again, and of one that never starts it.
@@ -244,14 +270,6 @@ func restartedCoderCases() []harnessCase {
 		program: &program{resumed: true, rounds: [][]act{finishing()}}},
 		func(t *testing.T, c *cobranch, _ *program, e *echo) {
 			failedWith("The model took 1 turns without finishing")(t, c, nil, e)
-		})
-	add(harnessCase{name: "a task past its kind's timeout", kind: &kind{kit: harness.Kit{Timeout: time.Minute}}, startedAgo: 2 * time.Minute,
-		want: kinds("state"), program: &program{rounds: [][]act{finishing()}}},
-		func(t *testing.T, c *cobranch, p *program, e *echo) {
-			failedWith("Timed out after 1m0s.")(t, c, nil, e)
-			if p.started {
-				t.Error("the program was started for a task that had timed out")
-			}
 		})
 	add(harnessCase{name: "a task its kind ends", kind: &kind{kit: harness.Kit{End: &agents.StateChange{State: agents.TaskSucceeded, Summary: "Nothing to stamp."}}},
 		want: kinds("input", "state"), program: &program{}},
