@@ -1,7 +1,8 @@
 #!/bin/sh
 # Fetches one of OpenCode's builds from npm, at the version and checksum pinned here, and keeps its binary. The
 # version is the one internal/adapters/opencode names: change both together, with each build's checksum, the SHA-512
-# npm's registry gives for its archive, in hex.
+# npm's registry gives for its archive, in hex. Check the builds' size against the memory limit of the container that
+# copies them into a task's pod (openCodeCopyResources in internal/adapters/jobcluster), which must stay above it.
 #
 #   fetch.sh <glibc or musl, the C library the build needs> <the binary's file>
 set -eu
