@@ -71,6 +71,10 @@ func askProgramCases() []chatCase {
 		`{"calls":[{"id":"a","name":"ask","arguments":{"question":"Main or tidy?"}}]}`), agents.EntryState, `{"state":"waiting"}`)
 	first := &program{rounds: [][]act{append([]act{took(asking), ran(asking)}, finishing()...)}}
 	next, late := &program{resumed: true, rounds: [][]act{finishing()}}, &program{resumed: true, rounds: [][]act{finishing()}}
+	// The turn that asked was too large to record whole, so the transcript holds its call without the question's words.
+	wordless, large := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
+		`{"calls":[{"id":"a","name":"ask","arguments":{},"dropped":true}]}`), agents.EntryState, `{"state":"waiting"}`),
+		&program{resumed: true, rounds: [][]act{finishing()}}
 	restarted := kinds("input", "turn", "state", "state", "input", "turn", "state")
 	return []chatCase{
 		{name: "a program's question, and its answer", branch: "tidy", threads: map[uuid.UUID]*thread{}, program: first,
@@ -110,6 +114,12 @@ func askProgramCases() []chatCase {
 					t.Fatalf("the transcript's entries are %v, after %d waits", got, c.waited)
 				}
 				containsAll(t, late.sent[0], "Answered, in the thread after your question:", "Tidy.")
+			}},
+		{name: "a program's pod that starts again once its question is answered, after a turn too large to record whole", branch: "tidy",
+			state: agents.TaskWaiting, thread: ours, threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
+				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}, olivia}}},
+			entries: wordless, program: large, check: func(t *testing.T, _ *cobranch, _ *model) {
+				containsAll(t, large.sent[0], "Answered, in the thread after your question:", "Tidy.")
 			}},
 	}
 }

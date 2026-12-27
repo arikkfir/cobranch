@@ -101,10 +101,10 @@ func (r *run) answered(ctx context.Context) (string, error) {
 }
 
 // asked is the question of the ask an earlier pod stopped in, as the thread holds it, where the transcript holds that
-// call: a pod can stop before it records the turn that asked.
+// call with its words: a pod can stop before it records the turn that asked, and records one too large without them.
 func (r *run) asked() (string, bool) {
 	var a askArgs
-	if r.interrupted == nil || r.interrupted.Name != askSpec.Name || json.Unmarshal(r.interrupted.Arguments, &a) != nil {
+	if r.interrupted == nil || r.interrupted.Name != askSpec.Name || r.interrupted.Dropped || json.Unmarshal(r.interrupted.Arguments, &a) != nil {
 		return "", false
 	}
 	return strings.TrimSpace(a.Question), true
