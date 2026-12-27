@@ -15847,7 +15847,7 @@ components:
           enum: [reassigned, issue_closed]
         task:
           $ref: "#/components/schemas/IssueTask"
-        thread:
+        threadID:
           type: string
           format: uuid
           description: The thread of the issue's chat that its plans and its tasks talk in; absent until one does.

@@ -5123,8 +5123,8 @@ type Drive struct {
 	// Task The task an issue's agent assignee works on it in, the newest its assignment gave the agent, by its number among the organization's tasks; absent when no agent is assigned, for a viewer who doesn't read the repository the task works in, and to a visitor, who reads no agent's work.
 	Task *IssueTask `json:"task,omitempty"`
 
-	// Thread The thread of the issue's chat that its plans and its tasks talk in; absent until one does.
-	Thread    *openapi_types.UUID `json:"thread,omitempty"`
+	// ThreadID The thread of the issue's chat that its plans and its tasks talk in; absent until one does.
+	ThreadID  *openapi_types.UUID `json:"threadID,omitempty"`
 	UpdatedAt time.Time           `json:"updatedAt"`
 
 	// Version Counts its changes from 1.

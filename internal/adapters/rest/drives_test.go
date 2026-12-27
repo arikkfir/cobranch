@@ -41,7 +41,7 @@ func TestDriveAPI(t *testing.T) {
 		post("nor does another of Scout's tasks", agentOnTask(1), "/plans", `{"body":"I fix it."}`, 403, "auth.forbidden"),
 		post("an empty plan", agentOnTask(4), "/plans", `{"body":" "}`, 400, "body.empty"),
 		{name: "Scout posts its plan", viewer: agentOnTask(4), method: http.MethodPost, path: drive + "/plans", body: `{"body":"I fix it."}`, wantStatus: 201, wantTag: `"2-`,
-			want:       []string{`"state":"needs_you"`, `"needs":"approval"`, `"messageID":"{message}"`, `"thread":"{thread}"`, `"number":1`, `"state":"waiting"`, `"body":"I fix it."`, `"taskNumber":4`},
+			want:       []string{`"state":"needs_you"`, `"needs":"approval"`, `"messageID":"{message}"`, `"threadID":"{thread}"`, `"number":1`, `"state":"waiting"`, `"body":"I fix it."`, `"taskNumber":4`},
 			wantHeader: map[string]string{"Location": "/v1/orgs/acme/issues/1/chat/threads/{thread}/messages/{message}"}},
 		{name: "the same one again", viewer: agentOnTask(4), method: http.MethodPost, path: drive + "/plans", body: `{"body":"I fix it."}`, wantStatus: 201, wantTag: `"2-`},
 		{name: "the issue needs a person", viewer: maxim, method: http.MethodGet, wantStatus: 200, want: []string{`"drive":{"needs":"approval","paused":false,"state":"needs_you","waitingPlan":1}`}},
