@@ -16,7 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/adapters/opencode"
+	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -150,11 +152,32 @@ func (t *tool) Run(_ context.Context, c harness.Call) (string, error) {
 	return t.name + " ran", nil
 }
 
+// meter is the model proxy's meter, which records what each turn spent and never ends the task.
+type meter struct {
+	mu      sync.Mutex
+	reports []agents.Usage
+}
+
+func (m *meter) RecordSpend(_ context.Context, u agents.Usage) (agents.Spend, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reports = append(m.reports, u)
+	return agents.Spend{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens}, nil
+}
+
+// reported are the turns the proxy reported.
+func (m *meter) reported() []agents.Usage {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.reports)
+}
+
 // bed is what a test of OpenCode runs in: a home and a folder to start in, with a clone below it that holds rules of
-// its own, and the scripted model.
+// its own, and the scripted model behind the pod's model proxy, which reports each turn to meter.
 type bed struct {
 	program *opencode.Program
 	model   *scripted
+	meter   *meter
 	dir     string
 	// pushedCalls counts the requests that reached the tool server the clone's own configuration names.
 	pushedCalls *atomic.Int32
@@ -181,6 +204,16 @@ func (b *bed) checkNothingPushed(t *testing.T) {
 
 // newBed returns a bed whose model answers as plan says; it skips the test without a build of OpenCode.
 func newBed(t *testing.T, plan func(asked) answer) *bed {
+	t.Helper()
+	model := &scripted{plan: plan}
+	b := newBedOn(t, "deepseek", model)
+	b.model = model
+	return b
+}
+
+// newBedOn returns a bed whose OpenCode asks provider, which upstream plays, through the model proxy as a task's pod
+// runs it; it skips the test without a build of OpenCode.
+func newBedOn(t *testing.T, provider string, upstream http.Handler) *bed {
 	t.Helper()
 	binary := os.Getenv(binaryVariable)
 	if _, err := os.Stat(binary); err != nil {
@@ -224,14 +257,20 @@ func newBed(t *testing.T, plan func(asked) answer) *bed {
 			t.Fatal(err)
 		}
 	}
-	model := &scripted{plan: plan}
-	server := httptest.NewServer(model)
+	server := httptest.NewServer(upstream)
 	t.Cleanup(server.Close)
+	spent := &meter{}
+	handler, err := models.Proxy(models.Settings{Provider: provider, Model: "task-model", Key: "the-provider's-key", URL: server.URL}, spent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(handler)
+	t.Cleanup(proxy.Close)
 	env := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
 		"XDG_DATA_HOME=" + filepath.Join(home, ".local/share"), "XDG_STATE_HOME=" + filepath.Join(home, ".local/state"),
 		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache")}
-	return &bed{model: model, dir: dir, pushedCalls: &pushedCalls, program: opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", binary}, Dir: dir,
-		Env: env, Provider: "deepseek", Model: "task-model", ModelURL: server.URL, MaxTokens: 8192, Version: "test"})}
+	return &bed{meter: spent, dir: dir, pushedCalls: &pushedCalls, program: opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", binary}, Dir: dir,
+		Env: env, Provider: provider, Model: "task-model", ModelURL: proxy.URL, MaxTokens: 8192, Version: "test"})}
 }
 
 // session is the bed's session with tools.
@@ -352,6 +391,13 @@ func TestTask(t *testing.T) {
 			strings.Contains(first.System, rulesMark), strings.Contains(first.System, pushedMark))
 	}
 	b.checkNothingPushed(t)
+	b.model.mu.Lock()
+	turnCount := len(b.model.asked)
+	b.model.mu.Unlock()
+	reports := b.meter.reported()
+	if len(reports) != turnCount || len(reports) == 0 || reports[0].Model != "task-model" || reports[0].InputTokens != 100 || reports[0].OutputTokens != 10 {
+		t.Errorf("the model proxy reported %+v, want each of the model's %d turns, with what it read and wrote", reports, turnCount)
+	}
 	t.Logf("the system text is %d bytes, the tools %v", len(first.System), first.Tools)
 }
 
@@ -444,6 +490,65 @@ func TestGaveUp(t *testing.T) {
 	last := steps[len(steps)-1]
 	if !strings.Contains(last.Failure, "reaching its cap") {
 		t.Errorf("the steps end with %+v, want the proxy's reason", shown(steps))
+	}
+}
+
+// proxiedAnswer is what the providers of TestProxied answer every turn with.
+const proxiedAnswer = "PROXIED-ANSWER"
+
+// streams are a streamed turn that says proxiedAnswer and what it spent, as each provider's API sends one, by the
+// path the model proxy asks the provider at.
+var streams = map[string]struct{ path, events string }{
+	"anthropic": {"/v1/messages", `event: message_start
+data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"task-model","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":100,"output_tokens":1}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"` + proxiedAnswer + `"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":10}}
+
+event: message_stop
+data: {"type":"message_stop"}
+
+`},
+	"google": {"/v1beta/models/task-model:streamGenerateContent", `data: {"candidates":[{"content":{"role":"model","parts":[{"text":"` + proxiedAnswer + `"}]},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":10,"totalTokenCount":110}}
+
+`},
+}
+
+// TestProxied has OpenCode ask Anthropic's and Google's APIs through the pod's model proxy, as it asks OpenAI's in
+// every other test here: the proxy sends each turn on, with the provider's key, and reports what it spent.
+func TestProxied(t *testing.T) {
+	t.Parallel()
+	for provider, stream := range streams {
+		t.Run(provider, func(t *testing.T) {
+			t.Parallel()
+			var refused atomic.Int32
+			b := newBedOn(t, provider, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != stream.path || r.Header.Get("X-Api-Key")+r.Header.Get("X-Goog-Api-Key") != "the-provider's-key" {
+					refused.Add(1)
+					http.Error(w, "not a turn the proxy sends on", http.StatusBadRequest)
+					return
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = fmt.Fprint(w, stream.events)
+			}))
+			steps, _ := b.steps(t, session(), "Do the task.")
+			if got, want := shown(steps), []string{"says " + proxiedAnswer, "idle"}; !slices.Equal(got, want) {
+				t.Errorf("steps:\n got %q\nwant %q", got, want)
+			}
+			reports := b.meter.reported()
+			if refused.Load() != 0 || len(reports) == 0 || reports[0].InputTokens != 100 || reports[0].OutputTokens != 10 {
+				t.Errorf("the provider refused %d requests, and the proxy reported %+v, want each turn sent on and reported", refused.Load(), reports)
+			}
+		})
 	}
 }
 
