@@ -49,6 +49,7 @@ type Issues interface {
 	Unrelate(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, kind issues.RelationKind, other int) error
 	Place(ctx context.Context, v issues.Viewer, orgID uuid.UUID, epicNumber, number int, place issues.Place) error
 	Artifacts(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.AttachedArtifact, error)
+	Drives
 }
 
 // issuePriorities maps the domain's priorities to the schema's, by number.
@@ -103,6 +104,7 @@ func issueOf(i issues.Issue) *Issue {
 	if t := i.Task; t != nil {
 		out.Task = &IssueTask{Number: int(t.Number), State: TaskState(strings.ToUpper(string(t.State)))}
 	}
+	out.Drive = issueDrive(i.Drive)
 	if b := i.LiveBranch(); b != nil {
 		out.Branch = &IssueLiveBranch{RepositoryID: b.Repository.ID.String(), RepositorySlug: b.Repository.Slug, Name: b.Name}
 	}
@@ -171,6 +173,9 @@ func issueEvent(e issues.Event) *IssueEvent {
 			Identifier: r.Issue.Identifier(), Deleted: r.IssueDeleted}
 	}
 	out.Artifact = issueEventArtifact(e.Artifact)
+	if d := e.Drive; d != nil {
+		out.Drive = &IssueEventDrive{AgentName: d.AgentName, Needs: driveNeed(d.Needs), Plan: unlessZero(d.PlanNumber)}
+	}
 	return out
 }
 

@@ -325,7 +325,24 @@ func sortedIssues(t *testing.T) *issueFixture {
 	if _, err := f.pool.Exec(context.Background(), "UPDATE repositories SET name = slug WHERE org_id = $1", f.acme.ID); err != nil {
 		t.Fatal(err)
 	}
+	sortedDrives(t, f)
 	return f
+}
+
+// sortedDrives gives ACME-1 an agent asleep, ACME-2 one that waits for a yes and ACME-3 one paused while it plans.
+func sortedDrives(t *testing.T, f *issueFixture) {
+	t.Helper()
+	agentID := uuid.Must(uuid.NewV7())
+	for _, q := range []string{"INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, 'agent', 'Builder', $2)",
+		"INSERT INTO agents (principal_id, org_id, name) VALUES ($1, $2, 'Builder')",
+		`INSERT INTO drives (id, org_id, issue_id, agent_id, state, needs, paused_at)
+		 SELECT gen_random_uuid(), $2, i.id, $1, d.state, d.needs, d.paused_at
+		 FROM (VALUES (1, 'asleep', NULL, NULL), (2, 'needs_you', 'approval', NULL), (3, 'planning', NULL, now())) d (number, state, needs, paused_at)
+		 JOIN issues i ON i.org_id = $2 AND i.number = d.number`} {
+		if _, err := f.pool.Exec(context.Background(), q, agentID, f.acme.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestIssueStoreSorts(t *testing.T) {
@@ -338,6 +355,7 @@ func TestIssueStoreSorts(t *testing.T) {
 		issues.PropertyPriority:   {[]int{1, 3, 2, 4}, []int{2, 3, 1, 4}},
 		issues.PropertyEstimate:   {[]int{3, 1, 2, 4}, []int{2, 1, 3, 4}},
 		issues.PropertyAssignee:   {[]int{2, 1, 4, 3}, []int{1, 2, 4, 3}},
+		issues.PropertyAgent:      {[]int{2, 1, 3, 4}, []int{3, 1, 2, 4}},
 		issues.PropertyCreator:    {[]int{3, 1, 4, 2}, []int{4, 2, 3, 1}},
 		issues.PropertyRepository: {[]int{2, 4, 3, 1}, []int{4, 3, 1, 2}},
 		issues.PropertyEpic:       {[]int{4, 3, 2, 1}, []int{4, 3, 2, 1}}, // none is in one: TestIssueStoreListsEpics

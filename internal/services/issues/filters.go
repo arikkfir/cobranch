@@ -25,6 +25,8 @@ const (
 	PropertyPriority   Property = "priority"
 	PropertyEstimate   Property = "estimate"
 	PropertyAssignee   Property = "assignee"
+	// PropertyAgent is where the agent that works on an issue stands: one of AgentStates.
+	PropertyAgent      Property = "agent"
 	PropertyCreator    Property = "creator"
 	PropertyLabels     Property = "labels"
 	PropertyRepository Property = "repository"
@@ -140,6 +142,7 @@ var filterRules = map[Property]filterRule{
 	PropertyPriority:   {operators: setOperators, kind: valueNames, names: priorityNames},
 	PropertyEstimate:   {operators: setOperators, kind: valueNames, names: []string{"none", "xs", "s", "m", "l", "xl"}},
 	PropertyAssignee:   {operators: setOperators, kind: valueIDs},
+	PropertyAgent:      {operators: setOperators, kind: valueNames, names: append([]string{ValueNone}, AgentStates...)},
 	PropertyCreator:    {operators: setOperators, kind: valueIDs},
 	PropertyLabels:     {operators: setOperators, kind: valueIDs},
 	PropertyRepository: {operators: setOperators, kind: valueIDs},
@@ -151,13 +154,14 @@ var filterRules = map[Property]filterRule{
 	PropertyText:       {operators: []Operator{OperatorContains}, kind: valueText},
 }
 
-// GroupProperties lists what a list groups by. A board's columns take all but the creator.
-var GroupProperties = []Property{PropertyStatus, PropertyPriority, PropertyEstimate, PropertyAssignee, PropertyLabels, PropertyRepository,
-	PropertyEpic, PropertyCreator}
+// GroupProperties lists what a list groups by. A board's columns take all but the creator and the agent's state,
+// which nobody sets by moving a card.
+var GroupProperties = []Property{PropertyStatus, PropertyPriority, PropertyEstimate, PropertyAssignee, PropertyAgent, PropertyLabels,
+	PropertyRepository, PropertyEpic, PropertyCreator}
 
 // SortProperties lists what a list sorts by.
 var SortProperties = []Property{PropertyIdentifier, PropertyTitle, PropertyStatus, PropertyPriority, PropertyEstimate, PropertyAssignee,
-	PropertyCreator, PropertyRepository, PropertyEpic, PropertyCreated, PropertyUpdated, PropertyClosed}
+	PropertyAgent, PropertyCreator, PropertyRepository, PropertyEpic, PropertyCreated, PropertyUpdated, PropertyClosed}
 
 // statusNames lists the statuses' names.
 func statusNames() []string {
@@ -233,7 +237,7 @@ func validateValue(p Property, rule filterRule, value string) error {
 	switch rule.kind {
 	case valueNames:
 		if !slices.Contains(rule.names, value) {
-			return fmt.Errorf("%s is not a %s", strconv.Quote(value), p)
+			return fmt.Errorf("%s is no value of property %s", strconv.Quote(value), p)
 		}
 	case valueIDs:
 		_, err := uuid.Parse(value)
@@ -313,7 +317,7 @@ func listsEpics(f Filter) bool {
 // two, with a *orgs.ValidationError.
 func ValidateGrouping(groupBy []Property) error {
 	invalid := &orgs.ValidationError{Field: "groupBy", Code: "group_by.invalid",
-		Message: "group by up to two of status, priority, estimate, assignee, labels, repository, epic and creator, each once"}
+		Message: "group by up to two of status, priority, estimate, assignee, agent, labels, repository, epic and creator, each once"}
 	if len(groupBy) > MaxGroupingLevels {
 		return invalid
 	}
@@ -329,7 +333,7 @@ func ValidateGrouping(groupBy []Property) error {
 // a *orgs.ValidationError.
 func ValidateSort(sort []SortKey) error {
 	invalid := &orgs.ValidationError{Field: "sort", Code: "sort.invalid",
-		Message: "sort by up to three of identifier, title, status, priority, estimate, assignee, creator, repository, epic, created, updated and closed, each once"}
+		Message: "sort by up to three of identifier, title, status, priority, estimate, assignee, agent, creator, repository, epic, created, updated and closed, each once"}
 	if len(sort) > MaxSortKeys {
 		return invalid
 	}

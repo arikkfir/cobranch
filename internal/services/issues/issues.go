@@ -174,6 +174,8 @@ type Issue struct {
 	// Task is the task its assignee works on it in, when its assignee is an agent; nil otherwise, and for a viewer who
 	// doesn't read the repository the task works in.
 	Task *Task
+	// Drive is where the agent that works on it stands; nil while none does, and for a visitor.
+	Drive *DriveSummary
 	// Repository is the repository it belongs to, whose permissions say who reads and changes it; nil for a viewer who
 	// doesn't read it, even one who reads this issue.
 	Repository *Repository
@@ -282,7 +284,7 @@ type Change struct {
 // Event is something that happened to an issue, by whom and when: issue.created, issue.imported, issue.changed with its changes,
 // issue.branch_linked and issue.branch_unlinked with the branch, issue.relation_added and issue.relation_removed with
 // the relation, issue.artifact_added, issue.artifact_opened, issue.artifact_closed and issue.artifact_removed with the
-// artifact, or issue.task_started, by an agent, with its task.
+// artifact, issue.drive_* (EventKind) with the drive's details, or issue.task_started, by an agent, with its task.
 type Event struct {
 	ID   uuid.UUID
 	Kind string
@@ -309,6 +311,8 @@ type Event struct {
 	Relation *EventRelation
 	// Artifact is the artifact an issue.artifact_* names; nil for the other kinds.
 	Artifact *EventArtifact
+	// Drive is what an issue.drive_* names; nil for the other kinds.
+	Drive *EventDrive
 }
 
 // EventTask is the task an agent assignee started on an issue: its number, the repository it works in (uuid.Nil for

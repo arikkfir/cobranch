@@ -290,6 +290,9 @@ func retireAgents(ctx context.Context, q *queries.Queries, orgID uuid.UUID, push
 		if err := orgEvent(ctx, q, &orgID, push.PusherID, "task.cancelled", t.ID, map[string]any{"number": t.Number}); err != nil {
 			return err
 		}
+		if err := followTask(ctx, q, push.PusherID, t.ID, agents.TaskCancelled); err != nil {
+			return err
+		}
 	}
 	return nil
 }

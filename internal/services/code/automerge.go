@@ -59,7 +59,8 @@ const (
 	AutoMergeMerged AutoMergeReason = "merged"
 	// AutoMergeMergedByHand is someone merging the branch while auto-merge was on.
 	AutoMergeMergedByHand AutoMergeReason = "merged_by_hand"
-	// AutoMergeTurnedOff is someone holding repo.merge turning it off.
+	// AutoMergeTurnedOff is someone holding repo.merge turning it off, or a person who paused the agent that held it, or
+	// closed or reassigned its issue.
 	AutoMergeTurnedOff AutoMergeReason = "turned_off"
 	// AutoMergePushed is a push to the branch by someone who may not merge it: they don't ride on someone else's
 	// say-so.

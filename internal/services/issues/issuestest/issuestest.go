@@ -16,7 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/agents/agentstest"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/repos"
@@ -25,8 +25,9 @@ import (
 // Store is an issues.Store in memory. Repos are the repositories issues may be about, by ID, Live their live
 // branches, by ID, each with its links, which an issue shows, Archived their archived ones, by ID, each with the
 // links it kept, and Labels the organizations' labels, by ID. Agents are the organizations' agents, whom issues may
-// be assigned to too, by ID, each with its organization, and TaskOf, when set, finds the task an agent works on an
-// issue in. Pairs are the relations between issues, oldest first. Fail, when set, fails every write.
+// be assigned to too, by ID, each with its organization, and Tasks, when set, keeps their tasks. Drives are the agents'
+// drives, oldest first, Heads the repositories' default heads, by ID, and AutoMergesEnded the issues whose agents'
+// auto-merges went off. Pairs are the relations between issues, oldest first. Fail, when set, fails every write.
 type Store struct {
 	Orgs   *orgstest.Store
 	Repos  map[uuid.UUID]repos.Repository
@@ -42,8 +43,13 @@ type Store struct {
 	// Orders holds the orders of epics' issues, by the epic's ID.
 	Orders map[uuid.UUID][]uuid.UUID
 	Agents map[uuid.UUID]uuid.UUID
-	TaskOf func(issueID, agentID uuid.UUID) *issues.Task
-	last   map[uuid.UUID]int
+	Tasks  *agentstest.Store
+	Drives []issues.Drive
+	Heads  map[uuid.UUID]string
+
+	AutoMergesEnded []uuid.UUID
+
+	last map[uuid.UUID]int
 	// Stages holds the stages of the live branches, by ID: Active for one it doesn't hold.
 	Stages map[uuid.UUID]issues.Stage
 	// linkOrder orders the live branches' links, by branch and issue, the higher the newer, up to links.
@@ -75,17 +81,14 @@ func NewStore(o *orgstest.Store) *Store {
 	return s
 }
 
-// TasksOf is a TaskOf over the tasks kept answers, oldest first, as an agents' fake keeps them: the newest task the
-// agent works on the issue in.
-func TasksOf(listTasks func() []agents.Task) func(issueID, agentID uuid.UUID) *issues.Task {
-	return func(issueID, agentID uuid.UUID) *issues.Task {
-		for _, t := range slices.Backward(listTasks()) {
-			if t.IssueID == issueID && t.Agent.ID == agentID {
-				return &issues.Task{Number: t.Number, State: t.State, RepoID: t.RepoID}
-			}
+// taskOf finds the newest task the agent works on the issue in; nil for none.
+func (s *Store) taskOf(issueID, agentID uuid.UUID) *issues.Task {
+	for _, t := range slices.Backward(s.Tasks.KeptTasks()) {
+		if t.IssueID == issueID && t.Agent.ID == agentID {
+			return &issues.Task{Number: t.Number, State: t.State, RepoID: t.RepoID}
 		}
-		return nil
 	}
+	return nil
 }
 
 // issueAt finds where the issue is, for the authorizer.
@@ -131,9 +134,9 @@ func (s *Store) filled(issue issues.Issue) issues.Issue {
 			*p = &issues.Principal{ID: (*p).ID, DisplayName: s.Orgs.Names[(*p).ID], IsAgent: s.Agents[(*p).ID] != uuid.Nil}
 		}
 	}
-	issue.Task = nil
-	if a := issue.Assignee; a != nil && a.IsAgent && s.TaskOf != nil {
-		issue.Task = s.TaskOf(issue.ID, a.ID)
+	issue.Task, issue.Drive = nil, nil
+	if a := issue.Assignee; a != nil && a.IsAgent && s.Tasks != nil {
+		issue.Task, issue.Drive = s.taskOf(issue.ID, a.ID), s.summaryOf(issue.ID)
 	}
 	if issue.Repository != nil {
 		r := s.Repos[issue.Repository.ID]
@@ -187,20 +190,20 @@ func (s *Store) linkEvent(actor, issueID uuid.UUID, kind string, b issues.Branch
 }
 
 // Create numbers and records the issue, and links the branches that name it.
-func (s *Store) Create(_ context.Context, actor uuid.UUID, issue issues.Issue) (issues.Issue, error) {
+func (s *Store) Create(ctx context.Context, actor uuid.UUID, issue issues.Issue) (issues.Issue, error) {
 	if s.Fail != nil {
 		return issues.Issue{}, s.Fail
 	}
 	s.last[issue.OrgID]++
 	issue.Number = s.last[issue.OrgID]
-	created := s.insert(actor, issue, "issue.created")
+	created := s.insert(ctx, actor, issue, "issue.created")
 	s.followIssue(actor, created, created.Epic, issues.IssueJoined)
 	return s.filled(created), nil
 }
 
 // Import records the issue under its number with its comments, and links the branches that name it. As the database does,
 // it leaves the epic the issue is in as it was.
-func (s *Store) Import(_ context.Context, actor uuid.UUID, issue issues.Issue, comments []issues.ImportedComment) (issues.Issue, error) {
+func (s *Store) Import(ctx context.Context, actor uuid.UUID, issue issues.Issue, comments []issues.ImportedComment) (issues.Issue, error) {
 	if s.Fail != nil {
 		return issues.Issue{}, s.Fail
 	}
@@ -211,21 +214,21 @@ func (s *Store) Import(_ context.Context, actor uuid.UUID, issue issues.Issue, c
 	s.Comments[issue.ID] = comments
 	epic := issue.Epic
 	issue.Epic = nil
-	s.insert(actor, issue, "issue.imported")
+	s.insert(ctx, actor, issue, "issue.imported")
 	i := s.index(issue.OrgID, issue.Number)
 	s.Issues[i].Epic = epic
 	return s.filled(s.Issues[i]), nil
 }
 
 // insert records the issue and event kind, and links the branches that name it.
-func (s *Store) insert(actor uuid.UUID, issue issues.Issue, kind string) issues.Issue {
+func (s *Store) insert(ctx context.Context, actor uuid.UUID, issue issues.Issue, kind string) issues.Issue {
 	s.Issues = append(s.Issues, issue)
 	s.event(actor, issue.ID, kind, nil)
 	// As the database does, the organization's live branches whose names name the issue link to it, unless it is an epic.
 	for _, b := range s.Live {
 		n, ok := issues.IssueNumberIn(b.Name, s.Orgs.Orgs[issue.OrgID].IssueKey, s.epicNumbers(issue.OrgID)...)
 		if ok && n == issue.Number && b.OrgID == issue.OrgID {
-			s.add(actor, b, issues.BranchLink{IssueID: issue.ID, Verb: issues.VerbFixes, LinkOrigin: issues.LinkOriginName,
+			s.add(ctx, actor, b, issues.BranchLink{IssueID: issue.ID, Verb: issues.VerbFixes, LinkOrigin: issues.LinkOriginName,
 				VerbOrigin: issues.VerbOriginText})
 		}
 	}
@@ -478,6 +481,10 @@ func (s *Store) sortKey(i issues.Issue, p issues.Property, q issues.Query) strin
 		return strconv.Itoa(slices.Index(issues.Estimates, i.Estimate))
 	case issues.PropertyAssignee:
 		return name(i.Assignee)
+	case issues.PropertyAgent:
+		if d := s.summaryOf(i.ID); d != nil {
+			return strconv.Itoa(slices.Index(issues.AgentStates, d.AgentState()))
+		}
 	case issues.PropertyCreator:
 		return name(i.CreatedBy)
 	case issues.PropertyRepository:
@@ -591,6 +598,10 @@ func (s *Store) values(i issues.Issue, p issues.Property, q issues.Query) []stri
 		return one(i.Estimate.String(), i.Estimate != issues.EstimateNone)
 	case issues.PropertyAssignee:
 		return one(idOf(i.Assignee).String(), i.Assignee != nil)
+	case issues.PropertyAgent:
+		if d := s.summaryOf(i.ID); d != nil {
+			return []string{d.AgentState()}
+		}
 	case issues.PropertyCreator:
 		return one(idOf(i.CreatedBy).String(), i.CreatedBy != nil)
 	case issues.PropertyRepository:
@@ -659,7 +670,7 @@ func repoOf(r *issues.Repository) uuid.UUID {
 }
 
 // Update writes the issue over the one at version.
-func (s *Store) Update(_ context.Context, actor uuid.UUID, issue issues.Issue, version int64, changes []issues.Change) (issues.Issue, error) {
+func (s *Store) Update(ctx context.Context, actor uuid.UUID, issue issues.Issue, version int64, changes []issues.Change) (issues.Issue, error) {
 	if s.Fail != nil {
 		return issues.Issue{}, s.Fail
 	}
@@ -675,12 +686,17 @@ func (s *Store) Update(_ context.Context, actor uuid.UUID, issue issues.Issue, v
 	if len(changes) > 0 {
 		s.event(actor, issue.ID, "issue.changed", changes)
 	}
+	if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "assignee" }) {
+		s.endDrive(ctx, actor, issue.ID, issues.EndReassigned)
+	} else if issue.Status.Closed() {
+		s.endDrive(ctx, actor, issue.ID, issues.EndIssueClosed)
+	}
 	s.followChanges(actor, issue, changes)
 	return s.filled(issue), nil
 }
 
 // Delete deletes the issue at version, with its events.
-func (s *Store) Delete(_ context.Context, actor uuid.UUID, issue issues.Issue, version int64) error {
+func (s *Store) Delete(ctx context.Context, actor uuid.UUID, issue issues.Issue, version int64) error {
 	if s.Fail != nil {
 		return s.Fail
 	}
@@ -691,6 +707,8 @@ func (s *Store) Delete(_ context.Context, actor uuid.UUID, issue issues.Issue, v
 	case s.Issues[i].Version != version:
 		return issues.ErrChanged
 	}
+	s.endDrive(ctx, actor, issue.ID, issues.EndIssueClosed)
+	s.Drives = slices.DeleteFunc(s.Drives, func(d issues.Drive) bool { return d.IssueID == issue.ID })
 	s.Issues = slices.Delete(s.Issues, i, i+1)
 	delete(s.Events, issue.ID)
 	s.takeGrants(issue.ID, uuid.Nil)
@@ -746,14 +764,14 @@ func (s *Store) Assignee(_ context.Context, orgID, principalID uuid.UUID) (issue
 	return issues.Principal{ID: principalID, DisplayName: s.Orgs.Names[principalID], IsAgent: agent}, nil
 }
 
-// Transact runs fn, and puts the issues, their events and their relations back as they were when it fails.
+// Transact runs fn, and puts the issues, their events, their relations and their drives back as they were when it fails.
 func (s *Store) Transact(ctx context.Context, _ uuid.UUID, fn func(ctx context.Context) error) error {
-	issues, pairs, events := slices.Clone(s.Issues), slices.Clone(s.Pairs), maps.Clone(s.Events)
+	issues, pairs, events, drives := slices.Clone(s.Issues), slices.Clone(s.Pairs), maps.Clone(s.Events), slices.Clone(s.Drives)
 	for id, list := range events {
 		events[id] = slices.Clone(list)
 	}
 	if err := fn(ctx); err != nil {
-		s.Issues, s.Pairs, s.Events = issues, pairs, events
+		s.Issues, s.Pairs, s.Events, s.Drives = issues, pairs, events, drives
 		return err
 	}
 	return nil
@@ -913,7 +931,7 @@ func (s *Store) ArchivedBranch(_ context.Context, orgID, repoID, branchID uuid.U
 
 // Link links the branch to the issue by hand, or sets the verb of its link by hand, and has the issue follow its
 // branches. A new link without a verb is one of fixes, since a fake branch has no description.
-func (s *Store) Link(_ context.Context, actor uuid.UUID, branch issues.Branch, issueID uuid.UUID, verb issues.Verb) (issues.BranchLink, error) {
+func (s *Store) Link(ctx context.Context, actor uuid.UUID, branch issues.Branch, issueID uuid.UUID, verb issues.Verb) (issues.BranchLink, error) {
 	if s.Fail != nil {
 		return issues.BranchLink{}, s.Fail
 	}
@@ -929,7 +947,7 @@ func (s *Store) Link(_ context.Context, actor uuid.UUID, branch issues.Branch, i
 			s.put(cur, l)
 			if was != verb {
 				s.linkEvent(actor, issueID, "issue.branch_linked", cur, issues.EventBranch{Origin: issues.LinkOriginHand, Verb: verb, PreviousVerb: was})
-				s.follow(actor, issueID, cur, issues.BranchVerbChanged)
+				s.follow(ctx, actor, issueID, cur, issues.BranchVerbChanged)
 			}
 		}
 		return l, nil
@@ -938,12 +956,12 @@ func (s *Store) Link(_ context.Context, actor uuid.UUID, branch issues.Branch, i
 	if verb != "" {
 		l.Verb, l.VerbOrigin = verb, issues.VerbOriginHand
 	}
-	s.add(actor, cur, l)
+	s.add(ctx, actor, cur, l)
 	return l, nil
 }
 
 // Unlink unlinks the branch from the issue by hand, and has the issue follow the branches it has left.
-func (s *Store) Unlink(_ context.Context, actor uuid.UUID, branch issues.Branch, issueID uuid.UUID) error {
+func (s *Store) Unlink(ctx context.Context, actor uuid.UUID, branch issues.Branch, issueID uuid.UUID) error {
 	if s.Fail != nil {
 		return s.Fail
 	}
@@ -957,7 +975,7 @@ func (s *Store) Unlink(_ context.Context, actor uuid.UUID, branch issues.Branch,
 	s.put(cur, l)
 	if linked {
 		s.linkEvent(actor, issueID, "issue.branch_unlinked", cur, issues.EventBranch{Origin: issues.LinkOriginHand})
-		s.follow(actor, issueID, cur, issues.BranchUnlinked)
+		s.follow(ctx, actor, issueID, cur, issues.BranchUnlinked)
 	}
 	return nil
 }
@@ -970,7 +988,7 @@ func (s *Store) put(b issues.Branch, l issues.BranchLink) {
 }
 
 // add links the branch as l says, when it has no link to l's issue, linked or unlinked, and starts the issue.
-func (s *Store) add(actor uuid.UUID, b issues.Branch, l issues.BranchLink) {
+func (s *Store) add(ctx context.Context, actor uuid.UUID, b issues.Branch, l issues.BranchLink) {
 	if current, ok := linkOf(b, l.IssueID); ok && (!current.Unlinked || l.LinkOrigin != issues.LinkOriginHand) {
 		return // linked already, or unlinked by hand, which only a hand links again
 	}
@@ -978,7 +996,7 @@ func (s *Store) add(actor uuid.UUID, b issues.Branch, l issues.BranchLink) {
 	s.links++
 	s.linkOrder[[2]uuid.UUID{b.ID, l.IssueID}] = s.links
 	s.linkEvent(actor, l.IssueID, "issue.branch_linked", b, issues.EventBranch{Origin: l.LinkOrigin, Verb: l.Verb})
-	s.follow(actor, l.IssueID, b, issues.BranchLinked)
+	s.follow(ctx, actor, l.IssueID, b, issues.BranchLinked)
 }
 
 // DeliverMerges delivers nothing: the fake keeps no environments.
@@ -996,7 +1014,7 @@ func (s *Store) stage(id uuid.UUID) issues.Stage {
 
 // follow has the issue follow the live branches linked to it, as the database does after what happened to b, and
 // records issue.changed naming b when that moves it.
-func (s *Store) follow(actor, issueID uuid.UUID, b issues.Branch, event issues.CauseEvent) {
+func (s *Store) follow(ctx context.Context, actor, issueID uuid.UUID, b issues.Branch, event issues.CauseEvent) {
 	i := slices.IndexFunc(s.Issues, func(i issues.Issue) bool { return i.ID == issueID })
 	if i < 0 {
 		return
@@ -1013,6 +1031,9 @@ func (s *Store) follow(actor, issueID uuid.UUID, b issues.Branch, event issues.C
 		return
 	}
 	s.move(i, to, issues.StatusOriginBranches)
+	if to.Closed() {
+		s.endDrive(ctx, actor, issueID, issues.EndIssueClosed)
+	}
 	s.Events[issueID] = append(s.Events[issueID], issues.Event{ID: uuid.New(), Kind: "issue.changed",
 		Actor:   &issues.Principal{ID: actor, DisplayName: s.Orgs.Names[actor]},
 		Changes: []issues.Change{{Field: "status", From: string(from), To: string(to)}}, StatusOrigin: issues.StatusOriginBranches,

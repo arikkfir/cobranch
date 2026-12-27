@@ -85,10 +85,10 @@ RETURNING last;
 
 -- InsertTask records a task, Queued.
 -- name: InsertTask :exec
-INSERT INTO agent_tasks (id, org_id, number, agent_id, kind, assigned_by, title, instructions, repo_id, branch_id, thread_id, issue_id, sha,
-    private, run_id)
+INSERT INTO agent_tasks (id, org_id, number, agent_id, kind, assigned_by, title, instructions, repo_id, branch_id, thread_id, issue_id, drive_id,
+    sha, private, run_id)
 VALUES (@id, @org_id, @number, @agent_id, @kind, sqlc.narg(assigned_by), @title, @instructions, sqlc.narg(repo_id), sqlc.narg(branch_id),
-    sqlc.narg(thread_id), sqlc.narg(issue_id), sqlc.narg(sha), @private, sqlc.narg(run_id));
+    sqlc.narg(thread_id), sqlc.narg(issue_id), sqlc.narg(drive_id), sqlc.narg(sha), @private, sqlc.narg(run_id));
 
 -- ActiveThreadTask finds the number of a task that talks in the thread and has yet to end.
 -- name: ActiveThreadTask :one

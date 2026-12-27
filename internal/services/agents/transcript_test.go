@@ -211,6 +211,10 @@ func TestWorkBranch(t *testing.T) {
 			want: "acme-42-task-7"},
 		{name: "an issue's task on a branch", work: agents.Work{IssueKey: "ACME", IssueNumber: 42,
 			Task: agents.Task{Number: 7, RepoSlug: "website", Branch: "acme-42-login"}}, want: "acme-42-login"},
+		{name: "a task that plans an issue at a commit", work: agents.Work{IssueKey: "ACME", IssueNumber: 42,
+			Task: agents.Task{Number: 7, RepoSlug: "website", SHA: "0123456789abcdef0123456789abcdef01234567"}}, want: "main"},
+		{name: "a task that plans an issue of a repository without a commit", work: agents.Work{IssueKey: "ACME", IssueNumber: 42,
+			Task: agents.Task{Number: 7, RepoSlug: "website", Kind: agents.KindPlan}}},
 		{name: "a task in a repository without a branch", work: agents.Work{Task: agents.Task{Number: 7, RepoSlug: "website"}}, want: "tasks/7"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

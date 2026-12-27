@@ -29,6 +29,7 @@ type Issues interface {
 	Unshare(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, principalID uuid.UUID) error
 	Labels
 	IssueViews
+	Drives
 	List(ctx context.Context, v issues.Viewer, orgID uuid.UUID, req issues.ListRequest) (issues.Page, error)
 	FollowList(ctx context.Context, v issues.Viewer, orgID uuid.UUID, req issues.ListRequest) (<-chan issues.Page, error)
 	Groups(ctx context.Context, v issues.Viewer, orgID uuid.UUID, req issues.ListRequest) (issues.Groups, error)
@@ -79,6 +80,7 @@ func issueOf(i issues.Issue) Issue {
 	if t := i.Task; t != nil {
 		out.Task = &IssueTask{Number: t.Number, State: TaskState(t.State)}
 	}
+	out.Drive = issueDrive(i.Drive)
 	if i.CreatedBy != nil {
 		out.CreatedBy = &Principal{Id: i.CreatedBy.ID, DisplayName: i.CreatedBy.DisplayName, Username: optional(i.CreatedBy.Username)}
 	}
@@ -113,14 +115,17 @@ func issueEpic(e *issues.RelatedIssue) *IssueEpic {
 }
 
 // issueTag is an issue's ETag: its version, then its organization's issue key, then the number and state of the task
-// it shows, a digest of the branches it shows, one of the open issues that block it, one of its epic, an epic's
-// progress, whether its repository is hidden and what the viewer may do, unless that is everything, quoted. The key is
-// in it because a changed key renames the issue without changing its version, and a client holding the old name must
-// read the new; the rest, because it moves on without changing the issue.
+// it shows, its agent's drive's version, a digest of the branches it shows, one of the open issues that block it, one of
+// its epic, an epic's progress, whether its repository is hidden and what the viewer may do, unless that is
+// everything, quoted. The key is in it because a changed key renames the issue without changing its version, and a
+// client holding the old name must read the new; the rest, because it moves on without changing the issue.
 func issueTag(i issues.Issue) string {
 	tag := strconv.FormatInt(i.Version, 10) + "-" + i.Key
 	if i.Task != nil {
 		tag += "-" + strconv.FormatInt(i.Task.Number, 10) + "-" + string(i.Task.State)
+	}
+	if i.Drive != nil {
+		tag += "-d" + strconv.FormatInt(i.Drive.Version, 10)
 	}
 	if len(i.Branches) > 0 {
 		h := fnv.New32a()
@@ -510,6 +515,9 @@ func issueEvent(e issues.Event) IssueEvent {
 		if t.Branch != "" {
 			out.Task.Branch = &t.Branch
 		}
+	}
+	if d := e.Drive; d != nil {
+		out.Drive = &IssueEventDrive{AgentName: d.AgentName, Needs: unlessZero(DriveNeed(d.Needs)), Plan: unlessZero(d.PlanNumber)}
 	}
 	if r := e.Relation; r != nil {
 		out.Relation = &IssueEventRelation{Kind: IssueRelationKind(r.Kind), Number: r.Issue.Number, Identifier: r.Issue.Identifier(), Deleted: r.IssueDeleted}

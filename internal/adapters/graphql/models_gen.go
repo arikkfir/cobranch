@@ -973,6 +973,55 @@ type DiffLine struct {
 	NoNewline bool `json:"noNewline"`
 }
 
+// One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
+type Drive struct {
+	ID    string          `json:"id"`
+	Agent *IssuePrincipal `json:"agent"`
+	// Who assigned the issue to the agent, whose permissions cap each of its tasks; null once they are gone.
+	AssignedBy *IssuePrincipal `json:"assignedBy,omitempty"`
+	State      DriveState      `json:"state"`
+	// What it waits for a person to do; null in any state but NEEDS_YOU.
+	Needs *DriveNeed `json:"needs,omitempty"`
+	// When a person paused it; null while it isn't. A paused drive keeps its state and starts no task.
+	PausedAt *time.Time `json:"pausedAt,omitempty"`
+	// Who paused it; null while it isn't, and once they are gone.
+	PausedBy *IssuePrincipal `json:"pausedBy,omitempty"`
+	// When it ended; null while it is live.
+	EndedAt   *time.Time      `json:"endedAt,omitempty"`
+	EndReason *DriveEndReason `json:"endReason,omitempty"`
+	// Its newest task; null for none, and for a viewer who doesn't read the repository the task works in.
+	Task *IssueTask `json:"task,omitempty"`
+	// The thread of the issue's chat that its plans and its tasks talk in; null until one does.
+	ThreadID *string `json:"threadID,omitempty"`
+	// Its plans, the first first. Only the newest may wait for an answer.
+	Plans     []*DrivePlan `json:"plans"`
+	CreatedAt time.Time    `json:"createdAt"`
+	UpdatedAt time.Time    `json:"updatedAt"`
+	// Counts its changes from 1.
+	Version int `json:"version"`
+}
+
+// One version of what an agent means to do about an issue, a message of the issue's chat.
+type DrivePlan struct {
+	// Its number in its drive, from 1.
+	Number    int            `json:"number"`
+	State     DrivePlanState `json:"state"`
+	MessageID string         `json:"messageID"`
+	ThreadID  string         `json:"threadID"`
+	// What it says, in Markdown; empty once its message was deleted.
+	Body string `json:"body"`
+	// The task that wrote it; null once the task is gone.
+	TaskNumber *int      `json:"taskNumber,omitempty"`
+	PostedAt   time.Time `json:"postedAt"`
+	// Who approved it or asked for changes to it; null while nobody has, and once they are gone.
+	AnsweredBy *IssuePrincipal `json:"answeredBy,omitempty"`
+	AnsweredAt *time.Time      `json:"answeredAt,omitempty"`
+	// The message that asks for changes to it; null for none.
+	ReplyID *string `json:"replyID,omitempty"`
+	// The changes asked for, in Markdown; null for none.
+	Request *string `json:"request,omitempty"`
+}
+
 type Email struct {
 	Email    string `json:"email"`
 	Verified bool   `json:"verified"`
@@ -1272,6 +1321,8 @@ type Issue struct {
 	Assignee *IssuePrincipal `json:"assignee,omitempty"`
 	// The task its agent assignee works on it in, the newest its assignment gave the agent; null when no agent is assigned, for a viewer who doesn't read the repository the task works in, and for a visitor, who reads no agent's work.
 	Task *IssueTask `json:"task,omitempty"`
+	// Where the agent that works on it stands; null when none does, and for a visitor, who reads no agent's work.
+	Drive *IssueDrive `json:"drive,omitempty"`
 	// The repository it belongs to; null for a viewer who doesn't read it.
 	Repository *IssueRepository `json:"repository,omitempty"`
 	// The epic it is in; null for none, for an epic itself, and for a viewer who doesn't read the epic.
@@ -1361,7 +1412,7 @@ type IssueChange struct {
 	To    *string `json:"to,omitempty"`
 }
 
-// One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, LABELS, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all.
+// One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, LABELS, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. AGENT takes those six, with where the agent that works on the issue stands: NEEDS_YOU, PLANNING, WORKING, ASLEEP or PAUSED, or NONE for an issue no agent works on. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all.
 type IssueCondition struct {
 	Property IssueFilterProperty `json:"property"`
 	Operator IssueFilterOperator `json:"operator"`
@@ -1373,6 +1424,17 @@ type IssueDescriptionPreview struct {
 	DescriptionFormat IssueDescriptionFormat `json:"descriptionFormat"`
 	// A Markdown draft rendered, as the Console shows it; null for an empty draft and for an MDX one, which the Console renders in the browser.
 	DescriptionHTML *string `json:"descriptionHTML,omitempty"`
+}
+
+// Where the agent that works on an issue stands, as issueDrive says in full.
+type IssueDrive struct {
+	State DriveState `json:"state"`
+	// What it waits for a person to do; null in any state but NEEDS_YOU.
+	Needs *DriveNeed `json:"needs,omitempty"`
+	// Whether a person paused it, which leaves its state as it is.
+	Paused bool `json:"paused"`
+	// The number of the plan that waits for a person's answer; null for none.
+	WaitingPlan *int `json:"waitingPlan,omitempty"`
 }
 
 // The epic an issue is in.
@@ -1389,7 +1451,7 @@ type IssueEpic struct {
 // Something that happened to an issue.
 type IssueEvent struct {
 	ID string `json:"id"`
-	// issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed or issue.task_started.
+	// issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
 	Kind string `json:"kind"`
 	// Who did it; null once they are gone.
 	Actor *IssuePrincipal `json:"actor,omitempty"`
@@ -1410,6 +1472,8 @@ type IssueEvent struct {
 	Relation *IssueEventRelation `json:"relation,omitempty"`
 	// The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names; null for the other kinds. The event is left out for a visitor who may not open the artifact through the issue now.
 	Artifact *IssueEventArtifact `json:"artifact,omitempty"`
+	// The drive an issue.drive_* is about; null for the other kinds. The event is left out for a visitor, who reads no agent's work.
+	Drive *IssueEventDrive `json:"drive,omitempty"`
 }
 
 // The artifact an event of an issue names.
@@ -1443,6 +1507,16 @@ type IssueEventCause struct {
 	Issue *string `json:"issue,omitempty"`
 	// What happened to it.
 	Event BranchEvent `json:"event"`
+}
+
+// What an issue.drive_* event names of the drive it is about.
+type IssueEventDrive struct {
+	// The drive's agent's name, as it was then.
+	AgentName string `json:"agentName"`
+	// What it waited for a person to do, for an issue.drive_needs_you; null for the other kinds.
+	Needs *DriveNeed `json:"needs,omitempty"`
+	// The number of the plan it posted, or that a person answered; null for none.
+	Plan *int `json:"plan,omitempty"`
 }
 
 // The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue.
@@ -1484,7 +1558,7 @@ type IssueGrant struct {
 
 // One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people, labels or repositories names what its ID is, and an epic's what its number is.
 type IssueGroup struct {
-	// A status's, a priority's or an estimate's name in lower case, as a listed issue's group says, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
+	// A status's, a priority's or an estimate's name, or where an agent stands, in lower case, as a listed issue's group says, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
 	Value      string           `json:"value"`
 	Count      int              `json:"count"`
 	Principal  *IssuePrincipal  `json:"principal,omitempty"`
@@ -1533,7 +1607,7 @@ type IssueInput struct {
 	Priority *IssuePriority `json:"priority,omitempty"`
 	// NONE when left out.
 	Estimate *IssueEstimate `json:"estimate,omitempty"`
-	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads.
+	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing.
 	AssigneeID *string `json:"assigneeID,omitempty"`
 	// The repository it belongs to, one of the organization's where the viewer holds issues.write, or that they read for an import. Whoever reads the repository's issues reads it.
 	RepositoryID string `json:"repositoryID"`
@@ -1575,7 +1649,7 @@ type IssuePatch struct {
 	Status   *IssueStatus   `json:"status,omitempty"`
 	Priority *IssuePriority `json:"priority,omitempty"`
 	Estimate *IssueEstimate `json:"estimate,omitempty"`
-	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads; or null for nobody. Moving the issue from an agent cancels the agent's task, unless it has ended.
+	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
 	AssigneeID graphql.Omittable[*string] `json:"assigneeID,omitempty"`
 	// The repository it moves to, one of the organization's where the viewer holds issues.write. null is refused (BAD_USER_INPUT, repository.required), since every issue belongs to one.
 	RepositoryID graphql.Omittable[*string] `json:"repositoryID,omitempty"`
@@ -2359,6 +2433,8 @@ type Organization struct {
 	Activity *ActivityPage `json:"activity"`
 	// A page of the viewer's own conversation about the organization, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100.
 	Conversation *ChatPage `json:"conversation"`
+	// The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue.
+	IssueDrive *Drive `json:"issueDrive,omitempty"`
 	// The key its issues' identifiers start with, such as ACME in ACME-42; null for a viewer without org.read.
 	IssueKey *string `json:"issueKey,omitempty"`
 	// A page of the organization's issues that a view shows, or that a filter, a grouping and a sort of the request's own show: grouped first, then sorted, then newest first; from the start, or from after, where the previous page's nextCursor says the next one starts. nextCursor counts the rows before the page, one for each group an issue is listed under, so when the list changes between two pages, the next page can repeat an issue or skip one. Without a view or a filter it lists every issue, and no epic: epics show only under a filter with a condition on KIND or on IDENTIFIER. filter, groupBy and sort each replace the view's. A grouped list lists an issue under each group it falls in, so an issue with several labels comes once for each in a grouping by labels; group names one group, by its value at each level, as a listed issue's group says. It takes issues.read, and with it held on some of the organization's repositories or issues alone, it lists only the issues in those. An issue of a repository the viewer doesn't read shows no repository, and a filter treats it as having none; a condition on a branch the viewer doesn't read matches nothing. repositoryID keeps only the issues of one repository. epicNumber keeps only the issues in one epic, which come in the epic's own order without a sort (placeIssueInEpic). first is 1 to 100.
@@ -4436,7 +4512,7 @@ const (
 	AutoMergeEndedReasonMerged AutoMergeEndedReason = "MERGED"
 	// Someone merged the branch, by a push or by asking Cobranch.
 	AutoMergeEndedReasonMergedByHand AutoMergeEndedReason = "MERGED_BY_HAND"
-	// Someone holding repo.merge turned it off.
+	// Someone holding repo.merge turned it off, or a person paused the agent that held it, or closed or reassigned its issue.
 	AutoMergeEndedReasonTurnedOff AutoMergeEndedReason = "TURNED_OFF"
 	// Someone who may not merge the branch pushed to it.
 	AutoMergeEndedReasonPushed AutoMergeEndedReason = "PUSHED"
@@ -5508,6 +5584,258 @@ func (e DiffWhitespace) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// Why a drive ended.
+type DriveEndReason string
+
+const (
+	// The issue was assigned to someone else, or to nobody.
+	DriveEndReasonReassigned DriveEndReason = "REASSIGNED"
+	// The issue was closed.
+	DriveEndReasonIssueClosed DriveEndReason = "ISSUE_CLOSED"
+)
+
+var AllDriveEndReason = []DriveEndReason{
+	DriveEndReasonReassigned,
+	DriveEndReasonIssueClosed,
+}
+
+func (e DriveEndReason) IsValid() bool {
+	switch e {
+	case DriveEndReasonReassigned, DriveEndReasonIssueClosed:
+		return true
+	}
+	return false
+}
+
+func (e DriveEndReason) String() string {
+	return string(e)
+}
+
+func (e *DriveEndReason) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = DriveEndReason(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid DriveEndReason", str)
+	}
+	return nil
+}
+
+func (e DriveEndReason) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *DriveEndReason) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e DriveEndReason) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What a drive in NEEDS_YOU waits for a person to do.
+type DriveNeed string
+
+const (
+	// To approve its plan, or to ask for changes to it.
+	DriveNeedApproval DriveNeed = "APPROVAL"
+	// To answer a question its task asked in its thread.
+	DriveNeedAnswer DriveNeed = "ANSWER"
+	// To resume it, after its task ended before its work did.
+	DriveNeedResume DriveNeed = "RESUME"
+)
+
+var AllDriveNeed = []DriveNeed{
+	DriveNeedApproval,
+	DriveNeedAnswer,
+	DriveNeedResume,
+}
+
+func (e DriveNeed) IsValid() bool {
+	switch e {
+	case DriveNeedApproval, DriveNeedAnswer, DriveNeedResume:
+		return true
+	}
+	return false
+}
+
+func (e DriveNeed) String() string {
+	return string(e)
+}
+
+func (e *DriveNeed) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = DriveNeed(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid DriveNeed", str)
+	}
+	return nil
+}
+
+func (e DriveNeed) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *DriveNeed) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e DriveNeed) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What became of an agent's plan.
+type DrivePlanState string
+
+const (
+	// It waits for a person's answer.
+	DrivePlanStateWaiting  DrivePlanState = "WAITING"
+	DrivePlanStateApproved DrivePlanState = "APPROVED"
+	// A person asked for changes to it.
+	DrivePlanStateChangesAsked DrivePlanState = "CHANGES_ASKED"
+	// A newer one took its place before anyone answered it.
+	DrivePlanStateReplaced DrivePlanState = "REPLACED"
+	// Its drive ended before anyone answered it.
+	DrivePlanStateClosed DrivePlanState = "CLOSED"
+)
+
+var AllDrivePlanState = []DrivePlanState{
+	DrivePlanStateWaiting,
+	DrivePlanStateApproved,
+	DrivePlanStateChangesAsked,
+	DrivePlanStateReplaced,
+	DrivePlanStateClosed,
+}
+
+func (e DrivePlanState) IsValid() bool {
+	switch e {
+	case DrivePlanStateWaiting, DrivePlanStateApproved, DrivePlanStateChangesAsked, DrivePlanStateReplaced, DrivePlanStateClosed:
+		return true
+	}
+	return false
+}
+
+func (e DrivePlanState) String() string {
+	return string(e)
+}
+
+func (e *DrivePlanState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = DrivePlanState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid DrivePlanState", str)
+	}
+	return nil
+}
+
+func (e DrivePlanState) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *DrivePlanState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e DrivePlanState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Where a drive stands.
+type DriveState string
+
+const (
+	// Its agent writes a plan, and can't push.
+	DriveStatePlanning DriveState = "PLANNING"
+	// It waits for a person.
+	DriveStateNeedsYou DriveState = "NEEDS_YOU"
+	// Its agent does what its approved plan says.
+	DriveStateWorking DriveState = "WORKING"
+	// Its agent has nothing left to do now.
+	DriveStateAsleep DriveState = "ASLEEP"
+	// The issue closed or was assigned away.
+	DriveStateEnded DriveState = "ENDED"
+)
+
+var AllDriveState = []DriveState{
+	DriveStatePlanning,
+	DriveStateNeedsYou,
+	DriveStateWorking,
+	DriveStateAsleep,
+	DriveStateEnded,
+}
+
+func (e DriveState) IsValid() bool {
+	switch e {
+	case DriveStatePlanning, DriveStateNeedsYou, DriveStateWorking, DriveStateAsleep, DriveStateEnded:
+		return true
+	}
+	return false
+}
+
+func (e DriveState) String() string {
+	return string(e)
+}
+
+func (e *DriveState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = DriveState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid DriveState", str)
+	}
+	return nil
+}
+
+func (e DriveState) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *DriveState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e DriveState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 // What a tree's entry is: a directory, a file, a symlink, or a submodule, which pins a commit of another repository.
 type EntryKind string
 
@@ -6130,6 +6458,7 @@ const (
 	IssueFilterPropertyPriority   IssueFilterProperty = "PRIORITY"
 	IssueFilterPropertyEstimate   IssueFilterProperty = "ESTIMATE"
 	IssueFilterPropertyAssignee   IssueFilterProperty = "ASSIGNEE"
+	IssueFilterPropertyAgent      IssueFilterProperty = "AGENT"
 	IssueFilterPropertyCreator    IssueFilterProperty = "CREATOR"
 	IssueFilterPropertyLabels     IssueFilterProperty = "LABELS"
 	IssueFilterPropertyRepository IssueFilterProperty = "REPOSITORY"
@@ -6149,6 +6478,7 @@ var AllIssueFilterProperty = []IssueFilterProperty{
 	IssueFilterPropertyPriority,
 	IssueFilterPropertyEstimate,
 	IssueFilterPropertyAssignee,
+	IssueFilterPropertyAgent,
 	IssueFilterPropertyCreator,
 	IssueFilterPropertyLabels,
 	IssueFilterPropertyRepository,
@@ -6163,7 +6493,7 @@ var AllIssueFilterProperty = []IssueFilterProperty{
 
 func (e IssueFilterProperty) IsValid() bool {
 	switch e {
-	case IssueFilterPropertyIdentifier, IssueFilterPropertyKind, IssueFilterPropertyStatus, IssueFilterPropertyPriority, IssueFilterPropertyEstimate, IssueFilterPropertyAssignee, IssueFilterPropertyCreator, IssueFilterPropertyLabels, IssueFilterPropertyRepository, IssueFilterPropertyEpic, IssueFilterPropertyBranches, IssueFilterPropertyRelations, IssueFilterPropertyCreated, IssueFilterPropertyUpdated, IssueFilterPropertyClosed, IssueFilterPropertyText:
+	case IssueFilterPropertyIdentifier, IssueFilterPropertyKind, IssueFilterPropertyStatus, IssueFilterPropertyPriority, IssueFilterPropertyEstimate, IssueFilterPropertyAssignee, IssueFilterPropertyAgent, IssueFilterPropertyCreator, IssueFilterPropertyLabels, IssueFilterPropertyRepository, IssueFilterPropertyEpic, IssueFilterPropertyBranches, IssueFilterPropertyRelations, IssueFilterPropertyCreated, IssueFilterPropertyUpdated, IssueFilterPropertyClosed, IssueFilterPropertyText:
 		return true
 	}
 	return false
@@ -6212,6 +6542,7 @@ const (
 	IssueGroupPropertyPriority   IssueGroupProperty = "PRIORITY"
 	IssueGroupPropertyEstimate   IssueGroupProperty = "ESTIMATE"
 	IssueGroupPropertyAssignee   IssueGroupProperty = "ASSIGNEE"
+	IssueGroupPropertyAgent      IssueGroupProperty = "AGENT"
 	IssueGroupPropertyLabels     IssueGroupProperty = "LABELS"
 	IssueGroupPropertyRepository IssueGroupProperty = "REPOSITORY"
 	IssueGroupPropertyEpic       IssueGroupProperty = "EPIC"
@@ -6223,6 +6554,7 @@ var AllIssueGroupProperty = []IssueGroupProperty{
 	IssueGroupPropertyPriority,
 	IssueGroupPropertyEstimate,
 	IssueGroupPropertyAssignee,
+	IssueGroupPropertyAgent,
 	IssueGroupPropertyLabels,
 	IssueGroupPropertyRepository,
 	IssueGroupPropertyEpic,
@@ -6231,7 +6563,7 @@ var AllIssueGroupProperty = []IssueGroupProperty{
 
 func (e IssueGroupProperty) IsValid() bool {
 	switch e {
-	case IssueGroupPropertyStatus, IssueGroupPropertyPriority, IssueGroupPropertyEstimate, IssueGroupPropertyAssignee, IssueGroupPropertyLabels, IssueGroupPropertyRepository, IssueGroupPropertyEpic, IssueGroupPropertyCreator:
+	case IssueGroupPropertyStatus, IssueGroupPropertyPriority, IssueGroupPropertyEstimate, IssueGroupPropertyAssignee, IssueGroupPropertyAgent, IssueGroupPropertyLabels, IssueGroupPropertyRepository, IssueGroupPropertyEpic, IssueGroupPropertyCreator:
 		return true
 	}
 	return false
@@ -6522,6 +6854,7 @@ const (
 	IssueSortPropertyPriority   IssueSortProperty = "PRIORITY"
 	IssueSortPropertyEstimate   IssueSortProperty = "ESTIMATE"
 	IssueSortPropertyAssignee   IssueSortProperty = "ASSIGNEE"
+	IssueSortPropertyAgent      IssueSortProperty = "AGENT"
 	IssueSortPropertyCreator    IssueSortProperty = "CREATOR"
 	IssueSortPropertyRepository IssueSortProperty = "REPOSITORY"
 	IssueSortPropertyEpic       IssueSortProperty = "EPIC"
@@ -6537,6 +6870,7 @@ var AllIssueSortProperty = []IssueSortProperty{
 	IssueSortPropertyPriority,
 	IssueSortPropertyEstimate,
 	IssueSortPropertyAssignee,
+	IssueSortPropertyAgent,
 	IssueSortPropertyCreator,
 	IssueSortPropertyRepository,
 	IssueSortPropertyEpic,
@@ -6547,7 +6881,7 @@ var AllIssueSortProperty = []IssueSortProperty{
 
 func (e IssueSortProperty) IsValid() bool {
 	switch e {
-	case IssueSortPropertyIdentifier, IssueSortPropertyTitle, IssueSortPropertyStatus, IssueSortPropertyPriority, IssueSortPropertyEstimate, IssueSortPropertyAssignee, IssueSortPropertyCreator, IssueSortPropertyRepository, IssueSortPropertyEpic, IssueSortPropertyCreated, IssueSortPropertyUpdated, IssueSortPropertyClosed:
+	case IssueSortPropertyIdentifier, IssueSortPropertyTitle, IssueSortPropertyStatus, IssueSortPropertyPriority, IssueSortPropertyEstimate, IssueSortPropertyAssignee, IssueSortPropertyAgent, IssueSortPropertyCreator, IssueSortPropertyRepository, IssueSortPropertyEpic, IssueSortPropertyCreated, IssueSortPropertyUpdated, IssueSortPropertyClosed:
 		return true
 	}
 	return false
@@ -6792,6 +7126,7 @@ const (
 	IssueViewPropertyPriority   IssueViewProperty = "PRIORITY"
 	IssueViewPropertyEstimate   IssueViewProperty = "ESTIMATE"
 	IssueViewPropertyAssignee   IssueViewProperty = "ASSIGNEE"
+	IssueViewPropertyAgent      IssueViewProperty = "AGENT"
 	IssueViewPropertyCreator    IssueViewProperty = "CREATOR"
 	IssueViewPropertyLabels     IssueViewProperty = "LABELS"
 	IssueViewPropertyRepository IssueViewProperty = "REPOSITORY"
@@ -6812,6 +7147,7 @@ var AllIssueViewProperty = []IssueViewProperty{
 	IssueViewPropertyPriority,
 	IssueViewPropertyEstimate,
 	IssueViewPropertyAssignee,
+	IssueViewPropertyAgent,
 	IssueViewPropertyCreator,
 	IssueViewPropertyLabels,
 	IssueViewPropertyRepository,
@@ -6826,7 +7162,7 @@ var AllIssueViewProperty = []IssueViewProperty{
 
 func (e IssueViewProperty) IsValid() bool {
 	switch e {
-	case IssueViewPropertyIdentifier, IssueViewPropertyStatus, IssueViewPropertyPriority, IssueViewPropertyEstimate, IssueViewPropertyAssignee, IssueViewPropertyCreator, IssueViewPropertyLabels, IssueViewPropertyRepository, IssueViewPropertyEpic, IssueViewPropertyProgress, IssueViewPropertyBranches, IssueViewPropertyBlockedBy, IssueViewPropertyCreated, IssueViewPropertyUpdated, IssueViewPropertyClosed:
+	case IssueViewPropertyIdentifier, IssueViewPropertyStatus, IssueViewPropertyPriority, IssueViewPropertyEstimate, IssueViewPropertyAssignee, IssueViewPropertyAgent, IssueViewPropertyCreator, IssueViewPropertyLabels, IssueViewPropertyRepository, IssueViewPropertyEpic, IssueViewPropertyProgress, IssueViewPropertyBranches, IssueViewPropertyBlockedBy, IssueViewPropertyCreated, IssueViewPropertyUpdated, IssueViewPropertyClosed:
 		return true
 	}
 	return false

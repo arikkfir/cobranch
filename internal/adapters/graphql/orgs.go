@@ -14,6 +14,7 @@ import (
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/limits"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -97,6 +98,7 @@ var conflicts = map[error]string{
 	repos.ErrOrganizationPrivate: "visibility.organization_private",
 	chats.ErrIDTaken:             "chat.id_taken",
 	chats.ErrDeleted:             "message.deleted",
+	chats.ErrPlan:                "message.plan",
 	chats.ErrBranchArchived:      "branch.archived",
 	code.ErrRunEnded:             "run.ended",
 	code.ErrRunNotWaiting:        "run.not_waiting",
@@ -117,6 +119,14 @@ var conflicts = map[error]string{
 	code.ErrNotManual:            "job.not_manual",
 
 	repos.ErrTerraformEnvironments: "repository.terraform_environments",
+
+	issues.ErrDriveChanged: "drive.changed",
+	issues.ErrDriveEnded:   "drive.ended",
+	issues.ErrDrivePaused:  "drive.paused",
+	issues.ErrDriveRuns:    "drive.runs",
+	issues.ErrAssignerGone: "drive.assigner_gone",
+	issues.ErrPlanAnswered: "plan.answered",
+	issues.ErrPlanDeleted:  "plan.deleted",
 }
 
 // refuse is a field's error with a code and, when reason is set, a stable reason beside it.

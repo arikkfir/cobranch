@@ -59,6 +59,7 @@ type AgentTask struct {
 	Private      bool
 	CapReached   bool
 	RunID        *uuid.UUID
+	DriveID      *uuid.UUID
 }
 
 type AgentTaskEntry struct {
@@ -246,6 +247,23 @@ type DeliveryTerraformRoot struct {
 	Resources    []byte
 	ReportedAt   time.Time
 	Outputs      []byte
+}
+
+type Drive struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	IssueID    uuid.UUID
+	AgentID    uuid.UUID
+	AssignedBy *uuid.UUID
+	State      string
+	Needs      *string
+	PausedAt   *time.Time
+	PausedBy   *uuid.UUID
+	EndedAt    *time.Time
+	EndReason  *string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	Version    int64
 }
 
 type Environment struct {

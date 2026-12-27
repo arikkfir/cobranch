@@ -999,7 +999,7 @@ func TestBranchWaitsOnItsIssues(t *testing.T) {
 			t.Parallel()
 			f := newOrgFixture(t)
 			viewer := withLinks(olivia)(f)
-			f.issues = issues.NewService(&lockedIssues{Store: f.issueStore}, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).WithAgents(f.agents, f.agentStore)
+			f.issues = issues.NewService(&lockedIssues{Store: f.issueStore}, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore})
 			f.issues.SetClock(func() time.Time { return now })
 			notifier := &livetest.Notifier{}
 			f.code.WithNotifier(notifier)

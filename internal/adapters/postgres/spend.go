@@ -272,5 +272,8 @@ func failTask(ctx context.Context, q *queries.Queries, taskID uuid.UUID, reason 
 	if err := orgEvent(ctx, q, &r.OrgID, r.AgentID, "task.failed", taskID, map[string]any{"number": r.Number}); err != nil {
 		return false, err
 	}
+	if err := followTask(ctx, q, r.AgentID, taskID, agents.TaskFailed); err != nil {
+		return false, err
+	}
 	return true, restatusReviewed(ctx, q, r.Kind, r.RepoID, r.Sha)
 }

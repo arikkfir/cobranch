@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"cobranch.dev/internal/adapters/postgres/queries"
-	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/issues"
 )
@@ -108,7 +107,7 @@ func insertIssue(ctx context.Context, q *queries.Queries, actor uuid.UUID, issue
 		out = issueOf(row)
 	}
 	list := []issues.Issue{out}
-	if err := withIssueTasks(ctx, q, list); err != nil {
+	if err := withAgentWork(ctx, q, list); err != nil {
 		return issues.Issue{}, err
 	}
 	return list[0], nil
@@ -174,7 +173,7 @@ func (s *IssueStore) Get(ctx context.Context, orgID uuid.UUID, number int) (issu
 		return issues.Issue{}, fmt.Errorf("finding issue %d: %w", number, err)
 	}
 	list := []issues.Issue{issueOf(row)}
-	if err := withIssueTasks(ctx, scope, list); err != nil {
+	if err := withAgentWork(ctx, scope, list); err != nil {
 		return issues.Issue{}, err
 	}
 	return list[0], nil
@@ -215,7 +214,7 @@ func (s *IssueStore) List(ctx context.Context, orgID uuid.UUID, q issues.Query) 
 	for _, r := range rows {
 		out = append(out, listedIssueOf(r, len(q.GroupBy)))
 	}
-	if err := withIssueTasks(ctx, scope, out); err != nil {
+	if err := withAgentWork(ctx, scope, out); err != nil {
 		return nil, false, err
 	}
 	return out, more, nil
@@ -377,37 +376,66 @@ func (s *IssueStore) Update(ctx context.Context, actor uuid.UUID, issue issues.I
 		if err := holdNewRepository(ctx, q, issue, changes); err != nil {
 			return err
 		}
-		row, err := q.UpdateIssue(ctx, queries.UpdateIssueParams{ID: issue.ID, Version: version, Title: issue.Title, Description: issue.Description,
-			Status: string(issue.Status), StatusOrigin: string(issue.StatusOrigin), Priority: int16(issue.Priority), Estimate: estimateOf(issue.Estimate), AssigneeID: principalID(issue.Assignee),
-			RepoID: issue.Repository.ID, EpicID: epicID(issue), ClosedAt: issue.ClosedAt})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return gone(ctx, q, issue)
-		}
-		if err != nil {
-			return fmt.Errorf("writing the issue: %w", invalidEpic(err))
-		}
-		out.Version, out.UpdatedAt = row.Version, row.UpdatedAt
-		if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "labels" }) {
-			if err := relabel(ctx, q, issue.ID, issue.Labels); err != nil {
+		reason := driveEnd(issue, changes)
+		if reason != "" {
+			if err := endAgentAutoMerges(ctx, q, actor, issue.ID); err != nil {
 				return err
 			}
 		}
-		if len(changes) == 0 {
-			return nil
-		}
-		details := map[string]any{"changes": changesOf(changes)}
-		if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "status" }) {
-			details["statusOrigin"] = issue.StatusOrigin
-		}
-		if err := noteChangedEpics(ctx, actor, issue, changes); err != nil {
+		if err := writeIssue(ctx, q, &out, version, changes); err != nil {
 			return err
 		}
-		return issueEvent(ctx, q, issue.OrgID, actor, "issue.changed", issue.ID, details)
+		if reason != "" {
+			if err := endDrive(ctx, q, issue.OrgID, issue.ID, actor, reason); err != nil {
+				return err
+			}
+			list := []issues.Issue{out}
+			if err := withAgentWork(ctx, q, list); err != nil {
+				return err
+			}
+			out = list[0]
+		}
+		return noteChanges(ctx, q, actor, issue, changes)
 	})
 	if err != nil {
 		return issues.Issue{}, err
 	}
 	return out, nil
+}
+
+// writeIssue writes issue's fields over those of the one at version, and its labels when changes change them, and gives
+// it the version and the time of the write.
+func writeIssue(ctx context.Context, q *queries.Queries, issue *issues.Issue, version int64, changes []issues.Change) error {
+	row, err := q.UpdateIssue(ctx, queries.UpdateIssueParams{ID: issue.ID, Version: version, Title: issue.Title, Description: issue.Description,
+		Status: string(issue.Status), StatusOrigin: string(issue.StatusOrigin), Priority: int16(issue.Priority), Estimate: estimateOf(issue.Estimate), AssigneeID: principalID(issue.Assignee),
+		RepoID: issue.Repository.ID, EpicID: epicID(*issue), ClosedAt: issue.ClosedAt})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return gone(ctx, q, *issue)
+	}
+	if err != nil {
+		return fmt.Errorf("writing the issue: %w", invalidEpic(err))
+	}
+	issue.Version, issue.UpdatedAt = row.Version, row.UpdatedAt
+	if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "labels" }) {
+		return relabel(ctx, q, issue.ID, issue.Labels)
+	}
+	return nil
+}
+
+// noteChanges appends event issue.changed with changes, those actor made to issue, and has the epics they concern
+// follow; nothing without a change.
+func noteChanges(ctx context.Context, q *queries.Queries, actor uuid.UUID, issue issues.Issue, changes []issues.Change) error {
+	if len(changes) == 0 {
+		return nil
+	}
+	details := map[string]any{"changes": changesOf(changes)}
+	if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "status" }) {
+		details["statusOrigin"] = issue.StatusOrigin
+	}
+	if err := noteChangedEpics(ctx, actor, issue, changes); err != nil {
+		return err
+	}
+	return issueEvent(ctx, q, issue.OrgID, actor, "issue.changed", issue.ID, details)
 }
 
 // gone is why an issue's write found no row: issues.ErrNotFound when it was deleted, issues.ErrChanged when it is at
@@ -425,9 +453,12 @@ func gone(ctx context.Context, q *queries.Queries, issue issues.Issue) error {
 // transaction that acts for actor (issues.Store).
 func (s *IssueStore) Delete(ctx context.Context, actor uuid.UUID, issue issues.Issue, version int64) error {
 	return s.db.In(issue.OrgID).Transact(ctx, "deleting the issue", actor, func(ctx context.Context, q *queries.Queries) error {
-		branchIDs, err := q.LockIssueBranches(ctx, issue.ID) // before the issue, as every link change locks them
+		branchIDs, err := q.LockIssueBranches(ctx, []uuid.UUID{issue.ID}) // before the issue, as every link change locks them
 		if err != nil {
 			return fmt.Errorf("locking the issue's branches: %w", err)
+		}
+		if err := stopAgent(ctx, q, actor, issue); err != nil {
+			return err
 		}
 		if issue.Kind == issues.KindEpic {
 			if err := emptyEpic(ctx, q, actor, issue); err != nil {
@@ -455,6 +486,20 @@ func (s *IssueStore) Delete(ctx context.Context, actor uuid.UUID, issue issues.I
 		return orgEvent(ctx, q, &issue.OrgID, actor, "issue.deleted", issue.OrgID,
 			map[string]any{"issue": issue.ID, "number": issue.Number, "title": issue.Title, "repo": issue.Repository.ID})
 	})
+}
+
+// stopAgent ends the drive of an issue about to be deleted, which goes with it, and cancels its task, for actor. The
+// caller holds the issue's branches.
+func stopAgent(ctx context.Context, q *queries.Queries, actor uuid.UUID, issue issues.Issue) error {
+	if err := endAgentAutoMerges(ctx, q, actor, issue.ID); err != nil {
+		return err
+	}
+	if _, err := q.LockDrivenIssue(ctx, issue.ID); errors.Is(err, pgx.ErrNoRows) {
+		return issues.ErrNotFound
+	} else if err != nil {
+		return fmt.Errorf("holding the issue: %w", err)
+	}
+	return endDrive(ctx, q, issue.OrgID, issue.ID, actor, issues.EndIssueClosed)
 }
 
 // LockRepositoryIssues locks what deleting the repository's issues changes, the branches linked to them first and then
@@ -536,12 +581,19 @@ func issueEventOf(r queries.IssueEventsRow) (issues.Event, error) {
 		Cause        *causeJSON `json:"cause"`
 		eventRelation
 		ArtifactID uuid.UUID `json:"artifactID"`
+		// Agent, Needs and Plan are what an event of a drive names (driveEvent).
+		Agent string           `json:"agent"`
+		Needs issues.DriveNeed `json:"needs"`
+		Plan  int              `json:"plan"`
 	}
 	if err := json.Unmarshal(r.Details, &details); err != nil {
 		return issues.Event{}, fmt.Errorf("reading event %s: %w", r.ID, err)
 	}
 	if details.Relation != "" {
 		e.Relation = &issues.EventRelation{Kind: details.Relation, Issue: issues.RelatedIssue{ID: details.OtherIssueID, Number: details.OtherNumber}}
+	}
+	if strings.HasPrefix(r.Kind, "issue.drive_") {
+		e.Drive = &issues.EventDrive{AgentName: details.Agent, Needs: details.Needs, PlanNumber: details.Plan}
 	}
 	if details.ArtifactID != uuid.Nil {
 		e.Artifact = &issues.EventArtifact{ID: details.ArtifactID}
@@ -690,41 +742,6 @@ func issueBlockersOf(raw []byte) []issues.Blocker {
 		blockers = append(blockers, issues.Blocker{ID: b.ID, Number: b.Number, RepositoryID: b.Repo})
 	}
 	return blockers
-}
-
-// issueTasksReader reads the tasks issues gave their agents: a scope of the store's, or a transaction's queries.
-type issueTasksReader interface {
-	IssueTasks(ctx context.Context, issueIDs []uuid.UUID) ([]queries.IssueTasksRow, error)
-}
-
-// withIssueTasks sets on each of list whose assignee is an agent the newest task it gave the agent on it, for a member:
-// a visitor reads no agent's work, which their role may not read at all, so their issues show none.
-func withIssueTasks(ctx context.Context, q issueTasksReader, list []issues.Issue) error {
-	ids := make([]uuid.UUID, 0, len(list))
-	for _, i := range list {
-		if i.Assignee != nil && i.Assignee.IsAgent {
-			ids = append(ids, i.ID)
-		}
-	}
-	if auth.Visiting(ctx) || len(ids) == 0 {
-		return nil
-	}
-	rows, err := q.IssueTasks(ctx, ids)
-	if err != nil {
-		return fmt.Errorf("reading the issues' tasks: %w", err)
-	}
-	tasks := make(map[uuid.UUID]*issues.Task, len(rows))
-	for _, r := range rows {
-		t := &issues.Task{Number: r.Number, State: agents.TaskState(r.State)}
-		if r.RepoID != nil {
-			t.RepoID = *r.RepoID
-		}
-		tasks[r.IssueID] = t
-	}
-	for i := range list {
-		list[i].Task = tasks[list[i].ID]
-	}
-	return nil
 }
 
 func principalID(p *issues.Principal) *uuid.UUID {

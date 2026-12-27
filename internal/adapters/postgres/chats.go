@@ -517,12 +517,18 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 }
 
 // Edit changes the body of a live message of the subject's, at version or at any version for chats.AnyVersion, or
-// chats.ErrChanged (chats.Store).
+// answers chats.ErrChanged, or chats.ErrPlan for an agent's plan (chats.Store).
 func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subject, id uuid.UUID, version int64, body string) (chats.Message, error) {
 	var out chats.Message
 	err := s.changeChat(ctx, actor, subj, "editing the message", func(ctx context.Context, q *queries.Queries) (chats.UpdateKind, chatEvent, error) {
 		if _, err := chatMessage(ctx, q, subj, id); err != nil {
 			return "", chatEvent{}, err
+		}
+		switch isPlan, err := q.IsPlan(ctx, id); {
+		case err != nil:
+			return "", chatEvent{}, fmt.Errorf("reading whether message %s is a plan: %w", id, err)
+		case isPlan:
+			return "", chatEvent{}, chats.ErrPlan
 		}
 		row, err := q.EditChatMessage(ctx, body, id, version)
 		if errors.Is(err, pgx.ErrNoRows) {

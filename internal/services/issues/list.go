@@ -59,7 +59,7 @@ type Groups struct {
 }
 
 // Group is one group of a list: its value, how many issues it holds and, for a grouping by two properties, its
-// groups by the second. Value is a name (a status, a priority, an estimate), an ID (a principal, a label, a
+// groups by the second. Value is a name (a status, a priority, an estimate, where an agent stands), an ID (a principal, a label, a
 // repository), an epic's number, or ValueNone for issues where the property isn't set. A group of people, labels,
 // repositories or an epic says what its value names.
 type Group struct {

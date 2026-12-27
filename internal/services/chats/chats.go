@@ -389,6 +389,10 @@ var ErrBranchArchived = errors.New("the branch is archived; it takes no review")
 // ErrDeleted is an edit of a message that was deleted.
 var ErrDeleted = errors.New("the message was deleted")
 
+// ErrPlan is an edit of a message that is an agent's plan for an issue: what a person approves can't change under
+// their yes, so its agent posts a new version of it instead.
+var ErrPlan = errors.New("the message is a plan: post a new version of it instead")
+
 // ValidateBody reports whether body is a message: not blank, and at most MaxBody characters of UTF-8.
 func ValidateBody(body string) error {
 	return code.ValidateMessage("body", body) //nolint:wrapcheck // a validation error is the caller's answer as it is

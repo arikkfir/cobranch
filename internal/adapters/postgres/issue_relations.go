@@ -76,8 +76,12 @@ func relationEvents(ctx context.Context, q *queries.Queries, actor uuid.UUID, ki
 		map[string]any{"relation": p.Kind.Inverse(), "otherIssueID": p.From.ID, "otherNumber": p.From.Number})
 }
 
-// Lock locks the issues until the transaction of ctx ends (issues.Store).
+// Lock locks the issues until the transaction of ctx ends, after their branches, which an issue that closes changes
+// (issues.Store).
 func (s *IssueStore) Lock(ctx context.Context, issueIDs ...uuid.UUID) error {
+	if _, err := s.db.OfAny(Issues, issueIDs).LockIssueBranches(ctx, issueIDs); err != nil {
+		return fmt.Errorf("locking the issues' branches: %w", err)
+	}
 	if err := s.db.OfAny(Issues, issueIDs).LockIssues(ctx, issueIDs); err != nil {
 		return fmt.Errorf("locking the issues: %w", err)
 	}

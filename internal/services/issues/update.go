@@ -43,7 +43,7 @@ func (s *Service) Update(ctx context.Context, v Viewer, orgID uuid.UUID, number 
 	if len(changes) == 0 && next.StatusOrigin == cur.StatusOrigin {
 		return s.rendered(ctx, g.of(cur))
 	}
-	issue, err := s.save(ctx, v, cur, next, func(ctx context.Context) (Issue, error) {
+	issue, err := s.save(ctx, v, next, assigns(changes), func(ctx context.Context) (Issue, error) {
 		if cur.Status != StatusDuplicate || next.Status == StatusDuplicate {
 			return s.store.Update(ctx, v.ID, next, cur.Version, changes)
 		}
@@ -86,7 +86,7 @@ func (s *Service) apply(ctx context.Context, v Viewer, cur Issue, p Patch, g sig
 	if next, changes, err = s.move(ctx, v, cur, next, changes, p.RepositoryID, g.writable); err != nil {
 		return Issue{}, nil, err
 	}
-	if idOf(next.Assignee) != idOf(cur.Assignee) || next.Repository.ID != cur.Repository.ID {
+	if assigns(changes) || next.Repository.ID != cur.Repository.ID {
 		return next, changes, s.checkAssigneeReads(ctx, next)
 	}
 	return next, changes, nil
@@ -134,17 +134,18 @@ func applyFields(cur Issue, p Patch, now time.Time) (Issue, []Change, error) {
 	return next, changes, nil
 }
 
-// reassign is next assigned to whom id names, without the task of the agent it was assigned to, and its change; next
-// as it is for nil.
+// reassign is next assigned to whom id names, without the drive of the agent it was assigned to, and its change; next
+// as it is for nil, and for whom it is assigned to already, unless that is an idle agent, whom naming once more starts
+// again.
 func (s *Service) reassign(ctx context.Context, cur, next Issue, changes []Change, id *uuid.UUID) (Issue, []Change, error) {
-	if id == nil || *id == idOf(cur.Assignee) {
+	if id == nil || (*id == idOf(cur.Assignee) && !s.idle(next)) {
 		return next, changes, nil
 	}
 	assignee, err := s.assignee(ctx, cur.OrgID, *id)
 	if err != nil {
 		return Issue{}, nil, err
 	}
-	next.Assignee, next.Task = assignee, nil
+	next.Assignee, next.Task, next.Drive = assignee, nil, nil
 	c := Change{Field: "assignee", FromID: idOf(cur.Assignee), ToID: *id}
 	if cur.Assignee != nil {
 		c.From = cur.Assignee.DisplayName
@@ -153,6 +154,11 @@ func (s *Service) reassign(ctx context.Context, cur, next Issue, changes []Chang
 		c.To = assignee.DisplayName
 	}
 	return next, append(changes, c), nil
+}
+
+// assigns reports whether changes assign the issue, to someone or to nobody.
+func assigns(changes []Change) bool {
+	return slices.ContainsFunc(changes, func(c Change) bool { return c.Field == "assignee" })
 }
 
 // move is next in the repository id names, where v holds issues.write, and its change; next as it is for nil. An issue
@@ -223,15 +229,16 @@ func (s *Service) Delete(ctx context.Context, v Viewer, orgID uuid.UUID, number 
 
 // remove deletes issue for v in one transaction, as Delete says.
 func (s *Service) remove(ctx context.Context, v Viewer, issue Issue) error {
-	_, err := s.save(ctx, v, issue, Issue{}, func(ctx context.Context) (Issue, error) {
-		return Issue{}, s.store.Transact(ctx, v.ID, func(ctx context.Context) error {
-			if err := s.unrelateAll(ctx, v, issue); err != nil {
-				return err
-			}
-			return s.store.Delete(ctx, v.ID, issue, issue.Version)
-		})
+	err := s.store.Transact(ctx, v.ID, func(ctx context.Context) error {
+		if err := s.unrelateAll(ctx, v, issue); err != nil {
+			return err
+		}
+		return s.store.Delete(ctx, v.ID, issue, issue.Version)
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("deleting the issue with its relations: %w", err)
+	}
+	return nil
 }
 
 // DeleteOfRepository deletes every issue and epic of one of the organization's repositories for v, each as Delete does.
