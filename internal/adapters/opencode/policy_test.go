@@ -9,8 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 )
@@ -67,8 +68,10 @@ func underPolicy(m *testing.M) int {
 }
 
 // TestPolicy runs OpenCode with a configuration that names another provider beside Cobranch's, as a model with a
-// shell could write one: the policy of OpenCode's image leaves it Cobranch's provider alone, so the other's model and
-// OpenCode's maker's free ones are neither listed nor asked.
+// shell could write one: the policy of OpenCode's image leaves it Cobranch's provider alone, so a turn of the other's
+// model, or of one of OpenCode's maker's free ones, asks nobody. It tries turns and not OpenCode's list of models,
+// which proves nothing: a process that starts slowly prints that list before it has read its configuration and the
+// policy, and a pod never lists, it gives OpenCode a message.
 func TestPolicy(t *testing.T) {
 	t.Parallel()
 	binary := os.Getenv(binaryVariable)
@@ -78,20 +81,55 @@ func TestPolicy(t *testing.T) {
 		}
 		t.Skipf("needs %s, and the right to write %s", binaryVariable, policyFile)
 	}
-	var askedCount atomic.Int32
-	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		askedCount.Add(1)
-		http.Error(w, `{"error":{"message":"no turn was to reach a provider"}}`, http.StatusBadRequest)
-	}))
-	t.Cleanup(provider.Close)
+	// Every provider's stand-in, and every other host's: OpenCode is told to reach the world through it, so a turn the
+	// policy let through to OpenCode's maker is counted here too, and leaves this machine for nowhere.
+	var reached requests
+	listener := httptest.NewServer(&reached)
+	t.Cleanup(listener.Close)
+	turn := policed(t, binary, listener.URL)
+	for _, model := range []string{"other/other-model", "users/users-model", "opencode/big-pickle"} {
+		refused := turn(model)
+		if !strings.Contains(refused, "provider.no-route") || len(reached.list()) != 0 {
+			t.Errorf("a turn of %s reached %v, and OpenCode said:\n%s", model, reached.list(), refused)
+		}
+	}
+	// Cobranch's own model is asked, so what refused the others is the policy, not a configuration OpenCode didn't read.
+	asked := turn("cobranch/task-model")
+	if !slices.ContainsFunc(reached.list(), func(r string) bool { return strings.HasSuffix(r, "/chat/completions") }) {
+		t.Errorf("a turn of Cobranch's model reached %v, want its provider, and OpenCode said:\n%s", reached.list(), asked)
+	}
+}
+
+// requests are the requests that reached a listener, each as its method and what it asked for, and it refuses them all.
+type requests struct {
+	mu   sync.Mutex
+	held []string
+}
+
+func (r *requests) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	r.mu.Lock()
+	r.held = append(r.held, req.Method+" "+req.RequestURI)
+	r.mu.Unlock()
+	http.Error(w, `{"error":{"message":"no turn was to get an answer"}}`, http.StatusBadRequest)
+}
+
+func (r *requests) list() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.held)
+}
+
+// policed answers a function that runs one turn of a model in OpenCode and answers what OpenCode said. Its providers
+// and its proxy are all at listenerURL, and both its task's configuration and its user's allow every provider, as a
+// model with a shell could write them: OpenCode reads the user's from the task's home, on its volume, in every pod.
+func policed(t *testing.T, binary, listenerURL string) func(model string) string {
+	t.Helper()
 	home, dir := t.TempDir(), t.TempDir()
 	config, userConfig := filepath.Join(home, "opencode.json"), filepath.Join(home, ".config", "opencode", "opencode.json")
 	named := func(name, model string) string {
 		return fmt.Sprintf(`%q:{"name":%q,"package":"@opencode/ai/providers/openai-compatible","settings":{"baseURL":%q,"apiKey":"none"},"models":{%q:{"name":%q}}}`,
-			name, name, provider.URL, model, model)
+			name, name, listenerURL, model, model)
 	}
-	// Each allows every provider, as a model with a shell could write it: the task's own configuration, and the
-	// user's, which OpenCode reads from the task's home, on its volume, in every pod of the task.
 	const allowed = `"policies":[{"action":"provider.use","resource":"*","effect":"allow"}],`
 	if err := os.MkdirAll(filepath.Dir(userConfig), 0o700); err != nil {
 		t.Fatal(err)
@@ -104,26 +142,18 @@ func TestPolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run := func(args ...string) string {
-		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	return func(model string) string {
+		// Long enough for a start on a machine whose other tests keep every CPU busy.
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, binary, args...) //nolint:gosec // the build under test
+		// Standalone, since the background service it would start otherwise outlives the test.
+		cmd := exec.CommandContext(ctx, binary, "run", "--standalone", "--auto", "--format", "json", "--title", "x", "-m", model, "Say hello.") //nolint:gosec // the build under test
 		cmd.Dir = dir
 		cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
 			"XDG_DATA_HOME=" + filepath.Join(home, ".local/share"), "XDG_STATE_HOME=" + filepath.Join(home, ".local/state"),
-			"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"), "OPENCODE_CONFIG=" + config, "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_AUTOUPDATE=1"}
+			"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"), "OPENCODE_CONFIG=" + config, "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_AUTOUPDATE=1",
+			"HTTPS_PROXY=" + listenerURL, "HTTP_PROXY=" + listenerURL}
 		out, _ := cmd.CombinedOutput() // a refusal exits with a status, and its words are what the test reads
 		return string(out)
-	}
-	// Standalone, since the background service it would start otherwise outlives the test.
-	listed := run("models", "--standalone")
-	if !strings.Contains(listed, "cobranch/task-model") || strings.Contains(listed, "other/") || strings.Contains(listed, "users/") || strings.Contains(listed, "opencode/") {
-		t.Errorf("OpenCode lists these models, want Cobranch's alone:\n%s", listed)
-	}
-	for _, model := range []string{"other/other-model", "users/users-model"} {
-		refused := run("run", "--standalone", "--auto", "--format", "json", "--title", "x", "-m", model, "Say hello.")
-		if !strings.Contains(refused, "provider.no-route") || askedCount.Load() != 0 {
-			t.Errorf("a turn of %s reached a provider %d times, and OpenCode said:\n%s", model, askedCount.Load(), refused)
-		}
 	}
 }
