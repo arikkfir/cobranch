@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -44,6 +45,12 @@ func (r *run) askThread(ctx context.Context, c Call) (string, error) {
 	if err := r.moveTo(ctx, agents.TaskWaiting); err != nil {
 		return "", err
 	}
+	return r.answer(ctx, question)
+}
+
+// answer waits for the messages others post in the task's thread after the question, moves the task back to running,
+// and answers them as the model reads them.
+func (r *run) answer(ctx context.Context, question uuid.UUID) (string, error) {
 	answers, err := r.await(ctx, question)
 	if ctx.Err() != nil {
 		return "", fmt.Errorf("waiting for an answer: %w", ctx.Err())
@@ -54,7 +61,57 @@ func (r *run) askThread(ctx context.Context, c Call) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "Answered, in the thread after your question:\n\n" + r.showThread(answers), nil
+	return answeredAfter + r.showThread(answers), nil
+}
+
+// answeredAfter is what the model reads before the messages that answer its question.
+const answeredAfter = "Answered, in the thread after your question:\n\n"
+
+// answered is what the model of a pod that started again reads of the question an earlier pod's waited on: the
+// answer, once someone gave it, until when the task waits on as that call did. A program doesn't make again a call
+// its earlier pod stopped in, so the answer reaches its model here. The task stays waiting: it runs again once the
+// program has the answer, which a pod that stops before then must not lose. Empty for a task that doesn't wait.
+func (r *run) answered(ctx context.Context) (string, error) {
+	chat, ok := r.chat()
+	if !ok || r.thread == uuid.Nil || r.state() != agents.TaskWaiting {
+		return "", nil
+	}
+	messages, err := r.cobranch.Thread(ctx, r.work.OrgSlug, chat, r.thread)
+	if err != nil {
+		return "", fmt.Errorf("reading the thread: %w", err)
+	}
+	// The question is the last message the task posted, since it posts nothing while it waits. One that is deleted,
+	// or hasn't the words of the call the earlier pod stopped in, is a question that is gone: no older message stands
+	// in for it.
+	words, known := r.asked()
+	var question uuid.UUID
+	for _, m := range messages {
+		if m.Task != r.work.Task.Number {
+			continue
+		}
+		question = uuid.Nil
+		if !m.Deleted && (!known || strings.TrimSpace(m.Body) == words) {
+			question = m.ID
+		}
+	}
+	answers, err := r.await(ctx, question)
+	switch {
+	case ctx.Err() != nil:
+		return "", fmt.Errorf("waiting for an answer: %w", ctx.Err())
+	case err != nil:
+		return askedBefore + "Reading the answer failed: " + err.Error() + ". Read the thread.", nil
+	}
+	return askedBefore + answeredAfter + r.showThread(answers), nil
+}
+
+// asked is the question of the ask an earlier pod stopped in, as the thread holds it, where the transcript holds that
+// call with its words: a pod can stop before it records the turn that asked, and records one too large without them.
+func (r *run) asked() (string, bool) {
+	var a askArgs
+	if r.interrupted == nil || r.interrupted.Name != askSpec.Name || r.interrupted.Dropped || json.Unmarshal(r.interrupted.Arguments, &a) != nil {
+		return "", false
+	}
+	return strings.TrimSpace(a.Question), true
 }
 
 // moveTo records that the task moves to state, unless it is there already.
@@ -67,6 +124,8 @@ func (r *run) moveTo(ctx context.Context, state agents.TaskState) error {
 
 // state is the task's state: as its transcript last changed it, or as it was when the harness took it.
 func (r *run) state() agents.TaskState {
+	r.recording.Lock()
+	defer r.recording.Unlock()
 	for i := len(r.entries) - 1; i >= 0; i-- {
 		var c agents.StateChange
 		if r.entries[i].Kind == agents.EntryState && json.Unmarshal(r.entries[i].Body, &c) == nil {

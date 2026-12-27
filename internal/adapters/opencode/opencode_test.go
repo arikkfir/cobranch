@@ -10,9 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -36,12 +38,13 @@ const (
 )
 
 // asked is a request the scripted model got: the tools it was offered, its system text, what the user said, what the
-// model is told it thought in its turns before, and how many results of calls the conversation holds.
+// model is told it thought in its turns before, and the results of calls the conversation holds, with how many they are.
 type asked struct {
 	Tools       []string
 	System      string
 	Users       string
 	Thoughts    []string
+	Results     string
 	ResultCount int
 	Stream      bool
 }
@@ -93,6 +96,7 @@ func (m *scripted) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "assistant":
 			a.Thoughts = append(a.Thoughts, msg.ReasoningContent)
 		case "tool":
+			a.Results += string(msg.Content)
 			a.ResultCount++
 		}
 	}
@@ -584,5 +588,121 @@ func TestUnfit(t *testing.T) {
 	var unfit *harness.UnfitError
 	if !errors.As(err, &unfit) || !strings.Contains(unfit.Reason, "glibc") {
 		t.Fatalf("Start answered %v, want an image unfit for want of a C library", err)
+	}
+}
+
+// waiting is a task's tool that lasts until its call is cut short, and says when it began and ended.
+type waiting struct {
+	began, ended chan struct{}
+}
+
+func (*waiting) Spec() harness.Spec {
+	return harness.Spec{Name: "wait", Description: "Waits.", Parameters: json.RawMessage(`{"type":"object","properties":{}}`)}
+}
+
+func (w *waiting) Run(ctx context.Context, _ harness.Call) (string, error) {
+	close(w.began)
+	<-ctx.Done()
+	close(w.ended)
+	return "", fmt.Errorf("waiting: %w", ctx.Err())
+}
+
+// TestClosed has the program close while a call of a task's tool runs, as a pod's does that stops while its task
+// waits for an answer: the call is cut short, so nothing of it goes on beside the task's next program.
+func TestClosed(t *testing.T) {
+	t.Parallel()
+	wait := &waiting{began: make(chan struct{}), ended: make(chan struct{})}
+	b := newBed(t, func(asked) answer { return answer{call: "task_wait", args: `{}`} })
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	c, err := b.program.Start(ctx, session(wait))
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := c.Send(ctx, "Do the task."); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	select {
+	case <-wait.began:
+	case <-ctx.Done():
+		t.Fatal("the model's call never reached the tool")
+	}
+	if err := c.Close(ctx); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	select {
+	case <-wait.ended:
+	case <-time.After(5 * time.Second):
+		t.Error("the call still runs 5 seconds after the program closed")
+	}
+}
+
+// kill kills the processes that run in the bed's folder, OpenCode's, as a node that dies does: they get no word.
+func (b *bed) kill(t *testing.T) {
+	t.Helper()
+	folders, err := filepath.Glob("/proc/[0-9]*/cwd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	killedCount := 0
+	for _, folder := range folders {
+		if at, err := os.Readlink(folder); err != nil || at != b.dir {
+			continue
+		}
+		pid, err := strconv.Atoi(filepath.Base(filepath.Dir(folder)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// One that ended since it was found is gone already.
+		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			t.Fatalf("killing process %d: %v", pid, err)
+		}
+		killedCount++
+	}
+	if killedCount == 0 {
+		t.Fatal("no process runs in the bed's folder")
+	}
+}
+
+// TestKilled has OpenCode killed while a call of a task's tool runs, as a node that dies kills it: the next pod's
+// OpenCode finds the conversation, whose last call never got a result, and its model reads the next message.
+func TestKilled(t *testing.T) {
+	t.Parallel()
+	wait := &waiting{began: make(chan struct{}), ended: make(chan struct{})}
+	b := newBed(t, func(a asked) answer {
+		if strings.Contains(a.Users, "SECOND-MESSAGE") {
+			return answer{text: "Carried on."}
+		}
+		return answer{call: "task_wait", args: `{}`}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	c, err := b.program.Start(ctx, session(wait))
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if err := c.Send(ctx, "FIRST-MESSAGE"); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	select {
+	case <-wait.began:
+	case <-ctx.Done():
+		t.Fatal("the model's call never reached the tool")
+	}
+	b.kill(t)
+	_ = c.Close(ctx) // whatever a program that was killed has to say of its end
+	steps, resumed := b.steps(t, session(&waiting{}), "SECOND-MESSAGE")
+	if !resumed {
+		t.Error("the second pod didn't find the conversation saved")
+	}
+	if got, want := shown(steps), []string{"failed ", "says Carried on.", "idle"}; !slices.Equal(got, want) {
+		t.Fatalf("steps:\n got %q\nwant %q", got, want)
+	}
+	if res := steps[0].Result; res.CallID == "" || res.Name != "" || !strings.Contains(res.Text, "interrupted") {
+		t.Errorf("the call cut short ended as %+v, want its failure under its ID, and no name, which only the first process knew", res)
+	}
+	requests := b.model.requests()
+	if last := requests[len(requests)-1]; last.ResultCount != 1 || !strings.Contains(last.Results, "interrupted") {
+		t.Errorf("the second pod's model read %d results, %q, want the failure of the call cut short", last.ResultCount, last.Results)
 	}
 }
