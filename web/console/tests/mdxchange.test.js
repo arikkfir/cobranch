@@ -82,6 +82,8 @@ test("changeOf points what was removed at the old page's files, and the rest at 
     { name: "an added link", el: () => link({ class: "md-added" }, text()), want: "/new/guide/c.mdx" },
     { name: "a link in a removed block", el: () => link({}, text()), inside: { class: "md-removed" }, want: "/old/docs/c.mdx" },
     { name: "a link whose words were all removed", el: () => link({}, word("del", "md-removed")), want: "/old/docs/c.mdx" },
+    { name: "a link whose words, one bold, were all removed", el: () => link({}, word("del", "md-removed"), new Element("strong", {}, word("del", "md-removed"))), want: "/old/docs/c.mdx" },
+    { name: "a link whose bold word stays", el: () => link({}, word("del", "md-removed"), new Element("strong", {}, text())), want: "/new/guide/c.mdx" },
     { name: "a link some of whose words were removed", el: () => link({}, word("del", "md-removed"), text()), want: "/new/guide/c.mdx" },
     { name: "a link whose words were replaced", el: () => link({}, word("del", "md-removed"), word("ins", "md-added")), want: "/new/guide/c.mdx" },
     { name: "a link the page itself struck through", el: () => link({}, word("del", "")), want: "/new/guide/c.mdx" },

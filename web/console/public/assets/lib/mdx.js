@@ -239,10 +239,14 @@ export async function documentOf(page) {
   return { html: body.innerHTML, style: styleOf(page) };
 }
 
+// holdsRemoved is whether node, of a marked change, holds something, and all of it is what the change removed, in
+// whatever formatting: a mark sits inside the formatting of the words it marks.
+const holdsRemoved = (node) => node.childNodes.length > 0 &&
+  [...node.childNodes].every((n) => (n.localName === "del" && n.classList.contains("md-removed")) || holdsRemoved(n));
+
 // isRemoved is whether el, an element of a marked change, is the old page's: inside what the change removed, or a link
 // that holds nothing else.
-const isRemoved = (el) => !!el.closest(".md-removed") ||
-  (el.localName === "a" && el.childNodes.length > 0 && [...el.childNodes].every((n) => n.localName === "del" && n.classList.contains("md-removed")));
+const isRemoved = (el) => !!el.closest(".md-removed") || (el.localName === "a" && holdsRemoved(el));
 
 // namesImages makes the elements of body, page's, that name an image page imported do so by its path from the
 // repository's root: the address the page got for it names the page's commit, so it differs on each side of a change.
