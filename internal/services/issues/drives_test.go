@@ -44,11 +44,17 @@ func (f *agentFixture) assigned(t *testing.T) issues.Issue {
 func (f *agentFixture) planned(t *testing.T) issues.Issue {
 	t.Helper()
 	issue := f.assigned(t)
+	f.plan(t, issue)
+	return issue
+}
+
+// plan has the issue's agent post thePlan and finish its task, task 1.
+func (f *agentFixture) plan(t *testing.T, issue issues.Issue) {
+	t.Helper()
 	if _, posted, err := f.service.PostPlan(f.working(t, 1), f.builderViewer(), f.acme.ID, issue.Number, thePlan); err != nil || !posted {
 		t.Fatalf("PostPlan = %t, %v", posted, err)
 	}
 	f.tasks.SetState(f.acme.ID, 1, agents.TaskSucceeded)
-	return issue
 }
 
 // drive is the issue's drive as Max reads it.
@@ -385,11 +391,17 @@ func (f *agentFixture) checkPaused(t *testing.T, issue issues.Issue, d issues.Dr
 func (f *agentFixture) approved(t *testing.T) issues.Issue {
 	t.Helper()
 	issue := f.planned(t)
+	f.approve(t, issue)
+	return issue
+}
+
+// approve has Max approve the issue's first plan, and its next task, task 2, run.
+func (f *agentFixture) approve(t *testing.T, issue issues.Issue) {
+	t.Helper()
 	if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1); err != nil {
 		t.Fatalf("ApprovePlan: %v", err)
 	}
 	f.tasks.SetState(f.acme.ID, 2, agents.TaskRunning)
-	return issue
 }
 
 func TestAnswerWhilePaused(t *testing.T) {
@@ -484,7 +496,7 @@ func TestAssignTheSameAgentAgain(t *testing.T) {
 		// before happens to the assigned issue, before the patch.
 		before func(t *testing.T, f *agentFixture, issue issues.Issue)
 		patch  func(f *agentFixture) issues.Patch
-		// started reports whether the patch starts the agent again, with task 2.
+		// started reports whether the patch starts the agent again, with another task.
 		started bool
 	}{
 		{name: "once closed and open again", started: true, before: func(t *testing.T, f *agentFixture, issue issues.Issue) {
@@ -504,10 +516,6 @@ func TestAssignTheSameAgentAgain(t *testing.T) {
 			f.update(t, issue, status(issues.StatusCanceled))
 			f.update(t, issue, status(issues.StatusTodo))
 		}, patch: func(*agentFixture) issues.Patch { return issues.Patch{Title: &title} }},
-		{name: "while it works"},
-		{name: "while it sleeps", before: func(_ *testing.T, f *agentFixture, _ issues.Issue) {
-			f.tasks.SetState(f.acme.ID, 1, agents.TaskFailed)
-		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -532,6 +540,39 @@ func TestAssignTheSameAgentAgain(t *testing.T) {
 				t.Errorf("the issue's drive = %+v, its task %+v; want one that plans", got.Drive, f.task(t, 2))
 			}
 			stands(t, f.drive(t, issue), issues.DrivePlanning, "", 2, agents.TaskQueued)
+		})
+	}
+}
+
+func TestAssignTheAgentAtWorkAgain(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		// before brings the drive of the issue, assigned, to where the issue is assigned to its agent again.
+		before func(t *testing.T, f *agentFixture, issue issues.Issue)
+	}{
+		{"while it plans", func(*testing.T, *agentFixture, issues.Issue) {}},
+		{"while it waits for a resume", func(_ *testing.T, f *agentFixture, _ issues.Issue) { f.tasks.SetState(f.acme.ID, 1, agents.TaskFailed) }},
+		{"while it waits for a yes", func(t *testing.T, f *agentFixture, issue issues.Issue) { f.plan(t, issue) }},
+		{"while it sleeps", func(t *testing.T, f *agentFixture, issue issues.Issue) {
+			f.plan(t, issue)
+			f.approve(t, issue)
+			f.tasks.SetState(f.acme.ID, 2, agents.TaskSucceeded)
+			stands(t, f.drive(t, issue), issues.DriveAsleep, "", 2, agents.TaskSucceeded)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			issue := f.assigned(t)
+			tt.before(t, f, issue)
+			want := f.drive(t, issue)
+			taskCount := len(f.tasks.KeptTasks())
+			f.update(t, issue, issues.Patch{AssigneeID: &f.builder.ID})
+			if got := f.drive(t, issue); got.ID != want.ID || got.State != want.State || len(f.tasks.KeptTasks()) != taskCount {
+				t.Errorf("the drive is %s, %s, after %d tasks; want %s, %s still, after %d", got.ID, got.State, len(f.tasks.KeptTasks()), want.ID, want.State, taskCount)
+			}
 		})
 	}
 }
