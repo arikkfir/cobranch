@@ -238,6 +238,7 @@ const keptVolumes = `-- name: KeptVolumes :many
 SELECT v.id::uuid AS id FROM unnest($1::uuid[]) AS v(id)
 WHERE EXISTS (SELECT FROM agent_tasks t WHERE v.id IN (t.id, t.drive_id) AND t.state IN ('queued', 'running', 'waiting'))
     OR EXISTS (SELECT FROM drives d WHERE d.id = v.id AND (d.ended_at IS NULL OR d.ended_at > $2::timestamptz))
+ORDER BY v.id
 `
 
 // KeptVolumes answers those of ids whose volume stays: a task's that hasn't ended, and a drive's that hasn't ended,

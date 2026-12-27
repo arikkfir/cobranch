@@ -120,4 +120,5 @@ SELECT id, state FROM agent_tasks WHERE id = ANY(@ids::uuid[]);
 -- name: KeptVolumes :many
 SELECT v.id::uuid AS id FROM unnest(@ids::uuid[]) AS v(id)
 WHERE EXISTS (SELECT FROM agent_tasks t WHERE v.id IN (t.id, t.drive_id) AND t.state IN ('queued', 'running', 'waiting'))
-    OR EXISTS (SELECT FROM drives d WHERE d.id = v.id AND (d.ended_at IS NULL OR d.ended_at > @ended_after::timestamptz));
+    OR EXISTS (SELECT FROM drives d WHERE d.id = v.id AND (d.ended_at IS NULL OR d.ended_at > @ended_after::timestamptz))
+ORDER BY v.id;

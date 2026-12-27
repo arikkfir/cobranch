@@ -71,25 +71,31 @@ func holds(files []os.DirEntry, name string) bool {
 	return slices.ContainsFunc(files, func(f os.DirEntry) bool { return f.Name() == name })
 }
 
+// repositoryKey is where a clone's Git configuration names the repository it is of, by ID, which a new slug or a new
+// address of the Git server leaves as it is.
+const repositoryKey = "cobranch.repositoryid"
+
 // reuse readies files, which an earlier pod left in the workspace, for the task, and answers the clone they hold; false
-// when they hold another repository's, which the task's then replaces: its issue moved to that repository. A task that
-// has no drive finds its own files, and gets them as they are. The tasks of a drive take turns in one clone, which reuse
+// when they hold another repository's, which the task's then replaces: its issue moved to the task's. A task that has no
+// drive finds its own files, and gets them as they are. The tasks of a drive take turns in one clone, which reuse
 // fetches: one that plans gets it at its commit, and the first that works moves it to the drive's branch. From then on
-// the files are the work itself, and every task gets them as the last one left them.
+// the files are the work itself, and every task, one that plans again too, gets them as the last one left them.
 func (w *Workspace) reuse(ctx context.Context, work agents.Work, files []os.DirEntry) (harness.Clone, bool, error) {
 	clone := harness.Clone{Branch: work.Branch(), Commit: work.Task.SHA}
 	if work.Drive == nil || !holds(files, ".git") {
 		return clone, true, nil
 	}
-	origin, err := w.run(ctx, "config", "--local", "--default", "", "--get", "remote.origin.url")
+	repoID := work.Task.RepoID.String()
+	heldRepoID, err := w.run(ctx, "config", "--local", "--default", repoID, "--get", repositoryKey)
 	switch {
 	case err != nil:
 		return harness.Clone{}, false, fmt.Errorf("finding which repository the workspace holds: %w", err)
-	case origin != w.remote(work):
+	case heldRepoID != repoID:
+		slog.WarnContext(ctx, "The drive's issue moved to another repository, whose clone replaces the workspace's files", "repository", work.Task.RepoSlug)
 		return harness.Clone{}, false, nil
 	}
-	if _, err := w.run(ctx, "fetch", "--quiet", "--no-tags", "origin"); err != nil {
-		return harness.Clone{}, false, fmt.Errorf("fetching repository %s: %w", work.Task.RepoSlug, err)
+	if err := w.fetch(ctx, work); err != nil {
+		return harness.Clone{}, false, err
 	}
 	branchRef, err := w.run(ctx, "for-each-ref", "--format=%(refname)", "refs/heads/"+work.OwnBranch())
 	switch {
@@ -105,6 +111,17 @@ func (w *Workspace) reuse(ctx context.Context, work agents.Work, files []os.DirE
 		return harness.Clone{}, false, fmt.Errorf("readying the drive's clone: %w", err)
 	}
 	return clone, true, nil
+}
+
+// fetch brings the clone's branches of origin up to date, from where the Git server has the repository now.
+func (w *Workspace) fetch(ctx context.Context, work agents.Work) error {
+	if _, err := w.run(ctx, "config", "--local", "remote.origin.url", w.remote(work)); err != nil {
+		return fmt.Errorf("setting the clone's origin: %w", err)
+	}
+	if _, err := w.run(ctx, "fetch", "--quiet", "--no-tags", "origin"); err != nil {
+		return fmt.Errorf("fetching repository %s: %w", work.Task.RepoSlug, err)
+	}
+	return nil
 }
 
 // renew puts the workspace's clone, which only tasks that planned had, at clone's commit, or on its branch when it has
@@ -146,7 +163,7 @@ func (w *Workspace) clone(ctx context.Context, work agents.Work, partial []os.Di
 	if err := os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("removing a clone an earlier pod didn't finish: %w", err)
 	}
-	args := []string{"clone", "--quiet", "--no-tags"}
+	args := []string{"clone", "--quiet", "--no-tags", "--config", repositoryKey + "=" + t.RepoID.String()}
 	if t.Branch != "" && t.SHA == "" {
 		args = append(args, "--branch", t.Branch)
 	}

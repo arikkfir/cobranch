@@ -303,7 +303,9 @@ type driveCase struct {
 	// plans says the task plans, at Third; branchTask is the number of the drive's first task that works, 0 for none.
 	plans      bool
 	branchTask int64
-	repo       string
+	// repo is the slug of the task's repository, website when empty, and moved says it isn't the first plan's.
+	repo  string
+	moved bool
 	// want is the clone the task gets, its Commit by its subject, and wantReadme what README.md then says.
 	want       harness.Clone
 	wantReadme string
@@ -343,7 +345,10 @@ func driveCases() []driveCase {
 		{name: "finds a clone that an earlier task's pod died making", left: func(t *testing.T, dir string) {
 			writeFiles(t, dir, map[string]string{cloneDir(ofDrive(9, 0, "")) + "/README.md": ""})
 		}, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
-		{name: "works in the repository its issue moved to", left: half, branchTask: 8, repo: "docs", want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
+		{name: "works in the repository its issue moved to", left: half, branchTask: 8, repo: "docs", moved: true,
+			want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
+		{name: "goes on in its repository under another slug", left: half, branchTask: 8, repo: "docs",
+			want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "A try", wantLoose: true},
 		{name: "finds no clone where the last task removed it", left: func(t *testing.T, dir string) {
 			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
 				t.Fatal(err)
@@ -381,6 +386,9 @@ func TestPrepareForADrive(t *testing.T) {
 				task = ofDrive(9, tt.branchTask, third)
 			}
 			task.Task.RepoSlug = cmp.Or(tt.repo, "website")
+			if tt.moved {
+				task.Task.RepoID = uuid.New()
+			}
 			tt.checkPrepare(t, w, dir, task)
 		})
 	}
@@ -397,6 +405,11 @@ func (tt driveCase) checkPrepare(t *testing.T, w *Workspace, dir string, task ag
 	readme, readErr := os.ReadFile(filepath.Join(dir, "README.md"))
 	if err != nil || clone != tt.want || readErr != nil || string(readme) != tt.wantReadme {
 		t.Errorf("Prepare() = %+v, %v, with README.md %q, %v; want %+v and %q", clone, err, readme, readErr, tt.want, tt.wantReadme)
+	}
+	if tt.repo != "" {
+		if origin := gitIn(t, dir, "remote", "get-url", "origin"); origin != w.remote(task) {
+			t.Errorf("the clone's origin is %s, want %s", origin, w.remote(task))
+		}
 	}
 	if loose := slices.Contains(fileNames(t, dir), "notes"); loose != tt.wantLoose {
 		t.Errorf("the last task's loose file is there: %t, want %t", loose, tt.wantLoose)
