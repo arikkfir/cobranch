@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -646,6 +647,12 @@ func TestLoadAgent(t *testing.T) {
 			"COBRANCH_MODEL_PROVIDER": "anthropic", "COBRANCH_MODEL": "test-model", "COBRANCH_MODEL_URL": "http://127.0.0.1:8090"}, check: func(c Agent) bool {
 			return c.ModelKeyFile == "" && c.ModelURL.String() == "http://127.0.0.1:8090"
 		}},
+		{name: "OpenCode's builds", env: with(map[string]string{"COBRANCH_MODEL_URL": "http://127.0.0.1:8090", "COBRANCH_MODEL_MAX_INPUT_TOKENS": "128000",
+			"COBRANCH_OPENCODE_BINARIES": "/cobranch/bin/opencode-glibc,/cobranch/bin/opencode-musl"}), check: func(c Agent) bool {
+			return slices.Equal(c.OpenCodeBinaries, []string{"/cobranch/bin/opencode-glibc", "/cobranch/bin/opencode-musl"}) && c.ModelMaxInputTokens == 128000
+		}},
+		{name: "OpenCode's builds without the pod's proxy", env: with(map[string]string{"COBRANCH_OPENCODE_BINARIES": "/cobranch/bin/opencode-glibc"}),
+			wantErr: "COBRANCH_OPENCODE_BINARIES takes COBRANCH_MODEL_URL"},
 		{name: "nothing", env: map[string]string{},
 			wantErr: "the agent takes COBRANCH_MODEL, COBRANCH_MODEL_KEY_FILE, COBRANCH_MODEL_PROVIDER, COBRANCH_REST_URL, COBRANCH_TOKEN_FILE"},
 		{name: "no turns", env: with(map[string]string{"COBRANCH_MAX_TURNS": "0"}), wantErr: "COBRANCH_MODEL_MAX_TOKENS, COBRANCH_MAX_TURNS and COBRANCH_SHELL_TIMEOUT are more than 0"},

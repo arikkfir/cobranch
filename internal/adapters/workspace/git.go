@@ -189,7 +189,7 @@ func (w *Workspace) remote(work agents.Work) string {
 // failure.
 func (w *Workspace) run(ctx context.Context, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir, cmd.Env = w.dir, append(w.environment(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Dir, cmd.Env = w.dir, append(w.Environment(), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))

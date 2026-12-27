@@ -13,6 +13,7 @@ import (
 
 	"cobranch.dev/internal/adapters/mcpclient"
 	"cobranch.dev/internal/adapters/models"
+	"cobranch.dev/internal/adapters/opencode"
 	"cobranch.dev/internal/adapters/restclient"
 	"cobranch.dev/internal/adapters/workspace"
 	"cobranch.dev/internal/services/agents"
@@ -28,7 +29,7 @@ import (
 const restTimeout = time.Minute
 
 // runAgent works the task its token names until the task ends: the harness in the task's pod, which the controller
-// starts, fitted to review tasks. It exits cleanly once the task ends or Cobranch refuses its token, and fails on what a restart may get past,
+// starts, fitted to review tasks, with OpenCode taking the task's turns where the pod holds its builds. It exits cleanly once the task ends or Cobranch refuses its token, and fails on what a restart may get past,
 // for the controller to start the pod again.
 func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	flush, err := telemetry.Setup(ctx, lookup, logs, "agent", buildinfo.Version())
@@ -55,8 +56,17 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	}
 	defer func() { _ = ws.Close() }() // only reads the directory's handle
 	ws.WithGit(workspace.Git{URL: cfg.GitURL, TokenFile: cfg.TokenFile})
-	h := harness.New(api, model, cfg.MaxTurns, ws.Tools()...).WithCheckout(ws).Handle(agents.KindReview, reviewer.New(api)).
+	tools := ws.Tools()
+	if len(cfg.OpenCodeBinaries) > 0 {
+		tools = nil // OpenCode's own file, search and shell tools take their place
+	}
+	h := harness.New(api, model, cfg.MaxTurns, tools...).WithCheckout(ws).Handle(agents.KindReview, reviewer.New(api)).
 		Handle(agents.KindJob, harness.JobRun{})
+	if len(cfg.OpenCodeBinaries) > 0 {
+		h.WithCoder(opencode.New(opencode.Settings{Binaries: cfg.OpenCodeBinaries, Dir: cfg.Workspace, Env: ws.Environment(),
+			Provider: cfg.ModelProvider, Model: cfg.Model, ModelURL: cfg.ModelURL.String(), MaxTokens: cfg.ModelMaxTokens,
+			MaxInputTokens: cfg.ModelMaxInputTokens, Version: buildinfo.Version()}))
+	}
 	if cfg.MCPURL != "" {
 		h.WithToolServer(mcpclient.New(cfg.MCPURL, cfg.TokenFile, buildinfo.Version(), client))
 	}

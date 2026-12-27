@@ -179,6 +179,7 @@ jobs:
             - {name: GOCACHE, value: /go-cache/race}
             - {name: COBRANCH_TEST_DATABASE_URL, value: "postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable"}
             - {name: COBRANCH_TEST_KUBE_ASSETS, value: /workspace/.ci/kube}
+            - {name: COBRANCH_TEST_OPENCODE, value: /workspace/.ci/opencode/opencode}
             # A test that needs the database fails without it, rather than skip.
             - {name: CI, value: "true"}
             - *gomodcache
@@ -252,7 +253,7 @@ jobs:
             requests: {cpu: 250m, memory: 256Mi}
             limits: {memory: 512Mi}
     timeout: 10m
-  # Builds the three images with kaniko, side by side, and keeps each as an artifact, an OCI image layout. Pushes
+  # Builds the four images with kaniko, side by side, and keeps each as an artifact, an OCI image layout. Pushes
   # nothing. Image cobranch reports the commit's short SHA as its version, and compiles on main's Go caches, mounted
   # where its Dockerfile's build keeps Go's.
   images:
@@ -264,6 +265,7 @@ jobs:
       - source: /images/cobranch
       - source: /images/cobranch-console
       - source: /images/cobranch-back-office
+      - source: /images/cobranch-opencode
     pod:
       volumes: *go-cache-volume
       initContainers:
@@ -318,6 +320,19 @@ jobs:
             - --oci-layout-path=/images/cobranch-back-office
           securityContext: *kaniko
           resources: *site-resources
+        # Fetches OpenCode's two builds, 270 MB each, and packs them.
+        - name: opencode
+          image: gcr.io/kaniko-project/executor:v1.23.2-debug
+          args:
+            - --context=dir:///workspace/opencode
+            - --dockerfile=/workspace/opencode/Dockerfile
+            - --no-push
+            - --registry-mirror=mirror.gcr.io
+            - --oci-layout-path=/images/cobranch-opencode
+          securityContext: *kaniko
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {memory: 4Gi}
     timeout: 30m
   # Checks the links of the pages under docs/ against the site as it would be with them: the checkout's pages and every
   # other repository's published ones. The docs-site image's entry point is the check. Google trusts the job of this
@@ -448,6 +463,11 @@ delivery:
       cobranch-back-office:
         source: {artifact: cobranch-back-office}
         repository: cobranch-back-office
+        tags: ["${commit.short}"]
+        environments: [production]
+      cobranch-opencode:
+        source: {artifact: cobranch-opencode}
+        repository: cobranch-opencode
         tags: ["${commit.short}"]
         environments: [production]
     bucket:

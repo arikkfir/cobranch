@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -42,7 +43,17 @@ const (
 	home = "/home/agent"
 	// proxyAddr is where the model proxy listens: in the pod alone.
 	proxyAddr = "127.0.0.1:8090"
+	// openCodeSource is the folder of OpenCode's image that holds what a pod copies into binDir: its builds, one for
+	// each C library, and openCodePolicy, the folder of the one configuration file that every OpenCode of the pod reads
+	// beside the harness's, which allows Cobranch's provider alone.
+	openCodeSource = "/opencode"
+	openCodePolicy = "policy"
+	// openCodePolicyDir is where OpenCode reads the configuration of the whole system from.
+	openCodePolicyDir = "/etc/opencode"
 )
+
+// openCodeBinaries are OpenCode's builds as the image names them, by the C library each needs.
+var openCodeBinaries = []string{"opencode-glibc", "opencode-musl"}
 
 // The Secret keys of a task's pod beside its variables, which never hold a dot.
 const (
@@ -118,8 +129,8 @@ func (c *Cluster) StartTask(ctx context.Context, l taskrunner.Launch) (err error
 
 // taskPodOf is the pod numbered l.Pod of the task: the harness in its agent's image or the agents' default, beside the
 // model proxy, which alone holds the provider's key and reports each turn's spend as the task's token, and after the
-// copy of the cobranch binary it runs. The harness's workspace and home directory are on the volume l names, where the
-// task's next pod finds them.
+// copy of the cobranch binary it runs, and of OpenCode for a task that OpenCode works. The harness's workspace and home
+// directory are on the volume l names, where the task's next pod finds them.
 func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	name := taskPodName(l.Task.ID, l.Pod)
 	deadline := int64(l.Timeout.Seconds())
@@ -148,10 +159,15 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 		VolumeMounts: []corev1.VolumeMount{{Name: volumeFiles, MountPath: workspace, SubPath: volumeWorkspaceDir}, {Name: volumeFiles, MountPath: home, SubPath: volumeHomeDir},
 			{Name: volumeBin, MountPath: binDir, ReadOnly: true}, {Name: volumeToken, MountPath: tokenDir, ReadOnly: true}},
 		Resources: c.cfg.AgentResources}
-	containers := []*corev1.Container{&copyBin, &proxy, &harness}
-	for _, container := range containers {
+	initContainers := []*corev1.Container{&copyBin, &proxy}
+	if l.OpenCode {
+		initContainers = append(initContainers, c.withOpenCode(&harness))
+	}
+	containers := make([]corev1.Container, 0, len(initContainers))
+	for _, container := range append(initContainers, &harness) {
 		container.SecurityContext = &corev1.SecurityContext{AllowPrivilegeEscalation: new(false),
 			Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}}
+		containers = append(containers, *container)
 	}
 	meta := metav1.ObjectMeta{Name: name, Namespace: c.namespace(l.Task.OrgID),
 		Labels: map[string]string{labelTask: l.Task.ID.String(), labelTaskPod: strconv.Itoa(l.Pod)}}
@@ -161,7 +177,7 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	// the task had kept to itself, such as an SSH key.
 	security.FSGroupChangePolicy = new(corev1.FSGroupChangeOnRootMismatch)
 	return &corev1.Pod{ObjectMeta: meta,
-		Spec: corev1.PodSpec{InitContainers: []corev1.Container{copyBin, proxy}, Containers: []corev1.Container{harness},
+		Spec: corev1.PodSpec{InitContainers: containers[:len(containers)-1], Containers: containers[len(containers)-1:],
 			RestartPolicy: corev1.RestartPolicyNever, ActiveDeadlineSeconds: &deadline, EnableServiceLinks: new(false),
 			AutomountServiceAccountToken: new(false), NodeSelector: c.cfg.NodeSelector, Tolerations: c.cfg.Tolerations, Affinity: c.cfg.Affinity,
 			// Pull secrets are the pod's, not a container's: the copy of the binary and the model proxy need them, so an
@@ -171,6 +187,21 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 				{Name: volumeFiles, VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: volumeClaimName(l.VolumeID)}}},
 				{Name: volumeBin, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
 				secretVolume(volumeToken, keyToken, "token"), secretVolume(volumeKey, keyKey, "key")}}}
+}
+
+// withOpenCode has the harness run its task on OpenCode, and answers the container that copies OpenCode's builds and
+// its policy from its image beside the cobranch binary: the harness finds the builds there, and OpenCode the policy
+// where it reads the system's configuration.
+func (c *Cluster) withOpenCode(harness *corev1.Container) *corev1.Container {
+	binaries := make([]string, 0, len(openCodeBinaries))
+	for _, b := range openCodeBinaries {
+		binaries = append(binaries, binDir+"/"+b)
+	}
+	harness.Env = append(harness.Env, corev1.EnvVar{Name: "COBRANCH_OPENCODE_BINARIES", Value: strings.Join(binaries, ",")})
+	harness.VolumeMounts = append(harness.VolumeMounts,
+		corev1.VolumeMount{Name: volumeBin, MountPath: openCodePolicyDir, SubPath: openCodePolicy, ReadOnly: true})
+	return &corev1.Container{Name: "opencode-bin", Image: c.cfg.OpenCodeImage, Command: []string{"cp", "-R", openCodeSource + "/.", binDir},
+		VolumeMounts: []corev1.VolumeMount{{Name: volumeBin, MountPath: binDir}}, Resources: proxyResources}
 }
 
 // pullSecretRefs are the pod's references to the copies of the installation's image pull secrets in its namespace.

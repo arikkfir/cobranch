@@ -162,6 +162,11 @@ type Kit struct {
 	Timeout time.Duration
 	// MayCall answers whether the task may call a tool of the tool server; nil for all of them.
 	MayCall func(ServerTool) bool
+	// Rules are the repository's own rules for agents, as its default branch holds them, which a Coder's program reads
+	// beside the prompt; empty for none, and for a kind that lets the program read the workspace's own.
+	Rules string
+	// ReadOnly leaves a Coder's program without its tools that change files: for a kind that only reads, such as a review.
+	ReadOnly bool
 	// Quiet keeps the task out of its chat, without its tools or a prompt that sends it there: for a kind whose work
 	// reaches people another way, such as a review, whose comments open threads of the branch's chat themselves.
 	Quiet bool
@@ -212,6 +217,8 @@ type Turn struct {
 	Stop string `json:"stop,omitempty"`
 	// Signature is what the provider asks to be sent back with the turn's text, opaque; empty for most.
 	Signature string `json:"signature,omitempty"`
+	// Subagent names the subagent that took the turn, for a task a Coder's program works; empty for the agent's own.
+	Subagent string `json:"subagent,omitempty"`
 }
 
 // Call is a call of a tool that a turn asks for.

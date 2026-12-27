@@ -45,6 +45,8 @@ type api struct {
 	submitErr   error
 	inputs      []code.ReviewInput
 	listed      []string
+	// binary are the files that aren't text, beside every .png.
+	binary []string
 	// threads are the threads of the branch's chat, newest first; posted and settled record what the reviewer did there.
 	threads    []chats.Thread
 	threadErr  error
@@ -105,7 +107,7 @@ func (a *api) File(_ context.Context, _, _, ref, p string) (code.File, error) {
 		return code.File{}, fmt.Errorf("%s at %s: %w", p, ref, reviewer.ErrNotFound)
 	}
 	f := code.File{Path: p, Name: path.Base(p), Kind: code.KindBlob, Text: text}
-	if strings.HasSuffix(p, ".png") {
+	if strings.HasSuffix(p, ".png") || slices.Contains(a.binary, p) {
 		f.Binary, f.Text = true, ""
 	}
 	return f, nil
@@ -449,6 +451,49 @@ func TestIncludedLimit(t *testing.T) {
 	if !strings.Contains(kit.Instructions, "[Cut: the files included hold more than 262144 bytes.]") || strings.Contains(kit.Instructions, "two.md") {
 		t.Errorf("the instructions end %q", kit.Instructions[len(kit.Instructions)-120:])
 	}
+}
+
+// A review gets the repository's own rules for agents as main holds them, for a program that reads them beside its
+// prompt, and may change no file.
+func TestAgentRules(t *testing.T) {
+	long := "r" + strings.Repeat("é", reviewer.MaxIncluded/2)
+	tests := []struct {
+		name    string
+		files   map[string]string
+		binary  []string
+		include []string
+		want    string
+		// wantIncluded is how often the instructions hold main's rules.
+		wantIncluded int
+	}{
+		{name: "main's rules", files: map[string]string{"AGENTS.md": "Sweep north to south.", "docs/AGENTS.md": "Not the root's."}, want: "Sweep north to south."},
+		{name: "a repository without rules", files: map[string]string{"README.md": "Read me."}},
+		{name: "rules the reviewers include already", files: map[string]string{"AGENTS.md": "Sweep north to south."}, include: []string{"*.md"}, wantIncluded: 1},
+		{name: "rules that aren't text", files: map[string]string{"AGENTS.md": "Sweep."}, binary: []string{"AGENTS.md"}},
+		{name: "rules too long to read whole", files: map[string]string{"AGENTS.md": long},
+			want: long[:reviewer.MaxIncluded-1] + "\n\n[Cut: the file holds more than 262144 bytes.]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			a := &api{diff: change("a.go"), files: tt.files, binary: tt.binary, rules: reviewers.Rules{Include: tt.include}}
+			kit, err := reviewer.New(a).Prepare(context.Background(), work())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if kit.Rules != tt.want || !kit.ReadOnly {
+				t.Errorf("the kit's rules are %q, read-only %t; want %q, and no file changed", cutTo(kit.Rules, 80), kit.ReadOnly, cutTo(tt.want, 80))
+			}
+			if got := strings.Count(kit.Instructions, "Sweep north to south."); got != tt.wantIncluded {
+				t.Errorf("the instructions hold main's rules %d times, want %d", got, tt.wantIncluded)
+			}
+		})
+	}
+}
+
+// cutTo is the last n bytes of s, for a message.
+func cutTo(s string, n int) string {
+	return s[max(0, len(s)-n):]
 }
 
 // ran is what a tool's call answered: its output, and its failure, empty for none.

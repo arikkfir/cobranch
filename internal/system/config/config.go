@@ -625,6 +625,12 @@ type Agent struct {
 	ModelURL URL `envconfig:"MODEL_URL"`
 	// ModelMaxTokens is the most tokens a turn may take, for the providers that ask for it.
 	ModelMaxTokens int `envconfig:"MODEL_MAX_TOKENS" default:"8192"`
+	// ModelMaxInputTokens is the most tokens the model reads, which OpenCode shortens a conversation to stay under; 0
+	// where the installation's catalog doesn't say.
+	ModelMaxInputTokens int `envconfig:"MODEL_MAX_INPUT_TOKENS"`
+	// OpenCodeBinaries are the builds of OpenCode that the pod holds, one for each C library an image may have, for a
+	// task whose turns OpenCode takes; empty for the harness's own loop.
+	OpenCodeBinaries []string `envconfig:"OPENCODE_BINARIES"`
 	// Workspace is the directory the task works in.
 	Workspace string `envconfig:"WORKSPACE" default:"/workspace"`
 	// MaxTurns is the most turns of its model a task takes before it fails.
@@ -652,6 +658,9 @@ func LoadAgent(lookup Lookup) (Agent, error) {
 	}
 	if c.ModelMaxTokens < 1 || c.MaxTurns < 1 || c.ShellTimeout <= 0 {
 		return Agent{}, errors.New("COBRANCH_MODEL_MAX_TOKENS, COBRANCH_MAX_TURNS and COBRANCH_SHELL_TIMEOUT are more than 0")
+	}
+	if len(c.OpenCodeBinaries) > 0 && c.ModelURL.URL == nil {
+		return Agent{}, errors.New("COBRANCH_OPENCODE_BINARIES takes COBRANCH_MODEL_URL: OpenCode reaches the model through the pod's proxy, which holds the key")
 	}
 	return c, nil
 }

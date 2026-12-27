@@ -101,6 +101,8 @@ The input travels as text, since [some versions of Gemini](https://discuss.ai.go
 
 There is no search to build. The names say what the tools do, and the model picks from them. The Admin API's tools, `admin_*`, are left out: they take an installation's role, which no agent holds. When the server doesn't list its tools within 30 seconds, the task goes on without them.
 
+A task that [OpenCode](./agents.mdx#opencode) works gets the same two, served by the harness with the task's other tools: its model calls them as `task_cobranch_tools` and `task_cobranch`, and a subagent gets neither.
+
 ## Which tools stay
 
 A tool stays only when it needs the pod or the task's own thread.

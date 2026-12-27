@@ -183,7 +183,7 @@ func TestCredential(t *testing.T) {
 	fill := func(url string) string {
 		cmd := exec.Command("git", "credential", "fill")
 		cmd.Dir, cmd.Stdin = w.dir, strings.NewReader("url="+url+"\n\n")
-		cmd.Env = append(w.environment(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=")
+		cmd.Env = append(w.Environment(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS=")
 		out, _ := cmd.CombinedOutput() // a host without a credential fails, which the answer shows
 		return string(out)
 	}

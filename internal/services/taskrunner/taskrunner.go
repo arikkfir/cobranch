@@ -39,10 +39,14 @@ type Task struct {
 	ID, OrgID, AgentID uuid.UUID
 	Number             int64
 	OrgSlug            string
+	// Kind is what kind of task it is, such as agents.KindReview, and AgentUsername its agent's username.
+	Kind, AgentUsername string
 	// Provider and Model are its agent's model; empty until an admin picks one.
 	Provider, Model string
-	// Cataloged is whether the installation's model catalog holds that model, which the task's calls are priced from.
-	Cataloged bool
+	// Cataloged is whether the installation's model catalog holds that model, which the task's calls are priced from,
+	// and MaxInputTokens the most tokens the catalog says the model reads; 0 when it doesn't say.
+	Cataloged      bool
+	MaxInputTokens int64
 	// Image is its agent's container image; empty for the installation's.
 	Image string
 	// KeyID is the organization secret that holds the provider's key; uuid.Nil when the organization has no such
@@ -129,6 +133,8 @@ type Launch struct {
 	Env map[string]string
 	// Timeout is how long the pod may run.
 	Timeout time.Duration
+	// OpenCode is whether OpenCode takes the task's turns, in place of the harness's own loop: the pod gets its builds.
+	OpenCode bool
 }
 
 // Pod is how a task's newest pod stands, as the cluster reports it.
@@ -178,6 +184,9 @@ type Settings struct {
 	MaxTurns     int
 	ShellTimeout time.Duration
 	MaxTokens    int
+	// OpenCodeAgents are the usernames of the agents whose reviews OpenCode works, in place of the harness's own loop,
+	// while the two are compared.
+	OpenCodeAgents []string
 }
 
 // Service runs the agents' tasks in pods.
