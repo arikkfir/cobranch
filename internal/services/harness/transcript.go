@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"cobranch.dev/internal/services/agents"
@@ -132,23 +133,36 @@ func (s *state) user(m Message) {
 }
 
 // recordable is t as a turn entry can hold it: calls whose arguments aren't JSON carry them as a string, which the
-// tool refuses; and a turn too large for an entry keeps its text's first MaxOutput bytes and drops its calls'
-// arguments, so that each call fails, asking for smaller ones.
+// tool refuses; a turn too large for an entry keeps its thoughts' first MaxOutput bytes; and one still too large keeps
+// its text's first MaxOutput bytes and drops its calls' arguments, so that each call fails, asking for smaller ones.
 func recordable(t Turn) Turn {
+	t.Thoughts = strings.TrimSpace(t.Thoughts)
 	t.Calls = append([]Call(nil), t.Calls...)
 	for i, c := range t.Calls {
 		if !json.Valid(c.Arguments) {
 			t.Calls[i].Arguments = quoted(string(c.Arguments))
 		}
 	}
-	if raw, err := json.Marshal(t); err == nil && len(raw) <= agents.MaxEntry {
+	if fits(t) {
 		return t
+	}
+	if len(t.Thoughts) > MaxOutput {
+		t.ThoughtsSize, t.Thoughts = len(t.Thoughts), cut(t.Thoughts, MaxOutput)
+		if fits(t) {
+			return t
+		}
 	}
 	t.Text, t.Signature = cut(t.Text, MaxOutput), ""
 	for i := range t.Calls {
 		t.Calls[i].Arguments, t.Calls[i].Signature, t.Calls[i].Dropped = json.RawMessage(`{}`), "", true
 	}
 	return t
+}
+
+// fits reports whether an entry can hold t whole.
+func fits(t Turn) bool {
+	raw, err := json.Marshal(t)
+	return err == nil && len(raw) <= agents.MaxEntry
 }
 
 // quoted is s as a JSON string.

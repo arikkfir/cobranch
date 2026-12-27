@@ -339,6 +339,7 @@ func TestRun(t *testing.T) {
 		{name: "a refused token", refuseAt: 2, turns: []harness.Turn{done}, want: kinds("input")},
 	}
 	tt = append(tt, callCases()...)
+	tt = append(tt, thoughtsCases()...)
 	tt = append(tt, kindCases()...)
 	tt = append(tt, coderCases()...)
 	for _, tc := range tt {
@@ -386,6 +387,51 @@ func callCases() []harnessCase {
 					t.Errorf("ran %d, recorded %.200s", len(e.ran), c.entries[1].Body)
 				}
 				resultAt(2, "the turn was too large to record whole", true)(t, c, nil, e)
+			}},
+	}
+}
+
+// thoughtsCases are the cases of turns whose model thinks before it acts.
+func thoughtsCases() []harnessCase {
+	long := strings.Repeat("é", 2*harness.MaxOutput)
+	echoed := func(thoughts string) []harness.Turn {
+		turn := calling(call("a", "echo", `{"text":"hi"}`))
+		turn.Thoughts = thoughts
+		return []harness.Turn{turn, done}
+	}
+	recorded := func(t *testing.T, c *cobranch) harness.Turn {
+		t.Helper()
+		var turn harness.Turn
+		if err := json.Unmarshal(c.entries[1].Body, &turn); err != nil {
+			t.Fatal(err)
+		}
+		return turn
+	}
+	all := kinds("input", "turn", "result", "turn", "state")
+	return []harnessCase{
+		{name: "thoughts are recorded and never sent back", turns: echoed("The floor is\ndirty.\n"), want: all,
+			check: func(t *testing.T, c *cobranch, m *model, _ *echo) {
+				if turn := recorded(t, c); turn.Thoughts != "The floor is\ndirty." || turn.ThoughtsSize != 0 {
+					t.Errorf("recorded the thoughts %q, of %d bytes", turn.Thoughts, turn.ThoughtsSize)
+				}
+				if sent := fmt.Sprintf("%+v", m.requests[1]); strings.Contains(sent, "dirty") {
+					t.Errorf("the model is sent its thoughts back: %s", sent)
+				}
+			}},
+		{name: "blank thoughts", turns: echoed(" \n"), want: all, check: func(t *testing.T, c *cobranch, _ *model, _ *echo) {
+			if body := string(c.entries[1].Body); strings.Contains(body, "thoughts") {
+				t.Errorf("recorded %s, want no thoughts", body)
+			}
+		}},
+		{name: "thoughts too long to record leave the turn's calls whole", turns: echoed(long), want: all,
+			check: func(t *testing.T, c *cobranch, _ *model, e *echo) {
+				turn := recorded(t, c)
+				if turn.ThoughtsSize != len(long) || len(turn.Thoughts) != harness.MaxOutput || !strings.HasPrefix(long, turn.Thoughts) {
+					t.Errorf("recorded %d bytes of thoughts, of %d, want %d of %d", len(turn.Thoughts), turn.ThoughtsSize, harness.MaxOutput, len(long))
+				}
+				if !slices.Equal(e.ran, []string{"hi"}) {
+					t.Errorf("ran %v, want the call to run", e.ran)
+				}
 			}},
 	}
 }

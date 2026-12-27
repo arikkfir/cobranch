@@ -14166,7 +14166,7 @@ type MyTaskConversation {
   agentID: ID
 }
 
-"What a transcript entry records: INPUT, what the task began with or a message a person sent it since; TURN, a turn of the agent's model with the tool calls it asked for; RESULT, a tool's result; STATE, a change of the task's state."
+"What a transcript entry records: INPUT, what the task began with or a message a person sent it since; TURN, a turn of the agent's model with what it thought and the tool calls it asked for; RESULT, a tool's result; STATE, a change of the task's state."
 enum TranscriptEntryKind {
   INPUT
   TURN
@@ -14178,7 +14178,7 @@ enum TranscriptEntryKind {
 type TranscriptEntry {
   seq: Int!
   kind: TranscriptEntryKind!
-  "What the harness recorded, as it wrote it. A state entry's holds state, and summary or reason."
+  "What the harness recorded, as it wrote it. A turn's holds thoughts, what the model thought before what it said and called, as far as its provider tells: all of it, a summary, or absent; with thoughtsSize, how many bytes they were, when they were cut to their first 64 KiB. It then holds text and calls, and subagent, the name of the subagent whose turn it is. A state entry's holds state, and summary or reason."
   body: Map!
   "What the body says in Markdown, rendered and sanitized, as the Console shows it: an input's or a turn's text, or a state entry's summary; null for none, and for a tool's result."
   html: String

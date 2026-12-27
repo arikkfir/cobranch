@@ -2443,14 +2443,14 @@ type TaskUsage struct {
 
 // TranscriptEntry A step of a task's transcript, numbered from 1 in its task; entries never change.
 type TranscriptEntry struct {
-	// Body What the harness recorded, as it wrote it. A state entry's holds state, and summary or reason.
+	// Body What the harness recorded, as it wrote it. A turn's holds thoughts, what the model thought before what it said and called, as far as its provider tells: all of it, a summary, or absent; with thoughtsSize, how many bytes they were, when they were cut to their first 64 KiB. It then holds text and calls, and subagent, the name of the subagent whose turn it is. A state entry's holds state, and summary or reason.
 	Body      json.RawMessage `json:"body"`
 	CreatedAt time.Time       `json:"createdAt"`
 
 	// Html What the body says in Markdown, rendered and sanitized, as the Console shows it: an input's or a turn's text, or a state entry's summary; absent for none, and for a tool's result.
 	Html *string `json:"html,omitempty"`
 
-	// Kind What an entry records: input, what the task began with or a message a person sent it since; turn, a turn of the agent's model with the tool calls it asked for; result, a tool's result; state, a change of the task's state.
+	// Kind What an entry records: input, what the task began with or a message a person sent it since; turn, a turn of the agent's model with what it thought and the tool calls it asked for; result, a tool's result; state, a change of the task's state.
 	Kind TranscriptEntryKind `json:"kind"`
 	Seq  int                 `json:"seq"`
 }
@@ -2459,12 +2459,12 @@ type TranscriptEntry struct {
 type TranscriptEntryInput struct {
 	Body json.RawMessage `json:"body"`
 
-	// Kind What an entry records: input, what the task began with or a message a person sent it since; turn, a turn of the agent's model with the tool calls it asked for; result, a tool's result; state, a change of the task's state.
+	// Kind What an entry records: input, what the task began with or a message a person sent it since; turn, a turn of the agent's model with what it thought and the tool calls it asked for; result, a tool's result; state, a change of the task's state.
 	Kind TranscriptEntryKind `json:"kind"`
 	Seq  int                 `json:"seq"`
 }
 
-// TranscriptEntryKind What an entry records: input, what the task began with or a message a person sent it since; turn, a turn of the agent's model with the tool calls it asked for; result, a tool's result; state, a change of the task's state.
+// TranscriptEntryKind What an entry records: input, what the task began with or a message a person sent it since; turn, a turn of the agent's model with what it thought and the tool calls it asked for; result, a tool's result; state, a change of the task's state.
 type TranscriptEntryKind string
 
 // Tree A directory at a commit.

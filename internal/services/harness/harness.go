@@ -211,8 +211,14 @@ type Message struct {
 
 // Turn is a turn of the model, as a turn entry of the transcript records it.
 type Turn struct {
-	Text  string `json:"text,omitempty"`
-	Calls []Call `json:"calls,omitempty"`
+	// Thoughts are what the model thought before what it said and called, as far as its provider tells: all of it, a
+	// summary, or nothing. The transcript keeps them for its readers, and no provider is sent them back from there.
+	Thoughts string `json:"thoughts,omitempty"`
+	// ThoughtsSize is how many bytes the model thought, when Thoughts holds only the first MaxOutput of them; 0 when it
+	// holds them all.
+	ThoughtsSize int    `json:"thoughtsSize,omitempty"`
+	Text         string `json:"text,omitempty"`
+	Calls        []Call `json:"calls,omitempty"`
 	// Stop is why the model ended its turn, in its provider's words.
 	Stop string `json:"stop,omitempty"`
 	// Signature is what the provider asks to be sent back with the turn's text, opaque; empty for most.

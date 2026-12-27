@@ -137,7 +137,7 @@ func (g gemini) chat(ctx context.Context, r harness.Request) (harness.Turn, answ
 // geminiTurn is the turn a candidate's content holds. A call without an ID gets one, for its result to name.
 func geminiTurn(c geminiContent, stop string) harness.Turn {
 	t := harness.Turn{Stop: stop}
-	var text []string
+	var thoughts, text []string
 	for _, p := range c.Parts {
 		switch {
 		case p.FunctionCall != nil:
@@ -147,6 +147,7 @@ func geminiTurn(c geminiContent, stop string) harness.Turn {
 			}
 			t.Calls = append(t.Calls, harness.Call{ID: id, Name: p.FunctionCall.Name, Arguments: object(p.FunctionCall.Args), Signature: p.ThoughtSignature})
 		case p.Thought:
+			thoughts = append(thoughts, p.Text)
 		default:
 			text = append(text, p.Text)
 			if t.Signature == "" {
@@ -154,7 +155,7 @@ func geminiTurn(c geminiContent, stop string) harness.Turn {
 			}
 		}
 	}
-	t.Text = strings.Join(text, "")
+	t.Thoughts, t.Text = strings.Join(thoughts, ""), strings.Join(text, "")
 	return t
 }
 
