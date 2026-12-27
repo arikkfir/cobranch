@@ -18,7 +18,7 @@ import (
 // The kinds of the tasks a drive gives its agent: KindPlanTask plans, and its token pushes nothing whatever its agent
 // may do; KindTask does what the approved plan says.
 const (
-	KindPlanTask = "plan"
+	KindPlanTask = agents.KindPlan
 	KindTask     = "issue"
 )
 

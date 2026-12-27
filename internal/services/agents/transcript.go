@@ -161,12 +161,13 @@ type Conversation struct {
 // acme-42-task-7, so that its first push links it to the issue
 // (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "By name"); any other's is
 // tasks/7, which names no issue. One at a commit that names no branch, such as one that plans, pushes none: it reads
-// the default branch. Empty for a task without a repository.
+// the default branch. Empty for a task without a repository, and for one that plans in a repository without a commit,
+// which holds nothing to read.
 func (w Work) Branch() string {
 	t := w.Task
 	number := strconv.FormatInt(t.Number, 10)
 	switch {
-	case t.RepoSlug == "":
+	case t.RepoSlug == "", t.Kind == KindPlan && t.SHA == "":
 		return ""
 	case t.Branch != "":
 		return t.Branch
