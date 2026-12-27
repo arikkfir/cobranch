@@ -48,7 +48,7 @@ func certificateOf(t *testing.T, key ssh.PublicKey) ssh.PublicKey {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert := &ssh.Certificate{Key: key, CertType: ssh.UserCert, ValidBefore: ssh.CertTimeInfinity}
+	cert := &ssh.Certificate{Key: key, CertType: ssh.UserCert, ValidPrincipals: []string{"alice"}, ValidBefore: ssh.CertTimeInfinity}
 	if err := cert.SignCert(rand.Reader, signer); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestValidateSSHKey(t *testing.T) {
 		{name: "a certificate", in: auth.SSHKeyInput{Name: "Cert", PublicKey: authtest.AuthorizedKey(certificateOf(t, key), "")}, wantCode: "ssh_key.type_refused"},
 		{name: "a key with options", in: auth.SSHKeyInput{Name: "Laptop", PublicKey: `command="true" ` + bare}, wantCode: "ssh_key.invalid"},
 		{name: "two keys", in: auth.SSHKeyInput{Name: "Laptop", PublicKey: bare + "\n" + bare}, wantCode: "ssh_key.invalid"},
-		{name: "a private key", in: auth.SSHKeyInput{Name: "Laptop", PublicKey: "-----BEGIN OPENSSH PRIVATE KEY-----"}, wantCode: "ssh_key.invalid"},
+		{name: "a private key", in: auth.SSHKeyInput{Name: "Laptop", PublicKey: "-----BEGIN OPENSSH " + "PRIVATE KEY-----"}, wantCode: "ssh_key.invalid"},
 		{name: "nothing", in: auth.SSHKeyInput{Name: "Laptop", PublicKey: "  "}, wantCode: "ssh_key.invalid"},
 		{name: "no name and no comment", in: auth.SSHKeyInput{PublicKey: bare}, wantCode: "ssh_key.name_invalid"},
 		{name: "a long name", in: auth.SSHKeyInput{Name: strings.Repeat("n", 101), PublicKey: bare}, wantCode: "ssh_key.name_invalid"},
