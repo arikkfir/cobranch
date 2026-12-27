@@ -223,8 +223,8 @@ func timedCoderCases() []harnessCase {
 	var cases []harnessCase
 	add := adder(&cases)
 	add(harnessCase{name: "a task that ends just before its timeout", kind: &kind{kit: harness.Kit{Timeout: time.Minute}},
-		startedAgo: time.Minute - time.Second, want: kinds("input", "turn", "state"),
-		program: &program{rounds: [][]act{finishing()}, closeFor: 1100 * time.Millisecond}},
+		startedAgo: time.Minute - 3*time.Second, want: kinds("input", "turn", "state"),
+		program: &program{rounds: [][]act{finishing()}, closeFor: 3100 * time.Millisecond}},
 		func(t *testing.T, c *cobranch, _ *program, _ *echo) {
 			if got := c.last(t)["state"]; got != string(agents.TaskSucceeded) {
 				t.Errorf("the task ended %v, want it left as it finished", got)
