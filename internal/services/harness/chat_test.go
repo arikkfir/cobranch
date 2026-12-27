@@ -40,6 +40,8 @@ type chatCase struct {
 	kind    *kind
 	wantErr bool
 	check   func(t *testing.T, c *cobranch, m *model)
+	// program, when set, takes the task's turns in place of the harness's loop.
+	program *program
 }
 
 // checkout is a harness.Checkout that holds a clone, or fails, and remembers what it prepared.
@@ -81,7 +83,7 @@ func keyed(c harness.Call, key uuid.UUID) harness.Call {
 }
 
 func TestChat(t *testing.T) {
-	for _, tc := range slices.Concat(threadCases(), postCases(), checkoutCases(), archivedCases(), askCases(), askFailureCases(), conversationCases(),
+	for _, tc := range slices.Concat(threadCases(), postCases(), checkoutCases(), archivedCases(), askCases(), askFailureCases(), askProgramCases(), askGoneCases(), conversationCases(),
 		issueFileCases(), saveArtifactCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -351,6 +353,9 @@ func runChat(t *testing.T, tc chatCase) {
 	h := harness.New(c, m, 0, &echo{})
 	if tc.checkout != nil {
 		h.WithCheckout(tc.checkout)
+	}
+	if tc.program != nil {
+		h.WithCoder(tc.program)
 	}
 	want := 1
 	if tc.kind != nil {

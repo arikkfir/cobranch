@@ -81,6 +81,8 @@ const (
 		"already did before you do it again."
 	// stoppedDuring names the call that pod may have been running, which the program doesn't make again.
 	stoppedDuring = "The earlier pod stopped during a call of %s. " + mayHaveHappened
+	// askedBefore comes before the answer to the question that pod waited on.
+	askedBefore = "The earlier pod stopped while you waited for the answer to your question. "
 )
 
 // subagentPrompt is the system prompt of a subagent, which gets none of the task's.
@@ -155,19 +157,36 @@ func (r *run) coding(ctx context.Context, turns int) error {
 	if err != nil {
 		return err
 	}
+	if err := r.open(ctx, c, text); err != nil {
+		return err
+	}
 	for {
-		if err := c.Send(ctx, text); err != nil {
-			return fmt.Errorf("giving the agent's program a message: %w", err)
-		}
 		ended, err := r.follow(ctx, c, &turns, finished)
 		if ended || err != nil {
 			return err
 		}
-		text = nudge
 		if err := r.append(ctx, agents.EntryInput, input{Text: nudge, By: byHarness}); err != nil {
 			return err
 		}
+		if err := c.Send(ctx, nudge); err != nil {
+			return fmt.Errorf("giving the agent's program a message: %w", err)
+		}
 	}
+}
+
+// open gives the program the message its pod opens with, and moves a task that waited back to running once the
+// program has it: a pod that stops sooner leaves the task waiting, so that its next pod gives the answer again. None
+// of the task's tools runs meanwhile, so an ask the model makes at once moves the task after this does.
+func (r *run) open(ctx context.Context, c Coding, text string) error {
+	r.calling.Lock()
+	defer r.calling.Unlock()
+	if err := c.Send(ctx, text); err != nil {
+		return fmt.Errorf("giving the agent's program a message: %w", err)
+	}
+	if r.state() != agents.TaskWaiting {
+		return nil
+	}
+	return r.moveTo(ctx, agents.TaskRunning)
 }
 
 // session is the task's conversation with the program: its prompts, its tools with finish, which hands the state the
@@ -192,10 +211,9 @@ func (r *run) session(finished chan<- agents.StateChange) Session {
 		}
 		return "The task ends as " + string(change.State) + ".", nil
 	}}
-	var calling sync.Mutex
 	tools := make([]Tool, 0, len(r.toolset)+1)
 	for _, tool := range append(r.toolset[:len(r.toolset):len(r.toolset)], finish) {
-		tools = append(tools, oneAtATime{Tool: tool, calling: &calling})
+		tools = append(tools, oneAtATime{Tool: tool, calling: &r.calling})
 	}
 	return Session{Key: t.ID.String(), Agent: agent, Prompt: r.system() + fmt.Sprintf(served, ToolPrefix),
 		SubagentPrompt: subagentPrompt, Rules: r.kit.Rules, Tools: tools, ReadOnly: r.kit.ReadOnly}
@@ -216,7 +234,8 @@ func (o oneAtATime) Run(ctx context.Context, c Call) (string, error) {
 }
 
 // opening is the first message a pod's program gets, which it records when it is the harness's own: the task itself,
-// and for a pod that started again, whether its conversation was kept.
+// and for a pod that started again, whether its conversation was kept, and the answer to the question the earlier pod
+// waited on or else the call it stopped in.
 func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	var task, note string
 	in, err := r.began()
@@ -233,8 +252,14 @@ func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	if r.clone.Fresh {
 		note += "\n\n" + freshWorkspace
 	}
-	if r.interruptedName != "" {
-		note += "\n\n" + fmt.Sprintf(stoppedDuring, r.interruptedName)
+	answer, err := r.answered(ctx)
+	switch {
+	case err != nil:
+		return "", err
+	case answer != "":
+		note += "\n\n" + answer
+	case r.interrupted != nil:
+		note += "\n\n" + fmt.Sprintf(stoppedDuring, calledName(*r.interrupted))
 	}
 	return task + note, r.append(ctx, agents.EntryInput, input{Text: note, By: byHarness})
 }
@@ -304,6 +329,15 @@ func (r *run) took(ctx context.Context, step Step, turn int) error {
 // the state the task ends in.
 func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateChange) (bool, error) {
 	res := *step.Result
+	if res.Name == "" {
+		// A program ends, without naming it, a call that an earlier process of its left open: one this transcript
+		// holds open, or else another task's of the same conversation, of which this transcript says nothing.
+		name, held := r.unansweredNames[res.CallID]
+		if !held {
+			return false, nil
+		}
+		res.Name = name
+	}
 	if res.Name == finishName && !res.Failed && step.Subagent == "" {
 		select {
 		case change := <-finished:

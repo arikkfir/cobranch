@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,21 +30,24 @@ type toolServer struct {
 	server   *http.Server
 	// secret is what OpenCode sends with each request, so that nothing else in the pod calls the tools by chance.
 	secret string
+	// closed closes once the server is closed, which closing does once.
+	closed  chan struct{}
+	closing sync.Once
 }
 
 // serveTools serves tools on a port of the loopback interface, until the server is closed.
 func serveTools(ctx context.Context, tools []harness.Tool, version, secret string) (*toolServer, error) {
-	server := mcp.NewServer(&mcp.Implementation{Name: "cobranch-task", Version: version}, nil)
-	for _, t := range tools {
-		spec := t.Spec()
-		server.AddTool(&mcp.Tool{Name: spec.Name, Description: spec.Description, InputSchema: spec.Parameters}, handler(t))
-	}
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("listening for OpenCode's tool calls: %w", err)
 	}
+	s := &toolServer{listener: listener, secret: secret, closed: make(chan struct{})}
+	server := mcp.NewServer(&mcp.Implementation{Name: "cobranch-task", Version: version}, nil)
+	for _, t := range tools {
+		spec := t.Spec()
+		server.AddTool(&mcp.Tool{Name: spec.Name, Description: spec.Description, InputSchema: spec.Parameters}, s.handler(t))
+	}
 	served := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-	s := &toolServer{listener: listener, secret: secret}
 	s.server = &http.Server{Handler: s.admitted(served), ReadHeaderTimeout: 10 * time.Second,
 		// A call lasts as long as its tool does, and one that asks a person waits for the answer.
 		BaseContext: func(net.Listener) context.Context { return context.WithoutCancel(ctx) }}
@@ -69,6 +73,7 @@ func (s *toolServer) url() string {
 
 // close stops the server, cutting short the calls it runs.
 func (s *toolServer) close() error {
+	s.closing.Do(func() { close(s.closed) })
 	if err := s.server.Close(); err != nil {
 		return fmt.Errorf("closing the tool server: %w", err)
 	}
@@ -76,11 +81,21 @@ func (s *toolServer) close() error {
 }
 
 // handler runs t for a call of OpenCode's, each with a key of its own: a failure is the call's result, which the model
-// reads.
-func handler(t harness.Tool) mcp.ToolHandler {
+// reads. The call ends with the server at the latest: a connection that closes doesn't end it, and a call left
+// running would go on beside the task's next program.
+func (s *toolServer) handler(t harness.Tool) mcp.ToolHandler {
 	name := t.Spec().Name
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		ctx, span := tracer.Start(ctx, "opencode.tool", trace.WithAttributes(attribute.String("cobranch.harness.tool", name)))
+		served, cancel := context.WithCancel(ctx)
+		defer cancel()
+		go func() {
+			select {
+			case <-s.closed:
+				cancel()
+			case <-served.Done():
+			}
+		}()
+		ctx, span := tracer.Start(served, "opencode.tool", trace.WithAttributes(attribute.String("cobranch.harness.tool", name)))
 		defer span.End()
 		key, err := uuid.NewV7()
 		if err != nil {

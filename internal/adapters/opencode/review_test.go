@@ -147,6 +147,17 @@ func (i *installation) Resolve(context.Context, string, string, string, uuid.UUI
 // recorded is the transcript as the test compares it: a line an entry, a subagent's under its name.
 func (i *installation) recorded(t *testing.T) []string {
 	t.Helper()
+	out, err := i.lines()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// lines are the transcript's entries as recorded shows them, for a goroutine that may not fail the test.
+func (i *installation) lines() ([]string, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
 	var out []string
 	for _, e := range i.entries {
 		var body struct {
@@ -155,7 +166,7 @@ func (i *installation) recorded(t *testing.T) []string {
 			Failed                      bool `json:"error"`
 		}
 		if err := json.Unmarshal(e.Body, &body); err != nil {
-			t.Fatalf("entry %d: %v", e.Seq, err)
+			return nil, fmt.Errorf("entry %d: %w", e.Seq, err)
 		}
 		line := body.Subagent
 		if line != "" {
@@ -175,7 +186,7 @@ func (i *installation) recorded(t *testing.T) []string {
 		}
 		out = append(out, strings.TrimSpace(line))
 	}
-	return out
+	return out, nil
 }
 
 // reviewPlan is the scripted model of a review: it reads the diff, hands a question to a subagent, which runs a shell
