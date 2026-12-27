@@ -202,6 +202,30 @@ func TestChat(t *testing.T) {
 	}
 }
 
+// TestFinishBesideAMessage has the model post a message in the turn that finishes the task, after the finish: the
+// message is posted, and recorded, before the task ends.
+func TestFinishBesideAMessage(t *testing.T) {
+	t.Parallel()
+	b := newBed(t, func(a asked) answer {
+		if a.ResultCount > 0 { // OpenCode may ask again before the harness stops it
+			return answer{text: "Done."}
+		}
+		return answer{call: "task_finish", args: `{"outcome":"succeeded","summary":"Painted."}`, besideCall: "task_post_message", besideArgs: `{"body":"All done."}`}
+	})
+	api := newTalking()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	if err := harness.New(api, b.program, 50).Run(ctx); err != nil {
+		t.Fatalf("Run() = %v", err)
+	}
+	if got, want := api.recorded(t), []string{"input", "calls finish", "result of post_message", "state succeeded"}; !slices.Equal(got, want) {
+		t.Errorf("the transcript:\n got %q\nwant %q", got, want)
+	}
+	if got, want := api.bodies(), []string{"Critic: All done."}; !slices.Equal(got, want) {
+		t.Errorf("the thread:\n got %q\nwant %q", got, want)
+	}
+}
+
 // TestAskedAcrossPods has a pod stop while its task waits for an answer, as one does that waited the idle timeout, and
 // the next start once someone answered: OpenCode doesn't make the call again, and its model reads the answer in the
 // message the pod opens with; the task runs again, and asks nothing twice.

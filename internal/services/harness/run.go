@@ -138,6 +138,10 @@ type run struct {
 	clone Clone
 	// toolServed is whether the model is offered the tool server's tools.
 	toolServed bool
+	// unansweredIDs are the calls of the model's last turn, a subagent's apart, that have no result yet, by their IDs.
+	unansweredIDs map[string]bool
+	// ending is the state finish ends the task in, once the other calls of its turn have their results; nil before.
+	ending *agents.StateChange
 	// interrupted is the call an earlier pod may have been running when it stopped; nil for none.
 	interrupted *Call
 	// unansweredNames are the names of the calls an earlier pod left without a result, by their IDs.

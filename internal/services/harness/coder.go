@@ -314,6 +314,8 @@ func (r *run) follow(ctx context.Context, c Coding, turns *int, finished <-chan 
 			return false, fmt.Errorf("the model's provider failed: %s", step.Failure)
 		case step.Failure != "":
 			return true, r.fail(ctx, "The agent's program gave up: "+step.Failure)
+		case step.Idle && r.ending != nil:
+			return true, r.end(ctx)
 		case step.Idle:
 			return false, nil
 		case step.Turn != nil && *turns >= r.maxTurns:
@@ -337,11 +339,17 @@ func (r *run) took(ctx context.Context, step Step, turn int) error {
 	t := *step.Turn
 	t.Subagent = step.Subagent
 	slog.InfoContext(ctx, "The model took a turn", "turn", turn, "calls", len(t.Calls), "subagent", t.Subagent)
+	if step.Subagent == "" {
+		r.unansweredIDs = make(map[string]bool, len(t.Calls))
+		for _, c := range t.Calls {
+			r.unansweredIDs[c.ID] = true
+		}
+	}
 	return r.append(ctx, agents.EntryTurn, recordable(t))
 }
 
 // got records a call's result, and reports whether it ended the task: finish's own, once it took the outcome, becomes
-// the state the task ends in.
+// the state the task ends in, after the results of the turn's other calls, which the program makes side by side with it.
 func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateChange) (bool, error) {
 	res := *step.Result
 	if res.Name == "" {
@@ -353,14 +361,29 @@ func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateCh
 		}
 		res.Name = name
 	}
+	delete(r.unansweredIDs, res.CallID)
+	ends := false
 	if res.Name == finishName && !res.Failed && step.Subagent == "" {
 		select {
 		case change := <-finished:
-			slog.InfoContext(ctx, "The task finished", "state", change.State)
-			return true, r.append(ctx, agents.EntryState, change)
+			r.ending, ends = &change, true
 		default:
 		}
 	}
-	return false, r.append(ctx, agents.EntryResult,
-		result{CallID: res.CallID, Name: res.Name, Text: res.Text, Failed: res.Failed, Subagent: step.Subagent}.cut())
+	if !ends {
+		if err := r.append(ctx, agents.EntryResult,
+			result{CallID: res.CallID, Name: res.Name, Text: res.Text, Failed: res.Failed, Subagent: step.Subagent}.cut()); err != nil {
+			return false, err
+		}
+	}
+	if r.ending == nil || len(r.unansweredIDs) > 0 {
+		return false, nil
+	}
+	return true, r.end(ctx)
+}
+
+// end ends the task in the state finish took.
+func (r *run) end(ctx context.Context) error {
+	slog.InfoContext(ctx, "The task finished", "state", r.ending.State)
+	return r.append(ctx, agents.EntryState, *r.ending)
 }

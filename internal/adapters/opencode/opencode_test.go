@@ -54,7 +54,9 @@ type asked struct {
 // the first two, as DeepSeek sends them.
 type answer struct {
 	thoughts, text, call, args string
-	status                     int
+	// besideCall is a second call of the same turn, with besideArgs.
+	besideCall, besideArgs string
+	status                 int
 }
 
 // scripted is a model that speaks OpenAI's Chat Completions, streamed, and answers each request as its plan says. It
@@ -125,6 +127,11 @@ func (m *scripted) stream(w http.ResponseWriter, n int, out answer) {
 		delta, finish = map[string]any{"role": "assistant", "tool_calls": []map[string]any{{"index": 0, "id": fmt.Sprintf("call_%d", n),
 			"type": "function", "function": map[string]string{"name": out.call, "arguments": out.args}}}}, "tool_calls"
 	}
+	beside := map[string]any{}
+	if out.besideCall != "" {
+		beside = map[string]any{"tool_calls": []map[string]any{{"index": 1, "id": fmt.Sprintf("call_%d_beside", n),
+			"type": "function", "function": map[string]string{"name": out.besideCall, "arguments": out.besideArgs}}}}
+	}
 	var chunks []map[string]any
 	if half := len(out.thoughts) / 2; half > 0 {
 		for _, piece := range []string{out.thoughts[:half], out.thoughts[half:]} {
@@ -135,6 +142,7 @@ func (m *scripted) stream(w http.ResponseWriter, n int, out answer) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	for _, chunk := range append(chunks,
 		map[string]any{"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": nil}}},
+		map[string]any{"choices": []map[string]any{{"index": 0, "delta": beside, "finish_reason": nil}}},
 		map[string]any{"choices": []map[string]any{{"index": 0, "delta": map[string]any{}, "finish_reason": finish}}},
 		map[string]any{"choices": []any{}, "usage": map[string]int{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110}},
 	) {

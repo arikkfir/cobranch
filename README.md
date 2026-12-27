@@ -96,7 +96,7 @@ bin/cobranch render --target preview --branch feature/login --commit "$(git rev-
 
 It leaves charts out: a Helm root installs as a release, which `release` makes in the root's pod, through the cluster route that `COBRANCH_CLUSTER_URL` names, and reports to `COBRANCH_RELEASE_REPORT_URL` ([Helm releases](docs/cobranch/designs/delivery.mdx#helm-releases)).
 
-`agent` works one task of an agent and exits once it ends: the controller runs it in the task's pod, beside `model-proxy`, which holds the provider's key, adds it to the harness's model calls and reports what each one spent as the task, which stops it at its cap ([the design](docs/cobranch/designs/agents.mdx#the-agents-pod), [spend and caps](docs/cobranch/designs/agents.mdx#spend-and-caps)). Run by hand, it takes a running task's token in a file, the agent's provider and model, the address of a model proxy, a directory to work in and a build of OpenCode, which `opencode/fetch.sh` fetches; `COBRANCH_MAX_TURNS` and `COBRANCH_MODEL_MAX_TOKENS` bound it:
+`agent` works one task of an agent and exits once it ends: the controller runs it in the task's pod, beside `model-proxy`, which holds the provider's key, adds it to OpenCode's model calls and reports what each one spent as the task, which stops it at its cap ([the design](docs/cobranch/designs/agents.mdx#the-agents-pod), [spend and caps](docs/cobranch/designs/agents.mdx#spend-and-caps)). Run by hand, it takes a running task's token in a file, the agent's provider and model, the address of a model proxy, a directory to work in and a build of OpenCode, which `opencode/fetch.sh` fetches; `COBRANCH_MAX_TURNS` and `COBRANCH_MODEL_MAX_TOKENS` bound it:
 
 ```bash
 COBRANCH_MODEL_PROVIDER=anthropic COBRANCH_MODEL=… COBRANCH_MODEL_KEY_FILE=/tmp/model-key \
