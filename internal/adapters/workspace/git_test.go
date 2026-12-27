@@ -241,6 +241,8 @@ func TestPrepareUnfitImage(t *testing.T) {
 // volume: the task's stay as they are, and a clone the earlier pod died in is made anew.
 func TestPrepareAfterAnEarlierPod(t *testing.T) {
 	url, _ := server(t)
+	task := work("website", "tidy")
+	partial := cloneDir(task.Task)
 	tests := []struct {
 		name string
 		// files are what the earlier pod left, by path.
@@ -252,8 +254,8 @@ func TestPrepareAfterAnEarlierPod(t *testing.T) {
 		{name: "the clone and what the task wrote", files: map[string]string{".git/HEAD": "ref: refs/heads/tidy", "notes.md": "half done"},
 			wantFiles: []string{".git", "notes.md"}},
 		{name: "files of a task that removed its clone", files: map[string]string{"notes.md": "half done"}, wantFiles: []string{"notes.md"}},
-		{name: "a clone it died making", files: map[string]string{cloneDir + "/.git/HEAD": "ref: refs/heads/tidy"}, wantFresh: true, wantFiles: []string{".git"}},
-		{name: "a clone it died moving", files: map[string]string{cloneDir + "/README.md": "", ".git/HEAD": "ref: refs/heads/tidy"},
+		{name: "a clone it died making", files: map[string]string{partial + "/.git/HEAD": "ref: refs/heads/tidy"}, wantFresh: true, wantFiles: []string{".git"}},
+		{name: "a clone it died moving", files: map[string]string{partial + "/README.md": "", ".git/HEAD": "ref: refs/heads/tidy"},
 			wantFresh: true, wantFiles: []string{".git"}},
 	}
 	for _, tt := range tests {
@@ -265,7 +267,7 @@ func TestPrepareAfterAnEarlierPod(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = w.Close() }()
-			clone, err := w.WithGit(Git{URL: url}).Prepare(context.Background(), work("website", "tidy"))
+			clone, err := w.WithGit(Git{URL: url}).Prepare(context.Background(), task)
 			if err != nil || clone != (harness.Clone{Branch: "tidy", Fresh: tt.wantFresh}) {
 				t.Fatalf("Prepare() = %+v, %v, want fresh %t", clone, err, tt.wantFresh)
 			}

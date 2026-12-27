@@ -54,7 +54,7 @@ func (w *Workspace) Prepare(ctx context.Context, work agents.Work) (harness.Clon
 	if err != nil {
 		return harness.Clone{}, fmt.Errorf("reading the workspace: %w", err)
 	}
-	if len(files) > 0 && !slices.ContainsFunc(files, func(f os.DirEntry) bool { return f.Name() == cloneDir }) {
+	if len(files) > 0 && !slices.ContainsFunc(files, func(f os.DirEntry) bool { return f.Name() == cloneDir(t) }) {
 		return harness.Clone{Branch: branch, Commit: t.SHA}, nil
 	}
 	if err := w.clone(ctx, work, files); err != nil {
@@ -64,16 +64,17 @@ func (w *Workspace) Prepare(ctx context.Context, work agents.Work) (harness.Clon
 	return harness.Clone{Branch: branch, Commit: t.SHA, Fresh: true}, nil
 }
 
-// cloneDir is the workspace's directory a clone is made in. It stays until the clone is whole, so a pod that finds it
-// knows that an earlier one died halfway.
-const cloneDir = ".cobranch-clone"
+// cloneDir is the workspace's directory t's clone is made in. It stays until the clone is whole, so a pod that finds it
+// knows that an earlier one died halfway. The task's ID keeps it apart from what the repository holds.
+func cloneDir(t agents.Task) string { return ".cobranch-clone-" + t.ID.String() }
 
 // clone clones the task's repository into the workspace, in place of partial, what an earlier pod that died halfway
 // left of its clone.
 func (w *Workspace) clone(ctx context.Context, work agents.Work, partial []os.DirEntry) error {
-	dir := filepath.Join(w.dir, cloneDir)
+	t := work.Task
+	dir := filepath.Join(w.dir, cloneDir(t))
 	for _, f := range partial {
-		if f.Name() == cloneDir {
+		if f.Name() == cloneDir(t) {
 			continue // last, below: without it the rest would pass for the task's files
 		}
 		if err := os.RemoveAll(filepath.Join(w.dir, f.Name())); err != nil {
@@ -83,7 +84,6 @@ func (w *Workspace) clone(ctx context.Context, work agents.Work, partial []os.Di
 	if err := os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("removing a clone an earlier pod didn't finish: %w", err)
 	}
-	t := work.Task
 	args := []string{"clone", "--quiet", "--no-tags"}
 	if t.Branch != "" && t.SHA == "" {
 		args = append(args, "--branch", t.Branch)
