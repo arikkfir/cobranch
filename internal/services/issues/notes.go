@@ -60,14 +60,14 @@ func (s *Service) writeNotes(ctx context.Context, v Viewer, orgID uuid.UUID, num
 	if err != nil {
 		return Drive{}, err
 	}
+	if utf8.RuneCountInString(body) > MaxNotes {
+		return Drive{}, &orgs.ValidationError{Field: "body", Code: "notes.too_long", Message: fmt.Sprintf("notes are a short page, of at most %d characters", MaxNotes)}
+	}
 	if err := chats.ValidateBody(body); err != nil {
 		return Drive{}, err //nolint:wrapcheck // a validation error is the caller's answer as it is
 	}
 	if s.files == nil {
 		return Drive{}, artifacts.ErrFilesUnavailable
-	}
-	if utf8.RuneCountInString(body) > MaxNotes {
-		return Drive{}, &orgs.ValidationError{Field: "body", Code: "notes.too_long", Message: fmt.Sprintf("notes are a short page, of at most %d characters", MaxNotes)}
 	}
 	if n := d.Notes; n != nil && n.Attached && n.Body == body && n.TaskNumber == d.Task.Number {
 		return d, nil
