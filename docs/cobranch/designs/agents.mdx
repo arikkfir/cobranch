@@ -733,7 +733,7 @@ Changes take `If-Match` with the version they read, as every change does; a stal
 
 - **Each pull request keeps `main` working** and is Part of [ENG-215](https://linear.app/arikkfir/issue/ENG-215); the last closes it. Chats, agents and tasks need nothing else; providers, models and agents' secrets need [jobs](./jobs.mdx#secrets)' secrets; pods, and the task token they hold, need its controller and namespaces.
 - **An operator upgrades** with nothing to do for chats, agents and tasks; agent pods need jobs' RBAC, which the operator already granted for job pods, and run in Cobranch's own image until the operator names one with their agents' tools in `agents.image`, or an organization names one for an agent.
-- **An operator upgrades to tasks' volumes** with Kubernetes 1.32 or later, a StorageClass that provisions on demand and, where `jobs.quota` caps claims or storage, room there for each running or waiting task's. A task under way gets its volume with its next pod, which clones afresh.
+- **An operator upgrades to tasks' volumes** with Kubernetes 1.32 or later, a StorageClass that provisions on demand and, where `jobs.quota` caps claims or storage, room there for each running or waiting task's. A task under way gets its volume with its next pod, which clones afresh. So does the next pod of an issue's agent once its tasks share one: what it hadn't pushed before the upgrade is lost.
 - **An organization adopts agents** by adding a provider's key as a secret, adding the provider, creating an agent and having an admin pick its model.
 
 ## Risks
