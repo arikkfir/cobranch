@@ -26,6 +26,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -66,6 +67,8 @@ type Settings struct {
 	// MaxTokens is the most tokens a turn may write, and MaxInputTokens the most the model reads, which OpenCode
 	// shortens a conversation to stay under; 0 where nobody knows.
 	MaxTokens, MaxInputTokens int
+	// Thinking is how the model is asked for its thoughts, which OpenCode doesn't do by itself.
+	Thinking models.Thinking
 	// Version is the harness's own, which the tool server reports.
 	Version string
 }

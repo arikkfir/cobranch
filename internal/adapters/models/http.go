@@ -38,8 +38,13 @@ func (c caller) post(ctx context.Context, url string, headers map[string]string,
 	if err != nil {
 		return fmt.Errorf("writing the request to %s: %w", c.provider, err)
 	}
+	return c.exchange(ctx, http.MethodPost, url, headers, raw, out)
+}
+
+// exchange sends a request and decodes the provider's answer into out, retrying as post says.
+func (c caller) exchange(ctx context.Context, method, url string, headers map[string]string, body []byte, out any) error {
 	for attempt := 1; ; attempt++ {
-		status, answer, after, err := c.send(ctx, url, headers, raw)
+		status, answer, after, err := c.send(ctx, method, url, headers, body)
 		switch {
 		case err == nil && status/100 == 2:
 			if err := json.Unmarshal(answer, out); err != nil {
@@ -61,8 +66,8 @@ func (c caller) post(ctx context.Context, url string, headers map[string]string,
 }
 
 // send sends one request, and answers the provider's status, its answer and how long it asks a retry to wait.
-func (c caller) send(ctx context.Context, url string, headers map[string]string, body []byte) (int, []byte, time.Duration, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+func (c caller) send(ctx context.Context, method, url string, headers map[string]string, body []byte) (int, []byte, time.Duration, error) {
+	req, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, 0, fmt.Errorf("writing the request: %w", err)
 	}

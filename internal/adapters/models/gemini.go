@@ -62,7 +62,14 @@ type geminiFunction struct {
 }
 
 type geminiGeneration struct {
-	MaxOutputTokens int `json:"maxOutputTokens"`
+	MaxOutputTokens int             `json:"maxOutputTokens"`
+	ThinkingConfig  *geminiThinking `json:"thinkingConfig,omitempty"`
+}
+
+// geminiThinking has the model tell a summary of what it thinks.
+type geminiThinking struct {
+	IncludeThoughts bool `json:"includeThoughts"`
+	ThinkingBudget  int  `json:"thinkingBudget,omitempty"`
 }
 
 type geminiResponse struct {
@@ -105,6 +112,9 @@ var geminiBlocks = []string{"SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PR
 // chat asks the model for its next turn (adapter).
 func (g gemini) chat(ctx context.Context, r harness.Request) (harness.Turn, answerMeta, error) {
 	req := geminiRequest{GenerationConfig: geminiGeneration{MaxOutputTokens: g.settings.MaxTokens}}
+	if t := g.settings.Thinking; t.Asked {
+		req.GenerationConfig.ThinkingConfig = &geminiThinking{IncludeThoughts: true, ThinkingBudget: t.Budget}
+	}
 	if r.System != "" {
 		req.SystemInstruction = &geminiContent{Parts: []geminiPart{{Text: r.System}}}
 	}

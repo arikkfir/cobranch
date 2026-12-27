@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -41,7 +42,7 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("configuring: %w", err)
 	}
-	model, err := agentModel(cfg)
+	model, thinking, err := agentModel(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -65,7 +66,7 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	if len(cfg.OpenCodeBinaries) > 0 {
 		h.WithCoder(opencode.New(opencode.Settings{Binaries: cfg.OpenCodeBinaries, Dir: cfg.Workspace, Env: ws.Environment(),
 			Provider: cfg.ModelProvider, Model: cfg.Model, ModelURL: cfg.ModelURL.String(), MaxTokens: cfg.ModelMaxTokens,
-			MaxInputTokens: cfg.ModelMaxInputTokens, Version: buildinfo.Version()}))
+			MaxInputTokens: cfg.ModelMaxInputTokens, Thinking: thinking, Version: buildinfo.Version()}))
 	}
 	if cfg.MCPURL != "" {
 		h.WithToolServer(mcpclient.New(cfg.MCPURL, cfg.TokenFile, buildinfo.Version(), client))
@@ -77,23 +78,30 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 }
 
 // agentModel is the agent's model, with its provider's key from its file, or through the proxy at its URL, which adds
-// the key, without one.
-func agentModel(cfg config.Agent) (harness.Model, error) {
+// the key, without one; and how it is asked for its thoughts, which a task whose provider doesn't say goes without.
+func agentModel(ctx context.Context, cfg config.Agent) (harness.Model, models.Thinking, error) {
 	var key []byte
 	if cfg.ModelKeyFile != "" {
 		var err error
 		if key, err = os.ReadFile(cfg.ModelKeyFile); err != nil {
-			return nil, fmt.Errorf("reading the provider's key: %w", err)
+			return nil, models.Thinking{}, fmt.Errorf("reading the provider's key: %w", err)
 		}
 	}
 	var url string
 	if cfg.ModelURL.URL != nil {
 		url = cfg.ModelURL.String()
 	}
-	model, err := models.New(models.Settings{Provider: cfg.ModelProvider, Model: cfg.Model, Key: strings.TrimSpace(string(key)), URL: url,
-		MaxTokens: cfg.ModelMaxTokens})
-	if err != nil {
-		return nil, fmt.Errorf("configuring the model: %w", err)
+	settings := models.Settings{Provider: cfg.ModelProvider, Model: cfg.Model, Key: strings.TrimSpace(string(key)), URL: url, MaxTokens: cfg.ModelMaxTokens}
+	var err error
+	if settings.Thinking, err = models.ThinkingOf(ctx, settings); err != nil {
+		slog.WarnContext(ctx, "The provider didn't say how its model tells its thoughts: the task goes on without them", "error", err)
+	} else {
+		slog.InfoContext(ctx, "Working with the model", "provider", settings.Provider, "model", settings.Model,
+			"thoughtsAsked", settings.Thinking.Asked, "thinkingBudget", settings.Thinking.Budget)
 	}
-	return model, nil
+	model, err := models.New(settings)
+	if err != nil {
+		return nil, models.Thinking{}, fmt.Errorf("configuring the model: %w", err)
+	}
+	return model, settings.Thinking, nil
 }

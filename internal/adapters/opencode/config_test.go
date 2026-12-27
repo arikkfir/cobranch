@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -20,7 +21,8 @@ type written struct {
 		Package  string            `json:"package"`
 		Settings map[string]string `json:"settings"`
 		Models   map[string]struct {
-			Limit map[string]int `json:"limit"`
+			Limit    map[string]int  `json:"limit"`
+			Settings json.RawMessage `json:"settings"`
 		} `json:"models"`
 	} `json:"providers"`
 	MCP struct {
@@ -105,6 +107,37 @@ func (got written) check(t *testing.T, settings Settings, session harness.Sessio
 	if got.Permissions[0] != (rule{Action: "*", Resource: "*", Effect: "allow"}) || !slices.Contains(got.Permissions, deny("question")) ||
 		!slices.Contains(got.Permissions, deny("webfetch")) || got.Update != "disable" || got.Share != "disabled" {
 		t.Errorf("the rules are %+v, updates %q and sharing %q; want OpenCode's question and web tools removed, and neither", got.Permissions, got.Update, got.Share)
+	}
+}
+
+// TestThinkingSettings asks each provider's models for their thoughts in the words of OpenCode's package for it.
+func TestThinkingSettings(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, provider string
+		thinking       models.Thinking
+		want           string
+	}{
+		{name: "a model that isn't asked", provider: "anthropic", want: `{}`},
+		{name: "Anthropic's", provider: "anthropic", thinking: models.Thinking{Asked: true}, want: `{"thinking":{"display":"summarized","type":"adaptive"}}`},
+		{name: "one of Anthropic's with a budget", provider: "anthropic", thinking: models.Thinking{Asked: true, Budget: 4096},
+			want: `{"thinking":{"budgetTokens":4096,"type":"enabled"}}`},
+		{name: "Google's", provider: "google", thinking: models.Thinking{Asked: true}, want: `{"thinkingConfig":{"includeThoughts":true}}`},
+		{name: "one of Google's with a budget", provider: "google", thinking: models.Thinking{Asked: true, Budget: -1},
+			want: `{"thinkingConfig":{"includeThoughts":true,"thinkingBudget":-1}}`},
+	}
+	for _, tt := range tests {
+		raw, err := New(Settings{Provider: tt.provider, Model: "test-model", Thinking: tt.thinking}).configuration(harness.Session{Agent: "task"}, "", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got written
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		if settings := string(got.Providers[providerName].Models["test-model"].Settings); settings != tt.want {
+			t.Errorf("%s: the model's settings are %s, want %s", tt.name, settings, tt.want)
+		}
 	}
 }
 
