@@ -77,6 +77,10 @@ func holds(files []os.DirEntry, name string) bool {
 // address of the Git server leaves as it is.
 const repositoryKey = "cobranch.repositoryid"
 
+// branchKey is where a clone's Git configuration names the branch that Prepare moved it to for the task's own work,
+// whatever became of the branch since.
+const branchKey = "cobranch.branch"
+
 // reuse readies files, which an earlier pod left in the workspace, for the task, and answers the clone they hold; false
 // when the task's is to replace them. A task that has no drive finds its own files, and gets them as they are. The tasks
 // of a drive take turns in one clone, which reuse fetches: one that plans gets it at its commit, and the first that works
@@ -126,18 +130,13 @@ func (w *Workspace) ofRepository(ctx context.Context, work agents.Work, files []
 	return heldRepoID == repoID, nil
 }
 
-// begun reports whether the clone has branch, the drive's, on which its work began: one with commits, or the one the
-// clone is on, which has none yet in a repository without any.
+// begun reports whether a task of the drive began its work in the clone, on branch.
 func (w *Workspace) begun(ctx context.Context, branch string) (bool, error) {
-	branchRef, err := w.run(ctx, "for-each-ref", "--format=%(refname)", "refs/heads/"+branch)
+	heldBranch, err := w.run(ctx, "config", "--local", "--default", "", "--get", branchKey)
 	if err != nil {
-		return false, fmt.Errorf("finding the drive's branch %s: %w", branch, err)
+		return false, fmt.Errorf("finding whether the work on %s began: %w", branch, err)
 	}
-	head, err := w.run(ctx, "branch", "--show-current")
-	if err != nil {
-		return false, fmt.Errorf("finding the branch the clone is on: %w", err)
-	}
-	return branchRef != "" || head == branch, nil
+	return heldBranch == branch, nil
 }
 
 // left is clone as the drive's last task left it: at the commit it was at, for a task that works at one, and on branch,
@@ -156,7 +155,7 @@ func (w *Workspace) left(ctx context.Context, clone harness.Clone, branch string
 		if err != nil {
 			return harness.Clone{}, fmt.Errorf("finding the commit the clone is at: %w", err)
 		}
-		clone.Commit = cmp.Or(commit, clone.Commit)
+		clone.Commit = cmp.Or(commit, harness.NoCommit)
 	}
 	return clone, nil
 }
@@ -284,12 +283,15 @@ func (w *Workspace) own(ctx context.Context, branch string) error {
 	if err != nil {
 		return fmt.Errorf("finding the task's branch %s: %w", branch, err)
 	}
-	args := []string{"switch", "--quiet", "--create", branch}
+	args := []string{"switch", "--quiet", "--force-create", branch} // over one a pod that died here made
 	if remoteRefs != "" {
 		args = []string{"switch", "--quiet", branch}
 	}
 	if _, err := w.run(ctx, args...); err != nil {
 		return fmt.Errorf("switching to the task's branch %s: %w", branch, err)
+	}
+	if _, err := w.run(ctx, "config", "--local", branchKey, branch); err != nil {
+		return fmt.Errorf("naming the task's branch %s in the clone: %w", branch, err)
 	}
 	return nil
 }

@@ -233,6 +233,11 @@ func driveCheckoutCases() []chatCase {
 			check: func(t *testing.T, _ *cobranch, m *model) {
 				prompts(t, m, []string{"at commit 0123abcd, which the task works at: push nothing"}, []string{"of branch"})
 			}},
+		{name: "a plan in the middle of the work, before its first commit", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()},
+			checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7", Commit: harness.NoCommit}}, turns: []harness.Turn{done},
+			check: func(t *testing.T, _ *cobranch, m *model) {
+				prompts(t, m, []string{"on branch acme-42-task-7, without a commit yet, which the task works at: push nothing"}, []string{"at commit"})
+			}},
 	}
 }
 

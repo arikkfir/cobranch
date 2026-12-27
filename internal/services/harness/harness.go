@@ -114,8 +114,8 @@ type Clone struct {
 	// Branch is the branch the clone is on, which the task's work goes to; empty when the workspace holds no clone,
 	// for a task without a repository or an installation without a Git server.
 	Branch string
-	// Commit is the commit the clone is at, detached, for a task that works at one, such as a review; empty for a clone
-	// on Branch's head.
+	// Commit is the commit the clone is at, detached, for a task that works at one, such as a review, or NoCommit; empty
+	// for a clone on Branch's head.
 	Commit string
 	// Head is what a drive's last task left the clone on in place of Branch: another branch, or NoBranch; empty for a
 	// clone on Branch.
@@ -127,6 +127,9 @@ type Clone struct {
 // NoBranch is the Clone's Head that is on no branch, such as in a rebase that a lost pod cut short. No branch has its
 // name.
 const NoBranch = "HEAD"
+
+// NoCommit is the Commit of a Clone on a branch without commits, where a drive's work began in a repository without any.
+const NoCommit = "none"
 
 // Model is the agent's model, behind its provider's adapter.
 type Model interface {

@@ -66,11 +66,7 @@ func (r *run) where() string {
 			c.Branch + " was archived at, which the task reads: no ref reaches it any more, and the task pushes nothing. " +
 			"git log and git diff against origin/main show what the branch changed."
 	case c.Commit != "":
-		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + " at commit " + c.Commit
-		if c.Head != NoBranch {
-			out += " of branch " + cmp.Or(c.Head, c.Branch)
-		}
-		out += ", which the task works at: push nothing."
+		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + c.at() + ", which the task works at: push nothing."
 	case c.Branch != "":
 		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + ", on branch " + c.Branch + ". " + c.elsewhere() +
 			"Commit there, as " + r.work.AgentEmail + ", and push branch " + c.Branch + " with git: "
@@ -85,6 +81,17 @@ func (r *run) where() string {
 		}
 	}
 	return out
+}
+
+// at names the commit the clone is at, and the branch it is of, when there is one.
+func (c Clone) at() string {
+	switch {
+	case c.Commit == NoCommit:
+		return " on branch " + cmp.Or(c.Head, c.Branch) + ", without a commit yet"
+	case c.Head == NoBranch:
+		return " at commit " + c.Commit
+	}
+	return " at commit " + c.Commit + " of branch " + cmp.Or(c.Head, c.Branch)
 }
 
 // elsewhere tells the model of a drive's task that the last one left the clone off its branch; empty when it didn't.
