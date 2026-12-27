@@ -72,7 +72,7 @@ A changed `.mdx` file in a diff (a commit's, a branch's Files changed, an archiv
   A Markdown file needs one request instead, because the API renders it itself.
 </Sequence>
 
-- **The API compares, and only the browser renders.** `POST /v1/orgs/{org}/repos/{repo}/html-diff` takes the page's HTML before and after (`oldHTML`, `newHTML`) and answers it marked (`html`), and whether it changed (`changed`). It is a POST because two pages are too long for an address. It takes `repo.read`, is open to visitors of public repositories, and keeps nothing. The code that marks a Markdown file's change does the comparing.
+- **The API compares, and only the browser renders.** `POST /v1/orgs/{org}/repos/{repo}/html-diff` takes the page's HTML before and after (`oldHTML`, `newHTML`) and answers it marked (`html`), and whether it changed (`changed`). It is a POST because two pages are too long for an address. It takes `repo.read`, is open to visitors of public repositories and to apps that may only read, and keeps nothing. The code that marks a Markdown file's change does the comparing.
 - **Links compare as the page wrote them**, so a relative link the change left alone isn't marked. After that, what was removed points at the old page's files, and the rest at the new one's.
 - **Both pages' styles apply** where they differ, the new page's last.
 - **A diff renders its pages one at a time**, in its cards' order, so a branch that changes many designs starts one renderer at a time. Each page renders once, and each pair compares once, however often the layout switches.

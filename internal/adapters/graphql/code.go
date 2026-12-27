@@ -102,7 +102,7 @@ var misses = map[error]string{
 }
 
 // codeFail is fail for the code's reads: NOT_FOUND with the reason of what a ref or a path didn't find, and
-// UNAVAILABLE without a Git server.
+// UNAVAILABLE without a Git server, or without a Markdown renderer.
 func codeFail(ctx context.Context, err error, what string) error {
 	for miss, reason := range misses {
 		if errors.Is(err, miss) {
@@ -111,6 +111,9 @@ func codeFail(ctx context.Context, err error, what string) error {
 	}
 	if errors.Is(err, code.ErrUnavailable) {
 		return refuse(ctx, unavailable, "git.unavailable", code.ErrUnavailable.Error())
+	}
+	if errors.Is(err, code.ErrNoMarkdown) {
+		return refuse(ctx, unavailable, "markdown.unavailable", code.ErrNoMarkdown.Error())
 	}
 	return fail(ctx, err, "repository", what)
 }

@@ -434,6 +434,11 @@ func TestDiffHTMLAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "what the change added, marked", viewer: olivia, method: "POST", path: at, body: edit, wantStatus: 200, check: marked},
 		{name: "a visitor of a public repository", viewer: nia, method: "POST", path: at, body: edit, before: public, wantStatus: 200, check: marked},
+		{name: "an app that only reads", viewer: func(f *orgFixture) *auth.Authentication { return signedInApp(f.olivia, auth.OAuthRead) },
+			method: "POST", path: at, body: edit, wantStatus: 200, check: marked},
+		{name: "an installation that renders no Markdown", viewer: olivia, method: "POST", path: at, body: edit, before: func(f *orgFixture) {
+			f.code = code.NewService(f.codeStore, nil, nil, auth.NewAuthorizer(f.store))
+		}, wantStatus: 503, wantCode: "markdown.unavailable"},
 		{name: "a page over 1 MiB", viewer: olivia, method: "POST", path: at, body: long(code.MaxText + 1), wantStatus: 400, wantCode: "html.too_long"},
 		{name: "a visitor's body over what one may send", viewer: nia, method: "POST", path: at, body: long(maxVisitorBody), before: public, wantStatus: 400},
 		{name: "a Member who doesn't read it", viewer: maxim, method: "POST", path: at, body: edit, wantStatus: 404, wantCode: "repository.not_found"},

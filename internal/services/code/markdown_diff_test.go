@@ -48,7 +48,7 @@ func markdownDiffCases() []markdownDiffCase {
 		{name: "a head git would read as a revision", base: sha(4), head: "main~2", path: "README.md", wantErr: invalid("ref.invalid")},
 		{name: "an old path that climbs out", base: sha(4), head: "main", oldPath: "../README.md", path: "README.md", wantErr: invalid("path.invalid")},
 		{name: "a base that names nothing", base: "gone", head: "main", path: "README.md", wantErr: code.ErrRefNotFound},
-		{name: "an installation that renders no Markdown", plain: true, base: sha(4), head: "main", path: "README.md", wantErr: code.ErrUnavailable},
+		{name: "an installation that renders no Markdown", plain: true, base: sha(4), head: "main", path: "README.md", wantErr: code.ErrNoMarkdown},
 		{name: "the renderer's failure", base: sha(4), head: "main", path: "README.md", fail: errors.New("no render"), wantErr: errors.New("no render")},
 		{name: "a viewer who doesn't read the repository", nia: true, base: sha(4), head: "main", path: "README.md", wantErr: repos.ErrNotFound},
 	}
@@ -71,7 +71,7 @@ func TestHTMLDiff(t *testing.T) {
 		{name: "the longest page", oldHTML: most, newHTML: "a", want: code.RenderedDiff{HTML: "<div>" + most + "|a</div>", Changed: true}},
 		{name: "a page too long before the change", oldHTML: most + "x", newHTML: "a", wantErr: invalid("html.too_long")},
 		{name: "a page too long after the change", oldHTML: "a", newHTML: most + "x", wantErr: invalid("html.too_long")},
-		{name: "an installation that renders no Markdown", plain: true, wantErr: code.ErrUnavailable},
+		{name: "an installation that renders no Markdown", plain: true, wantErr: code.ErrNoMarkdown},
 		{name: "the renderer's failure", fail: errors.New("no diff"), wantErr: errors.New("no diff")},
 		{name: "a viewer who doesn't read the repository", nia: true, wantErr: repos.ErrNotFound},
 	}

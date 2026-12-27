@@ -4,7 +4,7 @@
 // its files first, in a card its viewer can collapse, and draws its chat's threads under the lines they are on, and its viewer's Viewed marks, which
 // fold the files they hold, with how many files they marked, and shows all of them, those not viewed or those with unresolved comments. A commit's lets its viewer collapse each file, and keeps which in this browser. A Markdown
 // file's card shows its lines (Source) or the document rendered, with what changed marked on it (Preview), and an MDX
-// page's its lines or its page rendered, without marks.
+// page's its lines or its page rendered, marked the same way, or without marks where the two can't be compared.
 
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";

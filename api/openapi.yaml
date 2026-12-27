@@ -12920,8 +12920,8 @@ paths:
         removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one
         of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose
         text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file
-        or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one, or one
-        that renders no Markdown, answers 503.
+        or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one
+        answers 503 git.unavailable, and one that renders no Markdown 503 markdown.unavailable.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -12991,7 +12991,7 @@ paths:
         render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an
         address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before
         showing it. A document over 1 MiB is a 400 whose code is html.too_long, and an installation that renders no
-        Markdown answers 503.
+        Markdown answers 503 markdown.unavailable.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"

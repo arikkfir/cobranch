@@ -90,7 +90,8 @@ type DiffRenderer interface {
 	// one, sanitized as Render's, with what the change added, removed and changed marked on it.
 	RenderDiff(ctx context.Context, oldSrc, newSrc []byte, oldDoc, newDoc Document) (RenderedDiff, error)
 	// DiffHTML marks what changed from oldHTML to newHTML, one document as something else rendered it before and after
-	// a change, as RenderDiff marks a Markdown file's. It sanitizes neither: its caller does, once it is marked.
+	// a change, as RenderDiff marks a Markdown file's. It sanitizes neither, nor its answer: the
+	// browser that shows the change does.
 	DiffHTML(ctx context.Context, oldHTML, newHTML string) (RenderedDiff, error)
 }
 
@@ -252,7 +253,7 @@ func (s *Service) HTMLDiff(ctx context.Context, v Viewer, repoID uuid.UUID, oldH
 		return RenderedDiff{}, recordFailure(span, "comparing a page's HTML", err)
 	}
 	if s.markdown == nil {
-		return RenderedDiff{}, recordFailure(span, "comparing a page's HTML", ErrUnavailable)
+		return RenderedDiff{}, recordFailure(span, "comparing a page's HTML", ErrNoMarkdown)
 	}
 	for _, side := range []struct{ field, html string }{{"oldHTML", oldHTML}, {"newHTML", newHTML}} {
 		if len(side.html) > MaxText {
@@ -274,7 +275,7 @@ func (s *Service) checkMarkdownDiff(ctx context.Context, v Viewer, repoID uuid.U
 		return err
 	}
 	if s.markdown == nil {
-		return ErrUnavailable
+		return ErrNoMarkdown
 	}
 	if path == "" {
 		return ErrNotBlob

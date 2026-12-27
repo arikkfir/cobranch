@@ -1,5 +1,5 @@
 // A Markdown file's change in a diff, read as its lines (Source) or as the document rendered with what changed marked
-// on it (Preview), and an MDX page's, whose Preview is its page rendered, without marks: which files have a Preview, where the API answers one, the view this browser's viewer last chose,
+// on it (Preview), and an MDX page's, whose Preview is its page rendered, marked the same way: which files have a Preview, where the API answers one, the view this browser's viewer last chose,
 // and how a rendered document's frame draws the marks.
 
 // markdownExtensions are the extensions of the files the API renders as Markdown.

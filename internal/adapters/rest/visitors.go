@@ -171,9 +171,10 @@ func (a api) admit(ctx context.Context, preview previewer) MiddlewareFunc {
 }
 
 // refuseChange refuses the change served at pattern to an app its person let only read, but for a Git credential, whose
-// handler lets it read alone, and to a review, but for those in reviewable.
+// handler lets it read alone, and a page's rendered change, which only reads, and to a review, but for those in
+// reviewable.
 func refuseChange(ctx context.Context, pattern string, reviewable map[string]bool) error {
-	if pattern != gitCredentialPattern {
+	if pattern != gitCredentialPattern && pattern != diffHTMLPattern {
 		if err := auth.RefuseReadOnlyApps(ctx); err != nil {
 			return err //nolint:wrapcheck // the gate answers the refusal as it is
 		}
