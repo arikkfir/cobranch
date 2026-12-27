@@ -38,7 +38,8 @@ const (
 )
 
 // asked is a request the scripted model got: the tools it was offered, its system text, what the user said, what the
-// model is told it thought in its turns before, and the results of calls the conversation holds, with how many they are.
+// model is told it thought in its turns before, and the results of calls the conversation holds, with how many they
+// are.
 type asked struct {
 	Tools       []string
 	System      string
