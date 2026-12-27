@@ -79,6 +79,8 @@ const (
 	// startOver is for one that didn't: the conversation went with the pod.
 	startOver = "An earlier pod of this task was lost with its conversation, so you start over. Check what the task " +
 		"already did before you do it again."
+	// stoppedDuring names the call that pod may have been running, which the program doesn't make again.
+	stoppedDuring = "The earlier pod stopped during a call of %s. " + mayHaveHappened
 )
 
 // subagentPrompt is the system prompt of a subagent, which gets none of the task's.
@@ -230,6 +232,9 @@ func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	}
 	if r.clone.Fresh {
 		note += "\n\n" + freshWorkspace
+	}
+	if r.interruptedName != "" {
+		note += "\n\n" + fmt.Sprintf(stoppedDuring, r.interruptedName)
 	}
 	return task + note, r.append(ctx, agents.EntryInput, input{Text: note, By: byHarness})
 }

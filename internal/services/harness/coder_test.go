@@ -266,6 +266,15 @@ func restartedCoderCases() []harnessCase {
 				t.Errorf("the transcript's note is %s (%v), want the harness's word alone", c.entries[3].Body, err)
 			}
 		})
+	posting := entry(begun, agents.EntryTurn, `{"calls":[{"id":"b","name":"cobranch","arguments":{"tool":"post_message","input":{}}}]}`)
+	add(harnessCase{name: "a pod that stopped during a call", entries: posting,
+		want: kinds("input", "turn", "input", "turn", "state"), program: &program{resumed: true, rounds: [][]act{finishing()}}},
+		func(t *testing.T, _ *cobranch, p *program, _ *echo) {
+			if len(p.sent) != 1 || !strings.HasSuffix(p.sent[0], "stopped during a call of cobranch, for post_message. "+
+				"It may have happened: read what it would have changed before you call it again.") {
+				t.Errorf("the program was sent %q, want it to name the call that may have happened", p.sent)
+			}
+		})
 	add(harnessCase{name: "a transcript at its most turns", entries: worked, maxTurns: 1, want: kinds("input", "turn", "result", "input", "state"),
 		program: &program{resumed: true, rounds: [][]act{finishing()}}},
 		func(t *testing.T, c *cobranch, _ *program, e *echo) {
