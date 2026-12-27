@@ -99,6 +99,8 @@ func policy() *bluemonday.Policy {
 func (r *Renderer) Render(ctx context.Context, src []byte, doc code.Document) (string, error) {
 	ctx, span := tracer.Start(ctx, "markdown.Renderer.Render")
 	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.path", doc.Path), attribute.String("cobranch.commit", doc.Commit),
+		attribute.Int("cobranch.markdown.size", len(src)))
 	body, err := r.render(ctx, src, doc)
 	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
@@ -111,11 +113,9 @@ func (r *Renderer) Render(ctx context.Context, src []byte, doc code.Document) (s
 // render renders src, the Markdown of doc, as the children of a body. A document whose HTML would be far longer than
 // it, or nests deeper than the HTML parser reads, shows as its source instead.
 func (r *Renderer) render(ctx context.Context, src []byte, doc code.Document) (*html.Node, error) {
-	span := trace.SpanFromContext(ctx)
-	span.SetAttributes(attribute.String("cobranch.path", doc.Path), attribute.String("cobranch.commit", doc.Commit),
-		attribute.Int("cobranch.markdown.size", len(src)))
 	sourceShown := func(reason string) (*html.Node, error) {
-		span.AddEvent("markdown.source_shown", trace.WithAttributes(attribute.String("reason", reason)))
+		trace.SpanFromContext(ctx).AddEvent("markdown.source_shown", trace.WithAttributes(attribute.String("cobranch.path", doc.Path),
+			attribute.String("cobranch.commit", doc.Commit), attribute.String("reason", reason)))
 		return sourceBody(src), nil
 	}
 	parsed, maxLength := r.md.Parser().Parse(text.NewReader(src)), maxAdded(len(src))

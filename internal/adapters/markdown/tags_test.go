@@ -42,6 +42,13 @@ func TestAddedLength(t *testing.T) {
 			checkAddedLength(t, page.String()+strings.Repeat("<p>x", 200))
 		})
 	}
+	// An end tag closes its element through a few blocks, and past those leaves it open.
+	for blockCount := range 12 {
+		t.Run(fmt.Sprintf("%d blocks", blockCount), func(t *testing.T) {
+			checkAddedLength(t, `<b id="`+strings.Repeat("x", 1000)+`">`+strings.Repeat("<div>", blockCount)+"x</b>"+
+				strings.Repeat("</div>", blockCount)+strings.Repeat("<p>x", 200))
+		})
+	}
 }
 
 // checkAddedLength fails t when the parser adds more to page than addedLength tells.

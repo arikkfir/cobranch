@@ -39,7 +39,8 @@ func maxAdded(length int) int {
 }
 
 // addedLength is the most that a browser adds to page, a document's sanitized HTML, as it opens again in each block
-// the formatting that the ones before it left open. It stops reading once that is over maxLength.
+// the formatting that the ones before it left open. It reckons that at every tag and text, where a browser does it once
+// a block: that is too much, but takes no rule for when. It stops reading once that is over maxLength.
 func addedLength(page string, maxLength int) int {
 	var open openTags
 	added := 0
