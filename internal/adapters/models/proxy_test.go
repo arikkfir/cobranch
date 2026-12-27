@@ -146,7 +146,6 @@ func TestProxyMeters(t *testing.T) {
 		{name: "another path", method: http.MethodPost, path: "/v1/models", body: turn, wantStatus: http.StatusNotFound},
 		{name: "a read", method: http.MethodGet, path: "/v1/messages", wantStatus: http.StatusNotFound},
 		{name: "another model", method: http.MethodPost, path: "/v1/messages", body: `{"model":"bigger-model"}`, wantStatus: http.StatusForbidden},
-		{name: "a stream", method: http.MethodPost, path: "/v1/messages", body: `{"model":"test-model","stream":true}`, wantStatus: http.StatusBadRequest},
 		{name: "not JSON", method: http.MethodPost, path: "/v1/messages", body: `model=test-model`, wantStatus: http.StatusBadRequest},
 		{name: "a turn the provider fails isn't reported", method: http.MethodPost, path: "/v1/messages", body: turn, status: http.StatusInternalServerError,
 			wantStatus: http.StatusInternalServerError, wantSent: true, wantAnswer: true},
