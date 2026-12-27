@@ -18,8 +18,8 @@ import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelTag, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
-import { alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
+import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelTag, needsYouTag, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
+import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { checkMenu, popover, saving, showSaving } from "./menu.js";
 import { principal } from "./principal.js";
 import { go } from "./router.js";
@@ -178,7 +178,7 @@ function resize(t, p, th, edge, e) {
 }
 
 // groupLeading is what leads a group's name: its status's or priority's icon, a person's or an agent's avatar, or
-// the icon of a label, an epic or a repository; an estimate's group has none.
+// the icon of a label, an epic or a repository; an estimate's group has none, nor has one of an agent's states.
 export function groupLeading(property, g) {
   switch (property) {
     case "status": return issueStatuses[g.value] ? statusIcon(issueStatuses[g.value]) : null;
@@ -220,12 +220,13 @@ export function issueRow(t, i) {
   return h("tr", { class: "issues-row", "data-number": String(i.number), tabindex: "-1", draggable: handOrdered(t) ? "true" : null }, issueCell(t, i), shownColumns(t).map((p) => cellOf(t, i, p)));
 }
 // issueCell is an issue's Issue cell: its status's icon where no column shows it, an epic's icon, its identifier, its
-// subject line and its Blocked by mark, those the definition shows.
+// subject line and its Blocked by mark, those the definition shows, then that its agent waits for a person.
 export function issueCell(t, i) {
   const shown = t.shown.properties;
   return h("td", {}, h("span", { class: "cell-issue" }, shown.includes("status") ? null : statusIcon(issueStatuses[i.status]), epicIcon(i),
     shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
-    h("span", { class: "cell-issue-subject" }, subjectLine(i.title)), shown.includes("blocked_by") ? blockedByMark(i) : null));
+    h("span", { class: "cell-issue-subject" }, subjectLine(i.title)), shown.includes("blocked_by") ? blockedByMark(i) : null,
+    needsYouTag(i)));
 }
 
 // nothing is what an empty cell shows: a dash, as Table/Cell Kind=Unassigned draws it.
@@ -244,6 +245,7 @@ export function cellOf(t, i, p) {
       (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
     case "assignee": return menuCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : h("span", { class: "cell-unassigned" }, "Unassigned"),
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));
+    case "agent": return h("td", {}, agentStateOf(i.drive) ? agentStateBadge(agentStateOf(i.drive)) : nothing());
     case "labels": return labelsCell(t, i);
     case "epic": return i.kind === "epic" ? h("td", {}, nothing()) : menuCell(t, i, "Epic", i.epic ? propertyValue("epic", i) : nothing(),
       (choose) => epicItems(t.choices.epics, i.epic?.number ?? null, choose));

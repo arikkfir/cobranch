@@ -13,7 +13,7 @@ import { ago, capitalized, since, when, whenExactly } from "./format.js";
 import { banner, field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon, principalAvatar } from "./icons.js";
 import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusTag, item, labelTag, linkEventWords,
-  linkOrigins, linkVerbs, mayMove, moveDialog, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
+  linkOrigins, linkVerbs, mayMove, moveDialog, needsYouTag, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
 import { readTagged } from "./live.js";
@@ -28,15 +28,21 @@ import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
-// and its files, and for withGrants whom it is shared with (grants), with its path in the API and the lists to follow it
-// by, each a path and the ETag of what was read.
+// and its files, for withGrants whom it is shared with (grants), and its agent's work on it (drive), null when no agent
+// works on it, with its path in the API and the lists to follow it by, each a path and the ETag of what was read. The
+// issue changes with its agent's work, so its list follows both.
 export async function readIssue(org, number, withGrants = false) {
   const path = "/orgs/" + org.slug + "/issues/" + number;
   const paths = ["", "/activity", "/relations", "/branches", "/artifacts", ...(withGrants ? ["/access"] : [])].map((part) => path + part);
   const answers = await Promise.all(paths.map((p) => readTagged(p)));
   const [issue, { events }, { relations }, { branches }, { artifacts: files }, { grants } = { grants: [] }] = answers.map((a) => a.data);
-  return { issue, events, relations, branches, files, grants, path, lists: paths.map((p, n) => [p, answers[n].tag]) };
+  const drive = issue.drive ? await liveDrive(path) : null;
+  return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]) };
 }
+
+// liveDrive is the work of the agent on the issue at path in the API; null once it ended, as it may have since the issue
+// was read.
+const liveDrive = (path) => api("GET", path + "/drive").then((d) => (d.state === "ended" ? null : d), (err) => (err.status === 404 ? null : Promise.reject(err)));
 
 // issueContext is what the parts of an issue read in full (readIssue) are built from: the issue, org, what the viewer
 // may do with it (can, as issueCan answers it), choices as issueChoices answers them, and save(patch), which changes the fields patch names from the
@@ -93,7 +99,7 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
 export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelTag(l), ...marks(l) }));
 
 // issueFacts are an issue's properties as Fact rows: its status, priority, estimate, assignee, the task its agent
-// works on it in, labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
+// works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
 // and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
 // one, which keeps the values in line. For a viewer with issues.write each of the first is a Small Ghost button that
 // opens a Menu of its choices, each with its icon, checked as the issue stands, and saves a pick at once, showing it
@@ -118,7 +124,7 @@ export function issueFacts(page) {
     listMenu("Priority", "priority"),
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
-    issue.task && taskAtWork[issue.task.state] ? factRow("Task", h("a", { class: "issue-task", href: taskPage(org, issue.task, issue.assignee.id), "data-nav": "" }, "#" + issue.task.number),
+    !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", h("a", { class: "issue-task", href: taskPage(org, issue.task, issue.assignee.id), "data-nav": "" }, "#" + issue.task.number),
       h("span", { class: "badge-quiet tone-" + taskAtWork[issue.task.state].tone }, taskAtWork[issue.task.state].word)) : null,
     write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
@@ -193,8 +199,8 @@ function mdxDescription(org, issue) {
   return el;
 }
 
-// issueKeyLine is an issue's key line: its key, after an epic's icon, its status, its Blocked by mark and the epic it
-// is in, then, for a viewer with issues.write, Edit, which edits its subject line and description, an icon alone when
+// issueKeyLine is an issue's key line: its key, after an epic's icon, its status, its Blocked by mark, that its agent
+// waits for a person and the epic it is in, then, for a viewer with issues.write, Edit, which edits its subject line and description, an icon alone when
 // compact, and, for a member, More: its branch name and its link to copy, and Delete for issues.manage.
 // Unless compact, Copy issue key follows the key.
 function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, compact = false) {
@@ -221,7 +227,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
   const editButton = compact ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Edit", title: "Edit", onclick: edit }, icon("pencil"))
     : h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: edit }, icon("pencil"), "Edit");
   return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", { class: "row-mono" }, issue.identifier), copyIssueKey(issue.identifier)],
-    issueStatusTag(issue.status), blockedByMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
+    issueStatusTag(issue.status), blockedByMark(issue), needsYouTag(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
 }
 
 // issueHeader is the top of an issue's page: its key line, then its subject line.
@@ -250,6 +256,16 @@ const artifactWords = {
   "issue.artifact_opened": (a) => "opened " + artifactName(a) + " to everyone who can read this",
   "issue.artifact_closed": (a) => "closed " + artifactName(a) + " to those it isn't shared with",
   "issue.artifact_removed": (a) => "removed " + artifactName(a),
+};
+// driveWords say what an event did to the work of the issue's agent. What waits for a person came from the agent, or, where
+// its task stopped, perhaps from the person who cancelled it.
+const driveWords = {
+  "issue.drive_needs_you": ({ actor, drive }) => (drive.needs === "approval" ? "posted plan " + drive.plan : drive.needs === "answer" ? "asked a question"
+    : actor && actor.displayName !== drive.agentName ? "stopped " + drive.agentName + "’s task" : "stopped before the work was done"),
+  "issue.drive_approved": ({ drive }) => "approved plan " + drive.plan,
+  "issue.drive_changes_asked": ({ drive }) => "asked for changes to plan " + drive.plan,
+  "issue.drive_paused": ({ drive }) => "paused " + drive.agentName,
+  "issue.drive_resumed": ({ drive }) => "resumed " + drive.agentName,
 };
 // relationChoices are the relations Add relation offers, in the words of the issue it relates.
 const relationChoices = ["related", "blocks", "blocked_by", "duplicates", "duplicated_by"];
@@ -343,7 +359,7 @@ function shareDialog({ issue, choices, path, refresh }) {
 export const issueActivity = (issue, events) => h("section", { class: "issue-activity" },
   h("div", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Activity"))),
   h("ol", { class: "issue-events" }, [...events].reverse().map((e) => h("li", { class: "event-row" },
-    h("span", {}, e.actor ? principal(e.actor) : "Someone since gone", (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e)),
+    h("span", {}, e.actor ? principal(e.actor) : e.kind === "issue.drive_needs_you" ? e.drive.agentName : "Someone since gone", (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e)),
     h("time", { datetime: e.at, title: whenExactly(e.at) }, capitalized(ago(e.at)))))));
 
 // eventWords says what an event did to issue, a change each field it changed, joined by dots: a new subject line
@@ -359,6 +375,7 @@ export function eventWords(issue, e) {
     const other = r.identifier + (r.deleted ? ", since deleted," : "");
     return e.kind === "issue.relation_added" ? relationKinds[r.kind].added(other) : relationKinds[r.kind].removed(other);
   }
+  if (driveWords[e.kind]) return driveWords[e.kind](e);
   if (artifactWords[e.kind]) return artifactWords[e.kind](e.artifact);
   if (e.kind !== "issue.changed") return e.kind;
   const word = (names, v) => (names[v] ? names[v].word : v);
@@ -380,10 +397,10 @@ export function eventWords(issue, e) {
 }
 
 // assignToAgent is Assign to an agent, which opens a Menu of the organization's agents and assigns the issue to the
-// one picked, which takes it as a task, showing it saving (showSaving) meanwhile. It is null for a viewer who may not
-// assign it, for an epic, on which no agent works, and where no agent works on what it is about.
+// one picked, which plans it first, showing it saving (showSaving) meanwhile. It is null for a viewer who may not
+// assign it, for an epic, on which no agent works, while an agent works on it, and where none works on what it is about.
 export function assignToAgent({ issue, can, choices, save }) {
-  if (issue.kind === "epic" || !can("issues.write") || !can("agents.assign") || !choices.agents.some((a) => worksIn(a, issue.repository?.id))) return null;
+  if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign") || !choices.agents.some((a) => worksIn(a, issue.repository?.id))) return null;
   const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, icon("sparkles"), "Assign to an agent");
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => choices.agents.filter((a) => worksIn(a, issue.repository?.id)).map((a) =>
     item(a.name, a.id === issue.assignee?.id, () => { close(); showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })); }, avatar(a.name, true)))));

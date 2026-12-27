@@ -12,6 +12,7 @@ import { takeFiles } from "./issuefiles.js";
 import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
+import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 
@@ -117,10 +118,11 @@ export const archivedSubject = (org, repo, path, at, b, can) => ({
 
 // issueSubject is an issue's conversation, its comments: shared with everyone who may see the issue, agents
 // included, to which a viewer with issues.write on it posts, and which one with issues.manage moderates. A file pasted
-// or dropped into the text of a comment goes on the issue (takeFiles).
+// or dropped into the text of a comment goes on the issue (takeFiles). A plan the issue's agent posted there is answered
+// under it (drive).
 export const issueSubject = (org, number, identifier, can) => ({
   key: "issue:" + org.slug + "/" + number, title: identifier, code: true, scope: "Shared with everyone who can see the issue",
-  chat: "/orgs/" + org.slug + "/issues/" + number + "/chat", post: can("issues.write"), moderate: can("issues.manage"),
+  chat: "/orgs/" + org.slug + "/issues/" + number + "/chat", drive: "/orgs/" + org.slug + "/issues/" + number + "/drive", post: can("issues.write"), moderate: can("issues.manage"),
   takeFiles: (text, fail) => takeFiles(text, org, number, fail), placeholder: "Comment on the issue", none: "Comments on the issue show here, to everyone who can see it.",
 });
 
@@ -201,6 +203,10 @@ export function threadBoard(s, o) {
       }
     }
   };
+
+  // planAnswer is what goes under a message of an issue's agent, for the plan it may hold: the viewer answers one when they
+  // may post here and ask the organization's agents.
+  const planAnswer = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown }) : () => null;
 
   const artifacts = new Map(); // the artifacts the thread's cards name, by ID, read once each
 
@@ -398,7 +404,7 @@ export function threadBoard(s, o) {
           h("time", { datetime: m.createdAt, title: whenExactly(m.createdAt) }, ago(m.createdAt)),
           m.editedAt ? h("span", { title: "Edited " + whenExactly(m.editedAt) }, "edited") : null,
           actions.length ? h("span", { class: "chat-message-actions" }, actions) : null),
-        content, askedNote),
+        content, m.taskNumber ? planAnswer(m, v) : null, askedNote),
       m.artifact && !m.deletedAt ? artifactCard(m.artifact) : null);
   };
   // head is a thread's anchor, when it has one: the lines it is on, whether a review opened it, and whether it is
@@ -574,7 +580,7 @@ export async function conversation(s, signal) {
     more.onclick = () => { more.disabled = true; apiPage(next).then(show).catch(fail).finally(() => { more.disabled = false; }); };
   };
   // reveal opens the thread the page's address names, by its ID (#thread-) or one of its messages' (#message-), and
-  // scrolls to it, or to the message, reading older pages until it shows, as a link to it does (lib/pane.js
+  // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/pane.js
   // openLinked); a thread the conversation doesn't have leaves it where it was, and a message it doesn't have, which
   // may be one the viewer can't see, says so.
   const missing = banner("info", null, "This message isn't in this conversation, or you can't see it.");
@@ -601,7 +607,8 @@ export async function conversation(s, signal) {
     if (!v) return;
     v.open = true;
     fold(v);
-    if (messageID) v.messages.get(messageID).el.scrollIntoView({ block: "center" });
+    const linked = messageID && v.messages.get(messageID).el;
+    if (linked) linked.scrollIntoView({ block: linked.offsetHeight > messages.clientHeight ? "start" : "center" });
     else v.el.scrollIntoView({ block: "start" });
   };
   show(page);

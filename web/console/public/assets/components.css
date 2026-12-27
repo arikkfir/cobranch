@@ -590,8 +590,8 @@ a.file-row-name:hover { text-decoration: underline; }
 .fact-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16); }
 .fact-label { flex: none; width: 104px; color: var(--color-fg-muted); font: var(--text-body-small); }
 .fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-body-small); }
-.fact-value > a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
-.fact-value > a:not(.principal):hover { text-decoration: underline; }
+:is(.fact-value, .fact-value > span) > a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
+:is(.fact-value, .fact-value > span) > a:not(.principal):hover { text-decoration: underline; }
 .fact-value > .btn-ghost { flex-wrap: wrap; justify-content: flex-start; height: auto; min-height: var(--size-control-sm); text-align: left; }
 /* A subject line as the value (an issue's epic) wraps beside its icon. */
 .fact-value > .btn-ghost:has(> .subject-line) { flex-wrap: nowrap; white-space: normal; }
@@ -607,6 +607,19 @@ a.file-row-name:hover { text-decoration: underline; }
 .fact-row-code .fact-value { font: var(--text-code-small); overflow-wrap: anywhere; }
 /* Kind=Who (.fact-row-who) is a principal as the value: their 20px avatar, then their name (an artifact's writer). */
 .fact-row-who .fact-value { gap: var(--space-4) var(--space-8); }
+
+/* Pattern/Agent at work: the agent that works on an issue, as a Card of Fact rows beside it and in the side panel: its
+   24px avatar and its name in the header, with Pause or Resume (lib/agentatwork.js). */
+.agent-at-work .card-title > .principal { color: inherit; font: inherit; }
+
+/* Pattern/Plan: what became of an agent's plan, under the message that holds it: a line after its icon, then, while it
+   waits, Approve and Ask for changes for whoever may answer it, or what they ask for (lib/plan.js). */
+.plan-answer { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-8); }
+.plan-answer[hidden] { display: none; }
+.plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-small); }
+.plan-answer-line > .icon { flex: none; color: var(--tone-fg); }
+.plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.plan-answer-form textarea { font: var(--text-body-small); resize: vertical; }
 
 /* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
 .event-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption); }
