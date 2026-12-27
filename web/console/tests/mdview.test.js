@@ -2,7 +2,7 @@
 // keeps the view its viewer last chose. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chosenView, commentsNote, draftsOn, hasFolds, isMarkdown, markStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "../public/assets/lib/mdview.js";
+import { chosenView, commentsNote, draftsOn, hasFolds, isMarkdown, isMDX, markStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "../public/assets/lib/mdview.js";
 
 // memoryStorage is a Storage that keeps its items in a Map; with broken, every call throws, as a private window's or a
 // full quota's storage may.
@@ -24,6 +24,12 @@ test("isMarkdown", async (t) => {
   for (const [path, want] of cases) await t.test(path, () => assert.equal(isMarkdown(path), want));
 });
 
+test("isMDX", async (t) => {
+  const cases = [["docs/designs/a.mdx", true], ["A.MDX", true], [".mdx", true], ["README.md", false], ["a.mdx.txt", false], ["mdx", false],
+    ["docs.mdx/main.go", false]];
+  for (const [path, want] of cases) await t.test(path, () => assert.equal(isMDX(path), want));
+});
+
 test("previewable", async (t) => {
   const cases = [
     { name: "a Markdown file whose lines changed", f: { path: "README.md", hunks }, want: true },
@@ -34,6 +40,11 @@ test("previewable", async (t) => {
     { name: "a binary file", f: { path: "a.md", binary: true, hunks }, want: false },
     { name: "a file too large to show", f: { path: "a.md", truncated: true, hunks }, want: false },
     { name: "a file renamed without changes", f: { path: "b.md", oldPath: "a.md", hunks: [] }, want: false },
+    { name: "an MDX page whose lines changed", f: { path: "docs/a.mdx", hunks }, want: true },
+    { name: "an MDX page renamed from one", f: { path: "b.mdx", oldPath: "a.MDX", hunks }, want: true },
+    { name: "an MDX page renamed from a Markdown file", f: { path: "a.mdx", oldPath: "a.md", hunks }, want: false },
+    { name: "a Markdown file renamed from an MDX page", f: { path: "a.md", oldPath: "a.mdx", hunks }, want: false },
+    { name: "an MDX page too large to show", f: { path: "a.mdx", truncated: true, hunks }, want: false },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(previewable(c.f), c.want));
 });
