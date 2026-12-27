@@ -87,21 +87,63 @@ func (r *Renderer) RenderDiff(ctx context.Context, oldSrc, newSrc []byte, oldDoc
 	if err != nil {
 		return fail(fmt.Errorf("parsing the HTML of %s after the change: %w", newDoc.Path, err))
 	}
-	d := &differ{written: map[*html.Node][]html.Attribute{}}
-	d.pairUp(oldBody, writtenBody)
-	out := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
-	d.blocks(out, oldBody, newBody)
-	if !d.changed {
+	changed, err := diffBodies(oldBody, writtenBody, newBody)
+	if err != nil {
+		return fail(fmt.Errorf("comparing %s before and after the change: %w", newDoc.Path, err))
+	}
+	if !changed.Changed {
 		return code.RenderedDiff{HTML: newHTML}, nil
 	}
-	fold(out)
+	return changed, nil
+}
+
+// DiffHTML marks what changed from oldHTML to newHTML, one document as something else rendered it before and after a
+// change, such as an MDX page, as RenderDiff marks a Markdown file's (code.DiffRenderer). It takes the marks' own classes
+// off both first, so that no document fakes a change, and sanitizes nothing else.
+func (r *Renderer) DiffHTML(ctx context.Context, oldHTML, newHTML string) (code.RenderedDiff, error) {
+	_, span := tracer.Start(ctx, "markdown.Renderer.DiffHTML")
+	defer span.End()
+	span.SetAttributes(attribute.Int("cobranch.html.old_length", len(oldHTML)), attribute.Int("cobranch.html.new_length", len(newHTML)))
+	fail := func(err error) (code.RenderedDiff, error) {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return code.RenderedDiff{}, err
+	}
+	oldBody, err := parseBody(oldHTML)
+	if err != nil {
+		return fail(fmt.Errorf("parsing the HTML before the change: %w", err))
+	}
+	newBody, err := parseBody(newHTML)
+	if err != nil {
+		return fail(fmt.Errorf("parsing the HTML after the change: %w", err))
+	}
+	dropMarks(oldBody)
+	dropMarks(newBody)
+	out, err := diffBodies(oldBody, oldBody, newBody)
+	if err != nil {
+		return fail(fmt.Errorf("comparing the HTML before and after the change: %w", err))
+	}
+	return out, nil
+}
+
+// diffBodies is newBody's document with what changed from oldBody's marked on it, and the stretches that didn't change
+// folded; what was removed is written as it is in writtenBody, the old document as it renders where it was (pairUp).
+// It is newBody's document alone when nothing changed.
+func diffBodies(oldBody, writtenBody, newBody *html.Node) (code.RenderedDiff, error) {
+	d := &differ{written: map[*html.Node][]html.Attribute{}}
+	d.pairUp(oldBody, writtenBody)
+	out := element(atom.Body, "")
+	d.blocks(out, oldBody, newBody)
+	if d.changed {
+		fold(out)
+	}
 	var buf strings.Builder
 	for n := out.FirstChild; n != nil; n = n.NextSibling {
 		if err := html.Render(&buf, n); err != nil {
-			return fail(fmt.Errorf("writing the changes of %s: %w", newDoc.Path, err))
+			return code.RenderedDiff{}, fmt.Errorf("writing the changes: %w", err)
 		}
 	}
-	return code.RenderedDiff{HTML: buf.String(), Changed: true}, nil
+	return code.RenderedDiff{HTML: buf.String(), Changed: d.changed}, nil
 }
 
 // parseBody parses rendered, a document's HTML, as the children of a body.
@@ -294,14 +336,43 @@ func element(a atom.Atom, class string) *html.Node {
 }
 
 // dropIDs removes the ids and names of n and its descendants: what a removed block held, which the new document may
-// hold again, and an id names one element.
+// hold again, and an id names one element. A drawing keeps its own under other names (renameIDs), since it draws with
+// what they name.
 func dropIDs(n *html.Node) {
+	if n.DataAtom == atom.Svg {
+		renameIDs(n)
+		return
+	}
 	if n.Type == html.ElementNode {
 		removeAttr(n, "id")
 		removeAttr(n, "name")
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		dropIDs(c)
+	}
+}
+
+// removedIDPrefix starts the ids of a removed drawing's parts, after which come their own.
+const removedIDPrefix = "removed-"
+
+// localReference matches where an attribute of a drawing refers to one of its parts by id, up to that id.
+var localReference = regexp.MustCompile(`url\(\s*['"]?#`)
+
+// renameIDs starts the ids of n and its descendants, and the references to them, with removedIDPrefix, so that a
+// removed drawing keeps its arrowheads and gradients beside the one that replaced it.
+func renameIDs(n *html.Node) {
+	for i, a := range n.Attr {
+		switch {
+		case a.Key == "id":
+			n.Attr[i].Val = removedIDPrefix + a.Val
+		case a.Key == "href" && strings.HasPrefix(a.Val, "#"):
+			n.Attr[i].Val = "#" + removedIDPrefix + a.Val[1:]
+		default:
+			n.Attr[i].Val = localReference.ReplaceAllString(a.Val, "${0}"+removedIDPrefix)
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		renameIDs(c)
 	}
 }
 
@@ -599,4 +670,21 @@ func middle(olds, news []string, offset int) []op {
 		ops = append(ops, op{kind: opAdded, new: offset + j})
 	}
 	return ops
+}
+
+// dropMarks takes the classes that mark a change off n and its descendants.
+func dropMarks(n *html.Node) {
+	for i, a := range n.Attr {
+		if a.Key == "class" {
+			n.Attr[i].Val = strings.Join(slices.DeleteFunc(strings.Fields(a.Val), isMark), " ")
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		dropMarks(c)
+	}
+}
+
+// isMark reports whether class is one a rendered diff marks its changes or folds with.
+func isMark(class string) bool {
+	return class == classAdded || class == classRemoved || class == classChanged || class == classFold
 }

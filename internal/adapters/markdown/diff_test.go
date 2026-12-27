@@ -108,6 +108,50 @@ func holds(t *testing.T, html string, parts []string, should bool) {
 	}
 }
 
+// TestDiffHTML checks the change of a page something else rendered, such as an MDX page's: marked as a Markdown
+// file's, inside its components too, with a drawing replaced whole, and with no mark but the change's own.
+func TestDiffHTML(t *testing.T) {
+	t.Parallel()
+	r := markdown.New(nil, nil)
+	const arrow = `<marker id="tip"></marker><path marker-end="url(#tip)"></path><use href="#tip"></use>`
+	tests := []struct {
+		name      string
+		old, new  string
+		unchanged bool
+		want      []string
+		wantNot   []string
+	}{
+		{name: "words inside a component", old: `<div class="banner"><div class="banner-text"><p>Runs one job.</p></div></div>`,
+			new:  `<div class="banner"><div class="banner-text"><p>Runs two jobs.</p></div></div>`,
+			want: []string{`<p class="md-changed">Runs <del class="md-removed">one job</del><ins class="md-added">two jobs</ins>.</p>`}},
+		{name: "a tab that isn't selected", old: `<div role="tabpanel"><p>a</p></div><div role="tabpanel" hidden=""><p>Run it on Linux.</p></div>`,
+			new:  `<div role="tabpanel"><p>a</p></div><div role="tabpanel" hidden=""><p>Run it on Linux.</p><p>Or not.</p></div>`,
+			want: []string{`<p class="md-added">Or not.</p>`, `<p>a</p>`}, wantNot: []string{`<div role="tabpanel" hidden="" class=`}},
+		{name: "a drawing is replaced whole, and the old one keeps its parts under names of their own",
+			old: `<figure><svg><text>one</text>` + arrow + `</svg><figcaption>Kept.</figcaption></figure>`,
+			new: `<figure><svg><text>two</text>` + arrow + `</svg><figcaption>Kept.</figcaption></figure>`,
+			want: []string{`<svg><text>one</text><marker id="removed-tip"></marker><path marker-end="url(#removed-tip)"></path><use href="#removed-tip"></use></svg>`,
+				`<svg><text>two</text>` + arrow + `</svg>`, `<figcaption>Kept.</figcaption>`}},
+		{name: "a page's own marks are not the change's", old: `<p class="lead md-added">a</p><details class="md-fold"><p>b</p></details>`,
+			new: `<p class="lead md-added">a</p><details class="md-fold"><p>b</p></details>`, unchanged: true, want: []string{`class="lead"`}, wantNot: []string{"md-"}},
+		{name: "a page added to nothing", new: "<p>a</p>", want: []string{`<p class="md-added">a</p>`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := r.DiffHTML(t.Context(), tt.old, tt.new)
+			if err != nil {
+				t.Fatalf("DiffHTML: %v", err)
+			}
+			if got.Changed == tt.unchanged {
+				t.Errorf("Changed = %v, want %v", got.Changed, !tt.unchanged)
+			}
+			holds(t, got.HTML, tt.want, true)
+			holds(t, got.HTML, tt.wantNot, false)
+		})
+	}
+}
+
 // TestRenderDiffRelative checks that a relative link and a relative image the change left alone, which resolve at each
 // side's ref and commit, aren't marked, and that a relative link whose target changed names the old one where it was.
 func TestRenderDiffRelative(t *testing.T) {

@@ -9,11 +9,12 @@ import (
 )
 
 // token is the smallest thing a block's content compares as: a word, a run of white space, a punctuation mark, a line
-// of a code block, or an element that holds nothing, such as an image; with the inline elements it sits in.
+// of a code block, or an element that compares whole (tokens): one that holds nothing, such as an image, or a drawing;
+// with the inline elements it sits in.
 type token struct {
 	// text is a word, white space, a mark or a line; empty for an element.
 	text string
-	// node is the element that holds nothing; nil for text.
+	// node is the element that compares whole; nil for text.
 	node *html.Node
 	// path is the inline elements the token sits in within its block, outermost first.
 	path []*html.Node
@@ -47,7 +48,7 @@ func tokens(nodes []*html.Node, lines bool) []token {
 				}
 				out = append(out, token{text: part, path: path, key: formatting + "\x00" + read})
 			}
-		case n.Type == html.ElementNode && n.FirstChild == nil:
+		case n.Type == html.ElementNode && (n.FirstChild == nil || n.DataAtom == atom.Svg):
 			out = append(out, token{node: n, path: path, key: formatting + "\x01" + serialize(n)})
 		case n.Type == html.ElementNode:
 			inner := append(append([]*html.Node(nil), path...), n)

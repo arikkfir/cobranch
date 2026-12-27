@@ -217,6 +217,19 @@ func (a api) GetMarkdownDiff(ctx context.Context, req GetMarkdownDiffRequestObje
 	return GetMarkdownDiff200JSONResponse{Body: body, Headers: GetMarkdownDiff200ResponseHeaders{ETag: tag}}, nil
 }
 
+// DiffHTML answers what changed from one HTML document to another, marked on one document, and keeps nothing.
+func (a api) DiffHTML(ctx context.Context, req DiffHTMLRequestObject) (DiffHTMLResponseObject, error) {
+	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
+	if err != nil {
+		return nil, err
+	}
+	d, err := a.code.HTMLDiff(ctx, v, repo.ID, req.Body.OldHTML, req.Body.NewHTML)
+	if err != nil {
+		return nil, codeFail(err)
+	}
+	return DiffHTML200JSONResponse{Html: d.HTML, Changed: d.Changed}, nil
+}
+
 func entry(e code.Entry) TreeEntry {
 	out := TreeEntry{Name: e.Name, Path: e.Path, Kind: TreeEntryKind(e.Kind), Mode: e.Mode, Sha: e.SHA}
 	if e.Kind == code.KindBlob || e.Kind == code.KindSymlink {

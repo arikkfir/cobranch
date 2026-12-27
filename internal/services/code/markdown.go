@@ -89,6 +89,9 @@ type DiffRenderer interface {
 	// RenderDiff renders oldSrc and newSrc, a file's Markdown before and after a change, as one document: the new
 	// one, sanitized as Render's, with what the change added, removed and changed marked on it.
 	RenderDiff(ctx context.Context, oldSrc, newSrc []byte, oldDoc, newDoc Document) (RenderedDiff, error)
+	// DiffHTML marks what changed from oldHTML to newHTML, one document as something else rendered it before and after
+	// a change, as RenderDiff marks a Markdown file's. It sanitizes neither: its caller does, once it is marked.
+	DiffHTML(ctx context.Context, oldHTML, newHTML string) (RenderedDiff, error)
 }
 
 // RenderedDiff is a Markdown file's change as one rendered document: its HTML, marked with classes no document's own
@@ -235,6 +238,33 @@ func (s *Service) MarkdownDiff(ctx context.Context, v Viewer, repoID uuid.UUID, 
 		return MarkdownDiff{}, recordFailure(span, "rendering the file's change", err)
 	}
 	return out, nil
+}
+
+// HTMLDiff marks what changed from oldHTML to newHTML, the HTML of one of the repository's pages before and after a
+// change, as MarkdownDiff marks a Markdown file's: for a page only its viewer's browser renders, as it does an MDX one,
+// since it runs the page's own code. It keeps nothing, and sanitizes nothing: the browser does, before it shows the
+// answer. It takes repo.read, as reading the page does, and a side over MaxText is an html.too_long ValidationError.
+func (s *Service) HTMLDiff(ctx context.Context, v Viewer, repoID uuid.UUID, oldHTML, newHTML string) (RenderedDiff, error) {
+	ctx, span := tracer.Start(ctx, "code.Service.HTMLDiff")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()))
+	if _, err := s.reads(ctx, v, repoID); err != nil {
+		return RenderedDiff{}, recordFailure(span, "comparing a page's HTML", err)
+	}
+	if s.markdown == nil {
+		return RenderedDiff{}, recordFailure(span, "comparing a page's HTML", ErrUnavailable)
+	}
+	for _, side := range []struct{ field, html string }{{"oldHTML", oldHTML}, {"newHTML", newHTML}} {
+		if len(side.html) > MaxText {
+			return RenderedDiff{}, recordFailure(span, "comparing a page's HTML",
+				&orgs.ValidationError{Field: side.field, Code: "html.too_long", Message: "a page is at most 1 MiB of HTML"})
+		}
+	}
+	diff, err := s.markdown.DiffHTML(ctx, oldHTML, newHTML)
+	if err != nil {
+		return RenderedDiff{}, recordFailure(span, "comparing a page's HTML", err)
+	}
+	return diff, nil
 }
 
 // checkMarkdownDiff checks that v reads the repository, that the service renders Markdown, and that the refs and

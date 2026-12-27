@@ -33,3 +33,11 @@ func (r *Renderer) RenderDiff(_ context.Context, oldSrc, newSrc []byte, oldDoc, 
 	return code.RenderedDiff{HTML: fmt.Sprintf(`<div data-old="%s" data-new="%s">%s|%s</div>`, place(oldDoc), place(newDoc), oldSrc, newSrc),
 		Changed: string(oldSrc) != string(newSrc)}, nil
 }
+
+// DiffHTML wraps the two documents in a div, the old one first; the change shows when they differ.
+func (r *Renderer) DiffHTML(_ context.Context, oldHTML, newHTML string) (code.RenderedDiff, error) {
+	if r.Fail != nil {
+		return code.RenderedDiff{}, r.Fail
+	}
+	return code.RenderedDiff{HTML: fmt.Sprintf("<div>%s|%s</div>", oldHTML, newHTML), Changed: oldHTML != newHTML}, nil
+}

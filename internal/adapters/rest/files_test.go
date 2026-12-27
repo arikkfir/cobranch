@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"cobranch.dev/internal/services/auth"
@@ -410,6 +411,32 @@ func TestMarkdownDiffAPI(t *testing.T) {
 		{name: "without a head", viewer: olivia, method: "GET", path: fixed(at + "?path=README.md"), wantStatus: 400},
 		{name: "a Member who doesn't read it", viewer: maxim, method: "GET", path: fixed(at + "?head=main&path=README.md"), wantStatus: 404,
 			wantCode: "repository.not_found"},
+	})
+}
+
+// TestDiffHTMLAPI checks the change of a page a browser rendered: its marks, who may ask for it, a visitor of a public
+// repository among them, and what it refuses.
+func TestDiffHTMLAPI(t *testing.T) {
+	t.Parallel()
+	at := fixed("/v1/orgs/acme/repos/website/html-diff")
+	const edit = `{"oldHTML": "<p>One.</p>", "newHTML": "<p>One.</p>\n<p>Two.</p>"}`
+	public := func(f *orgFixture) {
+		publicAcme(f)
+		f.store.Grant(auth.AnonymousID, auth.RolePublicReader, auth.ScopeRepository, f.website.ID)
+	}
+	marked := func(t *testing.T, _ *orgFixture, body []byte) {
+		t.Helper()
+		if got, want := decode[HTMLDiff](t, body), (HTMLDiff{Html: "<p>One.</p>\n<p class=\"md-added\">Two.</p>\n", Changed: true}); got != want {
+			t.Errorf("change = %+v, want %+v", got, want)
+		}
+	}
+	long := func(length int) string { return `{"oldHTML": "", "newHTML": "` + strings.Repeat("x", length) + `"}` }
+	runOrgCases(t, []orgCase{
+		{name: "what the change added, marked", viewer: olivia, method: "POST", path: at, body: edit, wantStatus: 200, check: marked},
+		{name: "a visitor of a public repository", viewer: nia, method: "POST", path: at, body: edit, before: public, wantStatus: 200, check: marked},
+		{name: "a page over 1 MiB", viewer: olivia, method: "POST", path: at, body: long(code.MaxText + 1), wantStatus: 400, wantCode: "html.too_long"},
+		{name: "a visitor's body over what one may send", viewer: nia, method: "POST", path: at, body: long(maxVisitorBody), before: public, wantStatus: 400},
+		{name: "a Member who doesn't read it", viewer: maxim, method: "POST", path: at, body: edit, wantStatus: 404, wantCode: "repository.not_found"},
 	})
 }
 

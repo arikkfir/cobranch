@@ -18,6 +18,7 @@ var exemptOperations = map[string]string{
 	"appendTranscript":            "a task's harness appends with its task's token",
 	"createMyToken":               "only a session makes a personal token",
 	"deleteMySSHKey":              "only a session deletes an SSH key",
+	"diffHTML":                    "it compares pages that a browser rendered: get_markdown_diff and get_branch_diff read a file's change",
 	"getDeletedBranch":            "deprecated: get_archived_branch reads an archived branch by its ID, which list_archived_branches finds by name",
 	"getDeliveryIDToken":          "a delivery asks it with its own token",
 	"getDeliveryLogStream":        "a stream stays open while a delivery runs, and a tool answers once: read_delivery_log reads a log by lines",
