@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -77,40 +78,66 @@ func holds(files []os.DirEntry, name string) bool {
 const repositoryKey = "cobranch.repositoryid"
 
 // reuse readies files, which an earlier pod left in the workspace, for the task, and answers the clone they hold; false
-// when they hold another repository's, which the task's then replaces: its issue moved to the task's. A task that has no
-// drive finds its own files, and gets them as they are. The tasks of a drive take turns in one clone, which reuse
-// fetches: one that plans gets it at its commit, and the first that works moves it to the drive's branch. From then on
-// the files are the work itself, and every task, one that plans again too, gets them as the last one left them.
+// when the task's is to replace them. A task that has no drive finds its own files, and gets them as they are. The tasks
+// of a drive take turns in one clone, which reuse fetches: one that plans gets it at its commit, and the first that works
+// moves it to the drive's branch. From then on the files are the work itself, and every task, one that plans again too,
+// gets them as the last one left them.
 func (w *Workspace) reuse(ctx context.Context, work agents.Work, files []os.DirEntry) (harness.Clone, bool, error) {
 	clone := harness.Clone{Branch: work.Branch(), Commit: work.Task.SHA}
-	if work.Drive == nil || !holds(files, ".git") {
+	if work.Drive == nil {
 		return clone, true, nil
 	}
-	repoID := work.Task.RepoID.String()
-	heldRepoID, err := w.run(ctx, "config", "--local", "--default", repoID, "--get", repositoryKey)
-	switch {
-	case err != nil:
-		return harness.Clone{}, false, fmt.Errorf("finding which repository the workspace holds: %w", err)
-	case heldRepoID != repoID:
-		slog.WarnContext(ctx, "The drive's issue moved to another repository, whose clone replaces the workspace's files", "repository", work.Task.RepoSlug)
-		return harness.Clone{}, false, nil
+	if ok, err := w.ofRepository(ctx, work, files); err != nil || !ok {
+		return harness.Clone{}, false, err
 	}
 	if err := w.fetch(ctx, work); err != nil {
 		return harness.Clone{}, false, err
 	}
-	branchRef, err := w.run(ctx, "for-each-ref", "--format=%(refname)", "refs/heads/"+work.OwnBranch())
+	begun, err := w.begun(ctx, work.OwnBranch())
 	switch {
 	case err != nil:
-		return harness.Clone{}, false, fmt.Errorf("finding the drive's branch %s: %w", work.OwnBranch(), err)
-	case branchRef == "":
-		err = w.renew(ctx, clone)
-	default:
+		return harness.Clone{}, false, err
+	case begun:
 		clone, err = w.left(ctx, clone, work.OwnBranch())
+	default:
+		err = w.renew(ctx, clone)
 	}
 	if err != nil {
 		return harness.Clone{}, false, fmt.Errorf("readying the drive's clone: %w", err)
 	}
 	return clone, true, nil
+}
+
+// ofRepository reports whether files hold a clone of the task's repository: none when the drive's last task removed it,
+// or when it planned before the repository had a commit, and another repository's when the issue moved to the task's.
+func (w *Workspace) ofRepository(ctx context.Context, work agents.Work, files []os.DirEntry) (bool, error) {
+	if !holds(files, ".git") {
+		slog.WarnContext(ctx, "The drive's workspace holds no clone, so one replaces its files", "repository", work.Task.RepoSlug)
+		return false, nil
+	}
+	repoID := work.Task.RepoID.String()
+	heldRepoID, err := w.run(ctx, "config", "--local", "--default", repoID, "--get", repositoryKey)
+	if err != nil {
+		return false, fmt.Errorf("finding which repository the workspace holds: %w", err)
+	}
+	if heldRepoID != repoID {
+		slog.WarnContext(ctx, "The drive's issue moved to another repository, whose clone replaces the workspace's files", "repository", work.Task.RepoSlug)
+	}
+	return heldRepoID == repoID, nil
+}
+
+// begun reports whether the clone has branch, the drive's, on which its work began: one with commits, or the one the
+// clone is on, which has none yet in a repository without any.
+func (w *Workspace) begun(ctx context.Context, branch string) (bool, error) {
+	branchRef, err := w.run(ctx, "for-each-ref", "--format=%(refname)", "refs/heads/"+branch)
+	if err != nil {
+		return false, fmt.Errorf("finding the drive's branch %s: %w", branch, err)
+	}
+	head, err := w.run(ctx, "branch", "--show-current")
+	if err != nil {
+		return false, fmt.Errorf("finding the branch the clone is on: %w", err)
+	}
+	return branchRef != "" || head == branch, nil
 }
 
 // left is clone as the drive's last task left it: at the commit it was at, for a task that works at one, and on branch,
@@ -125,9 +152,11 @@ func (w *Workspace) left(ctx context.Context, clone harness.Clone, branch string
 		clone.Head = cmp.Or(head, harness.NoBranch)
 	}
 	if clone.Commit != "" {
-		if clone.Commit, err = w.run(ctx, "rev-parse", "HEAD"); err != nil {
+		commit, err := w.run(ctx, "rev-parse", "--revs-only", "HEAD") // nothing on a branch without commits
+		if err != nil {
 			return harness.Clone{}, fmt.Errorf("finding the commit the clone is at: %w", err)
 		}
+		clone.Commit = cmp.Or(commit, clone.Commit)
 	}
 	return clone, nil
 }
@@ -146,12 +175,17 @@ func (w *Workspace) fetch(ctx context.Context, work agents.Work) error {
 // renew puts the workspace's clone, which only tasks that planned had, at clone's commit, or on its branch when it has
 // none. What those tasks left goes, but for the files Git ignores, such as the dependencies they installed.
 func (w *Workspace) renew(ctx context.Context, clone harness.Clone) error {
+	const defaultHead = "refs/remotes/origin/" + git.DefaultBranch
 	if clone.Commit != "" {
 		if err := w.detach(ctx, clone.Commit); err != nil {
 			return err
 		}
-	} else if err := w.checkOut(ctx, "origin/HEAD"); err != nil {
-		return err
+	} else if ref, err := w.run(ctx, "for-each-ref", "--format=%(refname)", defaultHead); err != nil {
+		return fmt.Errorf("finding %s's head: %w", git.DefaultBranch, err)
+	} else if ref != "" { // a repository without commits has none
+		if err := w.checkOut(ctx, defaultHead); err != nil {
+			return err
+		}
 	}
 	if _, err := w.run(ctx, "clean", "--quiet", "--force", "-d"); err != nil {
 		return fmt.Errorf("removing what the last plan's task left: %w", err)

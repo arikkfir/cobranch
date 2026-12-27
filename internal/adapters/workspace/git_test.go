@@ -363,11 +363,12 @@ func driveCases() []driveCase {
 			want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
 		{name: "goes on in its repository under another slug", left: half, branchTask: 8, repo: "docs",
 			want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "A try", wantLoose: true},
-		{name: "finds no clone where the last task removed it", left: func(t *testing.T, dir string) {
+		{name: "gets a new clone where the last task removed it", left: func(t *testing.T, dir string) {
+			half(t, dir)
 			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
 				t.Fatal(err)
 			}
-		}, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "Second, for the plan"},
+		}, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
 	}
 }
 
@@ -405,6 +406,40 @@ func TestPrepareForADrive(t *testing.T) {
 			}
 			tt.checkPrepare(t, w, dir, task)
 		})
+	}
+}
+
+// TestPrepareForADriveWithoutCommits checks the workspace of a drive in a repository that has no commit: a plan has
+// nothing to read there, and the work begins on a branch without one, which the next pods find.
+func TestPrepareForADriveWithoutCommits(t *testing.T) {
+	root := t.TempDir()
+	gitIn(t, root, "init", "--quiet", "--bare", "--initial-branch=main", filepath.Join(root, "acme", "website.git"))
+	url, dir := "file://"+root, t.TempDir()
+	w, err := New(dir, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = w.Close() }()
+	w.WithGit(Git{URL: url})
+	prepare := func(what string, task agents.Work, want harness.Clone) {
+		t.Helper()
+		if clone, err := w.Prepare(context.Background(), task); err != nil || clone != want {
+			t.Fatalf("Prepare() for %s = %+v, %v, want %+v", what, clone, err, want)
+		}
+	}
+	plan := ofDrive(7, 0, "")
+	plan.Task.Kind = agents.KindPlan
+	prepare("the plan", plan, harness.Clone{})
+	writeFiles(t, dir, map[string]string{"try.md": "What the plan's task tried"})
+	prepare("the first that works", ofDrive(8, 8, ""), harness.Clone{Branch: "acme-42-task-8", Fresh: true})
+	writeFiles(t, dir, map[string]string{"README.md": "Not committed yet"})
+	prepare("the next pod", ofDrive(8, 8, ""), harness.Clone{Branch: "acme-42-task-8"})
+	first := pushed(t, url, "main", "First")
+	prepare("a plan once main has a commit", ofDrive(9, 8, first), harness.Clone{Branch: "acme-42-task-8", Commit: first})
+	gitIn(t, dir, "switch", "--quiet", "--orphan", "try")
+	prepare("the work, left on another branch without commits", ofDrive(10, 8, ""), harness.Clone{Branch: "acme-42-task-8"})
+	if names := fileNames(t, dir); !slices.Contains(names, "README.md") || slices.Contains(names, "try.md") {
+		t.Errorf("the workspace holds %v, want main's files", names)
 	}
 }
 
