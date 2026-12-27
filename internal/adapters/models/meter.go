@@ -27,10 +27,11 @@ type Meter interface {
 	RecordSpend(ctx context.Context, u agents.Usage) (agents.Spend, error)
 }
 
-// metered is the model proxy's gate in front of the provider, next: it sends on only a turn of the task's model whose
-// answer says what the turn read and wrote, and reports that before the harness reads the answer. A turn whose report
-// fails is answered 503 and its answer held back, until the harness asks the turn again and the report lands, so the
-// harness never acts on a turn Cobranch hasn't recorded; once the task has ended, at its cap or otherwise, no turn goes.
+// metered is the model proxy's gate in front of the provider, next: it sends on only a question of what the task's
+// model can do, and a turn of the model whose answer says what the turn read and wrote, and reports that before the
+// harness reads the answer. A turn whose report fails is answered 503 and its answer held back, until the harness asks
+// the turn again and the report lands, so the harness never acts on a turn Cobranch hasn't recorded; once the task has
+// ended, at its cap or otherwise, no turn goes.
 // A task that ends otherwise, cancelled or timed out, is learnt of from the report of the turn on its way then, whose
 // answer is withheld: the provider charged for it, but the harness never acts on it.
 // A streamed answer reaches the harness as it arrives, and only its end says what the turn spent. So its report holds
@@ -76,8 +77,13 @@ const unrecorded = "Cobranch hasn't recorded what a turn spent yet: ask again sh
 var errEnded = errors.New("the task has ended, as it does once it reaches its cap: its model takes no more turns")
 
 // ServeHTTP sends a turn of the task's model on, after the report of the last one, unless the task has ended; a turn
-// asked again once its report lands gets the answer held back for it.
+// asked again once its report lands gets the answer held back for it. What the provider says of the model, which costs
+// nothing, it sends on at any time.
 func (m *metered) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if path := modelPath(m.provider, m.model); path != "" && r.Method == http.MethodGet && r.URL.Path == path {
+		m.next.ServeHTTP(w, r)
+		return
+	}
 	turn, status, err := m.admit(r)
 	if err != nil {
 		http.Error(w, err.Error(), status)
@@ -166,7 +172,7 @@ func turnPaths(provider, model string) (whole, streamed string) {
 // it. A report that finds the task already ended withholds the answer, errEnded, so the harness takes no step past the
 // task's end. A streamed answer is metered on its way instead.
 func (m *metered) meterAnswer(resp *http.Response) error {
-	if resp.StatusCode/100 != 2 {
+	if resp.StatusCode/100 != 2 || resp.Request.Method == http.MethodGet {
 		return nil
 	}
 	ctx := context.WithoutCancel(resp.Request.Context()) // a harness that stops listening doesn't take back what it spent

@@ -228,14 +228,15 @@ func (b *bed) checkNothingPushed(t *testing.T) {
 func newBed(t *testing.T, plan func(asked) answer) *bed {
 	t.Helper()
 	model := &scripted{plan: plan}
-	b := newBedOn(t, "deepseek", model)
+	b := newBedOn(t, "deepseek", "task-model", models.DefaultMaxTokens, model)
 	b.model = model
 	return b
 }
 
-// newBedOn returns a bed whose OpenCode asks provider, which upstream plays, through the model proxy as a task's pod
-// runs it; it skips the test without a build of OpenCode.
-func newBedOn(t *testing.T, provider string, upstream http.Handler) *bed {
+// newBedOn returns a bed whose OpenCode asks provider's model name, which upstream plays and which may write maxTokens a
+// turn, through the model proxy as a task's pod runs it, and which it asks for the model's thoughts as upstream says the
+// model takes it; it skips the test without a build of OpenCode.
+func newBedOn(t *testing.T, provider, name string, maxTokens int, upstream http.Handler) *bed {
 	t.Helper()
 	binary := os.Getenv(binaryVariable)
 	if _, err := os.Stat(binary); err != nil {
@@ -282,17 +283,22 @@ func newBedOn(t *testing.T, provider string, upstream http.Handler) *bed {
 	server := httptest.NewServer(upstream)
 	t.Cleanup(server.Close)
 	spent := &meter{}
-	handler, err := models.Proxy(models.Settings{Provider: provider, Model: "task-model", Key: "the-provider's-key", URL: server.URL}, spent)
+	handler, err := models.Proxy(models.Settings{Provider: provider, Model: name, Key: "the-provider's-key", URL: server.URL}, spent)
 	if err != nil {
 		t.Fatal(err)
 	}
 	proxy := httptest.NewServer(handler)
 	t.Cleanup(proxy.Close)
+	thinking, err := models.ThinkingOf(t.Context(), models.Settings{Provider: provider, Model: name, URL: proxy.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
 	env := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
 		"XDG_DATA_HOME=" + filepath.Join(home, ".local/share"), "XDG_STATE_HOME=" + filepath.Join(home, ".local/state"),
 		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache")}
 	return &bed{meter: spent, dir: dir, pushedCalls: &pushedCalls, program: opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", binary}, Dir: dir,
-		ConfigDir: filepath.Join(home, "cobranch-opencode"), Env: env, Provider: provider, Model: "task-model", ModelURL: proxy.URL, MaxTokens: 8192, Version: "test"})}
+		ConfigDir: filepath.Join(home, "cobranch-opencode"), Env: env, Provider: provider, Model: name, ModelURL: proxy.URL, MaxTokens: maxTokens,
+		Thinking: thinking, Version: "test"})}
 }
 
 // session is the bed's session with tools.
@@ -586,7 +592,11 @@ func TestProxied(t *testing.T) {
 		t.Run(provider, func(t *testing.T) {
 			t.Parallel()
 			var refused atomic.Int32
-			b := newBedOn(t, provider, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b := newBedOn(t, provider, "task-model", models.DefaultMaxTokens, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet { // what the model can do: not think
+					_, _ = fmt.Fprint(w, `{}`)
+					return
+				}
 				if r.URL.Path != stream.path || r.Header.Get("X-Api-Key")+r.Header.Get("X-Goog-Api-Key") != "the-provider's-key" {
 					refused.Add(1)
 					http.Error(w, "not a turn the proxy sends on", http.StatusBadRequest)

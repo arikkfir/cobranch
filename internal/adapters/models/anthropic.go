@@ -30,6 +30,13 @@ type anthropicRequest struct {
 	System    string             `json:"system,omitempty"`
 	Messages  []anthropicMessage `json:"messages"`
 	Tools     []anthropicTool    `json:"tools,omitempty"`
+	Thinking  *anthropicThinking `json:"thinking,omitempty"`
+}
+
+// anthropicThinking has the model think as much as a turn needs, and tell a summary of it.
+type anthropicThinking struct {
+	Type    string `json:"type"`
+	Display string `json:"display"`
 }
 
 type anthropicMessage struct {
@@ -73,19 +80,28 @@ type anthropicUsage struct {
 	CacheCreation            struct {
 		Ephemeral1hInputTokens int64 `json:"ephemeral_1h_input_tokens"`
 	} `json:"cache_creation"`
-	OutputTokens int64 `json:"output_tokens"`
+	OutputTokens        int64 `json:"output_tokens"`
+	OutputTokensDetails struct {
+		ThinkingTokens int64 `json:"thinking_tokens"`
+	} `json:"output_tokens_details"`
 }
 
 // tokens are the turn's tokens by kind, all the input it read counted together, its thinking among its output.
 func (u anthropicUsage) tokens() agents.Usage {
 	return clamped(agents.Usage{InputTokens: u.InputTokens + u.CacheCreationInputTokens + u.CacheReadInputTokens,
 		CacheReadTokens: u.CacheReadInputTokens, CacheWriteTokens: u.CacheCreationInputTokens,
-		CacheWrite1hTokens: u.CacheCreation.Ephemeral1hInputTokens, OutputTokens: u.OutputTokens})
+		CacheWrite1hTokens: u.CacheCreation.Ephemeral1hInputTokens, OutputTokens: u.OutputTokens,
+		ReasoningTokens: u.OutputTokensDetails.ThinkingTokens})
 }
 
 // chat asks the model for its next turn (adapter).
 func (a anthropic) chat(ctx context.Context, r harness.Request) (harness.Turn, answerMeta, error) {
 	req := anthropicRequest{Model: a.settings.Model, MaxTokens: a.settings.MaxTokens, System: r.System}
+	// A model that takes a budget stops thinking once a turn comes back without its thoughts, as these do; one that decides
+	// by itself takes them so.
+	if t := a.settings.Thinking; t.Asked && t.Budget == 0 {
+		req.Thinking = &anthropicThinking{Type: "adaptive", Display: "summarized"}
+	}
 	for _, m := range r.Messages {
 		req.Messages = append(req.Messages, anthropicMessageOf(m))
 	}

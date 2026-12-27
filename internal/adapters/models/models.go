@@ -45,6 +45,8 @@ type Settings struct {
 	URL string
 	// MaxTokens is the most tokens a turn may take, for the providers that ask for it; DefaultMaxTokens for 0.
 	MaxTokens int
+	// Thinking is how the model is asked for its thoughts, as ThinkingOf says; not at all for the zero value.
+	Thinking Thinking
 	// Client sends the requests; for nil, an instrumented default client that sends no trace context, which stays within
 	// Cobranch.
 	Client *http.Client
@@ -69,14 +71,7 @@ func New(s Settings) (harness.Model, error) {
 	if s.MaxTokens <= 0 {
 		s.MaxTokens = DefaultMaxTokens
 	}
-	if s.backoff <= 0 {
-		s.backoff = DefaultBackoff
-	}
-	if s.Client == nil {
-		s.Client = &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport, otelhttp.WithPropagators(propagation.NewCompositeTextMapPropagator()))}
-	}
-	c := caller{provider: s.Provider, client: s.Client, backoff: s.backoff}
-	url := base(s.URL, addresses[s.Provider])
+	c, url := s.caller(), base(s.URL, addresses[s.Provider])
 	switch s.Provider {
 	case "anthropic":
 		return model{anthropic{caller: c, url: url, settings: s}, s}, nil
@@ -85,6 +80,18 @@ func New(s Settings) (harness.Model, error) {
 	default:
 		return model{openAI{caller: c, url: url, settings: s}, s}, nil
 	}
+}
+
+// caller sends the provider's requests as s says.
+func (s Settings) caller() caller {
+	c := caller{provider: s.Provider, client: s.Client, backoff: s.backoff}
+	if c.backoff <= 0 {
+		c.backoff = DefaultBackoff
+	}
+	if c.client == nil {
+		c.client = &http.Client{Transport: otelhttp.NewTransport(http.DefaultTransport, otelhttp.WithPropagators(propagation.NewCompositeTextMapPropagator()))}
+	}
+	return c
 }
 
 // addresses are the providers' own APIs' addresses.

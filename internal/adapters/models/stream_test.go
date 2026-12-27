@@ -39,10 +39,11 @@ func streamedTurns() []streamedTurn {
 					"\"cache_read_input_tokens\":300,\"cache_creation\":{\"ephemeral_1h_input_tokens\":5},\"output_tokens\":1}}}\n\n",
 				"event: ping\ndata: {\"type\":\"ping\"}\n\n",
 				"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Done.\"}}\n\n",
-				"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":40}}\n\n",
+				"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":40," +
+					"\"output_tokens_details\":{\"thinking_tokens\":30}}}\n\n",
 				"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
 			},
-			want: agents.Usage{InputTokens: 420, CacheReadTokens: 300, CacheWriteTokens: 20, CacheWrite1hTokens: 5, OutputTokens: 40}},
+			want: agents.Usage{InputTokens: 420, CacheReadTokens: 300, CacheWriteTokens: 20, CacheWrite1hTokens: 5, OutputTokens: 40, ReasoningTokens: 30}},
 		{provider: "openai", target: "/chat/completions", request: openAITurn,
 			events: []string{
 				"data: {\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Done.\"}}],\"usage\":null}\n\n",
