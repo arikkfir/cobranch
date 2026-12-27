@@ -76,6 +76,14 @@ var proxyResources = corev1.ResourceRequirements{
 	Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("128Mi")},
 }
 
+// openCodeCopyResources are the copy of OpenCode's builds: cp takes a megabyte itself, and the pages of the 517 MiB it
+// writes count against its memory until the node's disk has them, which a slow disk makes all of them. That is the
+// size of OpenCode 2.6.7's two builds: a version whose builds are larger needs a larger limit.
+var openCodeCopyResources = corev1.ResourceRequirements{
+	Requests: proxyResources.Requests,
+	Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("640Mi")},
+}
+
 // taskPodName is the name of a task's pod numbered n, and of its Secret.
 func taskPodName(taskID uuid.UUID, n int) string {
 	return "task-" + taskID.String() + "-" + strconv.Itoa(n)
@@ -201,7 +209,7 @@ func (c *Cluster) withOpenCode(harness *corev1.Container) *corev1.Container {
 	harness.VolumeMounts = append(harness.VolumeMounts,
 		corev1.VolumeMount{Name: volumeBin, MountPath: openCodePolicyDir, SubPath: openCodePolicy, ReadOnly: true})
 	return &corev1.Container{Name: "opencode-bin", Image: c.cfg.OpenCodeImage, Command: []string{"cp", "-R", openCodeSource + "/.", binDir},
-		VolumeMounts: []corev1.VolumeMount{{Name: volumeBin, MountPath: binDir}}, Resources: proxyResources}
+		VolumeMounts: []corev1.VolumeMount{{Name: volumeBin, MountPath: binDir}}, Resources: openCodeCopyResources}
 }
 
 // pullSecretRefs are the pod's references to the copies of the installation's image pull secrets in its namespace.
