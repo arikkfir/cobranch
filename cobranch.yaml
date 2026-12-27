@@ -233,8 +233,8 @@ jobs:
           securityContext: *root
           volumeMounts: *go-cache-mount
           resources:
-            requests: {cpu: "3", memory: 2Gi}
-            limits: {memory: 4Gi}
+            requests: {cpu: "3", memory: 3Gi}
+            limits: {memory: 6Gi}
     timeout: 30m
   # Lints the chart and validates what it renders (ci/chart-lint.sh). Nothing installs it on a cluster before
   # cobranch.app does: a job's container can't be privileged, which a throwaway cluster needs (ENG-620).
