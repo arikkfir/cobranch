@@ -687,8 +687,8 @@ Every change appends an event in the transaction that makes it, and every reacti
 
 <Sequence
   id="fig-agent-task"
-  title="An agent pod that dies resumes from its saved transcript"
-  label="The controller starts the agent task’s pod; the harness loops with the model its admin picked and appends each step to the transcript; a restarted pod resumes from it"
+  title="An agent pod that dies carries on from what it saved"
+  label="The controller starts the agent task’s pod; in it the harness has OpenCode loop with the model its admin picked, and appends each step to the transcript; a restarted pod carries on the conversation the task’s volume kept"
   actors={[
       { id: 'c', name: 'Controller', tone: 'accent' },
       { id: 'p', name: 'Agent pod', tone: 'ai' },
@@ -701,7 +701,7 @@ Every change appends an event in the transaction that makes it, and every reacti
       { from: 'p', to: 'm', text: 'the next step', tone: 'ai' },
       { from: 'p', to: 'd', text: 'append it to the transcript', tone: 'ai' },
       { end: true },
-      { note: 'If the pod dies, the controller starts it again, and the harness resumes from the transcript saved in PostgreSQL.', over: ['c', 'p'], w: 330 },
+      { note: 'If the pod dies, the controller starts it again, and it carries on the conversation on the task’s volume.', over: ['c', 'p'], w: 330 },
     ]}
 >
   Organizations and repositories define their own review agents ([review agents](./review-agents.mdx)); the push worker gives each agent that a reviewer taking a push names a review task for it.
@@ -807,7 +807,7 @@ Every change appends an event in the transaction that makes it, and every reacti
 </Flow>
 
 - **Model providers:** Anthropic (Claude), Google (Gemini), xAI (Grok), OpenAI (GPT) and DeepSeek. An organization adds a provider by its credentials, kept as an organization secret that its agents may read.
-- **An admin picks each agent's provider and model** (`org.principals.manage`), so one organization runs several agents on different models, those that review included. The agent harness reaches every provider through one interface, with an adapter each.
+- **An admin picks each agent's provider and model** (`org.principals.manage`), so one organization runs several agents on different models, those that review included. The harness runs them all on [OpenCode](./agents.mdx#opencode), which speaks each provider's own protocol.
 
 ## API conventions
 
@@ -1082,7 +1082,7 @@ Metrics are OpenTelemetry's too ([monitoring](./monitoring.mdx)): how long each 
 | Git            | The `git` CLI in the image; `golang.org/x/crypto/ssh`                                                                                                                                                          | Wire compatibility and Git's own speed                             |
 | Blob storage   | `gocloud.dev/blob`, with Cobranch's own driver over PostgreSQL's large objects                                                                                                                                 | One API over the database, every cloud's buckets and a directory   |
 | Kubernetes     | `client-go`, in the controller and for log reads                                                                                                                                                               | The only two places that touch the cluster                         |
-| Models         | One interface in the agent harness, an adapter per provider                                                                                                                                                    | Each agent runs on its own provider and model                      |
+| Models         | OpenCode under the agent harness, which speaks each provider's protocol                                                                                                                                        | Each agent runs on its own provider and model                      |
 | Sign-in        | `go-oidc` with `golang.org/x/oauth2`                                                                                                                                                                           | Standard OpenID Connect                                            |
 | Configuration  | Environment variables, declared with `envconfig`'s tags and read through a lookup each workload is given                                                                                                       | As Octomaton does, and parallel tests each pass their own          |
 | Telemetry      | `log/slog` on stdout, JSON in a cluster; OpenTelemetry traces over OTLP, W3C Trace Context; OpenTelemetry metrics over OTLP or at `/metrics` ([observability](#observability), [monitoring](./monitoring.mdx)) | No cloud's monitoring built in                                     |

@@ -111,7 +111,7 @@ type Config struct {
 	// StorageClass; the cluster's default when empty.
 	AgentVolumeSize   int64
 	AgentStorageClass string
-	// OpenCodeImage holds OpenCode's builds and its policy, which the pod of a task that OpenCode works copies in.
+	// OpenCodeImage holds OpenCode's builds and its policy, which every task's pod copies in.
 	OpenCodeImage string
 	// ImagePullSecrets name the Secrets in Home that pull the agents' and Cobranch's images, which Prepare copies into
 	// every job namespace and an agent task's pod names.

@@ -246,7 +246,7 @@ func (t settleThread) Run(ctx context.Context, c harness.Call) (string, error) {
 		return "", fmt.Errorf("thread %s is resolved: only %s changes that", a.Thread, outcomeReopen)
 	}
 	if body != "" {
-		id, err := messageID(c)
+		id, err := uuid.NewV7()
 		if err == nil {
 			err = rv.api.Reply(ctx, rv.org, rv.task.RepoSlug, rv.task.Branch, th.ID, id, body)
 		}
@@ -255,7 +255,7 @@ func (t settleThread) Run(ctx context.Context, c harness.Call) (string, error) {
 		}
 	}
 	if a.Outcome != outcomeStands {
-		// A thread already so is left so, as the API leaves it: a call run again after a restart finds its own change.
+		// A thread already so is left so, as the API leaves it: a second call finds the first one's change.
 		if err := rv.api.Resolve(ctx, rv.org, rv.task.RepoSlug, rv.task.Branch, th.ID, a.Outcome == outcomeResolve); err != nil {
 			return "", fmt.Errorf("settling thread %s: %w", th.ID, err)
 		}
@@ -266,17 +266,4 @@ func (t settleThread) Run(ctx context.Context, c harness.Call) (string, error) {
 	}
 	rv.settled[th.ID] = true
 	return fmt.Sprintf("Thread %s: %s. %d of your open threads are left to settle.", th.ID, a.Outcome, len(rv.unsettled())), nil
-}
-
-// messageID names the message a call posts to a thread: the call's key, a UUIDv7 as the chat takes from a poster, so
-// that the call run again posts nothing more; a call without one gets a name of its own.
-func messageID(c harness.Call) (uuid.UUID, error) {
-	if id, err := uuid.Parse(c.Key); err == nil && id.Version() == 7 {
-		return id, nil
-	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("naming the message: %w", err)
-	}
-	return id, nil
 }

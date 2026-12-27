@@ -11,7 +11,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/runner"
 	"cobranch.dev/internal/services/secrets"
@@ -89,13 +88,8 @@ func (s *Service) startPod(ctx context.Context, t Task, pod int) (bool, error) {
 	return true, nil
 }
 
-// onOpenCode reports whether OpenCode takes t's turns: a drive's task, and a review by an agent the operator lists.
-func (s *Service) onOpenCode(t Task) bool {
-	return t.DriveID != uuid.Nil || t.Kind == agents.KindReview && slices.Contains(s.settings.OpenCodeAgents, t.AgentUsername)
-}
-
 // launch makes what the cluster starts the task's pod with, or answers why the task can't start: the installation runs
-// no pods or lacks the image the task's needs, its agent has no model or one the installation's catalog lacks, or its
+// no pods or names no image of OpenCode, its agent has no model or one the installation's catalog lacks, or its
 // agent may not read its provider's key or its secrets.
 func (s *Service) launch(ctx context.Context, t Task, pod int) (Launch, string, error) {
 	switch {
@@ -107,8 +101,8 @@ func (s *Service) launch(ctx context.Context, t Task, pod int) (Launch, string, 
 		return Launch{}, "its model isn't in this installation's catalog: an admin picks another", nil
 	case t.KeyID == uuid.Nil:
 		return Launch{}, "the organization's " + t.Provider + " provider has no secret with its key", nil
-	case s.onOpenCode(t) && !s.settings.HasOpenCode:
-		return Launch{}, "this installation names no image of OpenCode, which works its issues", nil
+	case !s.settings.HasOpenCode:
+		return Launch{}, "this installation names no image of OpenCode, which works its agents' tasks", nil
 	}
 	values, refusal, err := s.receive(ctx, t)
 	if err != nil || refusal != "" {
@@ -118,8 +112,7 @@ func (s *Service) launch(ctx context.Context, t Task, pod int) (Launch, string, 
 	if err != nil {
 		return Launch{}, "", err
 	}
-	l := Launch{Task: t, Pod: pod, VolumeID: volumeID(t), Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout,
-		OpenCode: s.onOpenCode(t)}
+	l := Launch{Task: t, Pod: pod, VolumeID: volumeID(t), Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout}
 	for name, id := range t.Secrets {
 		l.Env[name] = string(values[id].Value)
 	}
@@ -172,7 +165,7 @@ func (s *Service) token(ctx context.Context, taskID uuid.UUID) (string, error) {
 func (s *Service) harnessEnv(t Task) map[string]string {
 	env := map[string]string{
 		"COBRANCH_REST_URL": s.settings.RESTURL, "COBRANCH_MODEL_PROVIDER": t.Provider, "COBRANCH_MODEL": t.Model,
-		"COBRANCH_MAX_TURNS": strconv.Itoa(s.settings.MaxTurns), "COBRANCH_SHELL_TIMEOUT": s.settings.ShellTimeout.String(),
+		"COBRANCH_MAX_TURNS":        strconv.Itoa(s.settings.MaxTurns),
 		"COBRANCH_MODEL_MAX_TOKENS": strconv.Itoa(s.settings.MaxTokens),
 	}
 	if s.settings.GitURL != "" {

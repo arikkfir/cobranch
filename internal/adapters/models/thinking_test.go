@@ -7,8 +7,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	"cobranch.dev/internal/services/harness"
 )
 
 // What Anthropic says of a model that thinks at its own measure, and of one that takes a budget alone.
@@ -68,47 +66,6 @@ func TestThinkingOf(t *testing.T) {
 			got, err := ThinkingOf(context.Background(), Settings{Provider: tc.provider, Model: tc.model, URL: proxy.URL, backoff: time.Millisecond})
 			if got != tc.want || (err != nil) != tc.wantErr || path != tc.wantPath || len(meter.reports()) != 0 {
 				t.Errorf("ThinkingOf() = %+v, %v, asked at %q, with %d reports; want %+v, asked at %q, with none", got, err, path, len(meter.reports()), tc.want, tc.wantPath)
-			}
-		})
-	}
-}
-
-// TestNextAsksForThoughts reads from the harness's own request how it asks for a model's thoughts.
-func TestNextAsksForThoughts(t *testing.T) {
-	const (
-		toAnthropic = `{"model":"test-model","max_tokens":8192,"messages":[{"role":"user","content":[{"type":"text","text":"Go."}]}]`
-		toGoogle    = `{"contents":[{"role":"user","parts":[{"text":"Go."}]}],"generationConfig":{"maxOutputTokens":8192`
-	)
-	tt := []struct {
-		name, provider string
-		thinking       Thinking
-		want           string
-	}{
-		{name: "Anthropic, unasked", provider: "anthropic", want: toAnthropic + `}`},
-		{name: "Anthropic", provider: "anthropic", thinking: Thinking{Asked: true}, want: toAnthropic + `,"thinking":{"type":"adaptive","display":"summarized"}}`},
-		{name: "a model of Anthropic's with a budget, which this loop can't ask", provider: "anthropic", thinking: Thinking{Asked: true, Budget: 4096}, want: toAnthropic + `}`},
-		{name: "Google, unasked", provider: "google", want: toGoogle + `}}`},
-		{name: "Google", provider: "google", thinking: Thinking{Asked: true}, want: toGoogle + `,"thinkingConfig":{"includeThoughts":true}}}`},
-		{name: "a model of Google's with a budget", provider: "google", thinking: Thinking{Asked: true, Budget: -1},
-			want: toGoogle + `,"thinkingConfig":{"includeThoughts":true,"thinkingBudget":-1}}}`},
-	}
-	for _, tc := range tt {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				body, _ := io.ReadAll(r.Body) // a failed read fails the comparison below
-				if !sameJSON(t, body, tc.want) {
-					t.Errorf("the provider was sent %s, want %s", body, tc.want)
-				}
-				_, _ = io.WriteString(w, `{"candidates":[{"finishReason":"STOP"}]}`) // an empty turn: only the request matters
-			}))
-			defer srv.Close()
-			m, err := New(Settings{Provider: tc.provider, Model: "test-model", Key: "test-key", URL: srv.URL, Thinking: tc.thinking})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := m.Next(context.Background(), harness.Request{Messages: []harness.Message{{Role: harness.RoleUser, Text: "Go."}}}); err != nil {
-				t.Errorf("Next() = %v", err)
 			}
 		})
 	}

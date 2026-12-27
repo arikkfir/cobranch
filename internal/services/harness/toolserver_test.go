@@ -36,17 +36,6 @@ func (s *toolServer) CallTool(_ context.Context, t harness.ServerTool, input jso
 	return "ACME-43", nil
 }
 
-// under is the transcript of a task whose pod stopped after its model asked for c, before c had a result.
-func under(t *testing.T, c harness.Call) []agents.Entry {
-	t.Helper()
-	c.Key = "0193a8c2-5c1e-7f20-9d4b-3e1f6a2b7c90"
-	raw, err := json.Marshal(calling(c))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn, string(raw))
-}
-
 // resultOf is what a result entry's model reads, and whether its call failed.
 func resultOf(t *testing.T, e agents.Entry) (string, bool) {
 	t.Helper()
@@ -65,13 +54,12 @@ func TestToolServer(t *testing.T) {
 	create := call("a", "cobranch", `{"tool":"create_issue","input":"{\"org\":\"acme\"}"}`)
 	tests := []struct {
 		name string
-		// call is what the model asks for first, or with interrupted, what it asked for before its pod stopped.
-		call        harness.Call
-		interrupted bool
-		server      toolServer
-		wantCalls   []string
-		wantResult  string
-		wantFailed  bool
+		// call is what the model asks for first.
+		call       harness.Call
+		server     toolServer
+		wantCalls  []string
+		wantResult string
+		wantFailed bool
 	}{
 		{name: "describes the tools asked for", call: call("a", "cobranch_tools", `{"tools":["create_issue","sweep"]}`),
 			wantResult: "## create_issue\n\nDoes create_issue.\n\nInput: {\"of\":\"create_issue\"}\n\nthere is no Cobranch tool \"sweep\" for this task: cobranch_tools lists those there are"},
@@ -91,21 +79,11 @@ func TestToolServer(t *testing.T) {
 			wantCalls: []string{`create_issue {"org":"acme"}`}, wantFailed: true, wantResult: "cobranch failed: create_issue: cobranch gave no answer. " + wantDoubt},
 		{name: "says no such thing of a read", call: call("a", "cobranch", `{"tool":"get_issue"}`), server: toolServer{callErr: harness.ErrNoAnswer},
 			wantCalls: []string{"get_issue {}"}, wantFailed: true, wantResult: "cobranch failed: get_issue: cobranch gave no answer"},
-		{name: "makes no change again that its pod stopped in", call: create, interrupted: true, wantFailed: true,
-			wantResult: "cobranch failed: the task's pod stopped during this call, and it wasn't made again. " + wantDoubt},
-		{name: "reads again what its pod stopped in", call: call("a", "cobranch", `{"tool":"get_issue"}`), interrupted: true, wantCalls: []string{"get_issue {}"},
-			wantResult: "ACME-43"},
-		{name: "repeats what changes nothing more", call: call("a", "cobranch", `{"tool":"delete_label"}`), interrupted: true, wantCalls: []string{"delete_label {}"},
-			wantResult: "ACME-43"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, m := &cobranch{work: agents.Work{OrgSlug: "acme", Task: agents.Task{Number: 7, Title: "Sweep", State: agents.TaskRunning}}},
-				&model{turns: []harness.Turn{calling(tt.call), done}}
-			if tt.interrupted {
-				c.entries, m.turns = under(t, tt.call), []harness.Turn{done}
-			}
-			if err := harness.New(c, m, 0).WithToolServer(&tt.server).Run(t.Context()); err != nil {
+			c := &cobranch{work: agents.Work{OrgSlug: "acme", Task: agents.Task{Number: 7, Title: "Sweep", State: agents.TaskRunning}}}
+			if err := harness.New(c, playing(calling(tt.call), done), 0).WithToolServer(&tt.server).Run(t.Context()); err != nil {
 				t.Fatalf("Run() = %v", err)
 			}
 			if !slices.Equal(tt.server.calls, tt.wantCalls) {
@@ -115,23 +93,6 @@ func TestToolServer(t *testing.T) {
 				t.Errorf("the model reads %q, failed %t; want %q, %t", text, failed, tt.wantResult, tt.wantFailed)
 			}
 		})
-	}
-}
-
-// TestToolServerOnlyDoubtsWhatRan checks that of a turn's calls, only the one its pod stopped in counts as made.
-func TestToolServerOnlyDoubtsWhatRan(t *testing.T) {
-	c := &cobranch{work: agents.Work{OrgSlug: "acme", Task: agents.Task{Number: 7, Title: "Sweep", State: agents.TaskRunning}}}
-	c.entries = entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn, `{"calls":[`+
-		`{"id":"a","name":"cobranch","key":"k1","arguments":{"tool":"create_issue","input":"{\"title\":\"One\"}"}},`+
-		`{"id":"b","name":"cobranch","key":"k2","arguments":{"tool":"create_issue","input":"{\"title\":\"Two\"}"}},`+
-		`{"id":"c","name":"cobranch","key":"k3","arguments":{"tool":"create_issue","input":"{\"title\":\"Three\"}"}}]}`)
-	c.entries = entry(c.entries, agents.EntryResult, `{"callId":"a","name":"cobranch","text":"ACME-42"}`)
-	s := &toolServer{}
-	if err := harness.New(c, &model{turns: []harness.Turn{done}}, 0).WithToolServer(s).Run(t.Context()); err != nil {
-		t.Fatalf("Run() = %v", err)
-	}
-	if want := []string{`create_issue {"title":"Three"}`}; !slices.Equal(s.calls, want) {
-		t.Errorf("the server took %q, want %q", s.calls, want)
 	}
 }
 
@@ -152,9 +113,8 @@ func TestToolServerTools(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, m := &cobranch{work: agents.Work{OrgSlug: "acme", Task: agents.Task{Number: 7, Title: "Sweep", State: agents.TaskRunning, Kind: "review"}}},
-				&model{turns: []harness.Turn{done}}
-			h := harness.New(c, m, 0).Handle("review", &kind{kit: tt.kit})
+			c, p := &cobranch{work: agents.Work{OrgSlug: "acme", Task: agents.Task{Number: 7, Title: "Sweep", State: agents.TaskRunning, Kind: "review"}}}, playing(done)
+			h := harness.New(c, p, 0).Handle("review", &kind{kit: tt.kit})
 			if tt.server != nil {
 				h.WithToolServer(tt.server)
 			}
@@ -162,8 +122,8 @@ func TestToolServerTools(t *testing.T) {
 				t.Fatalf("Run() = %v", err)
 			}
 			described := map[string]string{}
-			for _, s := range m.requests[0].Tools {
-				described[s.Name] = s.Description
+			for _, tool := range p.session.Tools {
+				described[tool.Spec().Name] = tool.Spec().Description
 			}
 			_, callable := described["cobranch"]
 			if got := described["cobranch_tools"]; !strings.HasSuffix(got, tt.want) || callable != (tt.want != "") || (got != "") != callable {
@@ -202,17 +162,17 @@ func TestPromptNamesTools(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			w := tt.work
 			w.OrgSlug, w.Task.Number, w.Task.State, w.Task.Kind, w.Task.Agent.ID = "acme", 7, agents.TaskRunning, "review", scout
-			m, s := &model{turns: []harness.Turn{done}}, &toolServer{}
+			p, s := playing(done), &toolServer{}
 			if tt.absent {
 				s.listErr = errors.New("401")
 			}
-			if err := harness.New(&cobranch{work: w}, m, 0).Handle("review", &kind{kit: harness.Kit{Quiet: tt.quiet}}).WithToolServer(s).Run(t.Context()); err != nil {
+			if err := harness.New(&cobranch{work: w}, p, 0).Handle("review", &kind{kit: harness.Kit{Quiet: tt.quiet}}).WithToolServer(s).Run(t.Context()); err != nil {
 				t.Fatalf("Run() = %v", err)
 			}
-			prompts(t, m, tt.want, tt.not)
-			offered := toolNames(m.requests[0])
-			for _, name := range regexp.MustCompile(`[a-z]+(_[a-z]+)+`).FindAllString(m.requests[0].System, -1) {
-				if !slices.Contains(harness.PromptedTools, name) && !slices.Contains(offered, name) {
+			prompts(t, p, tt.want, tt.not)
+			offered := toolNames(p.session)
+			for _, name := range regexp.MustCompile(`[a-z]+(_[a-z]+)+`).FindAllString(p.session.Prompt, -1) {
+				if !slices.Contains(harness.PromptedTools, name) && !slices.Contains(offered, strings.TrimPrefix(name, harness.ToolPrefix)) {
 					t.Errorf("the system prompt names %s, which is neither offered nor one of PromptedTools", name)
 				}
 			}

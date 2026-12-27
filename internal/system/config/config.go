@@ -616,27 +616,23 @@ type Agent struct {
 	MCPURL string `envconfig:"MCP_URL"`
 	// TokenFile holds the task's token, which the controller renews in place.
 	TokenFile string `envconfig:"TOKEN_FILE"`
-	// ModelProvider and Model name the agent's model, and ModelKeyFile holds its provider's API key, which a proxy at
-	// ModelURL adds in its place: the task's pod holds the key in its model proxy alone.
+	// ModelProvider and Model name the agent's model, and ModelURL is where the pod's model proxy listens, which alone
+	// holds the provider's API key.
 	ModelProvider string `envconfig:"MODEL_PROVIDER"`
 	Model         string `envconfig:"MODEL"`
-	ModelKeyFile  string `envconfig:"MODEL_KEY_FILE"`
-	// ModelURL is where the provider's API is when not at its own address, such as a proxy; empty for its own.
-	ModelURL URL `envconfig:"MODEL_URL"`
+	ModelURL      URL    `envconfig:"MODEL_URL"`
 	// ModelMaxTokens is the most tokens a turn may take, for the providers that ask for it.
 	ModelMaxTokens int `envconfig:"MODEL_MAX_TOKENS" default:"8192"`
 	// ModelMaxInputTokens is the most tokens the model reads, which OpenCode shortens a conversation to stay under; 0
 	// where the installation's catalog doesn't say.
 	ModelMaxInputTokens int `envconfig:"MODEL_MAX_INPUT_TOKENS"`
-	// OpenCodeBinaries are the builds of OpenCode that the pod holds, one for each C library an image may have, for a
-	// task whose turns OpenCode takes; empty for the harness's own loop.
+	// OpenCodeBinaries are the builds of OpenCode, which takes the task's turns, that the pod holds: one for each C
+	// library an image may have.
 	OpenCodeBinaries []string `envconfig:"OPENCODE_BINARIES"`
 	// Workspace is the directory the task works in.
 	Workspace string `envconfig:"WORKSPACE" default:"/workspace"`
 	// MaxTurns is the most turns of its model a task takes before it fails.
 	MaxTurns int `envconfig:"MAX_TURNS" default:"200"`
-	// ShellTimeout is the longest a shell command of the model's runs.
-	ShellTimeout time.Duration `envconfig:"SHELL_TIMEOUT" default:"10m"`
 }
 
 // LoadAgent reads the agent's configuration through lookup.
@@ -647,7 +643,7 @@ func LoadAgent(lookup Lookup) (Agent, error) {
 	}
 	var missingVariables []string
 	for name, value := range map[string]bool{"REST_URL": c.REST.URL != nil, "TOKEN_FILE": c.TokenFile != "", "MODEL_PROVIDER": c.ModelProvider != "",
-		"MODEL": c.Model != "", "MODEL_KEY_FILE": c.ModelKeyFile != "" || c.ModelURL.URL != nil} {
+		"MODEL": c.Model != "", "MODEL_URL": c.ModelURL.URL != nil, "OPENCODE_BINARIES": len(c.OpenCodeBinaries) > 0} {
 		if !value {
 			missingVariables = append(missingVariables, Prefix+"_"+name)
 		}
@@ -656,11 +652,8 @@ func LoadAgent(lookup Lookup) (Agent, error) {
 		slices.Sort(missingVariables)
 		return Agent{}, fmt.Errorf("the agent takes %s", strings.Join(missingVariables, ", "))
 	}
-	if c.ModelMaxTokens < 1 || c.MaxTurns < 1 || c.ShellTimeout <= 0 {
-		return Agent{}, errors.New("COBRANCH_MODEL_MAX_TOKENS, COBRANCH_MAX_TURNS and COBRANCH_SHELL_TIMEOUT are more than 0")
-	}
-	if len(c.OpenCodeBinaries) > 0 && c.ModelURL.URL == nil {
-		return Agent{}, errors.New("COBRANCH_OPENCODE_BINARIES takes COBRANCH_MODEL_URL: OpenCode reaches the model through the pod's proxy, which holds the key")
+	if c.ModelMaxTokens < 1 || c.MaxTurns < 1 {
+		return Agent{}, errors.New("COBRANCH_MODEL_MAX_TOKENS and COBRANCH_MAX_TURNS are more than 0")
 	}
 	return c, nil
 }

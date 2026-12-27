@@ -182,7 +182,7 @@ func TestChat(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), wait+3*time.Minute)
 	defer cancel()
 	go api.answerOnce(ctx, "Which colour?", "Blue.", wait)
-	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(ctx); err != nil {
+	if err := harness.New(api, b.program, 50).Run(ctx); err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
 	steps, states := apart(api.recorded(t))
@@ -226,7 +226,7 @@ func TestAskedAcrossPods(t *testing.T) {
 			}
 		}
 	}()
-	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(first); !errors.Is(err, context.Canceled) {
+	if err := harness.New(api, b.program, 50).Run(first); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the first pod's Run() = %v, want it stopped", err)
 	}
 	left := api.recorded(t)
@@ -238,7 +238,7 @@ func TestAskedAcrossPods(t *testing.T) {
 	api.mu.Lock()
 	api.work.Task.State = agents.TaskWaiting
 	api.mu.Unlock()
-	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(ctx); err != nil {
+	if err := harness.New(api, b.program, 50).Run(ctx); err != nil {
 		t.Fatalf("the second pod's Run() = %v", err)
 	}
 	// OpenCode ends the call that its earlier process stopped in as failed: as that process stops, which nothing

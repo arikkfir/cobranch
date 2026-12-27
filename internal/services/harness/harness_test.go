@@ -191,24 +191,6 @@ func (c *cobranch) kinds() []agents.EntryKind {
 	return out
 }
 
-// model answers its turns in order, and the last one again once they run out.
-type model struct {
-	turns    []harness.Turn
-	err      error
-	requests []harness.Request
-}
-
-func (m *model) Next(_ context.Context, r harness.Request) (harness.Turn, error) {
-	m.requests = append(m.requests, r)
-	if m.err != nil {
-		return harness.Turn{}, m.err
-	}
-	i := min(len(m.requests), len(m.turns)) - 1
-	t := m.turns[i]
-	t.Calls = slices.Clone(t.Calls)
-	return t, nil
-}
-
 // echo answers its argument text, fails when fail is set, and remembers what it echoed.
 type echo struct {
 	ran []string
@@ -225,9 +207,6 @@ func (e *echo) Run(_ context.Context, c harness.Call) (string, error) {
 	}
 	if err := json.Unmarshal(c.Arguments, &args); err != nil {
 		return "", fmt.Errorf("reading its arguments: %w", err)
-	}
-	if _, err := uuid.Parse(c.Key); err != nil {
-		return "", fmt.Errorf("the call has no key: %w", err)
 	}
 	e.ran = append(e.ran, args.Text)
 	if args.Fail {
@@ -264,6 +243,15 @@ func (k *kind) Prepare(context.Context, agents.Work) (harness.Kit, error) {
 	return k.kit, k.err
 }
 
+// with is k with tool before its kit's own; a kind that gives its tasks tool alone, for none.
+func (k *kind) with(tool harness.Tool) *kind {
+	if k == nil {
+		k = &kind{}
+	}
+	k.kit.Tools = slices.Concat([]harness.Tool{tool}, k.kit.Tools)
+	return k
+}
+
 // call is a call of tool name with the arguments args, a JSON object.
 func call(id, name, args string) harness.Call {
 	return harness.Call{ID: id, Name: name, Arguments: json.RawMessage(args)}
@@ -271,7 +259,7 @@ func call(id, name, args string) harness.Call {
 
 // calling is a turn that makes calls.
 func calling(calls ...harness.Call) harness.Turn {
-	return harness.Turn{Calls: calls, Stop: "tool_use"}
+	return harness.Turn{Calls: calls}
 }
 
 // done is a turn that finishes the task as succeeded.
@@ -282,23 +270,22 @@ func entry(before []agents.Entry, kind agents.EntryKind, body string) []agents.E
 	return append(before, agents.Entry{Seq: len(before) + 1, Kind: kind, Body: json.RawMessage(body)})
 }
 
-// harnessCase is a task the harness works, from a transcript, with its model's turns.
+// harnessCase is a task the harness works, from a transcript, with the program that takes its turns.
 type harnessCase struct {
-	name     string
-	state    agents.TaskState
-	entries  []agents.Entry
+	name    string
+	state   agents.TaskState
+	entries []agents.Entry
+	// turns are the turns its model takes, or program is the program that takes them.
 	turns    []harness.Turn
-	modelErr error
+	program  *program
 	maxTurns int
 	refuseAt int
 	wantErr  bool
 	want     []agents.EntryKind
-	check    func(t *testing.T, c *cobranch, m *model, e *echo)
+	check    func(t *testing.T, c *cobranch, p *program, e *echo)
 	// kind, when set, prepares the task, of kind review, which started startedAgo.
 	kind       *kind
 	startedAgo time.Duration
-	// program, when set, takes the task's turns in place of the harness's loop.
-	program *program
 	// drive, when set, is the drive the task works in.
 	drive *agents.WorkDrive
 	// checkout, when set, readies the task's workspace.
@@ -306,47 +293,7 @@ type harnessCase struct {
 }
 
 func TestRun(t *testing.T) {
-	begun := entry(nil, agents.EntryInput, `{"text":"# Sweep\n\nSweep the floor."}`)
-	tt := []harnessCase{
-		{name: "a new task", turns: []harness.Turn{calling(call("a", "echo", `{"text":"hi"}`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: firstTask},
-		{name: "a restarted one runs only the calls without results",
-			entries: entry(entry(begun, agents.EntryTurn, `{"calls":[{"id":"a","name":"echo","arguments":{"text":"one"},"key":"0190f1b2-0000-7000-8000-000000000001"},`+
-				`{"id":"b","name":"echo","arguments":{"text":"two"},"key":"0190f1b2-0000-7000-8000-000000000002"}]}`), agents.EntryResult, `{"callId":"a","name":"echo","text":"one"}`),
-			turns: []harness.Turn{done}, want: kinds("input", "turn", "result", "result", "turn", "state"),
-			check: func(t *testing.T, _ *cobranch, m *model, e *echo) {
-				if !slices.Equal(e.ran, []string{"two"}) {
-					t.Errorf("ran %v, want only two", e.ran)
-				}
-				results := m.requests[0].Messages[2].Results
-				if len(m.requests[0].Messages) != 3 || len(results) != 2 || results[0].Text != "one" || results[1].Text != "two" {
-					t.Errorf("the model sees %+v, want both results in one message", m.requests[0].Messages)
-				}
-			}},
-		{name: "an ended task", state: agents.TaskSucceeded, entries: begun, want: kinds("input"),
-			check: func(t *testing.T, _ *cobranch, m *model, _ *echo) {
-				if len(m.requests) != 0 {
-					t.Errorf("asked the model %d times", len(m.requests))
-				}
-			}},
-		{name: "the most turns", maxTurns: 2, turns: []harness.Turn{calling(call("a", "echo", `{"text":"again"}`))},
-			want: kinds("input", "turn", "result", "turn", "result", "state"), check: failedWith("The model took 2 turns without finishing")},
-		{name: "a provider's refusal", modelErr: fmt.Errorf("no such model: %w", harness.ErrModelRefused),
-			want: kinds("input", "state"), check: failedWith("Asking the model failed: no such model: the model's provider refused the request")},
-		{name: "a provider's failure", modelErr: errors.New("overloaded"), wantErr: true, want: kinds("input")},
-		{name: "a turn without calls", turns: []harness.Turn{{Text: "Thinking.", Stop: "end_turn"}, done},
-			want: kinds("input", "turn", "input", "turn", "state"), check: func(t *testing.T, _ *cobranch, m *model, _ *echo) {
-				if got := m.requests[1].Messages[2]; got.Role != harness.RoleUser || !strings.Contains(got.Text, "call finish") {
-					t.Errorf("the model is nudged with %+v", got)
-				}
-			}},
-		{name: "a refused token", refuseAt: 2, turns: []harness.Turn{done}, want: kinds("input")},
-	}
-	tt = append(tt, callCases()...)
-	tt = append(tt, thoughtsCases()...)
-	tt = append(tt, kindCases()...)
-	tt = append(tt, coderCases()...)
-	for _, tc := range tt {
+	for _, tc := range slices.Concat(callCases(), thoughtsCases(), kindCases(), coderCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			runCase(t, tc)
@@ -357,22 +304,20 @@ func TestRun(t *testing.T) {
 // callCases are the cases of the calls the model makes.
 func callCases() []harnessCase {
 	big := strings.Repeat("é", harness.MaxOutput)
+	all := kinds("input", "turn", "result", "turn", "state")
 	return []harnessCase{
-		{name: "an unknown tool", turns: []harness.Turn{calling(call("a", "sweep", `{}`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: resultAt(2, `there is no tool called "sweep"`, true)},
-		{name: "a tool's failure", turns: []harness.Turn{calling(call("a", "echo", `{"text":"x","fail":true}`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: resultAt(2, "echo failed: it broke\n\nhalf done", true)},
-		{name: "arguments that aren't JSON", turns: []harness.Turn{calling(call("a", "echo", `{"text":`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: resultAt(2, "echo failed: reading its arguments: json: cannot unmarshal string", true)},
+		{name: "arguments that aren't JSON", turns: []harness.Turn{calling(call("a", "echo", `{"text":`)), done}, want: all,
+			check: func(t *testing.T, c *cobranch, _ *program, _ *echo) {
+				if turn := firstTurn(t, c); string(turn.Calls[0].Arguments) != `"{\"text\":"` {
+					t.Errorf("recorded the arguments %s, want them as a string", turn.Calls[0].Arguments)
+				}
+			}},
 		{name: "a finish the task can't end with", turns: []harness.Turn{calling(call("f", "finish", `{"outcome":"succeeded"}`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: resultAt(2, "finish can't end the task: a summary is 1 to 20000 characters", true)},
+			want: all, check: resultAt(2, "finish failed: finish can't end the task: a summary is 1 to 20000 characters", true)},
 		{name: "a finish that fails the task", turns: []harness.Turn{calling(call("f", "finish", `{"outcome":"failed","reason":"No floor."}`))},
 			want: kinds("input", "turn", "state"), check: failedWith("No floor.")},
-		{name: "finish runs after the turn's other calls",
-			turns: []harness.Turn{calling(call("f", "finish", `{"outcome":"succeeded","summary":"Swept."}`), call("a", "echo", `{"text":"last"}`))},
-			want:  kinds("input", "turn", "result", "state"), check: resultAt(2, "last", false)},
-		{name: "a large output", turns: []harness.Turn{calling(call("a", "echo", `{"text":"`+big+`"}`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: func(t *testing.T, c *cobranch, m *model, _ *echo) {
+		{name: "a large output", turns: []harness.Turn{calling(call("a", "echo", `{"text":"`+big+`"}`)), done}, want: all,
+			check: func(t *testing.T, c *cobranch, _ *program, _ *echo) {
 				var r struct {
 					Text string `json:"text"`
 					Cut  bool   `json:"cut"`
@@ -381,16 +326,12 @@ func callCases() []harnessCase {
 				if err := json.Unmarshal(c.entries[2].Body, &r); err != nil || !r.Cut || r.Size != len(big) || len(r.Text) > harness.MaxOutput || !strings.HasPrefix(big, r.Text) {
 					t.Errorf("result = cut %v, size %d, %d bytes, %v", r.Cut, r.Size, len(r.Text), err)
 				}
-				if seen := m.requests[1].Messages[2].Results[0].Text; !strings.HasSuffix(seen, "[Cut: the output was 131072 bytes, and this is its first 65536.]") {
-					t.Errorf("the model sees %q", seen[len(seen)-80:])
-				}
 			}},
 		{name: "a turn too large to record", turns: []harness.Turn{calling(call("a", "echo", `{"text":"`+big+big+big+big+`"}`)), done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: func(t *testing.T, c *cobranch, _ *model, e *echo) {
-				if len(e.ran) != 0 || !strings.Contains(string(c.entries[1].Body), `"arguments":{},`) {
-					t.Errorf("ran %d, recorded %.200s", len(e.ran), c.entries[1].Body)
+			want: all, check: func(t *testing.T, c *cobranch, _ *program, e *echo) {
+				if !strings.Contains(string(c.entries[1].Body), `"arguments":{},"dropped":true`) || len(e.ran) != 1 || len(e.ran[0]) != 4*len(big) {
+					t.Errorf("ran %d calls, recorded %.200s; want the call to run whole, and its arguments left out", len(e.ran), c.entries[1].Body)
 				}
-				resultAt(2, "the turn was too large to record whole", true)(t, c, nil, e)
 			}},
 	}
 }
@@ -406,16 +347,12 @@ func thoughtsCases() []harnessCase {
 	echoed := func(thoughts string) []harness.Turn { return thinking(thoughts, "hi") }
 	all := kinds("input", "turn", "result", "turn", "state")
 	return []harnessCase{
-		{name: "thoughts are recorded and never sent back", turns: echoed("The floor is\ndirty.\n"), want: all,
-			check: func(t *testing.T, c *cobranch, m *model, _ *echo) {
-				if turn := firstTurn(t, c); turn.Thoughts != "The floor is\ndirty." || turn.ThoughtsSize != 0 {
-					t.Errorf("recorded the thoughts %q, of %d bytes", turn.Thoughts, turn.ThoughtsSize)
-				}
-				if sent := fmt.Sprintf("%+v", m.requests[1]); strings.Contains(sent, "dirty") {
-					t.Errorf("the model is sent its thoughts back: %s", sent)
-				}
-			}},
-		{name: "blank thoughts", turns: echoed(" \n"), want: all, check: func(t *testing.T, c *cobranch, _ *model, _ *echo) {
+		{name: "thoughts", turns: echoed("The floor is\ndirty.\n"), want: all, check: func(t *testing.T, c *cobranch, _ *program, _ *echo) {
+			if turn := firstTurn(t, c); turn.Thoughts != "The floor is\ndirty." || turn.ThoughtsSize != 0 {
+				t.Errorf("recorded the thoughts %q, of %d bytes", turn.Thoughts, turn.ThoughtsSize)
+			}
+		}},
+		{name: "blank thoughts", turns: echoed(" \n"), want: all, check: func(t *testing.T, c *cobranch, _ *program, _ *echo) {
 			if body := string(c.entries[1].Body); strings.Contains(body, "thoughts") {
 				t.Errorf("recorded %s, want no thoughts", body)
 			}
@@ -437,8 +374,8 @@ func firstTurn(t *testing.T, c *cobranch) harness.Turn {
 }
 
 // cutThoughts checks that the first turn's thoughts were cut to their first size bytes, and that its call ran whole.
-func cutThoughts(thoughts string, size int) func(t *testing.T, c *cobranch, _ *model, e *echo) {
-	return func(t *testing.T, c *cobranch, _ *model, e *echo) {
+func cutThoughts(thoughts string, size int) func(t *testing.T, c *cobranch, _ *program, e *echo) {
+	return func(t *testing.T, c *cobranch, _ *program, e *echo) {
 		t.Helper()
 		if turn := firstTurn(t, c); turn.ThoughtsSize != len(thoughts) || turn.Thoughts != thoughts[:size] {
 			t.Errorf("recorded %d bytes of thoughts, of %d, want %d of %d", len(turn.Thoughts), turn.ThoughtsSize, size, len(thoughts))
@@ -451,58 +388,51 @@ func cutThoughts(thoughts string, size int) func(t *testing.T, c *cobranch, _ *m
 
 // kindCases are the cases of tasks of a kind the harness handles.
 func kindCases() []harnessCase {
-	asked := func(n int) func(t *testing.T, _ *cobranch, m *model, _ *echo) {
-		return func(t *testing.T, _ *cobranch, m *model, _ *echo) {
-			if len(m.requests) != n {
-				t.Errorf("asked the model %d times, want %d", len(m.requests), n)
-			}
+	unstarted := func(t *testing.T, _ *cobranch, p *program, _ *echo) {
+		if p.started {
+			t.Error("the program was started")
 		}
 	}
 	return []harnessCase{
 		{name: "a kind's tools and instructions", kind: &kind{kit: harness.Kit{Tools: []harness.Tool{named("stamp")}, Instructions: "Stamp it."}},
 			turns: []harness.Turn{calling(call("a", "stamp", `{}`)), done}, want: kinds("input", "turn", "result", "turn", "state"),
-			check: func(t *testing.T, c *cobranch, m *model, e *echo) {
-				var names []string
-				for _, s := range m.requests[0].Tools {
-					names = append(names, s.Name)
+			check: func(t *testing.T, c *cobranch, p *program, e *echo) {
+				if names := toolNames(p.session); !slices.Equal(names, []string{"read_thread", "post_message", "ask", "echo", "stamp", "finish"}) ||
+					!strings.Contains(p.session.Prompt, "Be brief.\n\nStamp it.") {
+					t.Errorf("the model is offered %v, with %q", names, p.session.Prompt)
 				}
-				if !slices.Equal(names, []string{"read_thread", "post_message", "ask", "echo", "stamp", "finish"}) ||
-					!strings.HasSuffix(m.requests[0].System, "Be brief.\n\nStamp it.") {
-					t.Errorf("the model is offered %v, with %q", names, m.requests[0].System)
-				}
-				resultAt(2, "ok", false)(t, c, m, e)
+				resultAt(2, "ok", false)(t, c, p, e)
 			}},
 		{name: "a kind that keeps its task out of the chat", kind: &kind{kit: harness.Kit{Tools: []harness.Tool{named("stamp")}, Quiet: true}},
 			turns: []harness.Turn{done}, want: kinds("input", "turn", "state"),
-			check: func(t *testing.T, _ *cobranch, m *model, _ *echo) {
-				var names []string
-				for _, s := range m.requests[0].Tools {
-					names = append(names, s.Name)
-				}
-				if !slices.Equal(names, []string{"echo", "stamp", "finish"}) || strings.Contains(m.requests[0].System, "read_thread") {
-					t.Errorf("the model is offered %v, with %q", names, m.requests[0].System)
+			check: func(t *testing.T, _ *cobranch, p *program, _ *echo) {
+				if names := toolNames(p.session); !slices.Equal(names, []string{"echo", "stamp", "finish"}) || strings.Contains(p.session.Prompt, "read_thread") {
+					t.Errorf("the model is offered %v, with %q", names, p.session.Prompt)
 				}
 			}},
 		{name: "a task its kind ends", kind: &kind{kit: harness.Kit{End: &agents.StateChange{State: agents.TaskSucceeded, Summary: "Nothing to stamp."}}},
-			want: kinds("input", "state"), check: asked(0)},
+			want: kinds("input", "state"), check: unstarted},
 		{name: "a success its kind refuses until the task is done", kind: &kind{left: 1}, turns: []harness.Turn{done, done},
-			want: kinds("input", "turn", "result", "turn", "state"), check: resultAt(2, "finish can't end the task yet: submit the review first", true)},
+			want: kinds("input", "turn", "result", "turn", "state"), check: resultAt(2, "finish failed: finish can't end the task yet: submit the review first", true)},
 		{name: "a failure its kind doesn't hold back", kind: &kind{left: 5},
 			turns: []harness.Turn{calling(call("f", "finish", `{"outcome":"failed","reason":"No floor."}`))}, want: kinds("input", "turn", "state"),
 			check: failedWith("No floor.")},
 		{name: "a task past its kind's timeout", kind: &kind{kit: harness.Kit{Timeout: time.Minute}}, startedAgo: 2 * time.Minute,
-			turns: []harness.Turn{done}, want: kinds("state"), check: failedWith("Timed out after 1m0s.")},
+			turns: []harness.Turn{done}, want: kinds("state"), check: func(t *testing.T, c *cobranch, p *program, e *echo) {
+				failedWith("Timed out after 1m0s.")(t, c, p, e)
+				unstarted(t, c, p, e)
+			}},
 		{name: "a task its kind ended, resumed past its timeout",
 			kind:       &kind{kit: harness.Kit{End: &agents.StateChange{State: agents.TaskSucceeded, Summary: "Reviewed it."}, Timeout: time.Minute}},
-			startedAgo: 2 * time.Minute, want: kinds("input", "state"), check: func(t *testing.T, c *cobranch, m *model, e *echo) {
+			startedAgo: 2 * time.Minute, want: kinds("input", "state"), check: func(t *testing.T, c *cobranch, p *program, e *echo) {
 				if body := c.last(t); body["state"] != "succeeded" || c.work.Task.State != agents.TaskSucceeded {
 					t.Errorf("the task ended with %v, want succeeded as its kind said", body)
 				}
-				asked(0)(t, c, m, e)
+				unstarted(t, c, p, e)
 			}},
 		{name: "a task within its kind's timeout", kind: &kind{kit: harness.Kit{Timeout: time.Hour}}, startedAgo: time.Minute,
 			turns: []harness.Turn{done}, want: kinds("input", "turn", "state")},
-		{name: "a kind that can't prepare the task", kind: &kind{err: errors.New("no diff")}, wantErr: true, check: asked(0)},
+		{name: "a kind that can't prepare the task", kind: &kind{err: errors.New("no diff")}, wantErr: true, check: unstarted},
 	}
 }
 
@@ -515,15 +445,14 @@ func runCase(t *testing.T, tc harnessCase) {
 	c := &cobranch{refuseAt: tc.refuseAt, entries: slices.Clone(tc.entries), work: agents.Work{OrgSlug: "acme", AgentInstructions: "Be brief.", Drive: tc.drive,
 		Task: agents.Task{Number: 7, Title: "Sweep", Instructions: "Sweep the floor.", State: state, Agent: agents.Principal{DisplayName: "Scout"},
 			AssignedBy: &agents.Principal{ID: uuid.New(), DisplayName: "Olivia"}, RepoSlug: "website", Branch: "tidy"}}}
-	m, e := &model{turns: tc.turns, err: tc.modelErr}, &echo{}
-	h := harness.New(c, m, tc.maxTurns, e)
-	if tc.kind != nil {
+	p, k, e := tc.program, tc.kind, &echo{}
+	if p == nil {
+		p = playing(tc.turns...)
+	}
+	if k != nil {
 		c.work.Task.Kind, c.work.Task.StartedAt = "review", time.Now().Add(-tc.startedAgo)
-		h.Handle("review", tc.kind)
 	}
-	if tc.program != nil {
-		h.WithCoder(tc.program)
-	}
+	h := harness.New(c, p, tc.maxTurns).Handle(c.work.Task.Kind, k.with(e))
 	if tc.checkout != nil {
 		h.WithCheckout(tc.checkout)
 	}
@@ -535,42 +464,13 @@ func runCase(t *testing.T, tc harnessCase) {
 		t.Errorf("the transcript's entries are %v, want %v", got, tc.want)
 	}
 	if tc.check != nil {
-		tc.check(t, c, m, e)
-	}
-}
-
-// firstTask checks a new task's transcript and what its model was asked.
-func firstTask(t *testing.T, c *cobranch, m *model, e *echo) {
-	t.Helper()
-	if body := c.last(t); body["state"] != "succeeded" || body["summary"] != "Swept." || !slices.Equal(e.ran, []string{"hi"}) {
-		t.Errorf("the task ended with %v, having echoed %v", body, e.ran)
-	}
-	first := m.requests[0]
-	for _, want := range []string{"You are Scout, an agent of the organization acme on Cobranch, working on its task #7, which Olivia assigned to you.",
-		"branch tidy of repository website", "call finish", "Be brief."} {
-		if !strings.Contains(first.System, want) {
-			t.Errorf("the system prompt %q doesn't say %q", first.System, want)
-		}
-	}
-	if len(first.Messages) != 1 || first.Messages[0].Role != harness.RoleUser || first.Messages[0].Text != "# Sweep\n\nSweep the floor." {
-		t.Errorf("the model is first asked %+v", first.Messages)
-	}
-	names := []string{}
-	for _, s := range first.Tools {
-		names = append(names, s.Name)
-	}
-	if !slices.Equal(names, []string{"read_thread", "post_message", "ask", "echo", "finish"}) {
-		t.Errorf("the model is offered %v", names)
-	}
-	second := m.requests[1].Messages
-	if len(second) != 3 || second[1].Role != harness.RoleAssistant || second[1].Calls[0].Name != "echo" || second[2].Results[0] != (harness.Result{CallID: "a", Name: "echo", Text: "hi"}) {
-		t.Errorf("the model is then asked %+v", second)
+		tc.check(t, c, p, e)
 	}
 }
 
 // failedWith checks that the task failed for a reason that starts with reason.
-func failedWith(reason string) func(t *testing.T, c *cobranch, _ *model, _ *echo) {
-	return func(t *testing.T, c *cobranch, _ *model, _ *echo) {
+func failedWith(reason string) func(t *testing.T, c *cobranch, _ *program, _ *echo) {
+	return func(t *testing.T, c *cobranch, _ *program, _ *echo) {
 		t.Helper()
 		if body := c.last(t); body["state"] != "failed" || !strings.HasPrefix(fmt.Sprint(body["reason"]), reason) || c.work.Task.State != agents.TaskFailed {
 			t.Errorf("the task ended with %v, want failed: %s", body, reason)
@@ -579,8 +479,8 @@ func failedWith(reason string) func(t *testing.T, c *cobranch, _ *model, _ *echo
 }
 
 // resultAt checks that the entry at i is a result whose text starts with text, and is an error's when failed.
-func resultAt(i int, text string, failed bool) func(t *testing.T, c *cobranch, _ *model, _ *echo) {
-	return func(t *testing.T, c *cobranch, _ *model, _ *echo) {
+func resultAt(i int, text string, failed bool) func(t *testing.T, c *cobranch, _ *program, _ *echo) {
+	return func(t *testing.T, c *cobranch, _ *program, _ *echo) {
 		t.Helper()
 		var r struct {
 			Text  string `json:"text"`

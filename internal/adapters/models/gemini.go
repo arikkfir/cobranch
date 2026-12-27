@@ -3,28 +3,16 @@ package models
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/json"
 	"net/url"
 	"slices"
-	"strings"
 
 	"cobranch.dev/internal/services/agents"
-	"cobranch.dev/internal/services/harness"
 )
 
-// gemini speaks to a model through Google's Gemini API.
-type gemini struct {
-	caller
-	url      string
-	settings Settings
-}
-
-// geminiRequest is a request of the Gemini API's generateContent.
+// geminiRequest is a request of the generateContent of Google's Gemini API.
 type geminiRequest struct {
 	SystemInstruction *geminiContent   `json:"systemInstruction,omitempty"`
 	Contents          []geminiContent  `json:"contents"`
-	Tools             []geminiTools    `json:"tools,omitempty"`
 	GenerationConfig  geminiGeneration `json:"generationConfig"`
 }
 
@@ -33,43 +21,14 @@ type geminiContent struct {
 	Parts []geminiPart `json:"parts"`
 }
 
-// geminiPart is a part of a content: text, a function's call, or its response. A thought is the model's own, which
-// it isn't sent back; a signature is.
+// geminiPart is a part of a content: text, which a thought's is the model's own.
 type geminiPart struct {
-	Text             string              `json:"text,omitempty"`
-	Thought          bool                `json:"thought,omitempty"`
-	FunctionCall     *geminiFunctionCall `json:"functionCall,omitempty"`
-	FunctionResponse *geminiFunctionCall `json:"functionResponse,omitempty"`
-	ThoughtSignature string              `json:"thoughtSignature,omitempty"`
-}
-
-// geminiFunctionCall is a function's call, with its arguments, or its response.
-type geminiFunctionCall struct {
-	ID       string          `json:"id,omitempty"`
-	Name     string          `json:"name"`
-	Args     json.RawMessage `json:"args,omitempty"`
-	Response json.RawMessage `json:"response,omitempty"`
-}
-
-type geminiTools struct {
-	FunctionDeclarations []geminiFunction `json:"functionDeclarations"`
-}
-
-type geminiFunction struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Parameters  json.RawMessage `json:"parameters"`
+	Text    string `json:"text"`
+	Thought bool   `json:"thought,omitempty"`
 }
 
 type geminiGeneration struct {
-	MaxOutputTokens int             `json:"maxOutputTokens"`
-	ThinkingConfig  *geminiThinking `json:"thinkingConfig,omitempty"`
-}
-
-// geminiThinking has the model tell a summary of what it thinks.
-type geminiThinking struct {
-	IncludeThoughts bool `json:"includeThoughts"`
-	ThinkingBudget  int  `json:"thinkingBudget,omitempty"`
+	MaxOutputTokens int `json:"maxOutputTokens"`
 }
 
 type geminiResponse struct {
@@ -109,98 +68,31 @@ func (u geminiUsage) tokens() agents.Usage {
 // geminiBlocks are the reasons a candidate finishes that Gemini's filters stopped it: asked again, they stop it again.
 var geminiBlocks = []string{"SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY"}
 
-// chat asks the model for its next turn (adapter).
-func (g gemini) chat(ctx context.Context, r harness.Request) (harness.Turn, answerMeta, error) {
-	req := geminiRequest{GenerationConfig: geminiGeneration{MaxOutputTokens: g.settings.MaxTokens}}
-	if t := g.settings.Thinking; t.Asked {
-		req.GenerationConfig.ThinkingConfig = &geminiThinking{IncludeThoughts: true, ThinkingBudget: t.Budget}
-	}
-	if r.System != "" {
-		req.SystemInstruction = &geminiContent{Parts: []geminiPart{{Text: r.System}}}
-	}
-	for _, m := range r.Messages {
-		req.Contents = append(req.Contents, geminiContentOf(m))
-	}
-	if len(r.Tools) > 0 {
-		var declared geminiTools
-		for _, t := range r.Tools {
-			declared.FunctionDeclarations = append(declared.FunctionDeclarations, geminiFunction{Name: t.Name, Description: t.Description, Parameters: t.Parameters})
-		}
-		req.Tools = []geminiTools{declared}
+// askGemini asks the model s names through Google's Gemini API.
+func askGemini(ctx context.Context, s Settings, q question) (reply, error) {
+	req := geminiRequest{GenerationConfig: geminiGeneration{MaxOutputTokens: DefaultMaxTokens},
+		Contents: []geminiContent{{Role: "user", Parts: []geminiPart{{Text: q.prompt}}}}}
+	if q.system != "" {
+		req.SystemInstruction = &geminiContent{Parts: []geminiPart{{Text: q.system}}}
 	}
 	var resp geminiResponse
-	endpoint := g.url + "/v1beta/models/" + url.PathEscape(g.settings.Model) + ":generateContent"
-	if err := g.post(ctx, endpoint, keyHeader(g.settings.Provider, g.settings.Key), req, &resp); err != nil {
-		return harness.Turn{}, answerMeta{}, err
+	endpoint := base(s.URL, addresses[s.Provider]) + "/v1beta/models/" + url.PathEscape(s.Model) + ":generateContent"
+	if err := s.caller().post(ctx, endpoint, keyHeader(s.Provider, s.Key), req, &resp); err != nil {
+		return reply{}, err
 	}
-	meta := answerMeta{model: resp.ModelVersion, tokens: resp.UsageMetadata.tokens()}
+	r := reply{model: resp.ModelVersion, tokens: resp.UsageMetadata.tokens()}
 	if len(resp.Candidates) == 0 {
-		meta.blockReason = "the prompt was blocked: " + cmp.Or(resp.PromptFeedback.BlockReason, "no reason given")
-		return harness.Turn{Stop: "blocked"}, meta, nil
+		r.stop, r.blockReason = "blocked", "the prompt was blocked: "+cmp.Or(resp.PromptFeedback.BlockReason, "no reason given")
+		return r, nil
 	}
-	if stop := resp.Candidates[0].FinishReason; slices.Contains(geminiBlocks, stop) {
-		meta.blockReason = stop
+	candidate := resp.Candidates[0]
+	if r.stop = candidate.FinishReason; slices.Contains(geminiBlocks, r.stop) {
+		r.blockReason = r.stop
 	}
-	return geminiTurn(resp.Candidates[0].Content, resp.Candidates[0].FinishReason), meta, nil
-}
-
-// geminiTurn is the turn a candidate's content holds. A call without an ID gets one, for its result to name.
-func geminiTurn(c geminiContent, stop string) harness.Turn {
-	t := harness.Turn{Stop: stop}
-	var thoughts, text []string
-	for _, p := range c.Parts {
-		switch {
-		case p.FunctionCall != nil:
-			id := p.FunctionCall.ID
-			if id == "" {
-				id = "call_" + rand.Text()[:12]
-			}
-			t.Calls = append(t.Calls, harness.Call{ID: id, Name: p.FunctionCall.Name, Arguments: object(p.FunctionCall.Args), Signature: p.ThoughtSignature})
-		case p.Thought:
-			thoughts = append(thoughts, p.Text)
-		default:
-			text = append(text, p.Text)
-			if t.Signature == "" {
-				t.Signature = p.ThoughtSignature
-			}
+	for _, p := range candidate.Content.Parts {
+		if !p.Thought {
+			r.text += p.Text
 		}
 	}
-	t.Thoughts, t.Text = strings.Join(thoughts, ""), strings.Join(text, "")
-	return t
-}
-
-// geminiContentOf is m as the Gemini API takes it: a user's results before its text, the model's text before its
-// calls, each with the signature it came with.
-func geminiContentOf(m harness.Message) geminiContent {
-	if m.Role == harness.RoleAssistant {
-		out := geminiContent{Role: "model"}
-		if m.Text != "" || len(m.Calls) == 0 {
-			out.Parts = append(out.Parts, geminiPart{Text: nonEmpty(m.Text), ThoughtSignature: m.Signature})
-		}
-		for _, c := range m.Calls {
-			out.Parts = append(out.Parts, geminiPart{FunctionCall: &geminiFunctionCall{ID: c.ID, Name: c.Name, Args: object(c.Arguments)}, ThoughtSignature: c.Signature})
-		}
-		return out
-	}
-	out := geminiContent{Role: "user"}
-	for _, r := range m.Results {
-		key := "output"
-		if r.Failed {
-			key = "error"
-		}
-		response, _ := json.Marshal(map[string]string{key: r.Text}) // a map of strings always marshals
-		out.Parts = append(out.Parts, geminiPart{FunctionResponse: &geminiFunctionCall{ID: r.CallID, Name: r.Name, Response: response}})
-	}
-	if m.Text != "" {
-		out.Parts = append(out.Parts, geminiPart{Text: m.Text})
-	}
-	return out
-}
-
-// nonEmpty is text, or emptyTurn for none.
-func nonEmpty(text string) string {
-	if text == "" {
-		return emptyTurn
-	}
-	return text
+	return r, nil
 }

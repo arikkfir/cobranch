@@ -153,7 +153,7 @@ func (r *run) postMessage(ctx context.Context, c Call) (string, error) {
 			return "", fmt.Errorf("%q is no artifact's ID: %w", a.Artifact, err)
 		}
 	}
-	id, err := r.post(ctx, c.Key, a.Body, artifact)
+	id, err := r.post(ctx, a.Body, artifact)
 	if err != nil {
 		return "", err
 	}
@@ -164,21 +164,17 @@ func (r *run) postMessage(ctx context.Context, c Call) (string, error) {
 }
 
 // post posts body to the task's thread, naming the artifact as its card unless it is uuid.Nil, starting the thread when
-// the task has none, and answers the ID that key names: the message's, or the thread's it started. Since key names it,
-// a call run again after a restart posts nothing more.
-func (r *run) post(ctx context.Context, key, body string, artifact uuid.UUID) (uuid.UUID, error) {
+// the task has none, and answers the message's ID, or the thread's it started.
+func (r *run) post(ctx context.Context, body string, artifact uuid.UUID) (uuid.UUID, error) {
 	if strings.TrimSpace(body) == "" {
 		return uuid.Nil, errors.New("the message is empty")
 	}
-	id, err := uuid.Parse(key)
+	id, err := uuid.NewV7()
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("the call has no key to name its message: %w", err)
+		return uuid.Nil, fmt.Errorf("naming the message: %w", err)
 	}
 	chat, _ := r.chat()
-	switch r.thread {
-	case id: // this call started the thread before a restart
-		return id, nil
-	case uuid.Nil:
+	if r.thread == uuid.Nil {
 		if err := r.cobranch.StartThread(ctx, r.work.OrgSlug, chat, id, body, artifact); err != nil {
 			return uuid.Nil, fmt.Errorf("starting the thread: %w", err)
 		}

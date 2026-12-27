@@ -987,10 +987,6 @@
           "type": "integer",
           "minimum": 1
         },
-        "shellTimeout": {
-          "type": "string",
-          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|\u00b5s|ms|s|m|h))+$"
-        },
         "maxTokens": {
           "type": "integer",
           "minimum": 1
@@ -1000,19 +996,6 @@
           "additionalProperties": {
             "type": "string",
             "pattern": "^https?://"
-          }
-        },
-        "openCode": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "agents": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
           }
         }
       }

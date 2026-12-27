@@ -227,7 +227,7 @@ func (v vault) Receive(_ context.Context, principalID uuid.UUID, ids []uuid.UUID
 
 var settings = taskrunner.Settings{RunsPods: true, Lease: 2 * time.Minute, RoomRetry: 30 * time.Second, Timeout: 24 * time.Hour,
 	IdleTimeout: 30 * time.Minute, VanishGrace: time.Minute, RESTURL: "https://api.example.com/v1", GitURL: "https://git.example.com", MCPURL: "https://mcp.example.com", MaxTurns: 200,
-	ShellTimeout: 10 * time.Minute, MaxTokens: 8192, HasOpenCode: true}
+	MaxTokens: 8192, HasOpenCode: true}
 
 func task(change func(*taskrunner.Task)) taskrunner.Task {
 	t := taskrunner.Task{ID: id("aaaa"), OrgID: id("0001"), AgentID: id("a9e0"), Number: 7, OrgSlug: "acme", Provider: "anthropic",
@@ -267,8 +267,8 @@ func misconfiguredCases() []dispatchCase {
 			wantEvents: []string{claimed, "failed: its model isn't in this installation's catalog: an admin picks another"}},
 		{name: "a provider without its key", queued: []taskrunner.Task{task(func(t *taskrunner.Task) { t.KeyID = uuid.Nil })}, wantOK: true,
 			wantEvents: []string{claimed, "failed: the organization's anthropic provider has no secret with its key"}},
-		{name: "a drive's task without an image of OpenCode", queued: []taskrunner.Task{task(laterInDrive)}, settings: func(s *taskrunner.Settings) { s.HasOpenCode = false }, wantOK: true,
-			wantEvents: []string{claimed, "failed: this installation names no image of OpenCode, which works its issues"}},
+		{name: "an installation without an image of OpenCode", queued: []taskrunner.Task{task(nil)}, settings: func(s *taskrunner.Settings) { s.HasOpenCode = false },
+			wantOK: true, wantEvents: []string{claimed, "failed: this installation names no image of OpenCode, which works its agents' tasks"}},
 	}
 }
 
@@ -329,11 +329,10 @@ func checkEvents(t *testing.T, s *store, c *cluster, events, clusterEvents []str
 
 // launchCase is a task the runner launches, and what its pod gets.
 type launchCase struct {
-	name         string
-	settings     func(*taskrunner.Settings)
-	task         func(*taskrunner.Task)
-	wantEnv      map[string]string
-	wantOpenCode bool
+	name     string
+	settings func(*taskrunner.Settings)
+	task     func(*taskrunner.Task)
+	wantEnv  map[string]string
 	// wantVolume is the prefix of the ID of the volume its pod mounts; empty for the task's own.
 	wantVolume string
 }
@@ -341,25 +340,16 @@ type launchCase struct {
 // launchCases are TestLaunch's.
 func launchCases() []launchCase {
 	base := map[string]string{"COBRANCH_REST_URL": "https://api.example.com/v1", "COBRANCH_MODEL_PROVIDER": "anthropic",
-		"COBRANCH_MODEL": "test-model", "COBRANCH_MAX_TURNS": "200", "COBRANCH_SHELL_TIMEOUT": "10m0s", "COBRANCH_MODEL_MAX_TOKENS": "8192",
+		"COBRANCH_MODEL": "test-model", "COBRANCH_MAX_TURNS": "200", "COBRANCH_MODEL_MAX_TOKENS": "8192",
 		"API_TOKEN": "s3cret"}
 	both := with(with(base, "COBRANCH_GIT_URL", "https://git.example.com"), "COBRANCH_MCP_URL", "https://mcp.example.com")
-	onOpenCode := func(s *taskrunner.Settings) { s.OpenCodeAgents = []string{"scout", "second-reviewer"} }
-	review := func(username string) func(*taskrunner.Task) {
-		return func(t *taskrunner.Task) { t.Kind, t.AgentUsername = agents.KindReview, username }
-	}
 	return []launchCase{
 		{name: "with Git over HTTPS and an MCP server", wantEnv: both},
 		{name: "without Git over HTTPS", settings: func(s *taskrunner.Settings) { s.GitURL = "" }, wantEnv: with(base, "COBRANCH_MCP_URL", "https://mcp.example.com")},
 		{name: "without an MCP server", settings: func(s *taskrunner.Settings) { s.MCPURL = "" }, wantEnv: with(base, "COBRANCH_GIT_URL", "https://git.example.com")},
 		{name: "a model whose most input the catalog says", task: func(t *taskrunner.Task) { t.MaxInputTokens = 128000 },
 			wantEnv: with(both, "COBRANCH_MODEL_MAX_INPUT_TOKENS", "128000")},
-		{name: "a drive's task, on its drive's volume and on OpenCode", task: func(t *taskrunner.Task) { t.DriveID = id("d41e") }, wantEnv: both,
-			wantVolume: "d41e", wantOpenCode: true},
-		{name: "a review of an agent on OpenCode", settings: onOpenCode, task: review("second-reviewer"), wantEnv: both, wantOpenCode: true},
-		{name: "a review of another agent", settings: onOpenCode, task: review("reviewer"), wantEnv: both},
-		{name: "a review where no agent is on OpenCode", task: review("scout"), wantEnv: both},
-		{name: "another task of an agent on OpenCode", settings: onOpenCode, task: func(t *taskrunner.Task) { t.AgentUsername = "scout" }, wantEnv: both},
+		{name: "a drive's task, on its drive's volume", task: func(t *taskrunner.Task) { t.DriveID = id("d41e") }, wantEnv: both, wantVolume: "d41e"},
 	}
 }
 
@@ -385,9 +375,6 @@ func (tt launchCase) run(t *testing.T) {
 	l := c.started[0]
 	if !maps.Equal(l.Env, tt.wantEnv) {
 		t.Errorf("env = %v, want %v", l.Env, tt.wantEnv)
-	}
-	if l.OpenCode != tt.wantOpenCode {
-		t.Errorf("the task runs on OpenCode: %t, want %t", l.OpenCode, tt.wantOpenCode)
 	}
 	if string(l.Key) != "provider-key" || l.Pod != 1 || l.VolumeID != id(cmp.Or(tt.wantVolume, "aaaa")) || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
 		t.Errorf("launch has key %q, pod %d, volume %s, timeout %s, token %q", l.Key, l.Pod, l.VolumeID, l.Timeout, l.Token)

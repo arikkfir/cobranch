@@ -116,9 +116,8 @@ func describeTools(listed []ServerTool) func(context.Context, Call) (string, err
 	}
 }
 
-// callServerTool runs cobranch: a call of one of the listed tools. A call that an earlier pod left without a result
-// runs again only when that changes nothing more; otherwise, as when the server gives no answer, the model hears that
-// it may have happened.
+// callServerTool runs cobranch: a call of one of the listed tools. When the server gives no answer to one that isn't
+// safe to repeat, the model hears that it may have happened.
 func (r *run) callServerTool(listed []ServerTool) func(context.Context, Call) (string, error) {
 	return func(ctx context.Context, c Call) (string, error) {
 		var args struct {
@@ -136,13 +135,9 @@ func (r *run) callServerTool(listed []ServerTool) func(context.Context, Call) (s
 		if err != nil {
 			return "", err
 		}
-		repeatable := t.ReadOnly || t.Repeatable
-		if !repeatable && r.interrupted != nil && c.Key == r.interrupted.Key {
-			return "", fmt.Errorf("the task's pod stopped during this call, and it wasn't made again. %s", mayHaveHappened)
-		}
 		out, err := r.toolServer.CallTool(ctx, t, input)
 		switch {
-		case errors.Is(err, ErrNoAnswer) && !repeatable:
+		case errors.Is(err, ErrNoAnswer) && !t.ReadOnly && !t.Repeatable:
 			return out, fmt.Errorf("%s: %w. %s", t.Name, err, mayHaveHappened)
 		case err != nil:
 			return out, fmt.Errorf("%s: %w", t.Name, err)

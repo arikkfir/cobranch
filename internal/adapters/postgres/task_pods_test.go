@@ -79,9 +79,8 @@ func TestTaskPodStoreClaims(t *testing.T) {
 		!maps.Equal(got.Secrets, map[string]uuid.UUID{"TOKEN": f.token}) {
 		t.Errorf("Claim() = %+v, want %+v with Scout's secret", got, want)
 	}
-	if got.Kind != first.Kind || got.AgentUsername != f.scout.Username || f.scout.Username == "" || got.MaxInputTokens != 200_000 {
-		t.Errorf("Claim() = a task of kind %q of agent %q, on a model that reads %d tokens; want kind %q of %q, and the catalog's 200000",
-			got.Kind, got.AgentUsername, got.MaxInputTokens, first.Kind, f.scout.Username)
+	if got.MaxInputTokens != 200_000 {
+		t.Errorf("Claim() = a task on a model that reads %d tokens, want the catalog's 200000", got.MaxInputTokens)
 	}
 	f.claim(t, second.ID)
 	if got, ok, err := f.s.Claim(ctx, time.Now().Add(2*time.Minute)); err != nil || ok {

@@ -13,10 +13,10 @@ import (
 	"cobranch.dev/internal/services/agents"
 )
 
-// Coder is a coding agent's program, such as OpenCode, that takes a task's turns in place of the harness's own loop.
-// It asks the model, shortens a long conversation and runs its own file, search and shell tools, while the harness
-// stays in charge: it serves the task's tools, records what the program does, counts its turns and stops it at the
-// task's limits (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode").
+// Coder is a coding agent's program, such as OpenCode, that takes a task's turns. It asks the model, shortens a long
+// conversation and runs its own file, search and shell tools, while the harness stays in charge: it serves the task's
+// tools, records what the program does, counts its turns and stops it at the task's limits
+// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode").
 type Coder interface {
 	// Start starts the program on the session and answers its work, which the caller closes; an *UnfitError when the
 	// workspace can't run the program at all.
@@ -66,12 +66,6 @@ type Step struct {
 	Idle bool
 	// Failure is why the program gave up, such as a provider that refuses the model; empty otherwise.
 	Failure string
-}
-
-// WithCoder has c take the tasks' turns in place of the harness's own loop, and answers h.
-func (h *Harness) WithCoder(c Coder) *Harness {
-	h.coder = c
-	return h
 }
 
 // The inputs the harness gives the model of a task whose pod started again.
@@ -135,7 +129,7 @@ func (r *run) drive(ctx context.Context) error {
 	return recordFailure(span, err)
 }
 
-// endAsKind ends the task as its kind said, after what it began with, as the harness's own loop records both.
+// endAsKind ends the task as its kind said, after what it began with.
 func (r *run) endAsKind(ctx context.Context) error {
 	if len(r.entries) == 0 {
 		if err := r.begin(ctx); err != nil {
@@ -224,8 +218,8 @@ func (r *run) session(finished chan<- agents.StateChange) Session {
 		SubagentPrompt: subagentPrompt, Rules: r.kit.Rules, Tools: tools, ReadOnly: r.kit.ReadOnly}
 }
 
-// oneAtATime is a task's tool as a program calls it: the program may make a turn's calls side by side, and the tools
-// share their task's state, as the harness's own loop lets them, which runs one call after another.
+// oneAtATime is a task's tool as a program calls it: the program may make a turn's calls side by side, while the tools
+// share their task's state.
 type oneAtATime struct {
 	Tool
 	calling *sync.Mutex
@@ -334,7 +328,7 @@ func (r *run) follow(ctx context.Context, c Coding, turns *int, finished <-chan 
 	}
 }
 
-// took records a turn the model took, its own or a subagent's, each call with a key of its own.
+// took records a turn the model took, its own or a subagent's.
 func (r *run) took(ctx context.Context, step Step, turn int) error {
 	t := *step.Turn
 	t.Subagent = step.Subagent

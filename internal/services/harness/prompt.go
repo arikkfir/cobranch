@@ -7,11 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// request is what the model is asked for its next turn, from the transcript's state.
-func (r *run) request(s state) Request {
-	return Request{System: r.system(), Messages: s.messages, Tools: r.specs()}
-}
-
 // system is the system prompt: who the agent is and what it works on, how a task ends, what its task's kind asks of
 // every task of it, the agent's standing instructions, and its task's kind's for this task.
 func (r *run) system() string {

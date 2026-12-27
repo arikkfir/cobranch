@@ -137,7 +137,7 @@ func (c *Cluster) StartTask(ctx context.Context, l taskrunner.Launch) (err error
 
 // taskPodOf is the pod numbered l.Pod of the task: the harness in its agent's image or the agents' default, beside the
 // model proxy, which alone holds the provider's key and reports each turn's spend as the task's token, and after the
-// copy of the cobranch binary it runs, and of OpenCode for a task that OpenCode works. The harness's workspace and home
+// copies of the cobranch binary it runs and of OpenCode, which takes the task's turns. The harness's workspace and home
 // directory are on the volume l names, where the task's next pod finds them.
 func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	name := taskPodName(l.Task.ID, l.Pod)
@@ -167,10 +167,7 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 		VolumeMounts: []corev1.VolumeMount{{Name: volumeFiles, MountPath: workspace, SubPath: volumeWorkspaceDir}, {Name: volumeFiles, MountPath: home, SubPath: volumeHomeDir},
 			{Name: volumeBin, MountPath: binDir, ReadOnly: true}, {Name: volumeToken, MountPath: tokenDir, ReadOnly: true}},
 		Resources: c.cfg.AgentResources}
-	initContainers := []*corev1.Container{&copyBin, &proxy}
-	if l.OpenCode {
-		initContainers = append(initContainers, c.withOpenCode(&harness))
-	}
+	initContainers := []*corev1.Container{&copyBin, &proxy, c.withOpenCode(&harness)}
 	containers := make([]corev1.Container, 0, len(initContainers))
 	for _, container := range append(initContainers, &harness) {
 		container.SecurityContext = &corev1.SecurityContext{AllowPrivilegeEscalation: new(false),

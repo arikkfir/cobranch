@@ -48,12 +48,8 @@ func TestProxy(t *testing.T) {
 			}
 			proxy := httptest.NewServer(handler)
 			defer proxy.Close()
-			m, err := New(Settings{Provider: tc.provider, Model: "test-model", URL: proxy.URL})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, err := m.Next(context.Background(), conversation); err != nil || got.Text != "Done." {
-				t.Errorf("Next() through the proxy = %+v, %v", got, err)
+			if got, _, err := ask(context.Background(), Settings{Provider: tc.provider, Model: "test-model", Key: "another-key", URL: proxy.URL}, asked); err != nil || got != "Done." {
+				t.Errorf("ask() through the proxy = %q, %v", got, err)
 			}
 			sendStolen(t, proxy.URL+strings.TrimPrefix(tc.wantPath, "/base"))
 			if got := meter.reports(); len(got) != 2 || got[0].Model != "test-model" || got[0].InputTokens != tc.wantInput || got[0].OutputTokens != tc.wantOutput ||

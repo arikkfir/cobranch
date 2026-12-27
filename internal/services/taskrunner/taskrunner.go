@@ -44,8 +44,6 @@ type Task struct {
 	ID, OrgID, AgentID uuid.UUID
 	Number             int64
 	OrgSlug            string
-	// Kind is what kind of task it is, such as agents.KindReview, and AgentUsername its agent's username.
-	Kind, AgentUsername string
 	// Provider and Model are its agent's model; empty until an admin picks one.
 	Provider, Model string
 	// Cataloged is whether the installation's model catalog holds that model, which the task's calls are priced from,
@@ -144,8 +142,6 @@ type Launch struct {
 	Env map[string]string
 	// Timeout is how long the pod may run.
 	Timeout time.Duration
-	// OpenCode is whether OpenCode takes the task's turns, in place of the harness's own loop: the pod gets its builds.
-	OpenCode bool
 }
 
 // Pod is how a task's newest pod stands, as the cluster reports it.
@@ -191,14 +187,9 @@ type Settings struct {
 	VanishGrace time.Duration
 	// RESTURL, GitURL and MCPURL are where the harness reaches the REST API, the Git server and the MCP server.
 	RESTURL, GitURL, MCPURL string
-	// MaxTurns, ShellTimeout and MaxTokens bound the harness: its model's turns, a shell command, and a turn's tokens.
-	MaxTurns     int
-	ShellTimeout time.Duration
-	MaxTokens    int
-	// OpenCodeAgents are the usernames of the agents whose reviews OpenCode works, in place of the harness's own loop,
-	// while the two are compared.
-	OpenCodeAgents []string
-	// HasOpenCode says the installation names OpenCode's image, without which no drive's task runs.
+	// MaxTurns and MaxTokens bound the harness: its model's turns, and a turn's tokens.
+	MaxTurns, MaxTokens int
+	// HasOpenCode says the installation names OpenCode's image, without which no task runs.
 	HasOpenCode bool
 }
 

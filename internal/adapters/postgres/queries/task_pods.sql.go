@@ -99,15 +99,15 @@ WITH claimed AS (
     ON CONFLICT (task_id) DO UPDATE SET lease_until = excluded.lease_until
     RETURNING task_id, attempt
 )
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.drive_id,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.drive_id,
     coalesce((SELECT e.id FROM agent_tasks e WHERE e.drive_id = t.drive_id AND e.number < t.number ORDER BY e.number DESC LIMIT 1),
-        '00000000-0000-0000-0000-000000000000')::uuid AS earlier_task_id, pr.username AS agent_username, o.slug AS org_slug, a.provider, a.model,
+        '00000000-0000-0000-0000-000000000000')::uuid AS earlier_task_id, o.slug AS org_slug, a.provider, a.model,
     a.image, a.secrets, mp.secret_id AS key_secret_id,
     EXISTS (SELECT FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS cataloged,
     (SELECT c.max_input_tokens FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS max_input_tokens,
     leased.attempt
 FROM leased JOIN agent_tasks t ON t.id = leased.task_id JOIN agents a ON a.principal_id = t.agent_id
-JOIN principals pr ON pr.id = t.agent_id JOIN organizations o ON o.id = t.org_id
+JOIN organizations o ON o.id = t.org_id
 LEFT JOIN model_providers mp ON mp.org_id = t.org_id AND mp.provider = a.provider
 `
 
@@ -116,10 +116,8 @@ type ClaimTaskRow struct {
 	OrgID          uuid.UUID
 	Number         int64
 	AgentID        uuid.UUID
-	Kind           string
 	DriveID        *uuid.UUID
 	EarlierTaskID  uuid.UUID
-	AgentUsername  *string
 	OrgSlug        string
 	Provider       *string
 	Model          *string
@@ -132,8 +130,8 @@ type ClaimTaskRow struct {
 }
 
 // ClaimTask claims the queued task that has waited longest and that no controller holds, until lease_until, with what
-// its pod starts from: its kind, its drive and the drive's task before it, nil for none, its organization's slug, its
-// agent's username, model and secrets, whether the catalog holds that model and the most tokens it reads, and the secret
+// its pod starts from: its drive and the drive's task before it, nil for none, its organization's slug, its
+// agent's model and secrets, whether the catalog holds that model and the most tokens it reads, and the secret
 // that holds the key of its agent's provider.
 func (q *Queries) ClaimTask(ctx context.Context, leaseUntil time.Time) (ClaimTaskRow, error) {
 	row := q.db.QueryRow(ctx, claimTask, leaseUntil)
@@ -143,10 +141,8 @@ func (q *Queries) ClaimTask(ctx context.Context, leaseUntil time.Time) (ClaimTas
 		&i.OrgID,
 		&i.Number,
 		&i.AgentID,
-		&i.Kind,
 		&i.DriveID,
 		&i.EarlierTaskID,
-		&i.AgentUsername,
 		&i.OrgSlug,
 		&i.Provider,
 		&i.Model,
@@ -371,15 +367,15 @@ func (q *Queries) TaskStates(ctx context.Context, ids []uuid.UUID) ([]TaskStates
 }
 
 const taskToStart = `-- name: TaskToStart :one
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.drive_id,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.drive_id,
     coalesce((SELECT e.id FROM agent_tasks e WHERE e.drive_id = t.drive_id AND e.number < t.number ORDER BY e.number DESC LIMIT 1),
-        '00000000-0000-0000-0000-000000000000')::uuid AS earlier_task_id, pr.username AS agent_username, o.slug AS org_slug, a.provider, a.model,
+        '00000000-0000-0000-0000-000000000000')::uuid AS earlier_task_id, o.slug AS org_slug, a.provider, a.model,
     a.image, a.secrets, mp.secret_id AS key_secret_id,
     EXISTS (SELECT FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS cataloged,
     (SELECT c.max_input_tokens FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS max_input_tokens,
     p.attempt
 FROM agent_tasks t JOIN agent_task_pods p ON p.task_id = t.id JOIN agents a ON a.principal_id = t.agent_id
-JOIN principals pr ON pr.id = t.agent_id JOIN organizations o ON o.id = t.org_id
+JOIN organizations o ON o.id = t.org_id
 LEFT JOIN model_providers mp ON mp.org_id = t.org_id AND mp.provider = a.provider
 WHERE t.id = $1 AND t.state IN ('running', 'waiting')
 `
@@ -389,10 +385,8 @@ type TaskToStartRow struct {
 	OrgID          uuid.UUID
 	Number         int64
 	AgentID        uuid.UUID
-	Kind           string
 	DriveID        *uuid.UUID
 	EarlierTaskID  uuid.UUID
-	AgentUsername  *string
 	OrgSlug        string
 	Provider       *string
 	Model          *string
@@ -414,10 +408,8 @@ func (q *Queries) TaskToStart(ctx context.Context, id uuid.UUID) (TaskToStartRow
 		&i.OrgID,
 		&i.Number,
 		&i.AgentID,
-		&i.Kind,
 		&i.DriveID,
 		&i.EarlierTaskID,
-		&i.AgentUsername,
 		&i.OrgSlug,
 		&i.Provider,
 		&i.Model,

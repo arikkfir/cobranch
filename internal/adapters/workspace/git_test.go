@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -112,7 +111,7 @@ func TestPrepare(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
-			w, err := New(t.TempDir(), time.Second)
+			w, err := New(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -146,7 +145,9 @@ func checkPrepared(t *testing.T, w *Workspace, tc prepareCase) {
 		gitIn(t, w.dir, "config", "--file", w.gitConfig(), "user.name") != "Scout" {
 		t.Errorf("Git names %s", gitIn(t, w.dir, "config", "--file", w.gitConfig(), "--list"))
 	}
-	if got, err := w.shell(context.Background(), shellArgs{Command: "git config --global user.name"}); err != nil || strings.TrimSpace(got) != "Scout" {
+	cmd := exec.Command("git", "config", "--global", "user.name")
+	cmd.Env = w.Environment()
+	if got, err := cmd.Output(); err != nil || strings.TrimSpace(string(got)) != "Scout" {
 		t.Errorf("the model's git names %q, %v", got, err)
 	}
 	if !tc.wantClone.Fresh {
@@ -172,7 +173,7 @@ func TestCredential(t *testing.T) {
 	if err := os.WriteFile(token, []byte("cba_first\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	w, err := New(t.TempDir(), time.Second)
+	w, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +217,7 @@ func TestPrepareUnfitImage(t *testing.T) {
 		{name: "a shell without git", commands: []string{"sh"}, want: "no git on its PATH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ws, err := New(t.TempDir(), time.Minute)
+			ws, err := New(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -263,7 +264,7 @@ func TestPrepareAfterAnEarlierPod(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeFiles(t, dir, tt.files)
-			w, err := New(dir, time.Second)
+			w, err := New(dir)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -384,7 +385,7 @@ func TestPrepareForADrive(t *testing.T) {
 			second := pushed(t, url, "main", "Second, for the plan")
 			dir, w := t.TempDir(), (*Workspace)(nil)
 			var err error
-			if w, err = New(dir, time.Second); err != nil {
+			if w, err = New(dir); err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = w.Close() }()
@@ -419,7 +420,7 @@ func TestPrepareForADriveWithoutCommits(t *testing.T) {
 	root := t.TempDir()
 	gitIn(t, root, "init", "--quiet", "--bare", "--initial-branch=main", filepath.Join(root, "acme", "website.git"))
 	url, dir := "file://"+root, t.TempDir()
-	w, err := New(dir, time.Second)
+	w, err := New(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

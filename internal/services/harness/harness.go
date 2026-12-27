@@ -1,7 +1,7 @@
-// Package harness works an agent's task in its pod. It asks the agent's model for its next turn, runs the tools the
-// model calls, and records each step in the task's transcript through Cobranch's API before it takes the next, so a pod
-// that restarts rebuilds the conversation from the transcript and carries on. Cobranch's API, the model and the tools
-// are its ports, which adapters implement: the loop is the same whatever the provider.
+// Package harness works an agent's task in its pod. A coding agent's program takes the task's turns: it asks the agent's
+// model and runs its own file, search and shell tools. The harness readies the workspace, gives the program the task and
+// the task's tools, records each step the program takes in the task's transcript through Cobranch's API, and ends the
+// task. Cobranch's API, the program and the checkout are its ports, which adapters implement.
 package harness
 
 import (
@@ -30,10 +30,6 @@ const (
 
 // ErrRefused is Cobranch refusing the task's token: the task ended, someone cancelled it, or the token expired.
 var ErrRefused = errors.New("cobranch refused the task's token")
-
-// ErrModelRefused is the model's provider refusing a request it would refuse again, such as one for a model it doesn't
-// know or with a key it doesn't take, unlike a failure that a retry may get past.
-var ErrModelRefused = errors.New("the model's provider refused the request")
 
 // Cobranch is the API the harness works its task through, as the task's own token.
 type Cobranch interface {
@@ -131,13 +127,7 @@ const NoBranch = "HEAD"
 // NoCommit is the Commit of a Clone on a branch without commits, where a drive's work began in a repository without any.
 const NoCommit = "none"
 
-// Model is the agent's model, behind its provider's adapter.
-type Model interface {
-	// Next asks the model for its next turn of the conversation r holds.
-	Next(ctx context.Context, r Request) (Turn, error)
-}
-
-// Tool is a tool the model may call.
+// Tool is one of the task's tools, which the program offers its model beside its own.
 type Tool interface {
 	// Spec describes the tool to the model.
 	Spec() Spec
@@ -146,7 +136,7 @@ type Tool interface {
 }
 
 // Kind fits the harness to one kind of task, such as the reviews of the agents that reviewers name: what its tasks get
-// beside the agent's own tools and instructions, and what one must have done before it succeeds.
+// beside the program's own tools and the agent's instructions, and what one must have done before it succeeds.
 type Kind interface {
 	// Prepare readies the task w, as each pod starts it, and answers the kit it works with; or, through Kit.End, how it
 	// ends without asking the model at all. An error is one a restart may get past.
@@ -155,7 +145,7 @@ type Kind interface {
 
 // Kit is what a Kind gives a task.
 type Kit struct {
-	// Tools are offered beside the agent's own.
+	// Tools are offered beside those every task gets.
 	Tools []Tool
 	// Lead precedes the agent's own instructions in the system prompt: what the kind asks of every task of it, which the
 	// agent's own refine.
@@ -172,10 +162,10 @@ type Kit struct {
 	Timeout time.Duration
 	// MayCall answers whether the task may call a tool of the tool server; nil for all of them.
 	MayCall func(ServerTool) bool
-	// Rules are the repository's own rules for agents, as its default branch holds them, which a Coder's program reads
-	// beside the prompt; empty for none, and for a kind that lets the program read the workspace's own.
+	// Rules are the repository's own rules for agents, as its default branch holds them, which the program reads beside
+	// the prompt; empty for none.
 	Rules string
-	// ReadOnly leaves a Coder's program without its tools that change files: for a kind that only reads, such as a review.
+	// ReadOnly leaves the program without its tools that change files: for a kind that only reads, such as a review.
 	ReadOnly bool
 	// Quiet keeps the task out of its chat, without its tools or a prompt that sends it there: for a kind whose work
 	// reaches people another way, such as a review, whose comments open threads of the branch's chat themselves.
@@ -189,51 +179,17 @@ type Spec struct {
 	Parameters  json.RawMessage
 }
 
-// Role is who speaks a message of the conversation.
-type Role string
-
-// The roles.
-const (
-	// RoleUser speaks for the task: its instructions and the tools' results.
-	RoleUser Role = "user"
-	// RoleAssistant is the model.
-	RoleAssistant Role = "assistant"
-)
-
-// Request is what the model is asked for its next turn: the system prompt, the conversation so far, which ends with
-// one of RoleUser's messages, and the tools it may call.
-type Request struct {
-	System   string
-	Messages []Message
-	Tools    []Spec
-}
-
-// Message is a message of the conversation: RoleUser's text and the results of the calls of the turn before it, or
-// RoleAssistant's text and calls.
-type Message struct {
-	Role    Role
-	Text    string
-	Calls   []Call
-	Results []Result
-	// Signature is what the provider asked to be sent back with the assistant's text, opaque; empty for most.
-	Signature string
-}
-
 // Turn is a turn of the model, as a turn entry of the transcript records it.
 type Turn struct {
 	// Thoughts are what the model thought before what it said and called, as far as its provider tells: all of it, a
-	// summary, or nothing. The transcript keeps them for its readers, and no provider is sent them back from there.
+	// summary, or nothing. The transcript keeps them for its readers.
 	Thoughts string `json:"thoughts,omitempty"`
 	// ThoughtsSize is how many bytes the model thought, when Thoughts holds only the first of them; 0 when it holds them
 	// all.
 	ThoughtsSize int    `json:"thoughtsSize,omitempty"`
 	Text         string `json:"text,omitempty"`
 	Calls        []Call `json:"calls,omitempty"`
-	// Stop is why the model ended its turn, in its provider's words.
-	Stop string `json:"stop,omitempty"`
-	// Signature is what the provider asks to be sent back with the turn's text, opaque; empty for most.
-	Signature string `json:"signature,omitempty"`
-	// Subagent names the subagent that took the turn, for a task a Coder's program works; empty for the agent's own.
+	// Subagent names the subagent that took the turn; empty for the agent's own.
 	Subagent string `json:"subagent,omitempty"`
 }
 
@@ -244,12 +200,7 @@ type Call struct {
 	Name string `json:"name"`
 	// Arguments are a JSON object, which the tool's Spec describes.
 	Arguments json.RawMessage `json:"arguments"`
-	// Signature is what the provider asks to be sent back with the call, opaque; empty for most.
-	Signature string `json:"signature,omitempty"`
-	// Key is the call's own ID, a UUID the harness gives it as it records the turn: a tool that changes something
-	// outside the pod names it, so that running the call again after a restart changes nothing more.
-	Key string `json:"key,omitempty"`
-	// Dropped says the turn was too large to record whole, so the call's arguments were left out and it isn't run.
+	// Dropped says the turn was too large to record whole, so the transcript leaves the call's arguments out.
 	Dropped bool `json:"dropped,omitempty"`
 }
 

@@ -37,10 +37,8 @@ type startRow struct {
 	OrgID          uuid.UUID
 	Number         int64
 	AgentID        uuid.UUID
-	Kind           string
 	DriveID        *uuid.UUID
 	EarlierTaskID  uuid.UUID
-	AgentUsername  *string
 	OrgSlug        string
 	Provider       *string
 	Model          *string
@@ -55,10 +53,7 @@ type startRow struct {
 // taskToStart is the domain's view of a startRow.
 func taskToStart(r startRow) (taskrunner.Task, error) {
 	t := taskrunner.Task{ID: r.ID, OrgID: r.OrgID, AgentID: r.AgentID, Number: r.Number, OrgSlug: r.OrgSlug, KeyID: orNil(r.KeySecretID),
-		Cataloged: r.Cataloged, Image: r.Image, PodCount: int(r.Attempt), Kind: r.Kind, DriveID: orNil(r.DriveID), EarlierTaskID: r.EarlierTaskID, MaxInputTokens: derefInt64(r.MaxInputTokens)}
-	if r.AgentUsername != nil {
-		t.AgentUsername = *r.AgentUsername
-	}
+		Cataloged: r.Cataloged, Image: r.Image, PodCount: int(r.Attempt), DriveID: orNil(r.DriveID), EarlierTaskID: r.EarlierTaskID, MaxInputTokens: derefInt64(r.MaxInputTokens)}
 	if r.Provider != nil && r.Model != nil {
 		t.Provider, t.Model = *r.Provider, *r.Model
 	}

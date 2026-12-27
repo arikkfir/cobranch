@@ -39,7 +39,7 @@ func TestRun(t *testing.T) {
 		{name: "Git server stopping in no time", args: []string{"git-server"}, env: variables{"COBRANCH_SHUTDOWN_TIMEOUT": "soon"}, wantCode: 1,
 			wantStderr: "cobranch git-server: configuring: reading git-server's configuration from the COBRANCH_ variables: envconfig.Process: assigning COBRANCH_SHUTDOWN_TIMEOUT to ShutdownTimeout: converting 'soon' to type time.Duration. details: time: invalid duration \"soon\"\n"},
 		{name: "agent without its task", args: []string{"agent"}, env: variables{"COBRANCH_MODEL": "test-model"}, wantCode: 1,
-			wantStderr: "cobranch agent: configuring: the agent takes COBRANCH_MODEL_KEY_FILE, COBRANCH_MODEL_PROVIDER, COBRANCH_REST_URL, COBRANCH_TOKEN_FILE\n"},
+			wantStderr: "cobranch agent: configuring: the agent takes COBRANCH_MODEL_PROVIDER, COBRANCH_MODEL_URL, COBRANCH_OPENCODE_BINARIES, COBRANCH_REST_URL, COBRANCH_TOKEN_FILE\n"},
 		{name: "model proxy without a key", args: []string{"model-proxy"}, env: variables{"COBRANCH_MODEL_PROVIDER": "anthropic",
 			"COBRANCH_MODEL": "test-model", "COBRANCH_MODEL_KEY_FILE": "/nonexistent/key", "COBRANCH_REST_URL": "http://127.0.0.1:1",
 			"COBRANCH_TOKEN_FILE": "/nonexistent/token"}, wantCode: 1,
