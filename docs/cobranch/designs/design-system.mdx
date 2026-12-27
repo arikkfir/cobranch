@@ -17,7 +17,7 @@ Cobranch is a Kfirs project, © 2026 Arik Kfir. The design system is [ENG-194](h
 | Cover       | Title, status, a sample of the language, credit                                                                                                          |
 | Foundations | Principles, colour in light and dark, type scale, spacing, radii, elevation, layout                                                                      |
 | Icons       | 223 Lucide icons as components, the 164 a repository's icon is picked from among them                                                                    |
-| Components  | 90 components: controls, badges, tags, avatars, principals, menus, tables, cards, meters, counters, charts, dialogs, the app shell, list rows, brand     |
+| Components  | 92 components: controls, badges, tags, avatars, principals, menus, tables, cards, meters, counters, charts, dialogs, the app shell, list rows, brand     |
 | Screens     | 232 screens: sign-in, sign-up, the organization's pages, the repository's, the branch (light and dark), the issue's, the agents', artifacts and settings |
 
 ## Principles
@@ -280,7 +280,7 @@ Icons come from [Lucide](https://lucide.dev) (ISC licence), drawn at 16 px with 
 
 ## Components
 
-The Components page holds 90 components built only from the tokens above; screens are assembled from their instances, so a fix to a component reaches every screen. In the Console each maps to one class named after it (`Badge/Quiet` is `.badge-quiet`), in `components.css`, and a page composes those classes and styles no component of its own; the app shell's components (App/\*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn around every page by `lib/shell.css`, one root class each. The Console's `/help/components` page, behind the sign-in, draws every class of `components.css` and the marks in both themes, for review beside the file. Each component in the file links its source and ends its description with the classes that draw it; Figma's Code Connect would do this in Dev Mode, but needs an Organization or Enterprise plan.
+The Components page holds 92 components built only from the tokens above; screens are assembled from their instances, so a fix to a component reaches every screen. In the Console each maps to one class named after it (`Badge/Quiet` is `.badge-quiet`), in `components.css`, and a page composes those classes and styles no component of its own; the app shell's components (App/\*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn around every page by `lib/shell.css`, one root class each. The Console's `/help/components` page, behind the sign-in, draws every class of `components.css` and the marks in both themes, for review beside the file. Each component in the file links its source and ends its description with the classes that draw it; Figma's Code Connect would do this in Dev Mode, but needs an Organization or Enterprise plan.
 
 <Drawing of={components} />
 
