@@ -515,7 +515,7 @@ Anthropic's and Google's models send a summary of what they thought only to a re
 
 ### OpenCode
 
-**In comparison** ([KFIRS-755](https://cobranch.app/kfirs/issues/KFIRS-755)): [OpenCode](https://opencode.ai), an open-source coding agent, takes a task's turns in place of the harness's own loop. On it run every task of an agent's [work on an issue](./issues.mdx#agents), and the reviews of the agents an operator lists in `agents.openCode.agents`; every other task, and every other agent's review, keeps the loop, which stays until people have compared the two reviewers on the same branches.
+**In comparison** ([KFIRS-755](https://cobranch.app/kfirs/issues/KFIRS-755)): [OpenCode](https://opencode.ai), an open-source coding agent, takes a task's turns in place of the harness's own loop. On it run every task of an agent's [work on an issue](./issues.mdx#agents), and the reviews of the agents an operator lists in `agents.openCode.agents`; every other task, and every other agent's review, keeps the loop, which stays until people choose between the two reviewers, [compared below](#the-two-reviewers-compared).
 
 <Flow
   id="fig-opencode"
@@ -558,6 +558,49 @@ Anthropic's and Google's models send a summary of what they thought only to a re
 - **An answer that comes while the task has no pod.** A pod that starts again while its task is Waiting had a question open: the last message the task posted in its thread, which must have the words of the call that pod stopped in where the transcript holds them. The harness reads what others posted after it, waiting on while nobody has, and gives the model the answer in the message the pod opens with, in place of the word on the call it stopped in. It moves the task back to Running only once OpenCode has that message, so a pod that stops sooner leaves the task Waiting, and the next pod gives the answer again. A question that is gone from the thread is said so instead, and the model reads the thread. Any other failure to read the answer, such as an outage, ends the pod with the task still Waiting, and its next pod reads again.
 - **A drive's tasks share one conversation.** The task that plans, the one that works and those after them find what the last one read, said and did, and begin by telling it their own instructions. Each gets its own tools: the first task that works gets those that edit, which the plan's lacked. Without the volume, or without the conversation on it, a task starts from its instructions, which hold the plan and [the agent's notes](./issues.mdx#agents). An installation that names no image of OpenCode fails such a task, saying so, rather than work it on the loop, which carries no conversation from one task to the next.
 - **What isn't on it yet.** Tasks of other kinds: jobs, chats, and work a person gives an agent by itself.
+
+### The two reviewers compared
+
+On 27 December 2026 two review agents reviewed the same pushes to `kfirs/cobranch`: `kfirs-reviewer` on the harness's own loop, and `kfirs-reviewer-opencode` on OpenCode, with the same model (`deepseek-flash`) and image. **Which one stays is still to be decided. Proposed: OpenCode's.** It caught bugs that the loop's reviewer approved, for about a cent more a review.
+
+**All 33 commits that both reviewed,** from 16:45 to 21:23 UTC:
+
+|                                | On the loop | On OpenCode |
+| ------------------------------ | ----------- | ----------- |
+| Reviews that asked for changes | 0           | 8           |
+| Average time                   | 3 min 52 s  | 5 min 5 s   |
+| Average cost                   | $0.044      | $0.056      |
+
+- **What OpenCode's reviewer blocked on was real.** The authors changed the code or the page for each of its blocking comments in those 8 reviews but one, a limit of an upgrade, which they documented.
+- **In 5 of the 8, the loop's reviewer had raised the main point too,** as a suggestion beside its approval. OpenCode's finished second each time and could read that review, so these 5 may be echoes.
+- **In the other 3 it had missed it:** an old reply taken for the answer to a deleted question, and an answer lost when a pod stops ([kfirs/cobranch#84](https://cobranch.app/kfirs/cobranch/84)), and HTML from a visitor that keeps a server busy for minutes ([kfirs/cobranch#94](https://cobranch.app/kfirs/cobranch/94)).
+
+**Four first pushes where OpenCode's reviewer formed its findings before it read the other's review.** Both approved all four:
+
+| Branch                                                      | Findings on the loop | Findings on OpenCode | In both |
+| ----------------------------------------------------------- | -------------------- | -------------------- | ------- |
+| [kfirs/cobranch#88](https://cobranch.app/kfirs/cobranch/88) | 2                    | 0                    | 0       |
+| [kfirs/cobranch#91](https://cobranch.app/kfirs/cobranch/91) | 1                    | 0                    | 0       |
+| [kfirs/cobranch#93](https://cobranch.app/kfirs/cobranch/93) | 4                    | 2                    | 1       |
+| [kfirs/cobranch#94](https://cobranch.app/kfirs/cobranch/94) | 3                    | 3                    | 1       |
+| **All**                                                     | **10**               | **5**                | **2**   |
+
+- **On a first push the loop's reviewer finds more small things.** None of these findings blocked, and the authors acted on all of those on the last two branches.
+- **Three more first pushes don't count,** because OpenCode's reviewer read the other's review before it finished its own. For the comparison its instructions told it to form its findings first. That sentence is out again.
+
+**What differs besides the harness:**
+
+- The loop's reviewer isn't given `AGENTS.md`, and keeps the tools that write and edit files. OpenCode's is given the rules, but the repository had them for the last two branches of the table alone.
+- OpenCode's may use a subagent. In the ten of its transcripts that were read, it never did.
+
+**What this can't tell:** how the two do with another model, on another repository, or over more than a day.
+
+**What the choice changes:**
+
+| Stays      | Then                                                                                                                                                  |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenCode's | `kfirs-reviewer` moves to OpenCode for every repository, and the second reviewer goes. The loop still works jobs, chats and what people give an agent |
+| The loop's | The second reviewer goes, and `agents.openCode.agents` with it. Agents still work issues on OpenCode                                                  |
 
 ## Spend and caps
 
