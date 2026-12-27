@@ -5968,9 +5968,10 @@ paths:
       operationId: getIssueDrive
       summary: >-
         The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes
-        or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no
-        agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for
-        the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+        or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404
+        drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait,
+        it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking
+        again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"

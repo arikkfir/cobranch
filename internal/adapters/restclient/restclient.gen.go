@@ -3496,7 +3496,7 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
 	ListIssueChatUpdates(ctx context.Context, org Org, number Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	//
 	// Corresponds with GET /orgs/{org}/issues/{number}/drive (the `GetIssueDrive` operationId).
 	GetIssueDrive(ctx context.Context, org Org, number Number, params *GetIssueDriveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4299,7 +4299,7 @@ func (c *Client) ListIssueChatUpdates(ctx context.Context, org Org, number Numbe
 	return c.Client.Do(req)
 }
 
-// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 //
 // Corresponds with GET /orgs/{org}/issues/{number}/drive (the `GetIssueDrive` operationId).
 func (c *Client) GetIssueDrive(ctx context.Context, org Org, number Number, params *GetIssueDriveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9746,7 +9746,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
 	ListIssueChatUpdatesWithResponse(ctx context.Context, org Org, number Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListIssueChatUpdatesResponse, error)
 
-	// GetIssueDriveWithResponse The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetIssueDriveWithResponse The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15765,7 +15765,7 @@ func (c *ClientWithResponses) ListIssueChatUpdatesWithResponse(ctx context.Conte
 	return ParseListIssueChatUpdatesResponse(rsp)
 }
 
-// GetIssueDriveWithResponse The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+// GetIssueDriveWithResponse The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 //
 // Returns a wrapper object for the known response body format(s).
 //

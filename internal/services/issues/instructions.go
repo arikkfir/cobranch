@@ -70,7 +70,7 @@ func instructions(issue Issue, d Drive) string {
 // quoted is body under a heading, cut to at most limit characters, which it then says.
 func quoted(heading, body string, limit int) string {
 	if utf8.RuneCountInString(body) > limit {
-		const more = "\n\n…it goes on: read the issue and its comments for the rest."
+		const more = "\n\n…it goes on: read the rest on the issue, in its description, its comments or its artifacts."
 		body = cut(body, limit-utf8.RuneCountInString(more)) + more
 	}
 	return "## " + heading + "\n\n" + body
