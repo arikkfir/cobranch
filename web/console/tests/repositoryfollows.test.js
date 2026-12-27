@@ -1,6 +1,6 @@
 // Tests of how a repository's pages show what changes elsewhere: the shell (lib/repository.js) follows what a page
-// read together with the mirrors its heading counts, and draws again once either changes; and of how a number alone
-// opens the page of the branch that has it. Run with
+// read, and draws again once it changes, together with the mirrors its heading counts, whose count alone changes; and
+// of how a number alone opens the page of the branch that has it. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -87,9 +87,7 @@ test("a repository's page draws again once what it shows changes elsewhere", asy
   const root = "/orgs/acme/repos/web";
   const cases = [
     { name: "General, the repository: the whole route, its heading with it", page: "settings", changed: root, want: "/orgs/acme" },
-    { name: "General, the mirrors its heading counts", page: "settings", changed: root + "/mirrors", want: "/orgs/acme" },
     { name: "Agents, the organization's agents", page: "agents", changed: "/orgs/acme/agents", want: "/orgs/acme/agents" },
-    { name: "Agents, the mirrors its heading counts", page: "agents", changed: root + "/mirrors", want: root + "/mirrors" },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -105,6 +103,33 @@ test("a repository's page draws again once what it shows changes elsewhere", asy
       unfollow();
     });
   }
+});
+
+// The list of mirrors changes at each check of one, every few minutes: a page drawn again each time would interrupt
+// whoever reads it.
+test("the mirrors a repository's heading counts change the count, and draw nothing again", async () => {
+  const list = "/orgs/acme/repos/web/mirrors";
+  let draws = 0;
+  repoPages.set("read", { under: "agents", default: async () => { draws++; return [document.createElement("p")]; } });
+  location.pathname = "/acme/web/read";
+  await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "read", []);
+  const follower = () => waits.find((w) => w.path === list);
+  // The last heading is this page's: the pages shown before it are still there, since nothing here observes a page drawing.
+  const count = app.querySelector(".app-content").children.findLast((el) => el.className === "app-page-heading").querySelector(".app-page-heading-title")
+    .children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
+  assert.ok(await within(follower), "the page doesn't follow the mirrors");
+  assert.equal(count.hidden, true);
+  answers[list] = { mirrors: [{ id: "m1" }] };
+  const wait = follower();
+  waits = waits.filter((w) => w !== wait);
+  wait.change();
+  assert.ok(await within(() => !count.hidden), "the heading still counts no mirror");
+  assert.equal(count.textContent, "1 mirror");
+  assert.ok(await within(follower), "the page stopped following the mirrors");
+  await new Promise((resolve) => setTimeout(resolve, 400)); // longer than a page waits before it draws again
+  assert.equal(draws, 1);
+  answers[list] = { mirrors: [] };
+  unfollow();
 });
 
 // A branch's page follows two queries of the runs while the merge queue tests it: its Jobs tab's runs of the branch,

@@ -11,7 +11,7 @@ const page = { activeElement: null, removed: [] };
 // El is as much of a DOM element as replaceKeeping uses. moveBefore moves a connected element without taking it out.
 class El {
   constructor(nodeName, attrs = {}, ...children) {
-    Object.assign(this, { nodeName, attrs, nodeType: 1, childNodes: [], parentNode: null, scrollTop: 0, scrollLeft: 0, ownerDocument: page });
+    Object.assign(this, { nodeName, attrs, nodeType: 1, childNodes: [], parentNode: null, scrollTop: 0, scrollLeft: 0, style: {}, ownerDocument: page });
     this.append(...children);
   }
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
@@ -80,9 +80,11 @@ test("stateOf", () => {
   const olds = drawn(["a", "b"], "<p>readme"), news = drawn(["new", "a", "b"], "<p>readme");
   olds[0].scrollTop = 120;
   olds[0].children[1].scrollLeft = 7;
+  olds[1].children[0].style.height = "900px";
   const state = stateOf(olds, news, olds[2]);
   assert.deepEqual(state.kept.map(([old, now]) => [old === olds[1].children[0], now === news[1].children[0]]), [[true, true]]);
   assert.deepEqual(state.scrolled.map(([now, top, left]) => [names([now])[0], top, left]), [["UL#list", 120, 0], ["LI#b", 0, 7]]);
+  assert.deepEqual(state.sized.map(([now, height]) => [now === news[1].children[0], height]), [[true, "900px"]]);
   assert.equal(state.focused, news[2]);
 });
 
@@ -102,6 +104,7 @@ test("replaceKeeping", async (t) => {
       const frame = olds[1].children[0];
       Object.assign(content, { scrollTop: 300 });
       olds[0].scrollTop = 120;
+      frame.style.height = "900px";
       Object.assign(page, { activeElement: olds[2], removed: [] });
       replaceKeeping(main, [error, ...news]);
       assert.deepEqual(names(main.children), ["P#error", "UL#list", "SECTION", "BUTTON#more"]);
@@ -110,6 +113,8 @@ test("replaceKeeping", async (t) => {
       assert.equal(main.children[1], news[0]);
       assert.equal(main.children[2], news[1]);
       assert.equal(main.children[2].children[0] === frame, c.wantFrameKept);
+      // A new frame is as tall as the one it replaces, so that the page is long enough for its scroll while it loads.
+      assert.equal(main.children[2].children[0].style.height, "900px");
       // A frame taken out of the page loads again when put back: one that stays never leaves it.
       assert.equal(frame.isConnected, c.wantFrameKept);
       assert.equal(page.removed.includes(frame), false);
