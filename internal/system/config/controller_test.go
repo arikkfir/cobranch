@@ -33,7 +33,7 @@ func TestLoadController(t *testing.T) {
 			return c.PollInterval == 5*time.Second && c.SweepInterval == 5*time.Minute && c.PodsEnabled && c.Lease == 2*time.Minute &&
 				c.Timeout == time.Hour && c.MaxTimeout == 24*time.Hour && c.LogsMaxBytes == 10<<20 && c.PodSecurity == "baseline" &&
 				c.Quota.Value == nil && c.Affinity.Value == nil && c.OwnerRole == "cobranch-cobranch-controller" && c.Agents.Image == "cobranch:v1" &&
-				c.Agents.Timeout == 24*time.Hour && c.Agents.IdleTimeout == 30*time.Minute && c.Agents.MaxTurns == 200 && c.Agents.ShellTimeout == 10*time.Minute &&
+				c.Agents.Timeout == 24*time.Hour && c.Agents.IdleTimeout == 30*time.Minute && c.Agents.MaxTurns == 200 &&
 				c.Agents.MaxTokens == 8192 && c.Agents.Resources.Value.Limits == nil && c.Agents.VolumeSize == 10<<30 && c.Agents.VolumeStorageClass == "" && len(c.InClusterRepositories.Value) == 0 &&
 				c.RenderTimeout == 10*time.Minute && c.HealthInterval == 15*time.Second &&
 				c.MaxKeptRenders == 10 && c.DriftInterval == 10*time.Minute && c.BackoffInitial == 30*time.Second && c.BackoffRetries == 5 && c.TeardownTimeout == 10*time.Minute && len(c.ClustersAllowedCIDRs) == 0 &&
@@ -68,10 +68,11 @@ func TestLoadControllerAgents(t *testing.T) {
 	checkControllers(t, []controllerCase{
 		{name: "agents' own", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_IMAGE": "tools:v2", "COBRANCH_AGENTS_TIMEOUT": "2h",
 			"COBRANCH_AGENTS_IDLE_TIMEOUT": "5m", "COBRANCH_AGENTS_MAX_TURNS": "50", "COBRANCH_AGENTS_RESOURCES": `{"limits":{"memory":"4Gi"}}`,
-			"COBRANCH_AGENTS_VOLUME_SIZE": "50Gi", "COBRANCH_AGENTS_VOLUME_STORAGE_CLASS": "fast"}),
+			"COBRANCH_AGENTS_VOLUME_SIZE": "50Gi", "COBRANCH_AGENTS_VOLUME_STORAGE_CLASS": "fast", "COBRANCH_AGENTS_OPENCODE_IMAGE": "opencode:v3"}),
 			check: func(c Controller) bool {
 				return c.Agents.Image == "tools:v2" && c.Agents.Timeout == 2*time.Hour && c.Agents.IdleTimeout == 5*time.Minute && c.Agents.MaxTurns == 50 &&
-					c.Agents.Resources.Value.Limits.Memory().String() == "4Gi" && c.Agents.VolumeSize == 50<<30 && c.Agents.VolumeStorageClass == "fast"
+					c.Agents.Resources.Value.Limits.Memory().String() == "4Gi" && c.Agents.VolumeSize == 50<<30 && c.Agents.VolumeStorageClass == "fast" &&
+					c.Agents.OpenCodeImage == "opencode:v3"
 			}},
 		{name: "no turns", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_MAX_TURNS": "0"}), wantErr: "COBRANCH_AGENTS_MAX_TURNS"},
 		{name: "no idle time", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_IDLE_TIMEOUT": "0s"}), wantErr: "COBRANCH_AGENTS_IDLE_TIMEOUT"},
@@ -79,15 +80,6 @@ func TestLoadControllerAgents(t *testing.T) {
 			check: func(c Controller) bool {
 				return c.Agents.ProviderURLs.Value["anthropic"] == "https://gateway.example.com/anthropic"
 			}},
-		{name: "agents on OpenCode", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_OPENCODE_AGENTS": "scout,second-reviewer",
-			"COBRANCH_AGENTS_OPENCODE_IMAGE": "registry.example.com/cobranch-opencode:1a2b3c4"}),
-			check: func(c Controller) bool {
-				return slices.Equal(c.Agents.OpenCodeAgents, []string{"scout", "second-reviewer"}) && c.Agents.OpenCodeImage == "registry.example.com/cobranch-opencode:1a2b3c4"
-			}},
-		{name: "OpenCode's image and no agent on it", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_OPENCODE_IMAGE": "cobranch-opencode:1a2b3c4"}),
-			check: func(c Controller) bool { return len(c.Agents.OpenCodeAgents) == 0 }},
-		{name: "agents on OpenCode without its image", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_OPENCODE_AGENTS": "scout"}),
-			wantErr: "COBRANCH_AGENTS_OPENCODE_AGENTS takes COBRANCH_AGENTS_OPENCODE_IMAGE"},
 		{name: "a provider's gateway that isn't a URL", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_PROVIDER_URLS": `{"anthropic":"gateway:8080"}`}),
 			wantErr: "COBRANCH_AGENTS_PROVIDER_URLS names anthropic"},
 	})

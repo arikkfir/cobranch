@@ -1,36 +1,29 @@
-// Package workspace holds the tools an agent's model works its task's workspace with: its files, listed, read,
-// searched, written and edited, and a shell there. They implement the harness's Tool port. The pod is what confines
-// the shell; the file tools keep to the workspace, symbolic links included.
+// Package workspace prepares the directory a task works in: its repository, cloned and checked out, and Git set up there
+// as the agent. It opens and saves the files the harness's tools move for the model, keeping to the directory, symbolic
+// links included.
 package workspace
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
-
-	"cobranch.dev/internal/services/harness"
 )
 
-// Workspace is the directory a task works in, and its tools.
+// Workspace is the directory a task works in.
 type Workspace struct {
-	dir          string
-	root         *os.Root
-	shellTimeout time.Duration
-	git          Git
+	dir  string
+	root *os.Root
+	git  Git
 	// gitDir holds the Git configuration that every git the workspace runs, the model's commands' included, reads in
 	// place of the user's own (gitConfig). It lies outside the home directory, so that running the harness by hand
 	// leaves the user's configuration as it was.
 	gitDir string
 }
 
-// New returns the Workspace of dir, whose shell commands run for at most shellTimeout each.
-func New(dir string, shellTimeout time.Duration) (*Workspace, error) {
+// New returns the Workspace of dir.
+func New(dir string) (*Workspace, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("finding the workspace %s: %w", dir, err)
@@ -44,7 +37,7 @@ func New(dir string, shellTimeout time.Duration) (*Workspace, error) {
 		_ = root.Close() // opened for reading only; the error that matters is the one above
 		return nil, fmt.Errorf("making a directory for the workspace's Git configuration: %w", err)
 	}
-	return &Workspace{dir: abs, root: root, shellTimeout: shellTimeout, gitDir: gitDir}, nil
+	return &Workspace{dir: abs, root: root, gitDir: gitDir}, nil
 }
 
 // Close closes the workspace's directory, and removes its Git configuration.
@@ -64,46 +57,17 @@ func (w *Workspace) gitConfig() string {
 	return filepath.Join(w.gitDir, "config")
 }
 
-// Tools are the workspace's tools, for the harness to offer the model.
-func (w *Workspace) Tools() []harness.Tool {
-	return []harness.Tool{
-		tool[listArgs]{spec: listSpec, run: w.list},
-		tool[readArgs]{spec: readSpec, run: w.read},
-		tool[searchArgs]{spec: searchSpec, run: w.search},
-		tool[writeArgs]{spec: writeSpec, run: w.write},
-		tool[editArgs]{spec: editSpec, run: w.edit},
-		tool[shellArgs]{spec: shellSpec(w.shellTimeout), run: w.shell},
+// Environment is the harness's environment without Cobranch's own variables, which hold where the task's token is, with
+// Git reading the workspace's configuration as the user's: what the program that takes the task's turns runs with, and
+// so each command of the model's.
+func (w *Workspace) Environment() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "COBRANCH_") && !strings.HasPrefix(kv, "GIT_CONFIG_GLOBAL=") {
+			env = append(env, kv)
+		}
 	}
-}
-
-// tool is a tool whose arguments are an A.
-type tool[A any] struct {
-	spec harness.Spec
-	run  func(ctx context.Context, args A) (string, error)
-}
-
-// Spec describes the tool (harness.Tool).
-func (t tool[A]) Spec() harness.Spec { return t.spec }
-
-// Run reads the call's arguments, refusing fields the tool doesn't take, and runs it (harness.Tool).
-func (t tool[A]) Run(ctx context.Context, c harness.Call) (string, error) {
-	var args A
-	d := json.NewDecoder(bytes.NewReader(c.Arguments))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&args); err != nil {
-		return "", fmt.Errorf("reading the arguments: %w", err)
-	}
-	return t.run(ctx, args)
-}
-
-// spec is a tool's Spec, whose parameters are an object of the properties, the required ones named.
-func spec(name, description, properties string, required ...string) harness.Spec {
-	names, _ := json.Marshal(required) // a slice of strings always marshals
-	if required == nil {
-		names = []byte("[]")
-	}
-	return harness.Spec{Name: name, Description: description,
-		Parameters: json.RawMessage(`{"type":"object","properties":{` + properties + `},"required":` + string(names) + `}`)}
+	return append(env, "GIT_CONFIG_GLOBAL="+w.gitConfig())
 }
 
 // rel is path, relative to the workspace or absolute within it, as a path relative to it: "." for the workspace.

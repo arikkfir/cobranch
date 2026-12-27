@@ -21,23 +21,20 @@ import (
 // Harness works the task its token names until the task ends.
 type Harness struct {
 	cobranch   Cobranch
+	coder      Coder
 	toolServer ToolServer
-	model      Model
-	tools      []Tool
 	maxTurns   int
 	checkout   Checkout
 	kinds      map[string]Kind
-	// coder takes the tasks' turns in place of the loop; nil for the loop.
-	coder Coder
 }
 
-// New returns a Harness that works through c, asks m for its turns, offers it the tools and finish, and fails a task
-// whose model takes maxTurns turns without finishing; DefaultMaxTurns for 0 or less.
-func New(c Cobranch, m Model, maxTurns int, tools ...Tool) *Harness {
+// New returns a Harness that works through c, has coder's program take its tasks' turns, and fails a task whose model
+// takes maxTurns turns without finishing; DefaultMaxTurns for 0 or less.
+func New(c Cobranch, coder Coder, maxTurns int) *Harness {
 	if maxTurns <= 0 {
 		maxTurns = DefaultMaxTurns
 	}
-	return &Harness{cobranch: c, model: m, tools: tools, maxTurns: maxTurns, kinds: map[string]Kind{}}
+	return &Harness{cobranch: c, coder: coder, maxTurns: maxTurns, kinds: map[string]Kind{}}
 }
 
 // Handle has k prepare the tasks of kind, and answers h.
@@ -65,12 +62,8 @@ func (h *Harness) Run(ctx context.Context) error {
 	ctx, span := tracer.Start(ctx, "harness.Harness.Run")
 	defer span.End()
 	r, err := h.resume(ctx)
-	switch {
-	case err != nil || r == nil:
-	case h.coder != nil:
+	if err == nil && r != nil {
 		err = r.drive(ctx)
-	default:
-		err = r.loop(ctx)
 	}
 	if errors.Is(err, ErrRefused) {
 		slog.InfoContext(ctx, "Cobranch refused the task's token: the task ended, or the token expired", "error", err)
@@ -108,7 +101,7 @@ func (h *Harness) resume(ctx context.Context) (*run, error) {
 	}
 	served := r.serverTools(ctx)
 	r.toolServed = len(served) > 0
-	r.toolset = slices.Concat(r.chatTools(), r.fileTools(), served, h.tools, kit.Tools)
+	r.toolset = slices.Concat(r.chatTools(), r.fileTools(), served, kit.Tools)
 	// A task its kind ended has no deadline: it ends as its kind said, however late it resumed.
 	if start := w.Task.StartedAt; kit.Timeout > 0 && kit.End == nil {
 		if start.IsZero() {
@@ -125,8 +118,9 @@ func (h *Harness) resume(ctx context.Context) (*run, error) {
 	return r, nil
 }
 
-// run is a task the harness works, and its transcript so far: the kit its kind gave it, the tools it offers, its
-// chat's, the agent's and its kind's, and when it must have ended, zero for no deadline of its own.
+// run is a task the harness works, and its transcript so far: the kit its kind gave it, the tools it offers beside the
+// program's own, its chat's, the tool server's and its kind's, and when it must have ended, zero for no deadline of its
+// own.
 type run struct {
 	*Harness
 	work     agents.Work
@@ -144,14 +138,17 @@ type run struct {
 	clone Clone
 	// toolServed is whether the model is offered the tool server's tools.
 	toolServed bool
+	// unansweredIDs are the calls of the model's last turn, a subagent's apart, that have no result yet, by their IDs.
+	unansweredIDs map[string]bool
+	// ending is the state finish ends the task in, once the other calls of its turn have their results; nil before.
+	ending *agents.StateChange
 	// interrupted is the call an earlier pod may have been running when it stopped; nil for none.
 	interrupted *Call
 	// unansweredNames are the names of the calls an earlier pod left without a result, by their IDs.
 	unansweredNames map[string]string
 }
 
-// prepare readies the task's workspace, unless its kind ended it, and tells the model when a task under way got a
-// fresh one, as it does when the volume that held its files is lost: what it didn't push is gone.
+// prepare readies the task's workspace, unless its kind ended it.
 func (r *run) prepare(ctx context.Context) error {
 	if r.checkout == nil || r.kit.End != nil {
 		return nil
@@ -161,61 +158,12 @@ func (r *run) prepare(ctx context.Context) error {
 		return fmt.Errorf("preparing the workspace: %w", err)
 	}
 	r.clone = clone
-	if !clone.Fresh || len(r.entries) == 0 {
-		return nil
-	}
-	return r.append(ctx, agents.EntryInput, input{Text: freshWorkspace, By: byHarness})
-}
-
-// loop takes the task's steps until it ends, and fails it once it runs past its deadline: a step the deadline cuts
-// short fails it too.
-func (r *run) loop(ctx context.Context) error {
-	sctx := ctx
-	if !r.deadline.IsZero() {
-		var cancel context.CancelFunc
-		sctx, cancel = context.WithDeadline(ctx, r.deadline)
-		defer cancel()
-	}
-	for {
-		if r.overdue() {
-			return r.fail(ctx, "Timed out after "+r.kit.Timeout.String()+".")
-		}
-		done, err := r.step(sctx)
-		if done || err != nil && !r.overdue() {
-			return err
-		}
-	}
+	return nil
 }
 
 // overdue reports whether the task ran past its deadline.
 func (r *run) overdue() bool {
 	return !r.deadline.IsZero() && !time.Now().Before(r.deadline)
-}
-
-// step takes the task's next step, as its transcript says it is, and reports whether the task has ended: it begins
-// the transcript, ends a task its kind ended, runs the calls of the last turn that have no result yet, nudges a model
-// that ended its turn without one, fails a task that took its last turn, or asks the model for its next turn.
-func (r *run) step(ctx context.Context) (bool, error) {
-	s, err := read(r.entries)
-	switch {
-	case err != nil:
-		return false, err
-	case s.ended:
-		return true, nil
-	case len(r.entries) == 0:
-		return false, r.begin(ctx)
-	case r.kit.End != nil:
-		slog.InfoContext(ctx, "The task's kind ended it", "state", r.kit.End.State)
-		return true, r.append(ctx, agents.EntryState, *r.kit.End)
-	case len(s.pending) > 0:
-		return false, r.call(ctx, s.pending)
-	case s.idle:
-		return false, r.append(ctx, agents.EntryInput, input{Text: nudge, By: byHarness})
-	case s.turns >= r.maxTurns:
-		return true, r.fail(ctx, fmt.Sprintf("The model took %d turns without finishing, the most a task may take.", r.maxTurns))
-	default:
-		return false, r.ask(ctx, s)
-	}
 }
 
 // begin records what the task begins with: its title and instructions.
@@ -225,29 +173,6 @@ func (r *run) begin(ctx context.Context) error {
 		text += "\n\n" + r.work.Task.Instructions
 	}
 	return r.append(ctx, agents.EntryInput, input{Text: text})
-}
-
-// ask asks the model for its next turn and records it, each call with a key of its own. A provider's refusal fails
-// the task, since asking again would be refused again.
-func (r *run) ask(ctx context.Context, s state) error {
-	ctx, span := tracer.Start(ctx, "harness.ask", trace.WithAttributes(attribute.Int("cobranch.harness.turn", s.turns+1)))
-	defer span.End()
-	t, err := r.model.Next(ctx, r.request(s))
-	if errors.Is(err, ErrModelRefused) {
-		return recordFailure(span, r.fail(ctx, "Asking the model failed: "+err.Error()))
-	}
-	if err != nil {
-		return recordFailure(span, fmt.Errorf("asking the model for its next turn: %w", err))
-	}
-	for i := range t.Calls {
-		key, err := uuid.NewV7()
-		if err != nil {
-			return recordFailure(span, fmt.Errorf("naming a call: %w", err))
-		}
-		t.Calls[i].Key = key.String()
-	}
-	slog.InfoContext(ctx, "The model took a turn", "turn", s.turns+1, "calls", len(t.Calls), "stop", t.Stop)
-	return recordFailure(span, r.append(ctx, agents.EntryTurn, recordable(t)))
 }
 
 // fail ends the task as failed, for reason.

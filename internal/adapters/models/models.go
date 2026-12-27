@@ -1,10 +1,10 @@
-// Package models holds the model providers an agent's harness speaks to, each an adapter of its own behind one model
-// interface, and none called unless an organization added its provider.
+// Package models speaks to the providers of organizations' models, none called unless an organization added it: it sends
+// a task's turns on to one, metered, with the provider's key (Proxy), says how a model is asked for its thoughts
+// (ThinkingOf), and asks a model one question of Cobranch's own (Asker).
 package models
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -21,7 +21,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"cobranch.dev/internal/services/agents"
-	"cobranch.dev/internal/services/harness"
 )
 
 var tracer = otel.Tracer("cobranch.dev/internal/adapters/models")
@@ -32,7 +31,7 @@ func Providers() []string {
 	return []string{"anthropic", "deepseek", "google", "openai", "xai"}
 }
 
-// Settings name the model a harness speaks to, and how it reaches it.
+// Settings name a model, and how it is reached.
 type Settings struct {
 	// Provider is one of Providers.
 	Provider string
@@ -43,10 +42,6 @@ type Settings struct {
 	// URL is where the provider's API is, when not at the provider's own address: a proxy, or another host that speaks
 	// its protocol. Empty for the provider's own.
 	URL string
-	// MaxTokens is the most tokens a turn may take, for the providers that ask for it; DefaultMaxTokens for 0.
-	MaxTokens int
-	// Thinking is how the model is asked for its thoughts, as ThinkingOf says; not at all for the zero value.
-	Thinking Thinking
 	// Client sends the requests; for nil, an instrumented default client that sends no trace context, which stays within
 	// Cobranch.
 	Client *http.Client
@@ -54,33 +49,12 @@ type Settings struct {
 	backoff time.Duration
 }
 
-// Defaults of Settings.
 const (
+	// DefaultMaxTokens is the most tokens a turn writes, unless an installation sets another for its agents.
 	DefaultMaxTokens = 8192
-	DefaultBackoff   = time.Second
+	// DefaultBackoff is the first wait before a retry.
+	DefaultBackoff = time.Second
 )
-
-// New returns the model s names, behind its provider's adapter.
-func New(s Settings) (harness.Model, error) {
-	if !slices.Contains(Providers(), s.Provider) {
-		return nil, fmt.Errorf("%q is not a model provider Cobranch knows: one of %s", s.Provider, strings.Join(Providers(), ", "))
-	}
-	if s.Model == "" || (s.Key == "" && s.URL == "") {
-		return nil, fmt.Errorf("a model of %s takes its name, and an API key unless a proxy at its URL adds one", s.Provider)
-	}
-	if s.MaxTokens <= 0 {
-		s.MaxTokens = DefaultMaxTokens
-	}
-	c, url := s.caller(), base(s.URL, addresses[s.Provider])
-	switch s.Provider {
-	case "anthropic":
-		return model{anthropic{caller: c, url: url, settings: s}, s}, nil
-	case "google":
-		return model{gemini{caller: c, url: url, settings: s}, s}, nil
-	default:
-		return model{openAI{caller: c, url: url, settings: s}, s}, nil
-	}
-}
 
 // caller sends the provider's requests as s says.
 func (s Settings) caller() caller {
@@ -118,19 +92,6 @@ func keyHeader(provider, key string) map[string]string {
 	}
 }
 
-// adapter is a provider's adapter: it asks the model for its next turn in its provider's protocol.
-type adapter interface {
-	chat(ctx context.Context, r harness.Request) (harness.Turn, answerMeta, error)
-}
-
-// answerMeta is what a provider's answer says beside the turn: the model that answered, the tokens it took in and gave
-// out, and why the provider stopped the turn for its content, when it did.
-type answerMeta struct {
-	model       string
-	tokens      agents.Usage
-	blockReason string
-}
-
 // clamped is u with each kind of token at most the tokens it is part of and none below 0, as a provider's answer that
 // counts them otherwise still holds.
 func clamped(u agents.Usage) agents.Usage {
@@ -151,65 +112,68 @@ var genAIProviders = map[string]attribute.KeyValue{
 	"xai":       genai.GenAIProviderNameXAI,
 }
 
-// model is a provider's model, behind its adapter (harness.Model).
-type model struct {
-	adapter
-	settings Settings
+// Asker asks an organization's model one question, for Cobranch's own use, such as picking a repository's icon
+// (code.ModelAsker). It speaks to each provider's own API.
+type Asker struct{}
+
+// Ask asks the model of provider, with key, for its answer to prompt under system: its text, and what the call read
+// and wrote, which the caller prices and records (code.ModelAsker).
+func (Asker) Ask(ctx context.Context, provider, name string, key []byte, system, prompt string) (string, agents.Usage, error) {
+	return ask(ctx, Settings{Provider: provider, Model: name, Key: strings.TrimSpace(string(key))}, question{system: system, prompt: prompt})
 }
 
-// Next asks the model for its next turn (harness.Model), in a span of OpenTelemetry's GenAI conventions that records
-// the tokens it took and how it ended. A turn the provider stopped for its content fails with harness.ErrModelRefused
-// and the provider's reason, since asking again would be stopped again.
-func (m model) Next(ctx context.Context, r harness.Request) (harness.Turn, error) {
-	t, _, err := m.next(ctx, r)
-	return t, err
+// question is a prompt for a model, under a system prompt.
+type question struct {
+	system, prompt string
 }
 
-// next asks the model for its next turn, as Next does, and answers what the turn read and wrote too.
-func (m model) next(ctx context.Context, r harness.Request) (harness.Turn, agents.Usage, error) {
-	ctx, span := tracer.Start(ctx, "chat "+m.settings.Model, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
-		genai.GenAIOperationNameChat, genAIProviders[m.settings.Provider], genai.GenAIRequestModel(m.settings.Model),
-		genai.GenAIRequestMaxTokens(m.settings.MaxTokens)))
+// reply is a provider's answer to a question: the model's text, the model that answered, how its turn ended, why the
+// provider stopped the turn for its content, when it did, and the tokens it took in and gave out.
+type reply struct {
+	text, model, stop, blockReason string
+	tokens                         agents.Usage
+}
+
+// ask asks the model s names, in its provider's protocol and in a span of OpenTelemetry's GenAI conventions that
+// records the tokens it took and how it ended. A turn the provider stopped for its content fails with the provider's
+// reason.
+func ask(ctx context.Context, s Settings, q question) (string, agents.Usage, error) {
+	if !slices.Contains(Providers(), s.Provider) {
+		return "", agents.Usage{}, fmt.Errorf("%q is not a model provider Cobranch knows: one of %s", s.Provider, strings.Join(Providers(), ", "))
+	}
+	if s.Model == "" || s.Key == "" {
+		return "", agents.Usage{}, fmt.Errorf("a model of %s takes its name and an API key", s.Provider)
+	}
+	ctx, span := tracer.Start(ctx, "chat "+s.Model, trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(
+		genai.GenAIOperationNameChat, genAIProviders[s.Provider], genai.GenAIRequestModel(s.Model), genai.GenAIRequestMaxTokens(DefaultMaxTokens)))
 	defer span.End()
-	t, meta, err := m.chat(ctx, r)
-	span.SetAttributes(genai.GenAIUsageInputTokens(int(meta.tokens.InputTokens)), genai.GenAIUsageOutputTokens(int(meta.tokens.OutputTokens)))
-	if meta.model != "" {
-		span.SetAttributes(genai.GenAIResponseModel(meta.model))
+	var r reply
+	var err error
+	switch s.Provider {
+	case "anthropic":
+		r, err = askAnthropic(ctx, s, q)
+	case "google":
+		r, err = askGemini(ctx, s, q)
+	default:
+		r, err = askOpenAI(ctx, s, q)
 	}
-	if t.Stop != "" {
-		span.SetAttributes(genai.GenAIResponseFinishReasons(t.Stop))
+	span.SetAttributes(genai.GenAIUsageInputTokens(int(r.tokens.InputTokens)), genai.GenAIUsageOutputTokens(int(r.tokens.OutputTokens)))
+	if r.model != "" {
+		span.SetAttributes(genai.GenAIResponseModel(r.model))
 	}
-	if err == nil && meta.blockReason != "" {
-		err = fmt.Errorf("%w (%s): it stopped the turn: %s", harness.ErrModelRefused, m.settings.Provider, meta.blockReason)
+	if r.stop != "" {
+		span.SetAttributes(genai.GenAIResponseFinishReasons(r.stop))
+	}
+	if err == nil && r.blockReason != "" {
+		err = fmt.Errorf("the model's provider refused the request (%s): it stopped the turn: %s", s.Provider, r.blockReason)
 	}
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
-		return harness.Turn{}, meta.tokens, err
+		return "", r.tokens, err
 	}
-	return t, meta.tokens, nil
-}
-
-// Asker asks an organization's model for one answer, for Cobranch's own use, such as picking a repository's icon
-// (code.ModelAsker). It speaks to each provider's own API.
-type Asker struct {
-	// Client sends the requests; nil for New's default.
-	Client *http.Client
-}
-
-// Ask asks the model of provider, with key, for its answer to prompt under system: its text, and what the call read
-// and wrote, which the caller prices and records (code.ModelAsker).
-func (a Asker) Ask(ctx context.Context, provider, name string, key []byte, system, prompt string) (string, agents.Usage, error) {
-	m, err := New(Settings{Provider: provider, Model: name, Key: strings.TrimSpace(string(key)), Client: a.Client})
-	if err != nil {
-		return "", agents.Usage{}, err
-	}
-	t, u, err := m.(model).next(ctx, harness.Request{System: system, Messages: []harness.Message{{Role: harness.RoleUser, Text: prompt}}})
-	if err != nil {
-		return "", u, err
-	}
-	u.Model = name
-	return t.Text, u, nil
+	r.tokens.Model = s.Model
+	return r.text, r.tokens, nil
 }
 
 // base is url without its trailing slash, or fallback for none.
@@ -218,22 +182,4 @@ func base(url, fallback string) string {
 		return fallback
 	}
 	return strings.TrimSuffix(url, "/")
-}
-
-// object is args when they are a JSON object, and an empty object otherwise, which every provider takes: a call whose
-// arguments weren't JSON is recorded with them as a string, and its tool refuses it.
-func object(args json.RawMessage) json.RawMessage {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(args, &fields) != nil || fields == nil {
-		return json.RawMessage(`{}`)
-	}
-	return args
-}
-
-// outcome is a result's text as the providers without an error flag see it.
-func outcome(r harness.Result) string {
-	if r.Failed {
-		return "Error: " + r.Text
-	}
-	return r.Text
 }

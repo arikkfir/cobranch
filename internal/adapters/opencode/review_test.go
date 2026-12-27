@@ -224,7 +224,7 @@ func TestReview(t *testing.T) {
 		RepoSlug: "website", Branch: "feature", SHA: reviewedSHA, CreatedAt: now.Add(-time.Minute), StartedAt: now}}}
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
-	if err := harness.New(api, nil, 50).Handle(agents.KindReview, reviewer.New(api)).WithCoder(b.program).Run(ctx); err != nil {
+	if err := harness.New(api, b.program, 50).Handle(agents.KindReview, reviewer.New(api)).Run(ctx); err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
 	got := slices.DeleteFunc(api.recorded(t), func(line string) bool { return line == "says Waiting for the subagent." })

@@ -30,15 +30,14 @@ type askArgs struct {
 }
 
 // askThread posts the question to the task's thread, moves the task to waiting, waits for the messages others post
-// after it, and moves the task back to running. The call's key names the question, so a call run again in the task's
-// next pod, once someone answered, posts nothing more and finds the answer. A pod that stops while it waits records
-// nothing: the task waits on.
+// after it, and moves the task back to running. A pod that stops while it waits records nothing: the task waits on, and
+// its next pod reads the answer.
 func (r *run) askThread(ctx context.Context, c Call) (string, error) {
 	var a askArgs
 	if err := decode(c.Arguments, &a); err != nil {
 		return "", err
 	}
-	question, err := r.post(ctx, c.Key, a.Question, uuid.Nil)
+	question, err := r.post(ctx, a.Question, uuid.Nil)
 	if err != nil {
 		return "", err
 	}

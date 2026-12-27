@@ -14,17 +14,10 @@ import (
 
 // askCases are TestChat's cases of a task that asks in its thread and waits for the answer.
 func askCases() []chatCase {
-	ours, theirs, question := uuid.MustParse("0190f1b2-0000-7000-8000-0000000000aa"), uuid.MustParse("0190f1b2-0000-7000-8000-0000000000bb"),
-		uuid.MustParse("0190f1b2-0000-7000-8000-0000000000cc")
+	theirs := uuid.MustParse("0190f1b2-0000-7000-8000-0000000000bb")
 	tidy := harness.Chat{Repo: "website", Branch: "tidy"}
 	at := time.Date(2026, 11, 2, 9, 30, 0, 0, time.UTC)
 	olivia := &harness.ChatMessage{ID: uuid.New(), Author: "Olivia", At: at, Body: "Tidy."}
-	asked := func(key uuid.UUID) []agents.Entry {
-		e := entry(nil, agents.EntryInput, `{"text":"# Sweep"}`)
-		e = entry(e, agents.EntryTurn, `{"calls":[{"id":"a","name":"ask","arguments":{"question":"Main or tidy?"},"key":"`+key.String()+`"}]}`)
-		return entry(e, agents.EntryState, `{"state":"waiting"}`)
-	}
-	answered := kinds("input", "turn", "state", "state", "result", "turn", "state")
 	return []chatCase{
 		{name: "a question that starts the task's thread, and its answer", branch: "tidy",
 			threads: map[uuid.UUID]*thread{theirs: {chat: tidy}},
@@ -32,44 +25,17 @@ func askCases() []chatCase {
 			waits: []wait{{}, {thread: theirs, message: &harness.ChatMessage{ID: uuid.New(), Author: "Max", Body: "Elsewhere."}},
 				{message: &harness.ChatMessage{ID: uuid.New(), Author: "Scout", Task: 7, Body: "Still here."}}, {message: olivia}},
 			check: askedAndAnswered},
-		{name: "a question asked again in the task's next pod, once answered", branch: "tidy", state: agents.TaskWaiting, thread: ours,
-			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
-				{ID: uuid.New(), Author: "Olivia", Body: "Please sweep."}, {ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"},
-				{ID: uuid.New(), Deleted: true}, {ID: uuid.New(), Author: "Reviewer", Task: 9, Body: "Tidy has the dust."}, *olivia}}},
-			entries: asked(question), turns: []harness.Turn{done},
-			check: func(t *testing.T, c *cobranch, _ *model) {
-				if got := c.kinds(); !slices.Equal(got, answered) || c.waited != 0 || len(c.threads[ours].messages) != 5 {
-					t.Fatalf("the transcript's entries are %v, after %d waits, and the thread holds %+v", got, c.waited, c.threads[ours].messages)
-				}
-				checkStates(t, c, "waiting", "running")
-				body := string(c.entries[4].Body)
-				containsAll(t, body, "From Reviewer (an agent, on task #9)", "Tidy has the dust.", "Tidy.")
-				if strings.Contains(body, "Please sweep.") || strings.Contains(body, "(deleted)") {
-					t.Errorf("ask answered %s, with what isn't an answer", body)
-				}
-			}},
-		{name: "a question that started the task's thread, asked again", branch: "tidy", state: agents.TaskWaiting, thread: ours,
-			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
-				{ID: uuid.New(), Author: "Scout", Task: 7, Body: "Main or tidy?"}, *olivia}}},
-			entries: asked(ours), turns: []harness.Turn{done},
-			check: func(t *testing.T, c *cobranch, _ *model) {
-				if body := string(c.entries[4].Body); !strings.Contains(body, "Tidy.") || strings.Contains(body, "Main or tidy?") {
-					t.Errorf("ask answered %s", body)
-				}
-			}},
 	}
 }
 
-// askProgramCases are TestChat's cases of a program's task that asks: the program makes the call from beside the steps
-// the harness follows, and doesn't make again one its pod stopped in.
+// askProgramCases are TestChat's cases of a pod that starts again while its task waits: the program doesn't make the
+// call again, so the harness gives its model the answer.
 func askProgramCases() []chatCase {
 	ours, question := uuid.MustParse("0190f1b2-0000-7000-8000-0000000000aa"), uuid.MustParse("0190f1b2-0000-7000-8000-0000000000cc")
 	tidy := harness.Chat{Repo: "website", Branch: "tidy"}
 	olivia := harness.ChatMessage{ID: uuid.New(), Author: "Olivia", Body: "Tidy."}
-	asking := call("a", "ask", `{"question":"Main or tidy?"}`)
 	waiting := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
 		`{"calls":[{"id":"a","name":"ask","arguments":{"question":"Main or tidy?"}}]}`), agents.EntryState, `{"state":"waiting"}`)
-	first := &program{rounds: [][]act{append([]act{took(asking), ran(asking)}, finishing()...)}}
 	next, late := &program{resumed: true, rounds: [][]act{finishing()}}, &program{resumed: true, rounds: [][]act{finishing()}}
 	// The turn that asked was too large to record whole, so the transcript holds its call without the question's words.
 	wordless, large := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
@@ -77,21 +43,11 @@ func askProgramCases() []chatCase {
 		&program{resumed: true, rounds: [][]act{finishing()}}
 	restarted := kinds("input", "turn", "state", "input", "state", "turn", "state")
 	return []chatCase{
-		{name: "a program's question, and its answer", branch: "tidy", threads: map[uuid.UUID]*thread{}, program: first,
-			waits: []wait{{}, {message: &olivia}},
-			check: func(t *testing.T, c *cobranch, _ *model) {
-				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "state", "result", "turn", "state")) {
-					t.Fatalf("the transcript's entries are %v", got)
-				}
-				checkStates(t, c, "waiting", "running")
-				resultAt(4, "Answered, in the thread after your question:", false)(t, c, nil, nil)
-				containsAll(t, string(c.entries[4].Body), "From Olivia", "Tidy.")
-			}},
 		{name: "a program's pod that starts again once its question is answered", branch: "tidy", state: agents.TaskWaiting, thread: ours,
 			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
 				{ID: uuid.New(), Author: "Olivia", Body: "Please sweep."}, {ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}, olivia}}},
 			entries: waiting, program: next,
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, restarted) || c.waited != 0 {
 					t.Fatalf("the transcript's entries are %v, after %d waits", got, c.waited)
 				}
@@ -109,7 +65,7 @@ func askProgramCases() []chatCase {
 		{name: "a program's pod that starts again before the answer", branch: "tidy", state: agents.TaskWaiting, thread: ours,
 			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}}}},
 			entries: waiting, program: late, waits: []wait{{}, {message: &olivia}},
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, restarted) || c.waited != 2 {
 					t.Fatalf("the transcript's entries are %v, after %d waits", got, c.waited)
 				}
@@ -118,7 +74,7 @@ func askProgramCases() []chatCase {
 		{name: "a program's pod that starts again once its question is answered, after a turn too large to record whole", branch: "tidy",
 			state: agents.TaskWaiting, thread: ours, threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
 				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}, olivia}}},
-			entries: wordless, program: large, check: func(t *testing.T, _ *cobranch, _ *model) {
+			entries: wordless, program: large, check: func(t *testing.T, _ *cobranch, _ *program) {
 				containsAll(t, large.sent[0], "Answered, in the thread after your question:", "Tidy.")
 			}},
 	}
@@ -139,8 +95,8 @@ func askGoneCases() []chatCase {
 		agents.EntryState, `{"state":"waiting"}`)
 	after := []harness.ChatMessage{{ID: uuid.New(), Author: "Scout", Task: 7, Body: "On it."}, {ID: uuid.New(), Author: "Olivia", Body: "Thanks."},
 		{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}
-	unanswered := func(p *program) func(*testing.T, *cobranch, *model) {
-		return func(t *testing.T, c *cobranch, _ *model) {
+	unanswered := func(p *program) func(*testing.T, *cobranch, *program) {
+		return func(t *testing.T, c *cobranch, _ *program) {
 			checkRanAgain(t, c)
 			containsAll(t, p.sent[0], "Reading the answer failed: the question isn't in the thread any more. Read the thread.")
 			if strings.Contains(p.sent[0], "Thanks.") {
@@ -152,7 +108,7 @@ func askGoneCases() []chatCase {
 		{name: "a program's pod that starts again without its question", branch: "tidy", state: agents.TaskWaiting, thread: ours,
 			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}}},
 			entries: waiting, program: gone,
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "input", "state", "turn", "state")) {
 					t.Fatalf("the transcript's entries are %v", got)
 				}
@@ -180,7 +136,7 @@ func askFailureCases() []chatCase {
 			threads: map[uuid.UUID]*thread{ours: {chat: harness.Chat{Repo: "website", Branch: "tidy"}, messages: []harness.ChatMessage{
 				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}, {ID: uuid.New(), Author: "Olivia", Body: "Tidy."}}}},
 			entries: waiting, program: &program{resumed: true}, wantErr: true,
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "input")) {
 					t.Errorf("the transcript's entries are %v, want the task left waiting", got)
 				}
@@ -190,20 +146,20 @@ func askFailureCases() []chatCase {
 			threads: map[uuid.UUID]*thread{ours: {chat: harness.Chat{Repo: "website", Branch: "tidy"}, messages: []harness.ChatMessage{
 				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}}}},
 			entries: waiting, program: &program{resumed: true, rounds: [][]act{finishing()}}, wantErr: true,
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state")) {
 					t.Errorf("the transcript's entries are %v, want the task left waiting", got)
 				}
 			}},
 		{name: "an empty question", branch: "tidy", turns: []harness.Turn{calling(call("a", "ask", `{"question":" "}`)), done},
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "result", "turn", "state")) {
 					t.Errorf("the transcript's entries are %v", got)
 				}
 				resultAt(2, "ask failed: the message is empty", true)(t, c, nil, nil)
 			}},
 		{name: "a wait that fails", branch: "tidy", turns: []harness.Turn{calling(call("a", "ask", `{"question":"Main or tidy?"}`)), done},
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, answered) {
 					t.Fatalf("the transcript's entries are %v", got)
 				}
@@ -212,7 +168,7 @@ func askFailureCases() []chatCase {
 			}},
 		{name: "a pod that stops while its task waits", branch: "tidy", turns: []harness.Turn{calling(call("a", "ask", `{"question":"Main or tidy?"}`)), done},
 			waits: []wait{{stop: true}}, wantErr: true,
-			check: func(t *testing.T, c *cobranch, _ *model) {
+			check: func(t *testing.T, c *cobranch, _ *program) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state")) {
 					t.Errorf("the transcript's entries are %v", got)
 				}
@@ -221,7 +177,7 @@ func askFailureCases() []chatCase {
 }
 
 // askedAndAnswered checks that the task asked in a thread it started, waited, and read only the answer to it.
-func askedAndAnswered(t *testing.T, c *cobranch, m *model) {
+func askedAndAnswered(t *testing.T, c *cobranch, p *program) {
 	if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "state", "result", "turn", "state")) {
 		t.Fatalf("the transcript's entries are %v", got)
 	}
@@ -235,10 +191,9 @@ func askedAndAnswered(t *testing.T, c *cobranch, m *model) {
 	if got := c.threads[c.started].messages; c.waited != 4 || len(got) != 3 || got[0].Body != "Main or tidy?" {
 		t.Errorf("after %d waits, the task's thread holds %+v", c.waited, got)
 	}
-	containsAll(t, m.requests[0].System, "ask there with ask")
+	containsAll(t, p.session.Prompt, "ask there with ask")
 }
 
-// checkStates checks that the transcript's third and fourth entries move the task to those states.
 // checkRanAgain checks that a task that waited when its pod started ran again only after the message with the answer.
 func checkRanAgain(t *testing.T, c *cobranch) {
 	t.Helper()
@@ -248,6 +203,7 @@ func checkRanAgain(t *testing.T, c *cobranch) {
 	}
 }
 
+// checkStates checks that the transcript's third and fourth entries move the task to those states.
 func checkStates(t *testing.T, c *cobranch, states ...string) {
 	t.Helper()
 	for i, state := range states {

@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-
-	"cobranch.dev/internal/services/harness"
 )
 
 // Retries of a provider's request.
@@ -32,7 +30,7 @@ type caller struct {
 
 // post sends body as JSON to url with the headers, and decodes the provider's answer into out. It retries a failure to
 // connect and an answer a retry may get past, the provider's overload or rate limit, waiting as long as it asks; an
-// answer it would give again fails with harness.ErrModelRefused.
+// answer it would give again fails at once.
 func (c caller) post(ctx context.Context, url string, headers map[string]string, body, out any) error {
 	raw, err := json.Marshal(body)
 	if err != nil {
@@ -53,7 +51,7 @@ func (c caller) exchange(ctx context.Context, method, url string, headers map[st
 			return nil
 		case ctx.Err() != nil:
 			return fmt.Errorf("asking %s: %w", c.provider, ctx.Err())
-		case attempt < attempts && (err != nil || retryable(status)):
+		case attempt < attempts && (err != nil || Retryable(status)):
 			if err := sleep(ctx, c.wait(attempt, after)); err != nil {
 				return fmt.Errorf("waiting to ask %s again: %w", c.provider, err)
 			}
@@ -88,9 +86,9 @@ func (c caller) send(ctx context.Context, method, url string, headers map[string
 	return resp.StatusCode, answer, time.Duration(after) * time.Second, nil
 }
 
-// retryable reports whether a provider's answer with status may differ when asked again: a timeout, a rate limit, its
+// Retryable reports whether a provider's answer with status may differ when asked again: a timeout, a rate limit, its
 // overload or its own failure.
-func retryable(status int) bool {
+func Retryable(status int) bool {
 	switch status {
 	case http.StatusRequestTimeout, http.StatusConflict, http.StatusTooEarly, http.StatusTooManyRequests, 529:
 		return true
@@ -119,8 +117,7 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// refusal is the failure of a request the provider answered with status and answer: harness.ErrModelRefused for one
-// it would answer the same again, with its message.
+// refusal is the failure of a request the provider answered with status and answer, with its message.
 func (c caller) refusal(status int, answer []byte) error {
 	var problem struct {
 		Error struct {
@@ -131,8 +128,8 @@ func (c caller) refusal(status int, answer []byte) error {
 	if json.Unmarshal(answer, &problem) == nil && problem.Error.Message != "" {
 		message = problem.Error.Message
 	}
-	if retryable(status) {
+	if Retryable(status) {
 		return fmt.Errorf("%s answered %d: %s", c.provider, status, message)
 	}
-	return fmt.Errorf("%w (%s, %d): %s", harness.ErrModelRefused, c.provider, status, message)
+	return fmt.Errorf("the model's provider refused the request (%s, %d): %s", c.provider, status, message)
 }

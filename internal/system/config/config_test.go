@@ -618,7 +618,8 @@ func ptr[T any](v T) *T { return &v }
 
 func TestLoadAgent(t *testing.T) {
 	needed := map[string]string{"COBRANCH_REST_URL": "http://rest.cobranch.svc:8080/", "COBRANCH_TOKEN_FILE": "/var/run/cobranch/token",
-		"COBRANCH_MODEL_PROVIDER": "anthropic", "COBRANCH_MODEL": "test-model", "COBRANCH_MODEL_KEY_FILE": "/var/run/cobranch/model-key"}
+		"COBRANCH_MODEL_PROVIDER": "anthropic", "COBRANCH_MODEL": "test-model", "COBRANCH_MODEL_URL": "http://127.0.0.1:8090",
+		"COBRANCH_OPENCODE_BINARIES": "/cobranch/bin/opencode-glibc,/cobranch/bin/opencode-musl"}
 	with := func(extra map[string]string) map[string]string {
 		env := maps.Clone(needed)
 		maps.Copy(env, extra)
@@ -632,30 +633,20 @@ func TestLoadAgent(t *testing.T) {
 	}{
 		{name: "defaults", env: needed, check: func(c Agent) bool {
 			return c.REST.String() == "http://rest.cobranch.svc:8080" && c.TokenFile == "/var/run/cobranch/token" && c.ModelProvider == "anthropic" &&
-				c.Model == "test-model" && c.ModelKeyFile == "/var/run/cobranch/model-key" && c.ModelURL.URL == nil && c.ModelMaxTokens == 8192 &&
-				c.Workspace == "/workspace" && c.MaxTurns == 200 && c.ShellTimeout == 10*time.Minute
+				c.Model == "test-model" && c.ModelURL.String() == "http://127.0.0.1:8090" && c.ModelMaxTokens == 8192 && c.ModelMaxInputTokens == 0 &&
+				slices.Equal(c.OpenCodeBinaries, []string{"/cobranch/bin/opencode-glibc", "/cobranch/bin/opencode-musl"}) &&
+				c.Workspace == "/workspace" && c.MaxTurns == 200
 		}},
-		{name: "a proxy and limits", env: with(map[string]string{"COBRANCH_MODEL_URL": "https://models.example.com/anthropic", "COBRANCH_MODEL_MAX_TOKENS": "32000",
-			"COBRANCH_MAX_TURNS": "50", "COBRANCH_SHELL_TIMEOUT": "2m", "COBRANCH_WORKSPACE": "/work"}), check: func(c Agent) bool {
-			return c.ModelURL.String() == "https://models.example.com/anthropic" && c.ModelMaxTokens == 32000 && c.MaxTurns == 50 &&
-				c.ShellTimeout == 2*time.Minute && c.Workspace == "/work"
+		{name: "limits", env: with(map[string]string{"COBRANCH_MODEL_MAX_TOKENS": "32000", "COBRANCH_MODEL_MAX_INPUT_TOKENS": "128000",
+			"COBRANCH_MAX_TURNS": "50", "COBRANCH_WORKSPACE": "/work"}), check: func(c Agent) bool {
+			return c.ModelMaxTokens == 32000 && c.ModelMaxInputTokens == 128000 && c.MaxTurns == 50 && c.Workspace == "/work"
 		}},
 		{name: "an MCP server", env: with(map[string]string{"COBRANCH_MCP_URL": "http://mcp-server.cobranch.svc"}), check: func(c Agent) bool {
 			return c.MCPURL == "http://mcp-server.cobranch.svc"
 		}},
-		{name: "a proxy that adds the key", env: map[string]string{"COBRANCH_REST_URL": "http://rest.cobranch.svc:8080/", "COBRANCH_TOKEN_FILE": "/t",
-			"COBRANCH_MODEL_PROVIDER": "anthropic", "COBRANCH_MODEL": "test-model", "COBRANCH_MODEL_URL": "http://127.0.0.1:8090"}, check: func(c Agent) bool {
-			return c.ModelKeyFile == "" && c.ModelURL.String() == "http://127.0.0.1:8090"
-		}},
-		{name: "OpenCode's builds", env: with(map[string]string{"COBRANCH_MODEL_URL": "http://127.0.0.1:8090", "COBRANCH_MODEL_MAX_INPUT_TOKENS": "128000",
-			"COBRANCH_OPENCODE_BINARIES": "/cobranch/bin/opencode-glibc,/cobranch/bin/opencode-musl"}), check: func(c Agent) bool {
-			return slices.Equal(c.OpenCodeBinaries, []string{"/cobranch/bin/opencode-glibc", "/cobranch/bin/opencode-musl"}) && c.ModelMaxInputTokens == 128000
-		}},
-		{name: "OpenCode's builds without the pod's proxy", env: with(map[string]string{"COBRANCH_OPENCODE_BINARIES": "/cobranch/bin/opencode-glibc"}),
-			wantErr: "COBRANCH_OPENCODE_BINARIES takes COBRANCH_MODEL_URL"},
 		{name: "nothing", env: map[string]string{},
-			wantErr: "the agent takes COBRANCH_MODEL, COBRANCH_MODEL_KEY_FILE, COBRANCH_MODEL_PROVIDER, COBRANCH_REST_URL, COBRANCH_TOKEN_FILE"},
-		{name: "no turns", env: with(map[string]string{"COBRANCH_MAX_TURNS": "0"}), wantErr: "COBRANCH_MODEL_MAX_TOKENS, COBRANCH_MAX_TURNS and COBRANCH_SHELL_TIMEOUT are more than 0"},
+			wantErr: "the agent takes COBRANCH_MODEL, COBRANCH_MODEL_PROVIDER, COBRANCH_MODEL_URL, COBRANCH_OPENCODE_BINARIES, COBRANCH_REST_URL, COBRANCH_TOKEN_FILE"},
+		{name: "no turns", env: with(map[string]string{"COBRANCH_MAX_TURNS": "0"}), wantErr: "COBRANCH_MODEL_MAX_TOKENS and COBRANCH_MAX_TURNS are more than 0"},
 		{name: "a URL that isn't one", env: with(map[string]string{"COBRANCH_REST_URL": "rest:8080"}), wantErr: "reading the agent's configuration"},
 	}
 	for _, tt := range tests {

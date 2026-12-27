@@ -13,10 +13,10 @@ import (
 	"cobranch.dev/internal/services/agents"
 )
 
-// Coder is a coding agent's program, such as OpenCode, that takes a task's turns in place of the harness's own loop.
-// It asks the model, shortens a long conversation and runs its own file, search and shell tools, while the harness
-// stays in charge: it serves the task's tools, records what the program does, counts its turns and stops it at the
-// task's limits (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode").
+// Coder is a coding agent's program, such as OpenCode, that takes a task's turns. It asks the model, shortens a long
+// conversation and runs its own file, search and shell tools, while the harness stays in charge: it serves the task's
+// tools, records what the program does, counts its turns and stops it at the task's limits
+// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "OpenCode").
 type Coder interface {
 	// Start starts the program on the session and answers its work, which the caller closes; an *UnfitError when the
 	// workspace can't run the program at all.
@@ -64,14 +64,10 @@ type Step struct {
 	Result *Result
 	// Idle says every conversation ended its turn, so nothing runs until the next message.
 	Idle bool
-	// Failure is why the program gave up, such as a provider that refuses the model; empty otherwise.
+	// Failure is why the program gave up, such as a provider that refuses the model; empty otherwise. Outage says that
+	// the provider failed rather than refused, which the task's next pod may get past.
 	Failure string
-}
-
-// WithCoder has c take the tasks' turns in place of the harness's own loop, and answers h.
-func (h *Harness) WithCoder(c Coder) *Harness {
-	h.coder = c
-	return h
+	Outage  bool
 }
 
 // The inputs the harness gives the model of a task whose pod started again.
@@ -135,7 +131,7 @@ func (r *run) drive(ctx context.Context) error {
 	return recordFailure(span, err)
 }
 
-// endAsKind ends the task as its kind said, after what it began with, as the harness's own loop records both.
+// endAsKind ends the task as its kind said, after what it began with.
 func (r *run) endAsKind(ctx context.Context) error {
 	if len(r.entries) == 0 {
 		if err := r.begin(ctx); err != nil {
@@ -224,8 +220,8 @@ func (r *run) session(finished chan<- agents.StateChange) Session {
 		SubagentPrompt: subagentPrompt, Rules: r.kit.Rules, Tools: tools, ReadOnly: r.kit.ReadOnly}
 }
 
-// oneAtATime is a task's tool as a program calls it: the program may make a turn's calls side by side, and the tools
-// share their task's state, as the harness's own loop lets them, which runs one call after another.
+// oneAtATime is a task's tool as a program calls it: the program may make a turn's calls side by side, while the tools
+// share their task's state.
 type oneAtATime struct {
 	Tool
 	calling *sync.Mutex
@@ -314,8 +310,12 @@ func (r *run) follow(ctx context.Context, c Coding, turns *int, finished <-chan 
 			return false, fmt.Errorf("following the agent's program: %w", err)
 		}
 		switch {
+		case step.Outage:
+			return false, fmt.Errorf("the model's provider failed: %s", step.Failure)
 		case step.Failure != "":
 			return true, r.fail(ctx, "The agent's program gave up: "+step.Failure)
+		case step.Idle && r.ending != nil:
+			return true, r.end(ctx)
 		case step.Idle:
 			return false, nil
 		case step.Turn != nil && *turns >= r.maxTurns:
@@ -334,16 +334,22 @@ func (r *run) follow(ctx context.Context, c Coding, turns *int, finished <-chan 
 	}
 }
 
-// took records a turn the model took, its own or a subagent's, each call with a key of its own.
+// took records a turn the model took, its own or a subagent's.
 func (r *run) took(ctx context.Context, step Step, turn int) error {
 	t := *step.Turn
 	t.Subagent = step.Subagent
 	slog.InfoContext(ctx, "The model took a turn", "turn", turn, "calls", len(t.Calls), "subagent", t.Subagent)
+	if step.Subagent == "" {
+		r.unansweredIDs = make(map[string]bool, len(t.Calls))
+		for _, c := range t.Calls {
+			r.unansweredIDs[c.ID] = true
+		}
+	}
 	return r.append(ctx, agents.EntryTurn, recordable(t))
 }
 
 // got records a call's result, and reports whether it ended the task: finish's own, once it took the outcome, becomes
-// the state the task ends in.
+// the state the task ends in, after the results of the turn's other calls, which the program makes side by side with it.
 func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateChange) (bool, error) {
 	res := *step.Result
 	if res.Name == "" {
@@ -355,14 +361,29 @@ func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateCh
 		}
 		res.Name = name
 	}
+	delete(r.unansweredIDs, res.CallID)
+	ends := false
 	if res.Name == finishName && !res.Failed && step.Subagent == "" {
 		select {
 		case change := <-finished:
-			slog.InfoContext(ctx, "The task finished", "state", change.State)
-			return true, r.append(ctx, agents.EntryState, change)
+			r.ending, ends = &change, true
 		default:
 		}
 	}
-	return false, r.append(ctx, agents.EntryResult,
-		result{CallID: res.CallID, Name: res.Name, Text: res.Text, Failed: res.Failed, Subagent: step.Subagent}.cut())
+	if !ends {
+		if err := r.append(ctx, agents.EntryResult,
+			result{CallID: res.CallID, Name: res.Name, Text: res.Text, Failed: res.Failed, Subagent: step.Subagent}.cut()); err != nil {
+			return false, err
+		}
+	}
+	if r.ending == nil || len(r.unansweredIDs) > 0 {
+		return false, nil
+	}
+	return true, r.end(ctx)
+}
+
+// end ends the task in the state finish took.
+func (r *run) end(ctx context.Context) error {
+	slog.InfoContext(ctx, "The task finished", "state", r.ending.State)
+	return r.append(ctx, agents.EntryState, *r.ending)
 }

@@ -101,7 +101,7 @@ The input travels as text, since [some versions of Gemini](https://discuss.ai.go
 
 There is no search to build. The names say what the tools do, and the model picks from them. The Admin API's tools, `admin_*`, are left out: they take an installation's role, which no agent holds. When the server doesn't list its tools within 30 seconds, the task goes on without them.
 
-A task that [OpenCode](./agents.mdx#opencode) works gets the same two, served by the harness with the task's other tools: its model calls them as `task_cobranch_tools` and `task_cobranch`, and a subagent gets neither.
+The harness serves both to [OpenCode](./agents.mdx#opencode) with the task's other tools: the model calls them as `task_cobranch_tools` and `task_cobranch`, and a subagent gets neither.
 
 ## Which tools stay
 
@@ -109,7 +109,7 @@ A tool stays only when it needs the pod or the task's own thread.
 
 | Tools                                                                                         | Now                                          |
 | --------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Files and `shell`                                                                             | Stay. They work in the pod                   |
+| Files and `shell`                                                                             | OpenCode's own. They work in the pod         |
 | `add_issue_file`, `save_artifact`, which [files for agents](./issue-files.mdx) adds           | Stay. They move files in and out of the pod  |
 | `read_thread`, `post_message`, `ask`, `finish`                                                | Stay. They are the task's own thread and end |
 | A review's own tools                                                                          | Stay. A review reaches people through them   |
@@ -119,13 +119,14 @@ About 1,400 lines went with those six, tests apart. `post_message` can now name 
 
 ## When a call gets no answer
 
-A pod can stop during a call, or the connection can break. For most tools that is harmless: the harness calls again. The tools written by hand are safe to run twice, and `create_issue` isn't: it would file a second issue. The MCP server marks each tool that only reads or that can be repeated.
+A pod can stop during a call, or the connection can break. The harness makes no call again by itself: it tells the model, which may. For most tools a second call is harmless. For `create_issue` it isn't: it would file a second issue. The MCP server marks each tool that only reads or that can be repeated, so after a broken connection the harness knows. After a pod's stop it always says so.
 
 ```mermaid
 flowchart LR
-  lost["A call got<br/>no answer"] --> safe{"Does it only read,<br/>or is it safe to repeat?"}
-  safe -- yes --> again["Call again"]
+  lost["The connection broke<br/>during a call"] --> safe{"Does it only read,<br/>or is it safe to repeat?"}
+  safe -- yes --> failed["Tell the model<br/>it failed"]
   safe -- no --> tell["Tell the model it may have<br/>happened, and to look first"]
+  stopped["The pod stopped<br/>during a call"] --> tell
 ```
 
 ## What changes

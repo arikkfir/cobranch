@@ -11,10 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
 	"cobranch.dev/internal/services/harness"
@@ -90,7 +88,7 @@ func (s *toolServer) close() error {
 // errClosed answers a call that reaches the server as it closes.
 var errClosed = errors.New("the task's tools are closed")
 
-// handler runs t for a call of OpenCode's, each with a key of its own: a failure is the call's result, which the model
+// handler runs t for a call of OpenCode's: a failure is the call's result, which the model
 // reads. The call ends with the server at the latest: a connection that closes doesn't end it, and a call left
 // running would go on beside the task's next program.
 func (s *toolServer) handler(t harness.Tool) mcp.ToolHandler {
@@ -114,17 +112,11 @@ func (s *toolServer) handler(t harness.Tool) mcp.ToolHandler {
 		}()
 		ctx, span := tracer.Start(served, "opencode.tool", trace.WithAttributes(attribute.String("cobranch.harness.tool", name)))
 		defer span.End()
-		key, err := uuid.NewV7()
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, err.Error())
-			return nil, fmt.Errorf("naming a call: %w", err)
-		}
 		args := req.Params.Arguments
 		if len(args) == 0 {
 			args = json.RawMessage(`{}`)
 		}
-		out, err := t.Run(ctx, harness.Call{ID: key.String(), Name: name, Arguments: args, Key: key.String()})
+		out, err := t.Run(ctx, harness.Call{Name: name, Arguments: args})
 		if err != nil {
 			span.RecordError(err)
 			text := name + " failed: " + err.Error()

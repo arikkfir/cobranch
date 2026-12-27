@@ -83,17 +83,13 @@ controller's defaults stand in for what is unset. */}}
   "TIMEOUT" $agents.timeout
   "IDLE_TIMEOUT" $agents.idleTimeout
   "MAX_TURNS" (toString $agents.maxTurns)
-  "SHELL_TIMEOUT" $agents.shellTimeout
   "MODEL_MAX_TOKENS" (toString $agents.maxTokens)
   "PROVIDER_URLS" (toJson $agents.providerURLs)
   "VOLUME_SIZE" ($agents.volume | default dict).size
   "VOLUME_STORAGE_CLASS" ($agents.volume | default dict).storageClass }}
-{{- /* An upgrade with --reuse-values keeps an older version's values, which have no OpenCode: no agent runs on it. */}}
+{{- /* An upgrade with --reuse-values keeps an older version's values, which have no OpenCode: its agents' tasks fail, saying so. */}}
 {{- with .Values.images.openCode }}
 {{- $_ := set $agentsEnv "OPENCODE_IMAGE" (include "cobranch.image" (dict "root" $ "image" .)) }}
-{{- end }}
-{{- with ($agents.openCode | default dict).agents }}
-{{- $_ := set $agentsEnv "OPENCODE_AGENTS" (join "," .) }}
 {{- end }}
 {{- range $name, $size := dict "ARTIFACTS_DEFAULT_SIZE" $artifacts.defaultSize "ARTIFACTS_MAX_SIZE" $artifacts.maxSize }}
 {{- with $size }}

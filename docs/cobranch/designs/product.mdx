@@ -572,7 +572,7 @@ A branch is the request to merge into its base: there is no separate pull reques
       { points: [[326, 184], [326, 212]], label: 'uses', label_at: [334, 202], label_anchor: 'start' },
     ]}
 >
-  Tasks are such as “implement issue X”, “review branch Y” or “research change Z into an issue”. The agent’s harness saves its transcript as it goes, so a restarted pod resumes where it stopped.
+  Tasks are such as “implement issue X”, “review branch Y” or “research change Z into an issue”. The agent’s harness saves its transcript as it goes, and a restarted pod carries on where the last one stopped.
 </Flow>
 
 An admin picks each agent's model from the providers the organization holds credentials for: Anthropic's Claude, Google's Gemini, xAI's Grok, OpenAI's GPT and DeepSeek. One organization can run its reviewer on one model, a refactoring agent on another and an agent for small tasks on a third ([models](./architecture.mdx#settings-secrets-and-models)). Agents, their tasks, pods and branch chats are in [Agents](./agents.mdx); reviews and required approvals in [Reviews and AI review](./reviews.mdx), and the agents organizations define to review in [Review agents](./review-agents.mdx).

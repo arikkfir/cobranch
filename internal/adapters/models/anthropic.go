@@ -2,73 +2,35 @@ package models
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	"cobranch.dev/internal/services/agents"
-	"cobranch.dev/internal/services/harness"
 )
 
-// anthropicVersion is the version of Anthropic's Messages API the adapter speaks.
+// anthropicVersion is the version of Anthropic's Messages API Cobranch speaks.
 const anthropicVersion = "2023-06-01"
 
-// emptyTurn stands in for the text of a turn that had neither text nor calls, since the Messages API takes no empty
-// message.
-const emptyTurn = "(This turn was empty.)"
-
-// anthropic speaks to a model through Anthropic's Messages API.
-type anthropic struct {
-	caller
-	url      string
-	settings Settings
-}
-
-// anthropicRequest is a request of the Messages API.
+// anthropicRequest is a request of Anthropic's Messages API.
 type anthropicRequest struct {
 	Model     string             `json:"model"`
 	MaxTokens int                `json:"max_tokens"`
 	System    string             `json:"system,omitempty"`
 	Messages  []anthropicMessage `json:"messages"`
-	Tools     []anthropicTool    `json:"tools,omitempty"`
-	Thinking  *anthropicThinking `json:"thinking,omitempty"`
-}
-
-// anthropicThinking has the model think as much as a turn needs, and tell a summary of it.
-type anthropicThinking struct {
-	Type    string `json:"type"`
-	Display string `json:"display"`
 }
 
 type anthropicMessage struct {
-	Role    string           `json:"role"`
-	Content []anthropicBlock `json:"content"`
-}
-
-// anthropicBlock is a block of a message's content: text, a tool's use, or its result, and in an answer what the model
-// thought.
-type anthropicBlock struct {
-	Type      string          `json:"type"`
-	Thinking  string          `json:"thinking,omitempty"`
-	Text      string          `json:"text,omitempty"`
-	ID        string          `json:"id,omitempty"`
-	Name      string          `json:"name,omitempty"`
-	Input     json.RawMessage `json:"input,omitempty"`
-	ToolUseID string          `json:"tool_use_id,omitempty"`
-	Content   string          `json:"content,omitempty"`
-	IsError   bool            `json:"is_error,omitempty"`
-}
-
-type anthropicTool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	InputSchema json.RawMessage `json:"input_schema"`
+	Role    string `json:"role"`
+	Content string `json:"content"`
 }
 
 type anthropicResponse struct {
-	Model      string           `json:"model"`
-	Content    []anthropicBlock `json:"content"`
-	StopReason string           `json:"stop_reason"`
-	Usage      anthropicUsage   `json:"usage"`
+	Model   string `json:"model"`
+	Content []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	} `json:"content"`
+	StopReason string         `json:"stop_reason"`
+	Usage      anthropicUsage `json:"usage"`
 }
 
 // anthropicUsage is what an answer of the Messages API says its turn read and wrote: the input it read fresh, from the
@@ -94,63 +56,25 @@ func (u anthropicUsage) tokens() agents.Usage {
 		ReasoningTokens: u.OutputTokensDetails.ThinkingTokens})
 }
 
-// chat asks the model for its next turn (adapter).
-func (a anthropic) chat(ctx context.Context, r harness.Request) (harness.Turn, answerMeta, error) {
-	req := anthropicRequest{Model: a.settings.Model, MaxTokens: a.settings.MaxTokens, System: r.System}
-	// A model that takes a budget stops thinking once a turn comes back without its thoughts, as these do; one that decides
-	// by itself takes them so.
-	if t := a.settings.Thinking; t.Asked && t.Budget == 0 {
-		req.Thinking = &anthropicThinking{Type: "adaptive", Display: "summarized"}
-	}
-	for _, m := range r.Messages {
-		req.Messages = append(req.Messages, anthropicMessageOf(m))
-	}
-	for _, t := range r.Tools {
-		req.Tools = append(req.Tools, anthropicTool{Name: t.Name, Description: t.Description, InputSchema: t.Parameters})
-	}
+// askAnthropic asks the model s names through Anthropic's Messages API.
+func askAnthropic(ctx context.Context, s Settings, q question) (reply, error) {
+	req := anthropicRequest{Model: s.Model, MaxTokens: DefaultMaxTokens, System: q.system, Messages: []anthropicMessage{{Role: "user", Content: q.prompt}}}
 	var resp anthropicResponse
-	headers := keyHeader(a.settings.Provider, a.settings.Key)
+	headers := keyHeader(s.Provider, s.Key)
 	headers["anthropic-version"] = anthropicVersion
-	if err := a.post(ctx, a.url+"/v1/messages", headers, req, &resp); err != nil {
-		return harness.Turn{}, answerMeta{}, err
+	if err := s.caller().post(ctx, base(s.URL, addresses[s.Provider])+"/v1/messages", headers, req, &resp); err != nil {
+		return reply{}, err
 	}
-	meta := answerMeta{model: resp.Model, tokens: resp.Usage.tokens()}
+	r := reply{model: resp.Model, stop: resp.StopReason, tokens: resp.Usage.tokens()}
 	if resp.StopReason == "refusal" {
-		meta.blockReason = resp.StopReason
+		r.blockReason = resp.StopReason
 	}
-	t := harness.Turn{Stop: resp.StopReason}
-	var thoughts, text []string
+	var text []string
 	for _, b := range resp.Content {
-		switch b.Type {
-		case "thinking":
-			if b.Thinking != "" {
-				thoughts = append(thoughts, b.Thinking)
-			}
-		case "text":
+		if b.Type == "text" {
 			text = append(text, b.Text)
-		case "tool_use":
-			t.Calls = append(t.Calls, harness.Call{ID: b.ID, Name: b.Name, Arguments: object(b.Input)})
 		}
 	}
-	t.Thoughts, t.Text = strings.Join(thoughts, "\n\n"), strings.Join(text, "\n\n")
-	return t, meta, nil
-}
-
-// anthropicMessageOf is m as the Messages API takes it: a user's results before its text, and an assistant's text
-// before its calls.
-func anthropicMessageOf(m harness.Message) anthropicMessage {
-	out := anthropicMessage{Role: string(m.Role)}
-	for _, r := range m.Results {
-		out.Content = append(out.Content, anthropicBlock{Type: "tool_result", ToolUseID: r.CallID, Content: r.Text, IsError: r.Failed})
-	}
-	if m.Text != "" {
-		out.Content = append(out.Content, anthropicBlock{Type: "text", Text: m.Text})
-	}
-	for _, c := range m.Calls {
-		out.Content = append(out.Content, anthropicBlock{Type: "tool_use", ID: c.ID, Name: c.Name, Input: object(c.Arguments)})
-	}
-	if len(out.Content) == 0 {
-		out.Content = []anthropicBlock{{Type: "text", Text: emptyTurn}}
-	}
-	return out
+	r.text = strings.Join(text, "\n\n")
+	return r, nil
 }

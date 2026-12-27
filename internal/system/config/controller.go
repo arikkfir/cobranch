@@ -67,18 +67,14 @@ type Agents struct {
 	Timeout time.Duration `envconfig:"TIMEOUT" default:"24h"`
 	// Idle is how long a task that waits for an answer keeps its pod.
 	IdleTimeout time.Duration `envconfig:"IDLE_TIMEOUT" default:"30m"`
-	// MaxTurns, ShellTimeout and MaxTokens bound the harness: its model's turns, a shell command, and a turn's tokens.
-	MaxTurns     int           `envconfig:"MAX_TURNS" default:"200"`
-	ShellTimeout time.Duration `envconfig:"SHELL_TIMEOUT" default:"10m"`
-	MaxTokens    int           `envconfig:"MODEL_MAX_TOKENS" default:"8192"`
+	// MaxTurns and MaxTokens bound the harness: its model's turns, and a turn's tokens.
+	MaxTurns  int `envconfig:"MAX_TURNS" default:"200"`
+	MaxTokens int `envconfig:"MODEL_MAX_TOKENS" default:"8192"`
 	// ProviderURLs are where the model proxy sends a provider's requests, by provider, when not to its own address: a
 	// gateway of the operator's that speaks its protocol.
 	ProviderURLs JSON[map[string]string] `envconfig:"PROVIDER_URLS"`
-	// OpenCodeAgents are the usernames of the agents whose reviews OpenCode works, in place of the harness's own loop,
-	// while the two are compared; and OpenCodeImage holds its builds, which the pods of its tasks copy in: those reviews,
-	// and every agent's work on an issue.
-	OpenCodeAgents []string `envconfig:"OPENCODE_AGENTS"`
-	OpenCodeImage  string   `envconfig:"OPENCODE_IMAGE"`
+	// OpenCodeImage holds the builds of OpenCode, which takes the tasks' turns: their pods copy them in.
+	OpenCodeImage string `envconfig:"OPENCODE_IMAGE"`
 }
 
 // InClusterRepository is a repository whose targets without a cluster deliver into this installation's cluster, each
@@ -236,8 +232,8 @@ func LoadController(lookup Lookup) (Controller, error) {
 		return Controller{}, fmt.Errorf("COBRANCH_JOBS_ARTIFACTS_DEFAULT_SIZE is %d bytes and COBRANCH_JOBS_ARTIFACTS_MAX_SIZE %d: an artifact's default size must be within the most", c.ArtifactsDefaultSize, c.ArtifactsMaxSize)
 	case c.LogsMaxBytes <= 0:
 		return Controller{}, errors.New("COBRANCH_JOBS_LOGS_MAX_BYTES must be positive")
-	case c.Agents.Timeout <= 0 || c.Agents.IdleTimeout <= 0 || c.Agents.MaxTurns <= 0 || c.Agents.ShellTimeout <= 0 || c.Agents.MaxTokens <= 0:
-		return Controller{}, errors.New("COBRANCH_AGENTS_TIMEOUT, COBRANCH_AGENTS_IDLE_TIMEOUT, COBRANCH_AGENTS_MAX_TURNS, COBRANCH_AGENTS_SHELL_TIMEOUT and COBRANCH_AGENTS_MODEL_MAX_TOKENS must be positive")
+	case c.Agents.Timeout <= 0 || c.Agents.IdleTimeout <= 0 || c.Agents.MaxTurns <= 0 || c.Agents.MaxTokens <= 0:
+		return Controller{}, errors.New("COBRANCH_AGENTS_TIMEOUT, COBRANCH_AGENTS_IDLE_TIMEOUT, COBRANCH_AGENTS_MAX_TURNS and COBRANCH_AGENTS_MODEL_MAX_TOKENS must be positive")
 	case c.RenderTimeout <= 0 || c.HealthInterval <= 0 || c.DriftInterval <= 0 || c.TeardownTimeout <= 0 || c.BackoffInitial <= 0 ||
 		c.TerraformTimeout <= 0 || c.ImageTimeout <= 0 || c.VersionRangeInterval <= 0:
 		return Controller{}, errors.New("COBRANCH_DELIVERY_RENDER_TIMEOUT, COBRANCH_DELIVERY_HEALTH_INTERVAL, COBRANCH_DELIVERY_DRIFT_INTERVAL, " +
@@ -253,9 +249,6 @@ func LoadController(lookup Lookup) (Controller, error) {
 	}
 	if c.Agents.Image == "" {
 		c.Agents.Image = c.CheckoutImage
-	}
-	if len(c.Agents.OpenCodeAgents) > 0 && c.Agents.OpenCodeImage == "" {
-		return Controller{}, errors.New("COBRANCH_AGENTS_OPENCODE_AGENTS takes COBRANCH_AGENTS_OPENCODE_IMAGE, the image their pods copy OpenCode from")
 	}
 	for provider, raw := range c.Agents.ProviderURLs.Value {
 		var u URL

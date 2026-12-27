@@ -182,7 +182,7 @@ func TestChat(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), wait+3*time.Minute)
 	defer cancel()
 	go api.answerOnce(ctx, "Which colour?", "Blue.", wait)
-	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(ctx); err != nil {
+	if err := harness.New(api, b.program, 50).Run(ctx); err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
 	steps, states := apart(api.recorded(t))
@@ -199,6 +199,30 @@ func TestChat(t *testing.T) {
 	if last := requests[len(requests)-1]; !strings.Contains(last.Results, "Answered, in the thread after your question") ||
 		!strings.Contains(last.Results, "From Dana") || !strings.Contains(last.Results, "Blue.") {
 		t.Errorf("the results the model read are %q, without the answer", last.Results)
+	}
+}
+
+// TestFinishBesideAMessage has the model post a message in the turn that finishes the task, after the finish: the
+// message is posted, and recorded, before the task ends.
+func TestFinishBesideAMessage(t *testing.T) {
+	t.Parallel()
+	b := newBed(t, func(a asked) answer {
+		if a.ResultCount > 0 { // OpenCode may ask again before the harness stops it
+			return answer{text: "Done."}
+		}
+		return answer{call: "task_finish", args: `{"outcome":"succeeded","summary":"Painted."}`, besideCall: "task_post_message", besideArgs: `{"body":"All done."}`}
+	})
+	api := newTalking()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	defer cancel()
+	if err := harness.New(api, b.program, 50).Run(ctx); err != nil {
+		t.Fatalf("Run() = %v", err)
+	}
+	if got, want := api.recorded(t), []string{"input", "calls finish", "result of post_message", "state succeeded"}; !slices.Equal(got, want) {
+		t.Errorf("the transcript:\n got %q\nwant %q", got, want)
+	}
+	if got, want := api.bodies(), []string{"Critic: All done."}; !slices.Equal(got, want) {
+		t.Errorf("the thread:\n got %q\nwant %q", got, want)
 	}
 }
 
@@ -226,7 +250,7 @@ func TestAskedAcrossPods(t *testing.T) {
 			}
 		}
 	}()
-	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(first); !errors.Is(err, context.Canceled) {
+	if err := harness.New(api, b.program, 50).Run(first); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the first pod's Run() = %v, want it stopped", err)
 	}
 	left := api.recorded(t)
@@ -238,7 +262,7 @@ func TestAskedAcrossPods(t *testing.T) {
 	api.mu.Lock()
 	api.work.Task.State = agents.TaskWaiting
 	api.mu.Unlock()
-	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(ctx); err != nil {
+	if err := harness.New(api, b.program, 50).Run(ctx); err != nil {
 		t.Fatalf("the second pod's Run() = %v", err)
 	}
 	// OpenCode ends the call that its earlier process stopped in as failed: as that process stops, which nothing

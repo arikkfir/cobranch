@@ -49,7 +49,7 @@ helm template cobranch "$chart" --namespace cobranch --set blob.url=s3://cobranc
   --set-json 'jobs.egress.gateway=[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"ingress"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"traefik"}}}],"ports":[{"protocol":"TCP","port":8443}]}]' \
   --set agents.image=registry.example.com/agents:1.0 --set-json 'agents.resources={"requests":{"cpu":"1","memory":"2Gi"}}' \
   --set agents.maxTurns=100 --set agents.volume.size=20Gi --set agents.volume.storageClass=fast \
-  --set 'agents.openCode.agents={reviewer-on-opencode,second-reviewer}' --set 'imagePullSecrets[0].name=registry' \
+  --set 'imagePullSecrets[0].name=registry' \
   --set-json 'delivery.inCluster.repositories=[{"id":"0193a8c2-5c1e-7f20-9d4b-3e1f6a2b7c90"}]' --set delivery.inCluster.podSecurity=baseline \
   --set httpRoute.enabled=true --set 'httpRoute.parentRefs[0].name=gateway' >"$out/external.yaml"
 kubeconform -strict -summary -kubernetes-version 1.37.0 -schema-location default \

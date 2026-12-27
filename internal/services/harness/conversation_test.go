@@ -23,26 +23,26 @@ func conversationCases() []chatCase {
 	posting := []harness.Turn{calling(call("a", "post_message", `{"body":"On it."}`)), done}
 	return []chatCase{
 		{name: "a task asked in a conversation with its agent talks there", conversation: &agents.Conversation{AgentID: scout}, turns: posting,
-			check: func(t *testing.T, c *cobranch, m *model) {
+			check: func(t *testing.T, c *cobranch, p *program) {
 				talkedIn(t, c, harness.Chat{InConversation: true, AgentID: scout})
-				containsAll(t, m.requests[0].System, "private conversation with you")
+				containsAll(t, p.session.Prompt, "private conversation with you")
 			}},
 		{name: "a task asked in a conversation with another agent", conversation: &agents.Conversation{AgentID: other},
 			turns: posting,
-			check: func(t *testing.T, c *cobranch, m *model) {
+			check: func(t *testing.T, c *cobranch, p *program) {
 				talkedIn(t, c, harness.Chat{InConversation: true, AgentID: other})
-				containsAll(t, m.requests[0].System, "private conversation with another agent")
+				containsAll(t, p.session.Prompt, "private conversation with another agent")
 			}},
 		{name: "a task asked in a conversation about a repository", conversation: &agents.Conversation{RepoSlug: "website"}, branch: "tasks/7",
 			turns: posting,
-			check: func(t *testing.T, c *cobranch, m *model) {
+			check: func(t *testing.T, c *cobranch, p *program) {
 				talkedIn(t, c, harness.Chat{InConversation: true, Repo: "website"})
-				containsAll(t, m.requests[0].System, "private conversation about repository website")
+				containsAll(t, p.session.Prompt, "private conversation about repository website")
 			}},
 		{name: "a task asked in a conversation about the organization", conversation: &agents.Conversation{}, turns: posting,
-			check: func(t *testing.T, c *cobranch, m *model) {
+			check: func(t *testing.T, c *cobranch, p *program) {
 				talkedIn(t, c, harness.Chat{InConversation: true})
-				containsAll(t, m.requests[0].System, "private conversation about the organization")
+				containsAll(t, p.session.Prompt, "private conversation about the organization")
 			}},
 	}
 }
@@ -54,9 +54,9 @@ func archivedCases() []chatCase {
 		{name: "a task asked in an archived branch's chat reads its head and talks in its chat", branch: "sso-retries", archived: true,
 			checkout: &checkout{clone: harness.Clone{Branch: "sso-retries", Commit: "0123abcd", Fresh: true}},
 			turns:    []harness.Turn{calling(call("a", "post_message", `{"body":"It came in with sso-backoff."}`)), done},
-			check: func(t *testing.T, c *cobranch, m *model) {
+			check: func(t *testing.T, c *cobranch, p *program) {
 				talkedIn(t, c, harness.Chat{Repo: "website", Branch: "sso-retries", ArchivedBranchID: archivedBranchID})
-				prompts(t, m, []string{"The task works on archived branch sso-retries of repository website.",
+				prompts(t, p, []string{"The task works on archived branch sso-retries of repository website.",
 					"a clone of repository website at commit 0123abcd, the head branch sso-retries was archived at", "the task pushes nothing",
 					"a thread of archived branch sso-retries's chat"}, []string{"Commit there", "push branch"})
 			}},
