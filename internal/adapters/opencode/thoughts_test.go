@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -35,7 +35,9 @@ func TestThoughts(t *testing.T) {
 
 // thinkingProvider is a provider whose model thinks before it calls echo, and then before it says it is done.
 type thinkingProvider struct {
-	name string
+	name, model string
+	// can is what it says its model can do, and ask how each turn must ask for the model's thoughts then.
+	can, ask string
 	// turns are the data of the events each turn streams.
 	turns [2][]string
 	// want are the steps they come to, and sentBack what the second turn's request must hold of the first's thoughts.
@@ -43,7 +45,9 @@ type thinkingProvider struct {
 }
 
 var thinkingProviders = []thinkingProvider{
-	{name: "anthropic", want: []string{"thinks Say hello., calls echo", "result of echo", "says Done.", "idle"},
+	{name: "anthropic", model: "task-model", can: `{"capabilities":{"thinking":{"types":{"adaptive":{"supported":true}}}}}`,
+		ask:      `"thinking":{"type":"adaptive","display":"summarized"}`,
+		want:     []string{"thinks Say hello., calls echo", "result of echo", "says Done.", "idle"},
 		sentBack: []string{`"thinking":"Say hello."`, `"signature":"SIGNATURE-ONE"`, `"data":"ENCRYPTED"`},
 		turns: [2][]string{{
 			`{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"task-model","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":100,"output_tokens":1}}}`,
@@ -71,7 +75,8 @@ var thinkingProviders = []thinkingProvider{
 			`{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":10}}`,
 			`{"type":"message_stop"}`,
 		}}},
-	{name: "google", want: []string{"thinks Say hello., calls echo", "result of echo", "says Done.", "idle"},
+	{name: "google", model: "gemini-task-model", can: `{"thinking":true}`, ask: `"thinkingConfig":{"includeThoughts":true}`,
+		want:     []string{"thinks Say hello., calls echo", "result of echo", "says Done.", "idle"},
 		sentBack: []string{`"text":"Say hello."`, `"thought":true`, `"thoughtSignature":"U0lHTkFUVVJF"`},
 		turns: [2][]string{{
 			`{"candidates":[{"content":{"role":"model","parts":[{"text":"Say hello.","thought":true}]},"index":0}],"usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":10,"totalTokenCount":110}}`,
@@ -81,45 +86,54 @@ var thinkingProviders = []thinkingProvider{
 		}}},
 }
 
-// TestThoughtsOfProviders does what TestThoughts does with the providers that sign or encrypt what their models think:
-// only what a person can read is reported, and all of it goes back.
+// serve plays the provider: it says what its model can do, checks that each turn asks for the model's thoughts, and
+// streams the first turn, or the last one, to a request that holds echo's result, which it keeps in second, and to one
+// without tools, as a conversation's title is asked for.
+func (p *thinkingProvider) serve(t *testing.T, second *atomic.Value) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, p.can) // a failed write fails the test's comparisons
+			return
+		}
+		raw, _ := io.ReadAll(r.Body) // as above
+		body := string(raw)
+		if !strings.Contains(body, p.ask) {
+			t.Errorf("a turn doesn't ask for the model's thoughts with %s: %s", p.ask, body)
+		}
+		turn := p.turns[1]
+		if strings.Contains(body, "echo ran") {
+			second.Store(body)
+		} else if strings.Contains(body, "task_echo") {
+			turn = p.turns[0]
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, data := range turn {
+			var event struct {
+				Type string `json:"type"`
+			}
+			_ = json.Unmarshal([]byte(data), &event) // Google's events have no type
+			_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, data)
+		}
+	})
+}
+
+// TestThoughtsOfProviders does what TestThoughts does with the providers that tell what their models think only when
+// asked, and sign or encrypt it: every turn asks, only what a person can read is reported, and all of it goes back.
 func TestThoughtsOfProviders(t *testing.T) {
 	t.Parallel()
 	for _, p := range thinkingProviders {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
-			var mu sync.Mutex
-			var second string
-			b := newBedOn(t, p.name, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				body, _ := io.ReadAll(r.Body) // a failed read fails the comparison below
-				turn := p.turns[0]
-				// A conversation's title is asked for without tools.
-				if text := string(body); strings.Contains(text, "echo ran") {
-					mu.Lock()
-					second = text
-					mu.Unlock()
-					turn = p.turns[1]
-				} else if !strings.Contains(text, "task_echo") {
-					turn = p.turns[1]
-				}
-				w.Header().Set("Content-Type", "text/event-stream")
-				for _, data := range turn {
-					var event struct {
-						Type string `json:"type"`
-					}
-					_ = json.Unmarshal([]byte(data), &event) // Google's events have no type
-					_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, data)
-				}
-			}))
+			var second atomic.Value
+			b := newBedOn(t, p.name, p.model, p.serve(t, &second))
 			steps, _ := b.steps(t, session(&tool{name: "echo"}), "Do the task.")
 			if got := shown(steps); !slices.Equal(got, p.want) {
 				t.Errorf("steps:\n got %q\nwant %q", got, p.want)
 			}
-			mu.Lock()
-			defer mu.Unlock()
+			body, _ := second.Load().(string) // none came: every part below is missing
 			for _, part := range p.sentBack {
-				if !strings.Contains(second, part) {
-					t.Errorf("the second turn's request doesn't hold %s of the first's thoughts: %s", part, second)
+				if !strings.Contains(body, part) {
+					t.Errorf("the second turn's request doesn't hold %s of the first's thoughts: %s", part, body)
 				}
 			}
 		})

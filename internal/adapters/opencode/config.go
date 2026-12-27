@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -82,7 +83,8 @@ func (p *Program) configuration(s harness.Session, toolsURL, toolsSecret string,
 			"name": "Cobranch", "package": pkg,
 			// The proxy holds the provider's key, and puts it in place of whatever a request carries.
 			"settings": map[string]string{"baseURL": base, "apiKey": "none"},
-			"models":   map[string]any{p.settings.Model: map[string]any{"name": p.settings.Model, "limit": limit}},
+			"models": map[string]any{p.settings.Model: map[string]any{"name": p.settings.Model, "limit": limit,
+				"settings": thinkingSettings(p.settings.Provider, p.settings.Thinking)}},
 		}},
 		"mcp": map[string]any{"servers": map[string]any{toolServerName: map[string]any{
 			"type": "remote", "url": toolsURL, "oauth": false, "codemode": false,
@@ -102,4 +104,21 @@ func (p *Program) configuration(s harness.Session, toolsURL, toolsSecret string,
 		return nil, fmt.Errorf("writing OpenCode's configuration: %w", err)
 	}
 	return raw, nil
+}
+
+// thinkingSettings are the settings with which OpenCode asks a model of provider for its thoughts as t says, in the
+// words of the package that speaks the provider's API.
+func thinkingSettings(provider string, t models.Thinking) map[string]any {
+	switch {
+	case !t.Asked:
+		return map[string]any{}
+	case provider == "google" && t.Budget != 0:
+		return map[string]any{"thinkingConfig": map[string]any{"includeThoughts": true, "thinkingBudget": t.Budget}}
+	case provider == "google":
+		return map[string]any{"thinkingConfig": map[string]any{"includeThoughts": true}}
+	case t.Budget != 0:
+		return map[string]any{"thinking": map[string]any{"type": "enabled", "budgetTokens": t.Budget}}
+	default:
+		return map[string]any{"thinking": map[string]any{"type": "adaptive", "display": "summarized"}}
+	}
 }
