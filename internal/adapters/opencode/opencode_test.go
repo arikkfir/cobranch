@@ -297,7 +297,8 @@ func newBedOn(t *testing.T, provider, name string, maxTokens int, upstream http.
 		"XDG_DATA_HOME=" + filepath.Join(home, ".local/share"), "XDG_STATE_HOME=" + filepath.Join(home, ".local/state"),
 		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache")}
 	return &bed{meter: spent, dir: dir, pushedCalls: &pushedCalls, program: opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", binary}, Dir: dir,
-		Env: env, Provider: provider, Model: name, ModelURL: proxy.URL, MaxTokens: maxTokens, Thinking: thinking, Version: "test"})}
+		ConfigDir: filepath.Join(home, "cobranch-opencode"), Env: env, Provider: provider, Model: name, ModelURL: proxy.URL, MaxTokens: maxTokens,
+		Thinking: thinking, Version: "test"})}
 }
 
 // session is the bed's session with tools.
@@ -509,6 +510,36 @@ func TestResumed(t *testing.T) {
 	}
 }
 
+// TestNextTask starts OpenCode for a drive's task that plans and then for the one that works its plan, in one
+// conversation: the second's model reads what the first said and is offered the tools that edit, which the first's
+// wasn't, and the repository's rules, unchanged, reach the conversation once.
+func TestNextTask(t *testing.T) {
+	t.Parallel()
+	b := newBed(t, func(a asked) answer {
+		if strings.Contains(a.Users, "WORK-THE-PLAN") {
+			return answer{text: "Worked."}
+		}
+		return answer{text: "THE-PLAN"}
+	})
+	planning, working := session(), session()
+	planning.Agent, working.Agent, working.ReadOnly = "issue", "issue", false
+	b.steps(t, planning, "PLAN-IT")
+	if _, resumed := b.steps(t, working, "WORK-THE-PLAN"); !resumed {
+		t.Error("the second task didn't find the first's conversation")
+	}
+	requests := b.model.requests()
+	first, last := requests[0], requests[len(requests)-1]
+	if !strings.Contains(last.Users, "PLAN-IT") {
+		t.Errorf("the second task's model didn't read the first's conversation: %q", last.Users)
+	}
+	if slices.Contains(first.Tools, "edit") || !slices.Contains(last.Tools, "edit") {
+		t.Errorf("the tools are %v and then %v, want those that edit for the second task alone", first.Tools, last.Tools)
+	}
+	if n := strings.Count(last.System+last.Users, rulesMark); n != 1 {
+		t.Errorf("the second task's model reads the repository's rules %d times, want once", n)
+	}
+}
+
 // TestGaveUp has the model's proxy refuse a turn, as it does at the task's cap: OpenCode gives up at once, with the
 // proxy's reason.
 func TestGaveUp(t *testing.T) {
@@ -593,7 +624,7 @@ func TestUnfit(t *testing.T) {
 	if err := os.WriteFile(notABuild, []byte("#!/bin/sh\nexit 127\n"), 0o700); err != nil { //nolint:gosec // a stand-in that must run
 		t.Fatal(err)
 	}
-	p := opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", notABuild}, Dir: t.TempDir()})
+	p := opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", notABuild}, Dir: t.TempDir(), ConfigDir: t.TempDir()})
 	_, err := p.Start(t.Context(), harness.Session{Key: "k", Agent: "review"})
 	var unfit *harness.UnfitError
 	if !errors.As(err, &unfit) || !strings.Contains(unfit.Reason, "glibc") {

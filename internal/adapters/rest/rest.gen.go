@@ -5108,6 +5108,9 @@ type Drive struct {
 	// Needs What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
 	Needs *DriveNeed `json:"needs,omitempty"`
 
+	// Notes What a drive's agent last wrote of its work: what it did, what it decided and what is next, in Markdown. Absent until it did, and once the artifact was deleted.
+	Notes *DriveNotes `json:"notes,omitempty"`
+
 	// PausedAt When a person paused it; absent while it isn't. A paused drive keeps its state and starts no task.
 	PausedAt *time.Time `json:"pausedAt,omitempty"`
 
@@ -5136,6 +5139,15 @@ type DriveEndReason string
 
 // DriveNeed What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
 type DriveNeed string
+
+// DriveNotes What a drive's agent last wrote of its work: what it did, what it decided and what is next, in Markdown. Absent until it did, and once the artifact was deleted.
+type DriveNotes struct {
+	// ArtifactID The artifact that holds them, whose newest version is what they say now.
+	ArtifactID openapi_types.UUID `json:"artifactID"`
+
+	// TaskNumber The task that last wrote them; absent once it is gone.
+	TaskNumber *int64 `json:"taskNumber,omitempty"`
+}
 
 // DrivePlan One version of what an agent means to do about an issue, a message of the issue's chat.
 type DrivePlan struct {
@@ -6096,6 +6108,12 @@ type IssueLiveBranch struct {
 		Id   openapi_types.UUID `json:"id"`
 		Slug string             `json:"slug"`
 	} `json:"repository"`
+}
+
+// IssueNotesInput An agent's notes on its work.
+type IssueNotesInput struct {
+	// Body The whole page, in Markdown, 1 to 6000 characters, in place of what the notes said before.
+	Body string `json:"body"`
 }
 
 // IssuePatch What changes an issue, as a merge patch; a field left out keeps its value.
@@ -11547,6 +11565,9 @@ type PostIssueChatMessageJSONRequestBody = ChatMessageInput
 // EditIssueChatMessageApplicationMergePatchPlusJSONRequestBody defines body for EditIssueChatMessage for application/merge-patch+json ContentType.
 type EditIssueChatMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
+// WriteIssueNotesJSONRequestBody defines body for WriteIssueNotes for application/json ContentType.
+type WriteIssueNotesJSONRequestBody = IssueNotesInput
+
 // PostIssuePlanJSONRequestBody defines body for PostIssuePlan for application/json ContentType.
 type PostIssuePlanJSONRequestBody = IssuePlanInput
 
@@ -12107,9 +12128,12 @@ type ServerInterface interface {
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
 	// (GET /orgs/{org}/issues/{number}/chat/updates)
 	ListIssueChatUpdates(w http.ResponseWriter, r *http.Request, org Org, number Number, params ListIssueChatUpdatesParams)
-	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	// (GET /orgs/{org}/issues/{number}/drive)
 	GetIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number, params GetIssueDriveParams)
+	// WriteIssueNotes Writes the notes of an issue's agent on its work: what it did, what it decided and what is next. They are a Markdown artifact on the issue, open to its readers, which gets another version each time. Only the newest task of the issue's drive writes them, with its own token, and it takes issues.write on the issue. Writing what the task wrote last again answers the drive as it is while they are on the issue. A paused drive answers 409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
+	// (POST /orgs/{org}/issues/{number}/drive/notes)
+	WriteIssueNotes(w http.ResponseWriter, r *http.Request, org Org, number Number)
 	// PauseIssueDrive Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers 409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
 	// (POST /orgs/{org}/issues/{number}/drive/pause)
 	PauseIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number)
@@ -18759,6 +18783,41 @@ func (siw *ServerInterfaceWrapper) GetIssueDrive(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetIssueDrive(w, r, org, number, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteIssueNotes operation middleware
+func (siw *ServerInterfaceWrapper) WriteIssueNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteIssueNotes(w, r, org, number)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33242,6 +33301,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/issues/{number}/access/{principal}", wrapper.UnshareIssue)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive", wrapper.GetIssueDrive)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans", wrapper.PostIssuePlan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/notes", wrapper.WriteIssueNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans/{plan}/approve", wrapper.ApproveIssuePlan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes", wrapper.RequestIssuePlanChanges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/pause", wrapper.PauseIssueDrive)
@@ -46265,6 +46325,129 @@ type GetIssueDrivedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetIssueDrivedefaultApplicationProblemPlusJSONResponse) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotesRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+	Body   *WriteIssueNotesJSONRequestBody
+}
+
+type WriteIssueNotesResponseObject interface {
+	VisitWriteIssueNotesResponse(w http.ResponseWriter) error
+}
+
+type WriteIssueNotes201ResponseHeaders struct {
+	ETag     string
+	Location string
+}
+
+type WriteIssueNotes201JSONResponse struct {
+	Body    Drive
+	Headers WriteIssueNotes201ResponseHeaders
+}
+
+func (response WriteIssueNotes201JSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotes400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response WriteIssueNotes400ApplicationProblemPlusJSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotes401ApplicationProblemPlusJSONResponse Problem
+
+func (response WriteIssueNotes401ApplicationProblemPlusJSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotes403ApplicationProblemPlusJSONResponse Problem
+
+func (response WriteIssueNotes403ApplicationProblemPlusJSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotes404ApplicationProblemPlusJSONResponse Problem
+
+func (response WriteIssueNotes404ApplicationProblemPlusJSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotes409ApplicationProblemPlusJSONResponse Problem
+
+func (response WriteIssueNotes409ApplicationProblemPlusJSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteIssueNotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response WriteIssueNotesdefaultApplicationProblemPlusJSONResponse) VisitWriteIssueNotesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -72005,9 +72188,12 @@ type StrictServerInterface interface {
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
 	// (GET /orgs/{org}/issues/{number}/chat/updates)
 	ListIssueChatUpdates(ctx context.Context, request ListIssueChatUpdatesRequestObject) (ListIssueChatUpdatesResponseObject, error)
-	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	// (GET /orgs/{org}/issues/{number}/drive)
 	GetIssueDrive(ctx context.Context, request GetIssueDriveRequestObject) (GetIssueDriveResponseObject, error)
+	// WriteIssueNotes Writes the notes of an issue's agent on its work: what it did, what it decided and what is next. They are a Markdown artifact on the issue, open to its readers, which gets another version each time. Only the newest task of the issue's drive writes them, with its own token, and it takes issues.write on the issue. Writing what the task wrote last again answers the drive as it is while they are on the issue. A paused drive answers 409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
+	// (POST /orgs/{org}/issues/{number}/drive/notes)
+	WriteIssueNotes(ctx context.Context, request WriteIssueNotesRequestObject) (WriteIssueNotesResponseObject, error)
 	// PauseIssueDrive Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers 409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
 	// (POST /orgs/{org}/issues/{number}/drive/pause)
 	PauseIssueDrive(ctx context.Context, request PauseIssueDriveRequestObject) (PauseIssueDriveResponseObject, error)
@@ -76340,6 +76526,40 @@ func (sh *strictHandler) GetIssueDrive(w http.ResponseWriter, r *http.Request, o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetIssueDriveResponseObject); ok {
 		if err := validResponse.VisitGetIssueDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WriteIssueNotes operation middleware
+func (sh *strictHandler) WriteIssueNotes(w http.ResponseWriter, r *http.Request, org Org, number Number) {
+	var request WriteIssueNotesRequestObject
+
+	request.Org = org
+	request.Number = number
+
+	var body WriteIssueNotesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.WriteIssueNotes(ctx, request.(WriteIssueNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WriteIssueNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WriteIssueNotesResponseObject); ok {
+		if err := validResponse.VisitWriteIssueNotesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

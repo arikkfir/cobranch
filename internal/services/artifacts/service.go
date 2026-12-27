@@ -289,6 +289,24 @@ func (s *Service) Create(ctx context.Context, v Viewer, orgID, repoID uuid.UUID,
 	return a, true, nil
 }
 
+// Draft answers the artifact that in makes for v, attached to no repository, with its makers' roles as Create gives
+// them, and the most bytes the organization's artifacts may take. It checks no permission and writes nothing: its caller,
+// who writes the artifact in a transaction of its own, checks what that takes.
+func (s *Service) Draft(ctx context.Context, v Viewer, orgID uuid.UUID, in Input) (_ NewArtifact, limit int64, err error) {
+	ctx, span := tracer.Start(ctx, "artifacts.Service.Draft", trace.WithAttributes(orgAttr(orgID)))
+	defer span.End()
+	defer func() { record(span, err) }()
+	if in, err = Validate(in); err != nil {
+		return NewArtifact{}, 0, err
+	}
+	l, err := s.organizationLimits(ctx, orgID)
+	if err != nil {
+		return NewArtifact{}, 0, err
+	}
+	in.ID = s.newID()
+	return newArtifact(ctx, v, orgID, uuid.Nil, in), l.ArtifactsPerOrganization, nil
+}
+
 // holdsArtifacts reports whether a principal of kind may hold a role on an artifact, and so make one: a person, an API
 // key or an agent. A job or a target holds none; its run's or delivery's token reads the organization while it runs, but
 // makes no artifact, which it would own and reach from every later run.

@@ -1,11 +1,13 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"cobranch.dev/internal/services/agents"
@@ -23,10 +25,11 @@ type Coder interface {
 
 // Session is a task's conversation with a Coder's program.
 type Session struct {
-	// Key names the conversation, the same in every pod of the task, so that the program of a later pod carries on
-	// the one an earlier pod's saved.
+	// Key names the conversation, the same in every pod of the task and in every task of a drive, so that the program
+	// of a later pod carries on the one an earlier pod's saved.
 	Key string
-	// Agent names what the program works as, the task's kind.
+	// Agent names what the program works as: the task's kind, and one name for all of a drive's tasks, since the
+	// program keeps it with the conversation.
 	Agent string
 	// Prompt is the task's system prompt, and SubagentPrompt the one of each subagent the model hands work to.
 	Prompt, SubagentPrompt string
@@ -76,6 +79,8 @@ const (
 	// carryOn is for a program that found the conversation saved.
 	carryOn = "Your task's pod started again, with the conversation it had. Check what your last step left, and carry on " +
 		"from where you stopped."
+	// newClone is for the first pod of a drive's task that found the conversation, but not the files it speaks of.
+	newClone = "The workspace is a fresh clone of the repository: whatever your earlier tasks hadn't pushed is gone."
 	// startOver is for one that didn't: the conversation went with the pod.
 	startOver = "An earlier pod of this task was lost with its conversation, so you start over. Check what the task " +
 		"already did before you do it again."
@@ -193,9 +198,9 @@ func (r *run) open(ctx context.Context, c Coding, text string) error {
 // task ends in to finished, and whether its kind lets it change files.
 func (r *run) session(finished chan<- agents.StateChange) Session {
 	t := r.work.Task
-	agent := t.Kind
-	if agent == "" {
-		agent = "task"
+	agent := cmp.Or(t.Kind, "task")
+	if r.work.Drive != nil {
+		agent = "issue"
 	}
 	finish := chatTool{spec: finishSpec, run: func(ctx context.Context, c Call) (string, error) {
 		change, refusal, err := r.outcome(ctx, c)
@@ -215,7 +220,7 @@ func (r *run) session(finished chan<- agents.StateChange) Session {
 	for _, tool := range append(r.toolset[:len(r.toolset):len(r.toolset)], finish) {
 		tools = append(tools, oneAtATime{Tool: tool, calling: &r.calling})
 	}
-	return Session{Key: t.ID.String(), Agent: agent, Prompt: r.system() + fmt.Sprintf(served, ToolPrefix),
+	return Session{Key: r.work.WorkspaceID().String(), Agent: agent, Prompt: r.system() + fmt.Sprintf(served, ToolPrefix),
 		SubagentPrompt: subagentPrompt, Rules: r.kit.Rules, Tools: tools, ReadOnly: r.kit.ReadOnly}
 }
 
@@ -234,8 +239,9 @@ func (o oneAtATime) Run(ctx context.Context, c Call) (string, error) {
 }
 
 // opening is the first message a pod's program gets, which it records when it is the harness's own: the task itself,
-// and for a pod that started again, whether its conversation was kept, and the answer to the question the earlier pod
-// waited on or else the call it stopped in.
+// which a drive's next task tells the conversation of the last one, and for a pod that started again, whether its
+// conversation was kept, and the answer to the question the earlier pod waited on or else the call it stopped in. The
+// conversation may lack a task whose model took no turn yet, so that one is told again.
 func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	var task, note string
 	in, err := r.began()
@@ -243,9 +249,15 @@ func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	case err != nil:
 		return "", err
 	case in == nil:
-		return r.entered(ctx)
-	case resumed:
+		text, err := r.entered(ctx)
+		if err != nil || !resumed || !r.clone.Fresh {
+			return text, err
+		}
+		return text + "\n\n" + newClone, r.append(ctx, agents.EntryInput, input{Text: newClone, By: byHarness})
+	case resumed && r.turned():
 		note = carryOn
+	case resumed:
+		task, note = in.Text+"\n\n", carryOn
 	default:
 		task, note = in.Text+"\n\n", startOver
 	}
@@ -262,6 +274,11 @@ func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 		note += "\n\n" + fmt.Sprintf(stoppedDuring, calledName(*r.interrupted))
 	}
 	return task + note, r.append(ctx, agents.EntryInput, input{Text: note, By: byHarness})
+}
+
+// turned reports whether the task's model took a turn, as its transcript tells.
+func (r *run) turned() bool {
+	return slices.ContainsFunc(r.entries, func(e agents.Entry) bool { return e.Kind == agents.EntryTurn })
 }
 
 // began is what the task began with, as its transcript's first entry holds it; nil for a transcript without one.

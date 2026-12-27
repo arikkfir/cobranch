@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/chats/chatstest"
 	"cobranch.dev/internal/services/issues"
@@ -78,6 +79,11 @@ func (s *Store) Drive(_ context.Context, issueID uuid.UUID) (issues.Drive, error
 	}
 	out := *d
 	out.Plans = slices.Clone(d.Plans)
+	if d.Notes != nil {
+		notes := *d.Notes
+		notes.Attached = s.place(issueID, notes.ArtifactID) >= 0
+		out.Notes = &notes
+	}
 	return out, nil
 }
 
@@ -138,6 +144,42 @@ func (s *Store) SaveDrive(ctx context.Context, actor uuid.UUID, c issues.DriveCh
 	events := s.Events[d.IssueID]
 	events[len(events)-1].Drive = &event
 	return nil
+}
+
+// SaveNotes writes page as the notes of d, over the artifact that holds them, or as a new one on the issue.
+func (s *Store) SaveNotes(ctx context.Context, actor uuid.UUID, issue issues.Issue, d issues.Drive, page artifacts.NewArtifact, limit int64) error {
+	kept := s.driveOf(issue.ID)
+	switch {
+	case s.Fail != nil:
+		return s.Fail
+	case kept == nil, kept.ID != d.ID, kept.Version != d.Version, kept.State == issues.DriveEnded:
+		return issues.ErrDriveChanged
+	}
+	notes := issues.Notes{ArtifactID: page.Artifact.ID, Head: 1, Body: page.First.Body, TaskNumber: kept.Task.Number}
+	var err error
+	if kept.Notes == nil {
+		err = s.AddFile(ctx, actor, issue, page, limit, true)
+	} else {
+		notes.ArtifactID, notes.Head = kept.Notes.ArtifactID, kept.Notes.Head+1
+		if s.place(issue.ID, notes.ArtifactID) < 0 {
+			err = s.Attach(ctx, actor, issue, notes.ArtifactID, true)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	kept.Notes = &notes
+	kept.Version++
+	s.happen()
+	return nil
+}
+
+// happen runs Meanwhile, once.
+func (s *Store) happen() {
+	if meanwhile := s.Meanwhile; meanwhile != nil {
+		s.Meanwhile = nil
+		meanwhile()
+	}
 }
 
 // savePlan records p, a new plan of d or actor's answer to the one that waits.

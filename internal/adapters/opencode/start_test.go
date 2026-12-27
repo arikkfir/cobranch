@@ -37,7 +37,7 @@ func TestStartWaitsForTools(t *testing.T) {
 			o := &slowOpenCode{states: tt.states}
 			server := httptest.NewServer(o)
 			t.Cleanup(server.Close)
-			work, err := opencode.New(opencode.Settings{Binaries: []string{standIn(t, server.URL)}, Dir: t.TempDir(), Env: os.Environ()}).
+			work, err := opencode.New(opencode.Settings{Binaries: []string{standIn(t, server.URL)}, Dir: t.TempDir(), ConfigDir: t.TempDir(), Env: os.Environ()}).
 				Start(t.Context(), harness.Session{Key: "01a2b8ab-886d-7ae8-b2ec-2a0e60f1ba04", Agent: "task"})
 			if err == nil {
 				err = work.Close(t.Context())

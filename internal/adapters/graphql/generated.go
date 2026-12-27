@@ -645,6 +645,7 @@ type ComplexityRoot struct {
 		EndedAt    func(childComplexity int) int
 		ID         func(childComplexity int) int
 		Needs      func(childComplexity int) int
+		Notes      func(childComplexity int) int
 		PausedAt   func(childComplexity int) int
 		PausedBy   func(childComplexity int) int
 		Plans      func(childComplexity int) int
@@ -653,6 +654,11 @@ type ComplexityRoot struct {
 		ThreadID   func(childComplexity int) int
 		UpdatedAt  func(childComplexity int) int
 		Version    func(childComplexity int) int
+	}
+
+	DriveNotes struct {
+		ArtifactID func(childComplexity int) int
+		TaskNumber func(childComplexity int) int
 	}
 
 	DrivePlan struct {
@@ -5224,6 +5230,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Drive.Needs(childComplexity), true
+	case "Drive.notes":
+		if e.ComplexityRoot.Drive.Notes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.Notes(childComplexity), true
 	case "Drive.pausedAt":
 		if e.ComplexityRoot.Drive.PausedAt == nil {
 			break
@@ -5272,6 +5284,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Drive.Version(childComplexity), true
+
+	case "DriveNotes.artifactID":
+		if e.ComplexityRoot.DriveNotes.ArtifactID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DriveNotes.ArtifactID(childComplexity), true
+	case "DriveNotes.taskNumber":
+		if e.ComplexityRoot.DriveNotes.TaskNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DriveNotes.TaskNumber(childComplexity), true
 
 	case "DrivePlan.answeredAt":
 		if e.ComplexityRoot.DrivePlan.AnsweredAt == nil {
@@ -16110,10 +16135,20 @@ type Drive {
   threadID: ID
   "Its plans, the first first. Only the newest may wait for an answer."
   plans: [DrivePlan!]!
+  "What its agent last wrote of its work; null until it did, and once their artifact was deleted."
+  notes: DriveNotes
   createdAt: Time!
   updatedAt: Time!
   "Counts its changes from 1."
   version: Int!
+}
+
+"What a drive's agent wrote of its work: what it did, what it decided and what is next."
+type DriveNotes {
+  "The artifact on the issue that holds them, in Markdown; its newest version is what they say now."
+  artifactID: ID!
+  "The task that last wrote them; null once it is gone."
+  taskNumber: Int
 }
 
 "One version of what an agent means to do about an issue, a message of the issue's chat."
@@ -20706,6 +20741,8 @@ func (ec *executionContext) childFields_Drive(ctx context.Context, field graphql
 		return ec.fieldContext_Drive_threadID(ctx, field)
 	case "plans":
 		return ec.fieldContext_Drive_plans(ctx, field)
+	case "notes":
+		return ec.fieldContext_Drive_notes(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Drive_createdAt(ctx, field)
 	case "updatedAt":
@@ -20714,6 +20751,16 @@ func (ec *executionContext) childFields_Drive(ctx context.Context, field graphql
 		return ec.fieldContext_Drive_version(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Drive", field.Name)
+}
+
+func (ec *executionContext) childFields_DriveNotes(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "artifactID":
+		return ec.fieldContext_DriveNotes_artifactID(ctx, field)
+	case "taskNumber":
+		return ec.fieldContext_DriveNotes_taskNumber(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DriveNotes", field.Name)
 }
 
 func (ec *executionContext) childFields_DrivePlan(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -40526,6 +40573,38 @@ func (ec *executionContext) fieldContext_Drive_plans(_ context.Context, field gr
 	return fc, nil
 }
 
+func (ec *executionContext) _Drive_notes(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_notes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Notes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *DriveNotes) graphql.Marshaler {
+			return ec.marshalODriveNotes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNotes(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_notes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Drive",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DriveNotes(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Drive_createdAt(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -40593,6 +40672,52 @@ func (ec *executionContext) _Drive_version(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_Drive_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Drive", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DriveNotes_artifactID(ctx context.Context, field graphql.CollectedField, obj *DriveNotes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DriveNotes_artifactID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ArtifactID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DriveNotes_artifactID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DriveNotes", field, false, false, "ID")
+}
+
+func (ec *executionContext) _DriveNotes_taskNumber(ctx context.Context, field graphql.CollectedField, obj *DriveNotes) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DriveNotes_taskNumber(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TaskNumber, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DriveNotes_taskNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DriveNotes", field, false, false, "Int")
 }
 
 func (ec *executionContext) _DrivePlan_number(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
@@ -82806,6 +82931,11 @@ func (ec *executionContext) _Drive(ctx context.Context, sel ast.SelectionSet, ob
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "notes":
+			out.Values[i] = ec._Drive_notes(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "createdAt":
 			out.Values[i] = ec._Drive_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -82819,6 +82949,44 @@ func (ec *executionContext) _Drive(ctx context.Context, sel ast.SelectionSet, ob
 		case "version":
 			out.Values[i] = ec._Drive_version(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var driveNotesImplementors = []string{"DriveNotes"}
+
+func (ec *executionContext) _DriveNotes(ctx context.Context, sel ast.SelectionSet, obj *DriveNotes) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, driveNotesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DriveNotes")
+		case "artifactID":
+			out.Values[i] = ec._DriveNotes_artifactID(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "taskNumber":
+			out.Values[i] = ec._DriveNotes_taskNumber(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -98855,6 +99023,13 @@ func (ec *executionContext) marshalODriveNeed2ᚖcobranchᚗdevᚋinternalᚋada
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalODriveNotes2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNotes(ctx context.Context, sel ast.SelectionSet, v *DriveNotes) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._DriveNotes(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOEndedCandidate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐEndedCandidate(ctx context.Context, sel ast.SelectionSet, v *EndedCandidate) graphql.Marshaler {

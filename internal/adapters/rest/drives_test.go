@@ -2,6 +2,7 @@ package rest
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"cobranch.dev/internal/services/agents"
@@ -73,6 +74,41 @@ func TestDriveAPI(t *testing.T) {
 	var ids chatIDs
 	for _, s := range steps {
 		s.run(t, f, "/v1/orgs/acme/issues/1", &ids)
+	}
+}
+
+// TestIssueNotesAPI has Scout write its notes on ACME-1, which Max reads on the issue.
+func TestIssueNotesAPI(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	withScoutsIssue(maxim)(f)
+	const issue = "/v1/orgs/acme/issues/1"
+	for _, refused := range []struct {
+		name   string
+		viewer func(f *orgFixture) *auth.Authentication
+		body   string
+		status int
+		code   string
+	}{
+		{"a person writes none", maxim, `{"body":"I moved it."}`, http.StatusForbidden, "auth.forbidden"},
+		{"nor does another of Scout's tasks", agentOnTask(1), `{"body":"I moved it."}`, http.StatusForbidden, "auth.forbidden"},
+		{"notes that say nothing", agentOnTask(4), `{"body":" "}`, http.StatusBadRequest, "body.empty"},
+		{"more than a page", agentOnTask(4), `{"body":"` + strings.Repeat("x", 7001) + `"}`, http.StatusBadRequest, "notes.too_long"},
+	} {
+		if rec := f.call(refused.viewer(f), http.MethodPost, issue+"/drive/notes", refused.body); rec.Code != refused.status || !strings.Contains(rec.Body.String(), `"code":"`+refused.code+`"`) {
+			t.Errorf("%s: %d, %s; want %d, %s", refused.name, rec.Code, rec.Body, refused.status, refused.code)
+		}
+	}
+	rec := f.call(agentOnTask(4)(f), http.MethodPost, issue+"/drive/notes", `{"body":"I moved it."}`)
+	version := rec.Header().Get("Location")
+	artifact, _ := strings.CutSuffix(version, "/versions/1")
+	id := artifact[strings.LastIndex(artifact, "/")+1:]
+	if rec.Code != http.StatusCreated || !strings.HasPrefix(rec.Header().Get("ETag"), `"2-`) || artifact == version ||
+		!strings.Contains(rec.Body.String(), `"notes":{"artifactID":"`+id+`","taskNumber":4}`) {
+		t.Fatalf("Scout's notes: %d at %q, %s", rec.Code, version, rec.Body)
+	}
+	if rec := f.call(&f.max, http.MethodGet, issue+"/artifacts", ""); !strings.Contains(rec.Body.String(), `"id":"`+id+`"`) || !strings.Contains(rec.Body.String(), `"title":"Scout's notes on ACME-1"`) {
+		t.Errorf("the issue's artifacts: %d, %s; want the notes", rec.Code, rec.Body)
 	}
 }
 

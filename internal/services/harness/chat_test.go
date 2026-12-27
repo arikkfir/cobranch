@@ -307,7 +307,7 @@ func checkoutCases() []chatCase {
 
 // pushesDriveBranch checks that a drive's task reads that its branch is the drive's, which people may push to.
 func pushesDriveBranch(t *testing.T, _ *cobranch, m *model) {
-	prompts(t, m, []string{"push branch acme-42-task-7 with git: people and jobs see only what you push", "push no other", "fetch it and build on what is there"},
+	prompts(t, m, []string{"push branch acme-42-task-7 with git: people and jobs see only what you push", "push no other", "run git fetch, and build on what they pushed"},
 		[]string{"is lost when the task ends"})
 }
 

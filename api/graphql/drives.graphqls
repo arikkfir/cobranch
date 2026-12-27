@@ -71,10 +71,20 @@ type Drive {
   threadID: ID
   "Its plans, the first first. Only the newest may wait for an answer."
   plans: [DrivePlan!]!
+  "What its agent last wrote of its work; null until it did, and once their artifact was deleted."
+  notes: DriveNotes
   createdAt: Time!
   updatedAt: Time!
   "Counts its changes from 1."
   version: Int!
+}
+
+"What a drive's agent wrote of its work: what it did, what it decided and what is next."
+type DriveNotes {
+  "The artifact on the issue that holds them, in Markdown; its newest version is what they say now."
+  artifactID: ID!
+  "The task that last wrote them; null once it is gone."
+  taskNumber: Int
 }
 
 "One version of what an agent means to do about an issue, a message of the issue's chat."

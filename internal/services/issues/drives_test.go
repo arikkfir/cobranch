@@ -6,11 +6,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -135,60 +138,64 @@ func TestDriveFromAssignmentToWork(t *testing.T) {
 	}
 }
 
-func TestPostPlan(t *testing.T) {
+// TestOwnTask checks that only the newest task of an issue's agent posts its plan or writes its notes, while the drive
+// goes on.
+func TestOwnTask(t *testing.T) {
 	t.Parallel()
+	do := map[string]func(ctx context.Context, f *agentFixture, v issues.Viewer, number int, body string) (issues.Drive, error){
+		"post a plan": func(ctx context.Context, f *agentFixture, v issues.Viewer, number int, body string) (d issues.Drive, err error) {
+			d, _, err = f.service.PostPlan(ctx, v, f.acme.ID, number, body)
+			return d, err //nolint:wrapcheck // the error under test
+		},
+		"write notes": func(ctx context.Context, f *agentFixture, v issues.Viewer, number int, body string) (issues.Drive, error) {
+			return f.service.WriteNotes(ctx, v, f.acme.ID, number, body)
+		},
+	}
 	tests := []struct {
 		name string
-		// as posts the plan: with the token of a task, or without one.
-		as     func(t *testing.T, f *agentFixture, issue issues.Issue) (context.Context, issues.Viewer)
-		body   string
-		want   error
-		number int
+		// as makes the request: with the token of a task, or without one. The issue's own task makes it without as.
+		as   func(t *testing.T, f *agentFixture, issue issues.Issue) (context.Context, issues.Viewer)
+		body string
+		want error
 	}{
-		{name: "its own task", number: 1},
-		{name: "an empty plan", body: " ", want: &orgs.ValidationError{}},
-		{name: "a person", want: auth.ErrForbidden, as: func(_ *testing.T, f *agentFixture, _ issues.Issue) (context.Context, issues.Viewer) {
+		{name: "its own task", body: thePlan},
+		{name: "its own task, with nothing to say", body: " ", want: &orgs.ValidationError{}},
+		{name: "a person", body: thePlan, want: auth.ErrForbidden, as: func(_ *testing.T, f *agentFixture, _ issues.Issue) (context.Context, issues.Viewer) {
 			return context.Background(), f.max
 		}},
-		{name: "the agent outside its task", want: auth.ErrForbidden, as: func(_ *testing.T, f *agentFixture, _ issues.Issue) (context.Context, issues.Viewer) {
+		{name: "the agent outside its task", body: thePlan, want: auth.ErrForbidden, as: func(_ *testing.T, f *agentFixture, _ issues.Issue) (context.Context, issues.Viewer) {
 			return context.Background(), f.builderViewer()
 		}},
-		{name: "another of the agent's tasks", want: auth.ErrForbidden, as: func(t *testing.T, f *agentFixture, _ issues.Issue) (context.Context, issues.Viewer) {
+		{name: "another of the agent's tasks", body: thePlan, want: auth.ErrForbidden, as: func(t *testing.T, f *agentFixture, _ issues.Issue) (context.Context, issues.Viewer) {
 			f.create(t, f.max, issues.Input{Title: "Another", AssigneeID: f.builder.ID})
 			return f.working(t, 2), f.builderViewer()
 		}},
-		{name: "once paused", want: issues.ErrDrivePaused, as: func(t *testing.T, f *agentFixture, issue issues.Issue) (context.Context, issues.Viewer) {
-			if _, err := f.service.PauseDrive(context.Background(), f.max, f.acme.ID, issue.Number); err != nil {
-				t.Fatal(err)
-			}
+		{name: "once paused", body: thePlan, want: issues.ErrDrivePaused, as: func(t *testing.T, f *agentFixture, issue issues.Issue) (context.Context, issues.Viewer) {
+			f.pause(t, issue)
 			return f.working(t, 1), f.builderViewer()
 		}},
-		{name: "once the issue is someone else's", want: issues.ErrDriveEnded, as: func(t *testing.T, f *agentFixture, issue issues.Issue) (context.Context, issues.Viewer) {
+		{name: "once the issue is someone else's", body: thePlan, want: issues.ErrDriveEnded, as: func(t *testing.T, f *agentFixture, issue issues.Issue) (context.Context, issues.Viewer) {
 			f.update(t, issue, issues.Patch{AssigneeID: &f.max.ID})
 			return f.working(t, 1), f.builderViewer()
 		}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			f := newAgentFixture(t)
-			issue := f.assigned(t)
-			ctx, v := f.working(t, 1), f.builderViewer()
-			if tt.as != nil {
-				ctx, v = tt.as(t, f, issue)
-			}
-			body := thePlan
-			if tt.body != "" {
-				body = tt.body
-			}
-			d, posted, err := f.service.PostPlan(ctx, v, f.acme.ID, issue.Number, body)
-			if failed(t, "PostPlan", err, tt.want) {
-				return
-			}
-			if !posted || len(d.Plans) != tt.number {
-				t.Errorf("PostPlan = %t with plans %+v; want plan %d", posted, d.Plans, tt.number)
-			}
-		})
+	for action, call := range do {
+		for _, tt := range tests {
+			t.Run(action+" by "+tt.name, func(t *testing.T) {
+				t.Parallel()
+				f := newAgentFixture(t)
+				issue := f.assigned(t)
+				ctx, v := f.working(t, 1), f.builderViewer()
+				if tt.as != nil {
+					ctx, v = tt.as(t, f, issue)
+				}
+				_, err := call(ctx, f, v, issue.Number, tt.body)
+				failed(t, action, err, tt.want)
+				if d := f.drive(t, issue); tt.want != nil && (len(d.Plans) > 0 || d.Notes != nil) {
+					t.Errorf("a refused call left plans %+v and notes %+v", d.Plans, d.Notes)
+				}
+			})
+		}
 	}
 }
 
@@ -469,6 +476,110 @@ func TestWorkSaysWhatAnEarlierTaskLeft(t *testing.T) {
 			task := f.task(t, tt.number)
 			if got := strings.Contains(task.Instructions, "An earlier task of yours began this work"); task.Kind != issues.KindTask || got != tt.want {
 				t.Errorf("task %d, of kind %s, says an earlier one began its work: %t; want %t", tt.number, task.Kind, got, tt.want)
+			}
+		})
+	}
+}
+
+// notes has the issue's agent write body as its notes, by its task of number, and answers the drive.
+func (f *agentFixture) notes(t *testing.T, issue issues.Issue, number int64, body string) issues.Drive {
+	t.Helper()
+	d, err := f.service.WriteNotes(f.working(t, number), f.builderViewer(), f.acme.ID, issue.Number, body)
+	if err != nil || d.Notes == nil {
+		t.Fatalf("WriteNotes by task %d = %+v, %v", number, d.Notes, err)
+	}
+	return d
+}
+
+func TestWriteNotes(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	issue := f.approved(t)
+	ctx := context.Background()
+	const first = "I moved the login. The tests are next."
+	d := f.notes(t, issue, 2, first)
+	written, err := f.service.Artifacts(ctx, f.max, f.acme.ID, issue.Number)
+	if err != nil || len(written) != 1 || written[0].ID != d.Notes.ArtifactID || written[0].Title != "Builder's notes on ACME-1" ||
+		written[0].Kind != artifacts.KindDocument || !written[0].OpenToReaders {
+		t.Fatalf("the issue's artifacts = %+v, %v; want the notes, open to its readers", written, err)
+	}
+	if again := f.notes(t, issue, 2, first); again.Version != d.Version || again.Notes.Head != 1 {
+		t.Errorf("the same notes again = version %d of the drive with %+v; want nothing changed", again.Version, again.Notes)
+	}
+	if err := f.service.Detach(ctx, f.max, f.acme.ID, issue.Number, d.Notes.ArtifactID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if again := f.notes(t, issue, 2, first); again.Notes.Head != 2 || !again.Notes.Attached {
+		t.Errorf("the same notes, taken off the issue = %+v; want them back on it", again.Notes)
+	}
+
+	f.pause(t, issue)
+	if _, err := f.service.ResumeDrive(ctx, f.max, f.acme.ID, issue.Number); err != nil {
+		t.Fatal(err)
+	}
+	if task := f.task(t, 3); !strings.Contains(task.Instructions, "## Your notes\n\n"+first+"\n\n## The issue's description") {
+		t.Errorf("the next task is told %q; want the notes in it", task.Instructions)
+	}
+	f.tasks.SetState(f.acme.ID, 3, agents.TaskRunning)
+	if next := f.notes(t, issue, 3, first); next.Notes.ArtifactID != d.Notes.ArtifactID || next.Notes.Head != 3 || next.Notes.TaskNumber != 3 {
+		t.Errorf("the next task's notes = %+v; want the next version of the same artifact", next.Notes)
+	}
+	var verr *orgs.ValidationError
+	if _, err := f.service.WriteNotes(f.working(t, 3), f.builderViewer(), f.acme.ID, issue.Number, strings.Repeat("é", issues.MaxNotes+1)); !errors.As(err, &verr) || verr.Code != "notes.too_long" {
+		t.Errorf("notes longer than a page = %v; want notes.too_long", err)
+	}
+	f.notes(t, issue, 3, strings.Repeat("é", issues.MaxNotes))
+}
+
+// TestPlanAgainAfterWork has the task that works post a second plan, whose changes the next task reads with its notes:
+// texts as long as a comment and a page may be, cut to what a task's instructions hold.
+func TestPlanAgainAfterWork(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	issue := f.approved(t)
+	page := strings.Repeat("é", issues.MaxNotes)
+	f.notes(t, issue, 2, page)
+	if _, _, err := f.service.PostPlan(f.working(t, 2), f.builderViewer(), f.acme.ID, issue.Number, strings.Repeat("p", chats.MaxBody)); err != nil {
+		t.Fatal(err)
+	}
+	f.tasks.SetState(f.acme.ID, 2, agents.TaskSucceeded)
+	if _, err := f.service.RequestPlanChanges(context.Background(), f.max, f.acme.ID, issue.Number, 2, strings.Repeat("c", chats.MaxBody)); err != nil {
+		t.Fatal(err)
+	}
+	task := f.task(t, 3)
+	if n := utf8.RuneCountInString(task.Instructions); task.Kind != issues.KindPlanTask || n > agents.MaxInstructions ||
+		!strings.Contains(task.Instructions, "## Your notes\n\n"+page+"\n\n## The issue's description\n\nIt fails.") {
+		t.Errorf("the next task, %q, is told %d characters, want the notes and the description among at most %d", task.Kind, n, agents.MaxInstructions)
+	}
+}
+
+// TestDriveReplacedMeanwhile has Max assign the issue anew between a write of the first drive's task and its answer.
+func TestDriveReplacedMeanwhile(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		write func(ctx context.Context, f *agentFixture, number int) error
+	}{
+		{"a plan", func(ctx context.Context, f *agentFixture, number int) error {
+			_, _, err := f.service.PostPlan(ctx, f.builderViewer(), f.acme.ID, number, thePlan)
+			return err //nolint:wrapcheck // the error under test
+		}},
+		{"notes", func(ctx context.Context, f *agentFixture, number int) error {
+			_, err := f.service.WriteNotes(ctx, f.builderViewer(), f.acme.ID, number, "I look around.")
+			return err //nolint:wrapcheck // the error under test
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			issue := f.assigned(t)
+			ctx := f.working(t, 1)
+			f.store.Meanwhile = func() {
+				f.update(t, issue, issues.Patch{AssigneeID: &uuid.Nil})
+				f.update(t, issue, issues.Patch{AssigneeID: &f.builder.ID})
+			}
+			if err := tt.write(ctx, f, issue.Number); !errors.Is(err, issues.ErrDriveChanged) {
+				t.Errorf("writing it = %v, want %v", err, issues.ErrDriveChanged)
 			}
 		})
 	}

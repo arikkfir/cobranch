@@ -994,11 +994,21 @@ type Drive struct {
 	// The thread of the issue's chat that its plans and its tasks talk in; null until one does.
 	ThreadID *string `json:"threadID,omitempty"`
 	// Its plans, the first first. Only the newest may wait for an answer.
-	Plans     []*DrivePlan `json:"plans"`
-	CreatedAt time.Time    `json:"createdAt"`
-	UpdatedAt time.Time    `json:"updatedAt"`
+	Plans []*DrivePlan `json:"plans"`
+	// What its agent last wrote of its work; null until it did, and once their artifact was deleted.
+	Notes     *DriveNotes `json:"notes,omitempty"`
+	CreatedAt time.Time   `json:"createdAt"`
+	UpdatedAt time.Time   `json:"updatedAt"`
 	// Counts its changes from 1.
 	Version int `json:"version"`
+}
+
+// What a drive's agent wrote of its work: what it did, what it decided and what is next.
+type DriveNotes struct {
+	// The artifact on the issue that holds them, in Markdown; its newest version is what they say now.
+	ArtifactID string `json:"artifactID"`
+	// The task that last wrote them; null once it is gone.
+	TaskNumber *int `json:"taskNumber,omitempty"`
 }
 
 // One version of what an agent means to do about an issue, a message of the issue's chat.

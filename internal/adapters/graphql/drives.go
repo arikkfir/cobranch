@@ -11,7 +11,7 @@ import (
 )
 
 // Drives is what the API needs of the issues' service to show and direct agents' work on issues. An agent posts its plan
-// through the REST API, which its tools call.
+// and writes its notes through the REST API, which its tools call.
 type Drives interface {
 	Drive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
 	ApprovePlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int) (issues.Drive, error)
@@ -59,6 +59,9 @@ func driveOf(d issues.Drive) *Drive {
 		ThreadID: unlessNil(d.ThreadID), Plans: mapAll(d.Plans, drivePlan), CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(), Version: int(d.Version)}
 	if t := d.Task; t != nil {
 		out.Task = &IssueTask{Number: int(t.Number), State: TaskState(strings.ToUpper(string(t.State)))}
+	}
+	if n := d.Notes; n != nil {
+		out.Notes = &DriveNotes{ArtifactID: n.ArtifactID.String(), TaskNumber: unlessZero(int(n.TaskNumber))}
 	}
 	return out
 }

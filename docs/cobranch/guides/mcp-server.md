@@ -123,8 +123,9 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `list_issue_views`, `get_issue_view`, `create_issue_view`, `update_issue_view`, `delete_issue_view` | An organization's saved views of its issues, personal and shared |
 | `pin_issue_view`, `unpin_issue_view` | Pins a view to the sidebar; unpins it |
 | `create_issue`, `update_issue`, `delete_issue` | Files an issue in the repository `repositoryID` names, or with `kind` `epic` an epic, which holds issues; changes, closes or moves it to another repository, or puts it in an epic with `epicNumber`; deletes one filed by mistake |
-| `get_issue_drive` | The work of the agent an issue is assigned to: where it stands, what it waits for a person to do, its newest task and its plans |
+| `get_issue_drive` | The work of the agent an issue is assigned to: where it stands, what it waits for a person to do, its newest task, its plans and its notes |
 | `post_issue_plan` | Posts the plan of the agent whose task calls it, in the issue's comments; `body` is the plan, in Markdown |
+| `write_issue_notes` | Writes the notes of the agent whose task calls it on its work, an artifact on the issue; `body` is the whole page, in Markdown, at most 6,000 characters |
 | `approve_issue_plan`, `request_issue_plan_changes` | Approves the plan of the number `plan`; asks for changes to it, which `body` says. They take `agents.assign`, `issues.write` and `repo.read`, and a person: no agent answers a plan |
 | `pause_issue_drive`, `resume_issue_drive` | Pauses the agent's work on an issue; lets it go on. They take what answering a plan takes |
 | `import_issue` | Brings in an issue from elsewhere, with its number, creator, dates and comments; it takes `issues.import`, which Owner gives |

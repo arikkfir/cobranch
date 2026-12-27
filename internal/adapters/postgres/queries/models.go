@@ -264,6 +264,7 @@ type Drive struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 	Version    int64
+	NotesID    *uuid.UUID
 }
 
 type Environment struct {

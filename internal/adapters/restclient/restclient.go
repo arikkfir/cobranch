@@ -26,7 +26,10 @@ type API struct {
 	api *ClientWithResponses
 }
 
-var _ harness.Cobranch = (*API)(nil)
+var (
+	_ harness.Cobranch = (*API)(nil)
+	_ harness.Drives   = (*API)(nil)
+)
 
 // New returns an API of the REST API that the REST server at url serves, under /v1/, as the token in tokenFile,
 // sending its requests through client, which retries what a retry may get past.
@@ -76,6 +79,22 @@ func (c *API) Work(ctx context.Context) (agents.Work, error) {
 		w.Drive = &agents.WorkDrive{ID: d.Id, BranchTaskNumber: deref(d.BranchTaskNumber, 0)}
 	}
 	return w, nil
+}
+
+// NotesTask answers the number of the task that last wrote the notes of the newest drive of the organization's issue; 0
+// for none (harness.Drives).
+func (c *API) NotesTask(ctx context.Context, org string, issueNumber int64) (int64, error) {
+	resp, err := c.api.GetIssueDriveWithResponse(ctx, org, int(issueNumber), nil)
+	if err != nil {
+		return 0, fmt.Errorf("reading the drive of issue %d: %w", issueNumber, err)
+	}
+	if resp.JSON200 == nil {
+		return 0, refused(fmt.Sprintf("reading the drive of issue %d", issueNumber), resp.StatusCode(), resp.Body)
+	}
+	if resp.JSON200.Notes == nil {
+		return 0, nil
+	}
+	return deref(resp.JSON200.Notes.TaskNumber, 0), nil
 }
 
 // Transcript lists every entry of the organization's task, in order, a page at a time (harness.Cobranch).

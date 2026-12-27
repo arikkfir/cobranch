@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"cobranch.dev/internal/adapters/workspace"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
+	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/reviewer"
 	"cobranch.dev/internal/system/buildinfo"
 	"cobranch.dev/internal/system/config"
@@ -30,7 +32,8 @@ import (
 const restTimeout = time.Minute
 
 // runAgent works the task its token names until the task ends: the harness in the task's pod, which the controller
-// starts, fitted to review tasks, with OpenCode taking the task's turns where the pod holds its builds. It exits cleanly once the task ends or Cobranch refuses its token, and fails on what a restart may get past,
+// starts, fitted to the tasks of reviews and of issues, with OpenCode taking the task's turns where the pod holds its
+// builds. It exits cleanly once the task ends or Cobranch refuses its token, and fails on what a restart may get past,
 // for the controller to start the pod again.
 func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	flush, err := telemetry.Setup(ctx, lookup, logs, "agent", buildinfo.Version())
@@ -61,10 +64,12 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	if len(cfg.OpenCodeBinaries) > 0 {
 		tools = nil // OpenCode's own file, search and shell tools take their place
 	}
+	work := harness.NewIssueWork(api, api)
 	h := harness.New(api, model, cfg.MaxTurns, tools...).WithCheckout(ws).Handle(agents.KindReview, reviewer.New(api)).
-		Handle(agents.KindJob, harness.JobRun{})
+		Handle(agents.KindJob, harness.JobRun{}).Handle(issues.KindPlanTask, work).Handle(issues.KindTask, work)
 	if len(cfg.OpenCodeBinaries) > 0 {
-		h.WithCoder(opencode.New(opencode.Settings{Binaries: cfg.OpenCodeBinaries, Dir: cfg.Workspace, Env: ws.Environment(),
+		h.WithCoder(opencode.New(opencode.Settings{Binaries: cfg.OpenCodeBinaries, Dir: cfg.Workspace,
+			ConfigDir: filepath.Join(os.TempDir(), "cobranch-opencode"), Env: ws.Environment(),
 			Provider: cfg.ModelProvider, Model: cfg.Model, ModelURL: cfg.ModelURL.String(), MaxTokens: cfg.ModelMaxTokens,
 			MaxInputTokens: cfg.ModelMaxInputTokens, Thinking: thinking, Version: buildinfo.Version()}))
 	}

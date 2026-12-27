@@ -198,6 +198,8 @@ type Settings struct {
 	// OpenCodeAgents are the usernames of the agents whose reviews OpenCode works, in place of the harness's own loop,
 	// while the two are compared.
 	OpenCodeAgents []string
+	// HasOpenCode says the installation names OpenCode's image, without which no drive's task runs.
+	HasOpenCode bool
 }
 
 // Service runs the agents' tasks in pods.

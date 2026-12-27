@@ -215,7 +215,37 @@ func coderCases() []harnessCase {
 				t.Errorf("%d calls of the task's tool ran at once, want one", most)
 			}
 		})
-	return slices.Concat(cases, restartedCoderCases(), cutShortCoderCases(), timedCoderCases())
+	return slices.Concat(cases, restartedCoderCases(), cutShortCoderCases(), timedCoderCases(), driveCoderCases())
+}
+
+// driveCoderCases are the cases of a drive's tasks, which take turns in one conversation.
+func driveCoderCases() []harnessCase {
+	const task = "# Sweep\n\nSweep the floor."
+	drive := &agents.WorkDrive{ID: uuid.MustParse("01a279d1-0000-7000-8000-00000000d41e")}
+	begun := entry(nil, agents.EntryInput, `{"text":"# Sweep\n\nSweep the floor."}`)
+	sent := func(want func(text string) bool) func(t *testing.T, _ *cobranch, p *program, _ *echo) {
+		return func(t *testing.T, _ *cobranch, p *program, _ *echo) {
+			if len(p.sent) != 1 || !want(p.sent[0]) {
+				t.Errorf("the program was sent %q", p.sent)
+			}
+			if p.session.Key != drive.ID.String() || p.session.Agent != "issue" {
+				t.Errorf("the session is %q as %q, want the drive's, whichever of its tasks this is", p.session.Key, p.session.Agent)
+			}
+		}
+	}
+	var cases []harnessCase
+	add := adder(&cases)
+	add(harnessCase{name: "a drive's first task", drive: drive, kind: &kind{}, want: kinds("input", "turn", "state"),
+		program: &program{rounds: [][]act{finishing()}}}, sent(func(text string) bool { return text == task }))
+	add(harnessCase{name: "a drive's next task, told to the conversation of the last", drive: drive, kind: &kind{}, want: kinds("input", "turn", "state"),
+		program: &program{resumed: true, rounds: [][]act{finishing()}}}, sent(func(text string) bool { return text == task }))
+	add(harnessCase{name: "a drive's next task, whose clone the last one removed", drive: drive, kind: &kind{}, want: kinds("input", "input", "turn", "state"),
+		program: &program{resumed: true, rounds: [][]act{finishing()}}, checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7", Fresh: true}}},
+		sent(func(text string) bool { return strings.HasPrefix(text, task+"\n\nThe workspace is a fresh clone") }))
+	add(harnessCase{name: "a drive's task whose pod started again before its model took a turn", drive: drive, kind: &kind{}, entries: begun,
+		want: kinds("input", "input", "turn", "state"), program: &program{resumed: true, rounds: [][]act{finishing()}}},
+		sent(func(text string) bool { return strings.HasPrefix(text, task+"\n\nYour task's pod started again") }))
+	return cases
 }
 
 // timedCoderCases are the cases of a program's task at its kind's timeout.

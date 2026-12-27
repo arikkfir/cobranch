@@ -72,8 +72,8 @@ func (r *run) where() string {
 			"Commit there, as " + r.work.AgentEmail + ", and push branch " + c.Branch + " with git: "
 		switch {
 		case r.work.Drive != nil:
-			out += "people and jobs see only what you push. The branch is your work's own on this issue: push no other. People may push to it too, " +
-				"so before you go on, fetch it and build on what is there."
+			out += "people and jobs see only what you push. The branch is your work's own on this issue: push no other. People may push to it too: " +
+				"before you go on, run git fetch, and build on what they pushed."
 		case r.work.Task.Branch == "":
 			out += "what you don't push is lost when the task ends. The branch is the task's own: push no other."
 		default:

@@ -65,7 +65,7 @@ func (c *API) RepositoryReviewers(ctx context.Context, org, repo string) ([]revi
 	return out, nil
 }
 
-// Permissions answers the permissions the token holds on the repository (reviewer.API): reviewer.ErrNotFound when it
+// Permissions answers the permissions the token holds on the repository (reviewer.API): harness.ErrNotFound when it
 // may not read it.
 func (c *API) Permissions(ctx context.Context, org, repo string) ([]string, error) {
 	resp, err := c.api.GetRepositoryWithResponse(ctx, org, repo, nil)
@@ -228,10 +228,10 @@ func (c *API) Resolve(ctx context.Context, org, repo, branch string, thread uuid
 	return nil
 }
 
-// notFound is err, or reviewer.ErrNotFound beside it for a 404.
+// notFound is err, or harness.ErrNotFound beside it for a 404.
 func notFound(err error, status int) error {
 	if status == http.StatusNotFound {
-		return fmt.Errorf("%w: %w", reviewer.ErrNotFound, err)
+		return fmt.Errorf("%w: %w", harness.ErrNotFound, err)
 	}
 	return err
 }

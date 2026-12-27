@@ -52,7 +52,7 @@ func newAgentFixture(t *testing.T) *agentFixture {
 	f.orgs.Grant(f.tara.ID, auth.RoleReader, auth.ScopeRepository, f.website.ID)
 	f.chats = chatstest.NewStore()
 	f.store.Heads = map[uuid.UUID]string{f.website.ID: websiteHead}
-	f.service.WithAgents(agents.NewService(f.tasks, auth.NewAuthorizer(f.orgs)), f.tasks, issuestest.Comments{Store: f.chats, Issues: f.store})
+	f.service.WithAgents(agents.NewService(f.tasks, auth.NewAuthorizer(f.orgs)), f.tasks, issuestest.Comments{Store: f.chats, Issues: f.store}).WithFiles(&storing{})
 	f.store.Tasks = f.tasks
 	return f
 }
@@ -119,7 +119,7 @@ func TestAssignAnAgent(t *testing.T) {
 			in: func(*agentFixture) issues.Input {
 				return issues.Input{Title: strings.Repeat("t", issues.MaxTitle), Description: long}
 			},
-			title: "Plan ACME-1 " + strings.Repeat("t", agents.MaxTitle-len("Plan ACME-1 ")), instructions: "…it goes on: read the issue and its comments for the rest."},
+			title: "Plan ACME-1 " + strings.Repeat("t", agents.MaxTitle-len("Plan ACME-1 ")), instructions: "…it goes on: read the rest on the issue, in its description, its comments or its artifacts."},
 		{name: "without agents.assign", v: func(f *agentFixture) issues.Viewer { return f.tara },
 			in: func(*agentFixture) issues.Input { return issues.Input{Title: "Fix"} }, want: auth.ErrForbidden},
 		{name: "a repository the assigner doesn't read", v: func(f *agentFixture) issues.Viewer { return f.tom },

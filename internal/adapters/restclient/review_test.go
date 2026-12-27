@@ -18,7 +18,7 @@ import (
 
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
-	"cobranch.dev/internal/services/reviewer"
+	"cobranch.dev/internal/services/harness"
 )
 
 var reviewedSHA = strings.Repeat("a", 40)
@@ -154,20 +154,20 @@ func TestReviewerReads(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(d, want) {
 		t.Errorf("BranchDiff() = %+v, %v", d, err)
 	}
-	if _, err := c.BranchDiff(ctx, "acme", "website", "gone"); !errors.Is(err, reviewer.ErrNotFound) || !strings.Contains(err.Error(), "No such branch.") {
+	if _, err := c.BranchDiff(ctx, "acme", "website", "gone"); !errors.Is(err, harness.ErrNotFound) || !strings.Contains(err.Error(), "No such branch.") {
 		t.Errorf("BranchDiff(a branch that is gone) = %v", err)
 	}
 	if held, err := c.Permissions(ctx, "acme", "website"); err != nil || !reflect.DeepEqual(held, []string{"repo.read", "reviews.submit"}) {
 		t.Errorf("Permissions() = %v, %v", held, err)
 	}
-	if _, err := c.Permissions(ctx, "acme", "hidden"); !errors.Is(err, reviewer.ErrNotFound) {
+	if _, err := c.Permissions(ctx, "acme", "hidden"); !errors.Is(err, harness.ErrNotFound) {
 		t.Errorf("Permissions(a repository it may not see) = %v", err)
 	}
 	f, err := c.File(ctx, "acme", "website", "main", "cobranch-review.yaml")
 	if err != nil || f.Text != "maxDiffLines: 9" || f.Kind != code.KindBlob || f.Commit != "ddd" {
 		t.Errorf("File() = %+v, %v", f, err)
 	}
-	if _, err := c.File(ctx, "acme", "website", "main", "missing.md"); !errors.Is(err, reviewer.ErrNotFound) {
+	if _, err := c.File(ctx, "acme", "website", "main", "missing.md"); !errors.Is(err, harness.ErrNotFound) {
 		t.Errorf("File(a missing file) = %v", err)
 	}
 	tree, err := c.Tree(ctx, "acme", "website", "main", "docs")
@@ -196,7 +196,7 @@ func TestReviewerSettlesThreads(t *testing.T) {
 		th.Messages[0].Body != "Off by one." || th.Messages[0].Author.ID != agentID || th.Messages[1].DeletedAt == nil {
 		t.Errorf("the reviewer's thread = %+v", th)
 	}
-	if _, err := c.BranchThreads(ctx, "acme", "website", "gone"); !errors.Is(err, reviewer.ErrNotFound) {
+	if _, err := c.BranchThreads(ctx, "acme", "website", "gone"); !errors.Is(err, harness.ErrNotFound) {
 		t.Errorf("BranchThreads(a branch that is gone) = %v", err)
 	}
 	if err := c.Reply(ctx, "acme", "website", "feature", reviewThreadID, uuid.New(), "Back: the bound is gone."); err != nil {

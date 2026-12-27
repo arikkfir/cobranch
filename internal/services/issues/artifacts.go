@@ -77,13 +77,15 @@ type ArtifactStore interface {
 }
 
 // Files stores the bytes of a file and answers the artifact to write for them, with the most bytes the organization's
-// artifacts may take: *artifacts.Service. CheckFile refuses what StoreFile would, before there are bytes.
+// artifacts may take: *artifacts.Service. CheckFile refuses what StoreFile would, before there are bytes. Draft answers
+// the artifact to write for a text, as StoreFile does for a file.
 type Files interface {
 	CheckFile(ctx context.Context, v artifacts.Viewer, orgID uuid.UUID, name string) error
 	StoreFile(ctx context.Context, v artifacts.Viewer, orgID uuid.UUID, up artifacts.Upload) (artifacts.NewArtifact, int64, error)
+	Draft(ctx context.Context, v artifacts.Viewer, orgID uuid.UUID, in artifacts.Input) (artifacts.NewArtifact, int64, error)
 }
 
-// WithFiles has AddFile store files through files.
+// WithFiles has AddFile store files, and WriteNotes make its artifacts, through files.
 func (s *Service) WithFiles(files Files) *Service {
 	s.files = files
 	return s

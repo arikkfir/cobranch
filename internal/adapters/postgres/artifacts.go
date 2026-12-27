@@ -282,28 +282,34 @@ func (s *ArtifactStore) Delete(ctx context.Context, actor uuid.UUID, id uuid.UUI
 func (s *ArtifactStore) AddVersion(ctx context.Context, actor uuid.UUID, id uuid.UUID, version int64, in artifacts.VersionInput, taskID uuid.UUID, limit int64) (artifacts.Artifact, error) {
 	var out artifacts.Artifact
 	err := s.transact(ctx, s.db.Of(Artifacts, id), "adding the artifact's version", actor, func(ctx context.Context, q *queries.Queries) error {
-		before, err := lockArtifact(ctx, q, id, version)
-		if err != nil {
-			return err
+		err := addArtifactVersion(ctx, q, actor, id, version, in, taskID, limit)
+		if err == nil {
+			out, err = get(ctx, q, id)
 		}
-		if err := weighVersion(ctx, q, before.OrgID, in, limit); err != nil {
-			return err
-		}
-		number := before.HeadVersion + 1
-		if err := q.InsertArtifactVersion(ctx, queries.InsertArtifactVersionParams{ArtifactID: id, Number: number, ID: in.ID,
-			MediaType: in.MediaType, Body: in.Body, AuthorID: actor, TaskID: nullable(taskID), Note: in.Note}); err != nil {
-			return fmt.Errorf("inserting the version: %w", err)
-		}
-		if err := q.AdvanceArtifact(ctx, number, actor, id); err != nil {
-			return fmt.Errorf("advancing the artifact: %w", err)
-		}
-		if out, err = get(ctx, q, id); err != nil {
-			return err
-		}
-		return orgEvent(ctx, q, &before.OrgID, actor, "artifact.version_added", id, map[string]any{"number": number,
-			"mediaType": in.MediaType, "task": nullable(taskID)})
+		return err
 	})
 	return out, err
+}
+
+// addArtifactVersion adds the artifact's next version if it is still at version, with its event, in q's transaction.
+func addArtifactVersion(ctx context.Context, q *queries.Queries, actor, id uuid.UUID, version int64, in artifacts.VersionInput, taskID uuid.UUID, limit int64) error {
+	before, err := lockArtifact(ctx, q, id, version)
+	if err != nil {
+		return err
+	}
+	if err := weighVersion(ctx, q, before.OrgID, in, limit); err != nil {
+		return err
+	}
+	number := before.HeadVersion + 1
+	if err := q.InsertArtifactVersion(ctx, queries.InsertArtifactVersionParams{ArtifactID: id, Number: number, ID: in.ID,
+		MediaType: in.MediaType, Body: in.Body, AuthorID: actor, TaskID: nullable(taskID), Note: in.Note}); err != nil {
+		return fmt.Errorf("inserting the version: %w", err)
+	}
+	if err := q.AdvanceArtifact(ctx, number, actor, id); err != nil {
+		return fmt.Errorf("advancing the artifact: %w", err)
+	}
+	return orgEvent(ctx, q, &before.OrgID, actor, "artifact.version_added", id, map[string]any{"number": number,
+		"mediaType": in.MediaType, "task": nullable(taskID)})
 }
 
 // Versions lists the artifact's versions, newest first, without their bodies.

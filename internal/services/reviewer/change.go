@@ -22,7 +22,7 @@ var reviewPermissions = []string{"repo.read", "reviews.submit"}
 // whose agent may not read the repository, or may not submit reviews there, saying what a review takes.
 func (rv *review) permitted(ctx context.Context) (*harness.Kit, error) {
 	held, err := rv.api.Permissions(ctx, rv.org, rv.task.RepoSlug)
-	if err != nil && !errors.Is(err, ErrNotFound) {
+	if err != nil && !errors.Is(err, harness.ErrNotFound) {
 		return nil, fmt.Errorf("reading the agent's permissions on the repository: %w", err)
 	}
 	var missing []string
@@ -49,7 +49,7 @@ func forbidden(task agents.Task, missing string) harness.Kit {
 // saying what a review takes.
 func (rv *review) reviewers(ctx context.Context) ([]reviewers.RepositoryReviewer, *harness.Kit, error) {
 	list, err := rv.api.RepositoryReviewers(ctx, rv.org, rv.task.RepoSlug)
-	if errors.Is(err, ErrForbidden) || errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrForbidden) || errors.Is(err, harness.ErrNotFound) {
 		endKit := forbidden(rv.task, "repo.read")
 		return nil, &endKit, nil
 	}
@@ -62,7 +62,7 @@ func (rv *review) reviewers(ctx context.Context) ([]reviewers.RepositoryReviewer
 // change reads the branch's change. It ends a task whose branch is gone or moved on.
 func (rv *review) change(ctx context.Context) (code.Diff, *harness.Kit, error) {
 	d, err := rv.api.BranchDiff(ctx, rv.org, rv.task.RepoSlug, rv.task.Branch)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, harness.ErrNotFound) {
 		endKit := ending(agents.TaskFailed, "Branch "+rv.task.Branch+" is gone.")
 		return code.Diff{}, &endKit, nil
 	}

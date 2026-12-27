@@ -471,6 +471,99 @@ func (e DiffLineKind) Valid() bool {
 	}
 }
 
+// Defines values for DriveEndReason.
+const (
+	IssueClosed DriveEndReason = "issue_closed"
+	Reassigned  DriveEndReason = "reassigned"
+)
+
+// Valid indicates whether the value is a known member of the DriveEndReason enum.
+func (e DriveEndReason) Valid() bool {
+	switch e {
+	case IssueClosed:
+		return true
+	case Reassigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveNeed.
+const (
+	Answer   DriveNeed = "answer"
+	Approval DriveNeed = "approval"
+	Resume   DriveNeed = "resume"
+)
+
+// Valid indicates whether the value is a known member of the DriveNeed enum.
+func (e DriveNeed) Valid() bool {
+	switch e {
+	case Answer:
+		return true
+	case Approval:
+		return true
+	case Resume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrivePlanState.
+const (
+	DrivePlanStateApproved     DrivePlanState = "approved"
+	DrivePlanStateChangesAsked DrivePlanState = "changes_asked"
+	DrivePlanStateClosed       DrivePlanState = "closed"
+	DrivePlanStateReplaced     DrivePlanState = "replaced"
+	DrivePlanStateWaiting      DrivePlanState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DrivePlanState enum.
+func (e DrivePlanState) Valid() bool {
+	switch e {
+	case DrivePlanStateApproved:
+		return true
+	case DrivePlanStateChangesAsked:
+		return true
+	case DrivePlanStateClosed:
+		return true
+	case DrivePlanStateReplaced:
+		return true
+	case DrivePlanStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveState.
+const (
+	DriveStateAsleep   DriveState = "asleep"
+	DriveStateEnded    DriveState = "ended"
+	DriveStateNeedsYou DriveState = "needs_you"
+	DriveStatePlanning DriveState = "planning"
+	DriveStateWorking  DriveState = "working"
+)
+
+// Valid indicates whether the value is a known member of the DriveState enum.
+func (e DriveState) Valid() bool {
+	switch e {
+	case DriveStateAsleep:
+		return true
+	case DriveStateEnded:
+		return true
+	case DriveStateNeedsYou:
+		return true
+	case DriveStatePlanning:
+		return true
+	case DriveStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	FileKindBlob    FileKind = "blob"
@@ -1673,6 +1766,101 @@ type DiffLine struct {
 // DiffLineKind defines model for DiffLine.Kind.
 type DiffLineKind string
 
+// Drive One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
+type Drive struct {
+	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Agent Principal `json:"agent"`
+
+	// AssignedBy Who assigned the issue to the agent, whose permissions cap each of its tasks; absent once they are gone.
+	AssignedBy *Principal `json:"assignedBy,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+
+	// EndReason Why it ended; absent while it is live.
+	EndReason *DriveEndReason `json:"endReason,omitempty"`
+
+	// EndedAt When it ended; absent while it is live.
+	EndedAt *time.Time         `json:"endedAt,omitempty"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Needs What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+	Needs *DriveNeed `json:"needs,omitempty"`
+
+	// Notes What a drive's agent last wrote of its work: what it did, what it decided and what is next, in Markdown. Absent until it did, and once the artifact was deleted.
+	Notes *DriveNotes `json:"notes,omitempty"`
+
+	// PausedAt When a person paused it; absent while it isn't. A paused drive keeps its state and starts no task.
+	PausedAt *time.Time `json:"pausedAt,omitempty"`
+
+	// PausedBy Who paused it; absent while it isn't, and once they are gone.
+	PausedBy *Principal `json:"pausedBy,omitempty"`
+
+	// Plans Its plans, the first first. Only the newest may wait for an answer.
+	Plans []DrivePlan `json:"plans"`
+
+	// State Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+	State DriveState `json:"state"`
+
+	// Task The task an issue's agent assignee works on it in, the newest its assignment gave the agent, by its number among the organization's tasks; absent when no agent is assigned, for a viewer who doesn't read the repository the task works in, and to a visitor, who reads no agent's work.
+	Task *IssueTask `json:"task,omitempty"`
+
+	// ThreadID The thread of the issue's chat that its plans and its tasks talk in; absent until one does.
+	ThreadID  *openapi_types.UUID `json:"threadID,omitempty"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+
+	// Version Counts its changes from 1.
+	Version int64 `json:"version"`
+}
+
+// DriveEndReason Why it ended; absent while it is live.
+type DriveEndReason string
+
+// DriveNeed What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+type DriveNeed string
+
+// DriveNotes What a drive's agent last wrote of its work: what it did, what it decided and what is next, in Markdown. Absent until it did, and once the artifact was deleted.
+type DriveNotes struct {
+	// ArtifactID The artifact that holds them, whose newest version is what they say now.
+	ArtifactID openapi_types.UUID `json:"artifactID"`
+
+	// TaskNumber The task that last wrote them; absent once it is gone.
+	TaskNumber *int64 `json:"taskNumber,omitempty"`
+}
+
+// DrivePlan One version of what an agent means to do about an issue, a message of the issue's chat.
+type DrivePlan struct {
+	AnsweredAt *time.Time `json:"answeredAt,omitempty"`
+
+	// AnsweredBy Who approved it or asked for changes to it; absent while nobody has, and once they are gone.
+	AnsweredBy *Principal `json:"answeredBy,omitempty"`
+
+	// Body What it says, in Markdown; empty once its message was deleted.
+	Body      string             `json:"body"`
+	MessageID openapi_types.UUID `json:"messageID"`
+
+	// Number Its number in its drive, from 1.
+	Number   int       `json:"number"`
+	PostedAt time.Time `json:"postedAt"`
+
+	// ReplyID The message that asks for changes to it; absent for none.
+	ReplyID *openapi_types.UUID `json:"replyID,omitempty"`
+
+	// Request The changes asked for, in Markdown; absent for none.
+	Request *string `json:"request,omitempty"`
+
+	// State What became of it: waiting for a person's answer; approved; changes_asked; replaced by a newer one before anyone answered it; or closed with its drive, unanswered.
+	State DrivePlanState `json:"state"`
+
+	// TaskNumber The task that wrote it; absent once the task is gone.
+	TaskNumber *int64             `json:"taskNumber,omitempty"`
+	ThreadID   openapi_types.UUID `json:"threadID"`
+}
+
+// DrivePlanState What became of it: waiting for a person's answer; approved; changes_asked; replaced by a newer one before anyone answered it; or closed with its drive, unanswered.
+type DrivePlanState string
+
+// DriveState Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+type DriveState string
+
 // EndedCandidate The merge queue's candidate of the branch that landed or was ejected; left out when the queue built none, such as for a conflict.
 type EndedCandidate struct {
 	// Commit The candidate's merge commit.
@@ -1849,6 +2037,14 @@ type IssueRepository struct {
 
 // IssueStatus Where an issue stands. Blocked means its work waits for something: a person or an agent sets it, and the next stage of a linked branch moves the issue on. Merged means its work is in main and waits for its delivery. Delivered, canceled and duplicate close it. An issue is a duplicate while it duplicates another, which its relation sets: a change to duplicate is refused with 400 status.duplicate.
 type IssueStatus string
+
+// IssueTask The task an issue's agent assignee works on it in, the newest its assignment gave the agent, by its number among the organization's tasks; absent when no agent is assigned, for a viewer who doesn't read the repository the task works in, and to a visitor, who reads no agent's work.
+type IssueTask struct {
+	Number int64 `json:"number"`
+
+	// State Where a task stands. Queued tasks wait for the controller; waiting ones for an answer in their thread.
+	State TaskState `json:"state"`
+}
 
 // LinkOrigin What made a branch's link to an issue: its name, its description, or a person by hand. A link by the description goes when the description stops naming the issue. A link by hand stands.
 type LinkOrigin string
@@ -2691,6 +2887,15 @@ type ListIssueChatUpdatesParams struct {
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
 }
 
+// GetIssueDriveParams defines parameters for GetIssueDrive.
+type GetIssueDriveParams struct {
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // AddIssueFileParams defines parameters for AddIssueFile.
 type AddIssueFileParams struct {
 	// Name The file's name, 1 to 200 characters, which its extension picks its media type by. It is the artifact's title.
@@ -3290,6 +3495,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
 	ListIssueChatUpdates(ctx context.Context, org Org, number Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	//
+	// Corresponds with GET /orgs/{org}/issues/{number}/drive (the `GetIssueDrive` operationId).
+	GetIssueDrive(ctx context.Context, org Org, number Number, params *GetIssueDriveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddIssueFileWithBody Adds a file of any kind to one of the organization's issues: an artifact of kind file that the viewer owns, or whoever assigned the agent's task that adds it, attached to no repository. The body is the file's bytes, as they are. The viewer says whether everyone who can read the issue may open it: without openToReaders, the answer is 400 artifact.open_to_readers_required. Takes issues.write. A file over the installation's limit answers 413 limit.artifact_file, one the organization has no room for 409 limit.artifacts, one that stops before its end 408 artifact.upload_interrupted, and one more than the server takes at once 503 artifact.uploads_busy, with when to try again in Retry-After. An upload lasts 10 minutes at most.
 	//
@@ -4079,6 +4289,21 @@ func (c *Client) PostIssueChatMessage(ctx context.Context, org Org, number Numbe
 // Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
 func (c *Client) ListIssueChatUpdates(ctx context.Context, org Org, number Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListIssueChatUpdatesRequest(c.Server, org, number, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+//
+// Corresponds with GET /orgs/{org}/issues/{number}/drive (the `GetIssueDrive` operationId).
+func (c *Client) GetIssueDrive(ctx context.Context, org Org, number Number, params *GetIssueDriveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIssueDriveRequest(c.Server, org, number, params)
 	if err != nil {
 		return nil, err
 	}
@@ -6277,6 +6502,89 @@ func NewListIssueChatUpdatesRequest(server string, org Org, number Number, param
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetIssueDriveRequest constructs an http.Request for the GetIssueDrive method
+func NewGetIssueDriveRequest(server string, org Org, number Number, params *GetIssueDriveParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/issues/%s/drive", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.WaitSeconds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "waitSeconds", *params.WaitSeconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -9438,6 +9746,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
 	ListIssueChatUpdatesWithResponse(ctx context.Context, org Org, number Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListIssueChatUpdatesResponse, error)
 
+	// GetIssueDriveWithResponse The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/issues/{number}/drive (the `GetIssueDrive` operationId).
+	GetIssueDriveWithResponse(ctx context.Context, org Org, number Number, params *GetIssueDriveParams, reqEditors ...RequestEditorFn) (*GetIssueDriveResponse, error)
+
 	// AddIssueFileWithBodyWithResponse Adds a file of any kind to one of the organization's issues: an artifact of kind file that the viewer owns, or whoever assigned the agent's task that adds it, attached to no repository. The body is the file's bytes, as they are. The viewer says whether everyone who can read the issue may open it: without openToReaders, the answer is 400 artifact.open_to_readers_required. Takes issues.write. A file over the installation's limit answers 413 limit.artifact_file, one the organization has no room for 409 limit.artifacts, one that stops before its end 408 artifact.upload_interrupted, and one more than the server takes at once 503 artifact.uploads_busy, with when to try again in Retry-After. An upload lasts 10 minutes at most.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -11772,6 +12087,89 @@ func (r ListIssueChatUpdatesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListIssueChatUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetIssueDriveResponse200Headers the declared response headers of an HTTP 200 response for GetIssueDrive
+type GetIssueDriveResponse200Headers struct {
+	ETag string
+}
+
+// GetIssueDriveResponse304Headers the declared response headers of an HTTP 304 response for GetIssueDrive
+type GetIssueDriveResponse304Headers struct {
+	ETag string
+}
+
+type GetIssueDriveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Drive
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetIssueDriveResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetIssueDriveResponse304Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetIssueDriveResponse) GetJSON200() *Drive {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetIssueDriveResponse) GetApplicationproblemJSON401() *Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetIssueDriveResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetIssueDriveResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetIssueDriveResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetIssueDriveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIssueDriveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIssueDriveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetIssueDriveResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15367,6 +15765,19 @@ func (c *ClientWithResponses) ListIssueChatUpdatesWithResponse(ctx context.Conte
 	return ParseListIssueChatUpdatesResponse(rsp)
 }
 
+// GetIssueDriveWithResponse The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans and the notes the agent keeps. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/issues/{number}/drive (the `GetIssueDrive` operationId).
+func (c *ClientWithResponses) GetIssueDriveWithResponse(ctx context.Context, org Org, number Number, params *GetIssueDriveParams, reqEditors ...RequestEditorFn) (*GetIssueDriveResponse, error) {
+	rsp, err := c.GetIssueDrive(ctx, org, number, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIssueDriveResponse(rsp)
+}
+
 // AddIssueFileWithBodyWithResponse Adds a file of any kind to one of the organization's issues: an artifact of kind file that the viewer owns, or whoever assigned the agent's task that adds it, attached to no repository. The body is the file's bytes, as they are. The viewer says whether everyone who can read the issue may open it: without openToReaders, the answer is 400 artifact.open_to_readers_required. Takes issues.write. A file over the installation's limit answers 413 limit.artifact_file, one the organization has no room for 409 limit.artifacts, one that stops before its end 408 artifact.upload_interrupted, and one more than the server takes at once 503 artifact.uploads_busy, with when to try again in Retry-After. An upload lasts 10 minutes at most.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17858,6 +18269,86 @@ func ParseListIssueChatUpdatesResponse(rsp *http.Response) (*ListIssueChatUpdate
 		}
 		response.ApplicationproblemJSONDefault = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetIssueDriveResponse parses an HTTP response from a GetIssueDriveWithResponse call
+func ParseGetIssueDriveResponse(rsp *http.Response) (*GetIssueDriveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIssueDriveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Drive
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetIssueDriveResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetIssueDriveResponse304Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = value
+		}
+		response.Headers304 = &headers
 	}
 
 	return response, nil

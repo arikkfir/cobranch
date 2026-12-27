@@ -17,6 +17,7 @@ type Drives interface {
 	Drive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
 	FollowDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (<-chan issues.Drive, error)
 	PostPlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, body string) (issues.Drive, bool, error)
+	WriteNotes(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, body string) (issues.Drive, error)
 	ApprovePlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int) (issues.Drive, error)
 	RequestPlanChanges(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int, body string) (issues.Drive, error)
 	PauseDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
@@ -55,6 +56,9 @@ func driveOf(d issues.Drive) Drive {
 		ThreadID: optionalID(d.ThreadID), Plans: nonNil(mapAll(d.Plans, drivePlan)), CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(), Version: d.Version}
 	if t := d.Task; t != nil {
 		out.Task = &IssueTask{Number: t.Number, State: TaskState(t.State)}
+	}
+	if n := d.Notes; n != nil {
+		out.Notes = &DriveNotes{ArtifactID: n.ArtifactID, TaskNumber: unlessZero(n.TaskNumber)}
 	}
 	return out
 }
@@ -138,6 +142,23 @@ func (a api) PostIssuePlan(ctx context.Context, req PostIssuePlanRequestObject) 
 	plan := body.Plans[len(body.Plans)-1]
 	location := issueLocation(req.Org, req.Number) + "/chat/threads/" + plan.ThreadID.String() + "/messages/" + plan.MessageID.String()
 	return PostIssuePlan201JSONResponse{Body: body, Headers: PostIssuePlan201ResponseHeaders{ETag: tag, Location: location}}, nil
+}
+
+// WriteIssueNotes writes the notes of an issue's agent, for the task that works.
+func (a api) WriteIssueNotes(ctx context.Context, req WriteIssueNotesRequestObject) (WriteIssueNotesResponseObject, error) {
+	var location string
+	body, tag, err := a.directDrive(ctx, req.Org, func(v orgs.Viewer, orgID uuid.UUID) (issues.Drive, error) {
+		d, err := a.issues.WriteNotes(ctx, v, orgID, req.Number, req.Body.Body)
+		if err != nil {
+			return issues.Drive{}, fmt.Errorf("writing the notes: %w", err)
+		}
+		location = versionLocation(req.Org, d.Notes.ArtifactID, d.Notes.Head)
+		return d, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return WriteIssueNotes201JSONResponse{Body: body, Headers: WriteIssueNotes201ResponseHeaders{ETag: tag, Location: location}}, nil
 }
 
 // ApproveIssuePlan approves the plan an issue's agent waits on.
