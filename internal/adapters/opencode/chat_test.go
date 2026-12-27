@@ -244,7 +244,7 @@ func TestAskedAcrossPods(t *testing.T) {
 	// OpenCode ends the call that its earlier process stopped in as failed: as that process stops, which nothing
 	// records, or else as the next starts.
 	got := slices.DeleteFunc(api.recorded(t)[len(left):], func(line string) bool { return strings.HasPrefix(line, "failed ask") })
-	if want := []string{"state running", "input", "calls finish", "state succeeded"}; !slices.Equal(got, want) {
+	if want := []string{"input", "state running", "calls finish", "state succeeded"}; !slices.Equal(got, want) {
 		t.Errorf("the transcript the second pod added:\n got %q\nwant %q", got, want)
 	}
 	if got, want := api.bodies(), []string{"Critic: On it.", "Critic: Which colour?", "Dana: Blue."}; !slices.Equal(got, want) {

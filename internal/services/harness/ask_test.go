@@ -75,7 +75,7 @@ func askProgramCases() []chatCase {
 	wordless, large := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
 		`{"calls":[{"id":"a","name":"ask","arguments":{},"dropped":true}]}`), agents.EntryState, `{"state":"waiting"}`),
 		&program{resumed: true, rounds: [][]act{finishing()}}
-	restarted := kinds("input", "turn", "state", "state", "input", "turn", "state")
+	restarted := kinds("input", "turn", "state", "input", "state", "turn", "state")
 	return []chatCase{
 		{name: "a program's question, and its answer", branch: "tidy", threads: map[uuid.UUID]*thread{}, program: first,
 			waits: []wait{{}, {message: &olivia}},
@@ -95,7 +95,7 @@ func askProgramCases() []chatCase {
 				if got := c.kinds(); !slices.Equal(got, restarted) || c.waited != 0 {
 					t.Fatalf("the transcript's entries are %v, after %d waits", got, c.waited)
 				}
-				checkStates(t, c, "waiting", "running")
+				checkRanAgain(t, c)
 				if len(next.sent) != 1 {
 					t.Fatalf("the program was sent %q, want one message", next.sent)
 				}
@@ -104,7 +104,7 @@ func askProgramCases() []chatCase {
 				if strings.Contains(next.sent[0], "Please sweep.") || strings.Contains(next.sent[0], "during a call of") {
 					t.Errorf("the program was sent %q, with what is no answer", next.sent[0])
 				}
-				containsAll(t, string(c.entries[4].Body), "Tidy.")
+				containsAll(t, string(c.entries[3].Body), "Tidy.")
 			}},
 		{name: "a program's pod that starts again before the answer", branch: "tidy", state: agents.TaskWaiting, thread: ours,
 			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}}}},
@@ -141,7 +141,7 @@ func askGoneCases() []chatCase {
 		{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}
 	unanswered := func(p *program) func(*testing.T, *cobranch, *model) {
 		return func(t *testing.T, c *cobranch, _ *model) {
-			checkStates(t, c, "waiting", "running")
+			checkRanAgain(t, c)
 			containsAll(t, p.sent[0], "Reading the answer failed: the question isn't in the thread any more. Read the thread.")
 			if strings.Contains(p.sent[0], "Thanks.") {
 				t.Errorf("the program was sent %q, with what answered no question", p.sent[0])
@@ -153,10 +153,10 @@ func askGoneCases() []chatCase {
 			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}}},
 			entries: waiting, program: gone,
 			check: func(t *testing.T, c *cobranch, _ *model) {
-				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "state", "input", "turn", "state")) {
+				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "input", "state", "turn", "state")) {
 					t.Fatalf("the transcript's entries are %v", got)
 				}
-				checkStates(t, c, "waiting", "running")
+				checkRanAgain(t, c)
 				containsAll(t, gone.sent[0], "Reading the answer failed: the question isn't in the thread any more. Read the thread.")
 			}},
 		{name: "a program's pod that starts again without its question, after an older message of the task's", branch: "tidy",
@@ -171,7 +171,20 @@ func askGoneCases() []chatCase {
 // askFailureCases are TestChat's cases of a question that can't be asked, or whose answer doesn't come.
 func askFailureCases() []chatCase {
 	answered := kinds("input", "turn", "state", "state", "result", "turn", "state")
+	ours, question := uuid.MustParse("0190f1b2-0000-7000-8000-0000000000aa"), uuid.MustParse("0190f1b2-0000-7000-8000-0000000000cc")
+	waiting := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
+		`{"calls":[{"id":"a","name":"ask","arguments":{"question":"Main or tidy?"}}]}`), agents.EntryState, `{"state":"waiting"}`)
 	return []chatCase{
+		// The program takes no message, as one whose pod stops: the task must wait on, for its next pod to give the answer.
+		{name: "a program's pod that stops before its program has the answer", branch: "tidy", state: agents.TaskWaiting, thread: ours,
+			threads: map[uuid.UUID]*thread{ours: {chat: harness.Chat{Repo: "website", Branch: "tidy"}, messages: []harness.ChatMessage{
+				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}, {ID: uuid.New(), Author: "Olivia", Body: "Tidy."}}}},
+			entries: waiting, program: &program{resumed: true}, wantErr: true,
+			check: func(t *testing.T, c *cobranch, _ *model) {
+				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state", "input")) {
+					t.Errorf("the transcript's entries are %v, want the task left waiting", got)
+				}
+			}},
 		{name: "an empty question", branch: "tidy", turns: []harness.Turn{calling(call("a", "ask", `{"question":" "}`)), done},
 			check: func(t *testing.T, c *cobranch, _ *model) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "result", "turn", "state")) {
@@ -216,6 +229,15 @@ func askedAndAnswered(t *testing.T, c *cobranch, m *model) {
 }
 
 // checkStates checks that the transcript's third and fourth entries move the task to those states.
+// checkRanAgain checks that a task that waited when its pod started ran again only after the message with the answer.
+func checkRanAgain(t *testing.T, c *cobranch) {
+	t.Helper()
+	checkStates(t, c, "waiting")
+	if len(c.entries) < 5 || c.entries[3].Kind != agents.EntryInput || string(c.entries[4].Body) != `{"state":"running"}` {
+		t.Errorf("the transcript's entries are %v, want the pod's first message and then the task running", c.kinds())
+	}
+}
+
 func checkStates(t *testing.T, c *cobranch, states ...string) {
 	t.Helper()
 	for i, state := range states {

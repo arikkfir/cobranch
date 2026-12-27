@@ -157,19 +157,36 @@ func (r *run) coding(ctx context.Context, turns int) error {
 	if err != nil {
 		return err
 	}
+	if err := r.open(ctx, c, text); err != nil {
+		return err
+	}
 	for {
-		if err := c.Send(ctx, text); err != nil {
-			return fmt.Errorf("giving the agent's program a message: %w", err)
-		}
 		ended, err := r.follow(ctx, c, &turns, finished)
 		if ended || err != nil {
 			return err
 		}
-		text = nudge
 		if err := r.append(ctx, agents.EntryInput, input{Text: nudge, By: byHarness}); err != nil {
 			return err
 		}
+		if err := c.Send(ctx, nudge); err != nil {
+			return fmt.Errorf("giving the agent's program a message: %w", err)
+		}
 	}
+}
+
+// open gives the program the message its pod opens with, and moves a task that waited back to running once the
+// program has it: a pod that stops sooner leaves the task waiting, so that its next pod gives the answer again. None
+// of the task's tools runs meanwhile, so an ask the model makes at once moves the task after this does.
+func (r *run) open(ctx context.Context, c Coding, text string) error {
+	r.calling.Lock()
+	defer r.calling.Unlock()
+	if err := c.Send(ctx, text); err != nil {
+		return fmt.Errorf("giving the agent's program a message: %w", err)
+	}
+	if r.state() != agents.TaskWaiting {
+		return nil
+	}
+	return r.moveTo(ctx, agents.TaskRunning)
 }
 
 // session is the task's conversation with the program: its prompts, its tools with finish, which hands the state the
@@ -194,10 +211,9 @@ func (r *run) session(finished chan<- agents.StateChange) Session {
 		}
 		return "The task ends as " + string(change.State) + ".", nil
 	}}
-	var calling sync.Mutex
 	tools := make([]Tool, 0, len(r.toolset)+1)
 	for _, tool := range append(r.toolset[:len(r.toolset):len(r.toolset)], finish) {
-		tools = append(tools, oneAtATime{Tool: tool, calling: &calling})
+		tools = append(tools, oneAtATime{Tool: tool, calling: &r.calling})
 	}
 	return Session{Key: t.ID.String(), Agent: agent, Prompt: r.system() + fmt.Sprintf(served, ToolPrefix),
 		SubagentPrompt: subagentPrompt, Rules: r.kit.Rules, Tools: tools, ReadOnly: r.kit.ReadOnly}

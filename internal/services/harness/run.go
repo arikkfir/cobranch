@@ -136,6 +136,8 @@ type run struct {
 	deadline time.Time
 	// recording guards entries: a program's call of a tool records beside the steps the harness follows.
 	recording sync.Mutex
+	// calling is held while one of the task's tools runs for a program, and while the program gets its first message.
+	calling sync.Mutex
 	// thread is the thread of its chat the task talks in; uuid.Nil until it has one.
 	thread uuid.UUID
 	// clone is the clone of the task's repository that its workspace holds.
