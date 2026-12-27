@@ -318,7 +318,7 @@ function patterns() {
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-progress .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
       ["Table/Row Muted, Selected, Dragging", ".row-muted .row-selected .row-dragging"], ["Drop line", ".drop-line-before .drop-line-after"], ["Copy field", ".copy-field"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
-      ["Run/Step row", ".step-row .step-row-name .step-row-time .step-row-quiet"], ["Log/Line", ".log .log-line .log-time .log-text .log-note"],
+      ["Run/Step row", ".step-row .step-row-name .step-row-time .step-row-quiet"], ["Log/Line", ".log .log-line .log-time .log-text .log-note"], ["Log/Thought", ".log-thought .log-thought-text .log-thoughts .log-more .log-cut"], ["Log/Subagent", ".log-subagent .log-subagent-name .log-subagent-note"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link .tone-merged"], ["Subject line", ".subject-line"], ["Draft comment", ".draft-comment .draft-comment-header .draft-comment-text"]],
     h("ul", { class: "list" },
       h("li", { class: "commit-row" }, h("span", { class: "avatar avatar-24" }, icon("user")), text("Hand pushes to the push worker before returning", "Noa Levi committed 12 minutes ago"),
@@ -334,6 +334,13 @@ function patterns() {
       h("div", { class: "log" }, [["0:14", "go test -race ./..."], ["0:27", [h("span", { class: "tone-success" }, "ok"), "   cobranch.dev/internal/services/auth  1.204s"]],
         ["1:32", h("span", { class: "tone-danger log-bold" }, "--- FAIL: TestAcknowledgeAfterStatus (0.42s)")]]
         .map(([time, text]) => h("div", { class: "log-line" }, h("span", { class: "log-time" }, time), h("span", { class: "log-text" }, text))))),
+    h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), h("span", { class: "card-meta" }, "turn 12 of 40")),
+      h("div", { class: "log" }, h("div", { class: "log-subagent" }, h("span", { class: "log-time" }, "0:03"), toned(icon("bot"), "ai"), h("span", { class: "log-subagent-name" }, "Find who writes a status"), h("span", { class: "log-subagent-note" }, "subagent")),
+        [["0:03", "Only the push worker should write one. A search for both names will say."],
+          ["0:05", "No table is shared, so annotations get their own. One row per commit and context …", h("button", { class: "log-more", type: "button" }, "Show 164 more words")],
+          ["0:09", "Last, the rollout: the old release never writes the new table, so the two can run side by side.", h("span", { class: "log-cut" }, "Cut to its first 64 KiB, of 91,204 bytes.")]]
+          .map(([time, thoughts, more]) => h("div", { class: "log-thought" }, h("span", { class: "log-time" }, time), toned(icon("brain", "Thought"), "ai"),
+            h("div", { class: "log-thought-text" }, h("div", { class: "log-thoughts" }, thoughts), more))))),
     h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "lint")),
       h("div", { class: "log" }, h("p", { class: "log-note" }, "This installation keeps no logs: it has no object store for them."))),
     h("div", { class: "specimens-fields" }, h("p", {}, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),

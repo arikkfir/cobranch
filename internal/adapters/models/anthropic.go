@@ -37,9 +37,11 @@ type anthropicMessage struct {
 	Content []anthropicBlock `json:"content"`
 }
 
-// anthropicBlock is a block of a message's content: text, a tool's use, or its result.
+// anthropicBlock is a block of a message's content: text, a tool's use, or its result, and in an answer what the model
+// thought.
 type anthropicBlock struct {
 	Type      string          `json:"type"`
+	Thinking  string          `json:"thinking,omitempty"`
 	Text      string          `json:"text,omitempty"`
 	ID        string          `json:"id,omitempty"`
 	Name      string          `json:"name,omitempty"`
@@ -101,16 +103,20 @@ func (a anthropic) chat(ctx context.Context, r harness.Request) (harness.Turn, a
 		meta.blockReason = resp.StopReason
 	}
 	t := harness.Turn{Stop: resp.StopReason}
-	var text []string
+	var thoughts, text []string
 	for _, b := range resp.Content {
 		switch b.Type {
+		case "thinking":
+			if b.Thinking != "" {
+				thoughts = append(thoughts, b.Thinking)
+			}
 		case "text":
 			text = append(text, b.Text)
 		case "tool_use":
 			t.Calls = append(t.Calls, harness.Call{ID: b.ID, Name: b.Name, Arguments: object(b.Input)})
 		}
 	}
-	t.Text = strings.Join(text, "\n\n")
+	t.Thoughts, t.Text = strings.Join(thoughts, "\n\n"), strings.Join(text, "\n\n")
 	return t, meta, nil
 }
 

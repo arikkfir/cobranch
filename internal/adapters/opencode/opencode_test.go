@@ -35,20 +35,22 @@ const (
 	subtaskMark  = "SUBTASK-FOR-THE-SUBAGENT"
 )
 
-// asked is a request the scripted model got: the tools it was offered, its system text, what the user said, and how
-// many results of calls the conversation holds.
+// asked is a request the scripted model got: the tools it was offered, its system text, what the user said, what the
+// model is told it thought in its turns before, and how many results of calls the conversation holds.
 type asked struct {
 	Tools       []string
 	System      string
 	Users       string
+	Thoughts    []string
 	ResultCount int
 	Stream      bool
 }
 
-// answer is what the scripted model answers: a text, a call of a tool, or a refusal with a status.
+// answer is what the scripted model answers: a text, a call of a tool, or a refusal with a status. thoughts come before
+// the first two, as DeepSeek sends them.
 type answer struct {
-	text, call, args string
-	status           int
+	thoughts, text, call, args string
+	status                     int
 }
 
 // scripted is a model that speaks OpenAI's Chat Completions, streamed, and answers each request as its plan says. It
@@ -69,8 +71,9 @@ func (m *scripted) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			} `json:"function"`
 		} `json:"tools"`
 		Messages []struct {
-			Role    string          `json:"role"`
-			Content json.RawMessage `json:"content"`
+			Role             string          `json:"role"`
+			Content          json.RawMessage `json:"content"`
+			ReasoningContent string          `json:"reasoning_content"`
 		} `json:"messages"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -87,6 +90,8 @@ func (m *scripted) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			a.System += string(msg.Content)
 		case "user":
 			a.Users += string(msg.Content)
+		case "assistant":
+			a.Thoughts = append(a.Thoughts, msg.ReasoningContent)
 		case "tool":
 			a.ResultCount++
 		}
@@ -105,17 +110,29 @@ func (m *scripted) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"error":{"message":%q,"type":"cap_reached"}}`, out.text)
 		return
 	}
+	m.stream(w, n, out)
+}
+
+// stream answers the turn numbered n with out: what the model thought in two pieces, and what it says or calls.
+func (m *scripted) stream(w http.ResponseWriter, n int, out answer) {
 	delta, finish := map[string]any{"role": "assistant", "content": out.text}, "stop"
 	if out.call != "" {
 		delta, finish = map[string]any{"role": "assistant", "tool_calls": []map[string]any{{"index": 0, "id": fmt.Sprintf("call_%d", n),
 			"type": "function", "function": map[string]string{"name": out.call, "arguments": out.args}}}}, "tool_calls"
 	}
+	var chunks []map[string]any
+	if half := len(out.thoughts) / 2; half > 0 {
+		for _, piece := range []string{out.thoughts[:half], out.thoughts[half:]} {
+			thought := map[string]any{"role": "assistant", "content": nil, "reasoning_content": piece}
+			chunks = append(chunks, map[string]any{"choices": []map[string]any{{"index": 0, "delta": thought, "finish_reason": nil}}})
+		}
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	for _, chunk := range []map[string]any{
-		{"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": nil}}},
-		{"choices": []map[string]any{{"index": 0, "delta": map[string]any{}, "finish_reason": finish}}},
-		{"choices": []any{}, "usage": map[string]int{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110}},
-	} {
+	for _, chunk := range append(chunks,
+		map[string]any{"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": nil}}},
+		map[string]any{"choices": []map[string]any{{"index": 0, "delta": map[string]any{}, "finish_reason": finish}}},
+		map[string]any{"choices": []any{}, "usage": map[string]int{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110}},
+	) {
 		chunk["id"], chunk["object"], chunk["model"] = fmt.Sprintf("chatcmpl-%d", n), "chat.completion.chunk", "task-model"
 		raw, _ := json.Marshal(chunk)
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", raw)
@@ -318,6 +335,9 @@ func shown(steps []harness.Step) []string {
 		if line != "" {
 			line += ": "
 		}
+		if s.Turn != nil && s.Turn.Thoughts != "" {
+			line += "thinks " + s.Turn.Thoughts + ", "
+		}
 		switch {
 		case s.Turn != nil && len(s.Turn.Calls) > 0:
 			line += "calls " + s.Turn.Calls[0].Name
@@ -411,11 +431,11 @@ func TestSubagent(t *testing.T) {
 	b := newBed(t, func(a asked) answer {
 		switch {
 		case inSubagent(a) && a.ResultCount == 0:
-			return answer{call: "shell", args: `{"command":"echo from-the-subagent","description":"say something"}`}
+			return answer{thoughts: "I am alone.", call: "shell", args: `{"command":"echo from-the-subagent","description":"say something"}`}
 		case inSubagent(a):
-			return answer{text: "SUBAGENT-ANSWER"}
+			return answer{thoughts: "That is all.", text: "SUBAGENT-ANSWER"}
 		case a.ResultCount == 0:
-			return answer{call: "subagent", args: `{"agent":"general","description":"look around","prompt":"` + subtaskMark + `"}`}
+			return answer{thoughts: "Send another.", call: "subagent", args: `{"agent":"general","description":"look around","prompt":"` + subtaskMark + `"}`}
 		case strings.Contains(a.Users, "SUBAGENT-ANSWER"):
 			return answer{text: "The subagent answered."}
 		}
@@ -423,8 +443,8 @@ func TestSubagent(t *testing.T) {
 	})
 	steps, _ := b.steps(t, session(&tool{name: "finish"}), "PARENT: do the task.")
 	got := shown(steps)
-	want := []string{"calls subagent", "result of subagent", "look around: calls shell", "look around: result of shell",
-		"look around: says SUBAGENT-ANSWER", "says The subagent answered.", "idle"}
+	want := []string{"thinks Send another., calls subagent", "result of subagent", "look around: thinks I am alone., calls shell",
+		"look around: result of shell", "look around: thinks That is all., says SUBAGENT-ANSWER", "says The subagent answered.", "idle"}
 	// The parent's turn while it waits comes in between, wherever the subagent's steps let it.
 	got = slices.DeleteFunc(got, func(line string) bool { return line == "says Waiting for the subagent." })
 	if !slices.Equal(got, want) {

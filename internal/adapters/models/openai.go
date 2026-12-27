@@ -31,6 +31,8 @@ type openAIMessage struct {
 	Content    *string          `json:"content"`
 	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
+	// ReasoningContent is what the model thought, in an answer of a provider that tells, as DeepSeek does.
+	ReasoningContent string `json:"reasoning_content,omitempty"`
 }
 
 type openAIToolCall struct {
@@ -119,7 +121,7 @@ func (o openAI) chat(ctx context.Context, r harness.Request) (harness.Turn, answ
 	if choice.FinishReason == "content_filter" {
 		meta.blockReason = choice.FinishReason
 	}
-	t := harness.Turn{Stop: choice.FinishReason}
+	t := harness.Turn{Thoughts: choice.Message.ReasoningContent, Stop: choice.FinishReason}
 	if choice.Message.Content != nil {
 		t.Text = *choice.Message.Content
 	}

@@ -610,7 +610,7 @@ var agentTools = []Tool{
 	{Name: "get_task", Operation: "getTask", Description: "One of an organization's tasks by its number: its agent, state, what it was asked, what its pod waits for while the cluster hasn't started it, and its outcome."},
 	{Name: "cancel_task", Operation: "cancelTask", Description: "Cancels a task that hasn't ended; takes being its assigner, or org.principals.manage."},
 	{Name: "list_task_transcript", Operation: "listTranscript",
-		Description: "The entries of a task's transcript in order, numbered above after: what its agent said, the tools it called and their results, and its moves between states."},
+		Description: "The entries of a task's transcript in order, numbered above after: what its agent thought, as far as its model's provider tells, what it said, the tools it called and their results, and its moves between states."},
 	{Name: "get_task_transcript_entry", Operation: "getTranscriptEntry", Description: "One entry of a task's transcript, by its number."},
 	// Model providers, which an organization adds, and their models, which the installation's catalog lists.
 	{Name: "list_model_providers", Operation: "listModelProviders", Description: "The model providers an organization added, by name, and those the installation knows."},

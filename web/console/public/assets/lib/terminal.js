@@ -1,5 +1,6 @@
-// terminal.js reads a task's shell commands and its other tools' calls as its transcript shows them (lib/task.js): what
-// a command printed and how it failed, which of its lines show at first, and what a call asked in one line.
+// terminal.js reads a task's shell commands, its other tools' calls and its model's thoughts as its transcript shows
+// them (lib/task.js): what a command printed and how it failed, which of its lines show at first, how much of a thought
+// does, and what a call asked in one line.
 
 // shell is the name of the tool that runs a command, as the harness names it. The transcript draws its calls as a
 // terminal does, and every other tool's as a card.
@@ -26,6 +27,21 @@ export function commandOutput(result) {
 // earlierCount is how many of a command's lineCount lines hide above those that show at first. A single line never
 // hides, since the row that says so takes its place.
 export const earlierCount = (lineCount) => (lineCount > tailCount + 1 ? lineCount - tailCount : 0);
+
+// leadLength and leadLineCount are how much of what a model thought in a turn shows until the viewer asks for it all.
+const leadLength = 320, leadLineCount = 6;
+
+// thoughtsLead is the first part of what a model thought in a turn, which shows until the viewer asks for the rest, and
+// how many words hide after it: none of short thoughts, nor of those only a little longer than their first part, since
+// the row that says so takes a line too.
+export function thoughtsLead(text) {
+  // An emoji the cut splits in two goes whole.
+  const start = text.split("\n", leadLineCount).join("\n").slice(0, leadLength).replace(/[\uD800-\uDBFF]$/, "");
+  if (text.length - start.length <= leadLength / 4) return { lead: text, hiddenWordCount: 0 };
+  // A word that the first part would end in the middle of hides whole.
+  const lead = (/\s/.test(text[start.length]) ? start : start.replace(/\s+\S*$/, "")).trimEnd();
+  return { lead: lead + " …", hiddenWordCount: text.slice(lead.length).trim().split(/\s+/).length };
+}
 
 // maxLineLength is how much of what a call asked its line holds.
 const maxLineLength = 160;

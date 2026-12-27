@@ -3566,7 +3566,7 @@ type TaskUsageInput struct {
 type TranscriptEntry struct {
 	Seq  int                 `json:"seq"`
 	Kind TranscriptEntryKind `json:"kind"`
-	// What the harness recorded, as it wrote it. A state entry's holds state, and summary or reason.
+	// What the harness recorded, as it wrote it. A turn's holds thoughts, what the model thought before what it said and called, as far as its provider tells: all of it, a summary, or absent; with thoughtsSize, how many bytes they were, when they were cut to fit the entry. It then holds text and calls, and subagent, the name of the subagent whose turn it is. A state entry's holds state, and summary or reason.
 	Body map[string]any `json:"body"`
 	// What the body says in Markdown, rendered and sanitized, as the Console shows it: an input's or a turn's text, or a state entry's summary; null for none, and for a tool's result.
 	HTML      *string   `json:"html,omitempty"`
@@ -9517,7 +9517,7 @@ func (e Theme) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// What a transcript entry records: INPUT, what the task began with or a message a person sent it since; TURN, a turn of the agent's model with the tool calls it asked for; RESULT, a tool's result; STATE, a change of the task's state.
+// What a transcript entry records: INPUT, what the task began with or a message a person sent it since; TURN, a turn of the agent's model with what it thought and the tool calls it asked for; RESULT, a tool's result; STATE, a change of the task's state.
 type TranscriptEntryKind string
 
 const (

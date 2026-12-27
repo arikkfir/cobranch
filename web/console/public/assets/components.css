@@ -660,6 +660,21 @@ a.file-row-name:hover { text-decoration: underline; }
 .log-underline { text-decoration: underline; }
 .log-note { margin: 0; padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-body-small); }
 
+/* Log/Thought: what a model thought, as it was written, in Body/Small fg/muted, so it reads apart from what a command
+   printed; its icon stands where a command has its prompt. .log-more shows the rest of long thoughts, or a command's
+   earlier lines, and .log-cut says that the transcript keeps no more. Log/Subagent names the subagent whose steps
+   follow. */
+.log-thought, .log-subagent { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-4) var(--space-16); font: var(--text-body-small); }
+.log-thought .log-time, .log-subagent .log-time { margin-right: var(--space-8); font: var(--text-code-small); line-height: 18px; }
+.log-thought .icon, .log-subagent .icon { margin: 1px 0; }
+.log-thought-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.log-thoughts { color: var(--color-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.log-more { padding: 0; border: 0; background: none; color: var(--color-fg-link); font: var(--text-code-small); cursor: pointer; }
+.log-more:hover { text-decoration: underline; }
+.log-cut { color: var(--color-fg-subtle); font: var(--text-caption); }
+.log-subagent-name { min-width: 0; overflow-wrap: anywhere; color: var(--color-fg-default); font: var(--text-body-small-strong); }
+.log-subagent-note { flex: none; color: var(--color-fg-muted); font: var(--text-caption); line-height: 18px; }
+
 /* Resize handle: the 24px gap between two parts side by side, which its viewer drags to give one more room, as tall as
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
 .resize-handle { width: var(--space-24); cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }

@@ -25,6 +25,7 @@ const (
 	eventInterrupted = "session.execution.interrupted"
 	eventEnqueued    = "session.inbox.enqueued"
 	eventDelivered   = "session.inbox.delivered"
+	eventReasoning   = "session.reasoning.ended"
 	eventText        = "session.text.ended"
 	eventToolNamed   = "session.tool.input.started"
 	eventToolCalled  = "session.tool.called"
@@ -37,8 +38,8 @@ const (
 
 // eventTypes are the events the server is asked for: without the rest, such as each piece of a text as it streams, a
 // reader is never so far behind that the server drops it.
-var eventTypes = []string{eventCreated, eventStarted, eventSucceeded, eventFailed, eventInterrupted, eventEnqueued, eventDelivered, eventText,
-	eventToolNamed, eventToolCalled, eventToolSuccess, eventToolFailed, eventStreamed, eventStepEnded, eventJob}
+var eventTypes = []string{eventCreated, eventStarted, eventSucceeded, eventFailed, eventInterrupted, eventEnqueued, eventDelivered,
+	eventReasoning, eventText, eventToolNamed, eventToolCalled, eventToolSuccess, eventToolFailed, eventStreamed, eventStepEnded, eventJob}
 
 // event is one of the server's events, with the fields of its data that any of eventTypes carries.
 type event struct {
@@ -167,9 +168,10 @@ type conversation struct {
 	// subagent names it when it is a subagent's; empty for the task's own.
 	subagent string
 	// names are its calls' tools, by the call's ID.
-	names map[string]string
-	text  []string
-	calls []harness.Call
+	names    map[string]string
+	thoughts []string
+	text     []string
+	calls    []harness.Call
 	// open is whether the turn has anything to report yet.
 	open bool
 }
@@ -244,6 +246,12 @@ func (t *translator) conversation(id string) *conversation {
 func (c *conversation) step(e event) []harness.Step {
 	d := e.Data
 	switch e.Type {
+	case eventReasoning:
+		// Empty from a provider that keeps its model's thoughts to itself, or sends them encrypted.
+		if d.Text != "" {
+			c.open = true
+			c.thoughts = append(c.thoughts, d.Text)
+		}
 	case eventText:
 		c.open = true
 		if d.Text != "" {
@@ -285,8 +293,8 @@ func (c *conversation) turn() []harness.Step {
 	if !c.open {
 		return nil
 	}
-	turn := &harness.Turn{Text: strings.Join(c.text, "\n\n"), Calls: c.calls}
-	c.open, c.text, c.calls = false, nil, nil
+	turn := &harness.Turn{Thoughts: strings.Join(c.thoughts, "\n\n"), Text: strings.Join(c.text, "\n\n"), Calls: c.calls}
+	c.open, c.thoughts, c.text, c.calls = false, nil, nil, nil
 	return []harness.Step{{Subagent: c.subagent, Turn: turn}}
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"cobranch.dev/internal/services/agents"
@@ -132,23 +133,46 @@ func (s *state) user(m Message) {
 }
 
 // recordable is t as a turn entry can hold it: calls whose arguments aren't JSON carry them as a string, which the
-// tool refuses; and a turn too large for an entry keeps its text's first MaxOutput bytes and drops its calls'
-// arguments, so that each call fails, asking for smaller ones.
+// tool refuses; a turn too large for an entry keeps the first part of its thoughts; and one too large without any keeps
+// its text's first MaxOutput bytes and drops its calls' arguments, so that each call fails, asking for smaller ones.
 func recordable(t Turn) Turn {
+	t.Thoughts = strings.TrimSpace(t.Thoughts)
 	t.Calls = append([]Call(nil), t.Calls...)
 	for i, c := range t.Calls {
 		if !json.Valid(c.Arguments) {
 			t.Calls[i].Arguments = quoted(string(c.Arguments))
 		}
 	}
-	if raw, err := json.Marshal(t); err == nil && len(raw) <= agents.MaxEntry {
+	if fits(t) {
 		return t
+	}
+	if shorter := cutThoughts(t); fits(shorter) {
+		return shorter
 	}
 	t.Text, t.Signature = cut(t.Text, MaxOutput), ""
 	for i := range t.Calls {
 		t.Calls[i].Arguments, t.Calls[i].Signature, t.Calls[i].Dropped = json.RawMessage(`{}`), "", true
 	}
-	return t
+	return cutThoughts(t)
+}
+
+// cutThoughts is t with the first part of its thoughts: at most MaxOutput bytes, halved until an entry can hold t.
+func cutThoughts(t Turn) Turn {
+	thoughts := t.Thoughts
+	for n := min(len(thoughts), MaxOutput); ; n /= 2 {
+		if t.Thoughts = cut(thoughts, n); len(t.Thoughts) < len(thoughts) {
+			t.ThoughtsSize = len(thoughts)
+		}
+		if n == 0 || fits(t) {
+			return t
+		}
+	}
+}
+
+// fits reports whether an entry can hold t whole.
+func fits(t Turn) bool {
+	raw, err := json.Marshal(t)
+	return err == nil && len(raw) <= agents.MaxEntry
 }
 
 // quoted is s as a JSON string.
