@@ -67,10 +67,15 @@ func (r *run) answer(ctx context.Context, question uuid.UUID) (string, error) {
 // answeredAfter is what the model reads before the messages that answer its question.
 const answeredAfter = "Answered, in the thread after your question:\n\n"
 
+// errQuestionGone says that the task's thread no longer holds the question whose answer the task waits for.
+var errQuestionGone = errors.New("the question isn't in the thread any more")
+
 // answered is what the model of a pod that started again reads of the question an earlier pod's waited on: the
 // answer, once someone gave it, until when the task waits on as that call did. A program doesn't make again a call
 // its earlier pod stopped in, so the answer reaches its model here. The task stays waiting: it runs again once the
-// program has the answer, which a pod that stops before then must not lose. Empty for a task that doesn't wait.
+// program has the answer, which a pod that stops before then must not lose. Only a question that is gone is said to
+// the model: any other failure to read the answer is the pod's, whose next one reads again. Empty for a task that
+// doesn't wait.
 func (r *run) answered(ctx context.Context) (string, error) {
 	chat, ok := r.chat()
 	if !ok || r.thread == uuid.Nil || r.state() != agents.TaskWaiting {
@@ -98,8 +103,10 @@ func (r *run) answered(ctx context.Context) (string, error) {
 	switch {
 	case ctx.Err() != nil:
 		return "", fmt.Errorf("waiting for an answer: %w", ctx.Err())
-	case err != nil:
+	case errors.Is(err, errQuestionGone):
 		return askedBefore + "Reading the answer failed: " + err.Error() + ". Read the thread.", nil
+	case err != nil:
+		return "", fmt.Errorf("waiting for an answer: %w", err)
 	}
 	return askedBefore + answeredAfter + r.showThread(answers), nil
 }
@@ -180,7 +187,7 @@ func (r *run) answers(messages []ChatMessage, question uuid.UUID) ([]ChatMessage
 		at = 0
 	}
 	if at < 0 {
-		return nil, errors.New("the question isn't in the thread any more")
+		return nil, errQuestionGone
 	}
 	var out []ChatMessage
 	for _, m := range messages[at+1:] {

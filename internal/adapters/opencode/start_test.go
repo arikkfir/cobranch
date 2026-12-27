@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"cobranch.dev/internal/adapters/opencode"
@@ -87,7 +88,11 @@ func standIn(t *testing.T, url string) string {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "opencode")
 	script := "#!/bin/sh\nif [ \"$1\" = serve ]; then\n  echo \"server listening on " + url + "\"\n  exec sleep 60\nfi\n"
-	if err := os.WriteFile(file, []byte(script), 0o700); err != nil { //nolint:gosec // it is run
+	// A process that another test forks meanwhile would hold the file open for writing, and it couldn't be run.
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(file, []byte(script), 0o700) //nolint:gosec // it is run
+	syscall.ForkLock.RUnlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	return file

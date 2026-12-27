@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -33,6 +34,8 @@ type toolServer struct {
 	// closed closes once the server is closed, which closing does once.
 	closed  chan struct{}
 	closing sync.Once
+	// running is held for reading by each call while it runs, so that close can wait for them.
+	running sync.RWMutex
 }
 
 // serveTools serves tools on a port of the loopback interface, until the server is closed.
@@ -71,14 +74,21 @@ func (s *toolServer) url() string {
 	return "http://" + s.listener.Addr().String() + "/"
 }
 
-// close stops the server, cutting short the calls it runs.
+// close stops the server, cutting short the calls it runs, and returns once they ended: one that still recorded
+// something would do so beside the task's next program.
 func (s *toolServer) close() error {
 	s.closing.Do(func() { close(s.closed) })
-	if err := s.server.Close(); err != nil {
+	err := s.server.Close()
+	s.running.Lock()
+	defer s.running.Unlock()
+	if err != nil {
 		return fmt.Errorf("closing the tool server: %w", err)
 	}
 	return nil
 }
+
+// errClosed answers a call that reaches the server as it closes.
+var errClosed = errors.New("the task's tools are closed")
 
 // handler runs t for a call of OpenCode's, each with a key of its own: a failure is the call's result, which the model
 // reads. The call ends with the server at the latest: a connection that closes doesn't end it, and a call left
@@ -86,6 +96,13 @@ func (s *toolServer) close() error {
 func (s *toolServer) handler(t harness.Tool) mcp.ToolHandler {
 	name := t.Spec().Name
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		s.running.RLock()
+		defer s.running.RUnlock()
+		select {
+		case <-s.closed:
+			return nil, errClosed
+		default:
+		}
 		served, cancel := context.WithCancel(ctx)
 		defer cancel()
 		go func() {

@@ -185,6 +185,16 @@ func askFailureCases() []chatCase {
 					t.Errorf("the transcript's entries are %v, want the task left waiting", got)
 				}
 			}},
+		// Nobody answered, and the chat's updates fail, as in an outage: the task must wait on, for its next pod to try again.
+		{name: "a program's pod that starts again and can't follow the chat", branch: "tidy", state: agents.TaskWaiting, thread: ours,
+			threads: map[uuid.UUID]*thread{ours: {chat: harness.Chat{Repo: "website", Branch: "tidy"}, messages: []harness.ChatMessage{
+				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}}}},
+			entries: waiting, program: &program{resumed: true, rounds: [][]act{finishing()}}, wantErr: true,
+			check: func(t *testing.T, c *cobranch, _ *model) {
+				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state")) {
+					t.Errorf("the transcript's entries are %v, want the task left waiting", got)
+				}
+			}},
 		{name: "an empty question", branch: "tidy", turns: []harness.Turn{calling(call("a", "ask", `{"question":" "}`)), done},
 			check: func(t *testing.T, c *cobranch, _ *model) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "result", "turn", "state")) {
