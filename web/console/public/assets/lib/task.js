@@ -294,7 +294,7 @@ function steps(entries, t) {
       calls.get(b.callId).result = b;
     } else if (e.kind === "turn") {
       const { subagent } = b;
-      if (b.thoughts) out.push({ key: e.seq + " think", at: e.createdAt, kind: "think", text: b.thoughts, size: b.thoughtsSize, subagent });
+      if (typeof b.thoughts === "string" && b.thoughts) out.push({ key: e.seq + " think", at: e.createdAt, kind: "think", text: b.thoughts, size: b.thoughtsSize, subagent });
       if (typeof b.text === "string" && b.text.trim()) out.push({ key: e.seq + " say", at: e.createdAt, kind: "say", text: b.text, html: e.html, subagent });
       (Array.isArray(b.calls) ? b.calls : []).forEach((c, place) => {
         const s = { key: e.seq + " call " + place, at: e.createdAt, kind: "call", call: c, seq: e.seq, subagent };
@@ -349,7 +349,7 @@ function thoughtItem(s, opened) {
     const { lead, hiddenWordCount } = opened.has(s.key) ? { lead: s.text, hiddenWordCount: 0 } : thoughtsLead(s.text);
     text.replaceChildren(h("div", { class: "log-thoughts" }, lead), hiddenWordCount
       ? h("button", { class: "log-more", type: "button", onclick: () => { opened.add(s.key); draw(); } }, "Show " + plural(hiddenWordCount, "more word"))
-      : s.size ? h("span", { class: "log-cut" }, cutNote(s, Math.ceil(new TextEncoder().encode(s.text).length / 1024))) : "");
+      : s.size ? h("span", { class: "log-cut" }, cutNote(s, grouped(new TextEncoder().encode(s.text).length) + " bytes")) : "");
   };
   draw();
   return h("li", { class: "log-thought" }, timeOf(s), aiIcon("brain", "Thought"), text);
@@ -391,7 +391,10 @@ function commandItem(s, t, opened) {
 
 // cutNote says how much of a result, or of what the model thought, its transcript keeps: 64 KiB of a result, and of
 // thoughts what the rest of their turn left room for.
-const cutNote = (r, keptKiBCount = 64) => "Cut to its first " + keptKiBCount + " KiB, of " + Number(r.size).toLocaleString("en-US") + " bytes.";
+const cutNote = (r, keptSize = "64 KiB") => "Cut to its first " + keptSize + ", of " + grouped(r.size) + " bytes.";
+
+// grouped is number n as the page writes it, its thousands apart.
+const grouped = (n) => Number(n).toLocaleString("en-US");
 
 // cardItem draws a step that isn't a command (Turn) as a card between the terminal's lines: when it came, its icon,
 // and what it says, with who said it when that isn't the task's agent, its Markdown rendered. Another tool's call takes

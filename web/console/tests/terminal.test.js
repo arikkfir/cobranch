@@ -192,7 +192,9 @@ test("a transcript draws what the model thought before what it did", async (t) =
       ["log-thought: It is **small**.\n\nRead it.", "task-card: Reading it.", "task-command: $ lsx"]);
   });
   await t.test("no thoughts, no line", async () => {
-    assert.equal(named(await drawn("succeeded", [thinking("")]), "log-thought").length, 0);
+    for (const thoughts of ["", undefined, { text: "Read it." }]) {
+      assert.equal(named(await drawn("succeeded", [thinking(thoughts)]), "log-thought").length, 0);
+    }
   });
   await t.test("long thoughts show their first part, and the rest when asked", async () => {
     const { card, task } = await drawnCard("running", [thinking(long)]);
@@ -205,7 +207,7 @@ test("a transcript draws what the model thought before what it did", async (t) =
     assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
   });
   await t.test("thoughts longer than the transcript keeps say so once they all show", async () => {
-    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 1 KiB, of 91,204 bytes\.$/);
+    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 10 bytes, of 91,204 bytes\.$/);
   });
   await t.test("a subagent's steps stand under its name", async () => {
     const el = await drawn("succeeded", [thinking("Mine."), result("a", "x"), thinking("Its own.", { subagent: "Look around" }), result("a", "y", { subagent: "Look around" }), { kind: "turn", body: { thoughts: "Mine again." } }]);
