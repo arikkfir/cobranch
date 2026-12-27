@@ -6,6 +6,7 @@
 // stays as it is while its issue's status moves.
 
 import { worksIn } from "./agent.js";
+import { agentAtWork } from "./agentatwork.js";
 import { issueSubject } from "./chat.js";
 import { h } from "./dom.js";
 import { epicIssues, issueCardRow } from "./epic.js";
@@ -154,12 +155,12 @@ async function drawIssue(p, number, signal, notice) {
     ["notice", message, () => (message ? note(banner("warning", null, message)) : null)],
     ["error", "", () => note(p.error.el)],
     ["facts", issue, () => h("div", { class: "facts" }, issueFacts(page))],
+    ["agent", [issue, read.drive], () => { const agent = agentAtWork(page, read.drive) || assignToAgent(page); return agent && h("div", { class: "issue-panel-agent" }, agent); }],
     ["description", [issue.description, issue.descriptionHTML], () => h("div", { class: "issue-panel-description" }, descriptionView(org, issue, noDescription(page.can)))],
     ["epic issues", [issue.kind], () => p.epicIssues?.el],
     ["files", [issue.identifier, issue.repository, read.files], () => filesCard(page, read.files)],
     ["relations", [issue.identifier, read.relations], () => relationsCard(page, read.relations)],
     ["branches", [issue.identifier, read.branches], () => (issue.kind === "epic" ? null : branchesCard(org, issue, read.branches))],
-    ["agent", issue, () => { const button = assignToAgent(page); return button && h("div", { class: "issue-panel-agent" }, button); }],
     ["activity", read.events, () => issueActivity(issue, read.events)],
   ]);
   p.onName(issue.identifier);

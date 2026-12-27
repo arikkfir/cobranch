@@ -15,9 +15,9 @@ import { icon, principalAvatar } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, putChildren, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelTag, mayMove, moveDialog, progressMeter, progressWords, propertyIcon } from "./issues.js";
+import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelTag, mayMove, moveDialog, needsYouTag, progressMeter, progressWords, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
-import { alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
+import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { go } from "./router.js";
 import { me } from "./state.js";
 import { branchIcon, issueStatuses } from "./statusicons.js";
@@ -81,12 +81,12 @@ async function sync(t, first = false) {
 const groupHeader = (property, g) => h("div", { class: "table-group-header" }, groupLeading(property, g),
   h("span", { class: "table-group-label" }, groupWord(property, g)), h("span", { class: "table-group-count" }, String(g.count)));
 
-// issueCard is an issue's Issue card: an epic's icon, its identifier, which opens it, its Blocked by mark and whom it
-// is assigned to, its subject line, then its epic, or an epic's progress, its other properties, its labels and its
+// issueCard is an issue's Issue card: an epic's icon, its identifier, which opens it, its Blocked by mark, that its agent
+// waits for a person and whom it is assigned to, its subject line, then its epic, or an epic's progress, its other properties, its labels and its
 // branches. While saving, a spinner leads the assignee, and the card stays.
 export function issueCard(t, i, saving = false) {
   const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
-  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null,
+  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null, needsYouTag(i),
     saving ? icon("loader-circle", "Saving") : null, shows("assignee") && i.assignee ? principalAvatar(i.assignee) : null].filter(Boolean);
   const properties = t.shown.properties.filter(shows).map((p) => cardProperty(t, i, p)).filter(Boolean);
   const branches = shows("branches") ? i.branches : [];
@@ -110,6 +110,7 @@ function cardProperty(t, i, p) {
     case "status": return h("span", {}, propertyIcon(p, i.status), issueStatuses[i.status].word);
     case "priority": return i.priority === "none" ? null : h("span", {}, propertyIcon(p, i.priority), issuePriorities[i.priority].word);
     case "estimate": return i.estimate === "none" ? null : h("span", { title: propertyWords.estimate }, propertyIcon(p), issueEstimates[i.estimate].word);
+    case "agent": return agentStateOf(i.drive) ? agentStateBadge(agentStateOf(i.drive)) : null;
     case "creator": return i.createdBy ? h("span", {}, icon("user"), "By " + i.createdBy.displayName) : null;
     case "repository": return i.repository ? h("span", {}, propertyIcon(p, t.choices.repositories.find((r) => r.id === i.repository.id)), h("code", {}, i.repository.slug)) : null;
     case "created": return timed("clock", "Created ", i.createdAt);

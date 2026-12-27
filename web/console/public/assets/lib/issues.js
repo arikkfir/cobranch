@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { banner, field, input } from "./forms.js";
 import { avatar, icon } from "./icons.js";
-import { issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
+import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { closeMenu } from "./menu.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
@@ -75,6 +75,12 @@ export function blockedByMark(issue) {
   return h("span", { class: "tag tone-warning", title: "Blocked by " + issue.blockedBy.join(", ") }, icon("arrow-left"),
     h("span", { class: "tag-words" }, "Blocked by "), h("span", {}, first + (others.length ? " +" + others.length : "")));
 }
+
+// needsYouTag is the mark of an issue whose agent waits for a person; null for any other issue, a paused agent's included.
+export const needsYouTag = (issue) => (agentStateOf(issue.drive) === "needs_you" ? h("span", { class: "tag tone-warning", title: "Its agent waits for a person" },
+  icon("hand"), h("span", { class: "tag-words" }, agentStates.needs_you.word)) : null);
+// agentStateBadge is where an issue's agent stands (agentStates), after a dot in its tone.
+export const agentStateBadge = (state) => h("span", { class: "badge-quiet tone-" + agentStates[state].tone }, agentStates[state].word);
 
 // epicIcon is the icon that tells an epic from an issue, before its identifier; null for an issue.
 export function epicIcon(issue) {

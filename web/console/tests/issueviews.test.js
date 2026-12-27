@@ -14,7 +14,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
-const { boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
+const { agentStateOf, boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
   placeAmong, movedSelection, operatorOf,
   patchOf, savedDefinition, selectedAfter, shownDefinition, shownGroups, sortWords, toggledProperty, viewAddress } = await import("../public/assets/lib/issueviews.js");
 
@@ -56,6 +56,8 @@ test("shownDefinition", () => {
     { name: "a table shown as a board", params: "layout=board", want: { ...saved, layout: "board" } },
     { name: "a board without columns: by status", params: "layout=board&groupBy=", want: { ...saved, layout: "board" } },
     { name: "a board's columns are never the creator, whose lanes they become", params: "layout=board&groupBy=creator,priority", want: { ...saved, layout: "board", groupBy: ["priority", "creator"] } },
+    { name: "nor where the agent stands: by status when neither of the two can be the columns", params: "layout=board&groupBy=agent,creator",
+      want: { ...saved, layout: "board", groupBy: ["status", "agent"] } },
     { name: "what isn't a part leaves the view's: a broken filter, unknown names, a third grouping, a fourth sort, an unknown layout",
       params: "layout=list&filter=%7Bnope&groupBy=status,height,labels,priority&sort=-priority,title,height,created,updated&groupLayout=board&emptyGroups=maybe",
       want: { ...saved, groupBy: ["status", "labels"], sort: ["-priority", "title", "created"] } },
@@ -200,6 +202,7 @@ test("conditionWords, sortWords and groupWords", () => {
     { name: "a kind", c: { property: "kind", operator: "is", values: ["epic"] }, want: "Kind is epic" },
     { name: "epics by their numbers or their keys, and none", c: { property: "epic", operator: "any_of", values: ["9", "ACME-3", "none"] }, want: "Epic is A public API, Dark mode, no epic" },
     { name: "epics that aren't read", c: { property: "epic", operator: "any_of", values: ["55", "ACME-56"] }, want: "Epic is an epic, ACME-56" },
+    { name: "where the agent stands, and no agent", c: { property: "agent", operator: "any_of", values: ["needs_you", "asleep", "none"] }, want: "Agent is Needs you, Asleep, no agent" },
     { name: "no value", c: { property: "branches", operator: "is_not_set" }, want: "Branches is not set" },
     { name: "issues by their keys", c: { property: "identifier", operator: "any_of", values: ["ACME-1", "ACME-2"] }, want: "Identifier is ACME-1, ACME-2" },
     { name: "text, which a view saved through the API may hold", c: { property: "text", operator: "contains", values: ["footer"] }, want: "Text contains “footer”" },
@@ -237,6 +240,8 @@ test("shownGroups", () => {
     { name: "with Any of, no condition rules a group out", shown: { ...saved, groupBy: ["priority"], emptyGroupsShown: true,
       filter: { match: "any", conditions: [{ property: "priority", operator: "is", values: ["high"] }, { property: "status", operator: "is", values: ["todo"] }] } },
       answer: [{ value: "high", count: 2 }], want: ["urgent:0", "high:2", "medium:0", "low:0", "none:0"] },
+    { name: "where the agents stand, those that need a person first", shown: { ...saved, groupBy: ["agent"], emptyGroupsShown: true },
+      answer: [{ value: "none", count: 5 }, { value: "working", count: 2 }], want: ["needs_you:0", "planning:0", "working:2", "asleep:0", "paused:0", "none:5"] },
     { name: "people by name, whatever its case, and nobody last", shown: { ...saved, groupBy: ["assignee"], emptyGroupsShown: true },
       answer: [{ value: "none", count: 4 }, { value: "u1", count: 1, principal: { id: "u1", displayName: "bea" } }],
       want: ["u2:0", "u1:1", "a1:0", "none:4"] },
@@ -315,10 +320,22 @@ test("movedIssue", () => {
     { name: "an epic on another epic: refused", groupBy: ["epic"], issue: { ...issue, kind: "epic" }, from: at("none"), to: at("7"), want: null },
     { name: "No label", groupBy: ["labels"], issue: { ...issue, labels: [bug, apiLabel] }, from: at(label(bug)), to: at("none"), want: { issue: { ...issue, labels: [] }, patch: { labelIDs: [] } } },
     { name: "another creator's lane: refused, with its column", groupBy: ["status", "creator"], from: at("todo", "u1"), to: at("merged", "u2"), want: null },
+    { name: "another agent state's lane: refused", groupBy: ["status", "agent"], from: at("todo", "planning"), to: at("todo", "working"), want: null },
     { name: "another column in its creator's lane", groupBy: ["status", "creator"], from: at("todo", "u1"), to: at("merged", "u1"),
       want: { issue: { ...issue, status: "merged" }, patch: { status: "merged" } } },
   ];
   for (const c of tt) assert.deepEqual(movedIssue(c.issue || issue, c.groupBy, c.from, c.to), c.want, c.name);
+});
+
+test("agentStateOf", () => {
+  const tt = [
+    { name: "no agent works on it", drive: undefined, want: null },
+    { name: "as the issue says it", drive: { state: "needs_you", needs: "approval", paused: false }, want: "needs_you" },
+    { name: "paused, as the issue says it", drive: { state: "needs_you", paused: true }, want: "paused" },
+    { name: "paused, as the work itself says it", drive: { state: "working", pausedAt: "2026-12-27T10:00:00Z" }, want: "paused" },
+    { name: "ended", drive: { state: "ended", pausedAt: "2026-12-27T10:00:00Z" }, want: null },
+  ];
+  for (const { name, drive, want } of tt) assert.equal(agentStateOf(drive), want, name);
 });
 
 test("movedCounts", () => {

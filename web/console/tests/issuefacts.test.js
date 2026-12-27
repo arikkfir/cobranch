@@ -1,7 +1,7 @@
 // Tests of an issue's properties as its page shows them (lib/issue.js issueFacts): each value beside its icon, for a
 // viewer who may change it and for a reader, and the icons of its menu's choices; of moving an issue to another repository; of the same menus in the issues
 // table's cells (lib/issuetable.js cellOf); of the icons of the values a view's filter offers (lib/viewbar.js
-// valueChoices), and of the button that picks the view (viewsButton) with its menu; and of where a table's row and a board's card link to, and the branches a card names. Run with
+// valueChoices), and of the button that picks the view (viewsButton) with its menu; and of where a table's row and a board's card link to, where they say the issue's agent stands, and the branches a card names. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -185,10 +185,11 @@ test("a filter's values each lead with their icon", async (t) => {
     { property: "repository", icons: ["app-window", "folder-git-2"] },
     { property: "kind", icons: ["circle-dot", "boxes"] },
     { property: "epic", icons: ["boxes", "boxes"] },
+    { property: "agent", icons: Array(5).fill(null) }, // their badges lead with a dot of their own
   ];
   for (const c of cases) {
     await t.test(c.property, () => {
-      assert.deepEqual(valueChoices({ choices }, c.property).map((choice) => leadOf(choice.lead)), c.icons.map(drawing));
+      assert.deepEqual(valueChoices({ choices }, c.property).map((choice) => leadOf(choice.lead)), c.icons.map((name) => (name ? drawing(name) : undefined)));
     });
   }
 });
@@ -226,6 +227,25 @@ test("an issue's key opens its page, and nothing else of its row or card does", 
         const el = draw({ org, choices, shown: { properties: c.properties }, can: () => true }, issue);
         assert.deepEqual(all(el).filter((x) => x.tagName === "A").map((x) => [textOf(x), x.getAttribute("href")]), c.want);
         assert.match(textOf(el), /Fix the footer/);
+      });
+    }
+  }
+});
+
+test("a table's row and a board's card say where the issue's agent stands", async (t) => {
+  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const cases = [
+    { name: "no agent", drive: undefined, state: [], needsYou: 0 },
+    { name: "one that writes its plan", drive: { state: "planning", paused: false }, state: ["Planning"], needsYou: 0 },
+    { name: "one that waits for a person", drive: { state: "needs_you", needs: "approval", paused: false }, state: ["Needs you"], needsYou: 1 },
+    { name: "one that waited when it was paused", drive: { state: "needs_you", needs: "approval", paused: true }, state: ["Paused"], needsYou: 0 },
+  ];
+  for (const c of cases) {
+    for (const [layout, draw] of Object.entries(layouts)) {
+      await t.test(layout + ": " + c.name, () => {
+        const shows = (properties) => all(draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive }));
+        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("badge-quiet")).map(textOf), c.state, "property Agent");
+        assert.equal(shows([]).filter((x) => x.getAttribute("title") === "Its agent waits for a person").length, c.needsYou, "the mark, whichever properties show");
       });
     }
   }

@@ -14,10 +14,10 @@ import { checkbox, failure, field, input, selectBox } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
-import { holdsIssues, issueCan, issueChoices, issuePath, item, labelTag, propertyIcon } from "./issues.js";
+import { agentStateBadge, holdsIssues, issueCan, issueChoices, issuePath, item, labelTag, propertyIcon } from "./issues.js";
 import { issueTable } from "./issuetable.js";
-import { alikeProperties, changedParts, changesOf, conditionOf, conditionWords, editedCondition, epicName, epicsAsked, filterProperties, groupProperties, groupWords, issueEstimates,
-  issueKinds, issueNumber, issuePriorities, laidOut, listedKind, operatorOf, operatorsOf, operatorWords, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
+import { agentStates, alikeProperties, changedParts, changesOf, conditionOf, conditionWords, editedCondition, epicName, epicsAsked, filterProperties, groupProperties, groupWords, issueEstimates,
+  issueKinds, issueNumber, issuePriorities, laidOut, laneProperties, listedKind, operatorOf, operatorsOf, operatorWords, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
   takesValues, toggledProperty, viewAddress } from "./issueviews.js";
 import { readTagged } from "./live.js";
 import { closeMenu, popover } from "./menu.js";
@@ -178,13 +178,13 @@ function segmented(choices, value, pick, label = null) {
 const offeredProperties = (v, properties, used = []) => properties.filter((p) => !alikeProperties(v).includes(p) || used.includes(p));
 
 // groupPanel is Group's panel. On a table, it is what the issues group by and then by, how the groups draw, and whether
-// empty groups show; on a board, the property of its columns, which it always has and which is never the creator, and the
-// property of its swim-lanes.
+// empty groups show; on a board, the property of its columns, which it always has and which is none of laneProperties, and
+// the property of its swim-lanes.
 function groupPanel(v) {
   const board = v.shown.layout === "board";
   const offered = offeredProperties(v, groupProperties, v.shown.groupBy);
   const options = (chosen, other) => [board && !other ? null : h("option", { value: "" }, "Nothing"),
-    ...offered.filter((p) => p !== other && !(board && !other && p === "creator")).map((p) => h("option", { value: p, selected: p === chosen }, propertyWords[p]))];
+    ...offered.filter((p) => p !== other && !(board && !other && laneProperties.includes(p))).map((p) => h("option", { value: p, selected: p === chosen }, propertyWords[p]))];
   const first = h("select", {}, options(v.shown.groupBy[0] || "", ""));
   const second = h("select", {}, options(v.shown.groupBy[1] || "", v.shown.groupBy[0]));
   second.disabled = !first.value;
@@ -431,6 +431,7 @@ export function valueChoices(v, property) {
     case "priority": return Object.entries(issuePriorities).map(([value, p]) => ({ value, word: p.word, lead: propertyIcon("priority", value) }));
     case "estimate": return Object.entries(issueEstimates).map(([value, e]) => ({ value, word: e.word, lead: propertyIcon("estimate", value) }));
     case "assignee": case "creator": return people();
+    case "agent": return Object.keys(agentStates).map((value) => ({ value, word: agentStateBadge(value) }));
     case "labels": return labels.map((l) => ({ value: l.id, word: labelTag(l) }));
     case "epic": return [...epics.filter((e) => e.open), ...epics.filter((e) => !e.open)].map((e) => ({ value: String(e.number), word: epicName(e), lead: propertyIcon("epic") }));
     case "repository": return repositories.map((r) => ({ value: r.id, word: r.slug, lead: propertyIcon("repository", r) }));
@@ -487,8 +488,8 @@ function noIssues(v) {
     : v.epic ? ["circle-dot", "No issue yet", holdsIssues(v.org, "issues.write")
       ? "Add a new one, or one that exists: the epic then takes its status from its issues, and shows how many are delivered." : "Nobody has put an issue in this epic."]
     : kind === "epic" ? ["boxes", "No epics yet", "An epic holds the issues of one large piece of work, says why they exist, and shows how far the whole is.", newIssue]
-    : v.repository ? ["circle-dot", "No issues yet", "An issue says what should change in this repository and why. Assign one to an agent and it opens a branch here.", newIssue]
-      : ["circle-dot", "No issues yet", "An issue says what should change and why. Assign one to an agent and it opens a branch for it.", newIssue];
+    : v.repository ? ["circle-dot", "No issues yet", "An issue says what should change in this repository and why. Assign one to an agent and it plans the work, then opens a branch here once someone approves the plan.", newIssue]
+      : ["circle-dot", "No issues yet", "An issue says what should change and why. Assign one to an agent and it plans the work first.", newIssue];
   return h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)), h("h2", { class: "empty-title" }, title),
     h("p", { class: "empty-description" }, text), action || null));
 }

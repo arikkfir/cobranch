@@ -1,4 +1,5 @@
 import { worksIn } from "../../lib/agent.js";
+import { agentAtWork, needsYouBanner } from "../../lib/agentatwork.js";
 import { api } from "../../lib/api.js";
 import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
@@ -73,10 +74,10 @@ const newKind = () => (new URLSearchParams(location.search).get("kind") === "epi
 // on any repository, over the view the page shows; New issue's, New epic's and Labels'; and none on an issue's page, which heads itself.
 export const heading = ({ org, sub, rest }) => {
   if (sub === "new" && newKind() === "epic") return pageHeading({ title: "New epic", description: "Say what the work is for, and when it is done. Its issues say how, one by one." });
-  if (sub === "new") return pageHeading({ title: "New issue", description: "Say what should change and why. Assign it to an agent to have it start." });
+  if (sub === "new") return pageHeading({ title: "New issue", description: "Say what should change and why. Assign it to an agent to have it plan the work first." });
   if (sub === "labels") return pageHeading({ title: "Labels", description: org.name + "'s labels, shared by every repository's issues. A label an issue names that doesn't exist yet is created here.", actions: [] });
   if (sub && sub !== "views") return null;
-  return pageHeading({ title: "Issues", description: "What " + org.name + " has decided to do, across its repositories. Assign an issue to an agent and it opens a branch and a task.",
+  return pageHeading({ title: "Issues", description: "What " + org.name + " has decided to do, across its repositories. Assign an issue to an agent and it plans the work first.",
     actions: holdsIssues(org, "issues.write") ? [newIssueButton(org, sub === "views" && rest?.[0] === "epics" ? "epic" : "issue")] : [] });
 };
 export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, can, sub, rest, head);
@@ -154,7 +155,7 @@ async function showNewIssue(org, main, can) {
     field("Subject line", title, subjectHelp),
     descriptionField(org, description, "new", descriptionHelp + (kind === "epic" ? "" : " Evidence and \"Done when\" help an agent act on it.")),
     field("Assignee", selectBox(assignee), (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
-      : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent starts on it." : ""))),
+      : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent plans it first." : ""))),
     field("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")),
   h("footer", { class: "card-footer" }, h("a", { class: "btn", href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }, "Cancel"), create)));
   title.focus();
@@ -177,9 +178,10 @@ async function labelsNamed(org, labels, text, manage) {
 }
 
 // showIssue is an issue's page: its key, status and title over its rendered description, its files, its relations to
-// other issues, the branches linked to it and its activity, oldest first, without its comments, which the conversation
+// other issues, the branches linked to it and its activity, oldest first, under a banner while its agent waits for the
+// viewer, without its comments, which the conversation
 // pane holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
-// version the page shows, Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
+// version the page shows, the agent that works on it (agentAtWork) or Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
 // width, in place of branches and of Assign to an agent, in the view of viewID; epic is the section that shows them
 // already, when the page draws itself again, with notice, what it has to say. It opens the issue by the number its
 // identifier ends in, so a link made before the organization changed its key still opens it. It follows the issue, its
@@ -207,8 +209,8 @@ async function showIssue(org, main, can, identifier, { viewID = "all", notice = 
   const page = issueContext(read, { org, can: issueCan(can, choices.repositories), choices, fail: error.fail, refresh: again, onDelete: () => go("/" + org.slug + "/issues") });
   const section = issue.kind === "epic" ? epic || await epicSection(page, viewID) : null;
   section?.show(page);
-  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), descriptionView(org, issue, noDescription(page.can)), parts),
-    h("aside", { class: "issue-side" }, h("section", { class: "card" }, h("div", { class: "facts" }, issueFacts(page))), assignToAgent(page), sharedCard(page, read.grants)));
+  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouBanner(page, read.drive), descriptionView(org, issue, noDescription(page.can)), parts),
+    h("aside", { class: "issue-side" }, h("section", { class: "card" }, h("div", { class: "facts" }, issueFacts(page))), agentAtWork(page, read.drive) || assignToAgent(page), sharedCard(page, read.grants)));
   const files = filesCard(page, read.files);
   const relations = relationsCard(page, read.relations);
   const activity = issueActivity(issue, read.events);

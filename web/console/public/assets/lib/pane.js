@@ -164,7 +164,16 @@ export function compose(text, pick) {
 // openThread opens the pane at one of the page's conversation's threads, as a page's "Open in conversation" does: the
 // address names it, and the pane opens it (openLinked).
 export function openThread(id) {
-  history.replaceState(history.state, "", location.pathname + location.search + "#thread-" + id);
+  openAt("#thread-" + id);
+}
+
+// openMessage opens the pane at one of the messages of the page's conversation, marked, as a link to it does.
+export function openMessage(id) {
+  openAt("#message-" + id);
+}
+
+function openAt(hash) {
+  history.replaceState(history.state, "", location.pathname + location.search + hash);
   openLinked();
 }
 

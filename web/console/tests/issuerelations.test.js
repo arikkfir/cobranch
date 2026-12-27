@@ -1,6 +1,6 @@
 // Tests of an issue's relations in the Console (lib/issue.js, lib/issues.js): the Relations card and its
 // Remove, the Blocked by mark and Copy issue key in the issue's header, the Status menu's Duplicate, which asks which issue it duplicates,
-// and what the activity says about a relation. Run with `node --test web/console/tests/`.
+// and what the activity says about a relation, a file and the work of the issue's agent. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -47,7 +47,7 @@ globalThis.fetch = (url, { method = "GET" } = {}) => {
   calls.push([method, pathname]);
   return Promise.resolve({ status: 204, ok: true, headers: { get: () => null }, json: async () => ({}) });
 };
-const { eventWords, issueHeader, relationsCard } = await import("../public/assets/lib/issue.js");
+const { eventWords, issueActivity, issueHeader, relationsCard } = await import("../public/assets/lib/issue.js");
 const { statusItems } = await import("../public/assets/lib/issues.js");
 
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read", "issues.write"] };
@@ -121,6 +121,9 @@ test("the header names the open issues that block the issue", async (t) => {
     { name: "one", issue: { blockedBy: ["ACME-5"] }, want: [["Blocked by ACME-5", "Blocked by ACME-5"]] },
     { name: "several", issue: { blockedBy: ["ACME-5", "ACME-7", "ACME-9"] }, want: [["Blocked by ACME-5 +2", "Blocked by ACME-5, ACME-7, ACME-9"]] },
     { name: "status Blocked, with no issue in the way", issue: { status: "blocked", blockedBy: [] }, want: [] },
+    { name: "beside its agent, which waits for a person", issue: { blockedBy: ["ACME-5"], drive: { state: "needs_you", paused: false } },
+      want: [["Blocked by ACME-5", "Blocked by ACME-5"], ["Needs you", "Its agent waits for a person"]] },
+    { name: "an agent that a person paused waits for nobody", issue: { drive: { state: "needs_you", paused: true } }, want: [] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
@@ -206,6 +209,27 @@ test("the activity says what was done to a file", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => assert.equal(eventWords(issue, c.e), c.want));
+  }
+});
+
+test("the activity says how the work of the issue's agent went", async (t) => {
+  const [dana, builder] = [{ id: "u1", displayName: "Dana" }, { id: "a1", displayName: "Builder", isAgent: true }];
+  const drive = (more) => ({ agentName: "Builder", ...more });
+  const cases = [
+    { name: "a plan", e: { kind: "issue.drive_needs_you", actor: builder, drive: drive({ needs: "approval", plan: 2 }) }, want: "Builder posted plan 2" },
+    { name: "a question", e: { kind: "issue.drive_needs_you", actor: builder, drive: drive({ needs: "answer" }) }, want: "Builder asked a question" },
+    { name: "a task that stopped by itself", e: { kind: "issue.drive_needs_you", drive: drive({ needs: "resume" }) }, want: "Builder stopped before the work was done" },
+    { name: "a task a person cancelled", e: { kind: "issue.drive_needs_you", actor: dana, drive: drive({ needs: "resume" }) }, want: "Dana stopped Builder’s task" },
+    { name: "a yes", e: { kind: "issue.drive_approved", actor: dana, drive: drive({ plan: 2 }) }, want: "Dana approved plan 2" },
+    { name: "changes", e: { kind: "issue.drive_changes_asked", actor: dana, drive: drive({ plan: 1 }) }, want: "Dana asked for changes to plan 1" },
+    { name: "a pause", e: { kind: "issue.drive_paused", actor: dana, drive: drive() }, want: "Dana paused Builder" },
+    { name: "going on, by someone who left since", e: { kind: "issue.drive_resumed", drive: drive() }, want: "Someone since gone resumed Builder" },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const [row] = byClass(issueActivity(issue, [{ at: "2026-12-27T10:00:00Z", ...c.e }]), "event-row");
+      assert.equal(textOf(row.children[0]), c.want);
+    });
   }
 });
 

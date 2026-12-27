@@ -482,7 +482,7 @@ The Console is on the left and Figma on the right, light above dark. The issues 
 - **Group names a board's columns and its swim-lanes.** They are the view's first and second grouping, so a view keeps them when it becomes a table.
 - **Every column shows,** an empty one too, so a card can be dropped there. A column goes only when the view's filter rules its value out. A lane shows once it has an issue.
 - **A label column replaces a label.** A card dropped on another label's column loses the label it came from and keeps its others. A card dropped on No label loses them all.
-- **A lane by creator can't be changed.** Nobody changes who created an issue, so a card moves along such a lane and not out of it.
+- **A lane by creator or by agent can't be changed.** Nobody changes who created an issue, and only the agent's work changes where it stands, so a card moves along such a lane and not out of it.
 - **A dropped card moves at once.** If the save is refused, the card goes back, shows the newer values and says why.
 - **A card can show rarer properties too:** its status, its creator, and when it was created or closed. It names three branches at most, then how many more there are.
 - **Cards are selected as the table's rows are,** and a card's identifier opens its issue. The arrow keys move between cards and columns, and Escape clears the selection.
@@ -515,7 +515,7 @@ An issue with several labels shows in each of its label groups.
 - **A filter has limits.** It holds at most 20 conditions and 100 values in all. A grouping has two levels at most, and a sort three keys.
 - **Priority runs from Low to Urgent.** A descending sort lists the urgent issues first. Priority groups always start at Urgent.
 - **Newest first breaks every tie.** Issues without the sorted property come last, from either end.
-- **A board's columns don't come from the creator.** A board without a grouping takes its columns from the status.
+- **A board's columns don't come from the creator, nor from where the agent stands.** A board without a grouping takes its columns from the status.
 - **The Console's filter row** came in slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It holds a search box, a chip for each condition, and Filter, which adds a condition. A chip opens its condition: the property, the operator and the values. With two conditions or more, the row offers All of and Any of.
 - **The search is a condition too:** text in the subject or description contains what was typed. Under Any of it counts as one of the conditions.
 
