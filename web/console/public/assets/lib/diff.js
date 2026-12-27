@@ -9,7 +9,7 @@
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";
 import { keptChoice, keptText } from "./choice.js";
-import { copyIcon, mdxPage } from "./code.js";
+import { copyIcon, mdxPage, untextual } from "./code.js";
 import { fileGaps, fileLines, gapControls, hiddenLines, rowShows, showLines, shownLines, sizeEnd, step } from "./context.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
@@ -110,10 +110,10 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   };
   // The view its viewer last chose for Markdown files and MDX pages, and each such file's rendered change, or an MDX
   // page's pages, read once it first shows.
-  const view = chosenView(), previews = new Map();
+  const view = chosenView(), previews = new Map(), inTurn = oneAtATime();
   const previewFor = (f, i) => {
     if (!previewable(f)) return null;
-    if (!previews.has(i)) previews.set(i, isMDX(f.path) ? { view, page: mdxPages(repo, at, d, f) }
+    if (!previews.has(i)) previews.set(i, isMDX(f.path) ? { view, page: mdxPages(repo, at, d, f, inTurn) }
       : { view, rendered: null, read() { return this.rendered ??= api("GET", previewURL(repo, d, f)).catch((err) => { this.rendered = null; throw err; }); } });
     return previews.get(i);
   };
@@ -505,21 +505,33 @@ function diffCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, prev
 // mdxPages are MDX page f's pages in diff d, read from the repository at repo (the API's path) and rendered once each
 // first shows: page(side) answers the page before the change ("old", at d's base) or after it ("new", at its head),
 // as its file's page shows it (mdxPage), in its own padding, its frame titled by its side as renderedChange titles
-// its own. A side that can't be read is read again when next asked.
-function mdxPages(repo, at, d, f) {
+// its own. A side that can't be read is read again when next asked. inTurn (oneAtATime) renders the diff's pages one
+// after another, so that a diff of many pages, opened on Preview, starts one renderer at a time, in the cards' order.
+function mdxPages(repo, at, d, f, inTurn) {
   const pages = new Map();
   return (side) => {
     if (pages.has(side)) return pages.get(side);
     const [sha, path] = side === "old" ? [d.base, f.oldPath || f.path] : [d.head, f.path];
-    const page = api("GET", repo + "/blob?" + new URLSearchParams({ ref: sha, path })).then(async (b) => {
-      const why = b.kind !== "blob" ? "it is a link" : b.binary ? "it is binary" : b.truncated ? "it is over 1 MiB" : null;
+    const page = inTurn(() => api("GET", repo + "/blob?" + new URLSearchParams({ ref: sha, path })).then(async (b) => {
+      const why = untextual(b);
       if (why) throw new Error(path + " can't be read: " + why);
       const page = await mdxPage(repo, at, sha, b);
       if (page.tagName === "IFRAME") page.title = side === "old" ? "Rendered document, before" : "Rendered document, after";
       return h("div", { class: "file-markdown" }, page);
-    }).catch((err) => { pages.delete(side); throw err; });
+    })).catch((err) => { pages.delete(side); throw err; });
     pages.set(side, page);
     return page;
+  };
+}
+
+// oneAtATime answers a function that runs each work it is given, a function that answers a promise, once the work given
+// before it has ended, whether it succeeded or not, and answers the work's own promise.
+function oneAtATime() {
+  let last = Promise.resolve();
+  return (work) => {
+    const turn = last.then(work);
+    last = turn.catch(() => {});
+    return turn;
   };
 }
 

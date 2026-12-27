@@ -25,7 +25,7 @@ class Element {
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners.push([type, fn]); }
-  click() { if (this.onclick) this.onclick(); }
+  click() { for (const [type, fn] of this.listeners) if (type === "click") fn(); }
   append(...children) { this.children.push(...children); }
   prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) { this.children = children; }
@@ -65,9 +65,10 @@ const { diffView } = await import("../public/assets/lib/diff.js");
 const hunks = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [{ kind: "removed", text: "a" }, { kind: "added", text: "b", newLine: 1 }] }];
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); };
 
-// preview draws a diff of file f, in layout, opened on Preview, and answers what its card shows: the bodies of the
-// pages its Preview draws, in order, with "filler" for an empty side, and why the preview couldn't be made, if it couldn't.
-async function preview(f, layout) {
+// preview draws a diff of file f, in layout, opened on Preview, and answers what its card shows: the titles and bodies
+// of the pages its Preview draws, in order, with "filler" for an empty side, and why the preview couldn't be made, if
+// it couldn't. With then, it switches the diff's layout to then, which draws its cards again, and answers what shows.
+async function preview(f, layout, then) {
   stored.clear();
   stored.set("cobranch.diff.markdown", "preview");
   stored.set("cobranch.diff.layout", layout);
@@ -75,6 +76,10 @@ async function preview(f, layout) {
   const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path, tree: () => "/t", raw: () => "/r" };
   const [parts] = await diffView("/orgs/acme/repos/web/diff?base=b0&head=h1", at, null, null, null, null, null);
   await settle();
+  if (then) {
+    all(parts).find((el) => el.className.includes("diff-layout")).children.find((b) => (b.value ?? b.getAttribute("value")) === then).click();
+    await settle();
+  }
   const card = all(parts).find((el) => el.className === "card diff-card");
   const pane = card.children.find((el) => el.className === "diff-preview");
   const pages = pane.hidden ? [] : all(pane).filter((el) => el.tagName === "IFRAME" || el.className === "diff-filler" || el.className.split(" ").includes("banner"))
@@ -109,8 +114,32 @@ test("an MDX page's Preview in a diff", async (t) => {
   }
 });
 
-test("an MDX page's Preview reads each page once", async () => {
+test("an MDX page's Preview reads and renders each page once, however often the diff draws it", async () => {
   blobs = 0;
-  await preview({ path: "a.mdx", status: "modified" }, "split");
+  const got = await preview({ path: "a.mdx", status: "modified" }, "split", "unified");
+  assert.deepEqual(got.pages, ["Rendered document, after: <p>h1:a.mdx</p>"]);
   assert.equal(blobs, 2);
+});
+
+test("a diff renders its MDX pages one at a time, in its cards' order", async () => {
+  const order = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const name = new URL(url, "http://console.test").searchParams.get("path");
+    if (name) order.push(name);
+    return realFetch(url);
+  };
+  try {
+    stored.clear();
+    stored.set("cobranch.diff.markdown", "preview");
+    diff = { base: "b0", head: "h1", additions: 2, deletions: 2, filesLeftOut: 0,
+      files: ["a.mdx", "b.mdx", "c.mdx"].map((path) => ({ path, status: "modified", additions: 1, deletions: 1, object: path, hunks })) };
+    await diffView("/orgs/acme/repos/web/diff?base=b0&head=h1", { blob: () => "/b", tree: () => "/t", raw: () => "/r" }, null, null, null, null, null);
+    // Before any page renders, only the first is read.
+    assert.deepEqual(order, ["a.mdx"]);
+    await settle();
+    assert.deepEqual(order, ["a.mdx", "b.mdx", "c.mdx"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

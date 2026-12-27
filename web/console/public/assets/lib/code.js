@@ -510,6 +510,9 @@ async function mdxFile(path, at, ref, f, code, lines, again) {
   return renderedFile(preview, code, lines, again);
 }
 
+// untextual says why the API's answer b for a file holds no text an MDX page can read, or is null when it holds one.
+export const untextual = (b) => (b.kind !== "blob" ? "it is a link" : b.binary ? "it is binary" : b.truncated ? "it is over 1 MiB" : null);
+
 // mdxPage is MDX page f, a file the API read from the repository at path, as its Preview shows it: its frame, which
 // the browser renders with the components it imports (lib/mdx.js), or a danger Banner that says why it can't be shown.
 // The page reads the files it imports from the repository, at its own commit, and its links open the Console's pages at
@@ -518,7 +521,7 @@ export async function mdxPage(path, at, ref, f) {
   const read = async (p, as) => {
     if (as === "url") return { url: new URL(at.raw(f.commitSHA, p), location.href).href };
     const b = await api("GET", path + "/blob?" + new URLSearchParams({ ref: f.commitSHA, path: p }));
-    const why = b.kind !== "blob" ? "it is a link" : b.binary ? "it is binary" : b.truncated ? "it is over 1 MiB" : null;
+    const why = untextual(b);
     return why ? { error: why } : { text: b.text };
   };
   const links = { blob: (p) => at.blob(ref, p), tree: (p) => at.tree(ref, p), raw: (p) => at.raw(f.commitSHA, p) };

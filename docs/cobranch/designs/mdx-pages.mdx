@@ -34,7 +34,7 @@ A changed `.mdx` file in a diff (a commit's, a branch's Files changed, an archiv
 
 - **Unified shows the page after the change**, or the page before it for a file the change deleted.
 - **Split shows the page before beside the page after**, with nothing on the side the file lacks, as a Markdown file's Split does.
-- **The browser renders each page** when Preview first shows it, from the file read at that commit, as the file's page does: the API's Markdown diff renders on the server, which runs no page's code. A page that can't be shown says why in its place; a file that can't be read sends the card back to Source, and says why.
+- **The browser renders each page** when Preview first shows it, from the file read at that commit, as the file's page does: the API's Markdown diff renders on the server, which runs no page's code. A diff renders its pages one at a time, in its cards' order, so a branch that changes many designs starts one renderer at a time. A page that can't be shown says why in its place; a file that can't be read sends the card back to Source, and says why.
 - **No marks yet.** Marking what changed, as a Markdown file's Preview does, is [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776): the server compares two rendered documents, and it can't render an MDX page.
 
 ## What a page may use
