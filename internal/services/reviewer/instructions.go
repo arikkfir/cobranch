@@ -69,6 +69,31 @@ func (rv *review) instructions(ctx context.Context, j reviewers.Joined) (string,
 	return strings.TrimPrefix(b.String(), "\n\n"), nil
 }
 
+// rulesFile is the file a repository keeps its rules for agents in.
+const rulesFile = "AGENTS.md"
+
+// agentRules are the repository's own rules for agents, as main holds them, for a program that reads them beside the
+// prompt: never the branch's copy, which the change may rewrite. Empty when main has none, and when the reviewers
+// include the file themselves, so that the model reads it once.
+func (rv *review) agentRules(ctx context.Context, included []string) (string, error) {
+	for _, pattern := range included {
+		if p, ok := cleaned(pattern); ok && jobs.Match(p, rulesFile) {
+			return "", nil
+		}
+	}
+	f, err := rv.api.File(ctx, rv.org, rv.task.RepoSlug, git.DefaultBranch, rulesFile)
+	if errors.Is(err, ErrNotFound) || err == nil && (f.Binary || f.Kind != code.KindBlob) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading %s's %s: %w", git.DefaultBranch, rulesFile, err)
+	}
+	if len(f.Text) > MaxIncluded {
+		return strings.ToValidUTF8(f.Text[:MaxIncluded], "") + fmt.Sprintf("\n\n[Cut: the file holds more than %d bytes.]", MaxIncluded), nil
+	}
+	return f.Text, nil
+}
+
 // includer reads the files of main that patterns name, each once, in the order the patterns name them, until it has
 // read MaxIncluded bytes or listed maxIncludeDirs directories.
 type includer struct {

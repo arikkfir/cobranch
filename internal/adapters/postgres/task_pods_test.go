@@ -79,6 +79,10 @@ func TestTaskPodStoreClaims(t *testing.T) {
 		!maps.Equal(got.Secrets, map[string]uuid.UUID{"TOKEN": f.token}) {
 		t.Errorf("Claim() = %+v, want %+v with Scout's secret", got, want)
 	}
+	if got.Kind != first.Kind || got.AgentUsername != f.scout.Username || f.scout.Username == "" || got.MaxInputTokens != 200_000 {
+		t.Errorf("Claim() = a task of kind %q of agent %q, on a model that reads %d tokens; want kind %q of %q, and the catalog's 200000",
+			got.Kind, got.AgentUsername, got.MaxInputTokens, first.Kind, f.scout.Username)
+	}
 	f.claim(t, second.ID)
 	if got, ok, err := f.s.Claim(ctx, time.Now().Add(2*time.Minute)); err != nil || ok {
 		t.Fatalf("Claim() while both are claimed = %+v, %t, %v; want none", got, ok, err)
@@ -100,7 +104,8 @@ func TestTaskPodStoreClaims(t *testing.T) {
 	if err := f.s.Defer(ctx, second.ID, time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.claim(t, second.ID); got.KeyID != uuid.Nil || got.Provider != "anthropic" || got.Image != "ghcr.io/acme/site-tools:1.4" || got.Cataloged {
+	if got := f.claim(t, second.ID); got.KeyID != uuid.Nil || got.Provider != "anthropic" || got.Image != "ghcr.io/acme/site-tools:1.4" || got.Cataloged ||
+		got.MaxInputTokens != 0 {
 		t.Errorf("Claim() once the key and the catalog's model are gone and Scout names an image = %+v, want no key, not cataloged, and the image", got)
 	}
 }

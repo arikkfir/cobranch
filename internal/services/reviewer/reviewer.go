@@ -119,12 +119,16 @@ func (r *Reviewer) Prepare(ctx context.Context, w agents.Work) (harness.Kit, err
 	if err != nil {
 		return harness.Kit{}, recordFailure(span, err)
 	}
+	rules, err := rv.agentRules(ctx, joined.Include)
+	if err != nil {
+		return harness.Kit{}, recordFailure(span, err)
+	}
 	tools := []harness.Tool{readDiff{rv}, submitReview{rv}}
 	if len(rv.threads) > 0 {
 		tools = append(tools, readThreads{rv}, settleThread{rv})
 	}
 	return harness.Kit{Tools: tools, Lead: rv.lead(), Instructions: instructions, Unfinished: rv.unfinished, Timeout: Timeout, Quiet: true,
-		MayCall: mayCall}, nil
+		MayCall: mayCall, Rules: rules, ReadOnly: true}, nil
 }
 
 // Comments are the MCP server's tools that change something and that a review may call: they comment and reply, and

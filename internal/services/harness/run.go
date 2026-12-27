@@ -26,6 +26,8 @@ type Harness struct {
 	maxTurns   int
 	checkout   Checkout
 	kinds      map[string]Kind
+	// coder takes the tasks' turns in place of the loop; nil for the loop.
+	coder Coder
 }
 
 // New returns a Harness that works through c, asks m for its turns, offers it the tools and finish, and fails a task
@@ -62,7 +64,11 @@ func (h *Harness) Run(ctx context.Context) error {
 	ctx, span := tracer.Start(ctx, "harness.Harness.Run")
 	defer span.End()
 	r, err := h.resume(ctx)
-	if err == nil && r != nil {
+	switch {
+	case err != nil || r == nil:
+	case h.coder != nil:
+		err = r.drive(ctx)
+	default:
 		err = r.loop(ctx)
 	}
 	if errors.Is(err, ErrRefused) {
@@ -96,8 +102,12 @@ func (h *Harness) resume(ctx context.Context) (*run, error) {
 	}
 	slog.InfoContext(ctx, "Working the task", "entries", len(entries), "kind", w.Task.Kind)
 	r := &run{Harness: h, work: w, entries: entries, kit: kit, thread: w.Task.ThreadID}
-	if r.interruptedKey, err = interrupted(entries); err != nil {
+	c, err := interrupted(entries)
+	if err != nil {
 		return nil, err
+	}
+	if c != nil {
+		r.interruptedKey, r.interruptedName = c.Key, calledName(*c)
 	}
 	served := r.serverTools(ctx)
 	r.toolServed = len(served) > 0
@@ -135,6 +145,8 @@ type run struct {
 	toolServed bool
 	// interruptedKey is the key of the call an earlier pod may have been running when it stopped; empty for none.
 	interruptedKey string
+	// interruptedName names what that call called, for a program's model, which makes its calls under keys of its own.
+	interruptedName string
 }
 
 // prepare readies the task's workspace, unless its kind ended it, and tells the model when a task under way got a

@@ -301,44 +301,69 @@ func checkEvents(t *testing.T, s *store, c *cluster, events, clusterEvents []str
 	}
 }
 
-func TestLaunch(t *testing.T) {
+// launchCase is a task the runner launches, and what its pod gets.
+type launchCase struct {
+	name         string
+	settings     func(*taskrunner.Settings)
+	task         func(*taskrunner.Task)
+	wantEnv      map[string]string
+	wantOpenCode bool
+}
+
+// launchCases are TestLaunch's.
+func launchCases() []launchCase {
 	base := map[string]string{"COBRANCH_REST_URL": "https://api.example.com/v1", "COBRANCH_MODEL_PROVIDER": "anthropic",
 		"COBRANCH_MODEL": "test-model", "COBRANCH_MAX_TURNS": "200", "COBRANCH_SHELL_TIMEOUT": "10m0s", "COBRANCH_MODEL_MAX_TOKENS": "8192",
 		"API_TOKEN": "s3cret"}
-	tests := []struct {
-		name     string
-		settings func(*taskrunner.Settings)
-		wantEnv  map[string]string
-	}{
-		{name: "with Git over HTTPS and an MCP server",
-			wantEnv: with(with(base, "COBRANCH_GIT_URL", "https://git.example.com"), "COBRANCH_MCP_URL", "https://mcp.example.com")},
+	both := with(with(base, "COBRANCH_GIT_URL", "https://git.example.com"), "COBRANCH_MCP_URL", "https://mcp.example.com")
+	onOpenCode := func(s *taskrunner.Settings) { s.OpenCodeAgents = []string{"scout", "second-reviewer"} }
+	review := func(username string) func(*taskrunner.Task) {
+		return func(t *taskrunner.Task) { t.Kind, t.AgentUsername = agents.KindReview, username }
+	}
+	return []launchCase{
+		{name: "with Git over HTTPS and an MCP server", wantEnv: both},
 		{name: "without Git over HTTPS", settings: func(s *taskrunner.Settings) { s.GitURL = "" }, wantEnv: with(base, "COBRANCH_MCP_URL", "https://mcp.example.com")},
 		{name: "without an MCP server", settings: func(s *taskrunner.Settings) { s.MCPURL = "" }, wantEnv: with(base, "COBRANCH_GIT_URL", "https://git.example.com")},
+		{name: "a model whose most input the catalog says", task: func(t *taskrunner.Task) { t.MaxInputTokens = 128000 },
+			wantEnv: with(both, "COBRANCH_MODEL_MAX_INPUT_TOKENS", "128000")},
+		{name: "a review of an agent on OpenCode", settings: onOpenCode, task: review("second-reviewer"), wantEnv: both, wantOpenCode: true},
+		{name: "a review of another agent", settings: onOpenCode, task: review("reviewer"), wantEnv: both},
+		{name: "a review where no agent is on OpenCode", task: review("scout"), wantEnv: both},
+		{name: "another task of an agent on OpenCode", settings: onOpenCode, task: func(t *taskrunner.Task) { t.AgentUsername = "scout" }, wantEnv: both},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := &store{queued: []taskrunner.Task{task(nil)}, tokens: map[uuid.UUID]time.Time{}}
-			c := &cluster{}
-			set := settings
-			if tt.settings != nil {
-				tt.settings(&set)
-			}
-			svc := taskrunner.NewService(s, c, vault{}, set)
-			svc.SetClock(func() time.Time { return now })
-			if _, err := svc.Dispatch(context.Background()); err != nil || len(c.started) != 1 {
-				t.Fatalf("Dispatch() = %v, started %d pods, want 1", err, len(c.started))
-			}
-			l := c.started[0]
-			if !maps.Equal(l.Env, tt.wantEnv) {
-				t.Errorf("env = %v, want %v", l.Env, tt.wantEnv)
-			}
-			if string(l.Key) != "provider-key" || l.Pod != 1 || l.VolumeID != id("aaaa") || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
-				t.Errorf("launch has key %q, pod %d, volume %s, timeout %s, token %q", l.Key, l.Pod, l.VolumeID, l.Timeout, l.Token)
-			}
-			if got := s.tokens[id("aaaa")]; !got.Equal(now.Add(taskrunner.TokenLife)) {
-				t.Errorf("token expires at %s, want %s", got, now.Add(taskrunner.TokenLife))
-			}
-		})
+}
+
+func TestLaunch(t *testing.T) {
+	for _, tt := range launchCases() {
+		t.Run(tt.name, tt.run)
+	}
+}
+
+// run dispatches the case's task and checks the launch its pod starts from.
+func (tt launchCase) run(t *testing.T) {
+	s := &store{queued: []taskrunner.Task{task(tt.task)}, tokens: map[uuid.UUID]time.Time{}}
+	c := &cluster{}
+	set := settings
+	if tt.settings != nil {
+		tt.settings(&set)
+	}
+	svc := taskrunner.NewService(s, c, vault{}, set)
+	svc.SetClock(func() time.Time { return now })
+	if _, err := svc.Dispatch(context.Background()); err != nil || len(c.started) != 1 {
+		t.Fatalf("Dispatch() = %v, started %d pods, want 1", err, len(c.started))
+	}
+	l := c.started[0]
+	if !maps.Equal(l.Env, tt.wantEnv) {
+		t.Errorf("env = %v, want %v", l.Env, tt.wantEnv)
+	}
+	if l.OpenCode != tt.wantOpenCode {
+		t.Errorf("the task runs on OpenCode: %t, want %t", l.OpenCode, tt.wantOpenCode)
+	}
+	if string(l.Key) != "provider-key" || l.Pod != 1 || l.VolumeID != id("aaaa") || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
+		t.Errorf("launch has key %q, pod %d, volume %s, timeout %s, token %q", l.Key, l.Pod, l.VolumeID, l.Timeout, l.Token)
+	}
+	if got := s.tokens[id("aaaa")]; !got.Equal(now.Add(taskrunner.TokenLife)) {
+		t.Errorf("token expires at %s, want %s", got, now.Add(taskrunner.TokenLife))
 	}
 }
 

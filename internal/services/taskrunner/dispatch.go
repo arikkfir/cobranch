@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/runner"
 	"cobranch.dev/internal/services/secrets"
@@ -104,7 +105,8 @@ func (s *Service) launch(ctx context.Context, t Task, pod int) (Launch, string, 
 	if err != nil {
 		return Launch{}, "", err
 	}
-	l := Launch{Task: t, Pod: pod, VolumeID: t.ID, Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout}
+	l := Launch{Task: t, Pod: pod, VolumeID: t.ID, Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout,
+		OpenCode: t.Kind == agents.KindReview && slices.Contains(s.settings.OpenCodeAgents, t.AgentUsername)}
 	for name, id := range t.Secrets {
 		l.Env[name] = string(values[id].Value)
 	}
@@ -143,8 +145,8 @@ func (s *Service) token(ctx context.Context, taskID uuid.UUID) (string, error) {
 	return token, nil
 }
 
-// harnessEnv is what the harness gets from Cobranch: where Cobranch is, the agent's model, and the installation's
-// bounds. The cluster adds where the pod keeps the token and where the model proxy listens.
+// harnessEnv is what the harness gets from Cobranch: where Cobranch is, the agent's model with the most tokens it
+// reads, where the catalog says, and the installation's bounds. The cluster adds where the pod keeps the token and where the model proxy listens.
 func (s *Service) harnessEnv(t Task) map[string]string {
 	env := map[string]string{
 		"COBRANCH_REST_URL": s.settings.RESTURL, "COBRANCH_MODEL_PROVIDER": t.Provider, "COBRANCH_MODEL": t.Model,
@@ -156,6 +158,9 @@ func (s *Service) harnessEnv(t Task) map[string]string {
 	}
 	if s.settings.MCPURL != "" {
 		env["COBRANCH_MCP_URL"] = s.settings.MCPURL
+	}
+	if t.MaxInputTokens > 0 {
+		env["COBRANCH_MODEL_MAX_INPUT_TOKENS"] = strconv.FormatInt(t.MaxInputTokens, 10)
 	}
 	return env
 }

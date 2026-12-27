@@ -127,7 +127,7 @@ func controllerLoops(ctx context.Context, cfg config.Controller, pool *pgxpool.P
 	a := cfg.Agents
 	taskService := taskrunner.NewService(postgres.NewTaskPodStore(pool), c.tasks, vault, taskrunner.Settings{RunsPods: j.PodsEnabled, Lease: j.Lease,
 		RoomRetry: j.RoomRetry, Timeout: a.Timeout, IdleTimeout: a.IdleTimeout, VanishGrace: j.VanishGrace, RESTURL: j.RESTURL, GitURL: j.GitURL, MCPURL: j.MCPURL, MaxTurns: a.MaxTurns,
-		ShellTimeout: a.ShellTimeout, MaxTokens: a.MaxTokens})
+		ShellTimeout: a.ShellTimeout, MaxTokens: a.MaxTokens, OpenCodeAgents: a.OpenCodeAgents})
 	clusters, err := remote.New(j.Installation, j.EgressExcept, d.ClustersAllowedCIDRs)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("configuring other clusters: %w", err)
@@ -178,7 +178,7 @@ func clusterOf(cfg config.Controller) (kube, error) {
 		Tolerations: j.Tolerations.Value, Affinity: j.Affinity.Value, CheckoutImage: j.CheckoutImage,
 		ArtifactStorageClass: j.ArtifactsStorageClass,
 		RenderResources:      cfg.RenderResources.Value, TerraformResources: cfg.TerraformResources.Value,
-		AgentImage: cfg.Agents.Image, AgentResources: cfg.Agents.Resources.Value,
+		AgentImage: cfg.Agents.Image, AgentResources: cfg.Agents.Resources.Value, OpenCodeImage: cfg.Agents.OpenCodeImage,
 		AgentVolumeSize: int64(cfg.Agents.VolumeSize), AgentStorageClass: cfg.Agents.VolumeStorageClass,
 		ImagePullSecrets: j.ImagePullSecrets, ProviderURLs: cfg.Agents.ProviderURLs.Value})
 	k := kube{runs: jobs, tasks: jobs, renders: jobs}

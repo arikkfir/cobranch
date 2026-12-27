@@ -79,6 +79,15 @@ func TestLoadControllerAgents(t *testing.T) {
 			check: func(c Controller) bool {
 				return c.Agents.ProviderURLs.Value["anthropic"] == "https://gateway.example.com/anthropic"
 			}},
+		{name: "agents on OpenCode", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_OPENCODE_AGENTS": "scout,second-reviewer",
+			"COBRANCH_AGENTS_OPENCODE_IMAGE": "registry.example.com/cobranch-opencode:1a2b3c4"}),
+			check: func(c Controller) bool {
+				return slices.Equal(c.Agents.OpenCodeAgents, []string{"scout", "second-reviewer"}) && c.Agents.OpenCodeImage == "registry.example.com/cobranch-opencode:1a2b3c4"
+			}},
+		{name: "OpenCode's image and no agent on it", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_OPENCODE_IMAGE": "cobranch-opencode:1a2b3c4"}),
+			check: func(c Controller) bool { return len(c.Agents.OpenCodeAgents) == 0 }},
+		{name: "agents on OpenCode without its image", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_OPENCODE_AGENTS": "scout"}),
+			wantErr: "COBRANCH_AGENTS_OPENCODE_AGENTS takes COBRANCH_AGENTS_OPENCODE_IMAGE"},
 		{name: "a provider's gateway that isn't a URL", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_PROVIDER_URLS": `{"anthropic":"gateway:8080"}`}),
 			wantErr: "COBRANCH_AGENTS_PROVIDER_URLS names anthropic"},
 	})

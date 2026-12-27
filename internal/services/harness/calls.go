@@ -101,24 +101,37 @@ func (r *run) invoke(ctx context.Context, c Call) (string, error) {
 	return "", fmt.Errorf("there is no tool called %q", c.Name)
 }
 
-// finish ends the task as the call says, and reports whether it did: a call the task can't end with, such as a success
-// its kind says the task hasn't earned yet, records its failure instead, for the model to call it again.
+// finish ends the task as the call says, and reports whether it did: a call the task can't end with records its
+// failure instead, for the model to call it again.
 func (r *run) finish(ctx context.Context, c Call) (bool, error) {
-	change, err := finishing(c.Arguments)
-	if err == nil && change.State == agents.TaskSucceeded && r.kit.Unfinished != nil {
-		var unfinished string
-		if unfinished, err = r.kit.Unfinished(ctx); err != nil {
-			return false, fmt.Errorf("finding what the task has left to do: %w", err)
-		}
-		if unfinished != "" {
-			err = errors.New("finish can't end the task yet: " + unfinished)
-		}
-	}
+	change, refusal, err := r.outcome(ctx, c)
 	if err != nil {
-		return false, r.append(ctx, agents.EntryResult, result{CallID: c.ID, Name: c.Name, Text: err.Error(), Failed: true}.cut())
+		return false, err
+	}
+	if refusal != "" {
+		return false, r.append(ctx, agents.EntryResult, result{CallID: c.ID, Name: c.Name, Text: refusal, Failed: true}.cut())
 	}
 	slog.InfoContext(ctx, "The task finished", "state", change.State)
 	return true, r.append(ctx, agents.EntryState, change)
+}
+
+// outcome is the state change that finish's call asks for; or, in refusal, why the task can't end with it, such as a
+// success its kind says the task hasn't earned yet. An error is one a restart may get past.
+func (r *run) outcome(ctx context.Context, c Call) (change agents.StateChange, refusal string, err error) {
+	if change, err = finishing(c.Arguments); err != nil {
+		return agents.StateChange{}, err.Error(), nil
+	}
+	if change.State != agents.TaskSucceeded || r.kit.Unfinished == nil {
+		return change, "", nil
+	}
+	unfinished, err := r.kit.Unfinished(ctx)
+	if err != nil {
+		return agents.StateChange{}, "", fmt.Errorf("finding what the task has left to do: %w", err)
+	}
+	if unfinished != "" {
+		return agents.StateChange{}, "finish can't end the task yet: " + unfinished, nil
+	}
+	return change, "", nil
 }
 
 // finishArgs are finish's arguments.

@@ -297,6 +297,8 @@ type harnessCase struct {
 	// kind, when set, prepares the task, of kind review, which started startedAgo.
 	kind       *kind
 	startedAgo time.Duration
+	// program, when set, takes the task's turns in place of the harness's loop.
+	program *program
 }
 
 func TestRun(t *testing.T) {
@@ -338,6 +340,7 @@ func TestRun(t *testing.T) {
 	}
 	tt = append(tt, callCases()...)
 	tt = append(tt, kindCases()...)
+	tt = append(tt, coderCases()...)
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -458,6 +461,9 @@ func runCase(t *testing.T, tc harnessCase) {
 	if tc.kind != nil {
 		c.work.Task.Kind, c.work.Task.StartedAt = "review", time.Now().Add(-tc.startedAgo)
 		h.Handle("review", tc.kind)
+	}
+	if tc.program != nil {
+		h.WithCoder(tc.program)
 	}
 	err := h.Run(context.Background())
 	if (err != nil) != tc.wantErr {

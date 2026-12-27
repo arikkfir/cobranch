@@ -179,17 +179,28 @@ func toolInput(given json.RawMessage) (json.RawMessage, error) {
 	return given, nil
 }
 
-// interrupted is the key of the call that an earlier pod may have been running when it stopped: the first of the last
-// turn's without a result, since calls run in order, finish last; empty for none.
-func interrupted(entries []agents.Entry) (string, error) {
+// interrupted is the call that an earlier pod may have been running when it stopped: the first of the last turn's
+// without a result, since calls run in order, finish last; nil for none.
+func interrupted(entries []agents.Entry) (*Call, error) {
 	s, err := read(entries)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	for _, c := range s.pending {
 		if c.Name != finishName {
-			return c.Key, nil
+			return &c, nil
 		}
 	}
-	return "", nil
+	return nil, nil
+}
+
+// calledName is what c calls, as its model knows it: the Cobranch tool too, for a call of one.
+func calledName(c Call) string {
+	var args struct {
+		Tool string `json:"tool"`
+	}
+	if c.Name == callToolName && json.Unmarshal(c.Arguments, &args) == nil && args.Tool != "" {
+		return c.Name + ", for " + args.Tool
+	}
+	return c.Name
 }

@@ -74,6 +74,10 @@ type Agents struct {
 	// ProviderURLs are where the model proxy sends a provider's requests, by provider, when not to its own address: a
 	// gateway of the operator's that speaks its protocol.
 	ProviderURLs JSON[map[string]string] `envconfig:"PROVIDER_URLS"`
+	// OpenCodeAgents are the usernames of the agents whose reviews OpenCode works, in place of the harness's own loop,
+	// while the two are compared; and OpenCodeImage holds its builds, which their pods copy in.
+	OpenCodeAgents []string `envconfig:"OPENCODE_AGENTS"`
+	OpenCodeImage  string   `envconfig:"OPENCODE_IMAGE"`
 }
 
 // InClusterRepository is a repository whose targets without a cluster deliver into this installation's cluster, each
@@ -248,6 +252,9 @@ func LoadController(lookup Lookup) (Controller, error) {
 	}
 	if c.Agents.Image == "" {
 		c.Agents.Image = c.CheckoutImage
+	}
+	if len(c.Agents.OpenCodeAgents) > 0 && c.Agents.OpenCodeImage == "" {
+		return Controller{}, errors.New("COBRANCH_AGENTS_OPENCODE_AGENTS takes COBRANCH_AGENTS_OPENCODE_IMAGE, the image their pods copy OpenCode from")
 	}
 	for provider, raw := range c.Agents.ProviderURLs.Value {
 		var u URL

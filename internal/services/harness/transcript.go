@@ -36,6 +36,8 @@ type result struct {
 	// Cut says Text is the first MaxOutput bytes of an output of Size bytes.
 	Cut  bool `json:"cut,omitempty"`
 	Size int  `json:"size,omitempty"`
+	// Subagent names the subagent whose call it answers, where a program hands work to one; empty for the agent's own.
+	Subagent string `json:"subagent,omitempty"`
 }
 
 // cut cuts the result's text to MaxOutput bytes, and says so.

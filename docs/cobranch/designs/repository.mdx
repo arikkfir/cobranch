@@ -28,7 +28,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
       { id: 'publish', x: 516, y: 40, w: 220, h: 68, title: 'Publish', lines: ['a delivery copies the images', 'a job pushes the chart'], tone: 'accent' },
       { id: 'mirror', kind: 'store', x: 24, y: 180, w: 204, h: 60, title: 'GitHub mirror', lines: ['`arikkfir-org/cobranch`'] },
       { id: 'app', x: 276, y: 180, w: 204, h: 60, title: 'cobranch.app', lines: ['installs the newest chart'] },
-      { id: 'registry', kind: 'store', x: 532, y: 180, w: 204, h: 60, title: 'Artifact Registry', lines: ['three images and the chart'] },
+      { id: 'registry', kind: 'store', x: 532, y: 180, w: 204, h: 60, title: 'Artifact Registry', lines: ['four images and the chart'] },
     ]}
   edges={[
       { from: 'jobs', to: 'queue' },
@@ -77,9 +77,9 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 | --- | --- |
 | `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one |
 | `lint` | golangci-lint with the house rules' linters, `go vet`, and Node's tests of the Console's scripts and the Claude Code plugin's mod |
-| `test-database`, `test-servers`, `test-others` | One group of the packages each (`ci/test.sh`), with the race detector, against a PostgreSQL sidecar that keeps its data in memory |
+| `test-database`, `test-servers`, `test-others` | One group of the packages each (`ci/test.sh`), with the race detector, against a PostgreSQL sidecar that keeps its data in memory. `test-others` fetches OpenCode first, which its adapter's tests run against a scripted model |
 | `chart-lint` | `helm lint`, and kubeconform on what the chart renders two ways (`ci/chart-lint.sh`) |
-| `images` | Builds the three images with kaniko, side by side, and keeps each as an artifact, an OCI image layout. Pushes nothing |
+| `images` | Builds the four images with kaniko, side by side, and keeps each as an artifact, an OCI image layout: `cobranch`, `cobranch-console`, `cobranch-back-office` and `cobranch-opencode`, which holds [OpenCode](./agents.mdx#opencode) as `opencode/fetch.sh` fetches and checks it. Pushes nothing |
 | `links` | Checks the links of `docs/` against the docs site as it would be with them |
 | `pages` | Keeps `docs/` as an artifact |
 
@@ -89,7 +89,7 @@ A job that names `cloud.google` is [signed in to Google](./job-cloud-access.mdx)
 
 ## Releases
 
-Every merge into `main` releases it. The delivery to environment `production` copies the three images job `images` built in the merge queue to `me-west1-docker.pkg.dev/arikkfir/cobranch`, tagged with the commit's short SHA, which is also the version the binary reports, and syncs `docs/` to the docs site's layer `.layers/cobranch/` ([image delivery](./image-delivery.mdx)). Job `chart`, on `main`, pushes the chart as `charts/cobranch` at `0.0.0-main.<n>.g<short SHA>`, where `n` counts `main`'s commits, so a newer commit always has the higher version (`ci/chart-push.sh`). cobranch.app follows that range and installs the newest chart, whose pods wait for their images ([cobranch.app](https://cobranch.app/kfirs/infra/blob/main/docs/designs/cobranch-app.md)).
+Every merge into `main` releases it. The delivery to environment `production` copies the four images job `images` built in the merge queue to `me-west1-docker.pkg.dev/arikkfir/cobranch`, tagged with the commit's short SHA, which is also the version the binary reports, and syncs `docs/` to the docs site's layer `.layers/cobranch/` ([image delivery](./image-delivery.mdx)). Job `chart`, on `main`, pushes the chart as `charts/cobranch` at `0.0.0-main.<n>.g<short SHA>`, where `n` counts `main`'s commits, so a newer commit always has the higher version (`ci/chart-push.sh`). cobranch.app follows that range and installs the newest chart, whose pods wait for their images ([cobranch.app](https://cobranch.app/kfirs/infra/blob/main/docs/designs/cobranch-app.md)).
 
 Nothing publishes a version, `X.Y.Z`, for now ([ENG-623](https://linear.app/arikkfir/issue/ENG-623)). `v0.0.1`, cut on GitHub, stays in the registry.
 
