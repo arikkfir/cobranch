@@ -35,7 +35,8 @@ const leadLength = 320, leadLineCount = 6;
 // how many words hide after it: none of short thoughts, nor of those only a little longer than their first part, since
 // the row that says so takes a line too.
 export function thoughtsLead(text) {
-  const start = text.split("\n", leadLineCount).join("\n").slice(0, leadLength);
+  // An emoji the cut splits in two goes whole.
+  const start = text.split("\n", leadLineCount).join("\n").slice(0, leadLength).replace(/[\uD800-\uDBFF]$/, "");
   if (text.length - start.length <= leadLength / 4) return { lead: text, hiddenWordCount: 0 };
   // A word that the first part would end in the middle of hides whole.
   const lead = (/\s/.test(text[start.length]) ? start : start.replace(/\s+\S*$/, "")).trimEnd();

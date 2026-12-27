@@ -393,25 +393,18 @@ func callCases() []harnessCase {
 
 // thoughtsCases are the cases of turns whose model thinks before it acts.
 func thoughtsCases() []harnessCase {
-	long := strings.Repeat("é", 2*harness.MaxOutput)
-	echoed := func(thoughts string) []harness.Turn {
-		turn := calling(call("a", "echo", `{"text":"hi"}`))
+	long, large := strings.Repeat("é", 2*harness.MaxOutput), strings.Repeat("x", 208<<10)
+	thinking := func(thoughts, text string) []harness.Turn {
+		turn := calling(call("a", "echo", `{"text":"`+text+`"}`))
 		turn.Thoughts = thoughts
 		return []harness.Turn{turn, done}
 	}
-	recorded := func(t *testing.T, c *cobranch) harness.Turn {
-		t.Helper()
-		var turn harness.Turn
-		if err := json.Unmarshal(c.entries[1].Body, &turn); err != nil {
-			t.Fatal(err)
-		}
-		return turn
-	}
+	echoed := func(thoughts string) []harness.Turn { return thinking(thoughts, "hi") }
 	all := kinds("input", "turn", "result", "turn", "state")
 	return []harnessCase{
 		{name: "thoughts are recorded and never sent back", turns: echoed("The floor is\ndirty.\n"), want: all,
 			check: func(t *testing.T, c *cobranch, m *model, _ *echo) {
-				if turn := recorded(t, c); turn.Thoughts != "The floor is\ndirty." || turn.ThoughtsSize != 0 {
+				if turn := firstTurn(t, c); turn.Thoughts != "The floor is\ndirty." || turn.ThoughtsSize != 0 {
 					t.Errorf("recorded the thoughts %q, of %d bytes", turn.Thoughts, turn.ThoughtsSize)
 				}
 				if sent := fmt.Sprintf("%+v", m.requests[1]); strings.Contains(sent, "dirty") {
@@ -423,16 +416,32 @@ func thoughtsCases() []harnessCase {
 				t.Errorf("recorded %s, want no thoughts", body)
 			}
 		}},
-		{name: "thoughts too long to record leave the turn's calls whole", turns: echoed(long), want: all,
-			check: func(t *testing.T, c *cobranch, _ *model, e *echo) {
-				turn := recorded(t, c)
-				if turn.ThoughtsSize != len(long) || len(turn.Thoughts) != harness.MaxOutput || !strings.HasPrefix(long, turn.Thoughts) {
-					t.Errorf("recorded %d bytes of thoughts, of %d, want %d of %d", len(turn.Thoughts), turn.ThoughtsSize, harness.MaxOutput, len(long))
-				}
-				if !slices.Equal(e.ran, []string{"hi"}) {
-					t.Errorf("ran %v, want the call to run", e.ran)
-				}
-			}},
+		{name: "thoughts too long to record", turns: echoed(long), want: all, check: cutThoughts(long, harness.MaxOutput)},
+		{name: "thoughts too long beside a large call", turns: thinking(long, large), want: all, check: cutThoughts(long, harness.MaxOutput/2)},
+		{name: "short thoughts beside a large call", turns: thinking(long[:50<<10], large), want: all, check: cutThoughts(long[:50<<10], 25<<10)},
+	}
+}
+
+// firstTurn is the first turn of the task's transcript.
+func firstTurn(t *testing.T, c *cobranch) harness.Turn {
+	t.Helper()
+	var turn harness.Turn
+	if err := json.Unmarshal(c.entries[1].Body, &turn); err != nil {
+		t.Fatal(err)
+	}
+	return turn
+}
+
+// cutThoughts checks that the first turn's thoughts were cut to their first size bytes, and that its call ran whole.
+func cutThoughts(thoughts string, size int) func(t *testing.T, c *cobranch, _ *model, e *echo) {
+	return func(t *testing.T, c *cobranch, _ *model, e *echo) {
+		t.Helper()
+		if turn := firstTurn(t, c); turn.ThoughtsSize != len(thoughts) || turn.Thoughts != thoughts[:size] {
+			t.Errorf("recorded %d bytes of thoughts, of %d, want %d of %d", len(turn.Thoughts), turn.ThoughtsSize, size, len(thoughts))
+		}
+		if len(e.ran) != 1 || e.ran[0] == "" {
+			t.Errorf("ran %d calls, want the one call to run whole", len(e.ran))
+		}
 	}
 }
 

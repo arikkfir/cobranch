@@ -349,7 +349,7 @@ function thoughtItem(s, opened) {
     const { lead, hiddenWordCount } = opened.has(s.key) ? { lead: s.text, hiddenWordCount: 0 } : thoughtsLead(s.text);
     text.replaceChildren(h("div", { class: "log-thoughts" }, lead), hiddenWordCount
       ? h("button", { class: "log-more", type: "button", onclick: () => { opened.add(s.key); draw(); } }, "Show " + plural(hiddenWordCount, "more word"))
-      : s.size ? h("span", { class: "log-cut" }, cutNote(s)) : "");
+      : s.size ? h("span", { class: "log-cut" }, cutNote(s, Math.ceil(new TextEncoder().encode(s.text).length / 1024))) : "");
   };
   draw();
   return h("li", { class: "log-thought" }, timeOf(s), aiIcon("brain", "Thought"), text);
@@ -389,8 +389,9 @@ function commandItem(s, t, opened) {
   return item;
 }
 
-// cutNote says how much of a result, or of what the model thought, its transcript keeps.
-const cutNote = (r) => "Cut to its first 64 KiB, of " + Number(r.size).toLocaleString("en-US") + " bytes.";
+// cutNote says how much of a result, or of what the model thought, its transcript keeps: 64 KiB of a result, and of
+// thoughts what the rest of their turn left room for.
+const cutNote = (r, keptKiBCount = 64) => "Cut to its first " + keptKiBCount + " KiB, of " + Number(r.size).toLocaleString("en-US") + " bytes.";
 
 // cardItem draws a step that isn't a command (Turn) as a card between the terminal's lines: when it came, its icon,
 // and what it says, with who said it when that isn't the task's agent, its Markdown rendered. Another tool's call takes

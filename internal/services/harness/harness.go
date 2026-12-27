@@ -214,8 +214,8 @@ type Turn struct {
 	// Thoughts are what the model thought before what it said and called, as far as its provider tells: all of it, a
 	// summary, or nothing. The transcript keeps them for its readers, and no provider is sent them back from there.
 	Thoughts string `json:"thoughts,omitempty"`
-	// ThoughtsSize is how many bytes the model thought, when Thoughts holds only the first MaxOutput of them; 0 when it
-	// holds them all.
+	// ThoughtsSize is how many bytes the model thought, when Thoughts holds only the first of them; 0 when it holds them
+	// all.
 	ThoughtsSize int    `json:"thoughtsSize,omitempty"`
 	Text         string `json:"text,omitempty"`
 	Calls        []Call `json:"calls,omitempty"`

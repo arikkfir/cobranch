@@ -8881,7 +8881,7 @@ type TranscriptEntries struct {
 
 // TranscriptEntry A step of a task's transcript, numbered from 1 in its task; entries never change.
 type TranscriptEntry struct {
-	// Body What the harness recorded, as it wrote it. A turn's holds thoughts, what the model thought before what it said and called, as far as its provider tells: all of it, a summary, or absent; with thoughtsSize, how many bytes they were, when they were cut to their first 64 KiB. It then holds text and calls, and subagent, the name of the subagent whose turn it is. A state entry's holds state, and summary or reason.
+	// Body What the harness recorded, as it wrote it. A turn's holds thoughts, what the model thought before what it said and called, as far as its provider tells: all of it, a summary, or absent; with thoughtsSize, how many bytes they were, when they were cut to fit the entry. It then holds text and calls, and subagent, the name of the subagent whose turn it is. A state entry's holds state, and summary or reason.
 	Body      json.RawMessage `json:"body"`
 	CreatedAt time.Time       `json:"createdAt"`
 

@@ -35,6 +35,7 @@ test("thoughtsLead", async (t) => {
     { name: "a word that the first part would cut", text: "a " + words(100), lead: "a " + words(63) + " …", hiddenWordCount: 37 },
     { name: "thoughts of many lines", text: "one\n".repeat(60).trim(), lead: "one\n".repeat(6).trim() + " …", hiddenWordCount: 54 },
     { name: "text without spaces", text: "x".repeat(900), lead: "x".repeat(320) + " …", hiddenWordCount: 1 },
+    { name: "an emoji that the first part would split", text: "a" + "😀".repeat(200), lead: "a" + "😀".repeat(159) + " …", hiddenWordCount: 1 },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(thoughtsLead(c.text), { lead: c.lead, hiddenWordCount: c.hiddenWordCount }));
 });
@@ -204,7 +205,7 @@ test("a transcript draws what the model thought before what it did", async (t) =
     assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
   });
   await t.test("thoughts longer than the transcript keeps say so once they all show", async () => {
-    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 64 KiB, of 91,204 bytes\.$/);
+    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 1 KiB, of 91,204 bytes\.$/);
   });
   await t.test("a subagent's steps stand under its name", async () => {
     const el = await drawn("succeeded", [thinking("Mine."), result("a", "x"), thinking("Its own.", { subagent: "Look around" }), result("a", "y", { subagent: "Look around" }), { kind: "turn", body: { thoughts: "Mine again." } }]);

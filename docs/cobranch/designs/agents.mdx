@@ -490,7 +490,7 @@ A turn's entry keeps what the model thought before what it said and called, as f
 | OpenAI                                         | How many tokens its model thought, not the text                                                            | Nothing                            |
 
 - **Nothing changes for the provider.** OpenCode keeps each turn's thoughts and signatures in its own conversation and sends them back as each provider wants, readable or not. The harness's own loop sends none back, as before: they are in the transcript for its readers.
-- **Long thoughts never cost a turn its calls.** Thoughts that would take an entry past its 256 KiB are cut to their first 64 KiB, and `thoughtsSize` says how many bytes they were. Only a turn still too large then loses its calls' arguments, as it did before.
+- **Long thoughts never cost a turn its calls.** Thoughts that would take an entry past its 256 KiB are cut to their first 64 KiB, then by halves until the entry holds the turn, and `thoughtsSize` says how many bytes they were. Only a turn too large without any thoughts loses its calls' arguments, as it did before.
 - **They follow the transcript's rules.** Whoever may read the task's transcript reads its thoughts, and they are part of the entry, so what is kept out of an entry is kept out of them the same way.
 
 ### OpenCode

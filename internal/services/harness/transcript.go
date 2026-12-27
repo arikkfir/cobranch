@@ -133,7 +133,7 @@ func (s *state) user(m Message) {
 }
 
 // recordable is t as a turn entry can hold it: calls whose arguments aren't JSON carry them as a string, which the
-// tool refuses; a turn too large for an entry keeps its thoughts' first MaxOutput bytes; and one still too large keeps
+// tool refuses; a turn too large for an entry keeps the first part of its thoughts; and one too large without any keeps
 // its text's first MaxOutput bytes and drops its calls' arguments, so that each call fails, asking for smaller ones.
 func recordable(t Turn) Turn {
 	t.Thoughts = strings.TrimSpace(t.Thoughts)
@@ -146,17 +146,27 @@ func recordable(t Turn) Turn {
 	if fits(t) {
 		return t
 	}
-	if len(t.Thoughts) > MaxOutput {
-		t.ThoughtsSize, t.Thoughts = len(t.Thoughts), cut(t.Thoughts, MaxOutput)
-		if fits(t) {
-			return t
-		}
+	if shorter := cutThoughts(t); fits(shorter) {
+		return shorter
 	}
 	t.Text, t.Signature = cut(t.Text, MaxOutput), ""
 	for i := range t.Calls {
 		t.Calls[i].Arguments, t.Calls[i].Signature, t.Calls[i].Dropped = json.RawMessage(`{}`), "", true
 	}
-	return t
+	return cutThoughts(t)
+}
+
+// cutThoughts is t with the first part of its thoughts: at most MaxOutput bytes, halved until an entry can hold t.
+func cutThoughts(t Turn) Turn {
+	thoughts := t.Thoughts
+	for n := min(len(thoughts), MaxOutput); ; n /= 2 {
+		if t.Thoughts = cut(thoughts, n); len(t.Thoughts) < len(thoughts) {
+			t.ThoughtsSize = len(thoughts)
+		}
+		if n == 0 || fits(t) {
+			return t
+		}
+	}
 }
 
 // fits reports whether an entry can hold t whole.
