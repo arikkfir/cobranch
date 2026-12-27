@@ -97,7 +97,8 @@ func (u anthropicUsage) tokens() agents.Usage {
 // chat asks the model for its next turn (adapter).
 func (a anthropic) chat(ctx context.Context, r harness.Request) (harness.Turn, answerMeta, error) {
 	req := anthropicRequest{Model: a.settings.Model, MaxTokens: a.settings.MaxTokens, System: r.System}
-	// A model that takes a budget refuses a conversation whose turns come back without their thoughts, as these do.
+	// A model that takes a budget stops thinking once a turn comes back without its thoughts, as these do; one that decides
+	// by itself takes them so.
 	if t := a.settings.Thinking; t.Asked && t.Budget == 0 {
 		req.Thinking = &anthropicThinking{Type: "adaptive", Display: "summarized"}
 	}
