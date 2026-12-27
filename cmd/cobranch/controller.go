@@ -179,6 +179,7 @@ func clusterOf(cfg config.Controller) (kube, error) {
 		ArtifactStorageClass: j.ArtifactsStorageClass,
 		RenderResources:      cfg.RenderResources.Value, TerraformResources: cfg.TerraformResources.Value,
 		AgentImage: cfg.Agents.Image, AgentResources: cfg.Agents.Resources.Value,
+		AgentVolumeSize: int64(cfg.Agents.VolumeSize), AgentStorageClass: cfg.Agents.VolumeStorageClass,
 		ImagePullSecrets: j.ImagePullSecrets, ProviderURLs: cfg.Agents.ProviderURLs.Value})
 	k := kube{runs: jobs, tasks: jobs, renders: jobs}
 	if listed := cfg.InClusterRepositories.Value; len(listed) > 0 {

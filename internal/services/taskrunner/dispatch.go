@@ -104,7 +104,7 @@ func (s *Service) launch(ctx context.Context, t Task, pod int) (Launch, string, 
 	if err != nil {
 		return Launch{}, "", err
 	}
-	l := Launch{Task: t, Pod: pod, Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout}
+	l := Launch{Task: t, Pod: pod, VolumeID: t.ID, Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout}
 	for name, id := range t.Secrets {
 		l.Env[name] = string(values[id].Value)
 	}

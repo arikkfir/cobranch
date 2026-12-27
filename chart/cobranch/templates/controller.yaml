@@ -85,7 +85,9 @@ controller's defaults stand in for what is unset. */}}
   "MAX_TURNS" (toString $agents.maxTurns)
   "SHELL_TIMEOUT" $agents.shellTimeout
   "MODEL_MAX_TOKENS" (toString $agents.maxTokens)
-  "PROVIDER_URLS" (toJson $agents.providerURLs) }}
+  "PROVIDER_URLS" (toJson $agents.providerURLs)
+  "VOLUME_SIZE" ($agents.volume | default dict).size
+  "VOLUME_STORAGE_CLASS" ($agents.volume | default dict).storageClass }}
 {{- range $name, $size := dict "ARTIFACTS_DEFAULT_SIZE" $artifacts.defaultSize "ARTIFACTS_MAX_SIZE" $artifacts.maxSize }}
 {{- with $size }}
 {{- $_ := set $env $name (toString .) }}
@@ -229,7 +231,7 @@ subjects:
 {{- end }}
 ---
 # What the controller does in a job namespace, where it binds itself to this role: runs' pods, their logs and Secrets,
-# and the namespace's policies, defaults and quota. Never bind, escalate or exec.
+# agents' tasks' volumes, and the namespace's policies, defaults and quota. Never bind, escalate or exec.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -243,6 +245,9 @@ rules:
   - apiGroups: [""]
     resources: [pods/log]
     verbs: [get]
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    verbs: [get, list, create, delete]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies]
     verbs: [get, list, watch, create, update, patch, delete]

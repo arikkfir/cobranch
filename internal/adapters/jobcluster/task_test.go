@@ -36,11 +36,12 @@ func taskConfig() Config {
 	cfg.AgentResources = corev1.ResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("500m")}}
 	cfg.ProviderURLs = map[string]string{"anthropic": "https://gateway.example.com/anthropic", "openai": "https://gateway.example.com/openai"}
 	cfg.ImagePullSecrets = []string{"registry", "mirror"}
+	cfg.AgentVolumeSize, cfg.AgentStorageClass = 10<<30, "fast"
 	return cfg
 }
 
 func taskLaunch(pod int) taskrunner.Launch {
-	return taskrunner.Launch{Task: taskrunner.Task{ID: taskID, OrgID: org, Provider: "anthropic", Model: "test-model"}, Pod: pod,
+	return taskrunner.Launch{Task: taskrunner.Task{ID: taskID, OrgID: org, Provider: "anthropic", Model: "test-model"}, Pod: pod, VolumeID: taskID,
 		Token: "cba_token", Key: []byte("provider-key"), Timeout: 24 * time.Hour,
 		Env: map[string]string{"COBRANCH_MODEL": "test-model", "COBRANCH_REST_URL": "http://cobranch-rest.cobranch:8080", "API_TOKEN": "s3cret"}}
 }

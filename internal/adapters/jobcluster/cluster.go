@@ -107,6 +107,10 @@ type Config struct {
 	// requests and limits, the namespace's defaults where it names none.
 	AgentImage     string
 	AgentResources corev1.ResourceRequirements
+	// AgentVolumeSize is the size in bytes of the volume an agent's task keeps its files on, and AgentStorageClass its
+	// StorageClass; the cluster's default when empty.
+	AgentVolumeSize   int64
+	AgentStorageClass string
 	// ImagePullSecrets name the Secrets in Home that pull the agents' and Cobranch's images, which Prepare copies into
 	// every job namespace and an agent task's pod names.
 	ImagePullSecrets []string

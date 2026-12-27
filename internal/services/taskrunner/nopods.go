@@ -34,5 +34,11 @@ func (NoPods) Renew(context.Context, uuid.UUID, uuid.UUID, int, string) error {
 // RemoveTask has nothing to remove.
 func (NoPods) RemoveTask(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
+// Volumes lists none.
+func (NoPods) Volumes(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+// RemoveVolume has nothing to remove.
+func (NoPods) RemoveVolume(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
 // Namespaces lists none.
 func (NoPods) Namespaces(context.Context) ([]uuid.UUID, error) { return nil, nil }

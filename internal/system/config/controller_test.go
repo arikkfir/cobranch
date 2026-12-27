@@ -34,7 +34,7 @@ func TestLoadController(t *testing.T) {
 				c.Timeout == time.Hour && c.MaxTimeout == 24*time.Hour && c.LogsMaxBytes == 10<<20 && c.PodSecurity == "baseline" &&
 				c.Quota.Value == nil && c.Affinity.Value == nil && c.OwnerRole == "cobranch-cobranch-controller" && c.Agents.Image == "cobranch:v1" &&
 				c.Agents.Timeout == 24*time.Hour && c.Agents.IdleTimeout == 30*time.Minute && c.Agents.MaxTurns == 200 && c.Agents.ShellTimeout == 10*time.Minute &&
-				c.Agents.MaxTokens == 8192 && c.Agents.Resources.Value.Limits == nil && len(c.InClusterRepositories.Value) == 0 &&
+				c.Agents.MaxTokens == 8192 && c.Agents.Resources.Value.Limits == nil && c.Agents.VolumeSize == 10<<30 && c.Agents.VolumeStorageClass == "" && len(c.InClusterRepositories.Value) == 0 &&
 				c.RenderTimeout == 10*time.Minute && c.HealthInterval == 15*time.Second &&
 				c.MaxKeptRenders == 10 && c.DriftInterval == 10*time.Minute && c.BackoffInitial == 30*time.Second && c.BackoffRetries == 5 && c.TeardownTimeout == 10*time.Minute && len(c.ClustersAllowedCIDRs) == 0 &&
 				c.VersionRangeInterval == 30*time.Second
@@ -67,10 +67,11 @@ func TestLoadController(t *testing.T) {
 func TestLoadControllerAgents(t *testing.T) {
 	checkControllers(t, []controllerCase{
 		{name: "agents' own", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_IMAGE": "tools:v2", "COBRANCH_AGENTS_TIMEOUT": "2h",
-			"COBRANCH_AGENTS_IDLE_TIMEOUT": "5m", "COBRANCH_AGENTS_MAX_TURNS": "50", "COBRANCH_AGENTS_RESOURCES": `{"limits":{"memory":"4Gi"}}`}),
+			"COBRANCH_AGENTS_IDLE_TIMEOUT": "5m", "COBRANCH_AGENTS_MAX_TURNS": "50", "COBRANCH_AGENTS_RESOURCES": `{"limits":{"memory":"4Gi"}}`,
+			"COBRANCH_AGENTS_VOLUME_SIZE": "50Gi", "COBRANCH_AGENTS_VOLUME_STORAGE_CLASS": "fast"}),
 			check: func(c Controller) bool {
 				return c.Agents.Image == "tools:v2" && c.Agents.Timeout == 2*time.Hour && c.Agents.IdleTimeout == 5*time.Minute && c.Agents.MaxTurns == 50 &&
-					c.Agents.Resources.Value.Limits.Memory().String() == "4Gi"
+					c.Agents.Resources.Value.Limits.Memory().String() == "4Gi" && c.Agents.VolumeSize == 50<<30 && c.Agents.VolumeStorageClass == "fast"
 			}},
 		{name: "no turns", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_MAX_TURNS": "0"}), wantErr: "COBRANCH_AGENTS_MAX_TURNS"},
 		{name: "no idle time", env: controllerEnv(map[string]string{"COBRANCH_AGENTS_IDLE_TIMEOUT": "0s"}), wantErr: "COBRANCH_AGENTS_IDLE_TIMEOUT"},

@@ -138,6 +138,7 @@ func (s *store) States(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]agents
 type cluster struct {
 	pods     map[uuid.UUID]map[uuid.UUID]taskrunner.Pod
 	podsErr  map[uuid.UUID]error
+	volumes  map[uuid.UUID][]uuid.UUID
 	started  []taskrunner.Launch
 	startErr error
 	events   []string
@@ -171,6 +172,15 @@ func (c *cluster) Renew(_ context.Context, _, taskID uuid.UUID, pod int, token s
 
 func (c *cluster) RemoveTask(_ context.Context, _, taskID uuid.UUID) error {
 	c.events = append(c.events, "removed "+taskID.String()[:4])
+	return nil
+}
+
+func (c *cluster) Volumes(_ context.Context, orgID uuid.UUID) ([]uuid.UUID, error) {
+	return c.volumes[orgID], nil
+}
+
+func (c *cluster) RemoveVolume(_ context.Context, _, volumeID uuid.UUID) error {
+	c.events = append(c.events, "removed volume "+volumeID.String()[:4])
 	return nil
 }
 
@@ -322,8 +332,8 @@ func TestLaunch(t *testing.T) {
 			if !maps.Equal(l.Env, tt.wantEnv) {
 				t.Errorf("env = %v, want %v", l.Env, tt.wantEnv)
 			}
-			if string(l.Key) != "provider-key" || l.Pod != 1 || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
-				t.Errorf("launch has key %q, pod %d, timeout %s, token %q", l.Key, l.Pod, l.Timeout, l.Token)
+			if string(l.Key) != "provider-key" || l.Pod != 1 || l.VolumeID != id("aaaa") || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
+				t.Errorf("launch has key %q, pod %d, volume %s, timeout %s, token %q", l.Key, l.Pod, l.VolumeID, l.Timeout, l.Token)
 			}
 			if got := s.tokens[id("aaaa")]; !got.Equal(now.Add(taskrunner.TokenLife)) {
 				t.Errorf("token expires at %s, want %s", got, now.Add(taskrunner.TokenLife))
@@ -537,13 +547,16 @@ func TestSweep(t *testing.T) {
 	c := &cluster{pods: map[uuid.UUID]map[uuid.UUID]taskrunner.Pod{
 		org:   {id("aaaa"): pod, id("bbbb"): pod, id("cccc"): pod, id("dddd"): pod, id("eeee"): pod, id("ffff"): pod},
 		quiet: {},
+	}, volumes: map[uuid.UUID][]uuid.UUID{
+		// Volume bbbb's pod is there still, ffff's went with an earlier sweep, 9999's task is gone and dddd's waits for room.
+		org: {id("ffff"), id("aaaa"), id("bbbb"), id("9999"), id("dddd"), id("eeee")},
 	}}
 	svc := taskrunner.NewService(s, c, vault{}, settings)
 	svc.SetClock(func() time.Time { return now })
 	if err := svc.Sweep(context.Background()); err != nil {
 		t.Fatalf("Sweep() = %v", err)
 	}
-	checkEvents(t, s, c, nil, []string{"removed bbbb", "removed cccc", "removed ffff"})
+	checkEvents(t, s, c, nil, []string{"removed bbbb", "removed cccc", "removed ffff", "removed volume 9999", "removed volume bbbb", "removed volume ffff"})
 }
 
 // TestNoPods runs an installation without pods: its controller fails a queued task, fails a task left running when

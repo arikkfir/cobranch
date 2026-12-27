@@ -17,8 +17,8 @@ var askSpec = Spec{
 	Name: "ask",
 	Description: "Asks a question in the thread of the chat this task talks in, and waits for the answer: what people post " +
 		"there after it comes back as this call's result. Ask only what you can't go on without. The task waits meanwhile, " +
-		"however long the answer takes, and its pod may stop and start again with a fresh workspace, so push what you " +
-		"would keep first.",
+		"however long the answer takes, and its pod may stop and start again: it keeps the files of the workspace and of " +
+		"your home directory, and nothing else, such as a process or a file in /tmp.",
 	Parameters: json.RawMessage(`{"type":"object","properties":{` +
 		`"question":{"type":"string","description":"The question, in Markdown"}},"required":["question"]}`),
 }

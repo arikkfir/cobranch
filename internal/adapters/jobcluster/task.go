@@ -55,7 +55,8 @@ const (
 	volumeBin   = "cobranch-bin"
 	volumeToken = "cobranch-token"
 	volumeKey   = "cobranch-key"
-	volumeHome  = "cobranch-home"
+	// volumeFiles is the task's volume, which outlives the pod: the workspace and the home directory.
+	volumeFiles = "cobranch-files"
 )
 
 // proxyResources are the model proxy's: it forwards a request at a time.
@@ -74,13 +75,16 @@ func taskAttrs(orgID, taskID uuid.UUID) trace.SpanStartOption {
 	return trace.WithAttributes(attribute.String("cobranch.org.id", orgID.String()), attribute.String("cobranch.task.id", taskID.String()))
 }
 
-// StartTask creates the task's pod in its organization's namespace, then its Secret, which the pod owns and waits for
-// (taskrunner.Cluster). A pod of that number left by an earlier attempt, which may hold an older token, is removed
+// StartTask creates the volume the task's pod mounts, unless it is there, then the pod, in its organization's namespace,
+// then its Secret, which the pod owns and waits for (taskrunner.Cluster). A pod of that number left by an earlier attempt, which may hold an older token, is removed
 // with the task's others instead, and the task starts it again on a later pass.
 func (c *Cluster) StartTask(ctx context.Context, l taskrunner.Launch) (err error) {
 	ctx, span := tracer.Start(ctx, "jobcluster.Cluster.StartTask", taskAttrs(l.Task.OrgID, l.Task.ID))
 	defer span.End()
 	defer func() { record(span, err) }()
+	if err := c.createVolume(ctx, l); err != nil {
+		return err
+	}
 	ns, name := c.namespace(l.Task.OrgID), taskPodName(l.Task.ID, l.Pod)
 	createdPod, err := c.client.CoreV1().Pods(ns).Create(ctx, c.taskPodOf(l), metav1.CreateOptions{FieldManager: fieldManager})
 	switch {
@@ -114,16 +118,14 @@ func (c *Cluster) StartTask(ctx context.Context, l taskrunner.Launch) (err error
 
 // taskPodOf is the pod numbered l.Pod of the task: the harness in its agent's image or the agents' default, beside the
 // model proxy, which alone holds the provider's key and reports each turn's spend as the task's token, and after the
-// copy of the cobranch binary it runs.
+// copy of the cobranch binary it runs. The harness's workspace and home directory are on the volume l names, where the
+// task's next pod finds them.
 func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	name := taskPodName(l.Task.ID, l.Pod)
 	deadline := int64(l.Timeout.Seconds())
 	secretVolume := func(volume, key, path string) corev1.Volume {
 		return corev1.Volume{Name: volume, VolumeSource: corev1.VolumeSource{Secret: &corev1.SecretVolumeSource{
 			SecretName: name, DefaultMode: new(int32(0o440)), Items: []corev1.KeyToPath{{Key: key, Path: path}}}}}
-	}
-	emptyDir := func(volume string) corev1.Volume {
-		return corev1.Volume{Name: volume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}}
 	}
 	copyBin := corev1.Container{Name: "cobranch-bin", Image: c.cfg.CheckoutImage, Command: []string{"cp", "/usr/local/bin/cobranch", binDir + "/cobranch"},
 		VolumeMounts: []corev1.VolumeMount{{Name: volumeBin, MountPath: binDir}}, Resources: proxyResources}
@@ -143,7 +145,7 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	harness := corev1.Container{Name: "harness", Image: image, Command: []string{binDir + "/cobranch", "agent"}, WorkingDir: workspace,
 		Env: append([]corev1.EnvVar{{Name: "HOME", Value: home}, {Name: "COBRANCH_WORKSPACE", Value: workspace},
 			{Name: "COBRANCH_TOKEN_FILE", Value: tokenDir + "/token"}, {Name: "COBRANCH_MODEL_URL", Value: "http://" + proxyAddr}}, taskEnv(name, l.Env)...),
-		VolumeMounts: []corev1.VolumeMount{{Name: volumeWorkspace, MountPath: workspace}, {Name: volumeHome, MountPath: home},
+		VolumeMounts: []corev1.VolumeMount{{Name: volumeFiles, MountPath: workspace, SubPath: volumeWorkspaceDir}, {Name: volumeFiles, MountPath: home, SubPath: volumeHomeDir},
 			{Name: volumeBin, MountPath: binDir, ReadOnly: true}, {Name: volumeToken, MountPath: tokenDir, ReadOnly: true}},
 		Resources: c.cfg.AgentResources}
 	containers := []*corev1.Container{&copyBin, &proxy, &harness}
@@ -154,15 +156,21 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	meta := metav1.ObjectMeta{Name: name, Namespace: c.namespace(l.Task.OrgID),
 		Labels: map[string]string{labelTask: l.Task.ID.String(), labelTaskPod: strconv.Itoa(l.Pod)}}
 	describe(&meta, "task", l.Task.OrgID, runner.Subject{OrgSlug: l.Task.OrgSlug, AgentID: l.Task.AgentID, TaskNumber: l.Task.Number})
+	security := podSecurity(nil)
+	// Else each pod would give every file on the volume its group and that group's rights again, which opens up a file
+	// the task had kept to itself, such as an SSH key.
+	security.FSGroupChangePolicy = new(corev1.FSGroupChangeOnRootMismatch)
 	return &corev1.Pod{ObjectMeta: meta,
 		Spec: corev1.PodSpec{InitContainers: []corev1.Container{copyBin, proxy}, Containers: []corev1.Container{harness},
 			RestartPolicy: corev1.RestartPolicyNever, ActiveDeadlineSeconds: &deadline, EnableServiceLinks: new(false),
 			AutomountServiceAccountToken: new(false), NodeSelector: c.cfg.NodeSelector, Tolerations: c.cfg.Tolerations, Affinity: c.cfg.Affinity,
 			// Pull secrets are the pod's, not a container's: the copy of the binary and the model proxy need them, so an
 			// image the agent names is pulled with them too.
-			SecurityContext: podSecurity(nil), ImagePullSecrets: c.pullSecretRefs(),
-			Volumes: []corev1.Volume{emptyDir(volumeWorkspace), emptyDir(volumeHome), emptyDir(volumeBin), secretVolume(volumeToken, keyToken, "token"),
-				secretVolume(volumeKey, keyKey, "key")}}}
+			SecurityContext: security, ImagePullSecrets: c.pullSecretRefs(),
+			Volumes: []corev1.Volume{
+				{Name: volumeFiles, VolumeSource: corev1.VolumeSource{PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: volumeClaimName(l.VolumeID)}}},
+				{Name: volumeBin, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+				secretVolume(volumeToken, keyToken, "token"), secretVolume(volumeKey, keyKey, "key")}}}
 }
 
 // pullSecretRefs are the pod's references to the copies of the installation's image pull secrets in its namespace.

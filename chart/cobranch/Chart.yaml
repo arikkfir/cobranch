@@ -5,7 +5,7 @@ type: application
 # One version names the chart and every image it runs; a release sets both.
 version: 0.0.0
 appVersion: "0.0.0"
-kubeVersion: ">=1.30.0-0"
+kubeVersion: ">=1.32.0-0"
 home: https://github.com/arikkfir-org/cobranch
 sources:
   - https://github.com/arikkfir-org/cobranch
