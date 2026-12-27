@@ -6045,10 +6045,10 @@ paths:
       operationId: writeIssueNotes
       summary: >-
         Writes the notes of an issue's agent on its work: what it did, what it decided and what is next. They are a
-        Markdown artifact on the issue, open to its readers, which gets another version each time. Only the newest task of
-        the issue's drive writes them, with its own token, and it takes issues.write on the issue. Writing what the task
-        wrote last again answers the drive as it is. A paused drive answers 409 drive.paused, one that ended
-        drive.ended, and one that another change came first to drive.changed.
+        Markdown artifact on the issue, open to its readers, which gets another version each time. Only the newest task
+        of the issue's drive writes them, with its own token, and it takes issues.write on the issue. Writing what the
+        task wrote last again answers the drive as it is while they are on the issue. A paused drive answers 409
+        drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"

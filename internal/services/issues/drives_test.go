@@ -506,6 +506,12 @@ func TestWriteNotes(t *testing.T) {
 	if again := f.notes(t, issue, 2, first); again.Version != d.Version || again.Notes.Head != 1 {
 		t.Errorf("the same notes again = version %d of the drive with %+v; want nothing changed", again.Version, again.Notes)
 	}
+	if err := f.service.Detach(ctx, f.max, f.acme.ID, issue.Number, d.Notes.ArtifactID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if again := f.notes(t, issue, 2, first); again.Notes.Head != 2 || !again.Notes.Attached {
+		t.Errorf("the same notes, taken off the issue = %+v; want them back on it", again.Notes)
+	}
 
 	f.pause(t, issue)
 	if _, err := f.service.ResumeDrive(ctx, f.max, f.acme.ID, issue.Number); err != nil {
@@ -515,7 +521,7 @@ func TestWriteNotes(t *testing.T) {
 		t.Errorf("the next task is told %q; want the notes in it", task.Instructions)
 	}
 	f.tasks.SetState(f.acme.ID, 3, agents.TaskRunning)
-	if next := f.notes(t, issue, 3, first); next.Notes.ArtifactID != d.Notes.ArtifactID || next.Notes.Head != 2 || next.Notes.TaskNumber != 3 {
+	if next := f.notes(t, issue, 3, first); next.Notes.ArtifactID != d.Notes.ArtifactID || next.Notes.Head != 3 || next.Notes.TaskNumber != 3 {
 		t.Errorf("the next task's notes = %+v; want the next version of the same artifact", next.Notes)
 	}
 	var verr *orgs.ValidationError

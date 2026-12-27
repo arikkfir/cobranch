@@ -25,9 +25,12 @@ const MaxNotes = maxQuoted
 // them.
 type Notes struct {
 	ArtifactID uuid.UUID
-	// Head is the newest version's number, and Body what it says.
+	// Head is the newest version's number, and Body what it says: no more than its first MaxNotes+1 characters, which tell
+	// a page that a person made longer.
 	Head int32
 	Body string
+	// Attached tells that they are on the issue, which a person may take them off.
+	Attached bool
 	// TaskNumber is the drive's last task that wrote them; 0 once it is gone.
 	TaskNumber int64
 }
@@ -36,14 +39,15 @@ type Notes struct {
 type NotesStore interface {
 	// SaveNotes writes page as the notes of d, the drive of issue, for actor: the next version of the artifact that holds
 	// them, or for a drive without one, or whose was deleted, page itself. It puts either on the issue, open to its
-	// readers, unless it is there. It writes them whoever holds the artifact by now. ErrDriveChanged when the drive is at another version now, or ended,
-	// and a *limits.ExceededError when it brings the organization's artifacts over limit bytes (0 caps nothing).
+	// readers, unless it is there. It writes them whoever holds the artifact by now. ErrDriveChanged when the drive is at
+	// another version now, or ended, and a *limits.ExceededError when it brings the organization's artifacts over limit
+	// bytes (0 caps nothing).
 	SaveNotes(ctx context.Context, actor uuid.UUID, issue Issue, d Drive, page artifacts.NewArtifact, limit int64) error
 }
 
 // WriteNotes writes body as the notes of the drive of one of the organization's issues, over those before it, for v, the
 // drive's agent, by its newest task alone, and answers the drive. It takes issues.write on the issue. Writing the notes
-// the task wrote last again changes nothing.
+// the task wrote last again changes nothing while they are on the issue.
 func (s *Service) WriteNotes(ctx context.Context, v Viewer, orgID uuid.UUID, number int, body string) (Drive, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.WriteNotes", onIssue(orgID, number))
 	defer span.End()
@@ -65,7 +69,7 @@ func (s *Service) writeNotes(ctx context.Context, v Viewer, orgID uuid.UUID, num
 	if utf8.RuneCountInString(body) > MaxNotes {
 		return Drive{}, &orgs.ValidationError{Field: "body", Code: "notes.too_long", Message: fmt.Sprintf("notes are a short page, of at most %d characters", MaxNotes)}
 	}
-	if n := d.Notes; n != nil && n.Body == body && n.TaskNumber == d.Task.Number {
+	if n := d.Notes; n != nil && n.Attached && n.Body == body && n.TaskNumber == d.Task.Number {
 		return d, nil
 	}
 	page, limit, err := s.files.Draft(ctx, v, orgID, artifacts.Input{Title: d.Agent.DisplayName + "'s notes on " + issue.Identifier(),

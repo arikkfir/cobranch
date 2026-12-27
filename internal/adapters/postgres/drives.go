@@ -32,7 +32,7 @@ func (s *IssueStore) StartDrive(ctx context.Context, actor uuid.UUID, d issues.D
 // Drive finds the issue's newest drive with its plans, or issues.ErrDriveNotFound (issues.DriveStore).
 func (s *IssueStore) Drive(ctx context.Context, issueID uuid.UUID) (issues.Drive, error) {
 	scope := s.db.Of(Issues, issueID)
-	r, err := scope.IssueDrive(ctx, issueID)
+	r, err := scope.IssueDrive(ctx, issues.MaxNotes+1, issueID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return issues.Drive{}, issues.ErrDriveNotFound
 	}
@@ -64,7 +64,7 @@ func driveOf(r queries.IssueDriveRow) issues.Drive {
 		out.TaskID, out.Task = *r.TaskID, &issues.Task{Number: *r.TaskNumber, State: agents.TaskState(orEmpty(r.TaskState)), RepoID: orNil(r.TaskRepoID)}
 	}
 	if d.NotesID != nil && r.NotesHead != nil {
-		out.Notes = &issues.Notes{ArtifactID: *d.NotesID, Head: *r.NotesHead, Body: orEmpty(r.NotesBody), TaskNumber: r.NotesTaskNumber}
+		out.Notes = &issues.Notes{ArtifactID: *d.NotesID, Head: *r.NotesHead, Body: r.NotesBody, Attached: r.NotesAttached, TaskNumber: r.NotesTaskNumber}
 	}
 	return out
 }

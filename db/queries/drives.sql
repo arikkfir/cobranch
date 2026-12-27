@@ -11,13 +11,15 @@ WHERE d.issue_id = ANY (@issue_ids::uuid[]) AND d.state <> 'ended';
 
 -- IssueDrive finds the newest drive of an issue, an ended one too, with the names of its agent, its assigner and who
 -- paused it, its newest task, null for none, the thread that the newest of its tasks that talk in one talks in, and its
--- notes as they are, null for none, with the number of the last task that wrote them, 0 for none.
+-- notes as they are, null for none: the first notes_length characters of what they say, whether they are on the issue, and
+-- the number of the last task that wrote them, 0 for none.
 -- name: IssueDrive :one
 SELECT sqlc.embed(d), ag.display_name AS agent_name, ag.username AS agent_username, asg.display_name AS assigner_name,
     asg.username AS assigner_username, ps.display_name AS pauser_name, ps.username AS pauser_username, t.id AS task_id, t.number AS task_number,
     t.state AS task_state, t.repo_id AS task_repo_id,
     (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id,
-    nv.number AS notes_head, nv.body AS notes_body,
+    nv.number AS notes_head, coalesce(left(nv.body, @notes_length::integer), '')::text AS notes_body,
+    EXISTS (SELECT 1 FROM issue_artifacts ia WHERE ia.issue_id = d.issue_id AND ia.artifact_id = d.notes_id) AS notes_attached,
     coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number
 FROM drives d JOIN principals ag ON ag.id = d.agent_id
 LEFT JOIN principals asg ON asg.id = d.assigned_by LEFT JOIN principals ps ON ps.id = d.paused_by

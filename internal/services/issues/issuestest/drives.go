@@ -79,6 +79,11 @@ func (s *Store) Drive(_ context.Context, issueID uuid.UUID) (issues.Drive, error
 	}
 	out := *d
 	out.Plans = slices.Clone(d.Plans)
+	if d.Notes != nil {
+		notes := *d.Notes
+		notes.Attached = s.place(issueID, notes.ArtifactID) >= 0
+		out.Notes = &notes
+	}
 	return out, nil
 }
 
@@ -151,9 +156,16 @@ func (s *Store) SaveNotes(ctx context.Context, actor uuid.UUID, issue issues.Iss
 		return issues.ErrDriveChanged
 	}
 	notes := issues.Notes{ArtifactID: page.Artifact.ID, Head: 1, Body: page.First.Body, TaskNumber: kept.Task.Number}
-	if kept.Notes != nil {
+	var err error
+	if kept.Notes == nil {
+		err = s.AddFile(ctx, actor, issue, page, limit, true)
+	} else {
 		notes.ArtifactID, notes.Head = kept.Notes.ArtifactID, kept.Notes.Head+1
-	} else if err := s.AddFile(ctx, actor, issue, page, limit, true); err != nil {
+		if s.place(issue.ID, notes.ArtifactID) < 0 {
+			err = s.Attach(ctx, actor, issue, notes.ArtifactID, true)
+		}
+	}
+	if err != nil {
 		return err
 	}
 	kept.Notes = &notes

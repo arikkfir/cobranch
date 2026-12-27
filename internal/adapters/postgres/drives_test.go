@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -532,9 +533,15 @@ func TestDriveNotes(t *testing.T) {
 	if err := f.issues.Detach(ctx, f.person, f.acme.ID, 1, first.ArtifactID, 0); err != nil {
 		t.Fatal(err)
 	}
-	f.notes(t, 2, "I tested it.", 4)
+	f.notes(t, 2, "Test it too.", 4) // the page as it is, which the issue no longer shows
 	if listed, err := f.issues.Artifacts(ctx, f.person, f.acme.ID, 1); err != nil || len(listed) != 1 || listed[0].ID != first.ArtifactID || !listed[0].OpenToReaders {
 		t.Errorf("the issue's artifacts, after the notes were taken off and written again = %+v, %v; want them back", listed, err)
+	}
+	if _, err := store.AddVersion(ctx, f.olivia, first.ArtifactID, artifacts.AnyVersion, artifacts.VersionInput{ID: v7(), MediaType: artifacts.MediaMarkdown, Body: strings.Repeat("é", 3*issues.MaxNotes)}, uuid.Nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := f.is.Drive(ctx, issue.ID); err != nil || d.Notes.Body != strings.Repeat("é", issues.MaxNotes+1) {
+		t.Errorf("notes that Olivia made three pages long = %d bytes, %v; want the first page and a character", len(d.Notes.Body), err)
 	}
 
 	if err := store.Delete(ctx, f.olivia, first.ArtifactID, artifacts.AnyVersion); err != nil {

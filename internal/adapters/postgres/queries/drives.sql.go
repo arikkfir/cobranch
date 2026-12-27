@@ -235,13 +235,14 @@ SELECT d.id, d.org_id, d.issue_id, d.agent_id, d.assigned_by, d.state, d.needs, 
     asg.username AS assigner_username, ps.display_name AS pauser_name, ps.username AS pauser_username, t.id AS task_id, t.number AS task_number,
     t.state AS task_state, t.repo_id AS task_repo_id,
     (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id,
-    nv.number AS notes_head, nv.body AS notes_body,
+    nv.number AS notes_head, coalesce(left(nv.body, $1::integer), '')::text AS notes_body,
+    EXISTS (SELECT 1 FROM issue_artifacts ia WHERE ia.issue_id = d.issue_id AND ia.artifact_id = d.notes_id) AS notes_attached,
     coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number
 FROM drives d JOIN principals ag ON ag.id = d.agent_id
 LEFT JOIN principals asg ON asg.id = d.assigned_by LEFT JOIN principals ps ON ps.id = d.paused_by
 LEFT JOIN agent_tasks t ON t.drive_id = d.id AND t.number = (SELECT max(n.number) FROM agent_tasks n WHERE n.drive_id = d.id)
 LEFT JOIN artifacts na ON na.id = d.notes_id LEFT JOIN artifact_versions nv ON nv.artifact_id = na.id AND nv.number = na.head_version
-WHERE d.issue_id = $1
+WHERE d.issue_id = $2
 ORDER BY d.created_at DESC, d.id DESC LIMIT 1
 `
 
@@ -259,15 +260,17 @@ type IssueDriveRow struct {
 	TaskRepoID       *uuid.UUID
 	ThreadID         *uuid.UUID
 	NotesHead        *int32
-	NotesBody        *string
+	NotesBody        string
+	NotesAttached    bool
 	NotesTaskNumber  int64
 }
 
 // IssueDrive finds the newest drive of an issue, an ended one too, with the names of its agent, its assigner and who
 // paused it, its newest task, null for none, the thread that the newest of its tasks that talk in one talks in, and its
-// notes as they are, null for none, with the number of the last task that wrote them, 0 for none.
-func (q *Queries) IssueDrive(ctx context.Context, issueID uuid.UUID) (IssueDriveRow, error) {
-	row := q.db.QueryRow(ctx, issueDrive, issueID)
+// notes as they are, null for none: the first notes_length characters of what they say, whether they are on the issue, and
+// the number of the last task that wrote them, 0 for none.
+func (q *Queries) IssueDrive(ctx context.Context, notesLength int32, issueID uuid.UUID) (IssueDriveRow, error) {
+	row := q.db.QueryRow(ctx, issueDrive, notesLength, issueID)
 	var i IssueDriveRow
 	err := row.Scan(
 		&i.Drive.ID,
@@ -298,6 +301,7 @@ func (q *Queries) IssueDrive(ctx context.Context, issueID uuid.UUID) (IssueDrive
 		&i.ThreadID,
 		&i.NotesHead,
 		&i.NotesBody,
+		&i.NotesAttached,
 		&i.NotesTaskNumber,
 	)
 	return i, err
