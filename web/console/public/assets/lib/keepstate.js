@@ -34,13 +34,15 @@ export function keeps(old, now) {
 }
 
 // stateOf is what the elements olds hold that the elements news, drawn in their place, would lose: kept, each element
-// that stays with the one it stays in place of; scrolled, each new element with how far its old one was scrolled; and
-// focused, the new element of the one that had the focus, active.
+// that stays with the one it stays in place of; scrolled, each new element with how far its old one was scrolled;
+// sized, each new frame with the height its page gave the old one (lib/markdown.js renderedFrame); and focused, the
+// new element of the one that had the focus, active.
 export function stateOf(olds, news, active) {
-  const state = { kept: [], scrolled: [], focused: null };
+  const state = { kept: [], scrolled: [], sized: [], focused: null };
   const walk = (oldEls, newEls) => {
     for (const [old, now] of pairsOf(oldEls, newEls)) {
       if (old === now) continue;
+      if (old.nodeName === "IFRAME" && old.style.height) state.sized.push([now, old.style.height]);
       if (keeps(old, now)) { state.kept.push([old, now]); continue; }
       if (old.scrollTop || old.scrollLeft) state.scrolled.push([now, old.scrollTop, old.scrollLeft]);
       if (old === active) state.focused = now;
@@ -53,13 +55,15 @@ export function stateOf(olds, news, active) {
 
 // replaceKeeping replaces el's children with nodes, as replaceChildren does, in one step, and keeps what stateOf finds
 // in those shown, and how far el's parent, which scrolls the page, was scrolled. An element stays only where the
-// browser can move it without loading it again (moveBefore); elsewhere its new one takes its place, as before.
+// browser can move it without loading it again (moveBefore); elsewhere its new one takes its place, as before. A new
+// frame is as tall as the old one until its document loads, so that the page stays long enough for its scroll.
 export function replaceKeeping(el, nodes) {
   const replace = Object.getPrototypeOf(el).replaceChildren;
   const before = [...el.childNodes];
   const scroller = el.parentNode;
   const top = scroller ? scroller.scrollTop : 0;
   const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), el.ownerDocument.activeElement);
+  for (const [now, height] of state.sized) now.style.height = height;
   if (state.kept.length && typeof el.moveBefore === "function") {
     el.append(...nodes);
     for (const [old, now] of state.kept) {

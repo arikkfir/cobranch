@@ -85,7 +85,9 @@ function drawnTheme() {
 // own Content Security Policy, as a second guard behind the sanitizer. The Console sizes the frame to its content,
 // draws its mermaid blocks as their diagrams (lib/diagrams.js), switches its tabs (lib/mdx.js selectTab) and follows
 // its links: its own pages within the Console, anchors by scrolling to them, anything else in a new tab. Its mentions draw as the page draws a person or an
-// agent, with their cards (lib/principal.js). With extraStyle, the frame draws with it after a document's own style,
+// agent, with their cards (lib/principal.js). A frame that has a height as it loads, that of the one it takes the place
+// of (lib/keepstate.js), gets no shorter until its document is drawn whole.
+// With extraStyle, the frame draws with it after a document's own style,
 // as a diff's Preview draws a change's marks, and drawn, when given, draws more in it once it loads.
 export function renderedFrame(html, extraStyle = "", drawn = null) {
   const mentions = html.includes('class="mention"');
@@ -95,10 +97,10 @@ export function renderedFrame(html, extraStyle = "", drawn = null) {
     srcdoc: '<!doctype html><html data-theme="' + drawnTheme() + '">' +
       '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
       '<link rel="stylesheet" href="' + fonts.href + '"><style id="tokens">' + tokens(names) + "</style><style>" + style + "</style><body>" + html });
-  let width = 0;
+  let width = 0, loaded = false, leastHeight = 0;
   const fit = () => {
     const doc = frame.contentDocument;
-    if (doc && doc.body) frame.style.height = Math.ceil(doc.documentElement.getBoundingClientRect().height) + "px";
+    if (loaded && doc && doc.body) frame.style.height = Math.max(leastHeight, Math.ceil(doc.documentElement.getBoundingClientRect().height)) + "px";
   };
   frame.addEventListener("load", () => {
     const doc = frame.contentDocument;
@@ -107,14 +109,15 @@ export function renderedFrame(html, extraStyle = "", drawn = null) {
     frames.set(frame, { fit, names });
     if (mentions) mentionsIn(frame);
     if (drawn) drawn(frame);
+    loaded = true;
+    leastHeight = parseFloat(frame.style.height) || 0;
     fit();
-    doc.fonts.ready.then(fit);
     doc.querySelectorAll("img").forEach((img) => img.addEventListener("load", fit));
     // A details element that opens or closes changes the document's height; its toggle doesn't bubble.
     doc.addEventListener("toggle", fit, true);
     doc.addEventListener("click", (e) => (selectTab(e) ? fit() : enlarge(e) ? undefined : follow(e, frame)));
     doc.addEventListener("keydown", (e) => (selectTab(e) ? fit() : enlarge(e)));
-    drawDiagrams(frame, fit);
+    Promise.all([doc.fonts.ready.then(fit), drawDiagrams(frame, fit)]).finally(() => { leastHeight = 0; fit(); });
     if (location.hash) reveal(frame, location.hash.slice(1), "auto");
   });
   new ResizeObserver(([entry]) => {

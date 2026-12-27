@@ -22,8 +22,8 @@ import { base, config } from "./state.js";
 // tree/ or blob/ are a ref, then a path: the longest branch or tag name they start with, or else their first part, a
 // commit's full name. A repository nothing was pushed to says so, with the command that clones it. On a branch, it
 // follows the branches with follow(path, tag, same), so that a push to it shows; a push to another branch only
-// brings the ref picker's branches up to date, and draws nothing again.
-export async function repositoryFiles(org, repo, path, at, isFile, rest, can, follow) {
+// brings the ref picker's branches up to date, and draws nothing again. A page drawn again keeps its reader's place.
+export async function repositoryFiles(org, repo, path, at, isFile, rest, can, follow, again) {
   const { branches, tags, tag } = await refs(path);
   if (!branches.length) return [noFiles(org, repo)];
   const [ref, file] = splitRef(rest, [...branches.map((b) => b.name), ...tags.map((t) => t.name)]);
@@ -31,7 +31,7 @@ export async function repositoryFiles(org, repo, path, at, isFile, rest, can, fo
     filePath(repo, at, ref, file), goToFile(path, at, ref, isFile ? file.split("/").slice(0, -1).join("/") : file));
   const onBranch = branches.some((b) => b.name === ref) ? ref : null;
   if (onBranch) follow(path + "/branches", tag, followingBranch(branches, ref));
-  const content = isFile ? await repositoryFile(repo, path, at, ref, file, onBranch, can) : await repositoryTree(repo, path, at, ref, file);
+  const content = isFile ? await repositoryFile(repo, path, at, ref, file, onBranch, can, again) : await repositoryTree(repo, path, at, ref, file);
   return [toolbar, ...content];
 }
 
@@ -358,8 +358,9 @@ const language = (name) => {
 // lines, which a Markdown file and an MDX page show rendered first; its image; or, for a binary file or one past 1 MiB,
 // why it isn't shown, with a link to its bytes. A symlink shows its target; a directory's path goes to its directory's
 // page, and a file that can't be read says why in its card. On a branch, a text file's lines start threads of the
-// branch's chat, and the chat's threads on the file are listed.
-async function repositoryFile(repo, path, at, ref, file, branch, can) {
+// branch's chat, and the chat's threads on the file are listed. Drawn again, it answers once it holds all it shows, in
+// the view its reader picked, and brings no line into view.
+async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   const name = file.split("/").pop();
   const historyLink = h("a", { class: "btn btn-ghost btn-sm", href: at.history(ref, false, file), "data-nav": "" }, icon("clock"), "History");
   const facts = h("span", { class: "file-facts" });
@@ -395,11 +396,11 @@ async function repositoryFile(repo, path, at, ref, file, branch, can) {
       h("div", { class: "empty-centred" }, empty("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
         download("btn btn-primary", "Download " + size(f.size)))))];
   }
-  const lines = linePicker(path, at, branch, f, can);
+  const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
   const code = count ? fileLines(f.text, lines) : h("div", { class: "card-body" }, h("p", { class: "muted" }, "This file is empty."));
   const fileFacts = [plural(count, "line"), size(f.size), language(f.name), f.mode === "100755" ? "executable" : null];
-  const fileView = f.html !== undefined ? markdownFile(f, code, lines) : /\.mdx$/i.test(f.name) ? mdxFile(path, at, ref, f, code, lines)
+  const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
   const blame = count ? blameButton(path, at, f, code, fileView.source) : null;
   const actions = [h("a", { class: "btn btn-ghost btn-sm", href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" }, "Raw"),
@@ -480,7 +481,7 @@ function unannotate(code) {
 }
 
 // markdownFile is a Markdown file's views: rendered, or its lines (renderedFile).
-const markdownFile = (f, code, lines) => renderedFile(h("div", { class: "file-markdown" }, renderedFrame(f.html)), code, lines);
+const markdownFile = (f, code, lines, again) => renderedFile(h("div", { class: "file-markdown" }, renderedFrame(f.html)), code, lines, again);
 
 // mdxStyle draws the Console's components that stand in for Starlight's in an MDX page or an issue's MDX description
 // (frames/starlight.js), with their rules as the page has them, read once, and spaced as the document's other blocks
@@ -501,9 +502,10 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
 
 // mdxFile is an MDX page's views, as a Markdown file's (renderedFile): its page, which the browser renders with the
 // components it imports (lib/mdx.js), or its lines. Its Preview says Rendering… until the page shows, and why it
-// can't be shown when it can't. The page reads the files it imports from the repository at path, at its own commit,
+// can't be shown when it can't. Drawn again, it answers once the page is rendered, so the one shown stays until then.
+// The page reads the files it imports from the repository at path, at its own commit,
 // and its links open the Console's pages at ref, as a Markdown file's do.
-function mdxFile(path, at, ref, f, code, lines) {
+async function mdxFile(path, at, ref, f, code, lines, again) {
   const preview = h("div", { class: "file-markdown" }, h("p", { class: "muted" }, "Rendering…"));
   const read = async (p, as) => {
     if (as === "url") return { url: new URL(at.raw(f.commitSHA, p), location.href).href };
@@ -512,17 +514,19 @@ function mdxFile(path, at, ref, f, code, lines) {
     return why ? { error: why } : { text: b.text };
   };
   const links = { blob: (p) => at.blob(ref, p), tree: (p) => at.tree(ref, p), raw: (p) => at.raw(f.commitSHA, p) };
-  renderMDX(f.text, f.path, read, links).catch((err) => ({ error: String((err && err.message) || err) })).then((page) => {
+  const rendered = renderMDX(f.text, f.path, read, links).catch((err) => ({ error: String((err && err.message) || err) })).then((page) => {
     const why = page.error === undefined ? null : sentence(page.error);
     preview.replaceChildren(why ? banner("danger", "This page can't be shown", why) : renderedFrame(page.html, mdxStyle() + page.style));
   });
-  return renderedFile(preview, code, lines);
+  if (again) await rendered;
+  return renderedFile(preview, code, lines, again);
 }
 
 // renderedFile is a rendered file's views: preview, or code, its lines, which it shows first when the page's anchor
-// names lines, and the segmented control that picks between them.
-function renderedFile(preview, code, lines) {
-  const atLines = lines.picked() !== null;
+// names lines, and the segmented control that picks between them. Drawn again, it shows the view that shows now.
+function renderedFile(preview, code, lines, again) {
+  const pressed = again ? document.querySelector('.file-views [aria-pressed="true"]') : null;
+  const atLines = pressed ? pressed.textContent === "Source" : lines.picked() !== null;
   (atLines ? preview : code).hidden = true;
   const view = (label, shown) => h("button", { type: "button", "aria-pressed": String(shown), onclick: (e) => {
     preview.hidden = label !== "Preview";
@@ -547,8 +551,8 @@ function fileLines(text, lines) {
 // #L3-L5) when it opens, then those its viewer picks, which the anchor follows so that the page's URL points at
 // them; the first line picked ends in a button that copies that URL. On a branch, panel is the card that starts a
 // thread of the branch's chat on the lines picked, at the commit the page shows, and lists the chat's threads on
-// the file; elsewhere there is none.
-function linePicker(path, at, branch, f, can) {
+// the file; elsewhere there is none. Drawn again, it leaves the page scrolled where its reader has it.
+function linePicker(path, at, branch, f, can, again) {
   const lineHash = /^#L(\d+)(?:-L(\d+))?$/.exec(location.hash);
   let range = lineHash ? [Math.min(+lineHash[1], +(lineHash[2] || lineHash[1])), Math.max(+lineHash[1], +(lineHash[2] || lineHash[1]))] : null;
   let rows = [], from = range ? range[0] : 0;
@@ -590,7 +594,7 @@ function linePicker(path, at, branch, f, can) {
       });
     },
     panel: () => {
-      reveal();
+      if (!again) reveal();
       return branch ? threadsCard(path, at, branch, f, can, start, end) : null;
     },
   };
