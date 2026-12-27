@@ -143,15 +143,18 @@ func chatPlan(a asked) answer {
 	return answer{call: "task_finish", args: `{"outcome":"failed","reason":"No answer reached the model."}`}
 }
 
-// asksFirst is the transcript's lines with the turn that asks before the state its call moves the task to: OpenCode
-// makes the call as it reports the turn, so the two are recorded in either order.
-func asksFirst(lines []string) []string {
-	for i := 1; i < len(lines); i++ {
-		if lines[i-1] == "state waiting" && lines[i] == "calls ask" {
-			lines[i-1], lines[i] = lines[i], lines[i-1]
+// apart is the transcript's lines without those of the task's states, and those by themselves. OpenCode makes a call
+// while the harness follows its steps, which can reach it turns later, so a state that a call moves the task to is
+// recorded anywhere among them.
+func apart(lines []string) (steps, states []string) {
+	for _, line := range lines {
+		if strings.HasPrefix(line, "state ") {
+			states = append(states, line)
+		} else {
+			steps = append(steps, line)
 		}
 	}
-	return lines
+	return steps, states
 }
 
 // newTalking is an installation with a task of issue 7, which no thread talks of yet.
@@ -182,11 +185,12 @@ func TestChat(t *testing.T) {
 	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(ctx); err != nil {
 		t.Fatalf("Run() = %v", err)
 	}
-	got := asksFirst(api.recorded(t))
-	want := []string{"input", "calls post_message", "result of post_message", "calls ask", "state waiting", "state running", "result of ask",
-		"calls finish", "state succeeded"}
-	if !slices.Equal(got, want) {
-		t.Errorf("the transcript:\n got %q\nwant %q", got, want)
+	steps, states := apart(api.recorded(t))
+	if want := []string{"input", "calls post_message", "result of post_message", "calls ask", "result of ask", "calls finish"}; !slices.Equal(steps, want) {
+		t.Errorf("the transcript's steps:\n got %q\nwant %q", steps, want)
+	}
+	if want := []string{"state waiting", "state running", "state succeeded"}; !slices.Equal(states, want) {
+		t.Errorf("the transcript's states:\n got %q\nwant %q", states, want)
 	}
 	if got, want := api.bodies(), []string{"Critic: On it.", "Critic: Which colour?", "Dana: Blue."}; !slices.Equal(got, want) {
 		t.Errorf("the thread:\n got %q\nwant %q", got, want)
@@ -225,9 +229,10 @@ func TestAskedAcrossPods(t *testing.T) {
 	if err := harness.New(api, nil, 50).WithCoder(b.program).Run(first); !errors.Is(err, context.Canceled) {
 		t.Fatalf("the first pod's Run() = %v, want it stopped", err)
 	}
-	waiting := []string{"input", "calls post_message", "result of post_message", "calls ask", "state waiting"}
-	if got := asksFirst(api.recorded(t)); !slices.Equal(got, waiting) {
-		t.Fatalf("the transcript the first pod left:\n got %q\nwant %q", got, waiting)
+	left := api.recorded(t)
+	steps, states := apart(left)
+	if want := []string{"input", "calls post_message", "result of post_message", "calls ask"}; !slices.Equal(steps, want) || !slices.Equal(states, []string{"state waiting"}) {
+		t.Fatalf("the transcript the first pod left:\n got %q and %q\nwant %q and the move to waiting", steps, states, want)
 	}
 	api.answerOnce(ctx, "Which colour?", "Blue.", 0)
 	api.mu.Lock()
@@ -238,9 +243,9 @@ func TestAskedAcrossPods(t *testing.T) {
 	}
 	// OpenCode ends the call that its earlier process stopped in as failed: as that process stops, which nothing
 	// records, or else as the next starts.
-	got := slices.DeleteFunc(asksFirst(api.recorded(t)), func(line string) bool { return strings.HasPrefix(line, "failed ask") })
-	if want := append(waiting, "state running", "input", "calls finish", "state succeeded"); !slices.Equal(got, want) {
-		t.Errorf("the transcript:\n got %q\nwant %q", got, want)
+	got := slices.DeleteFunc(api.recorded(t)[len(left):], func(line string) bool { return strings.HasPrefix(line, "failed ask") })
+	if want := []string{"state running", "input", "calls finish", "state succeeded"}; !slices.Equal(got, want) {
+		t.Errorf("the transcript the second pod added:\n got %q\nwant %q", got, want)
 	}
 	if got, want := api.bodies(), []string{"Critic: On it.", "Critic: Which colour?", "Dana: Blue."}; !slices.Equal(got, want) {
 		t.Errorf("the thread:\n got %q\nwant %q", got, want)
