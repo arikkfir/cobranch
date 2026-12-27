@@ -1,5 +1,5 @@
 // A Markdown file's change in a diff, read as its lines (Source) or as the document rendered with what changed marked
-// on it (Preview): which files have a Preview, where the API answers one, the view this browser's viewer last chose,
+// on it (Preview), and an MDX page's, whose Preview is its page rendered, without marks: which files have a Preview, where the API answers one, the view this browser's viewer last chose,
 // and how a rendered document's frame draws the marks.
 
 // markdownExtensions are the extensions of the files the API renders as Markdown.
@@ -11,10 +11,14 @@ export function isMarkdown(path) {
   return dot >= 0 && markdownExtensions.includes(name.slice(dot));
 }
 
-// previewable tells whether a diff's file f has a Preview: a Markdown file, before and after a rename, whose lines the
-// diff shows, so not a binary file, one too large, or one whose text didn't change.
+// isMDX tells whether the file at path is an MDX page, by its extension, whatever its case.
+export const isMDX = (path) => /\.mdx$/i.test(path.slice(path.lastIndexOf("/") + 1));
+
+// previewable tells whether a diff's file f has a Preview: a Markdown file, or an MDX page, before and after a rename,
+// whose lines the diff shows, so not a binary file, one too large, or one whose text didn't change.
 export function previewable(f) {
-  return isMarkdown(f.path) && isMarkdown(f.oldPath || f.path) && !f.binary && !f.truncated && f.hunks.length > 0;
+  const same = (is) => is(f.path) && is(f.oldPath || f.path);
+  return (same(isMarkdown) || same(isMDX)) && !f.binary && !f.truncated && f.hunks.length > 0;
 }
 
 // previewURL is where the API answers the rendered change of file f of diff d, in repository repo (the API's path): from

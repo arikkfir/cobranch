@@ -500,13 +500,21 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
   .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText))))
   .catch(() => { designRules = null; return ""; });
 
-// mdxFile is an MDX page's views, as a Markdown file's (renderedFile): its page, which the browser renders with the
-// components it imports (lib/mdx.js), or its lines. Its Preview says Rendering… until the page shows, and why it
-// can't be shown when it can't. Drawn again, it answers once the page is rendered, so the one shown stays until then.
-// The page reads the files it imports from the repository at path, at its own commit,
-// and its links open the Console's pages at ref, as a Markdown file's do.
+// mdxFile is an MDX page's views, as a Markdown file's (renderedFile): its page (mdxPage), or its lines. Its Preview
+// says Rendering… until the page shows, and why it can't be shown when it can't. Drawn again, it answers once the page
+// is rendered, so the one shown stays until then.
 async function mdxFile(path, at, ref, f, code, lines, again) {
   const preview = h("div", { class: "file-markdown" }, h("p", { class: "muted" }, "Rendering…"));
+  const rendered = mdxPage(path, at, ref, f).then((page) => preview.replaceChildren(page));
+  if (again) await rendered;
+  return renderedFile(preview, code, lines, again);
+}
+
+// mdxPage is MDX page f, a file the API read from the repository at path, as its Preview shows it: its frame, which
+// the browser renders with the components it imports (lib/mdx.js), or a danger Banner that says why it can't be shown.
+// The page reads the files it imports from the repository, at its own commit, and its links open the Console's pages at
+// ref, as a Markdown file's do. A file's page and a diff's Preview (lib/diff.js) show it.
+export async function mdxPage(path, at, ref, f) {
   const read = async (p, as) => {
     if (as === "url") return { url: new URL(at.raw(f.commitSHA, p), location.href).href };
     const b = await api("GET", path + "/blob?" + new URLSearchParams({ ref: f.commitSHA, path: p }));
@@ -514,12 +522,9 @@ async function mdxFile(path, at, ref, f, code, lines, again) {
     return why ? { error: why } : { text: b.text };
   };
   const links = { blob: (p) => at.blob(ref, p), tree: (p) => at.tree(ref, p), raw: (p) => at.raw(f.commitSHA, p) };
-  const rendered = renderMDX(f.text, f.path, read, links).catch((err) => ({ error: String((err && err.message) || err) })).then((page) => {
-    const why = page.error === undefined ? null : sentence(page.error);
-    preview.replaceChildren(why ? banner("danger", "This page can't be shown", why) : renderedFrame(page.html, mdxStyle() + page.style));
-  });
-  if (again) await rendered;
-  return renderedFile(preview, code, lines, again);
+  const page = await renderMDX(f.text, f.path, read, links).catch((err) => ({ error: String((err && err.message) || err) }));
+  const why = page.error === undefined ? null : sentence(page.error);
+  return why ? banner("danger", "This page can't be shown", why) : renderedFrame(page.html, mdxStyle() + page.style);
 }
 
 // renderedFile is a rendered file's views: preview, or code, its lines, which it shows first when the page's anchor
