@@ -644,12 +644,14 @@ func (*waiting) Spec() harness.Spec {
 func (w *waiting) Run(ctx context.Context, _ harness.Call) (string, error) {
 	close(w.began)
 	<-ctx.Done()
+	time.Sleep(200 * time.Millisecond) // a call takes a moment to end, such as one that still records something
 	close(w.ended)
 	return "", fmt.Errorf("waiting: %w", ctx.Err())
 }
 
 // TestClosed has the program close while a call of a task's tool runs, as a pod's does that stops while its task
-// waits for an answer: the call is cut short, so nothing of it goes on beside the task's next program.
+// waits for an answer: the call is cut short and has ended by then, so nothing of it goes on beside the task's next
+// program.
 func TestClosed(t *testing.T) {
 	t.Parallel()
 	wait := &waiting{began: make(chan struct{}), ended: make(chan struct{})}
@@ -673,8 +675,8 @@ func TestClosed(t *testing.T) {
 	}
 	select {
 	case <-wait.ended:
-	case <-time.After(5 * time.Second):
-		t.Error("the call still runs 5 seconds after the program closed")
+	default:
+		t.Error("the call still runs after the program closed")
 	}
 }
 
