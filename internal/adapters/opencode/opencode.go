@@ -193,6 +193,24 @@ func randomSecrets(n int) ([]string, error) {
 	return out, nil
 }
 
+// follow reads OpenCode's output to its end: the address it listens at goes to address, once, and every other line to
+// log, the pod's, which is all there is to tell it on. A line too long for the scanner ends the lines while OpenCode
+// runs on, and it would block on output nobody reads, so the rest goes to log as it comes.
+func follow(output io.Reader, log io.Writer, address chan<- string) {
+	lines := bufio.NewScanner(output)
+	for lines.Scan() {
+		if rest, ok := strings.CutPrefix(lines.Text(), listening); ok {
+			select {
+			case address <- strings.TrimSpace(rest):
+			default:
+			}
+			continue
+		}
+		_, _ = io.WriteString(log, lines.Text()+"\n") // a log that can't be written leaves nowhere to say so
+	}
+	_, _ = io.Copy(log, output) // as above
+}
+
 // serve starts OpenCode's server in dir with env, and waits until it listens: the address it prints is the one the
 // work reaches it at. Its process outlives ctx, until Close.
 func (w *work) serve(ctx context.Context, binary, dir string, env []string) error {
@@ -211,17 +229,7 @@ func (w *work) serve(ctx context.Context, binary, dir string, env []string) erro
 	address := make(chan string, 1)
 	go func() {
 		defer close(w.exited)
-		lines := bufio.NewScanner(stdout)
-		for lines.Scan() {
-			if rest, ok := strings.CutPrefix(lines.Text(), listening); ok {
-				select {
-				case address <- strings.TrimSpace(rest):
-				default:
-				}
-				continue
-			}
-			_, _ = io.WriteString(os.Stderr, lines.Text()+"\n") // the pod's log is all there is to tell it on
-		}
+		follow(stdout, os.Stderr, address)
 		w.exitErr = cmd.Wait()
 	}()
 	timeout := time.NewTimer(startTimeout)

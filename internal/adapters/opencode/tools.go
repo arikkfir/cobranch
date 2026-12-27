@@ -105,14 +105,18 @@ func handler(t harness.Tool) mcp.ToolHandler {
 	}
 }
 
-// cut is s as a result holds it: at most harness.MaxOutput bytes, saying what it left out.
+// cut is s as a result holds it: at most harness.MaxOutput bytes with the word on what it left out, so that the
+// harness, which cuts a longer result itself, records that word and the output's own size.
 func cut(s string) string {
 	if len(s) <= harness.MaxOutput {
 		return s
 	}
-	n := harness.MaxOutput
+	n := harness.MaxOutput - cutRoom
 	for n > 0 && s[n]&0xC0 == 0x80 { // not inside a character
 		n--
 	}
 	return s[:n] + fmt.Sprintf("\n\n[Cut: the output was %d bytes, and this is its first %d.]", len(s), n)
 }
+
+// cutRoom is the room cut keeps for its word, whose two sizes take at most 20 digits each.
+const cutRoom = 128
