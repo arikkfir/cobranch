@@ -58,11 +58,11 @@ func (r *Renderer) RenderDiff(ctx context.Context, oldSrc, newSrc []byte, oldDoc
 		span.RecordError(err)
 		return code.RenderedDiff{}, err
 	}
-	oldHTML, err := r.Render(ctx, oldSrc, oldDoc)
+	writtenBody, err := r.render(ctx, oldSrc, oldDoc)
 	if err != nil {
 		return fail(fmt.Errorf("rendering %s before the change: %w", oldDoc.Path, err))
 	}
-	newHTML, err := r.Render(ctx, newSrc, newDoc)
+	newBody, err := r.render(ctx, newSrc, newDoc)
 	if err != nil {
 		return fail(fmt.Errorf("rendering %s after the change: %w", newDoc.Path, err))
 	}
@@ -71,28 +71,16 @@ func (r *Renderer) RenderDiff(ctx context.Context, oldSrc, newSrc []byte, oldDoc
 	// it was.
 	comparedDoc := oldDoc
 	comparedDoc.Ref, comparedDoc.Commit = newDoc.Ref, newDoc.Commit
-	comparedHTML, err := r.Render(ctx, oldSrc, comparedDoc)
+	oldBody, err := r.render(ctx, oldSrc, comparedDoc)
 	if err != nil {
 		return fail(fmt.Errorf("rendering %s before the change, at %s: %w", oldDoc.Path, newDoc.Commit, err))
-	}
-	oldBody, err := parseBody(comparedHTML)
-	if err != nil {
-		return fail(fmt.Errorf("parsing the HTML of %s before the change: %w", oldDoc.Path, err))
-	}
-	writtenBody, err := parseBody(oldHTML)
-	if err != nil {
-		return fail(fmt.Errorf("parsing the HTML of %s before the change: %w", oldDoc.Path, err))
-	}
-	newBody, err := parseBody(newHTML)
-	if err != nil {
-		return fail(fmt.Errorf("parsing the HTML of %s after the change: %w", newDoc.Path, err))
 	}
 	changed, err := diffBodies(oldBody, writtenBody, newBody)
 	if err != nil {
 		return fail(fmt.Errorf("comparing %s before and after the change: %w", newDoc.Path, err))
 	}
 	if !changed.Changed {
-		return code.RenderedDiff{HTML: newHTML}, nil
+		return code.RenderedDiff{HTML: serialize(children(newBody)...)}, nil
 	}
 	return changed, nil
 }
@@ -145,19 +133,6 @@ func diffBodies(oldBody, writtenBody, newBody *html.Node) (code.RenderedDiff, er
 		}
 	}
 	return code.RenderedDiff{HTML: buf.String(), Changed: d.changed}, nil
-}
-
-// parseBody parses rendered, a document's HTML, as the children of a body.
-func parseBody(rendered string) (*html.Node, error) {
-	body := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
-	nodes, err := html.ParseFragment(strings.NewReader(rendered), body)
-	if err != nil {
-		return nil, fmt.Errorf("parsing the document: %w", err)
-	}
-	for _, n := range nodes {
-		body.AppendChild(n)
-	}
-	return body, nil
 }
 
 // maxCompared is how many bytes of HTML a differ reads at most to compare blocks inside blocks: each level of a
@@ -376,8 +351,8 @@ func dropIDs(n *html.Node) {
 		return
 	}
 	if n.Type == html.ElementNode {
-		removeAttr(n, "id")
-		removeAttr(n, "name")
+		removeAttr(&n.Attr, "id")
+		removeAttr(&n.Attr, "name")
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		dropIDs(c)
@@ -516,7 +491,7 @@ func diagram(n *html.Node) bool {
 		return false
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		if class, _ := attr(c, "class"); c.DataAtom == atom.Code && class == "language-mermaid" {
+		if class, _ := attr(c.Attr, "class"); c.DataAtom == atom.Code && class == "language-mermaid" {
 			return true
 		}
 	}
