@@ -215,7 +215,7 @@ func coderCases() []harnessCase {
 				t.Errorf("%d calls of the task's tool ran at once, want one", most)
 			}
 		})
-	return slices.Concat(cases, restartedCoderCases(), timedCoderCases())
+	return slices.Concat(cases, restartedCoderCases(), cutShortCoderCases(), timedCoderCases())
 }
 
 // timedCoderCases are the cases of a program's task at its kind's timeout.
@@ -236,6 +236,30 @@ func timedCoderCases() []harnessCase {
 			failedWith("Timed out after 1m0s.")(t, c, nil, e)
 			if p.started {
 				t.Error("the program was started for a task that had timed out")
+			}
+		})
+	return cases
+}
+
+// cutShortCoderCases are the cases of a program that ends a call its earlier process stopped in.
+func cutShortCoderCases() []harnessCase {
+	posting := entry(entry(nil, agents.EntryInput, `{"text":"# Sweep\n\nSweep the floor."}`), agents.EntryTurn,
+		`{"calls":[{"id":"b","name":"cobranch","arguments":{"tool":"post_message","input":{}}}]}`)
+	var cases []harnessCase
+	add := adder(&cases)
+	cutShort := func(callID string) act {
+		return act{result: &harness.Result{CallID: callID, Text: "Tool execution interrupted", Failed: true}}
+	}
+	add(harnessCase{name: "a call the earlier pod stopped in, ended without its name", entries: posting,
+		want:    kinds("input", "turn", "input", "result", "turn", "state"),
+		program: &program{resumed: true, rounds: [][]act{append([]act{cutShort("b"), cutShort("another task's")}, finishing()...)}}},
+		func(t *testing.T, c *cobranch, _ *program, _ *echo) {
+			var res struct {
+				CallID, Name string
+				Failed       bool `json:"error"`
+			}
+			if err := json.Unmarshal(c.entries[3].Body, &res); err != nil || res.CallID != "b" || res.Name != "cobranch" || !res.Failed {
+				t.Errorf("the result is %s (%v), want the failure of the call the transcript held open, under its name", c.entries[3].Body, err)
 			}
 		})
 	return cases

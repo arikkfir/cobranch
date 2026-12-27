@@ -137,7 +137,7 @@ func (r *run) callServerTool(listed []ServerTool) func(context.Context, Call) (s
 			return "", err
 		}
 		repeatable := t.ReadOnly || t.Repeatable
-		if !repeatable && c.Key == r.interruptedKey {
+		if !repeatable && r.interrupted != nil && c.Key == r.interrupted.Key {
 			return "", fmt.Errorf("the task's pod stopped during this call, and it wasn't made again. %s", mayHaveHappened)
 		}
 		out, err := r.toolServer.CallTool(ctx, t, input)

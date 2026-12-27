@@ -147,6 +147,8 @@ func (i *installation) Resolve(context.Context, string, string, string, uuid.UUI
 // recorded is the transcript as the test compares it: a line an entry, a subagent's under its name.
 func (i *installation) recorded(t *testing.T) []string {
 	t.Helper()
+	i.mu.Lock()
+	defer i.mu.Unlock()
 	var out []string
 	for _, e := range i.entries {
 		var body struct {

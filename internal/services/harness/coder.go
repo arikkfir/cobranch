@@ -81,6 +81,8 @@ const (
 		"already did before you do it again."
 	// stoppedDuring names the call that pod may have been running, which the program doesn't make again.
 	stoppedDuring = "The earlier pod stopped during a call of %s. " + mayHaveHappened
+	// askedBefore comes before the answer to the question that pod waited on.
+	askedBefore = "The earlier pod stopped while you waited for the answer to your question. "
 )
 
 // subagentPrompt is the system prompt of a subagent, which gets none of the task's.
@@ -216,7 +218,8 @@ func (o oneAtATime) Run(ctx context.Context, c Call) (string, error) {
 }
 
 // opening is the first message a pod's program gets, which it records when it is the harness's own: the task itself,
-// and for a pod that started again, whether its conversation was kept.
+// and for a pod that started again, whether its conversation was kept, and the answer to the question the earlier pod
+// waited on or else the call it stopped in.
 func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	var task, note string
 	in, err := r.began()
@@ -233,8 +236,14 @@ func (r *run) opening(ctx context.Context, resumed bool) (string, error) {
 	if r.clone.Fresh {
 		note += "\n\n" + freshWorkspace
 	}
-	if r.interruptedName != "" {
-		note += "\n\n" + fmt.Sprintf(stoppedDuring, r.interruptedName)
+	answer, err := r.answered(ctx)
+	switch {
+	case err != nil:
+		return "", err
+	case answer != "":
+		note += "\n\n" + answer
+	case r.interrupted != nil:
+		note += "\n\n" + fmt.Sprintf(stoppedDuring, calledName(*r.interrupted))
 	}
 	return task + note, r.append(ctx, agents.EntryInput, input{Text: note, By: byHarness})
 }
@@ -304,6 +313,14 @@ func (r *run) took(ctx context.Context, step Step, turn int) error {
 // the state the task ends in.
 func (r *run) got(ctx context.Context, step Step, finished <-chan agents.StateChange) (bool, error) {
 	res := *step.Result
+	if res.Name == "" {
+		// A program ends, without naming it, a call that an earlier process of its left open: the one this transcript
+		// holds open, or else another task's of the same conversation, of which this transcript says nothing.
+		if r.interrupted == nil || r.interrupted.ID != res.CallID {
+			return false, nil
+		}
+		res.Name = r.interrupted.Name
+	}
 	if res.Name == finishName && !res.Failed && step.Subagent == "" {
 		select {
 		case change := <-finished:
