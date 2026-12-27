@@ -38,6 +38,8 @@ type startRow struct {
 	Number         int64
 	AgentID        uuid.UUID
 	Kind           string
+	DriveID        *uuid.UUID
+	EarlierTaskID  uuid.UUID
 	AgentUsername  *string
 	OrgSlug        string
 	Provider       *string
@@ -53,7 +55,7 @@ type startRow struct {
 // taskToStart is the domain's view of a startRow.
 func taskToStart(r startRow) (taskrunner.Task, error) {
 	t := taskrunner.Task{ID: r.ID, OrgID: r.OrgID, AgentID: r.AgentID, Number: r.Number, OrgSlug: r.OrgSlug, KeyID: orNil(r.KeySecretID),
-		Cataloged: r.Cataloged, Image: r.Image, PodCount: int(r.Attempt), Kind: r.Kind, MaxInputTokens: derefInt64(r.MaxInputTokens)}
+		Cataloged: r.Cataloged, Image: r.Image, PodCount: int(r.Attempt), Kind: r.Kind, DriveID: orNil(r.DriveID), EarlierTaskID: r.EarlierTaskID, MaxInputTokens: derefInt64(r.MaxInputTokens)}
 	if r.AgentUsername != nil {
 		t.AgentUsername = *r.AgentUsername
 	}
@@ -213,4 +215,13 @@ func (s *TaskPodStore) States(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 		out[r.ID] = agents.TaskState(r.State)
 	}
 	return out, nil
+}
+
+// KeptVolumes answers those of ids whose volume a task or a drive still needs (taskrunner.Store).
+func (s *TaskPodStore) KeptVolumes(ctx context.Context, ids []uuid.UUID, endedAfter time.Time) ([]uuid.UUID, error) {
+	kept, err := s.db.Everywhere(controllerQueues).KeptVolumes(ctx, ids, endedAfter)
+	if err != nil {
+		return nil, fmt.Errorf("finding the volumes' tasks and drives: %w", err)
+	}
+	return kept, nil
 }

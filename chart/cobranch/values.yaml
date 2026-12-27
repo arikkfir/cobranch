@@ -541,7 +541,7 @@ agents:
   # The harness's requests and memory limit. Empty: jobs.resources.
   resources: {}
   # The volume each task keeps its workspace and home in, from its first pod to its end, so that a pod started again
-  # finds its files.
+  # finds its files. The tasks an agent gets for one issue share one, kept until two weeks after its work there ends.
   volume:
     size: 10Gi
     # Its StorageClass, which must provision volumes on demand. Empty: the cluster's default.

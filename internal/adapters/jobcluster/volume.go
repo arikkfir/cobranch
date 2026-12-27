@@ -54,7 +54,7 @@ func (c *Cluster) createVolume(ctx context.Context, l taskrunner.Launch) error {
 	claim := &corev1.PersistentVolumeClaim{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns, Labels: map[string]string{labelVolume: l.VolumeID.String()}},
 		Spec:       claimSpec(c.cfg.AgentStorageClass, c.cfg.AgentVolumeSize, corev1.ReadWriteOncePod)}
-	describe(&claim.ObjectMeta, "task", l.Task.OrgID, runner.Subject{OrgSlug: l.Task.OrgSlug, AgentID: l.Task.AgentID, TaskNumber: l.Task.Number})
+	describe(&claim.ObjectMeta, "task", l.Task.OrgID, volumeSubject(l.Task))
 	_, err = claims.Create(ctx, claim, metav1.CreateOptions{FieldManager: fieldManager})
 	if apierrors.IsNotFound(err) {
 		c.forget(l.Task.OrgID)
@@ -64,6 +64,15 @@ func (c *Cluster) createVolume(ctx context.Context, l taskrunner.Launch) error {
 		return classify(err, "creating volume claim "+name)
 	}
 	return nil
+}
+
+// volumeSubject is what the volume of t's pods is for: t's drive, whose other tasks mount it too, or t itself.
+func volumeSubject(t taskrunner.Task) runner.Subject {
+	subject := runner.Subject{OrgSlug: t.OrgSlug, AgentID: t.AgentID, DriveID: t.DriveID}
+	if t.DriveID == uuid.Nil {
+		subject.TaskNumber = t.Number
+	}
+	return subject
 }
 
 // Volumes lists the organization's volumes, by ID (taskrunner.Cluster).

@@ -147,6 +147,24 @@ type Work struct {
 	// BranchArchived is whether the branch the task works on is archived: no ref reaches it, so the task reads it at
 	// its SHA, fetched by name, talks in its chat by its ID, and pushes nothing. False for a live branch, and for none.
 	BranchArchived bool
+	// Drive is the drive of the issue the task works in; nil for a task of none.
+	Drive *WorkDrive
+}
+
+// WorkDrive is what a task knows of the drive it works in, whose tasks take turns in one workspace.
+type WorkDrive struct {
+	ID uuid.UUID
+	// BranchTaskNumber is the number of the drive's first task that works what a plan says, which the branch that all
+	// of them push is named after; 0 until there is one.
+	BranchTaskNumber int64
+}
+
+// WorkspaceID names the workspace the task works in, with its files and its conversation: its drive's, or its own.
+func (w Work) WorkspaceID() uuid.UUID {
+	if w.Drive != nil {
+		return w.Drive.ID
+	}
+	return w.Task.ID
 }
 
 // Conversation names the private conversation a task talks in, its assigner's: about the task's organization, about
@@ -157,15 +175,11 @@ type Conversation struct {
 }
 
 // Branch is the branch the task's work goes to: the branch the task names, or, for a task in a repository that names
-// none, a branch of the task's own, so that its work lands on no other. An issue's task's names the issue, such as
-// acme-42-task-7, so that its first push links it to the issue
-// (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "By name"); any other's is
-// tasks/7, which names no issue. One at a commit that names no branch, such as one that plans, pushes none: it reads
-// the default branch. Empty for a task without a repository, and for one that plans in a repository without a commit,
-// which holds nothing to read.
+// none, OwnBranch. One at a commit that names no branch, such as one that plans, pushes none: it reads the default
+// branch. Empty for a task without a repository, and for one that plans in a repository without a commit, which holds
+// nothing to read.
 func (w Work) Branch() string {
 	t := w.Task
-	number := strconv.FormatInt(t.Number, 10)
 	switch {
 	case t.RepoSlug == "", t.Kind == KindPlan && t.SHA == "":
 		return ""
@@ -173,7 +187,21 @@ func (w Work) Branch() string {
 		return t.Branch
 	case t.SHA != "":
 		return git.DefaultBranch
-	case w.IssueKey != "" && w.IssueNumber != 0:
+	}
+	return w.OwnBranch()
+}
+
+// OwnBranch is the branch of the task's own, so that its work lands on no other: one for all the tasks of a drive, named
+// after the first of them that pushes. An issue's task's names the issue, such as acme-42-task-7, so that its first push
+// links it to the issue (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "By name");
+// any other's is tasks/7, which names no issue.
+func (w Work) OwnBranch() string {
+	taskNumber := w.Task.Number
+	if w.Drive != nil && w.Drive.BranchTaskNumber != 0 {
+		taskNumber = w.Drive.BranchTaskNumber
+	}
+	number := strconv.FormatInt(taskNumber, 10)
+	if w.IssueKey != "" && w.IssueNumber != 0 {
 		return strings.ToLower(w.IssueKey) + "-" + strconv.FormatInt(w.IssueNumber, 10) + "-task-" + number
 	}
 	return "tasks/" + number

@@ -21515,6 +21515,24 @@ components:
           description: >-
             Whether the branch the task works on is archived: no ref reaches it, so the task fetches its sha by name,
             talks in the branch's chat by its ID, and pushes nothing; absent for a live branch, and for none.
+        drive:
+          $ref: "#/components/schemas/MyTaskDrive"
+    MyTaskDrive:
+      type: object
+      description: >-
+        The drive a task works in, whose tasks take turns in one workspace, with one conversation; absent for a task of
+        none.
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchTaskNumber:
+          type: integer
+          format: int64
+          description: >-
+            The number of the drive's first task that works what a plan says, which the branch that all of them push is
+            named after; absent until there is one.
     MyTaskConversation:
       type: object
       description: >-

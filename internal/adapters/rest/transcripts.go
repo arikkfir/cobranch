@@ -62,6 +62,9 @@ func (a api) GetMyTask(ctx context.Context, _ GetMyTaskRequestObject) (GetMyTask
 	if c := w.Conversation; c != nil {
 		out.Conversation = &MyTaskConversation{RepositorySlug: optional(c.RepoSlug), AgentID: optionalID(c.AgentID)}
 	}
+	if d := w.Drive; d != nil {
+		out.Drive = &MyTaskDrive{Id: d.ID, BranchTaskNumber: unlessZero(d.BranchTaskNumber)}
+	}
 	if w.BranchArchived {
 		out.BranchArchived = &w.BranchArchived
 	}

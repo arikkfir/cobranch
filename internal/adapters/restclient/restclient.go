@@ -72,6 +72,9 @@ func (c *API) Work(ctx context.Context) (agents.Work, error) {
 	if c := my.Conversation; c != nil {
 		w.Conversation = &agents.Conversation{RepoSlug: deref(c.RepositorySlug, ""), AgentID: deref(c.AgentID, uuid.Nil)}
 	}
+	if d := my.Drive; d != nil {
+		w.Drive = &agents.WorkDrive{ID: d.Id, BranchTaskNumber: deref(d.BranchTaskNumber, 0)}
+	}
 	return w, nil
 }
 

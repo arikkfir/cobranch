@@ -21,9 +21,10 @@ type Subject struct {
 	EnvironmentID      uuid.UUID
 	EnvironmentName    string
 	RootName, RootKind string
-	// AgentID and TaskNumber are a task's.
+	// AgentID and TaskNumber are a task's, and DriveID that of the drive it is of, if any.
 	AgentID    uuid.UUID
 	TaskNumber int64
+	DriveID    uuid.UUID
 }
 
 // Subject is what r's pod runs for.

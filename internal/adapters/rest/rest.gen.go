@@ -7092,6 +7092,9 @@ type MyTask struct {
 	// Conversation The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names.
 	Conversation *MyTaskConversation `json:"conversation,omitempty"`
 
+	// Drive The drive a task works in, whose tasks take turns in one workspace, with one conversation; absent for a task of none.
+	Drive *MyTaskDrive `json:"drive,omitempty"`
+
 	// IssueKey The key of the organization's issues, which with issueNumber names the issue the task works on, such as ACME in ACME-42; absent for none.
 	IssueKey *string `json:"issueKey,omitempty"`
 
@@ -7107,6 +7110,13 @@ type MyTask struct {
 type MyTaskConversation struct {
 	AgentID        *openapi_types.UUID `json:"agentID,omitempty"`
 	RepositorySlug *string             `json:"repositorySlug,omitempty"`
+}
+
+// MyTaskDrive The drive a task works in, whose tasks take turns in one workspace, with one conversation; absent for a task of none.
+type MyTaskDrive struct {
+	// BranchTaskNumber The number of the drive's first task that works what a plan says, which the branch that all of them push is named after; absent until there is one.
+	BranchTaskNumber *int64             `json:"branchTaskNumber,omitempty"`
+	Id               openapi_types.UUID `json:"id"`
 }
 
 // NewArtifact What makes an artifact with its first version.

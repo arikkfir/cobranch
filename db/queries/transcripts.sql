@@ -1,5 +1,6 @@
 -- TaskByID finds a task by its ID, with the names Task gives it, its organization's slug and issue key, its agent's
--- standing instructions, the number of its issue and what its pod waits for; and of the chat its thread is in, the
+-- standing instructions, the number of its issue, the number of its drive's first task that doesn't plan, 0 for none, and
+-- what its pod waits for; and of the chat its thread is in, the
 -- issue's number for an issue's chat, and the conversation, the slug of the repository it is about and the agent it is
 -- with for a private conversation.
 -- name: TaskByID :one
@@ -9,6 +10,7 @@ SELECT sqlc.embed(t), ag.name AS agent_name, agp.username AS agent_username, asg
     i.number AS issue_number, ti.number AS thread_issue_number, th.conversation_id, cr.slug AS conversation_repo_slug,
     cv.agent_id AS conversation_agent_id, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens, coalesce(ag.cap, 0)::bigint AS cap,
     jr.number AS run_number, coalesce(b.archived_at IS NOT NULL, false)::boolean AS branch_archived,
+    coalesce((SELECT min(d.number) FROM agent_tasks d WHERE d.drive_id = t.drive_id AND d.kind <> 'plan'), 0)::bigint AS drive_branch_task_number,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id

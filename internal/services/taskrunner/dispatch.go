@@ -53,7 +53,8 @@ func (s *Service) start(ctx context.Context, t Task) error {
 
 // startPod starts the task's pod numbered pod, and reports whether it did: a task that can't start fails, naming why,
 // and one the quota refuses waits for room, a queued one until RoomRetry has passed and a running one until the next
-// pass.
+// pass. A drive's task mounts the volume of the one before it, whose pod goes now rather than with the next sweep: one
+// cancelled in the middle of a step holds the volume until that ends.
 func (s *Service) startPod(ctx context.Context, t Task, pod int) (bool, error) {
 	launch, refusal, err := s.launch(ctx, t, pod)
 	if err != nil {
@@ -64,6 +65,11 @@ func (s *Service) startPod(ctx context.Context, t Task, pod int) (bool, error) {
 	}
 	if err := s.cluster.Prepare(ctx, t.OrgID); err != nil {
 		return false, fmt.Errorf("preparing task %s's namespace: %w", t.ID, err)
+	}
+	if pod == 1 && t.EarlierTaskID != uuid.Nil {
+		if err := s.cluster.RemoveTask(ctx, t.OrgID, t.EarlierTaskID); err != nil {
+			return false, fmt.Errorf("removing the pods of task %s, whose volume task %s mounts: %w", t.EarlierTaskID, t.ID, err)
+		}
 	}
 	switch err := s.cluster.StartTask(ctx, launch); {
 	case errors.Is(err, runner.ErrNoRoom) && pod == 1:
@@ -105,12 +111,21 @@ func (s *Service) launch(ctx context.Context, t Task, pod int) (Launch, string, 
 	if err != nil {
 		return Launch{}, "", err
 	}
-	l := Launch{Task: t, Pod: pod, VolumeID: t.ID, Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout,
+	l := Launch{Task: t, Pod: pod, VolumeID: volumeID(t), Token: token, Key: values[t.KeyID].Value, Env: s.harnessEnv(t), Timeout: s.settings.Timeout,
 		OpenCode: t.Kind == agents.KindReview && slices.Contains(s.settings.OpenCodeAgents, t.AgentUsername)}
 	for name, id := range t.Secrets {
 		l.Env[name] = string(values[id].Value)
 	}
 	return l, "", nil
+}
+
+// volumeID names the volume that the task's pods mount: its drive's, so that a drive's next task finds the files of the
+// last, or its own.
+func volumeID(t Task) uuid.UUID {
+	if t.DriveID != uuid.Nil {
+		return t.DriveID
+	}
+	return t.ID
 }
 
 // receive reads the provider's key and the agent's secrets, or answers why the agent may not have them, naming the

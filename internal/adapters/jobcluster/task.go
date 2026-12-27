@@ -171,7 +171,7 @@ func (c *Cluster) taskPodOf(l taskrunner.Launch) *corev1.Pod {
 	}
 	meta := metav1.ObjectMeta{Name: name, Namespace: c.namespace(l.Task.OrgID),
 		Labels: map[string]string{labelTask: l.Task.ID.String(), labelTaskPod: strconv.Itoa(l.Pod)}}
-	describe(&meta, "task", l.Task.OrgID, runner.Subject{OrgSlug: l.Task.OrgSlug, AgentID: l.Task.AgentID, TaskNumber: l.Task.Number})
+	describe(&meta, "task", l.Task.OrgID, runner.Subject{OrgSlug: l.Task.OrgSlug, AgentID: l.Task.AgentID, TaskNumber: l.Task.Number, DriveID: l.Task.DriveID})
 	security := podSecurity(nil)
 	// Else each pod would give every file on the volume its group and that group's rights again, which opens up a file
 	// the task had kept to itself, such as an SSH key.
