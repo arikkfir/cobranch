@@ -227,6 +227,7 @@ func TestReview(t *testing.T) {
 		t.Errorf("the reviews are %+v, want the model's one approval", api.reviews)
 	}
 	checkReviewAsked(t, b.model.requests())
+	b.checkNothingPushed(t)
 }
 
 // checkReviewAsked checks what the review's model and its subagent were asked with.

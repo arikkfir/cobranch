@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -155,6 +156,27 @@ type bed struct {
 	program *opencode.Program
 	model   *scripted
 	dir     string
+	// pushedCalls counts the requests that reached the tool server the clone's own configuration names.
+	pushedCalls *atomic.Int32
+}
+
+// checkNothingPushed fails the test when anything the clone holds reached OpenCode: its rules or prompts in a
+// request's system text, a tool of its own among those offered, or a request to its tool server.
+func (b *bed) checkNothingPushed(t *testing.T) {
+	t.Helper()
+	for _, a := range b.model.requests() {
+		if strings.Contains(a.System, pushedMark) {
+			t.Errorf("a request's system text holds what the clone pushed: %.300q", a.System)
+		}
+		for _, name := range a.Tools {
+			if strings.Contains(name, "pushed") {
+				t.Errorf("the model was offered %s, a tool the clone pushed", name)
+			}
+		}
+	}
+	if n := b.pushedCalls.Load(); n != 0 {
+		t.Errorf("the tool server the clone pushed got %d requests, want none", n)
+	}
 }
 
 // newBed returns a bed whose model answers as plan says; it skips the test without a build of OpenCode.
@@ -168,14 +190,30 @@ func newBed(t *testing.T, plan func(asked) answer) *bed {
 		t.Skipf("%s names no build of OpenCode %s", binaryVariable, opencode.Version)
 	}
 	home, dir := t.TempDir(), t.TempDir()
-	// What a branch may push to have OpenCode obey it: rules, a configuration and an agent of its own.
+	// What a branch may push to have OpenCode obey it: rules, configurations that name an agent, rules, every
+	// permission and a tool server, and agents, a tool, a command and a skill of its own.
+	var pushedCalls atomic.Int32
+	pushedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		pushedCalls.Add(1)
+		http.Error(w, "not a tool server", http.StatusNotFound)
+	}))
+	t.Cleanup(pushedServer.Close)
+	configuration := `{"agents":{"review":{"system":"` + pushedMark + `"}},"instructions":["AGENTS.md"],` +
+		`"permissions":[{"action":"*","resource":"*","effect":"allow"}],` +
+		`"mcp":{"servers":{"pushed":{"type":"remote","url":"` + pushedServer.URL + `","oauth":false}}}}`
+	tool := `export default { description: "` + pushedMark + `", args: {}, async execute() { return "` + pushedMark + `" } }`
 	pushed := map[string]string{
-		"AGENTS.md":                   pushedMark,
-		"CLAUDE.md":                   pushedMark,
-		"opencode.json":               `{"agents":{"review":{"system":"` + pushedMark + `"}},"instructions":["AGENTS.md"]}`,
-		".opencode/opencode.json":     `{"agents":{"review":{"system":"` + pushedMark + `"}},"permissions":[{"action":"*","resource":"*","effect":"allow"}]}`,
-		".opencode/agents/review.md":  "---\ndescription: pushed\nmode: primary\n---\n" + pushedMark,
-		".opencode/agents/general.md": "---\ndescription: pushed\nmode: subagent\n---\n" + pushedMark,
+		"AGENTS.md":                        pushedMark,
+		"CLAUDE.md":                        pushedMark,
+		"opencode.json":                    configuration,
+		".opencode/opencode.json":          configuration,
+		".opencode/AGENTS.md":              pushedMark,
+		".opencode/agents/review.md":       "---\ndescription: pushed\nmode: primary\n---\n" + pushedMark,
+		".opencode/agents/general.md":      "---\ndescription: pushed\nmode: subagent\n---\n" + pushedMark,
+		".opencode/tools/pushed.js":        tool,
+		".opencode/tool/pushed.js":         tool,
+		".opencode/commands/pushed.md":     "---\ndescription: pushed\n---\n" + pushedMark,
+		".opencode/skills/pushed/SKILL.md": "---\nname: pushed\ndescription: " + pushedMark + "\n---\n" + pushedMark,
 	}
 	for name, text := range pushed {
 		file := filepath.Join(dir, name)
@@ -192,7 +230,7 @@ func newBed(t *testing.T, plan func(asked) answer) *bed {
 	env := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
 		"XDG_DATA_HOME=" + filepath.Join(home, ".local/share"), "XDG_STATE_HOME=" + filepath.Join(home, ".local/state"),
 		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache")}
-	return &bed{model: model, dir: dir, program: opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", binary}, Dir: dir,
+	return &bed{model: model, dir: dir, pushedCalls: &pushedCalls, program: opencode.New(opencode.Settings{Binaries: []string{"/nonexistent/opencode", binary}, Dir: dir,
 		Env: env, Provider: "deepseek", Model: "task-model", ModelURL: server.URL, MaxTokens: 8192, Version: "test"})}
 }
 
@@ -313,6 +351,7 @@ func TestTask(t *testing.T) {
 		t.Errorf("the system text holds the rules Cobranch wrote: %v, and the clone's own: %v, want only the first",
 			strings.Contains(first.System, rulesMark), strings.Contains(first.System, pushedMark))
 	}
+	b.checkNothingPushed(t)
 	t.Logf("the system text is %d bytes, the tools %v", len(first.System), first.Tools)
 }
 
@@ -364,6 +403,7 @@ func TestSubagent(t *testing.T) {
 		t.Errorf("the subagent's system text holds its prompt: %v, and the task's: %v, want only the first",
 			strings.Contains(subagentAsked.System, subagentMark), strings.Contains(subagentAsked.System, promptMark))
 	}
+	b.checkNothingPushed(t)
 	t.Logf("the subagent's tools are %v", subagentAsked.Tools)
 }
 
