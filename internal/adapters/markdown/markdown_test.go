@@ -1,6 +1,7 @@
 package markdown_test
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -77,6 +78,10 @@ var renderCases = []struct {
 		want: []string{`<details open="">`, `<summary>More</summary>`}},
 	{name: "a raw HTML anchor's id and name are prefixed", src: `<a name="x" id="y">here</a>` + "\n",
 		want: []string{`name="user-content-x"`, `id="user-content-y"`}},
+	{name: "formatting left open in a paragraph goes on in the next", src: "<p><b>one\n<p>two\n", want: []string{"<p><b>one\n</b></p><p><b>two\n</b></p>"}},
+	{name: "a table's short row is filled", src: "| a | b |\n|--|--|\n| 1 |\n", want: []string{"<td>1</td>\n<td></td>"}},
+	{name: "headings of one text get ids of their own", src: "# a\n# a\n# a\n",
+		want: []string{`id="user-content-a"`, `id="user-content-a-1"`, `id="user-content-a-2"`}},
 	{name: "srcset goes", src: `<img src="a.png" srcset="https://example.org/b.png 2x">` + "\n", wantNot: []string{"srcset", "example.org"}},
 }
 
@@ -97,6 +102,48 @@ func TestRender(t *testing.T) {
 				if strings.Contains(got, w) {
 					t.Errorf("Render() = %s\nwant it without %s", got, w)
 				}
+			}
+		})
+	}
+}
+
+// TestRenderLength holds a document's HTML to a few times its length, however its text is written.
+func TestRenderLength(t *testing.T) {
+	r := markdown.New(mustURL(t, "https://console.example.com/"), mustURL(t, "https://api.example.com"))
+	var open strings.Builder
+	for i := range 200 {
+		fmt.Fprintf(&open, `<b id="b%d">`, i)
+	}
+	tests := []struct {
+		name, src string
+		// source is whether the document shows as its source.
+		source bool
+	}{
+		{name: "tags left open", src: "<p>" + open.String() + strings.Repeat("<p>a", 2000) + "\n", source: true},
+		{name: "a long tag left open", src: `<p><b title="` + strings.Repeat("x", 9000) + `">` + strings.Repeat("<p>a", 2000) + "\n", source: true},
+		{name: "a reference used often", src: "[a]: /" + strings.Repeat("x", 9000) + "\n\n" + strings.Repeat("[a]", 3000) + "\n", source: true},
+		{name: "blocks nested deep", src: strings.Repeat(">", 600) + " a\n", source: true},
+		{name: "a wide table of short rows", src: strings.Repeat("a|", 2000) + "\n" + strings.Repeat("-|", 2000) + "\n" + strings.Repeat("a\n", 4000)},
+		{name: "anchors left open", src: strings.Repeat("<a name=\"a\"/>\n\n## A\n\nSome **bold**.\n\n| a | b |\n|--|--|\n| 1 | 2 |\n\n", 200)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			html, err := r.Render(t.Context(), []byte(tt.src), doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if most := 6 * len(tt.src); len(html) > most {
+				t.Errorf("Render() is %d bytes long, want at most %d", len(html), most)
+			}
+			if source := strings.HasPrefix(html, "<pre><code>"); source != tt.source {
+				t.Errorf("Render() shows the source: %t, want %t", source, tt.source)
+			}
+			changed, err := r.RenderDiff(t.Context(), []byte(tt.src), []byte(tt.src+"\nb\n"), doc, doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if most := 12 * len(tt.src); len(changed.HTML) > most { // both sides, when each shows whole
+				t.Errorf("RenderDiff() is %d bytes long, want at most %d", len(changed.HTML), most)
 			}
 		})
 	}

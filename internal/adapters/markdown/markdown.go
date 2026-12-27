@@ -7,21 +7,27 @@ package markdown
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	gmhtml "github.com/yuin/goldmark/renderer/html"
+	"github.com/yuin/goldmark/text"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
@@ -53,7 +59,7 @@ type Renderer struct {
 // without a trailing slash; a nil URL is the root of the page's own host.
 func New(console, rest *url.URL) *Renderer {
 	md := goldmark.New(
-		goldmark.WithExtensions(extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+		goldmark.WithExtensions(tables{},
 			extension.Strikethrough, extension.Linkify, extension.TaskList, extension.Footnote),
 		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
 		goldmark.WithRendererOptions(gmhtml.WithUnsafe()),
@@ -93,27 +99,77 @@ func policy() *bluemonday.Policy {
 func (r *Renderer) Render(ctx context.Context, src []byte, doc code.Document) (string, error) {
 	ctx, span := tracer.Start(ctx, "markdown.Renderer.Render")
 	defer span.End()
-	span.SetAttributes(attribute.String("cobranch.path", doc.Path), attribute.String("cobranch.commit", doc.Commit),
-		attribute.Int("cobranch.markdown.size", len(src)))
-	var out bytes.Buffer
-	if err := r.md.Convert(src, &out); err != nil {
+	body, err := r.render(ctx, src, doc)
+	if err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		span.RecordError(err)
-		return "", fmt.Errorf("rendering the Markdown of %s: %w", doc.Path, err)
+		return "", err
+	}
+	return serialize(children(body)...), nil
+}
+
+// render renders src, the Markdown of doc, as the children of a body. A document whose HTML would be far longer than
+// it, or nests deeper than the HTML parser reads, shows as its source instead.
+func (r *Renderer) render(ctx context.Context, src []byte, doc code.Document) (*html.Node, error) {
+	span := trace.SpanFromContext(ctx)
+	span.SetAttributes(attribute.String("cobranch.path", doc.Path), attribute.String("cobranch.commit", doc.Commit),
+		attribute.Int("cobranch.markdown.size", len(src)))
+	sourceShown := func(reason string) (*html.Node, error) {
+		span.AddEvent("markdown.source_shown", trace.WithAttributes(attribute.String("reason", reason)))
+		return sourceBody(src), nil
+	}
+	parsed, maxLength := r.md.Parser().Parse(text.NewReader(src)), maxAdded(len(src))
+	if linksLength(parsed) > maxLength {
+		return sourceShown("its links are too long")
+	}
+	var out bytes.Buffer
+	if err := r.md.Renderer().Render(&out, src, parsed); err != nil {
+		return nil, fmt.Errorf("rendering the Markdown of %s: %w", doc.Path, err)
+	}
+	if out.Len() > maxLength {
+		return sourceShown("its HTML is too long")
 	}
 	rewritten, err := r.rewrite(out.Bytes(), doc)
 	if err != nil {
-		span.SetStatus(codes.Error, err.Error())
-		span.RecordError(err)
-		return "", err
+		return nil, err
 	}
-	linked, err := r.refer(ctx, r.policy.Sanitize(rewritten), doc)
-	if err != nil {
-		span.SetStatus(codes.Error, err.Error())
-		span.RecordError(err)
-		return "", err
+	body, err := parseSanitized(r.policy.Sanitize(rewritten))
+	if err != nil { // the HTML comes from memory, so only what it holds fails
+		return sourceShown(err.Error())
 	}
-	return linked, nil
+	if err := r.refer(ctx, body, doc); err != nil {
+		return nil, err
+	}
+	return body, nil
+}
+
+// linksLength is how much HTML the addresses and titles of the links and images of parsed, a document's Markdown,
+// write: each link that names a reference writes the reference's own again.
+func linksLength(parsed ast.Node) int {
+	length := 0
+	_ = ast.Walk(parsed, func(n ast.Node, entering bool) (ast.WalkStatus, error) { // the function returns no error
+		if entering {
+			switch n := n.(type) {
+			case *ast.Link:
+				length += len(n.Destination) + len(n.Title)
+			case *ast.Image:
+				length += len(n.Destination) + len(n.Title)
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	return length
+}
+
+// sourceBody is a body that shows src, a document's Markdown, as it is written, in a code block.
+func sourceBody(src []byte) *html.Node {
+	body := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
+	pre := &html.Node{Type: html.ElementNode, Data: "pre", DataAtom: atom.Pre}
+	block := &html.Node{Type: html.ElementNode, Data: "code", DataAtom: atom.Code}
+	block.AppendChild(&html.Node{Type: html.TextNode, Data: string(src)})
+	pre.AppendChild(block)
+	body.AppendChild(pre)
+	return body
 }
 
 // RenderText renders text, written in organization orgID, whose slug is org, on its Console page at path, as HTML
@@ -124,100 +180,87 @@ func (r *Renderer) RenderText(ctx context.Context, text, org string, orgID uuid.
 }
 
 // rewrite points the links and images of rendered, the HTML of doc's Markdown, where the Console reads them, prefixes
-// its ids and names, and keeps only disabled checkboxes of its inputs.
+// its ids and names, and keeps only disabled checkboxes of its inputs. It takes the tags one by one, as they are
+// written, closed or not.
 func (r *Renderer) rewrite(rendered []byte, doc code.Document) (string, error) {
-	body := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
-	nodes, err := html.ParseFragment(bytes.NewReader(rendered), body)
-	if err != nil {
-		return "", fmt.Errorf("parsing the HTML of %s: %w", doc.Path, err)
-	}
 	var out strings.Builder
-	for _, n := range nodes {
-		body.AppendChild(n)
-	}
-	r.walk(body, doc)
-	for n := body.FirstChild; n != nil; n = n.NextSibling {
-		if err := html.Render(&out, n); err != nil {
-			return "", fmt.Errorf("writing the HTML of %s: %w", doc.Path, err)
+	z := html.NewTokenizer(bytes.NewReader(rendered))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			if err := z.Err(); !errors.Is(err, io.EOF) {
+				return "", fmt.Errorf("reading the HTML of %s: %w", doc.Path, err)
+			}
+			return out.String(), nil
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if t := z.Token(); r.tag(&t, doc) {
+				out.WriteString(t.String())
+			}
+		default:
+			out.Write(z.Raw())
 		}
-	}
-	return out.String(), nil
-}
-
-// walk rewrites n's descendants in place.
-func (r *Renderer) walk(n *html.Node, doc code.Document) {
-	for c := n.FirstChild; c != nil; {
-		next := c.NextSibling
-		if c.Type == html.ElementNode {
-			r.element(c, doc)
-		}
-		c = next
 	}
 }
 
-// element rewrites e and its descendants, replacing or removing e where it can't stay as it is.
-func (r *Renderer) element(e *html.Node, doc code.Document) {
-	for i, a := range e.Attr {
+// tag rewrites t, a start tag of doc's HTML, and reports whether it stays.
+func (r *Renderer) tag(t *html.Token, doc code.Document) bool {
+	for i, a := range t.Attr {
 		if (a.Key == "id" || a.Key == "name") && a.Val != "" && !strings.HasPrefix(a.Val, idPrefix) {
-			e.Attr[i].Val = idPrefix + a.Val
+			t.Attr[i].Val = idPrefix + a.Val
 		}
 	}
-	removeAttr(e, "srcset")
-	switch e.DataAtom {
+	removeAttr(&t.Attr, "srcset")
+	switch t.DataAtom {
 	case atom.A:
-		if href, ok := attr(e, "href"); ok {
-			setOrRemove(e, "href", r.link(href, doc))
+		if href, ok := attr(t.Attr, "href"); ok {
+			setOrRemove(&t.Attr, "href", r.link(href, doc))
 		}
-	case atom.Img:
-		r.image(e, doc)
-		return
+	case atom.Img, atom.Image: // a browser reads image as img
+		t.DataAtom, t.Data = atom.Img, atom.Img.String()
+		return r.image(t, doc)
 	case atom.Input:
-		if t, _ := attr(e, "type"); !strings.EqualFold(t, "checkbox") {
-			e.Parent.RemoveChild(e)
-			return
+		if kind, _ := attr(t.Attr, "type"); !strings.EqualFold(kind, "checkbox") {
+			return false
 		}
-		removeAttr(e, "disabled")
-		e.Attr = append(e.Attr, html.Attribute{Key: "disabled"})
+		removeAttr(&t.Attr, "disabled")
+		t.Attr = append(t.Attr, html.Attribute{Key: "disabled"})
 	}
-	r.walk(e, doc)
+	return true
 }
 
-// image points img's source at the REST API's raw bytes when it is in the repository, and keeps it when it is an
-// inline image or from elsewhere.
-func (r *Renderer) image(img *html.Node, doc code.Document) {
-	src, _ := attr(img, "src")
+// image points img, an image's tag, at the REST API's raw bytes when it is in the repository, and keeps it when it is an
+// inline image or from elsewhere. It reports whether img stays.
+func (r *Renderer) image(img *html.Token, doc code.Document) bool {
+	src, _ := attr(img.Attr, "src")
 	u, err := url.Parse(strings.TrimSpace(src))
 	switch {
 	case err != nil || src == "":
-		img.Parent.RemoveChild(img)
+		return false
 	case strings.EqualFold(u.Scheme, "data"):
-		if !dataImage.MatchString(src) {
-			img.Parent.RemoveChild(img)
-		}
+		return dataImage.MatchString(src)
 	case u.Scheme != "" || u.Host != "":
-		r.outside(img, u)
-	default:
-		p, ok := resolve(doc.Path, u.Path)
-		if !ok || p == "" || doc.Repo == "" { // an organization's document has no files to show
-			img.Parent.RemoveChild(img)
-			return
-		}
-		setOrRemove(img, "src", r.rest+"/v1/orgs/"+url.PathEscape(doc.Org)+"/repos/"+url.PathEscape(doc.Repo)+"/raw?"+
-			url.Values{"ref": {doc.Commit}, "path": {p}}.Encode())
+		return r.outside(img, u)
 	}
+	p, ok := resolve(doc.Path, u.Path)
+	if !ok || p == "" || doc.Repo == "" { // an organization's document has no files to show
+		return false
+	}
+	setOrRemove(&img.Attr, "src", r.rest+"/v1/orgs/"+url.PathEscape(doc.Org)+"/repos/"+url.PathEscape(doc.Repo)+"/raw?"+
+		url.Values{"ref": {doc.Commit}, "path": {p}}.Encode())
+	return true
 }
 
-// outside keeps img, an image from elsewhere, for the viewer's browser to load from its host, which says how long
-// it may be kept: at https when its URL names a host alone; only an http or https URL stays.
-func (r *Renderer) outside(img *html.Node, u *url.URL) {
+// outside points img, the tag of an image from elsewhere, at its host, which says how long it may be kept, for the
+// viewer's browser to load: at https when its URL names a host alone. Only an http or https URL stays.
+func (r *Renderer) outside(img *html.Token, u *url.URL) bool {
 	if u.Scheme == "" {
 		u.Scheme = "https"
 	}
 	if scheme := strings.ToLower(u.Scheme); scheme != "http" && scheme != "https" {
-		img.Parent.RemoveChild(img)
-		return
+		return false
 	}
-	setOrRemove(img, "src", u.String())
+	setOrRemove(&img.Attr, "src", u.String())
+	return true
 }
 
 // link is where href, a link of doc, points: a URL of http, https or mailto as it is, at https when it names a host
@@ -324,9 +367,9 @@ func escape(p string) string {
 	return strings.Join(parts, "/")
 }
 
-// attr is the value of e's attribute key, and whether e has it.
-func attr(e *html.Node, key string) (string, bool) {
-	for _, a := range e.Attr {
+// attr is the value of attribute key among attrs, and whether they hold it.
+func attr(attrs []html.Attribute, key string) (string, bool) {
+	for _, a := range attrs {
 		if a.Key == key {
 			return a.Val, true
 		}
@@ -334,21 +377,15 @@ func attr(e *html.Node, key string) (string, bool) {
 	return "", false
 }
 
-// setOrRemove sets e's attribute key to val, or removes it when val is "".
-func setOrRemove(e *html.Node, key, val string) {
-	removeAttr(e, key)
+// setOrRemove sets attribute key of attrs to val, or removes it when val is "".
+func setOrRemove(attrs *[]html.Attribute, key, val string) {
+	removeAttr(attrs, key)
 	if val != "" {
-		e.Attr = append(e.Attr, html.Attribute{Key: key, Val: val})
+		*attrs = append(*attrs, html.Attribute{Key: key, Val: val})
 	}
 }
 
-// removeAttr removes e's attribute key.
-func removeAttr(e *html.Node, key string) {
-	attrs := e.Attr[:0]
-	for _, a := range e.Attr {
-		if a.Key != key {
-			attrs = append(attrs, a)
-		}
-	}
-	e.Attr = attrs
+// removeAttr removes attribute key from attrs.
+func removeAttr(attrs *[]html.Attribute, key string) {
+	*attrs = slices.DeleteFunc(*attrs, func(a html.Attribute) bool { return a.Key == key })
 }

@@ -62,7 +62,7 @@ func fold(body *html.Node) {
 // marks reports whether n or anything in it carries a mark of the change.
 func marks(n *html.Node) bool {
 	if n.Type == html.ElementNode {
-		class, _ := attr(n, "class")
+		class, _ := attr(n.Attr, "class")
 		for _, c := range strings.Fields(class) {
 			if c == classAdded || c == classRemoved || c == classChanged {
 				return true

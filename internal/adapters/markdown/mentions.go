@@ -81,46 +81,29 @@ type reference struct {
 	link       *html.Node
 }
 
-// refer turns what the words of sanitized, the HTML of doc, name of doc's MentionOrgID into links: its people and
-// agents (mentioned), its branches (cited) and its issues (citedIssues). Only text outside links and code names anything, and only once
-// sanitized, so no HTML of a writer's own makes a mention, nor looks like one. A document with no MentionOrgID, or a
-// Renderer without references, names nothing.
-func (r *Renderer) refer(ctx context.Context, sanitized string, doc code.Document) (string, error) {
-	if r.references == nil || doc.MentionOrgID == uuid.Nil || !strings.ContainsAny(sanitized, "@#") && !issueCandidate.MatchString(sanitized) {
-		return sanitized, nil
-	}
-	body := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
-	nodes, err := html.ParseFragment(strings.NewReader(sanitized), body)
-	if err != nil {
-		return "", fmt.Errorf("parsing the HTML of %s for its references: %w", doc.Path, err)
-	}
-	for _, n := range nodes {
-		body.AppendChild(n)
+// refer turns what the words of body, the sanitized HTML of doc, name of doc's MentionOrgID into links, in place: its
+// people and agents (mentioned), its branches (cited) and its issues (citedIssues). Only text outside links and code
+// names anything, and only once sanitized, so no HTML of a writer's own makes a mention, nor looks like one. A document
+// with no MentionOrgID, or a Renderer without references, names nothing.
+func (r *Renderer) refer(ctx context.Context, body *html.Node, doc code.Document) error {
+	if r.references == nil || doc.MentionOrgID == uuid.Nil {
+		return nil
 	}
 	texts := referenceTexts(body, nil)
 	references := make(map[*html.Node][]reference, len(texts))
 	if err := r.mentioned(ctx, texts, doc, references); err != nil {
-		return "", err
+		return err
 	}
 	if err := r.cited(ctx, texts, doc, references); err != nil {
-		return "", err
+		return err
 	}
 	if err := r.citedIssues(ctx, texts, doc, references); err != nil {
-		return "", err
-	}
-	if len(references) == 0 {
-		return sanitized, nil
+		return err
 	}
 	for t, found := range references {
 		replaceReferences(t, found)
 	}
-	var out strings.Builder
-	for n := body.FirstChild; n != nil; n = n.NextSibling {
-		if err := html.Render(&out, n); err != nil {
-			return "", fmt.Errorf("writing the HTML of %s with its links: %w", doc.Path, err)
-		}
-	}
-	return out.String(), nil
+	return nil
 }
 
 // mentioned adds to references each @username in texts that names a member or an agent of doc's MentionOrgID, as a

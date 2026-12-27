@@ -313,15 +313,15 @@ func (d *differ) retarget(link *html.Node, before []*html.Node) {
 		if e.DataAtom != atom.A {
 			continue
 		}
-		was, _ := attr(e, "href")
-		is, _ := attr(link, "href")
+		was, _ := attr(e.Attr, "href")
+		is, _ := attr(link.Attr, "href")
 		if was == is {
 			return
 		}
 		// The title names the old target as it was at the old commit.
-		was, _ = attr(d.copyOf(e, false), "href")
+		was, _ = attr(d.copyOf(e, false).Attr, "href")
 		addClass(link, classChanged)
-		removeAttr(link, "title")
+		removeAttr(&link.Attr, "title")
 		link.Attr = append(link.Attr, html.Attribute{Key: "title", Val: "Was " + was})
 		return
 	}
