@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -103,14 +104,32 @@ func (w *Workspace) reuse(ctx context.Context, work agents.Work, files []os.DirE
 		return harness.Clone{}, false, fmt.Errorf("finding the drive's branch %s: %w", work.OwnBranch(), err)
 	case branchRef == "":
 		err = w.renew(ctx, clone)
-	case clone.Commit != "":
-		clone.Branch = work.OwnBranch()
-		clone.Commit, err = w.run(ctx, "rev-parse", "HEAD")
+	default:
+		clone, err = w.left(ctx, clone, work.OwnBranch())
 	}
 	if err != nil {
 		return harness.Clone{}, false, fmt.Errorf("readying the drive's clone: %w", err)
 	}
 	return clone, true, nil
+}
+
+// left is clone as the drive's last task left it: at the commit it was at, for a task that works at one, and on branch,
+// the drive's, unless that task left it elsewhere. It stays there, since going back could lose a rebase that isn't done.
+func (w *Workspace) left(ctx context.Context, clone harness.Clone, branch string) (harness.Clone, error) {
+	head, err := w.run(ctx, "branch", "--show-current")
+	if err != nil {
+		return harness.Clone{}, fmt.Errorf("finding the branch the clone is on: %w", err)
+	}
+	clone.Branch = branch
+	if head != branch {
+		clone.Head = cmp.Or(head, harness.NoBranch)
+	}
+	if clone.Commit != "" {
+		if clone.Commit, err = w.run(ctx, "rev-parse", "HEAD"); err != nil {
+			return harness.Clone{}, fmt.Errorf("finding the commit the clone is at: %w", err)
+		}
+	}
+	return clone, nil
 }
 
 // fetch brings the clone's branches of origin up to date, from where the Git server has the repository now.

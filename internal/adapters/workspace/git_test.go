@@ -334,11 +334,25 @@ func driveCases() []driveCase {
 		gitIn(t, dir, "-c", "user.name=Scout", "-c", "user.email=scout@example.com", "commit", "--quiet", "--allow-empty", "-m", "Half")
 		edited(t, dir)
 	}
+	elsewhere := func(t *testing.T, dir string) {
+		half(t, dir)
+		gitIn(t, dir, "switch", "--quiet", "--create", "try")
+	}
+	detached := func(t *testing.T, dir string) {
+		half(t, dir)
+		gitIn(t, dir, "switch", "--quiet", "--detach")
+	}
 	return []driveCase{
 		{name: "plans again, at main's new head, without what the last plan's task changed", left: edited, plans: true,
 			want: harness.Clone{Branch: "main", Commit: "Third"}, wantReadme: "Third"},
 		{name: "begins the work, on a branch from main's new head", left: edited, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "Third"},
 		{name: "goes on with the work, as the last task left it", left: half, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "A try", wantLoose: true},
+		{name: "goes on with work that the last task left on another branch", left: elsewhere, branchTask: 8,
+			want: harness.Clone{Branch: "acme-42-task-8", Head: "try"}, wantReadme: "A try", wantLoose: true},
+		{name: "goes on with work that the last task left on no branch", left: detached, branchTask: 8,
+			want: harness.Clone{Branch: "acme-42-task-8", Head: harness.NoBranch}, wantReadme: "A try", wantLoose: true},
+		{name: "plans again where the last task left another branch", left: elsewhere, plans: true, branchTask: 8,
+			want: harness.Clone{Branch: "acme-42-task-8", Head: "try", Commit: "Half"}, wantReadme: "A try", wantLoose: true},
 		{name: "goes on with work that only the Git server has", branchTask: 7, want: harness.Clone{Branch: "acme-42-task-7"}, wantReadme: "Pushed"},
 		{name: "plans again in the middle of the work, which stays", left: half, plans: true, branchTask: 8,
 			want: harness.Clone{Branch: "acme-42-task-8", Commit: "Half"}, wantReadme: "A try", wantLoose: true},

@@ -117,9 +117,16 @@ type Clone struct {
 	// Commit is the commit the clone is at, detached, for a task that works at one, such as a review; empty for a clone
 	// on Branch's head.
 	Commit string
+	// Head is what a drive's last task left the clone on in place of Branch: another branch, or NoBranch; empty for a
+	// clone on Branch.
+	Head string
 	// Fresh is whether Prepare just made the clone.
 	Fresh bool
 }
+
+// NoBranch is the Clone's Head that is on no branch, such as in a rebase that a lost pod cut short. No branch has its
+// name.
+const NoBranch = "HEAD"
 
 // Model is the agent's model, behind its provider's adapter.
 type Model interface {

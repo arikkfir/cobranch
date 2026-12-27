@@ -81,7 +81,7 @@ func keyed(c harness.Call, key uuid.UUID) harness.Call {
 }
 
 func TestChat(t *testing.T) {
-	for _, tc := range slices.Concat(threadCases(), postCases(), checkoutCases(), archivedCases(), askCases(), askFailureCases(), conversationCases(),
+	for _, tc := range slices.Concat(threadCases(), postCases(), checkoutCases(), driveCheckoutCases(), archivedCases(), askCases(), askFailureCases(), conversationCases(),
 		issueFileCases(), saveArtifactCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -208,6 +208,34 @@ func containsAll(t *testing.T, answer string, wants ...string) {
 	}
 }
 
+// driveCheckoutCases are the cases of the workspace that a drive's tasks share.
+func driveCheckoutCases() []chatCase {
+	return []chatCase{
+		{name: "a drive's branch", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()}, checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7"}},
+			turns: []harness.Turn{done}, check: pushesDriveBranch},
+		{name: "a drive's branch, left for another", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()},
+			checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7", Head: "try"}}, turns: []harness.Turn{done},
+			check: func(t *testing.T, _ *cobranch, m *model) {
+				prompts(t, m, []string{"left it on branch try, though: go back to yours first", "push branch acme-42-task-7 with git"}, []string{"rebase"})
+			}},
+		{name: "a drive's branch, left in a rebase", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()},
+			checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7", Head: harness.NoBranch}}, turns: []harness.Turn{done},
+			check: func(t *testing.T, _ *cobranch, m *model) {
+				prompts(t, m, []string{"left it on no branch, though, such as in the middle of a rebase"}, []string{"branch HEAD"})
+			}},
+		{name: "a plan in the middle of the work, left for another branch", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()},
+			checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7", Head: "try", Commit: "0123abcd"}}, turns: []harness.Turn{done},
+			check: func(t *testing.T, _ *cobranch, m *model) {
+				prompts(t, m, []string{"at commit 0123abcd of branch try, which the task works at: push nothing"}, []string{"task-7"})
+			}},
+		{name: "a plan in the middle of the work, left on no branch", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()},
+			checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7", Head: harness.NoBranch, Commit: "0123abcd"}}, turns: []harness.Turn{done},
+			check: func(t *testing.T, _ *cobranch, m *model) {
+				prompts(t, m, []string{"at commit 0123abcd, which the task works at: push nothing"}, []string{"of branch"})
+			}},
+	}
+}
+
 // checkoutCases are the cases of the task's workspace.
 func checkoutCases() []chatCase {
 	begun := entry(nil, agents.EntryInput, `{"text":"# Sweep"}`)
@@ -224,8 +252,6 @@ func checkoutCases() []chatCase {
 			turns: []harness.Turn{done}, check: func(t *testing.T, _ *cobranch, m *model) {
 				prompts(t, m, []string{"on branch acme-42-task-7", "push branch acme-42-task-7 with git", "The branch is the task's own: push no other."}, nil)
 			}},
-		{name: "a drive's branch", issue: 42, drive: &agents.WorkDrive{ID: uuid.New()}, checkout: &checkout{clone: harness.Clone{Branch: "acme-42-task-7"}},
-			turns: []harness.Turn{done}, check: pushesDriveBranch},
 		{name: "a task at a commit", branch: "tidy", checkout: &checkout{clone: harness.Clone{Branch: "tidy", Commit: "0123abcd", Fresh: true}},
 			turns: []harness.Turn{done},
 			check: func(t *testing.T, _ *cobranch, m *model) {

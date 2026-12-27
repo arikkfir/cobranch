@@ -395,8 +395,10 @@ func (s *Store) TaskByID(_ context.Context, id uuid.UUID) (agents.Work, error) {
 		AgentEmail: agents.Email(t.Agent.ID)}
 	if t.DriveID != uuid.Nil {
 		w.Drive = &agents.WorkDrive{ID: t.DriveID}
-		if i := slices.IndexFunc(s.tasks, func(d agents.Task) bool { return d.DriveID == t.DriveID && d.Kind != agents.KindPlan }); i >= 0 {
-			w.Drive.BranchTaskNumber = s.tasks[i].Number
+		for _, d := range s.tasks {
+			if first := w.Drive.BranchTaskNumber; d.DriveID == t.DriveID && d.Kind != agents.KindPlan && (first == 0 || d.Number < first) {
+				w.Drive.BranchTaskNumber = d.Number
+			}
 		}
 	}
 	s.mu.Unlock()

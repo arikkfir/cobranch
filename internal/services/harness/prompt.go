@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -65,11 +66,14 @@ func (r *run) where() string {
 			c.Branch + " was archived at, which the task reads: no ref reaches it any more, and the task pushes nothing. " +
 			"git log and git diff against origin/main show what the branch changed."
 	case c.Commit != "":
-		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + " at commit " + c.Commit + " of branch " +
-			c.Branch + ", which the task works at: push nothing."
+		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + " at commit " + c.Commit
+		if c.Head != NoBranch {
+			out += " of branch " + cmp.Or(c.Head, c.Branch)
+		}
+		out += ", which the task works at: push nothing."
 	case c.Branch != "":
-		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + ", on branch " + c.Branch + ". Commit there, as " +
-			r.work.AgentEmail + ", and push branch " + c.Branch + " with git: "
+		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + ", on branch " + c.Branch + ". " + c.elsewhere() +
+			"Commit there, as " + r.work.AgentEmail + ", and push branch " + c.Branch + " with git: "
 		switch {
 		case r.work.Drive != nil:
 			out += "people and jobs see only what you push. The branch is your work's own on this issue: push no other. People may push to it too, " +
@@ -81,6 +85,17 @@ func (r *run) where() string {
 		}
 	}
 	return out
+}
+
+// elsewhere tells the model of a drive's task that the last one left the clone off its branch; empty when it didn't.
+func (c Clone) elsewhere() string {
+	switch c.Head {
+	case "":
+		return ""
+	case NoBranch:
+		return "Your last task left it on no branch, though, such as in the middle of a rebase: end or undo that first, and lose none of the work. "
+	}
+	return "Your last task left it on branch " + c.Head + ", though: go back to yours first, and lose none of the work. "
 }
 
 // PromptedTools are the tool server's tools that the system prompt names, for the tests that hold the two together.
