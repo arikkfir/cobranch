@@ -168,6 +168,13 @@ func checkOpenCodeCopy(t *testing.T, c corev1.Container) {
 	if c.SecurityContext == nil || *c.SecurityContext.AllowPrivilegeEscalation || !slices.Equal(c.SecurityContext.Capabilities.Drop, []corev1.Capability{"ALL"}) {
 		t.Errorf("the copy of OpenCode's security context = %+v", c.SecurityContext)
 	}
+	// The pages of what it writes count against its memory until the node's disk has them: 517 MiB of builds.
+	if limit := c.Resources.Limits[corev1.ResourceMemory]; limit.Cmp(resource.MustParse("640Mi")) != 0 {
+		t.Errorf("the copy of OpenCode may take %s of memory, want room for all it copies, 640Mi", limit.String())
+	}
+	if !reflect.DeepEqual(c.Resources.Requests, proxyResources.Requests) {
+		t.Errorf("the copy of OpenCode requests %+v, want as little as the model proxy", c.Resources.Requests)
+	}
 }
 
 // checkTaskContainers checks a task's pod's containers: the copy of the binary, the model proxy beside the harness, and
