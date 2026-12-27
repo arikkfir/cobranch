@@ -561,7 +561,7 @@ Anthropic's and Google's models send a summary of what they thought only to a re
 
 ### The two reviewers compared
 
-On 27 December 2026 two review agents reviewed the same pushes to `kfirs/cobranch`: `kfirs-reviewer` on the harness's own loop, and `kfirs-reviewer-opencode` on OpenCode, with the same model (`deepseek-flash`) and image. **Which one stays is still to be decided. Proposed: OpenCode's.** It caught bugs that the loop's reviewer approved, for about a cent more a review.
+On 27 December 2026 two review agents reviewed the same pushes to `kfirs/cobranch`: `kfirs-reviewer` on the harness's own loop, and `kfirs-reviewer-opencode` on OpenCode, with the same model (`deepseek-flash`) and image. **Which one stays is still to be decided. Proposed: OpenCode's.** It held back 8 pushes with real faults that the loop's reviewer approved, for about a cent more a review.
 
 **All 33 commits that both reviewed,** from 16:45 to 21:23 UTC:
 
@@ -572,8 +572,9 @@ On 27 December 2026 two review agents reviewed the same pushes to `kfirs/cobranc
 | Average cost                   | $0.044      | $0.056      |
 
 - **What OpenCode's reviewer blocked on was real.** The authors changed the code or the page for each of its blocking comments in those 8 reviews but one, a limit of an upgrade, which they documented.
-- **In 5 of the 8, the loop's reviewer had raised the main point too,** as a suggestion beside its approval. OpenCode's finished second each time and could read that review, so these 5 may be echoes.
-- **In the other 3 it had missed it:** an old reply taken for the answer to a deleted question, and an answer lost when a pod stops ([kfirs/cobranch#84](https://cobranch.app/kfirs/cobranch/84)), and HTML from a visitor that keeps a server busy for minutes ([kfirs/cobranch#94](https://cobranch.app/kfirs/cobranch/94)).
+- **In 6 of the 8, the loop's reviewer had raised the main point too,** as a suggestion beside its approval. OpenCode's finished second each time and could read that review, so some of these may be echoes.
+- **In the other 2 it had missed it:** an answer lost when a pod stops ([kfirs/cobranch#84](https://cobranch.app/kfirs/cobranch/84)), and HTML from a visitor that keeps a server busy for minutes ([kfirs/cobranch#94](https://cobranch.app/kfirs/cobranch/94)).
+- **The loop's reviewer can ask for changes too.** It did later that evening, on the branch that wrote this comparison ([kfirs/cobranch#95](https://cobranch.app/kfirs/cobranch/95)).
 
 **Four first pushes where OpenCode's reviewer formed its findings before it read the other's review.** Both approved all four:
 
@@ -585,6 +586,7 @@ On 27 December 2026 two review agents reviewed the same pushes to `kfirs/cobranc
 | [kfirs/cobranch#94](https://cobranch.app/kfirs/cobranch/94) | 3                    | 3                    | 1       |
 | **All**                                                     | **10**               | **5**                | **2**   |
 
+- **Findings are counted from what each wrote first.** On the last branch, OpenCode's reviewer posted two of its three: it left out the one both had found, once it saw that the other had posted it.
 - **On a first push the loop's reviewer finds more small things.** None of these findings blocked, and the authors acted on all of those on the last two branches.
 - **Three more first pushes don't count,** because OpenCode's reviewer read the other's review before it finished its own. For the comparison its instructions told it to form its findings first. That sentence is out again.
 
