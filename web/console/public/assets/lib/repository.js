@@ -33,7 +33,8 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // answers how many its tab holds, which the tab shows once it arrives. A page follows the lists it read with
 // ctx.follow(path, tag), and draws itself again, with the tabs' counts, once one changes or is gone (lib/live.js); one
 // that shows only some of a list follows it with ctx.follow(path, tag, same), and is drawn again only once same(data)
-// answers false for the list as it is then. A page that follows two queries of one list names a key for one of them,
+// answers false for the list as it is then. again says that the page is drawn again, in place of itself as it shows.
+// A page that follows two queries of one list names a key for one of them,
 // ctx.follow(path, tag, same, key), so that the other doesn't take its place. Any
 // other route opens the repository's branches, its first tab, but a number alone opens the page of the branch that has it.
 export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, sub, rest) {
@@ -72,8 +73,9 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const clone = h("button", { class: "btn", type: "button", "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) },
     "Clone", icon("chevron-down"));
   // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
-  // them last (mirrorCounts), then as each draw counts them again, following their list with the page's, so the count
-  // changes as they do; a count that fails to arrive leaves the heading as it was.
+  // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
+  // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing
+  // again. A count that fails to arrive leaves the heading as it was.
   const mirrored = h("a", { class: "tag tone-neutral", href: root + "/settings/mirrors", "data-nav": "", hidden: true, title: "Exact copies of this repository on other Git hosts" });
   const mirrorList = path + "/mirrors";
   const showMirrors = (n) => {
@@ -82,7 +84,11 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   };
   if (mirrorCounts.entry(mirrorList)?.value !== undefined) showMirrors(mirrorCounts.entry(mirrorList).value);
   const countMirrors = (follow) => mirrorCounts.read(mirrorList, () => readTagged(mirrorList).then(({ data, tag }) => {
-    follow(mirrorList, tag);
+    follow(mirrorList, tag, ({ mirrors }) => {
+      mirrorCounts.keep(mirrorList, mirrors.length);
+      showMirrors(mirrors.length);
+      return true;
+    }, mirrorList + "#count"); // a key of its own: the Mirrors page draws again as the list changes
     return data.mirrors.length;
   }), true, showMirrors);
   // A public repository's Tag says so in the tone and icon its lists give it; a private or an internal one's is quiet.
@@ -123,7 +129,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     const mirrorsRead = mirrorsCounted ? countMirrors(follow) : null;
     // A repository's first page keeps its heading hidden until its counts were read, so it draws once, with them.
     if (!again && head) busyUntil(head, settled, [...counted.reads, mirrorsRead].filter(Boolean));
-    const sections = await pageModule.default({ ...ctx, fail, follow });
+    const sections = await pageModule.default({ ...ctx, fail, follow, again });
     if (!still() || generation !== drawing) return;
     main.replaceChildren(error, ...sections.filter(Boolean));
     if (again) counted.again();
