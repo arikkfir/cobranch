@@ -6,12 +6,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/orgs/orgstest"
@@ -521,6 +523,60 @@ func TestWriteNotes(t *testing.T) {
 		t.Errorf("notes longer than a page = %v; want notes.too_long", err)
 	}
 	f.notes(t, issue, 3, strings.Repeat("é", issues.MaxNotes))
+}
+
+// TestPlanAgainAfterWork has the task that works post a second plan, whose changes the next task reads with its notes:
+// texts as long as a comment and a page may be, cut to what a task's instructions hold.
+func TestPlanAgainAfterWork(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	issue := f.approved(t)
+	page := strings.Repeat("é", issues.MaxNotes)
+	f.notes(t, issue, 2, page)
+	if _, _, err := f.service.PostPlan(f.working(t, 2), f.builderViewer(), f.acme.ID, issue.Number, strings.Repeat("p", chats.MaxBody)); err != nil {
+		t.Fatal(err)
+	}
+	f.tasks.SetState(f.acme.ID, 2, agents.TaskSucceeded)
+	if _, err := f.service.RequestPlanChanges(context.Background(), f.max, f.acme.ID, issue.Number, 2, strings.Repeat("c", chats.MaxBody)); err != nil {
+		t.Fatal(err)
+	}
+	task := f.task(t, 3)
+	if n := utf8.RuneCountInString(task.Instructions); task.Kind != issues.KindPlanTask || n > agents.MaxInstructions ||
+		!strings.Contains(task.Instructions, "## Your notes\n\n"+page+"\n\n## The issue's description\n\nIt fails.") {
+		t.Errorf("the next task, %q, is told %d characters, want the notes and the description among at most %d", task.Kind, n, agents.MaxInstructions)
+	}
+}
+
+// TestDriveReplacedMeanwhile has Max assign the issue anew between a write of the first drive's task and its answer.
+func TestDriveReplacedMeanwhile(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		write func(ctx context.Context, f *agentFixture, number int) error
+	}{
+		{"a plan", func(ctx context.Context, f *agentFixture, number int) error {
+			_, _, err := f.service.PostPlan(ctx, f.builderViewer(), f.acme.ID, number, thePlan)
+			return err //nolint:wrapcheck // the error under test
+		}},
+		{"notes", func(ctx context.Context, f *agentFixture, number int) error {
+			_, err := f.service.WriteNotes(ctx, f.builderViewer(), f.acme.ID, number, "I look around.")
+			return err //nolint:wrapcheck // the error under test
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			issue := f.assigned(t)
+			ctx := f.working(t, 1)
+			f.store.Meanwhile = func() {
+				f.update(t, issue, issues.Patch{AssigneeID: &uuid.Nil})
+				f.update(t, issue, issues.Patch{AssigneeID: &f.builder.ID})
+			}
+			if err := tt.write(ctx, f, issue.Number); !errors.Is(err, issues.ErrDriveChanged) {
+				t.Errorf("writing it = %v, want %v", err, issues.ErrDriveChanged)
+			}
+		})
+	}
 }
 
 func TestResumeAfterAFailure(t *testing.T) {

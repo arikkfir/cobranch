@@ -56,6 +56,8 @@ type Store struct {
 	linkOrder map[[2]uuid.UUID]int
 	links     int
 	Fail      error
+	// Meanwhile, unless nil, runs once, after the next transaction or writing of notes, before the caller reads again.
+	Meanwhile func()
 	views
 	attachments
 }
@@ -774,6 +776,7 @@ func (s *Store) Transact(ctx context.Context, _ uuid.UUID, fn func(ctx context.C
 		s.Issues, s.Pairs, s.Events, s.Drives = issues, pairs, events, drives
 		return err
 	}
+	s.happen()
 	return nil
 }
 

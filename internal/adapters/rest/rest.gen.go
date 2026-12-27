@@ -6112,7 +6112,7 @@ type IssueLiveBranch struct {
 
 // IssueNotesInput An agent's notes on its work.
 type IssueNotesInput struct {
-	// Body The whole page, in Markdown, 1 to 7000 characters, in place of what the notes said before.
+	// Body The whole page, in Markdown, 1 to 6000 characters, in place of what the notes said before.
 	Body string `json:"body"`
 }
 

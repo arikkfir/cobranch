@@ -12,8 +12,8 @@ import (
 const ToolPostPlan = "post_issue_plan"
 
 // maxQuoted is how much of a plan, of the changes asked for and of the notes a task's instructions quote, in characters,
-// so that they leave room for the issue's description.
-const maxQuoted = 7000
+// so that all three leave room for the issue's description.
+const maxQuoted = 6000
 
 // planning asks for a plan. It takes the issue's identifier, its repository's slug and ToolPostPlan.
 const planning = `Issue %s is assigned to you. Before any work on it, a person approves your plan, so this task only plans: it changes no files, and can't push.
@@ -48,15 +48,15 @@ func instructions(issue Issue, d Drive) string {
 			parts = append(parts, "An earlier task of yours began this work, and stopped. The workspace is as it left it: go on from there. If it is empty of that work, your notes, the issue's comments and the branches linked to it hold what it wrote and pushed.")
 		}
 		parts = append(parts, quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))
-		if d.Notes != nil {
-			parts = append(parts, quoted("Your notes", d.Notes.Body, maxQuoted))
-		}
 	default:
 		parts = append(parts, fmt.Sprintf(planning, issue.Identifier(), issue.Repository.Slug, ToolPostPlan))
 		if plan != nil && plan.State == PlanChangesAsked {
 			parts = append(parts, fmt.Sprintf("A person asked for changes to your plan %d. Post a new version of the whole plan that follows them.", plan.Number),
 				quoted("The changes asked for", plan.Request, maxQuoted), quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))
 		}
+	}
+	if d.Notes != nil {
+		parts = append(parts, quoted("Your notes", d.Notes.Body, maxQuoted))
 	}
 	written := strings.Join(parts, "\n\n")
 	if issue.Description == "" {

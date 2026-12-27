@@ -35,8 +35,8 @@ type Notes struct {
 // NotesStore is what the database keeps of drives' notes.
 type NotesStore interface {
 	// SaveNotes writes page as the notes of d, the drive of issue, for actor: the next version of the artifact that holds
-	// them, or for a drive without one, or whose was deleted, page itself, put on the issue and open to its readers. It
-	// writes them whoever holds the artifact by now. ErrDriveChanged when the drive is at another version now, or ended,
+	// them, or for a drive without one, or whose was deleted, page itself. It puts either on the issue, open to its
+	// readers, unless it is there. It writes them whoever holds the artifact by now. ErrDriveChanged when the drive is at another version now, or ended,
 	// and a *limits.ExceededError when it brings the organization's artifacts over limit bytes (0 caps nothing).
 	SaveNotes(ctx context.Context, actor uuid.UUID, issue Issue, d Drive, page artifacts.NewArtifact, limit int64) error
 }
@@ -59,6 +59,9 @@ func (s *Service) writeNotes(ctx context.Context, v Viewer, orgID uuid.UUID, num
 	if err := chats.ValidateBody(body); err != nil {
 		return Drive{}, err //nolint:wrapcheck // a validation error is the caller's answer as it is
 	}
+	if s.files == nil {
+		return Drive{}, artifacts.ErrFilesUnavailable
+	}
 	if utf8.RuneCountInString(body) > MaxNotes {
 		return Drive{}, &orgs.ValidationError{Field: "body", Code: "notes.too_long", Message: fmt.Sprintf("notes are a short page, of at most %d characters", MaxNotes)}
 	}
@@ -73,7 +76,11 @@ func (s *Service) writeNotes(ctx context.Context, v Viewer, orgID uuid.UUID, num
 	if err := s.store.SaveNotes(ctx, v.ID, issue, d, page, limit); err != nil {
 		return Drive{}, wrap("saving the notes", err)
 	}
-	return s.shownDrive(ctx, v, orgID, issue.ID)
+	now, err := s.afterChange(ctx, v, d)
+	if err == nil && now.Notes == nil { // a person deleted them since
+		return Drive{}, ErrDriveChanged
+	}
+	return now, err
 }
 
 // ownDrive finds one of the organization's issues and its live drive for v, the drive's agent, whose newest task makes

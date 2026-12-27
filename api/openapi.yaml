@@ -15988,7 +15988,7 @@ components:
         body:
           type: string
           minLength: 1
-          description: The whole page, in Markdown, 1 to 7000 characters, in place of what the notes said before.
+          description: The whole page, in Markdown, 1 to 6000 characters, in place of what the notes said before.
     IssuePlanChangesInput:
       type: object
       description: The changes a person wants in an agent's plan.

@@ -158,7 +158,16 @@ func (s *Store) SaveNotes(ctx context.Context, actor uuid.UUID, issue issues.Iss
 	}
 	kept.Notes = &notes
 	kept.Version++
+	s.happen()
 	return nil
+}
+
+// happen runs Meanwhile, once.
+func (s *Store) happen() {
+	if meanwhile := s.Meanwhile; meanwhile != nil {
+		s.Meanwhile = nil
+		meanwhile()
+	}
 }
 
 // savePlan records p, a new plan of d or actor's answer to the one that waits.

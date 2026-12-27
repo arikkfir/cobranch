@@ -152,7 +152,7 @@ func (s *IssueStore) SaveDrive(ctx context.Context, actor uuid.UUID, c issues.Dr
 }
 
 // SaveNotes writes page as the notes of d, for actor: the next version of their artifact, or for a drive without one page
-// itself, on the issue and open to its readers (issues.NotesStore).
+// itself. It puts it on the issue, open to its readers, unless it is there (issues.NotesStore).
 func (s *IssueStore) SaveNotes(ctx context.Context, actor uuid.UUID, issue issues.Issue, d issues.Drive, page artifacts.NewArtifact, limit int64) error {
 	return s.db.In(d.OrgID).Transact(ctx, "saving the agent's notes", actor, func(ctx context.Context, q *queries.Queries) error {
 		artifactID := page.Artifact.ID
@@ -165,13 +165,15 @@ func (s *IssueStore) SaveNotes(ctx context.Context, actor uuid.UUID, issue issue
 			if err != nil {
 				return err
 			}
-		} else {
-			if err := createArtifact(ctx, q, actor, page, limit); err != nil {
-				return err
-			}
-			if err := attachArtifact(ctx, q, actor, issue, artifactID, true); err != nil {
-				return err
-			}
+		} else if err := createArtifact(ctx, q, actor, page, limit); err != nil {
+			return err
+		}
+		_, err := lockIssueArtifact(ctx, q, issue.ID, artifactID, 0)
+		if errors.Is(err, issues.ErrArtifactNotFound) { // new, or a person took it off
+			err = attachArtifact(ctx, q, actor, issue, artifactID, true)
+		}
+		if err != nil {
+			return err
 		}
 		updatedCount, err := q.SetDriveNotes(ctx, &artifactID, d.ID, d.Version)
 		if err != nil {

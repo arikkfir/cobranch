@@ -56,6 +56,15 @@ func (s *Service) shownDrive(ctx context.Context, v Viewer, orgID, issueID uuid.
 	return d, nil
 }
 
+// afterChange is drive d as v sees it once a change of it is saved, or ErrDriveChanged once another took its place.
+func (s *Service) afterChange(ctx context.Context, v Viewer, d Drive) (Drive, error) {
+	now, err := s.shownDrive(ctx, v, d.OrgID, d.IssueID)
+	if err == nil && now.ID != d.ID {
+		return Drive{}, ErrDriveChanged
+	}
+	return now, err
+}
+
 // PostPlan posts body as the next plan of the drive of one of the organization's issues, for v, the drive's agent, by
 // its newest task alone, and answers the drive, which then waits for a person's answer, and whether it posted. It takes
 // issues.write on the issue. The plan is a message of the issue's chat, in the thread the task talks in, or in one it
@@ -266,7 +275,7 @@ func (s *Service) direct(ctx context.Context, v Viewer, issue Issue, next step) 
 	if err := s.store.Transact(ctx, v.ID, func(ctx context.Context) error { return s.take(ctx, v, issue.ID, subj, next) }); err != nil {
 		return Drive{}, wrap("changing the drive", err)
 	}
-	return s.shownDrive(ctx, v, issue.OrgID, issue.ID)
+	return s.afterChange(ctx, v, next.change.Drive)
 }
 
 // take makes the step next of the drive of the issue of issueID for v, whose chat is subj, within the caller's

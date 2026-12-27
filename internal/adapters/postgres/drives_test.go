@@ -500,8 +500,8 @@ func (f *driveFixture) notes(t *testing.T, number int64, body string, head int32
 	return *d.Notes
 }
 
-// TestDriveNotes has Scout's tasks write their notes on ACME-1, one after another, which Olivia changes in between and
-// deletes at last.
+// TestDriveNotes has Scout's tasks write their notes on ACME-1, one after another, which Olivia changes and takes off the
+// issue in between, and deletes at last.
 func TestDriveNotes(t *testing.T) {
 	t.Parallel()
 	f := newDriveFixture(t)
@@ -529,7 +529,13 @@ func TestDriveNotes(t *testing.T) {
 	if d, err := f.is.Drive(ctx, issue.ID); err != nil || d.Notes == nil || d.Notes.Body != "Test it too." || d.Notes.TaskNumber != 2 {
 		t.Errorf("the notes Olivia changed = %+v, %v; want what they say now", d.Notes, err)
 	}
+	if err := f.issues.Detach(ctx, f.person, f.acme.ID, 1, first.ArtifactID, 0); err != nil {
+		t.Fatal(err)
+	}
 	f.notes(t, 2, "I tested it.", 4)
+	if listed, err := f.issues.Artifacts(ctx, f.person, f.acme.ID, 1); err != nil || len(listed) != 1 || listed[0].ID != first.ArtifactID || !listed[0].OpenToReaders {
+		t.Errorf("the issue's artifacts, after the notes were taken off and written again = %+v, %v; want them back", listed, err)
+	}
 
 	if err := store.Delete(ctx, f.olivia, first.ArtifactID, artifacts.AnyVersion); err != nil {
 		t.Fatal(err)
