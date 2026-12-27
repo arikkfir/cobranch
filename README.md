@@ -100,7 +100,7 @@ It leaves charts out: a Helm root installs as a release, which `release` makes i
 
 ```bash
 COBRANCH_MODEL_PROVIDER=anthropic COBRANCH_MODEL=… COBRANCH_MODEL_KEY_FILE=/tmp/model-key \
-COBRANCH_REST_URL=http://localhost:8080 COBRANCH_TOKEN_FILE=/tmp/task-token bin/cobranch model-proxy   # on 127.0.0.1:8090
+COBRANCH_REST_URL=http://localhost:8080 COBRANCH_TOKEN_FILE=/tmp/task-token bin/cobranch model-proxy &   # on 127.0.0.1:8090
 sh opencode/fetch.sh glibc .ci/opencode/opencode
 COBRANCH_REST_URL=http://localhost:8080 COBRANCH_TOKEN_FILE=/tmp/task-token \
 COBRANCH_MODEL_PROVIDER=anthropic COBRANCH_MODEL=… COBRANCH_MODEL_URL=http://127.0.0.1:8090 \

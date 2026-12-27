@@ -37,6 +37,9 @@ const (
 	eventJob         = "experimental.job.updated"
 )
 
+// errorTransport is the type of the error of a provider that couldn't be reached, or whose answer broke off.
+const errorTransport = "provider.transport"
+
 // eventTypes are the events the server is asked for: without the rest, such as each piece of a text as it streams, a
 // reader is never so far behind that the server drops it.
 var eventTypes = []string{eventCreated, eventStarted, eventSucceeded, eventFailed, eventInterrupted, eventEnqueued, eventDelivered,
@@ -63,6 +66,7 @@ type event struct {
 			Text string `json:"text"`
 		} `json:"content"`
 		Error struct {
+			Type    string `json:"type"`
 			Message string `json:"message"`
 			Status  int    `json:"status"`
 		} `json:"error"`
@@ -206,7 +210,7 @@ func (t *translator) translate(e event) []harness.Step {
 	case eventFailed:
 		if d.SessionID == t.session {
 			return append(t.conversation(d.SessionID).turn(),
-				harness.Step{Failure: failure(d.Error.Message, d.Error.Status), Outage: models.Retryable(d.Error.Status)})
+				harness.Step{Failure: failure(d.Error.Message, d.Error.Status), Outage: d.Error.Type == errorTransport || models.Retryable(d.Error.Status)})
 		}
 		return append(t.conversation(d.SessionID).turn(), t.settle(t.running, d.SessionID, false)...)
 	default:
