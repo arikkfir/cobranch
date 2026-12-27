@@ -9,7 +9,7 @@ import { icon } from "./icons.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
 import { pageRules, renderedFrame } from "./markdown.js";
-import { renderMDX, sentence } from "./mdx.js";
+import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
 import { author, authorFace, authorParts, principal } from "./principal.js";
@@ -489,7 +489,7 @@ const markdownFile = (f, code, lines, again) => renderedFile(h("div", { class: "
 let mdxRules = null;
 export const mdxStyle = () => mdxRules ??= pageRules(/\.(tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|icon|steps|tab(-bar)?)(?![\w-])/) +
   ".banner,.card,.card-grid,.steps,.tabs{margin:0 0 var(--space-12)}" +
-  ".banner-text>:last-child,.card-body>:last-child,.tab-panel>:last-child{margin-bottom:0}.tab-panel{padding-top:var(--space-12)}" +
+  ".component-content>:last-child,.tab-panel>:last-child{margin-bottom:0}.tab-panel{padding-top:var(--space-12)}" +
   ".card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--space-16)}";
 
 // designStyle answers the design pages' stylesheet, which draws an issue description's Flow and Sequence diagrams
@@ -500,12 +500,12 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
   .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText))))
   .catch(() => { designRules = null; return ""; });
 
-// mdxFile is an MDX page's views, as a Markdown file's (renderedFile): its page (mdxPage), or its lines. Its Preview
+// mdxFile is an MDX page's views, as a Markdown file's (renderedFile): its page (mdxFrame), or its lines. Its Preview
 // says Rendering… until the page shows, and why it can't be shown when it can't. Drawn again, it answers once the page
 // is rendered, so the one shown stays until then.
 async function mdxFile(path, at, ref, f, code, lines, again) {
   const preview = h("div", { class: "file-markdown" }, h("p", { class: "muted" }, "Rendering…"));
-  const rendered = mdxPage(path, at, ref, f).then((page) => preview.replaceChildren(page));
+  const rendered = mdxPage(path, at, ref, f).then(mdxFrame).then((page) => preview.replaceChildren(page));
   if (again) await rendered;
   return renderedFile(preview, code, lines, again);
 }
@@ -513,10 +513,10 @@ async function mdxFile(path, at, ref, f, code, lines, again) {
 // untextual says why the API's answer b for a file holds no text an MDX page can read, or is null when it holds one.
 export const untextual = (b) => (b.kind !== "blob" ? "it is a link" : b.binary ? "it is binary" : b.truncated ? "it is over 1 MiB" : null);
 
-// mdxPage is MDX page f, a file the API read from the repository at path, as its Preview shows it: its frame, which
-// the browser renders with the components it imports (lib/mdx.js), or a danger Banner that says why it can't be shown.
-// The page reads the files it imports from the repository, at its own commit, and its links open the Console's pages at
-// ref, as a Markdown file's do. A file's page and a diff's Preview (lib/diff.js) show it.
+// mdxPage is MDX page f, a file the API read from the repository at path, rendered by the browser with the components
+// it imports (lib/mdx.js renderMDX), or { error }, why it can't be shown. The page reads the files it imports from the
+// repository, at its own commit, and its links open the Console's pages at ref, as a Markdown file's do. A file's page
+// and a diff's Preview (lib/diff.js) show it.
 export async function mdxPage(path, at, ref, f) {
   const read = async (p, as) => {
     if (as === "url") return { url: new URL(at.raw(f.commitSHA, p), location.href).href };
@@ -525,9 +525,17 @@ export async function mdxPage(path, at, ref, f) {
     return why ? { error: why } : { text: b.text };
   };
   const links = { blob: (p) => at.blob(ref, p), tree: (p) => at.tree(ref, p), raw: (p) => at.raw(f.commitSHA, p) };
-  const page = await renderMDX(f.text, f.path, read, links).catch((err) => ({ error: String((err && err.message) || err) }));
-  const why = page.error === undefined ? null : sentence(page.error);
-  return why ? banner("danger", "This page can't be shown", why) : renderedFrame(page.html, mdxStyle() + page.style);
+  return renderMDX(f.text, f.path, read, links).catch(pageFailure);
+}
+
+// pageFailure is what a page that failed with err answers in its place: why it can't be shown.
+const pageFailure = (err) => ({ error: String((err && err.message) || err) });
+
+// mdxFrame is page, a rendered MDX page (mdxPage), as its Preview shows it: its frame, or a danger Banner that says why
+// it can't be shown.
+export async function mdxFrame(page) {
+  const shown = page.error === undefined ? await documentOf(page).catch(pageFailure) : page;
+  return shown.error === undefined ? renderedFrame(shown.html, mdxStyle() + shown.style) : banner("danger", "This page can't be shown", sentence(shown.error));
 }
 
 // renderedFile is a rendered file's views: preview, or code, its lines, which it shows first when the page's anchor

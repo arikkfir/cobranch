@@ -24,19 +24,23 @@ const glyphs = {
   danger: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
 };
 
+// content holds what a page wrote in a Banner or a Card, which lay their own parts out one under the other, so that its
+// words, and the bold, links and marks among them, run on as one text.
+const content = (children) => jsx("div", { className: "component-content", children });
+
 export const Badge = ({ text, variant }) => jsx("span", { className: "tag tone-" + (own(tones, variant) || "neutral"), children: text });
 
 export const Aside = ({ type = "note", title, children }) => {
   const tone = own(tones, type) || "info";
   return jsxs("div", { className: "banner banner-" + tone, role: "note", children: [
     jsx("span", { className: "icon", "aria-hidden": "true", children: jsx("svg", { viewBox: "0 0 24 24", dangerouslySetInnerHTML: { __html: glyphs[tone] } }) }),
-    jsxs("div", { className: "banner-text", children: [jsx("span", { className: "banner-title", children: title || own(asideTitles, type) || "Note" }), children] }),
+    jsxs("div", { className: "banner-text", children: [jsx("span", { className: "banner-title", children: title || own(asideTitles, type) || "Note" }), content(children)] }),
   ] });
 };
 
 export const Card = ({ title, children }) => jsxs("section", { className: "card", children: [
   jsx("div", { className: "card-header", children: jsx("h3", { className: "card-title", children: title }) }),
-  jsx("div", { className: "card-body", children }),
+  jsx("div", { className: "card-body", children: content(children) }),
 ] });
 
 export const LinkCard = ({ title, href, description }) => jsx("a", { className: "card", href, children: jsxs("div", { className: "card-body", children: [

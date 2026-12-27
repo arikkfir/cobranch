@@ -2,7 +2,7 @@
 // keeps the view its viewer last chose. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chosenView, commentsNote, draftsOn, hasFolds, isMarkdown, isMDX, markStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "../public/assets/lib/mdview.js";
+import { chosenView, commentsNote, draftsOn, hasFolds, isMarkdown, isMDX, markStyle, pageMarkStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "../public/assets/lib/mdview.js";
 
 // memoryStorage is a Storage that keeps its items in a Map; with broken, every call throws, as a private window's or a
 // full quota's storage may.
@@ -90,9 +90,18 @@ test("commentsNote", async (t) => {
   }
 });
 
-test("markStyle draws every mark the API writes, with tokens alone", () => {
-  for (const mark of [".md-added", ".md-removed", ".md-changed", "ins.md-added", "del.md-removed", "a.md-changed", "figure.diagram).md-added", "figure.diagram.md-changed", "details.md-fold>summary"]) assert.ok(markStyle.includes(mark), mark);
-  assert.doesNotMatch(markStyle, /#[0-9a-f]{3,8}\b|rgb\(/i);
+test("markStyle and pageMarkStyle draw every mark the API writes, with tokens alone", async (t) => {
+  for (const [name, style] of [["a Markdown file's", markStyle], ["an MDX page's", pageMarkStyle]]) {
+    await t.test(name, () => {
+      for (const mark of [".md-added", ".md-removed", ".md-changed", "ins.md-added", "del.md-removed", "a.md-changed", "figure.diagram).md-added", "figure.diagram.md-changed", "details.md-fold>summary"]) assert.ok(style.includes(mark), mark);
+      assert.doesNotMatch(style, /#[0-9a-f]{3,8}\b|rgb\(/i);
+    });
+  }
+});
+
+test("pageMarkStyle leaves a page's blocks their own padding", () => {
+  const rows = ":is(body,details.md-fold)>*{margin:0;padding:";
+  assert.deepEqual([markStyle.includes(rows), pageMarkStyle.includes(rows)], [true, false]);
 });
 
 test("sidesOf", async (t) => {

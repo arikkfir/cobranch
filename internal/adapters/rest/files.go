@@ -26,8 +26,12 @@ const shape = "3"
 // visitor.
 const rawPolicy = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
 
+// diffHTMLPattern is diffHTML's route: a POST for the length of what it compares, which an app its person let only read
+// reaches as the read it is (admit).
+const diffHTMLPattern = http.MethodPost + " " + BaseURL + "/orgs/{org}/repos/{repo}/html-diff"
+
 // codeFail is fail for the code's reads: 404 with the code of what a ref or a path didn't find, and 503 without a Git
-// server.
+// server, or without a Markdown renderer.
 func codeFail(err error) error {
 	switch {
 	case errors.Is(err, code.ErrRefNotFound):
@@ -42,6 +46,8 @@ func codeFail(err error) error {
 		return refuse(http.StatusNotFound, "path.submodule", "The path holds a submodule, whose files are another repository's.")
 	case errors.Is(err, code.ErrUnavailable):
 		return refuse(http.StatusServiceUnavailable, "git.unavailable", "This installation runs no Git server to read files with.")
+	case errors.Is(err, code.ErrNoMarkdown):
+		return refuse(http.StatusServiceUnavailable, "markdown.unavailable", "This installation renders no Markdown.")
 	}
 	return fail(err, "repository")
 }
@@ -215,6 +221,19 @@ func (a api) GetMarkdownDiff(ctx context.Context, req GetMarkdownDiffRequestObje
 		return GetMarkdownDiff304Response{Headers: GetMarkdownDiff304ResponseHeaders{ETag: tag}}, nil
 	}
 	return GetMarkdownDiff200JSONResponse{Body: body, Headers: GetMarkdownDiff200ResponseHeaders{ETag: tag}}, nil
+}
+
+// DiffHTML answers what changed from one HTML document to another, marked on one document, and keeps nothing.
+func (a api) DiffHTML(ctx context.Context, req DiffHTMLRequestObject) (DiffHTMLResponseObject, error) {
+	v, repo, err := a.viewerAndRepo(ctx, req.Org, req.Repo)
+	if err != nil {
+		return nil, err
+	}
+	d, err := a.code.HTMLDiff(ctx, v, repo.ID, req.Body.OldHTML, req.Body.NewHTML)
+	if err != nil {
+		return nil, codeFail(err)
+	}
+	return DiffHTML200JSONResponse{Html: d.HTML, Changed: d.Changed}, nil
 }
 
 func entry(e code.Entry) TreeEntry {

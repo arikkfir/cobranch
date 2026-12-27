@@ -12920,8 +12920,8 @@ paths:
         removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one
         of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose
         text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file
-        or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one, or one
-        that renders no Markdown, answers 503.
+        or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one
+        answers 503 git.unavailable, and one that renders no Markdown 503 markdown.unavailable.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -12971,6 +12971,44 @@ paths:
               required: true
               schema:
                 type: string
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/html-diff:
+    post:
+      operationId: diffHTML
+      x-visitor: true
+      summary: >-
+        What changed between two HTML documents, one page of the repository before and after a change, marked as
+        getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't
+        render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an
+        address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before
+        showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400
+        whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What
+        is too long to compare inside shows removed and added whole.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HTMLDiffInput"
+      responses:
+        "200":
+          description: The change, marked.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HTMLDiff"
         "400":
           $ref: "#/components/responses/Problem"
         "401":
@@ -20813,6 +20851,34 @@ components:
           description: >-
             Whether the rendered document changed: false when the change shows only in the file's source, such as
             rewrapped lines.
+    HTMLDiffInput:
+      type: object
+      description: >-
+        One page's HTML before and after a change, at most 1 MiB each, as a browser writes it (innerHTML): every element
+        but a void one with its end tag.
+      required: [oldHTML, newHTML]
+      properties:
+        oldHTML:
+          type: string
+          description: The page before the change.
+        newHTML:
+          type: string
+          description: The page after the change.
+    HTMLDiff:
+      type: object
+      description: The change of one page between two HTML documents, as one document.
+      required: [html, changed]
+      properties:
+        html:
+          type: string
+          description: >-
+            The document, marked and folded as MarkdownDiff's html is. The marks' classes are taken off what the two
+            documents held, so every one of them is a mark.
+        changed:
+          type: boolean
+          description: >-
+            Whether the two documents read differently; false when they differ in white space alone, and leaves html
+            without marks or folds.
     TreeEntry:
       type: object
       description: One of a directory's entries.

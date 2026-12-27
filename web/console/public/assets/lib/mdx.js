@@ -209,19 +209,72 @@ export function rewrite(el, path, links) {
 // stays. An input is rewritten instead, since a task list's checkbox stays.
 const controlTags = ["button", "datalist", "optgroup", "option", "select", "textarea"];
 
-// documentOf is the document of answer, the rendered page at path: its HTML with what a document may not hold taken
-// out (DOMPurify, which keeps SVG drawings), controls a viewer could use too, each element rewritten, under its
-// title; and its stylesheets, whose "<" is escaped, so that they can't end the style element they go in.
-async function documentOf(answer, path, links) {
+// cleaned is the body that html, a rendered page's, makes once what a document may not hold is taken out of it
+// (DOMPurify, which keeps SVG drawings), and the controls a viewer could use too.
+async function cleaned(html) {
   const { default: purify } = await import("../vendor/mdx/dompurify.js");
-  const body = purify.sanitize(answer.html, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, FORBID_TAGS: ["style", "form", ...controlTags], RETURN_DOM: true });
-  body.querySelectorAll("*").forEach((el) => rewrite(el, path, links));
-  if (answer.title) {
+  return purify.sanitize(html, { USE_PROFILES: { html: true, svg: true, svgFilters: true }, FORBID_TAGS: ["style", "form", ...controlTags], RETURN_DOM: true });
+}
+
+// titled is the body of page, a rendered page (renderMDX), cleaned, under its title.
+async function titled(page) {
+  const body = await cleaned(page.html);
+  if (page.title) {
     const title = body.ownerDocument.createElement("h1");
-    title.textContent = answer.title;
+    title.textContent = page.title;
     body.prepend(title);
   }
-  return { html: body.innerHTML, style: answer.css.replaceAll("<", "\\3c ") };
+  return body;
+}
+
+// styleOf is page's stylesheets, a rendered page's (renderMDX), with "<" escaped, so that they can't end the style
+// element they go in.
+const styleOf = (page) => page.css.replaceAll("<", "\\3c ");
+
+// documentOf is the document of page, a rendered page (renderMDX): its HTML, cleaned, with each element rewritten,
+// under its title; and its stylesheets. A document's frame shows it.
+export async function documentOf(page) {
+  const body = await titled(page);
+  body.querySelectorAll("*").forEach((el) => rewrite(el, page.path, page.links));
+  return { html: body.innerHTML, style: styleOf(page) };
+}
+
+// holdsRemoved is whether node, of a marked change, holds something, and all of it is what the change removed, in
+// whatever formatting: a mark sits inside the formatting of the words it marks.
+const holdsRemoved = (node) => node.childNodes.length > 0 &&
+  [...node.childNodes].every((n) => (n.localName === "del" && n.classList.contains("md-removed")) || holdsRemoved(n));
+
+// isRemoved is whether el, an element of a marked change, is the old page's: inside what the change removed, or a link
+// that holds nothing else.
+const isRemoved = (el) => !!el.closest(".md-removed") || (el.localName === "a" && holdsRemoved(el));
+
+// namesImages makes the elements of body, page's, that name an image page imported do so by its path from the
+// repository's root: the address the page got for it names the page's commit, so it differs on each side of a change.
+function namesImages(body, page) {
+  body.querySelectorAll("[src],[href]").forEach((el) => {
+    for (const name of ["src", "href"]) {
+      const path = page.images.get(el.getAttribute(name));
+      if (path !== undefined) el.setAttribute(name, "/" + path.split("/").map(encodeURIComponent).join("/"));
+    }
+  });
+}
+
+// changeOf is the change from before to after, a page rendered before and after it (renderMDX), as one document:
+// { html, style, changed }, and whether their stylesheets differ (restyled), which no mark shows. compare(oldHTML,
+// newHTML) marks what changed from one to the other ({ html, changed }), which the API does. The pages are compared with their links as written, so that a relative one the change left alone
+// is the same on both sides; what was removed then points at the old page's files, and the rest at the new one's. The
+// marked document is cleaned like any page, since it is made of what the pages' own code wrote.
+export async function changeOf(before, after, compare) {
+  const [oldBody, newBody] = await Promise.all([before, after].map(titled));
+  namesImages(oldBody, before);
+  namesImages(newBody, after);
+  const marked = await compare(oldBody.innerHTML, newBody.innerHTML);
+  const body = await cleaned(marked.html);
+  const sides = [...body.querySelectorAll("*")].map((el) => [el, isRemoved(el) ? before : after]);
+  for (const [el, page] of sides) rewrite(el, page.path, page.links);
+  const [oldStyle, newStyle] = [before, after].map(styleOf);
+  const restyled = oldStyle !== newStyle;
+  return { html: body.innerHTML, style: restyled ? oldStyle + newStyle : newStyle, changed: marked.changed, restyled };
 }
 
 // sentence is reason, why a page can't be shown, as a sentence: with a capital first, unless it starts with a file's
@@ -231,12 +284,20 @@ export const sentence = (reason) =>
   (String(reason || "").replace(/[\s:;,]+$/, "") || "it failed")
     .replace(/^[a-z](?=[^\s,./]*(?:[\s,]|$))/, (c) => c.toUpperCase()).replace(/([^.?!])$/, "$1.");
 
-// renderMDX renders source, the MDX page at path, and answers its document, { html, style }, for a document's frame,
-// or { error }, why it can't be shown. read answers the files the page imports (renderer), and links points the
-// page's links and images at the Console's pages of the repository (blob and tree) and the API's raw bytes (raw).
+// renderMDX renders source, the MDX page at path, and answers the page as its own code wrote it, { html, css, title,
+// images, path, links }, which only documentOf and changeOf make safe to show, or { error }, why it can't be shown.
+// read answers the files the page imports (renderer), and images holds the path of each image among them, under the
+// address read gave it. links points the page's links and images at the Console's pages of the repository (blob and
+// tree) and the API's raw bytes (raw).
 export async function renderMDX(source, path, read, links) {
-  const answer = await renderer(startFrame, { id: "page", source, path }, read);
-  return answer.error === undefined ? documentOf(answer, path, links) : answer;
+  const images = new Map();
+  const readImages = async (imported, as) => {
+    const file = await read(imported, as);
+    if (file.url !== undefined) images.set(file.url, imported);
+    return file;
+  };
+  const answer = await renderer(startFrame, { id: "page", source, path }, readImages);
+  return answer.error === undefined ? { ...answer, images, path, links } : answer;
 }
 
 // renderDescription renders source, the MDX description of the issue identifier of the organization org, as
@@ -245,7 +306,7 @@ export async function renderMDX(source, path, read, links) {
 // pages as the API points a Markdown description's: a relative one beside the organization's issues.
 export async function renderDescription(source, org, identifier) {
   const answer = await renderer(startFrame, { id: "description", description: source }, () => ({ error: "a description reads no file" }));
-  return answer.error === undefined ? documentOf(answer, "issues/" + identifier, organizationLinks(org, location.origin)) : answer;
+  return answer.error === undefined ? documentOf({ ...answer, path: "issues/" + identifier, links: organizationLinks(org, location.origin) }) : answer;
 }
 
 // organizationLinks point the links of a document of the organization org at the Console's pages, at origin, as the

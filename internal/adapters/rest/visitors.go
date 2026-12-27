@@ -38,18 +38,21 @@ const (
 var outsidersReach = []string{"requestToJoin"}
 
 // costlyReads are the operations visitors reach that take the most of a server and of what it calls, which draw on
-// their address's costly reads besides its requests (server.CostlyReads): diffs, a Markdown file's rendered change,
+// their address's costly reads besides its requests (server.CostlyReads): diffs, a rendered page's change,
 // blame, a tree's last commits and runs' and deliveries' logs.
 var costlyReads = []string{"getBranchDiff", "getBranchDiffCounts", "getArchivedBranchDiff", "getArchivedBranchDiffCounts", "getCommitDiff",
-	"getMarkdownDiff", "getBlame", "getTreeCommits", "getRunLogs", "getRunLog", "getRunLogStream", "getDeliveryLogs", "getDeliveryLog",
+	"getMarkdownDiff", "diffHTML", "getBlame", "getTreeCommits", "getRunLogs", "getRunLog", "getRunLogStream", "getDeliveryLogs", "getDeliveryLog",
 	"getDeliveryLogStream"}
+
+// maxVisitorBody is the most a visitor's request may send: two HTML documents of 1 MiB (diffHTML), as JSON writes them.
+const maxVisitorBody = 5 << 20
 
 // reviewsReach are the changes a review task's token may ask for (auth.RefuseReviews): its review, comments and
 // replies on branches and issues, resolving the threads it opened, and its own transcript and spend. A preview of an
-// issue's description only reads.
+// issue's description and a page's rendered change only read.
 var reviewsReach = []string{"submitReview", "startChatThread", "postChatMessage", "updateChatThread", "startArchivedChatThread",
 	"postArchivedChatMessage", "updateArchivedChatThread", "startIssueChatThread", "postIssueChatMessage", "updateIssueChatThread",
-	"appendTranscript", "recordMyTaskSpend", "previewIssueDescription"}
+	"appendTranscript", "recordMyTaskSpend", "previewIssueDescription", "diffHTML"}
 
 // operationAdmissions is what each operation of api/openapi.yaml admits (readAdmissions), read once: every handler
 // the server builds holds its operations to the same document, which takes a tenth of a second to read.
@@ -116,8 +119,8 @@ func handlerName(operationID string) string {
 // reads as Anonymous for a caller with no credential and the database holds to public rows. Such a caller with a
 // credential gets 404 from every other operation there, but asking to join, as if it weren't there: a visitor reads
 // what is public and changes nothing. A visitor's request draws on its address's allowances (drawVisitor), and answers
-// 429 past them. A caller who asks for a preview (server.PreviewHeader) reads as preview lets them or refuses them
-// (previewed). An app its person let only read gets 403 from every operation that changes anything
+// 429 past them, and its body holds at most maxVisitorBody. A caller who asks for a preview (server.PreviewHeader)
+// reads as preview lets them or refuses them (previewed). An app its person let only read gets 403 from every operation that changes anything
 // (auth.RefuseReadOnlyApps), but asking for a Git credential, which it gets to read with alone, and a review's token
 // from every one but a review's own (reviewsReach). Without the OpenAPI document every operation takes a credential,
 // and a review changes nothing.
@@ -146,6 +149,9 @@ func (a api) admit(ctx context.Context, preview previewer) MiddlewareFunc {
 				err = refuseChange(ctx, r.Pattern, reviewable)
 			}
 			var limited *server.RateLimitedError
+			if err == nil && auth.Visiting(ctx) {
+				r.Body = http.MaxBytesReader(w, r.Body, maxVisitorBody)
+			}
 			switch {
 			case errors.As(err, &limited):
 				w.Header().Set("Retry-After", strconv.Itoa(limited.RetryAfterSeconds()))
@@ -165,9 +171,10 @@ func (a api) admit(ctx context.Context, preview previewer) MiddlewareFunc {
 }
 
 // refuseChange refuses the change served at pattern to an app its person let only read, but for a Git credential, whose
-// handler lets it read alone, and to a review, but for those in reviewable.
+// handler lets it read alone, and a page's rendered change, which only reads, and to a review, but for those in
+// reviewable.
 func refuseChange(ctx context.Context, pattern string, reviewable map[string]bool) error {
-	if pattern != gitCredentialPattern {
+	if pattern != gitCredentialPattern && pattern != diffHTMLPattern {
 		if err := auth.RefuseReadOnlyApps(ctx); err != nil {
 			return err //nolint:wrapcheck // the gate answers the refusal as it is
 		}

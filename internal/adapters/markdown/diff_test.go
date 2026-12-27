@@ -1,12 +1,14 @@
 package markdown_test
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
 
 	"cobranch.dev/internal/adapters/markdown"
 	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/orgs"
 )
 
 // diffCases are TestRenderDiff's: two versions of a document, and what the HTML of their change must and mustn't hold.
@@ -105,6 +107,99 @@ func holds(t *testing.T, html string, parts []string, should bool) {
 		if strings.Contains(html, part) != should {
 			t.Errorf("HTML holding %q = %v, want %v:\n%s", part, !should, should, html)
 		}
+	}
+}
+
+// TestDiffHTML checks the change of a page something else rendered, such as an MDX page's: marked as a Markdown
+// file's, inside its components too, with a drawing replaced whole, and with no mark but the change's own.
+func TestDiffHTML(t *testing.T) {
+	t.Parallel()
+	r := markdown.New(nil, nil)
+	const arrow = `<marker id="tip"></marker><path marker-end="url(#tip)"></path><use href="#tip"></use>`
+	tests := []struct {
+		name      string
+		old, new  string
+		unchanged bool
+		want      []string
+		wantNot   []string
+	}{
+		{name: "words inside a component", old: `<div class="banner"><div class="banner-text"><p>Runs one job.</p></div></div>`,
+			new:  `<div class="banner"><div class="banner-text"><p>Runs two jobs.</p></div></div>`,
+			want: []string{`<p class="md-changed">Runs <del class="md-removed">one job</del><ins class="md-added">two jobs</ins>.</p>`}},
+		{name: "a tab that isn't selected", old: `<div role="tabpanel"><p>a</p></div><div role="tabpanel" hidden=""><p>Run it on Linux.</p></div>`,
+			new:  `<div role="tabpanel"><p>a</p></div><div role="tabpanel" hidden=""><p>Run it on Linux.</p><p>Or not.</p></div>`,
+			want: []string{`<p class="md-added">Or not.</p>`, `<p>a</p>`}, wantNot: []string{`<div role="tabpanel" hidden="" class=`}},
+		{name: "a drawing is replaced whole, and the old one keeps its parts under names of their own",
+			old: `<figure><svg><text>one</text>` + arrow + `</svg><figcaption>Kept.</figcaption></figure>`,
+			new: `<figure><svg><text>two</text>` + arrow + `</svg><figcaption>Kept.</figcaption></figure>`,
+			want: []string{`<svg><text>one</text><marker id="removed-tip"></marker><path marker-end="url(#removed-tip)"></path><use href="#removed-tip"></use></svg>`,
+				`<svg><text>two</text>` + arrow + `</svg>`, `<figcaption>Kept.</figcaption>`}},
+		{name: "a page's own marks are not the change's", old: `<p class="lead md-added">a</p><details class="md-fold"><p>b</p></details>`,
+			new: `<p class="lead md-added">a</p><details class="md-fold"><p>b</p></details>`, unchanged: true, want: []string{`class="lead"`}, wantNot: []string{"md-"}},
+		{name: "a drawing's own text and style read as written, and HTML's as raw", old: `<p>a</p>`,
+			new: `<p>a</p><svg viewBox="0 0 1 1"><title>a &lt;b&gt;</title><style>a&gt;b{}</style><path d="M0"/><foreignObject><p>c<br>d</p></foreignObject></svg><p>e</p>`,
+			want: []string{`<title>a &lt;b&gt;</title><style>a&gt;b{}</style><path d="M0"></path><foreignobject><p>c<br/>d</p></foreignobject></svg>`,
+				`<p class="md-added">e</p>`}},
+		{name: "a page added to nothing", new: "<p>a</p>", want: []string{`<p class="md-added">a</p>`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := r.DiffHTML(t.Context(), tt.old, tt.new)
+			if err != nil {
+				t.Fatalf("DiffHTML: %v", err)
+			}
+			if got.Changed == tt.unchanged {
+				t.Errorf("Changed = %v, want %v", got.Changed, !tt.unchanged)
+			}
+			holds(t, got.HTML, tt.want, true)
+			holds(t, got.HTML, tt.wantNot, false)
+		})
+	}
+}
+
+// TestDiffHTMLLimits checks what a comparison does with a page made to cost much: it refuses one nested too deep, and
+// shows what is too long to compare as removed and added whole.
+func TestDiffHTMLLimits(t *testing.T) {
+	t.Parallel()
+	r := markdown.New(nil, nil)
+	nested := func(depth int, inner string) string {
+		return strings.Repeat("<div>", depth) + inner + strings.Repeat("</div>", depth)
+	}
+	long := strings.Repeat("ab cd ", 22<<10)
+	paragraphs := strings.Repeat("<p>ab cd ef</p>", 20<<10)
+	tests := []struct {
+		name      string
+		old, new  string
+		wantField string
+		want      []string
+		wantNot   []string
+	}{
+		{name: "as deep as a page nests", old: nested(99, "<p>a b c</p>"), new: nested(99, "<p>a b d</p>"), want: []string{`<del class="md-removed">c</del>`}},
+		{name: "too deep before the change", old: nested(101, "a"), new: "a", wantField: "oldHTML"},
+		{name: "too deep after the change", old: "a", new: nested(101, "a"), wantField: "newHTML"},
+		{name: "a long page nested deep", old: nested(99, paragraphs+"<p>x</p>"), new: nested(99, paragraphs+"<p>y</p>"),
+			want: []string{`<div class="md-removed">`, `<div class="md-added">`}, wantNot: []string{`<p class="md-removed">`}},
+		{name: "a long paragraph", old: "<p>" + long + "x</p>", new: "<p>" + long + "y</p>",
+			want: []string{`<p class="md-changed"><del class="md-removed">ab cd`, `<ins class="md-added">ab cd`}},
+		{name: "a long paragraph that is new", old: "<p></p>", new: "<p>" + long + "</p>", want: []string{`<p class="md-added">ab cd`}},
+		{name: "tags left open make no more of them", old: "a", new: "<p><b id=1><b id=2>" + strings.Repeat("<p>c", 3),
+			want: []string{`<p class="md-added"><b id="1"><b id="2"><p>c<p>c<p>c</p></p></p></b></b></p>`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := r.DiffHTML(t.Context(), tt.old, tt.new)
+			var refused *orgs.ValidationError
+			if errors.As(err, &refused) && refused.Field == tt.wantField && refused.Code == "html.too_deep" {
+				return
+			}
+			if err != nil || tt.wantField != "" {
+				t.Fatalf("DiffHTML: error %v, want one of field %q", err, tt.wantField)
+			}
+			holds(t, got.HTML, tt.want, true)
+			holds(t, got.HTML, tt.wantNot, false)
+		})
 	}
 }
 

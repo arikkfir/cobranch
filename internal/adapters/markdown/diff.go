@@ -87,21 +87,64 @@ func (r *Renderer) RenderDiff(ctx context.Context, oldSrc, newSrc []byte, oldDoc
 	if err != nil {
 		return fail(fmt.Errorf("parsing the HTML of %s after the change: %w", newDoc.Path, err))
 	}
-	d := &differ{written: map[*html.Node][]html.Attribute{}}
-	d.pairUp(oldBody, writtenBody)
-	out := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
-	d.blocks(out, oldBody, newBody)
-	if !d.changed {
+	changed, err := diffBodies(oldBody, writtenBody, newBody)
+	if err != nil {
+		return fail(fmt.Errorf("comparing %s before and after the change: %w", newDoc.Path, err))
+	}
+	if !changed.Changed {
 		return code.RenderedDiff{HTML: newHTML}, nil
 	}
-	fold(out)
+	return changed, nil
+}
+
+// DiffHTML marks what changed from oldHTML to newHTML, one document as something else rendered it before and after a
+// change, such as an MDX page, as RenderDiff marks a Markdown file's (code.DiffRenderer). It takes the marks' own classes
+// off both first, so that no document fakes a change, and sanitizes nothing else. A document nested too deep is a
+// ValidationError (parsePage).
+func (r *Renderer) DiffHTML(ctx context.Context, oldHTML, newHTML string) (code.RenderedDiff, error) {
+	_, span := tracer.Start(ctx, "markdown.Renderer.DiffHTML")
+	defer span.End()
+	span.SetAttributes(attribute.Int("cobranch.html.old_length", len(oldHTML)), attribute.Int("cobranch.html.new_length", len(newHTML)))
+	fail := func(err error) (code.RenderedDiff, error) {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return code.RenderedDiff{}, err
+	}
+	oldBody, err := parsePage(oldHTML, "oldHTML")
+	if err != nil {
+		return fail(fmt.Errorf("parsing the HTML before the change: %w", err))
+	}
+	newBody, err := parsePage(newHTML, "newHTML")
+	if err != nil {
+		return fail(fmt.Errorf("parsing the HTML after the change: %w", err))
+	}
+	dropMarks(oldBody)
+	dropMarks(newBody)
+	out, err := diffBodies(oldBody, oldBody, newBody)
+	if err != nil {
+		return fail(fmt.Errorf("comparing the HTML before and after the change: %w", err))
+	}
+	return out, nil
+}
+
+// diffBodies is newBody's document with what changed from oldBody's marked on it, and the stretches that didn't change
+// folded; what was removed is written as it is in writtenBody, the old document as it renders where it was (pairUp).
+// It is newBody's document alone when nothing changed.
+func diffBodies(oldBody, writtenBody, newBody *html.Node) (code.RenderedDiff, error) {
+	d := &differ{written: map[*html.Node][]html.Attribute{}}
+	d.pairUp(oldBody, writtenBody)
+	out := element(atom.Body, "")
+	d.blocks(out, oldBody, newBody)
+	if d.changed {
+		fold(out)
+	}
 	var buf strings.Builder
 	for n := out.FirstChild; n != nil; n = n.NextSibling {
 		if err := html.Render(&buf, n); err != nil {
-			return fail(fmt.Errorf("writing the changes of %s: %w", newDoc.Path, err))
+			return code.RenderedDiff{}, fmt.Errorf("writing the changes: %w", err)
 		}
 	}
-	return code.RenderedDiff{HTML: buf.String(), Changed: true}, nil
+	return code.RenderedDiff{HTML: buf.String(), Changed: d.changed}, nil
 }
 
 // parseBody parses rendered, a document's HTML, as the children of a body.
@@ -117,9 +160,16 @@ func parseBody(rendered string) (*html.Node, error) {
 	return body, nil
 }
 
+// maxCompared is how many bytes of HTML a differ reads at most to compare blocks inside blocks: each level of a
+// document reads what it holds again, so one nested deep would take minutes. Past it, a block that differs shows
+// removed and added whole.
+const maxCompared = 32 << 20
+
 // differ compares two rendered documents, and records whether it marked anything.
 type differ struct {
 	changed bool
+	// comparedLength is the length of the HTML it read so far to compare blocks (maxCompared).
+	comparedLength int
 	// written are the attributes each element of the old document is written with, where they differ from those it
 	// is compared with: a relative link's or image's address at the old commit.
 	written map[*html.Node][]html.Attribute
@@ -161,6 +211,16 @@ type item struct {
 	nodes []*html.Node
 	block bool
 	key   string
+	// words are the words it holds, once alike has read them (wordsIn).
+	words []string
+}
+
+// wordsIn are the words it holds, read once: a removed item is compared with several added ones.
+func (it *item) wordsIn() []string {
+	if it.words == nil {
+		it.words = wordsOf(textOf(it.nodes...))
+	}
+	return it.words
 }
 
 // isBlock reports whether n is an element that stands as a block.
@@ -228,7 +288,7 @@ func reading(nodes ...*html.Node) string {
 	var squeeze func(n *html.Node)
 	squeeze = func(n *html.Node) {
 		if n.Type == html.TextNode {
-			n.Data = spaces.ReplaceAllString(n.Data, " ")
+			n.Data = squeezed(n.Data)
 		}
 		if n.DataAtom == atom.Pre {
 			return
@@ -245,8 +305,22 @@ func reading(nodes ...*html.Node) string {
 	return serialize(copies...)
 }
 
-// spaces matches a run of white space.
-var spaces = regexp.MustCompile(`\s+`)
+// squeezed is text with each run of white space as one space.
+func squeezed(text string) string {
+	var b strings.Builder
+	b.Grow(len(text))
+	space := false
+	for _, c := range []byte(text) {
+		blank := c == ' ' || c >= '\t' && c <= '\r' && c != '\v'
+		if !blank {
+			b.WriteByte(c)
+		} else if !space {
+			b.WriteByte(' ')
+		}
+		space = blank
+	}
+	return b.String()
+}
 
 // textOf is the text nodes hold, without their elements.
 func textOf(nodes ...*html.Node) string {
@@ -294,14 +368,43 @@ func element(a atom.Atom, class string) *html.Node {
 }
 
 // dropIDs removes the ids and names of n and its descendants: what a removed block held, which the new document may
-// hold again, and an id names one element.
+// hold again, and an id names one element. A drawing keeps its own under other names (renameIDs), since it draws with
+// what they name.
 func dropIDs(n *html.Node) {
+	if n.DataAtom == atom.Svg {
+		renameIDs(n)
+		return
+	}
 	if n.Type == html.ElementNode {
 		removeAttr(n, "id")
 		removeAttr(n, "name")
 	}
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		dropIDs(c)
+	}
+}
+
+// removedIDPrefix starts the ids of a removed drawing's parts, after which come their own.
+const removedIDPrefix = "removed-"
+
+// localReference matches where an attribute of a drawing refers to one of its parts by id, up to that id.
+var localReference = regexp.MustCompile(`url\(\s*['"]?#`)
+
+// renameIDs starts the ids of n and its descendants, and the references to them, with removedIDPrefix, so that a
+// removed drawing keeps its arrowheads and gradients beside the one that replaced it.
+func renameIDs(n *html.Node) {
+	for i, a := range n.Attr {
+		switch {
+		case a.Key == "id":
+			n.Attr[i].Val = removedIDPrefix + a.Val
+		case a.Key == "href" && strings.HasPrefix(a.Val, "#"):
+			n.Attr[i].Val = "#" + removedIDPrefix + a.Val[1:]
+		default:
+			n.Attr[i].Val = localReference.ReplaceAllString(a.Val, "${0}"+removedIDPrefix)
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		renameIDs(c)
 	}
 }
 
@@ -312,9 +415,11 @@ func (d *differ) blocks(dst, oldParent, newParent *html.Node) {
 	oldKeys, newKeys := make([]string, len(olds)), make([]string, len(news))
 	for i, it := range olds {
 		oldKeys[i] = it.key
+		d.comparedLength += len(it.key)
 	}
 	for i, it := range news {
 		newKeys[i] = it.key
+		d.comparedLength += len(it.key)
 	}
 	var removed, added []item
 	flush := func() {
@@ -349,25 +454,27 @@ const pairWindow = 8
 
 // run writes into dst a stretch of a block's content that differs: removed, which only the old document holds, and
 // added, which only the new one does. A removed item shows as changed into the first added one after the last match
-// that is like it, among the next pairWindow; the rest show removed or added whole.
+// that is like it, among the next pairWindow; the rest show removed or added whole, as all do once the differ has read
+// maxCompared.
 func (d *differ) run(dst *html.Node, removed, added []item) {
 	next := 0
-	for _, old := range removed {
+	for i := range removed {
+		old := &removed[i]
 		match := -1
-		for j := next; j < len(added) && j < next+pairWindow; j++ {
-			if alike(old, added[j]) {
+		for j := next; j < len(added) && j < next+pairWindow && d.comparedLength <= maxCompared; j++ {
+			if alike(old, &added[j]) {
 				match = j
 				break
 			}
 		}
 		if match < 0 {
-			d.whole(dst, old, atom.Del, classRemoved)
+			d.whole(dst, *old, atom.Del, classRemoved)
 			continue
 		}
 		for _, it := range added[next:match] {
 			d.whole(dst, it, atom.Ins, classAdded)
 		}
-		d.pair(dst, old, added[match])
+		d.pair(dst, *old, added[match])
 		next = match + 1
 	}
 	for _, it := range added[next:] {
@@ -379,7 +486,7 @@ func (d *differ) run(dst *html.Node, removed, added []item) {
 // so a row keeps its columns, and its head, body or foot; two blocks of one name that hold blocks or code, when they
 // share some of their words; otherwise two blocks, or two runs of text, that share enough of them. A diagram's source never does: it is replaced whole, as an image is, so that what
 // draws it finds its source as written.
-func alike(before, after item) bool {
+func alike(before, after *item) bool {
 	if before.block != after.block {
 		return false
 	}
@@ -392,10 +499,10 @@ func alike(before, after item) bool {
 			return false
 		}
 		if holdsBlocks(a) || holdsBlocks(b) || a.DataAtom == atom.Pre || b.DataAtom == atom.Pre {
-			return a.DataAtom == b.DataAtom && similarity(textOf(a), textOf(b)) >= similarContent
+			return a.DataAtom == b.DataAtom && similarity(before.wordsIn(), after.wordsIn()) >= similarContent
 		}
 	}
-	return similarity(textOf(before.nodes...), textOf(after.nodes...)) >= similarEnough
+	return similarity(before.wordsIn(), after.wordsIn()) >= similarEnough
 }
 
 // section reports whether n is a part a table holds once: its head, its body or its foot.
@@ -421,10 +528,9 @@ func cell(n *html.Node) bool {
 	return n.DataAtom == atom.Td || n.DataAtom == atom.Th
 }
 
-// similarity is how much of their words a and b share, from 0 to 1: twice the words they share over the words of
+// similarity is how much of their words wa and wb share, from 0 to 1: twice the words they share over the words of
 // both.
-func similarity(a, b string) float64 {
-	wa, wb := wordsOf(a), wordsOf(b)
+func similarity(wa, wb []string) float64 {
 	if len(wa)+len(wb) == 0 {
 		return 1
 	}
@@ -444,13 +550,7 @@ func similarity(a, b string) float64 {
 
 // wordsOf are text's words and marks, as a block's content compares, without its white space.
 func wordsOf(text string) []string {
-	var out []string
-	for _, part := range split(text, false) {
-		if strings.TrimSpace(part) != "" {
-			out = append(out, part)
-		}
-	}
-	return out
+	return slices.DeleteFunc(split(text, false), func(part string) bool { return strings.TrimSpace(part) == "" })
 }
 
 // whole writes it into dst marked with class, as what only one document holds: a block with the class, a run of text
@@ -475,12 +575,20 @@ func (d *differ) whole(dst *html.Node, it item, wrapper atom.Atom, class string)
 	newline(dst)
 }
 
+// maxWorded is the length of the HTML of the longest block or run of text that compares word by word, or line by line,
+// since each word takes many times its length to compare: what a longer one held shows removed and added whole.
+const maxWorded = 128 << 10
+
 // pair writes into dst after, the newer of two items that are alike, with what changed from before marked inside it:
 // block by block when either holds blocks, word by word otherwise, in a block marked changed.
 func (d *differ) pair(dst *html.Node, before, after item) {
 	d.changed = true
+	words := d.words
+	if max(len(before.key), len(after.key)) > maxWorded {
+		words = d.replaced
+	}
 	if !after.block {
-		d.words(dst, before.nodes, after.nodes, false)
+		words(dst, before.nodes, after.nodes, false)
 		newline(dst)
 		return
 	}
@@ -493,7 +601,17 @@ func (d *differ) pair(dst *html.Node, before, after item) {
 		return
 	}
 	addClass(e, classChanged)
-	d.words(e, children(a), children(b), b.DataAtom == atom.Pre)
+	words(e, children(a), children(b), b.DataAtom == atom.Pre)
+}
+
+// replaced writes into dst olds removed and news added, whole: what words does for content too long to compare.
+func (d *differ) replaced(dst *html.Node, olds, news []*html.Node, _ bool) {
+	if len(olds) > 0 {
+		d.whole(dst, item{nodes: olds}, atom.Del, classRemoved)
+	}
+	if len(news) > 0 {
+		d.whole(dst, item{nodes: news}, atom.Ins, classAdded)
+	}
 }
 
 // children are n's children.
@@ -530,7 +648,7 @@ const maxCells = 1 << 20
 
 // compare is the steps that turn olds into news: the longest sequence both hold stays, the rest is removed or added,
 // removals before additions in each stretch.
-func compare(olds, news []string) []op {
+func compare[T comparable](olds, news []T) []op {
 	start := 0
 	for start < len(olds) && start < len(news) && olds[start] == news[start] {
 		start++
@@ -551,7 +669,7 @@ func compare(olds, news []string) []op {
 }
 
 // middle is compare's steps for olds and news, which share no start and no end, their indexes counted from offset.
-func middle(olds, news []string, offset int) []op {
+func middle[T comparable](olds, news []T, offset int) []op {
 	n, m := len(olds), len(news)
 	ops := make([]op, 0, n+m)
 	if n == 0 || m == 0 || n*m > maxCells {
@@ -599,4 +717,21 @@ func middle(olds, news []string, offset int) []op {
 		ops = append(ops, op{kind: opAdded, new: offset + j})
 	}
 	return ops
+}
+
+// dropMarks takes the classes that mark a change off n and its descendants.
+func dropMarks(n *html.Node) {
+	for i, a := range n.Attr {
+		if a.Key == "class" {
+			n.Attr[i].Val = strings.Join(slices.DeleteFunc(strings.Fields(a.Val), isMark), " ")
+		}
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		dropMarks(c)
+	}
+}
+
+// isMark reports whether class is one a rendered diff marks its changes or folds with.
+func isMark(class string) bool {
+	return class == classAdded || class == classRemoved || class == classChanged || class == classFold
 }

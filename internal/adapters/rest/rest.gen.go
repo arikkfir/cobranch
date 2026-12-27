@@ -5465,6 +5465,24 @@ type Grantee struct {
 // GranteeKind defines model for Grantee.Kind.
 type GranteeKind string
 
+// HTMLDiff The change of one page between two HTML documents, as one document.
+type HTMLDiff struct {
+	// Changed Whether the two documents read differently; false when they differ in white space alone, and leaves html without marks or folds.
+	Changed bool `json:"changed"`
+
+	// Html The document, marked and folded as MarkdownDiff's html is. The marks' classes are taken off what the two documents held, so every one of them is a mark.
+	Html string `json:"html"`
+}
+
+// HTMLDiffInput One page's HTML before and after a change, at most 1 MiB each, as a browser writes it (innerHTML): every element but a void one with its end tag.
+type HTMLDiffInput struct {
+	// NewHTML The page after the change.
+	NewHTML string `json:"newHTML"`
+
+	// OldHTML The page before the change.
+	OldHTML string `json:"oldHTML"`
+}
+
 // Home The installation's home as a viewer sees it.
 type Home struct {
 	// Public A page of one of the home's groups.
@@ -11697,6 +11715,9 @@ type PostEventJSONRequestBody = EventInput
 // CreateGitCredentialJSONRequestBody defines body for CreateGitCredential for application/json ContentType.
 type CreateGitCredentialJSONRequestBody = GitCredentialInput
 
+// DiffHTMLJSONRequestBody defines body for DiffHTML for application/json ContentType.
+type DiffHTMLJSONRequestBody = HTMLDiffInput
+
 // DecideLogFindingApplicationMergePatchPlusJSONRequestBody defines body for DecideLogFinding for application/merge-patch+json ContentType.
 type DecideLogFindingApplicationMergePatchPlusJSONRequestBody = LogFindingPatch
 
@@ -12546,6 +12567,9 @@ type ServerInterface interface {
 	// CreateGitCredential Makes a Git credential for the repository, a password for its Git over HTTPS alone, and shows it once. It acts as the caller, through the credential they called with, and ends an hour after it was made, sooner when that credential does, and the moment that credential is revoked or ends; no other API, the MCP server's included, takes it. Any caller may ask, with a session, a personal token, an API key, an app's access token or a task's, as long as they hold, of their own and as their credential lets them use it, repo.read on the repository for read access, or repo.push for write access, which pushes as they would; an app with read-only access gets read access alone, and a Git credential gets none (403). A caller holds at most 20 Git credentials for a repository that haven't ended (429 git_credential.limited); an installation without a Git server answers 503 git.unavailable.
 	// (POST /orgs/{org}/repos/{repo}/git-credentials)
 	CreateGitCredential(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
+	// DiffHTML What changed between two HTML documents, one page of the repository before and after a change, marked as getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400 whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What is too long to compare inside shows removed and added whole.
+	// (POST /orgs/{org}/repos/{repo}/html-diff)
+	DiffHTML(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
 	// ListRepositoryJobs The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
 	// (GET /orgs/{org}/repos/{repo}/jobs)
 	ListRepositoryJobs(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
@@ -12555,7 +12579,7 @@ type ServerInterface interface {
 	// DecideLogFinding Records what a person decided of a finding in a run's log, fixed (the secret was rotated, so what visitors read of it harms nobody) or dismissed (it is no secret), and why, or takes the decision back with null; takes repo.manage. The decision names the finding's ETag in If-Match; without it, the answer is 428.
 	// (PATCH /orgs/{org}/repos/{repo}/log-findings/{finding})
 	DecideLogFinding(w http.ResponseWriter, r *http.Request, org Org, repo Repo, finding Finding, params DecideLogFindingParams)
-	// GetMarkdownDiff The change of the Markdown file at a path between two commits, rendered as one document with what was added, removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one, or one that renders no Markdown, answers 503.
+	// GetMarkdownDiff The change of the Markdown file at a path between two commits, rendered as one document with what was added, removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one answers 503 git.unavailable, and one that renders no Markdown 503 markdown.unavailable.
 	// (GET /orgs/{org}/repos/{repo}/markdown-diff)
 	GetMarkdownDiff(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params GetMarkdownDiffParams)
 	// GetMergeQueue The repository's merge queue: the branches whose auto-merge waits to merge into main, in order, and the candidate under test, with the annotations on it; takes repo.read. It is empty to a visitor, who reads no auto-merge. With If-None-Match and wait, it waits up to wait seconds for the queue to change before it answers 304, so a client follows the queue by asking again with the answer's ETag.
@@ -27553,6 +27577,41 @@ func (siw *ServerInterfaceWrapper) CreateGitCredential(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// DiffHTML operation middleware
+func (siw *ServerInterfaceWrapper) DiffHTML(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repo" -------------
+	var repo Repo
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repo", r.PathValue("repo"), &repo, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repo", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiffHTML(w, r, org, repo)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRepositoryJobs operation middleware
 func (siw *ServerInterfaceWrapper) ListRepositoryJobs(w http.ResponseWriter, r *http.Request) {
 
@@ -33477,6 +33536,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/blob", wrapper.GetBlob)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/blame", wrapper.GetBlame)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/markdown-diff", wrapper.GetMarkdownDiff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/html-diff", wrapper.DiffHTML)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/repos/{repo}/raw", wrapper.GetRaw)
 
 	return m
@@ -61938,6 +61998,105 @@ func (response CreateGitCredentialdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type DiffHTMLRequestObject struct {
+	Org  Org  `json:"org"`
+	Repo Repo `json:"repo"`
+	Body *DiffHTMLJSONRequestBody
+}
+
+type DiffHTMLResponseObject interface {
+	VisitDiffHTMLResponse(w http.ResponseWriter) error
+}
+
+type DiffHTML200JSONResponse HTMLDiff
+
+func (response DiffHTML200JSONResponse) VisitDiffHTMLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiffHTML400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DiffHTML400ApplicationProblemPlusJSONResponse) VisitDiffHTMLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiffHTML401ApplicationProblemPlusJSONResponse Problem
+
+func (response DiffHTML401ApplicationProblemPlusJSONResponse) VisitDiffHTMLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiffHTML404ApplicationProblemPlusJSONResponse Problem
+
+func (response DiffHTML404ApplicationProblemPlusJSONResponse) VisitDiffHTMLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiffHTML503ApplicationProblemPlusJSONResponse Problem
+
+func (response DiffHTML503ApplicationProblemPlusJSONResponse) VisitDiffHTMLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiffHTMLdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DiffHTMLdefaultApplicationProblemPlusJSONResponse) VisitDiffHTMLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRepositoryJobsRequestObject struct {
 	Org  Org  `json:"org"`
 	Repo Repo `json:"repo"`
@@ -72606,6 +72765,9 @@ type StrictServerInterface interface {
 	// CreateGitCredential Makes a Git credential for the repository, a password for its Git over HTTPS alone, and shows it once. It acts as the caller, through the credential they called with, and ends an hour after it was made, sooner when that credential does, and the moment that credential is revoked or ends; no other API, the MCP server's included, takes it. Any caller may ask, with a session, a personal token, an API key, an app's access token or a task's, as long as they hold, of their own and as their credential lets them use it, repo.read on the repository for read access, or repo.push for write access, which pushes as they would; an app with read-only access gets read access alone, and a Git credential gets none (403). A caller holds at most 20 Git credentials for a repository that haven't ended (429 git_credential.limited); an installation without a Git server answers 503 git.unavailable.
 	// (POST /orgs/{org}/repos/{repo}/git-credentials)
 	CreateGitCredential(ctx context.Context, request CreateGitCredentialRequestObject) (CreateGitCredentialResponseObject, error)
+	// DiffHTML What changed between two HTML documents, one page of the repository before and after a change, marked as getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400 whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What is too long to compare inside shows removed and added whole.
+	// (POST /orgs/{org}/repos/{repo}/html-diff)
+	DiffHTML(ctx context.Context, request DiffHTMLRequestObject) (DiffHTMLResponseObject, error)
 	// ListRepositoryJobs The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
 	// (GET /orgs/{org}/repos/{repo}/jobs)
 	ListRepositoryJobs(ctx context.Context, request ListRepositoryJobsRequestObject) (ListRepositoryJobsResponseObject, error)
@@ -72615,7 +72777,7 @@ type StrictServerInterface interface {
 	// DecideLogFinding Records what a person decided of a finding in a run's log, fixed (the secret was rotated, so what visitors read of it harms nobody) or dismissed (it is no secret), and why, or takes the decision back with null; takes repo.manage. The decision names the finding's ETag in If-Match; without it, the answer is 428.
 	// (PATCH /orgs/{org}/repos/{repo}/log-findings/{finding})
 	DecideLogFinding(ctx context.Context, request DecideLogFindingRequestObject) (DecideLogFindingResponseObject, error)
-	// GetMarkdownDiff The change of the Markdown file at a path between two commits, rendered as one document with what was added, removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one, or one that renders no Markdown, answers 503.
+	// GetMarkdownDiff The change of the Markdown file at a path between two commits, rendered as one document with what was added, removed and changed marked on it, for a diff to show beside the file's lines; takes repo.read. A file only one of the commits holds renders whole, without marks, and one neither holds is a 404. Only a Markdown file whose text blob shows has one: another file's path is a 400 whose code is path.markdown, and a symlink, a binary file or one over 1 MiB a 400 whose code is path.text. It reads the Git server: an installation without one answers 503 git.unavailable, and one that renders no Markdown 503 markdown.unavailable.
 	// (GET /orgs/{org}/repos/{repo}/markdown-diff)
 	GetMarkdownDiff(ctx context.Context, request GetMarkdownDiffRequestObject) (GetMarkdownDiffResponseObject, error)
 	// GetMergeQueue The repository's merge queue: the branches whose auto-merge waits to merge into main, in order, and the candidate under test, with the annotations on it; takes repo.read. It is empty to a visitor, who reads no auto-merge. With If-None-Match and wait, it waits up to wait seconds for the queue to change before it answers 304, so a client follows the queue by asking again with the answer's ETag.
@@ -80747,6 +80909,40 @@ func (sh *strictHandler) CreateGitCredential(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateGitCredentialResponseObject); ok {
 		if err := validResponse.VisitCreateGitCredentialResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DiffHTML operation middleware
+func (sh *strictHandler) DiffHTML(w http.ResponseWriter, r *http.Request, org Org, repo Repo) {
+	var request DiffHTMLRequestObject
+
+	request.Org = org
+	request.Repo = repo
+
+	var body DiffHTMLJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DiffHTML(ctx, request.(DiffHTMLRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiffHTML")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiffHTMLResponseObject); ok {
+		if err := validResponse.VisitDiffHTMLResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

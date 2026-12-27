@@ -177,6 +177,8 @@ var (
 	ErrSubmodule = errors.New("the path holds a submodule, whose files are another repository's")
 	// ErrUnavailable is a read that needs the Git server, in an installation that runs none.
 	ErrUnavailable = errors.New("this installation runs no Git server to read files with")
+	// ErrNoMarkdown is a rendered change asked of an installation that renders no Markdown.
+	ErrNoMarkdown = errors.New("this installation renders no Markdown")
 )
 
 // ValidateRef reports whether ref may name a branch, a tag or a commit: a full commit name, or a ref name Git would

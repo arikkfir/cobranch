@@ -9,17 +9,25 @@ import (
 )
 
 // token is the smallest thing a block's content compares as: a word, a run of white space, a punctuation mark, a line
-// of a code block, or an element that holds nothing, such as an image; with the inline elements it sits in.
+// of a code block, or an element that compares whole (tokens): one that holds nothing, such as an image, or a drawing;
+// with the inline elements it sits in.
 type token struct {
 	// text is a word, white space, a mark or a line; empty for an element.
 	text string
-	// node is the element that holds nothing; nil for text.
+	// node is the element that compares whole; nil for text.
 	node *html.Node
 	// path is the inline elements the token sits in within its block, outermost first.
 	path []*html.Node
-	// key is what two tokens share when they read the same in the same formatting, whatever their links' targets
-	// and however their white space is written.
-	key string
+	// key is what two tokens share when they read the same.
+	key tokenKey
+}
+
+// tokenKey is how a token reads: in what formatting, the names of the inline elements it sits in, whatever its links'
+// targets; and its text, however its white space is written, or its element's HTML.
+type tokenKey struct {
+	formatting string
+	text       string
+	element    bool
 }
 
 // blank reports whether t is white space.
@@ -45,10 +53,10 @@ func tokens(nodes []*html.Node, lines bool) []token {
 				if !lines && strings.TrimSpace(part) == "" {
 					read = " "
 				}
-				out = append(out, token{text: part, path: path, key: formatting + "\x00" + read})
+				out = append(out, token{text: part, path: path, key: tokenKey{formatting: formatting, text: read}})
 			}
-		case n.Type == html.ElementNode && n.FirstChild == nil:
-			out = append(out, token{node: n, path: path, key: formatting + "\x01" + serialize(n)})
+		case n.Type == html.ElementNode && (n.FirstChild == nil || n.DataAtom == atom.Svg):
+			out = append(out, token{node: n, path: path, key: tokenKey{formatting: formatting, text: serialize(n), element: true}})
 		case n.Type == html.ElementNode:
 			inner := append(append([]*html.Node(nil), path...), n)
 			for c := n.FirstChild; c != nil; c = c.NextSibling {
@@ -95,7 +103,7 @@ func split(text string, lines bool) []string {
 }
 
 // stretch is a run of a block's tokens that both documents hold (same, olds and news in step), or that differs: olds
-// removed, news added.
+// removed, news added. Each is a part of its document's tokens, so a longer stretch is a longer part.
 type stretch struct {
 	same bool
 	olds []token
@@ -105,17 +113,20 @@ type stretch struct {
 // stretches groups the steps ops, which turn olds into news, into runs of what stays and what differs.
 func stretches(ops []op, olds, news []token) []stretch {
 	var out []stretch
+	oldCount, newCount := 0, 0
 	for _, o := range ops {
 		same := o.kind == opSame
 		if len(out) == 0 || out[len(out)-1].same != same {
-			out = append(out, stretch{same: same})
+			out = append(out, stretch{same: same, olds: olds[oldCount:oldCount], news: news[newCount:newCount]})
 		}
 		s := &out[len(out)-1]
 		if o.kind != opAdded {
-			s.olds = append(s.olds, olds[o.old])
+			s.olds = s.olds[:len(s.olds)+1]
+			oldCount++
 		}
 		if o.kind != opRemoved {
-			s.news = append(s.news, news[o.new])
+			s.news = s.news[:len(s.news)+1]
+			newCount++
 		}
 	}
 	return out
@@ -131,8 +142,8 @@ func joined(in []stretch) []stretch {
 		if s.same && len(out) > 0 && !out[len(out)-1].same && i+1 < len(in) && !in[i+1].same && allBlank(s.news) {
 			before, after := &out[len(out)-1], in[i+1]
 			if (len(before.olds) > 0 && len(after.olds) > 0) || (len(before.news) > 0 && len(after.news) > 0) {
-				before.olds = append(append(before.olds, s.olds...), after.olds...)
-				before.news = append(append(before.news, s.news...), after.news...)
+				before.olds = before.olds[:len(before.olds)+len(s.olds)+len(after.olds)]
+				before.news = before.news[:len(before.news)+len(s.news)+len(after.news)]
 				i++
 				continue
 			}
@@ -156,7 +167,7 @@ func allBlank(ts []token) bool {
 // words only news holds in an ins, each inside the formatting it had; with lines, line by line.
 func (d *differ) words(dst *html.Node, olds, news []*html.Node, lines bool) {
 	oldTokens, newTokens := tokens(olds, lines), tokens(news, lines)
-	oldKeys, newKeys := make([]string, len(oldTokens)), make([]string, len(newTokens))
+	oldKeys, newKeys := make([]tokenKey, len(oldTokens)), make([]tokenKey, len(newTokens))
 	for i, t := range oldTokens {
 		oldKeys[i] = t.key
 	}
@@ -167,7 +178,7 @@ func (d *differ) words(dst *html.Node, olds, news []*html.Node, lines bool) {
 	if !lines {
 		runs = joined(runs)
 	}
-	w := &writer{root: dst, differ: d}
+	w := &writer{root: dst, differ: d, alike: map[[2]*html.Node]bool{}}
 	for _, s := range runs {
 		if s.same {
 			for i, t := range s.news {
@@ -198,6 +209,8 @@ type writer struct {
 	// mark is the ins or del open in the innermost copy, of markKind; nil when none is.
 	mark     *html.Node
 	markKind opKind
+	// alike is whether two elements, one of each document, read the same, once shares has compared them.
+	alike map[[2]*html.Node]bool
 }
 
 // write writes t, which stays, was removed or was added as kind tells. before is the path a token that stays had in
@@ -212,10 +225,6 @@ func (w *writer) write(t token, kind opKind, before []*html.Node) {
 			dropIDs(c)
 		}
 		parent.AppendChild(c)
-		return
-	}
-	if last := parent.LastChild; last != nil && last.Type == html.TextNode {
-		last.Data += t.text
 		return
 	}
 	parent.AppendChild(&html.Node{Type: html.TextNode, Data: t.text})
@@ -285,7 +294,16 @@ func (w *writer) shares(i int, e *html.Node, old bool) bool {
 	if w.source[i] == e {
 		return true
 	}
-	return w.removed[i] != old && serialize(clone(w.source[i], false)) == serialize(clone(e, false))
+	if w.removed[i] == old {
+		return false
+	}
+	pair := [2]*html.Node{w.source[i], e}
+	same, known := w.alike[pair]
+	if !known {
+		same = serialize(clone(w.source[i], false)) == serialize(clone(e, false))
+		w.alike[pair] = same
+	}
+	return same
 }
 
 // retarget marks link, a copy of a link that stays, as changed when the link the same text had in the old document,
