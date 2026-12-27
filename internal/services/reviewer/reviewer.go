@@ -33,14 +33,11 @@ var tracer = otel.Tracer("cobranch.dev/internal/services/reviewer")
 // Timeout is the longest a review task runs from its start, after which it fails and leaves no review.
 const Timeout = 30 * time.Minute
 
-var (
-	// ErrNotFound is what API answers for a branch, file or directory that isn't there.
-	ErrNotFound = errors.New("not found")
-	// ErrForbidden is what API answers when the token may not read what it asked for.
-	ErrForbidden = errors.New("forbidden")
-)
+// ErrForbidden is what API answers when the token may not read what it asked for.
+var ErrForbidden = errors.New("forbidden")
 
-// API is Cobranch's API as a review task's token reaches it.
+// API is Cobranch's API as a review task's token reaches it: it answers harness.ErrNotFound for a branch, file or
+// directory that isn't there.
 type API interface {
 	// BranchDiff answers the branch's change as a request to merge into its base.
 	BranchDiff(ctx context.Context, org, repo, branch string) (code.Diff, error)
@@ -48,7 +45,7 @@ type API interface {
 	File(ctx context.Context, org, repo, ref, path string) (code.File, error)
 	// Tree answers the directory at path of the commit ref names; "" for the root.
 	Tree(ctx context.Context, org, repo, ref, path string) (code.Tree, error)
-	// Permissions answers the permissions the token holds on the repository; ErrNotFound when it may not read it.
+	// Permissions answers the permissions the token holds on the repository; harness.ErrNotFound when it may not read it.
 	Permissions(ctx context.Context, org, repo string) ([]string, error)
 	// RepositoryReviewers answers every reviewer of the repository's pushes, of both levels; ErrForbidden when the token
 	// may not read the repository of its own.

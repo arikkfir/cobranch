@@ -57,7 +57,7 @@ type api struct {
 
 func (a *api) Permissions(_ context.Context, org, repo string) ([]string, error) {
 	if org != "acme" || repo != "website" {
-		return nil, fmt.Errorf("the permissions on %s/%s: %w", org, repo, reviewer.ErrNotFound)
+		return nil, fmt.Errorf("the permissions on %s/%s: %w", org, repo, harness.ErrNotFound)
 	}
 	if a.heldErr != nil || a.held != nil {
 		return a.held, a.heldErr
@@ -67,7 +67,7 @@ func (a *api) Permissions(_ context.Context, org, repo string) ([]string, error)
 
 func (a *api) RepositoryReviewers(_ context.Context, org, repo string) ([]reviewers.RepositoryReviewer, error) {
 	if org != "acme" || repo != "website" {
-		return nil, fmt.Errorf("the reviewers of %s/%s: %w", org, repo, reviewer.ErrNotFound)
+		return nil, fmt.Errorf("the reviewers of %s/%s: %w", org, repo, harness.ErrNotFound)
 	}
 	if a.reviewerErr != nil || a.list != nil {
 		return a.list, a.reviewerErr
@@ -93,7 +93,7 @@ func ofAgent(level reviewers.Level, rules reviewers.Rules) reviewers.RepositoryR
 
 func (a *api) BranchDiff(_ context.Context, org, repo, branch string) (code.Diff, error) {
 	if org != "acme" || repo != "website" || branch != "feature" {
-		return code.Diff{}, fmt.Errorf("the diff of %s/%s's %s: %w", org, repo, branch, reviewer.ErrNotFound)
+		return code.Diff{}, fmt.Errorf("the diff of %s/%s's %s: %w", org, repo, branch, harness.ErrNotFound)
 	}
 	return a.diff, a.diffErr
 }
@@ -104,7 +104,7 @@ func (a *api) File(_ context.Context, _, _, ref, p string) (code.File, error) {
 	}
 	text, ok := a.files[p]
 	if !ok || ref != "main" {
-		return code.File{}, fmt.Errorf("%s at %s: %w", p, ref, reviewer.ErrNotFound)
+		return code.File{}, fmt.Errorf("%s at %s: %w", p, ref, harness.ErrNotFound)
 	}
 	f := code.File{Path: p, Name: path.Base(p), Kind: code.KindBlob, Text: text}
 	if strings.HasSuffix(p, ".png") || slices.Contains(a.binary, p) {
@@ -232,7 +232,7 @@ func TestPrepare(t *testing.T) {
 			check: ended(agents.TaskFailed, "The review task names no repository, branch and commit to review.")},
 		{name: "a task that reviewed the head already", api: &api{diff: change("a.go"), reviews: []code.Review{review(code.ReviewApproved, created)}},
 			check: ended(agents.TaskSucceeded, "Reviewed aaaaaaaaaaaa: approved.", code.ReviewApproved)},
-		{name: "an agent that may not see the repository", api: &api{diff: change("a.go"), heldErr: fmt.Errorf("refused: %w", reviewer.ErrNotFound)},
+		{name: "an agent that may not see the repository", api: &api{diff: change("a.go"), heldErr: fmt.Errorf("refused: %w", harness.ErrNotFound)},
 			check: ended(agents.TaskFailed, "Critic lacks repo.read and reviews.submit on repository website: a review takes repo.read and reviews.submit there")},
 		{name: "an agent that may not submit reviews", api: &api{diff: change("a.go"), held: []string{"repo.read"}},
 			check: ended(agents.TaskFailed, "Critic lacks reviews.submit on repository website")},
@@ -247,7 +247,7 @@ func TestPrepare(t *testing.T) {
 		{name: "a reviewer of another agent", api: &api{diff: change("a.go"), list: []reviewers.RepositoryReviewer{{Level: reviewers.LevelRepository,
 			AgentName: "Scout", Agent: &agents.Principal{ID: uuid.New(), DisplayName: "Scout"}, Rules: reviewers.Rules{Branches: []string{"**"}}}}},
 			check: ended(agents.TaskFailed, "No reviewer of Critic's takes branch feature any more.")},
-		{name: "a branch that is gone", api: &api{diffErr: fmt.Errorf("gone: %w", reviewer.ErrNotFound)},
+		{name: "a branch that is gone", api: &api{diffErr: fmt.Errorf("gone: %w", harness.ErrNotFound)},
 			check: ended(agents.TaskFailed, "Branch feature is gone.")},
 		{name: "a branch that moved on", api: &api{diff: code.Diff{Head: strings.Repeat("c", 40)}},
 			check: ended(agents.TaskFailed, "Branch feature moved on from aaaaaaaaaaaa to cccccccccccc")},

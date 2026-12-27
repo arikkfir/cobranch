@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"cobranch.dev/internal/adapters/workspace"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/harness"
+	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/reviewer"
 	"cobranch.dev/internal/system/buildinfo"
 	"cobranch.dev/internal/system/config"
@@ -60,10 +62,12 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	if len(cfg.OpenCodeBinaries) > 0 {
 		tools = nil // OpenCode's own file, search and shell tools take their place
 	}
+	work := harness.NewIssueWork(api)
 	h := harness.New(api, model, cfg.MaxTurns, tools...).WithCheckout(ws).Handle(agents.KindReview, reviewer.New(api)).
-		Handle(agents.KindJob, harness.JobRun{})
+		Handle(agents.KindJob, harness.JobRun{}).Handle(issues.KindPlanTask, work).Handle(issues.KindTask, work)
 	if len(cfg.OpenCodeBinaries) > 0 {
-		h.WithCoder(opencode.New(opencode.Settings{Binaries: cfg.OpenCodeBinaries, Dir: cfg.Workspace, Env: ws.Environment(),
+		h.WithCoder(opencode.New(opencode.Settings{Binaries: cfg.OpenCodeBinaries, Dir: cfg.Workspace,
+			ConfigDir: filepath.Join(os.TempDir(), "cobranch-opencode"), Env: ws.Environment(),
 			Provider: cfg.ModelProvider, Model: cfg.Model, ModelURL: cfg.ModelURL.String(), MaxTokens: cfg.ModelMaxTokens,
 			MaxInputTokens: cfg.ModelMaxInputTokens, Version: buildinfo.Version()}))
 	}

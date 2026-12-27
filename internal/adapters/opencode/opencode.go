@@ -59,6 +59,9 @@ type Settings struct {
 	// Dir is the folder it starts in, the task's workspace. It reads no rules or configuration from there, which a
 	// branch may push: only what Cobranch gives it.
 	Dir string
+	// ConfigDir is the folder its configuration and the repository's rules are written in while it runs, the same in
+	// every pod of a conversation: OpenCode tells the model again of rules whose file moved.
+	ConfigDir string
 	// Env is the environment it and its shell commands get: the harness's own without Cobranch's variables.
 	Env []string
 	// Provider and Model name the agent's model, which it reaches at ModelURL, the pod's model proxy.
@@ -112,7 +115,8 @@ func (p *Program) Start(ctx context.Context, s harness.Session) (_ harness.Codin
 	if w.tools, err = serveTools(ctx, s.Tools, p.settings.Version, secrets[1]); err != nil {
 		return nil, err
 	}
-	if w.configDir, err = os.MkdirTemp("", "cobranch-opencode-"); err != nil {
+	w.configDir = p.settings.ConfigDir
+	if err = os.MkdirAll(w.configDir, 0o700); err != nil {
 		return nil, fmt.Errorf("making the folder of OpenCode's configuration: %w", err)
 	}
 	configFile, err := p.configure(s, w.configDir, w.tools.url(), secrets[1])

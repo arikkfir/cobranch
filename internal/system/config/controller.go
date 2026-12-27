@@ -75,7 +75,8 @@ type Agents struct {
 	// gateway of the operator's that speaks its protocol.
 	ProviderURLs JSON[map[string]string] `envconfig:"PROVIDER_URLS"`
 	// OpenCodeAgents are the usernames of the agents whose reviews OpenCode works, in place of the harness's own loop,
-	// while the two are compared; and OpenCodeImage holds its builds, which their pods copy in.
+	// while the two are compared; and OpenCodeImage holds its builds, which the pods of its tasks copy in: those reviews,
+	// and every agent's work on an issue.
 	OpenCodeAgents []string `envconfig:"OPENCODE_AGENTS"`
 	OpenCodeImage  string   `envconfig:"OPENCODE_IMAGE"`
 }

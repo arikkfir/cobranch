@@ -227,7 +227,7 @@ func (v vault) Receive(_ context.Context, principalID uuid.UUID, ids []uuid.UUID
 
 var settings = taskrunner.Settings{RunsPods: true, Lease: 2 * time.Minute, RoomRetry: 30 * time.Second, Timeout: 24 * time.Hour,
 	IdleTimeout: 30 * time.Minute, VanishGrace: time.Minute, RESTURL: "https://api.example.com/v1", GitURL: "https://git.example.com", MCPURL: "https://mcp.example.com", MaxTurns: 200,
-	ShellTimeout: 10 * time.Minute, MaxTokens: 8192}
+	ShellTimeout: 10 * time.Minute, MaxTokens: 8192, HasOpenCode: true}
 
 func task(change func(*taskrunner.Task)) taskrunner.Task {
 	t := taskrunner.Task{ID: id("aaaa"), OrgID: id("0001"), AgentID: id("a9e0"), Number: 7, OrgSlug: "acme", Provider: "anthropic",
@@ -241,24 +241,24 @@ func task(change func(*taskrunner.Task)) taskrunner.Task {
 // laterInDrive puts t in a drive, after an earlier task of it.
 func laterInDrive(t *taskrunner.Task) { t.DriveID, t.EarlierTaskID = id("d41e"), id("bbbb") }
 
-func TestDispatch(t *testing.T) {
+// dispatchCase is a task that Dispatch takes, and what the store and the cluster are asked.
+type dispatchCase struct {
+	name        string
+	queued      []taskrunner.Task
+	settings    func(*taskrunner.Settings)
+	vault       vault
+	startErr    error
+	ended       bool
+	wantOK      bool
+	wantErr     string
+	wantEvents  []string
+	wantCluster []string
+}
+
+// misconfiguredCases are TestDispatch's of a task that the installation or its agent isn't set up to start.
+func misconfiguredCases() []dispatchCase {
 	claimed := "claimed #7 until 09:02:00"
-	tests := []struct {
-		name        string
-		queued      []taskrunner.Task
-		settings    func(*taskrunner.Settings)
-		vault       vault
-		startErr    error
-		ended       bool
-		wantOK      bool
-		wantErr     string
-		wantEvents  []string
-		wantCluster []string
-	}{
-		{name: "nothing queued"},
-		{name: "a task", queued: []taskrunner.Task{task(nil)}, wantOK: true, wantEvents: []string{claimed, "running"},
-			wantCluster: []string{"prepared 0001", "started aaaa/1"}},
-		{name: "a drive's task, once the pod of the one before it is gone", queued: []taskrunner.Task{task(laterInDrive)}, wantOK: true, wantEvents: []string{claimed, "running"}, wantCluster: []string{"prepared 0001", "removed bbbb", "started aaaa/1"}},
+	return []dispatchCase{
 		{name: "an installation that runs no pods", queued: []taskrunner.Task{task(nil)}, settings: func(s *taskrunner.Settings) { s.RunsPods = false },
 			wantOK: true, wantEvents: []string{claimed, "failed: this installation runs no pods"}},
 		{name: "an agent without a model", queued: []taskrunner.Task{task(func(t *taskrunner.Task) { t.Provider, t.Model = "", "" })}, wantOK: true,
@@ -267,6 +267,18 @@ func TestDispatch(t *testing.T) {
 			wantEvents: []string{claimed, "failed: its model isn't in this installation's catalog: an admin picks another"}},
 		{name: "a provider without its key", queued: []taskrunner.Task{task(func(t *taskrunner.Task) { t.KeyID = uuid.Nil })}, wantOK: true,
 			wantEvents: []string{claimed, "failed: the organization's anthropic provider has no secret with its key"}},
+		{name: "a drive's task without an image of OpenCode", queued: []taskrunner.Task{task(laterInDrive)}, settings: func(s *taskrunner.Settings) { s.HasOpenCode = false }, wantOK: true,
+			wantEvents: []string{claimed, "failed: this installation names no image of OpenCode, which works its issues"}},
+	}
+}
+
+func TestDispatch(t *testing.T) {
+	claimed := "claimed #7 until 09:02:00"
+	tests := append(misconfiguredCases(), []dispatchCase{
+		{name: "nothing queued"},
+		{name: "a task", queued: []taskrunner.Task{task(nil)}, wantOK: true, wantEvents: []string{claimed, "running"},
+			wantCluster: []string{"prepared 0001", "started aaaa/1"}},
+		{name: "a drive's task, once the pod of the one before it is gone", queued: []taskrunner.Task{task(laterInDrive)}, wantOK: true, wantEvents: []string{claimed, "running"}, wantCluster: []string{"prepared 0001", "removed bbbb", "started aaaa/1"}},
 		{name: "a secret its agent may not read", queued: []taskrunner.Task{task(nil)}, vault: vault{refused: id("5ec1"), label: secrets.Label{Name: "github-token"}}, wantOK: true,
 			wantEvents: []string{claimed, `failed: its agent may not read the organization's secret "github-token", which it takes as API_TOKEN: grant it Secret reader on the secret`}},
 		{name: "a provider's key that is gone", queued: []taskrunner.Task{task(nil)}, vault: vault{refused: id("6e70"), missing: true}, wantOK: true,
@@ -284,7 +296,7 @@ func TestDispatch(t *testing.T) {
 			wantCluster: []string{"prepared 0001"}},
 		{name: "a task cancelled while its pod was made", queued: []taskrunner.Task{task(nil)}, ended: true, wantOK: true,
 			wantEvents: []string{claimed}, wantCluster: []string{"prepared 0001", "started aaaa/1", "removed aaaa"}},
-	}
+	}...)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := &store{queued: tt.queued, tokens: map[uuid.UUID]time.Time{}, ended: tt.ended}
@@ -342,7 +354,8 @@ func launchCases() []launchCase {
 		{name: "without an MCP server", settings: func(s *taskrunner.Settings) { s.MCPURL = "" }, wantEnv: with(base, "COBRANCH_GIT_URL", "https://git.example.com")},
 		{name: "a model whose most input the catalog says", task: func(t *taskrunner.Task) { t.MaxInputTokens = 128000 },
 			wantEnv: with(both, "COBRANCH_MODEL_MAX_INPUT_TOKENS", "128000")},
-		{name: "a drive's task, on its drive's volume", task: func(t *taskrunner.Task) { t.DriveID = id("d41e") }, wantEnv: both, wantVolume: "d41e"},
+		{name: "a drive's task, on its drive's volume and on OpenCode", task: func(t *taskrunner.Task) { t.DriveID = id("d41e") }, wantEnv: both,
+			wantVolume: "d41e", wantOpenCode: true},
 		{name: "a review of an agent on OpenCode", settings: onOpenCode, task: review("second-reviewer"), wantEnv: both, wantOpenCode: true},
 		{name: "a review of another agent", settings: onOpenCode, task: review("reviewer"), wantEnv: both},
 		{name: "a review where no agent is on OpenCode", task: review("scout"), wantEnv: both},

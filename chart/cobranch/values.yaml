@@ -15,8 +15,9 @@ images:
     repository: me-west1-docker.pkg.dev/arikkfir/cobranch/cobranch-back-office
     tag: ""
     pullPolicy: IfNotPresent
-  # OpenCode, the program that works the tasks of agents.openCode.agents, at the one version Cobranch drives, with the
-  # policy that allows it Cobranch's model provider alone: such a task's pod copies both beside the cobranch binary.
+  # OpenCode, the program that works the issues agents are assigned, and the reviews of agents.openCode.agents, at the
+  # one version Cobranch drives, with the policy that allows it Cobranch's model provider alone: such a task's pod copies
+  # both beside the cobranch binary.
   openCode:
     repository: me-west1-docker.pkg.dev/arikkfir/cobranch/cobranch-opencode
     tag: ""
@@ -562,7 +563,8 @@ agents:
   providerURLs: {}
   openCode:
     # The agents, by username, whose reviews OpenCode works instead of Cobranch's own loop, in the same pod and image,
-    # with images.openCode copied in: for comparing the two, until every task runs on OpenCode and this value goes.
+    # with images.openCode copied in: for comparing the two, until every task runs on OpenCode and this value goes. It
+    # works every agent's issues already.
     # OpenCode needs an image with glibc, or with musl and the C++ standard library (libstdc++ and libgcc), as
     # Cobranch's own has, and about 300Mi of memory beside the agent's tools.
     agents: []

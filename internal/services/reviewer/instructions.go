@@ -9,6 +9,7 @@ import (
 
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
+	"cobranch.dev/internal/services/harness"
 	"cobranch.dev/internal/services/jobs"
 	"cobranch.dev/internal/services/reviewers"
 )
@@ -69,29 +70,15 @@ func (rv *review) instructions(ctx context.Context, j reviewers.Joined) (string,
 	return strings.TrimPrefix(b.String(), "\n\n"), nil
 }
 
-// rulesFile is the file a repository keeps its rules for agents in.
-const rulesFile = "AGENTS.md"
-
-// agentRules are the repository's own rules for agents, as main holds them, for a program that reads them beside the
-// prompt: never the branch's copy, which the change may rewrite. Empty when main has none, and when the reviewers
-// include the file themselves, so that the model reads it once.
+// agentRules are the repository's own rules for agents, as main holds them (harness.RepositoryRules). Empty when the
+// reviewers include the file themselves, so that the model reads it once.
 func (rv *review) agentRules(ctx context.Context, included []string) (string, error) {
 	for _, pattern := range included {
-		if p, ok := cleaned(pattern); ok && jobs.Match(p, rulesFile) {
+		if p, ok := cleaned(pattern); ok && jobs.Match(p, harness.RulesFile) {
 			return "", nil
 		}
 	}
-	f, err := rv.api.File(ctx, rv.org, rv.task.RepoSlug, git.DefaultBranch, rulesFile)
-	if errors.Is(err, ErrNotFound) || err == nil && (f.Binary || f.Kind != code.KindBlob) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("reading %s's %s: %w", git.DefaultBranch, rulesFile, err)
-	}
-	if len(f.Text) > MaxIncluded {
-		return strings.ToValidUTF8(f.Text[:MaxIncluded], "") + fmt.Sprintf("\n\n[Cut: the file holds more than %d bytes.]", MaxIncluded), nil
-	}
-	return f.Text, nil
+	return harness.RepositoryRules(ctx, rv.api, rv.org, rv.task.RepoSlug) //nolint:wrapcheck // it says what it was reading
 }
 
 // includer reads the files of main that patterns name, each once, in the order the patterns name them, until it has
@@ -133,7 +120,7 @@ func (in *includer) file(ctx context.Context, name string) error {
 	}
 	in.seen[name] = true
 	f, err := in.rv.api.File(ctx, in.rv.org, in.rv.task.RepoSlug, git.DefaultBranch, name)
-	if errors.Is(err, ErrNotFound) || err == nil && (f.Binary || f.Kind != code.KindBlob) {
+	if errors.Is(err, harness.ErrNotFound) || err == nil && (f.Binary || f.Kind != code.KindBlob) {
 		return nil
 	}
 	if err != nil {
@@ -155,7 +142,7 @@ func (in *includer) walk(ctx context.Context, dir, pattern string) error {
 	}
 	in.dirs++
 	t, err := in.rv.api.Tree(ctx, in.rv.org, in.rv.task.RepoSlug, git.DefaultBranch, dir)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, harness.ErrNotFound) {
 		return nil
 	}
 	if err != nil {

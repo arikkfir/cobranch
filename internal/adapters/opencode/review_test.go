@@ -99,7 +99,7 @@ func (i *installation) BranchDiff(context.Context, string, string, string) (code
 
 func (i *installation) File(_ context.Context, _, _, ref, path string) (code.File, error) {
 	if ref != "main" || path != "AGENTS.md" {
-		return code.File{}, fmt.Errorf("%s at %s: %w", path, ref, reviewer.ErrNotFound)
+		return code.File{}, fmt.Errorf("%s at %s: %w", path, ref, harness.ErrNotFound)
 	}
 	return code.File{Path: path, Name: path, Kind: code.KindBlob, Text: rulesMark}, nil
 }

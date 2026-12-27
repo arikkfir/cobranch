@@ -299,6 +299,10 @@ type harnessCase struct {
 	startedAgo time.Duration
 	// program, when set, takes the task's turns in place of the harness's loop.
 	program *program
+	// drive, when set, is the drive the task works in.
+	drive *agents.WorkDrive
+	// checkout, when set, readies the task's workspace.
+	checkout *checkout
 }
 
 func TestRun(t *testing.T) {
@@ -508,7 +512,7 @@ func runCase(t *testing.T, tc harnessCase) {
 	if state == "" {
 		state = agents.TaskRunning
 	}
-	c := &cobranch{refuseAt: tc.refuseAt, entries: slices.Clone(tc.entries), work: agents.Work{OrgSlug: "acme", AgentInstructions: "Be brief.",
+	c := &cobranch{refuseAt: tc.refuseAt, entries: slices.Clone(tc.entries), work: agents.Work{OrgSlug: "acme", AgentInstructions: "Be brief.", Drive: tc.drive,
 		Task: agents.Task{Number: 7, Title: "Sweep", Instructions: "Sweep the floor.", State: state, Agent: agents.Principal{DisplayName: "Scout"},
 			AssignedBy: &agents.Principal{ID: uuid.New(), DisplayName: "Olivia"}, RepoSlug: "website", Branch: "tidy"}}}
 	m, e := &model{turns: tc.turns, err: tc.modelErr}, &echo{}
@@ -519,6 +523,9 @@ func runCase(t *testing.T, tc harnessCase) {
 	}
 	if tc.program != nil {
 		h.WithCoder(tc.program)
+	}
+	if tc.checkout != nil {
+		h.WithCheckout(tc.checkout)
 	}
 	err := h.Run(context.Background())
 	if (err != nil) != tc.wantErr {
