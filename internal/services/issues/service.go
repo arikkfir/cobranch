@@ -77,6 +77,7 @@ type Store interface {
 	ViewStore
 	ArtifactStore
 	AccessStore
+	DriveStore
 	// Link links a live branch to an issue by hand, beside the issues it works on, or sets the verb of its link to the
 	// issue by hand for a verb that isn't empty, and answers the link as it left it. A new link without a verb takes
 	// the one the branch's text gives the issue, or fixes. It records event issue.branch_linked, and the issue follows
@@ -134,6 +135,7 @@ type Service struct {
 	authz    *auth.Authorizer
 	agents   Agents
 	tasks    Tasks
+	comments Comments
 	notifier live.Notifier
 	files    Files
 	uploads  FileUploads
@@ -591,23 +593,32 @@ func (s *Service) checkAssigneeReads(ctx context.Context, issue Issue) error {
 	if issue.Assignee == nil {
 		return nil
 	}
-	reads, err := s.authz.Granted(ctx, issue.Assignee.ID, PermRead, auth.ScopeRepository, issue.Repository.ID)
+	reads, err := s.assigneeHolds(ctx, issue, PermRead)
 	if err != nil {
-		return fmt.Errorf("reading whether the assignee reads the issue: %w", err)
-	}
-	if !reads {
-		// The roles on the issue alone, since the store still has a moved one in the repository it leaves.
-		grants, err := s.store.Grants(ctx, issue.OrgID, issue.ID)
-		if err != nil {
-			return fmt.Errorf("listing who holds a role on the issue: %w", err)
-		}
-		reads = slices.ContainsFunc(grants, func(g Grant) bool { return g.Principal.ID == issue.Assignee.ID })
+		return err
 	}
 	if !reads {
 		return &orgs.ValidationError{Field: "assigneeID", Code: "assignee.unreadable",
 			Message: fmt.Sprintf("%s may not read the issues of this repository: give them a role that does, or assign someone else", issue.Assignee.DisplayName)}
 	}
 	return nil
+}
+
+// assigneeHolds reports whether issue's assignee holds permission on it, by a role on its repository or on the issue
+// itself.
+func (s *Service) assigneeHolds(ctx context.Context, issue Issue, permission string) (bool, error) {
+	held, err := s.authz.Granted(ctx, issue.Assignee.ID, permission, auth.ScopeRepository, issue.Repository.ID)
+	if err != nil || held {
+		return held, wrap("reading what the assignee may do with the issue", err)
+	}
+	// The roles on the issue alone, since the store still has a moved one in the repository it leaves.
+	grants, err := s.store.Grants(ctx, issue.OrgID, issue.ID)
+	if err != nil {
+		return false, fmt.Errorf("listing who holds a role on the issue: %w", err)
+	}
+	return slices.ContainsFunc(grants, func(g Grant) bool {
+		return g.Principal.ID == issue.Assignee.ID && slices.Contains(roles[g.Role].permissions, permission)
+	}), nil
 }
 
 // errRepositoryRequired refuses an issue without a repository: whoever may read issues there may read it.
@@ -653,7 +664,7 @@ func recordFailure(span trace.Span, what string, err error) error {
 		errors.Is(err, ErrTooManyViews), errors.Is(err, ErrBuiltInView), errors.Is(err, ErrNumberTaken),
 		errors.Is(err, ErrArtifactNotFound), errors.Is(err, ErrArtifactAttached), errors.Is(err, ErrArtifactChanged), errors.Is(err, ErrGranteeNotFound),
 		errors.Is(err, artifacts.ErrFilesBusy), errors.Is(err, artifacts.ErrUploadInterrupted), errors.Is(err, auth.ErrUnauthenticated),
-		errors.As(err, new(*limits.ExceededError)):
+		errors.As(err, new(*limits.ExceededError)), ofDrive(err):
 		return err
 	}
 	span.RecordError(err)
@@ -668,7 +679,7 @@ func wrap(what string, err error) error {
 		return nil
 	case errors.Is(err, ErrNotFound), errors.Is(err, ErrChanged), errors.Is(err, ErrBranchNotFound), errors.Is(err, ErrLabelNotFound),
 		errors.Is(err, ErrLabelChanged), errors.Is(err, ErrLabelTaken), errors.Is(err, ErrArtifactNotFound), errors.Is(err, ErrArtifactAttached),
-		errors.Is(err, ErrArtifactChanged), errors.Is(err, ErrGranteeNotFound), errors.As(err, new(*RelationError)):
+		errors.Is(err, ErrArtifactChanged), errors.Is(err, ErrGranteeNotFound), errors.As(err, new(*RelationError)), ofDrive(err):
 		return err
 	}
 	return fmt.Errorf("%s: %w", what, err)

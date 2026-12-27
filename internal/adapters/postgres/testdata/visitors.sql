@@ -80,7 +80,7 @@ BEGIN
     INSERT INTO chat_threads (id, org_id, conversation_id) VALUES (gen_random_uuid(), org, conversation) RETURNING id INTO thread;
     INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES (gen_random_uuid(), thread, org, author, 'Between us');
     INSERT INTO events (actor_id, org_id, kind, subject_id) VALUES
-        (author, org, 'issue.created', issue), (author, org, 'chat.message', issue), (author, org, 'chat.message', branch),
+        (author, org, 'issue.created', issue), (author, org, 'issue.drive_approved', issue), (author, org, 'chat.message', issue), (author, org, 'chat.message', branch),
         (author, org, 'issue.created', loose_issue), (author, org, 'chat.message', loose_issue),
         (author, org, 'chat.message', conversation), (author, org, 'repository.created', repo);
     INSERT INTO artifacts (id, org_id, repo_id, title, kind, public_access) VALUES

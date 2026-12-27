@@ -33,8 +33,8 @@ const (
 
 // ShownProperties lists what a view may show of each issue, beside its subject line: a table's columns, a board's
 // cards.
-var ShownProperties = []Property{PropertyIdentifier, PropertyStatus, PropertyPriority, PropertyEstimate, PropertyAssignee, PropertyCreator,
-	PropertyLabels, PropertyRepository, PropertyEpic, PropertyProgress, PropertyBranches, PropertyBlockedBy, PropertyCreated, PropertyUpdated, PropertyClosed}
+var ShownProperties = []Property{PropertyIdentifier, PropertyStatus, PropertyPriority, PropertyEstimate, PropertyAssignee, PropertyAgent,
+	PropertyCreator, PropertyLabels, PropertyRepository, PropertyEpic, PropertyProgress, PropertyBranches, PropertyBlockedBy, PropertyCreated, PropertyUpdated, PropertyClosed}
 
 // Definition is what a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows.
 // A board's columns are its first grouping, and its swim-lanes its second.
@@ -182,7 +182,7 @@ func builtInView(name string) (View, bool) {
 
 // ValidateDefinition refuses a definition that can't be drawn, and answers it with its defaults: a table for no
 // layout, the default properties for none, separate grids for no group layout, and a board's columns by status for no
-// grouping. A board's columns don't come from the creator.
+// grouping. A board's columns don't come from the creator or the agent's state.
 func ValidateDefinition(d Definition) (Definition, error) {
 	switch d.Layout {
 	case "":
@@ -205,8 +205,8 @@ func ValidateDefinition(d Definition) (Definition, error) {
 		if len(d.GroupBy) == 0 {
 			d.GroupBy = []Property{PropertyStatus}
 		}
-		if d.GroupBy[0] == PropertyCreator {
-			return Definition{}, &orgs.ValidationError{Field: "groupBy", Code: "group_by.invalid", Message: "a board's columns don't come from the creator"}
+		if d.GroupBy[0] == PropertyCreator || d.GroupBy[0] == PropertyAgent {
+			return Definition{}, &orgs.ValidationError{Field: "groupBy", Code: "group_by.invalid", Message: "a board's columns don't come from the creator or the agent"}
 		}
 	}
 	if len(d.Properties) == 0 {
@@ -215,7 +215,7 @@ func ValidateDefinition(d Definition) (Definition, error) {
 	for n, p := range d.Properties {
 		if !slices.Contains(ShownProperties, p) || slices.Contains(d.Properties[:n], p) {
 			return Definition{}, &orgs.ValidationError{Field: "properties", Code: "properties.invalid",
-				Message: "show some of identifier, status, priority, estimate, assignee, creator, labels, repository, epic, progress, branches, blocked_by, created, updated and closed, each once"}
+				Message: "show some of identifier, status, priority, estimate, assignee, agent, creator, labels, repository, epic, progress, branches, blocked_by, created, updated and closed, each once"}
 		}
 	}
 	if d.Filter.Match == "" {

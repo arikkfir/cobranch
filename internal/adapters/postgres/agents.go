@@ -500,7 +500,7 @@ func task(r taskRow) agents.Task {
 	if t.IssueID != nil {
 		out.IssueID = *t.IssueID
 	}
-	out.SubjectIssueID, out.IssueRepoID = orNil(r.subjectIssueID), orNil(r.issueRepoID)
+	out.SubjectIssueID, out.IssueRepoID, out.DriveID = orNil(r.subjectIssueID), orNil(r.issueRepoID), orNil(t.DriveID)
 	out.SHA = orEmpty(t.Sha)
 	if t.RunID != nil && r.run != nil {
 		out.RunID, out.RunNumber = *t.RunID, *r.run
@@ -599,7 +599,7 @@ func (s *AgentStore) Assign(ctx context.Context, actor uuid.UUID, t agents.Task)
 		}
 		p := queries.InsertTaskParams{ID: t.ID, OrgID: t.OrgID, Number: number, AgentID: t.Agent.ID, Kind: t.Kind, Title: t.Title,
 			Instructions: t.Instructions, RepoID: idOrNil(t.RepoID), BranchID: idOrNil(t.BranchID), ThreadID: idOrNil(t.ThreadID),
-			IssueID: idOrNil(t.IssueID), Sha: optional(t.SHA), Private: t.Private}
+			IssueID: idOrNil(t.IssueID), DriveID: idOrNil(t.DriveID), Sha: optional(t.SHA), Private: t.Private}
 		if t.AssignedBy != nil {
 			p.AssignedBy = &t.AssignedBy.ID
 		}
@@ -670,6 +670,9 @@ func (s *AgentStore) Cancel(ctx context.Context, actor, orgID uuid.UUID, number,
 			return fmt.Errorf("cancelling task %d: %w", number, err)
 		}
 		if err := orgEvent(ctx, q, &orgID, actor, "task.cancelled", row.ID, map[string]any{"number": number}); err != nil {
+			return err
+		}
+		if err := followTask(ctx, q, actor, row.ID, agents.TaskCancelled); err != nil {
 			return err
 		}
 		if err := restatusReviewed(ctx, q, row.Kind, row.RepoID, row.Sha); err != nil {

@@ -220,6 +220,8 @@ type Task struct {
 	ThreadID uuid.UUID
 	// IssueID is the issue it works on, for a task its assignment to the issue gave it; uuid.Nil for none.
 	IssueID uuid.UUID
+	// DriveID is the drive of that issue it works in, when an agent's drive gave it; uuid.Nil for none.
+	DriveID uuid.UUID
 	// SubjectIssueID is the issue it is about, whether it works on it or talks in its chat; uuid.Nil for none, and for
 	// an issue deleted since.
 	SubjectIssueID uuid.UUID

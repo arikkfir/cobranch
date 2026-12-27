@@ -11,16 +11,21 @@ import (
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/agents/agentstest"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats/chatstest"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/issues/issuestest"
 	"cobranch.dev/internal/services/orgs"
 )
+
+// websiteHead is the head of website's default branch.
+const websiteHead = "0123456789abcdef0123456789abcdef01234567"
 
 // agentFixture is the issues fixture with an agent, Builder, which the service hands issues to, and Tara, a member
 // whose role writes issues but assigns no agents.
 type agentFixture struct {
 	*fixture
 	tasks   *agentstest.Store
+	chats   *chatstest.Store
 	builder agents.Agent
 	tara    issues.Viewer
 }
@@ -31,8 +36,9 @@ func newAgentFixture(t *testing.T) *agentFixture {
 	f.builder = f.tasks.AddAgent(agents.Agent{OrgID: f.acme.ID, Name: "Builder"})
 	f.orgs.AddUser(f.builder.ID, "Builder")
 	f.store.Agents[f.builder.ID] = f.acme.ID
+	f.orgs.Grant(f.builder.ID, auth.RoleGuest, auth.ScopeOrganization, f.acme.ID)
 	f.orgs.Grant(f.builder.ID, auth.RoleDeveloper, auth.ScopeRepository, f.website.ID)
-	f.orgs.Grant(f.builder.ID, auth.RoleReader, auth.ScopeRepository, f.secret.ID)
+	f.orgs.Grant(f.builder.ID, auth.RoleDeveloper, auth.ScopeRepository, f.secret.ID)
 	f.tasks.Repos[f.website.ID] = agentstest.Repository{Org: f.acme.ID, Slug: "website"}
 	f.tasks.Repos[f.secret.ID] = agentstest.Repository{Org: f.acme.ID, Slug: "secret"}
 	for _, v := range []issues.Viewer{f.olivia, f.max} {
@@ -44,8 +50,10 @@ func newAgentFixture(t *testing.T) *agentFixture {
 	f.orgs.AddUser(f.tara.ID, "Tara")
 	f.orgs.AddMember(f.acme.ID, f.tara.ID, tracker.ID)
 	f.orgs.Grant(f.tara.ID, auth.RoleReader, auth.ScopeRepository, f.website.ID)
-	f.service.WithAgents(agents.NewService(f.tasks, auth.NewAuthorizer(f.orgs)), f.tasks)
-	f.store.TaskOf = issuestest.TasksOf(f.tasks.KeptTasks)
+	f.chats = chatstest.NewStore()
+	f.store.Heads = map[uuid.UUID]string{f.website.ID: websiteHead}
+	f.service.WithAgents(agents.NewService(f.tasks, auth.NewAuthorizer(f.orgs)), f.tasks, issuestest.Comments{Store: f.chats, Issues: f.store})
+	f.store.Tasks = f.tasks
 	return f
 }
 
@@ -67,8 +75,9 @@ func TestCreateAssignedToAnAgent(t *testing.T) {
 		t.Fatalf("Create = assignee %+v, task %+v; want Builder and task 1, queued", got.Assignee, got.Task)
 	}
 	task := f.task(t, 1)
-	want := agents.Task{Kind: issues.KindTask, IssueID: got.ID, Title: "ACME-1 Fix the login", Instructions: "It **fails**.", RepoID: f.website.ID}
-	if task.Kind != want.Kind || task.IssueID != want.IssueID || task.Title != want.Title || task.Instructions != want.Instructions ||
+	want := agents.Task{Kind: issues.KindPlanTask, IssueID: got.ID, Title: "Plan ACME-1 Fix the login", RepoID: f.website.ID, SHA: websiteHead}
+	if task.Kind != want.Kind || task.IssueID != want.IssueID || task.Title != want.Title || task.SHA != want.SHA ||
+		!strings.HasPrefix(task.Instructions, "Issue ACME-1 is assigned to you.") || !strings.HasSuffix(task.Instructions, "\n\nIt **fails**.") ||
 		task.RepoID != want.RepoID || task.Agent.ID != f.builder.ID || task.AssignedBy == nil || task.AssignedBy.ID != f.max.ID {
 		t.Errorf("task = %+v; want %+v by Max", task, want)
 	}
@@ -105,18 +114,18 @@ func TestAssignAnAgent(t *testing.T) {
 		title, instructions string
 	}{
 		{name: "a member", v: func(f *agentFixture) issues.Viewer { return f.max },
-			in: func(*agentFixture) issues.Input { return issues.Input{Title: "Fix"} }, title: "ACME-1 Fix"},
+			in: func(*agentFixture) issues.Input { return issues.Input{Title: "Fix"} }, title: "Plan ACME-1 Fix"},
 		{name: "a long title and description", v: func(f *agentFixture) issues.Viewer { return f.max },
 			in: func(*agentFixture) issues.Input {
 				return issues.Input{Title: strings.Repeat("t", issues.MaxTitle), Description: long}
 			},
-			title: "ACME-1 " + strings.Repeat("t", agents.MaxTitle-len("ACME-1 ")), instructions: "…the description goes on: read the issue for the rest."},
+			title: "Plan ACME-1 " + strings.Repeat("t", agents.MaxTitle-len("Plan ACME-1 ")), instructions: "…it goes on: read the issue and its comments for the rest."},
 		{name: "without agents.assign", v: func(f *agentFixture) issues.Viewer { return f.tara },
 			in: func(*agentFixture) issues.Input { return issues.Input{Title: "Fix"} }, want: auth.ErrForbidden},
 		{name: "a repository the assigner doesn't read", v: func(f *agentFixture) issues.Viewer { return f.tom },
 			in: func(f *agentFixture) issues.Input { return issues.Input{Title: "Fix", RepositoryID: f.secret.ID} }, want: &orgs.ValidationError{}},
 		{name: "the Owner, in any repository", v: func(f *agentFixture) issues.Viewer { return f.olivia },
-			in: func(f *agentFixture) issues.Input { return issues.Input{Title: "Fix", RepositoryID: f.secret.ID} }, title: "ACME-1 Fix"},
+			in: func(f *agentFixture) issues.Input { return issues.Input{Title: "Fix", RepositoryID: f.secret.ID} }, title: "Plan ACME-1 Fix"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,8 +177,8 @@ func TestReassignFromAnAgent(t *testing.T) {
 	if _, err = f.service.Update(context.Background(), f.max, f.acme.ID, created.Number, issues.Patch{AssigneeID: &builder, Status: &done}); err != nil {
 		t.Fatal(err)
 	}
-	if task := f.task(t, 3); task.State != agents.TaskQueued {
-		t.Errorf("closing the issue = task %s; want it left to run", task.State)
+	if got, err := f.tasks.Task(context.Background(), f.acme.ID, 3); err == nil {
+		t.Errorf("closing the issue as it was assigned gave the agent task %+v; want none", got)
 	}
 }
 

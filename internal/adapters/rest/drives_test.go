@@ -1,0 +1,101 @@
+package rest
+
+import (
+	"net/http"
+	"testing"
+
+	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/auth"
+)
+
+// scoutEnds is a viewer once Scout's task of number ended in state.
+func scoutEnds(number int64, state agents.TaskState, viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixture) *auth.Authentication {
+	return func(f *orgFixture) *auth.Authentication {
+		f.agentStore.SetState(f.acme.ID, number, state)
+		return viewer(f)
+	}
+}
+
+// TestDriveAPI has Max assign ACME-1 to Scout, who plans, and direct Scout's work until the issue is assigned away.
+func TestDriveAPI(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	withIssues(maxim)(f)
+	const drive = "/drive"
+	post := func(name string, viewer func(f *orgFixture) *auth.Authentication, path, body string, status int, code string, want ...string) chatStep {
+		return chatStep{name: name, viewer: viewer, method: http.MethodPost, path: drive + path, body: body, wantStatus: status, wantCode: code, want: want}
+	}
+	steps := []chatStep{
+		{name: "an issue no agent was assigned", viewer: maxim, method: http.MethodGet, path: drive, wantStatus: 404, wantCode: "drive.not_found"},
+		post("nor one to plan", agentOnTask(1), "/plans", `{"body":"I fix it."}`, 403, "auth.forbidden"),
+		{name: "Max assigns Scout", viewer: maxim, method: http.MethodPatch, body: `{"assigneeID":"` + f.scout.ID.String() + `"}`, ifMatch: "*", wantStatus: 200,
+			want: []string{`"drive":{"paused":false,"state":"planning"}`}},
+		{name: "Scout plans", viewer: maxim, method: http.MethodGet, path: drive, wantStatus: 200, wantTag: `"1-`,
+			want: []string{`"state":"planning"`, `"plans":[]`, `"task":{"number":4,"state":"queued"}`, `"assignedBy":{"displayName":"Max"`, `"agent":{"displayName":"Scout"`}},
+		{name: "which Max holds", viewer: maxim, method: http.MethodGet, path: drive + "?waitSeconds=1", ifNoneMatch: "{tag}", wantStatus: 304, wantTag: `"1-`},
+		{name: "until the task moves on", viewer: scoutEnds(4, agents.TaskRunning, maxim), method: http.MethodGet, path: drive, ifNoneMatch: "{tag}", wantStatus: 200,
+			wantTag: `"1-`, newTag: true, want: []string{`"state":"running"`}},
+		{name: "a stranger finds no issue", viewer: nia, method: http.MethodGet, path: drive, wantStatus: 404, wantCode: "organization.not_found"},
+
+		post("Max plans nothing for Scout", maxim, "/plans", `{"body":"I fix it."}`, 403, "auth.forbidden"),
+		post("nor does another of Scout's tasks", agentOnTask(1), "/plans", `{"body":"I fix it."}`, 403, "auth.forbidden"),
+		post("an empty plan", agentOnTask(4), "/plans", `{"body":" "}`, 400, "body.empty"),
+		{name: "Scout posts its plan", viewer: agentOnTask(4), method: http.MethodPost, path: drive + "/plans", body: `{"body":"I fix it."}`, wantStatus: 201, wantTag: `"2-`,
+			want:       []string{`"state":"needs_you"`, `"needs":"approval"`, `"messageID":"{message}"`, `"thread":"{thread}"`, `"number":1`, `"state":"waiting"`, `"body":"I fix it."`, `"taskNumber":4`},
+			wantHeader: map[string]string{"Location": "/v1/orgs/acme/issues/1/chat/threads/{thread}/messages/{message}"}},
+		{name: "the same one again", viewer: agentOnTask(4), method: http.MethodPost, path: drive + "/plans", body: `{"body":"I fix it."}`, wantStatus: 201, wantTag: `"2-`},
+		{name: "the issue needs a person", viewer: maxim, method: http.MethodGet, wantStatus: 200, want: []string{`"drive":{"needs":"approval","paused":false,"state":"needs_you","waitingPlan":1}`}},
+		{name: "the plan stays as it was read", viewer: agentOnTask(4), method: http.MethodPatch, path: "/chat/threads/{thread}/messages/{message}", body: `{"body":"I drop the table."}`,
+			ifMatch: "*", wantStatus: 409, wantCode: "message.plan"},
+
+		post("Scout approves nothing", agentOnTask(4), "/plans/1/approve", "", 403, "auth.forbidden"),
+		post("no such plan", maxim, "/plans/7/approve", "", 404, "plan.not_found"),
+		post("a request that says nothing", maxim, "/plans/1/request-changes", `{"body":""}`, 400, "body.empty"),
+		post("Max asks for changes", scoutEnds(4, agents.TaskSucceeded, maxim), "/plans/1/request-changes", `{"body":"Test it too."}`, 200, "",
+			`"state":"planning"`, `"state":"changes_asked"`, `"request":"Test it too."`, `"answeredBy":{"displayName":"Max"`, `"task":{"number":5,"state":"queued"}`),
+		post("Scout plans again", agentOnTask(5), "/plans", `{"body":"I fix it, and test it."}`, 201, "", `"number":2`, `"state":"needs_you"`),
+		post("the first plan was answered", maxim, "/plans/1/approve", "", 409, "plan.answered"),
+
+		post("nothing to resume", maxim, "/resume", "", 409, "drive.runs"),
+		post("Max pauses Scout", maxim, "/pause", "", 200, "", `"pausedAt":"`, `"pausedBy":{"displayName":"Max"`, `"state":"needs_you"`),
+		post("who is paused", maxim, "/pause", "", 409, "drive.paused"),
+		post("and approves meanwhile, which starts nothing", maxim, "/plans/2/approve", "", 200, "", `"state":"working"`, `"state":"approved"`, `"task":{"number":5,`),
+		post("until Max resumes", maxim, "/resume", "", 200, "", `"state":"working"`, `"task":{"number":6,"state":"queued"}`),
+		{name: "the activity tells it", viewer: maxim, method: http.MethodGet, path: "/activity", wantStatus: 200, want: []string{
+			`"drive":{"agentName":"Scout","needs":"approval","plan":1}`, `"kind":"issue.drive_needs_you"`, `"kind":"issue.drive_changes_asked"`, `"drive":{"agentName":"Scout","plan":2}`,
+			`"kind":"issue.drive_approved"`, `"kind":"issue.drive_paused"`, `"kind":"issue.drive_resumed"`}},
+
+		{name: "Max takes the issue away", viewer: maxim, method: http.MethodPatch, body: `{"assigneeID":null}`, ifMatch: "*", wantStatus: 200},
+		{name: "which ends Scout's work", viewer: maxim, method: http.MethodGet, path: drive, wantStatus: 200,
+			want: []string{`"state":"ended"`, `"endReason":"reassigned"`, `"endedAt":"`, `"task":{"number":6,"state":"cancelled"}`}},
+		post("for good", maxim, "/pause", "", 409, "drive.ended"),
+	}
+	var ids chatIDs
+	for _, s := range steps {
+		s.run(t, f, "/v1/orgs/acme/issues/1", &ids)
+	}
+}
+
+// TestDriveFilterAPI finds the issues whose agents wait for a person, and groups the issues by where their agents stand.
+func TestDriveFilterAPI(t *testing.T) {
+	t.Parallel()
+	const list = "/v1/orgs/acme/issues"
+	planned := func(f *orgFixture) *auth.Authentication {
+		withScoutsIssue(maxim)(f)
+		if rec := f.call(agentOnTask(4)(f), http.MethodPost, list+"/1/drive/plans", `{"body":"I fix it."}`); rec.Code != http.StatusCreated {
+			panic(rec.Body.String())
+		}
+		return &f.max
+	}
+	agent := func(test string) func(*orgFixture) string {
+		return fixed(list + "?" + filtered(`{"conditions":[{"property":"agent",`+test+`}]}`))
+	}
+	runOrgCases(t, []orgCase{
+		{name: "those that need a person", viewer: planned, method: http.MethodGet, path: agent(`"operator":"is","values":["needs_you"]`), wantStatus: 200,
+			check: issuesListed("ACME-1")},
+		{name: "those no agent works on", viewer: planned, method: http.MethodGet, path: agent(`"operator":"is_not_set"`), wantStatus: 200,
+			check: issuesListed("ACME-3", "ACME-2")},
+		{name: "a state no agent stands in", viewer: planned, method: http.MethodGet, path: agent(`"operator":"is","values":["ended"]`), wantStatus: 400, wantCode: "filter.invalid"},
+		{name: "in groups", viewer: planned, method: http.MethodGet, path: fixed(list + "?groupBy=agent&sort=agent"), wantStatus: 200, check: issuesListed("ACME-1", "ACME-3", "ACME-2")},
+	})
+}

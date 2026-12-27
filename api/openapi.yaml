@@ -5963,6 +5963,220 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive:
+    get:
+      operationId: getIssueDrive
+      summary: >-
+        The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes
+        or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no
+        agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for
+        the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The drive.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "304":
+          description: The drive is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/plans:
+    post:
+      operationId: postIssuePlan
+      summary: >-
+        Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in
+        place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it
+        takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers
+        409 drive.paused, and one that ended drive.ended.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePlanInput"
+      responses:
+        "201":
+          description: The drive, which waits for a person. Location is the plan's message.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/plans/{plan}/approve:
+    post:
+      operationId: approveIssuePlan
+      summary: >-
+        Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a
+        paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its
+        repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan
+        that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended
+        drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+        - $ref: "#/components/parameters/plan"
+      responses:
+        "200":
+          description: The drive, which works.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes:
+    post:
+      operationId: requestIssuePlanChanges
+      summary: >-
+        Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a
+        task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization,
+        issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A
+        plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, and one whose assigner may
+        no longer assign the agent drive.assigner_gone.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+        - $ref: "#/components/parameters/plan"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePlanChangesInput"
+      responses:
+        "200":
+          description: The drive, which plans again.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/pause:
+    post:
+      operationId: pauseIssueDrive
+      summary: >-
+        Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off,
+        and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the
+        issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers
+        409 drive.paused, and one that ended drive.ended.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+      responses:
+        "200":
+          description: The drive, paused.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/resume:
+    post:
+      operationId: resumeIssueDrive
+      summary: >-
+        Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan. A new task
+        goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes agents.assign at
+        the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no
+        agent's work. A drive that is neither answers 409 drive.runs, one that ended drive.ended, and one whose assigner
+        may no longer assign the agent drive.assigner_gone.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+      responses:
+        "200":
+          description: The drive, resumed.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/issues/{number}/activity:
     get:
       operationId: listIssueActivity
@@ -6252,7 +6466,8 @@ paths:
       summary: >-
         Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the
         organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the
-        answer is 428. A deleted message answers 409.
+        answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new
+        version instead.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -12889,6 +13104,13 @@ components:
       description: The issue's number in its organization, such as 42 for ACME-42.
       schema:
         type: integer
+    plan:
+      name: plan
+      in: path
+      required: true
+      description: The plan's number in its drive, from 1.
+      schema:
+        type: integer
     relationKind:
       name: kind
       in: path
@@ -15450,6 +15672,8 @@ components:
           $ref: "#/components/schemas/Principal"
         task:
           $ref: "#/components/schemas/IssueTask"
+        drive:
+          $ref: "#/components/schemas/IssueDrive"
         repository:
           $ref: "#/components/schemas/IssueRepository"
         branch:
@@ -15559,6 +15783,151 @@ components:
           format: int64
         state:
           $ref: "#/components/schemas/TaskState"
+    IssueDrive:
+      type: object
+      description: Where the agent that works on an issue stands, as getIssueDrive says in full; absent when none does, and to a visitor, who reads no agent's work.
+      required: [state, paused]
+      properties:
+        state:
+          $ref: "#/components/schemas/DriveState"
+        needs:
+          $ref: "#/components/schemas/DriveNeed"
+        paused:
+          type: boolean
+          description: Whether a person paused it, which leaves its state as it is.
+        waitingPlan:
+          type: integer
+          description: The number of the plan that waits for a person's answer; absent for none.
+    DriveState:
+      type: string
+      description: >-
+        Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a
+        person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+      enum: [planning, needs_you, working, asleep, ended]
+      x-enum-varnames: [DriveStatePlanning, DriveStateNeedsYou, DriveStateWorking, DriveStateAsleep, DriveStateEnded]
+    DriveNeed:
+      type: string
+      description: >-
+        What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a
+        question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+      enum: [approval, answer, resume]
+    Drive:
+      type: object
+      description: One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
+      required: [id, agent, state, plans, createdAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        agent:
+          $ref: "#/components/schemas/Principal"
+        assignedBy:
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+          description: Who assigned the issue to the agent, whose permissions cap each of its tasks; absent once they are gone.
+        state:
+          $ref: "#/components/schemas/DriveState"
+        needs:
+          $ref: "#/components/schemas/DriveNeed"
+        pausedAt:
+          type: string
+          format: date-time
+          description: When a person paused it; absent while it isn't. A paused drive keeps its state and starts no task.
+        pausedBy:
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+          description: Who paused it; absent while it isn't, and once they are gone.
+        endedAt:
+          type: string
+          format: date-time
+          description: When it ended; absent while it is live.
+        endReason:
+          type: string
+          description: Why it ended; absent while it is live.
+          enum: [reassigned, issue_closed]
+        task:
+          $ref: "#/components/schemas/IssueTask"
+        thread:
+          type: string
+          format: uuid
+          description: The thread of the issue's chat that its plans and its tasks talk in; absent until one does.
+        plans:
+          type: array
+          description: Its plans, the first first. Only the newest may wait for an answer.
+          items:
+            $ref: "#/components/schemas/DrivePlan"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+          description: Counts its changes from 1.
+    DrivePlan:
+      type: object
+      description: One version of what an agent means to do about an issue, a message of the issue's chat.
+      required: [number, state, messageID, threadID, body, postedAt]
+      properties:
+        number:
+          type: integer
+          description: Its number in its drive, from 1.
+        state:
+          type: string
+          description: >-
+            What became of it: waiting for a person's answer; approved; changes_asked; replaced by a newer one before
+            anyone answered it; or closed with its drive, unanswered.
+          enum: [waiting, approved, changes_asked, replaced, closed]
+        messageID:
+          type: string
+          format: uuid
+        threadID:
+          type: string
+          format: uuid
+        body:
+          type: string
+          description: What it says, in Markdown; empty once its message was deleted.
+        taskNumber:
+          type: integer
+          format: int64
+          description: The task that wrote it; absent once the task is gone.
+        postedAt:
+          type: string
+          format: date-time
+        answeredBy:
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+          description: Who approved it or asked for changes to it; absent while nobody has, and once they are gone.
+        answeredAt:
+          type: string
+          format: date-time
+        replyID:
+          type: string
+          format: uuid
+          description: The message that asks for changes to it; absent for none.
+        request:
+          type: string
+          description: The changes asked for, in Markdown; absent for none.
+    IssuePlanInput:
+      type: object
+      description: What an agent means to do about an issue.
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: The whole plan, in Markdown, 1 to 20000 characters. A new version repeats what stays.
+    IssuePlanChangesInput:
+      type: object
+      description: The changes a person wants in an agent's plan.
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: The changes, in Markdown, 1 to 20000 characters.
     IssueRepository:
       type: object
       description: The repository an issue belongs to; absent for a viewer who doesn't read it.
@@ -15630,7 +15999,8 @@ components:
         priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six,
         with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, labels,
         repository, branches and relations take those six, with IDs, or none; assignee and creator also take me, the
-        viewer. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339.
+        viewer. Agent takes those six, with where the agent that works on the issue stands: needs_you, planning,
+        working, asleep or paused, or none for an issue no agent works on. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339.
         Text takes contains, with the text to look for in the subject line or the description, or an identifier such as
         ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and
         is_not_set none. A filter holds at most 100 values in all.
@@ -15638,7 +16008,7 @@ components:
       properties:
         property:
           type: string
-          enum: [identifier, kind, status, priority, estimate, assignee, creator, labels, repository, epic, branches, relations, created, updated, closed, text]
+          enum: [identifier, kind, status, priority, estimate, assignee, agent, creator, labels, repository, epic, branches, relations, created, updated, closed, text]
         operator:
           type: string
           enum: [is, is_not, any_of, none_of, is_set, is_not_set, before, after, contains]
@@ -15651,7 +16021,7 @@ components:
     IssueGroupProperty:
       type: string
       description: What a list groups by.
-      enum: [status, priority, estimate, assignee, labels, repository, epic, creator]
+      enum: [status, priority, estimate, assignee, agent, labels, repository, epic, creator]
     IssueGroups:
       type: object
       description: How many issues a list holds, in all and in each of its groups.
@@ -15678,7 +16048,7 @@ components:
       properties:
         value:
           type: string
-          description: A status's, a priority's or an estimate's name, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
+          description: A status's, a priority's or an estimate's name, where an agent stands, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
         count:
           type: integer
         principal:
@@ -15715,8 +16085,8 @@ components:
       type: object
       description: >-
         What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its
-        subject line. A board's columns are its first grouping, by status when it names none, and never by the creator.
-        Its swim-lanes are its second.
+        subject line. A board's columns are its first grouping, by status when it names none, and never by the
+        creator or the agent. Its swim-lanes are its second.
       properties:
         layout:
           type: string
@@ -15740,7 +16110,7 @@ components:
           description: What a table's columns or a board's cards show; when none are named, identifier, status, priority, estimate, assignee, labels, repository and updated.
           items:
             type: string
-            enum: [identifier, status, priority, estimate, assignee, creator, labels, repository, epic, progress, branches, blocked_by, created, updated, closed]
+            enum: [identifier, status, priority, estimate, assignee, agent, creator, labels, repository, epic, progress, branches, blocked_by, created, updated, closed]
         groupLayout:
           type: string
           enum: [grids, tree]
@@ -15839,7 +16209,7 @@ components:
         assigneeID:
           type: string
           format: uuid
-          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads.
+          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (400 assignee.readonly). An agent an epic is assigned to starts nothing.
         repositoryID:
           type: string
           format: uuid
@@ -15947,7 +16317,7 @@ components:
         assigneeID:
           type: [string, "null"]
           format: uuid
-          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads; or null for nobody. Moving the issue from an agent cancels the agent's task, unless it has ended.
+          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (400 assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive.
         repositoryID:
           type: [string, "null"]
           format: uuid
@@ -16044,7 +16414,8 @@ components:
           description: >-
             issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked,
             issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened,
-            issue.artifact_closed, issue.artifact_removed or issue.task_started.
+            issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved,
+            issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
         actor:
           $ref: "#/components/schemas/Principal"
         app:
@@ -16069,6 +16440,8 @@ components:
           $ref: "#/components/schemas/IssueEventRelation"
         artifact:
           $ref: "#/components/schemas/IssueEventArtifact"
+        drive:
+          $ref: "#/components/schemas/IssueEventDrive"
     IssueEventCause:
       type: object
       description: >-
@@ -16126,6 +16499,21 @@ components:
         title:
           type: string
           description: Its title now; absent once it isn't on the issue.
+    IssueEventDrive:
+      type: object
+      description: >-
+        What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's
+        work.
+      required: [agentName]
+      properties:
+        agentName:
+          type: string
+          description: The drive's agent's name, as it was then.
+        needs:
+          $ref: "#/components/schemas/DriveNeed"
+        plan:
+          type: integer
+          description: The number of the plan it posted, or that a person answered; absent for none.
     IssueEventTask:
       type: object
       description: >-
@@ -19581,7 +19969,7 @@ components:
             with auto-merge still on, or off; or to the run, the delivery or the task of a run.stalled, delivery.stalled
             or task.stalled event: stalled once the controller has failed to start it, or the cluster its pod, for ten
             minutes, and resumed once it got on after that, or a task's pod that stalled stopped or another replaced it.
-          enum: [created, imported, changed, deleted, branch_linked, branch_unlinked, relation_added, relation_removed, artifact_added, artifact_opened, artifact_closed, artifact_removed, "on", taken_over, queued, unqueued, "off", stalled, resumed]
+          enum: [created, imported, changed, deleted, branch_linked, branch_unlinked, relation_added, relation_removed, artifact_added, artifact_opened, artifact_closed, artifact_removed, drive_needs_you, drive_approved, drive_changes_asked, drive_paused, drive_resumed, "on", taken_over, queued, unqueued, "off", stalled, resumed]
         push:
           type: object
           required: [id, commitCount, refCount, refs]

@@ -191,7 +191,8 @@ func (s chatStep) run(t *testing.T, f *orgFixture, chat string, ids *chatIDs) {
 		checkBody(t, rec, "", s.wantCode)
 	}
 	if loc := rec.Header().Get("Location"); strings.Contains(loc, "/messages/") {
-		ids.message = loc[strings.LastIndex(loc, "/")+1:]
+		threadURL, message, _ := strings.Cut(loc, "/messages/")
+		ids.thread, ids.message = threadURL[strings.LastIndex(threadURL, "/")+1:], message
 	} else if loc != "" {
 		ids.thread = loc[strings.LastIndex(loc, "/")+1:]
 	}

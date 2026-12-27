@@ -33,7 +33,7 @@ func (s *IssueStore) ByID(ctx context.Context, issueID uuid.UUID) (issues.Issue,
 		return issues.Issue{}, fmt.Errorf("finding issue %s: %w", issueID, err)
 	}
 	list := []issues.Issue{issueOf(queries.IssueByNumberRow(row))}
-	if err := withIssueTasks(ctx, scope, list); err != nil {
+	if err := withAgentWork(ctx, scope, list); err != nil {
 		return issues.Issue{}, err
 	}
 	return list[0], nil

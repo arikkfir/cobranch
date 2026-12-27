@@ -134,7 +134,7 @@ func applyFields(cur Issue, p Patch, now time.Time) (Issue, []Change, error) {
 	return next, changes, nil
 }
 
-// reassign is next assigned to whom id names, without the task of the agent it was assigned to, and its change; next
+// reassign is next assigned to whom id names, without the drive of the agent it was assigned to, and its change; next
 // as it is for nil.
 func (s *Service) reassign(ctx context.Context, cur, next Issue, changes []Change, id *uuid.UUID) (Issue, []Change, error) {
 	if id == nil || *id == idOf(cur.Assignee) {
@@ -144,7 +144,7 @@ func (s *Service) reassign(ctx context.Context, cur, next Issue, changes []Chang
 	if err != nil {
 		return Issue{}, nil, err
 	}
-	next.Assignee, next.Task = assignee, nil
+	next.Assignee, next.Task, next.Drive = assignee, nil, nil
 	c := Change{Field: "assignee", FromID: idOf(cur.Assignee), ToID: *id}
 	if cur.Assignee != nil {
 		c.From = cur.Assignee.DisplayName

@@ -94,7 +94,7 @@ func (s *AgentStore) Append(ctx context.Context, actor, taskID uuid.UUID, e agen
 }
 
 // moveTask moves the locked task t to the change's state, or answers agents.ErrTransition, and records its event; a
-// review task's move changes the status of the branches at its head.
+// review task's move changes the status of the branches at its head, and a drive follows its task's.
 func moveTask(ctx context.Context, q *queries.Queries, actor, taskID uuid.UUID, t queries.LockTaskRow, change agents.StateChange) error {
 	from := make([]string, 0, 2)
 	for _, state := range change.From() {
@@ -109,6 +109,9 @@ func moveTask(ctx context.Context, q *queries.Queries, actor, taskID uuid.UUID, 
 		return agents.ErrTransition
 	}
 	if err := orgEvent(ctx, q, &t.OrgID, actor, "task."+string(change.State), taskID, map[string]any{"number": t.Number}); err != nil {
+		return err
+	}
+	if err := followTask(ctx, q, actor, taskID, change.State); err != nil {
 		return err
 	}
 	return restatusReviewed(ctx, q, t.Kind, t.RepoID, t.Sha)

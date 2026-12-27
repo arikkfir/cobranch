@@ -43,7 +43,9 @@ type Store struct {
 	TaskAgents map[uuid.UUID]chats.Principal
 	// Artifacts are the artifacts a message may name as its card, by ID.
 	Artifacts map[uuid.UUID]chats.ArtifactRef
-	Now       time.Time
+	// IsPlan reports whether the message of an ID is an agent's plan, which nobody edits; nil for none.
+	IsPlan func(id uuid.UUID) bool
+	Now    time.Time
 }
 
 type thread struct {
@@ -476,6 +478,9 @@ func (s *Store) Edit(_ context.Context, _ uuid.UUID, subj chats.Subject, id uuid
 	defer s.mu.Unlock()
 	if _, err := s.message(subj, id); err != nil {
 		return chats.Message{}, err
+	}
+	if s.IsPlan != nil && s.IsPlan(id) {
+		return chats.Message{}, chats.ErrPlan
 	}
 	m := s.messages[id]
 	if m.DeletedAt != nil || version >= 0 && version != m.Version {

@@ -47,6 +47,12 @@ func moveStatus(ctx context.Context, q *queries.Queries, m statusMove) error {
 	if err := q.FollowStatus(ctx, string(m.to), string(m.origin), m.issueID); err != nil {
 		return fmt.Errorf("moving issue %s to %s: %w", m.issueID, m.to, err)
 	}
+	if m.to.Closed() {
+		// Its branches are merged or archived by now, so its agent holds no auto-merge on them.
+		if err := endDrive(ctx, q, m.orgID, m.issueID, m.actor, issues.EndIssueClosed); err != nil {
+			return err
+		}
+	}
 	return issueEvent(ctx, q, m.orgID, m.actor, "issue.changed", m.issueID, map[string]any{
 		"changes": []change{{Field: "status", From: string(m.from), To: string(m.to)}}, "statusOrigin": m.origin, "cause": m.cause,
 	})

@@ -53,6 +53,17 @@ func (s *Service) FollowIssue(ctx context.Context, v Viewer, orgID uuid.UUID, nu
 	return issue, wrap("following the issue", err)
 }
 
+// FollowDrive sends the drive of one of the organization's issues, as Drive answers it, at once, then again each time it
+// changes (a plan posted or answered, its task moving on, a pause, an end), until ctx ends or a read fails, and then
+// closes the channel. The issue's page follows it.
+func (s *Service) FollowDrive(ctx context.Context, v Viewer, orgID uuid.UUID, number int) (<-chan Drive, error) {
+	drive, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (Drive, error) {
+		d, err := s.Drive(ctx, v, orgID, number)
+		return d, gone(err)
+	}, orgID)
+	return drive, wrap("following the issue's drive", err)
+}
+
 // FollowActivity sends what happened to one of the organization's issues, as Activity lists it, at once, then again
 // each time something more does (a change, a branch linked, a task's progress), until ctx ends or a read fails, and
 // then closes the channel. The issue's page follows it.
@@ -136,7 +147,7 @@ func (s *Service) FollowArchivedBranchLinks(ctx context.Context, v Viewer, orgID
 // issue deleted, the organization or the viewer's access to it), so that the follower stops without reporting a
 // failure.
 func gone(err error) error {
-	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrViewNotFound) || errors.Is(err, orgs.ErrNotFound) || errors.Is(err, auth.ErrForbidden) {
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrViewNotFound) || errors.Is(err, ErrDriveNotFound) || errors.Is(err, orgs.ErrNotFound) || errors.Is(err, auth.ErrForbidden) {
 		return fmt.Errorf("%w: %w", live.ErrGone, err)
 	}
 	return err

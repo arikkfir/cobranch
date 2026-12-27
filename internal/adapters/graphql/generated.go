@@ -637,6 +637,38 @@ type ComplexityRoot struct {
 		Text      func(childComplexity int) int
 	}
 
+	Drive struct {
+		Agent      func(childComplexity int) int
+		AssignedBy func(childComplexity int) int
+		CreatedAt  func(childComplexity int) int
+		EndReason  func(childComplexity int) int
+		EndedAt    func(childComplexity int) int
+		ID         func(childComplexity int) int
+		Needs      func(childComplexity int) int
+		PausedAt   func(childComplexity int) int
+		PausedBy   func(childComplexity int) int
+		Plans      func(childComplexity int) int
+		State      func(childComplexity int) int
+		Task       func(childComplexity int) int
+		ThreadID   func(childComplexity int) int
+		UpdatedAt  func(childComplexity int) int
+		Version    func(childComplexity int) int
+	}
+
+	DrivePlan struct {
+		AnsweredAt func(childComplexity int) int
+		AnsweredBy func(childComplexity int) int
+		Body       func(childComplexity int) int
+		MessageID  func(childComplexity int) int
+		Number     func(childComplexity int) int
+		PostedAt   func(childComplexity int) int
+		ReplyID    func(childComplexity int) int
+		Request    func(childComplexity int) int
+		State      func(childComplexity int) int
+		TaskNumber func(childComplexity int) int
+		ThreadID   func(childComplexity int) int
+	}
+
 	Email struct {
 		Email    func(childComplexity int) int
 		Verified func(childComplexity int) int
@@ -817,6 +849,7 @@ type ComplexityRoot struct {
 		Description       func(childComplexity int) int
 		DescriptionFormat func(childComplexity int) int
 		DescriptionHTML   func(childComplexity int) int
+		Drive             func(childComplexity int) int
 		Epic              func(childComplexity int) int
 		Estimate          func(childComplexity int) int
 		Group             func(childComplexity int) int
@@ -878,6 +911,13 @@ type ComplexityRoot struct {
 		DescriptionHTML   func(childComplexity int) int
 	}
 
+	IssueDrive struct {
+		Needs       func(childComplexity int) int
+		Paused      func(childComplexity int) int
+		State       func(childComplexity int) int
+		WaitingPlan func(childComplexity int) int
+	}
+
 	IssueEpic struct {
 		ID         func(childComplexity int) int
 		Identifier func(childComplexity int) int
@@ -894,6 +934,7 @@ type ComplexityRoot struct {
 		Branch       func(childComplexity int) int
 		Cause        func(childComplexity int) int
 		Changes      func(childComplexity int) int
+		Drive        func(childComplexity int) int
 		ID           func(childComplexity int) int
 		Kind         func(childComplexity int) int
 		Relation     func(childComplexity int) int
@@ -919,6 +960,12 @@ type ComplexityRoot struct {
 		Event      func(childComplexity int) int
 		Issue      func(childComplexity int) int
 		Repository func(childComplexity int) int
+	}
+
+	IssueEventDrive struct {
+		AgentName func(childComplexity int) int
+		Needs     func(childComplexity int) int
+		Plan      func(childComplexity int) int
 	}
 
 	IssueEventRelation struct {
@@ -1297,6 +1344,7 @@ type ComplexityRoot struct {
 		AddIssueRelation            func(childComplexity int, organizationID string, number int, kind IssueRelationKind, other int) int
 		AddSSHKey                   func(childComplexity int, input SSHKeyInput) int
 		AppendTranscriptEntry       func(childComplexity int, organizationID string, number int, input TranscriptEntryInput) int
+		ApproveIssuePlan            func(childComplexity int, organizationID string, number int, plan int) int
 		ApproveJoinRequest          func(childComplexity int, organizationID string, id string, roleID string) int
 		ArchiveBranch               func(childComplexity int, repositoryID string, branch string, expectedHead *string, cancelTasks *bool) int
 		AssignTask                  func(childComplexity int, organizationID string, input TaskInput) int
@@ -1360,6 +1408,7 @@ type ComplexityRoot struct {
 		LinkBranch                  func(childComplexity int, organizationID string, repositoryID string, branch string, number int, verb *LinkVerb) int
 		MergeBranch                 func(childComplexity int, repositoryID string, branch string, input *MergeInput) int
 		PauseEnvironment            func(childComplexity int, repositoryID string, environmentID string) int
+		PauseIssueDrive             func(childComplexity int, organizationID string, number int) int
 		PinIssueView                func(childComplexity int, organizationID string, id string) int
 		PlaceIssueInEpic            func(childComplexity int, organizationID string, epicNumber int, number int, beforeNumber *int, afterNumber *int) int
 		PostChatMessage             func(childComplexity int, repositoryID string, branch *string, archivedBranchID *string, threadID string, input ChatMessageInput) int
@@ -1373,6 +1422,7 @@ type ComplexityRoot struct {
 		RemoveModel                 func(childComplexity int, organizationID string, provider string, model string, expectedVersion *int) int
 		RemoveModelProvider         func(childComplexity int, organizationID string, provider string, expectedVersion *int) int
 		ReplaceWebhookSigningSecret func(childComplexity int, organizationID string, id string) int
+		RequestIssuePlanChanges     func(childComplexity int, organizationID string, number int, plan int, body string) int
 		RequestReview               func(childComplexity int, repositoryID string, branch string, agent *string) int
 		RequestToJoin               func(childComplexity int, slug string, note *string) int
 		RerunRun                    func(childComplexity int, repositoryID string, number int) int
@@ -1381,6 +1431,7 @@ type ComplexityRoot struct {
 		ResolveIssueChatThread      func(childComplexity int, organizationID string, number int, threadID string, resolved bool, expectedVersion *int) int
 		RestoreBranch               func(childComplexity int, repositoryID string, id string, name *string) int
 		ResumeEnvironment           func(childComplexity int, repositoryID string, environmentID string) int
+		ResumeIssueDrive            func(childComplexity int, organizationID string, number int) int
 		RevokeAPIKeyRole            func(childComplexity int, organizationID string, id string, roleID string) int
 		RevokeAPIKeySecret          func(childComplexity int, organizationID string, id string, secretID string) int
 		RevokeAgentRole             func(childComplexity int, organizationID string, id string, roleID string) int
@@ -1471,6 +1522,7 @@ type ComplexityRoot struct {
 		Invitations             func(childComplexity int) int
 		Issue                   func(childComplexity int, number int) int
 		IssueDescriptionPreview func(childComplexity int, description string) int
+		IssueDrive              func(childComplexity int, number int) int
 		IssueGroups             func(childComplexity int, view *string, filter *IssueFilter, groupBy []IssueGroupProperty, repositoryID *string, epicNumber *int) int
 		IssueKey                func(childComplexity int) int
 		IssueView               func(childComplexity int, id string) int
@@ -2369,6 +2421,10 @@ type MutationResolver interface {
 	EditConversationMessage(ctx context.Context, scope ConversationScope, threadID string, messageID string, body string, expectedVersion *int) (*ChatMessage, error)
 	DeleteConversationMessage(ctx context.Context, scope ConversationScope, threadID string, messageID string, expectedVersion *int) (bool, error)
 	ResolveConversationThread(ctx context.Context, scope ConversationScope, threadID string, resolved bool, expectedVersion *int) (*ChatThread, error)
+	ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int) (*Drive, error)
+	RequestIssuePlanChanges(ctx context.Context, organizationID string, number int, plan int, body string) (*Drive, error)
+	PauseIssueDrive(ctx context.Context, organizationID string, number int) (*Drive, error)
+	ResumeIssueDrive(ctx context.Context, organizationID string, number int) (*Drive, error)
 	Redeliver(ctx context.Context, repositoryID string, environmentID string) (*Delivery, error)
 	PauseEnvironment(ctx context.Context, repositoryID string, environmentID string) (*Environment, error)
 	ResumeEnvironment(ctx context.Context, repositoryID string, environmentID string) (*Environment, error)
@@ -2469,6 +2525,7 @@ type OrganizationResolver interface {
 	Attention(ctx context.Context, obj *Organization) ([]*AttentionBranch, error)
 	Activity(ctx context.Context, obj *Organization, first int, after *string) (*ActivityPage, error)
 	Conversation(ctx context.Context, obj *Organization, first int, after *string) (*ChatPage, error)
+	IssueDrive(ctx context.Context, obj *Organization, number int) (*Drive, error)
 
 	Issues(ctx context.Context, obj *Organization, view *string, filter *IssueFilter, groupBy []IssueGroupProperty, sort []*IssueSortKey, group []string, repositoryID *string, epicNumber *int, first int, after *string) (*IssuePage, error)
 	IssueGroups(ctx context.Context, obj *Organization, view *string, filter *IssueFilter, groupBy []IssueGroupProperty, repositoryID *string, epicNumber *int) (*IssueGroups, error)
@@ -5125,6 +5182,164 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.DiffLine.Text(childComplexity), true
 
+	case "Drive.agent":
+		if e.ComplexityRoot.Drive.Agent == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.Agent(childComplexity), true
+	case "Drive.assignedBy":
+		if e.ComplexityRoot.Drive.AssignedBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.AssignedBy(childComplexity), true
+	case "Drive.createdAt":
+		if e.ComplexityRoot.Drive.CreatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.CreatedAt(childComplexity), true
+	case "Drive.endReason":
+		if e.ComplexityRoot.Drive.EndReason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.EndReason(childComplexity), true
+	case "Drive.endedAt":
+		if e.ComplexityRoot.Drive.EndedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.EndedAt(childComplexity), true
+	case "Drive.id":
+		if e.ComplexityRoot.Drive.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.ID(childComplexity), true
+	case "Drive.needs":
+		if e.ComplexityRoot.Drive.Needs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.Needs(childComplexity), true
+	case "Drive.pausedAt":
+		if e.ComplexityRoot.Drive.PausedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.PausedAt(childComplexity), true
+	case "Drive.pausedBy":
+		if e.ComplexityRoot.Drive.PausedBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.PausedBy(childComplexity), true
+	case "Drive.plans":
+		if e.ComplexityRoot.Drive.Plans == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.Plans(childComplexity), true
+	case "Drive.state":
+		if e.ComplexityRoot.Drive.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.State(childComplexity), true
+	case "Drive.task":
+		if e.ComplexityRoot.Drive.Task == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.Task(childComplexity), true
+	case "Drive.threadID":
+		if e.ComplexityRoot.Drive.ThreadID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.ThreadID(childComplexity), true
+	case "Drive.updatedAt":
+		if e.ComplexityRoot.Drive.UpdatedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.UpdatedAt(childComplexity), true
+	case "Drive.version":
+		if e.ComplexityRoot.Drive.Version == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Drive.Version(childComplexity), true
+
+	case "DrivePlan.answeredAt":
+		if e.ComplexityRoot.DrivePlan.AnsweredAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.AnsweredAt(childComplexity), true
+	case "DrivePlan.answeredBy":
+		if e.ComplexityRoot.DrivePlan.AnsweredBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.AnsweredBy(childComplexity), true
+	case "DrivePlan.body":
+		if e.ComplexityRoot.DrivePlan.Body == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.Body(childComplexity), true
+	case "DrivePlan.messageID":
+		if e.ComplexityRoot.DrivePlan.MessageID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.MessageID(childComplexity), true
+	case "DrivePlan.number":
+		if e.ComplexityRoot.DrivePlan.Number == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.Number(childComplexity), true
+	case "DrivePlan.postedAt":
+		if e.ComplexityRoot.DrivePlan.PostedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.PostedAt(childComplexity), true
+	case "DrivePlan.replyID":
+		if e.ComplexityRoot.DrivePlan.ReplyID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.ReplyID(childComplexity), true
+	case "DrivePlan.request":
+		if e.ComplexityRoot.DrivePlan.Request == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.Request(childComplexity), true
+	case "DrivePlan.state":
+		if e.ComplexityRoot.DrivePlan.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.State(childComplexity), true
+	case "DrivePlan.taskNumber":
+		if e.ComplexityRoot.DrivePlan.TaskNumber == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.TaskNumber(childComplexity), true
+	case "DrivePlan.threadID":
+		if e.ComplexityRoot.DrivePlan.ThreadID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.ThreadID(childComplexity), true
+
 	case "Email.email":
 		if e.ComplexityRoot.Email.Email == nil {
 			break
@@ -5903,6 +6118,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Issue.DescriptionHTML(childComplexity), true
+	case "Issue.drive":
+		if e.ComplexityRoot.Issue.Drive == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Issue.Drive(childComplexity), true
 	case "Issue.epic":
 		if e.ComplexityRoot.Issue.Epic == nil {
 			break
@@ -6190,6 +6411,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.IssueDescriptionPreview.DescriptionHTML(childComplexity), true
 
+	case "IssueDrive.needs":
+		if e.ComplexityRoot.IssueDrive.Needs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueDrive.Needs(childComplexity), true
+	case "IssueDrive.paused":
+		if e.ComplexityRoot.IssueDrive.Paused == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueDrive.Paused(childComplexity), true
+	case "IssueDrive.state":
+		if e.ComplexityRoot.IssueDrive.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueDrive.State(childComplexity), true
+	case "IssueDrive.waitingPlan":
+		if e.ComplexityRoot.IssueDrive.WaitingPlan == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueDrive.WaitingPlan(childComplexity), true
+
 	case "IssueEpic.id":
 		if e.ComplexityRoot.IssueEpic.ID == nil {
 			break
@@ -6263,6 +6509,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.IssueEvent.Changes(childComplexity), true
+	case "IssueEvent.drive":
+		if e.ComplexityRoot.IssueEvent.Drive == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueEvent.Drive(childComplexity), true
 	case "IssueEvent.id":
 		if e.ComplexityRoot.IssueEvent.ID == nil {
 			break
@@ -6362,6 +6614,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.IssueEventCause.Repository(childComplexity), true
+
+	case "IssueEventDrive.agentName":
+		if e.ComplexityRoot.IssueEventDrive.AgentName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueEventDrive.AgentName(childComplexity), true
+	case "IssueEventDrive.needs":
+		if e.ComplexityRoot.IssueEventDrive.Needs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueEventDrive.Needs(childComplexity), true
+	case "IssueEventDrive.plan":
+		if e.ComplexityRoot.IssueEventDrive.Plan == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueEventDrive.Plan(childComplexity), true
 
 	case "IssueEventRelation.deleted":
 		if e.ComplexityRoot.IssueEventRelation.Deleted == nil {
@@ -7912,6 +8183,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.AppendTranscriptEntry(childComplexity, args["organizationID"].(string), args["number"].(int), args["input"].(TranscriptEntryInput)), true
+	case "Mutation.approveIssuePlan":
+		if e.ComplexityRoot.Mutation.ApproveIssuePlan == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_approveIssuePlan_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ApproveIssuePlan(childComplexity, args["organizationID"].(string), args["number"].(int), args["plan"].(int)), true
 	case "Mutation.approveJoinRequest":
 		if e.ComplexityRoot.Mutation.ApproveJoinRequest == nil {
 			break
@@ -8605,6 +8887,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.PauseEnvironment(childComplexity, args["repositoryID"].(string), args["environmentID"].(string)), true
+	case "Mutation.pauseIssueDrive":
+		if e.ComplexityRoot.Mutation.PauseIssueDrive == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_pauseIssueDrive_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.PauseIssueDrive(childComplexity, args["organizationID"].(string), args["number"].(int)), true
 	case "Mutation.pinIssueView":
 		if e.ComplexityRoot.Mutation.PinIssueView == nil {
 			break
@@ -8748,6 +9041,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ReplaceWebhookSigningSecret(childComplexity, args["organizationID"].(string), args["id"].(string)), true
+	case "Mutation.requestIssuePlanChanges":
+		if e.ComplexityRoot.Mutation.RequestIssuePlanChanges == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_requestIssuePlanChanges_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.RequestIssuePlanChanges(childComplexity, args["organizationID"].(string), args["number"].(int), args["plan"].(int), args["body"].(string)), true
 	case "Mutation.requestReview":
 		if e.ComplexityRoot.Mutation.RequestReview == nil {
 			break
@@ -8836,6 +9140,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ResumeEnvironment(childComplexity, args["repositoryID"].(string), args["environmentID"].(string)), true
+	case "Mutation.resumeIssueDrive":
+		if e.ComplexityRoot.Mutation.ResumeIssueDrive == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_resumeIssueDrive_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ResumeIssueDrive(childComplexity, args["organizationID"].(string), args["number"].(int)), true
 	case "Mutation.revokeAPIKeyRole":
 		if e.ComplexityRoot.Mutation.RevokeAPIKeyRole == nil {
 			break
@@ -9588,6 +9903,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Organization.IssueDescriptionPreview(childComplexity, args["description"].(string)), true
+	case "Organization.issueDrive":
+		if e.ComplexityRoot.Organization.IssueDrive == nil {
+			break
+		}
+
+		args, err := ec.field_Organization_issueDrive_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Organization.IssueDrive(childComplexity, args["number"].(int)), true
 	case "Organization.issueGroups":
 		if e.ComplexityRoot.Organization.IssueGroups == nil {
 			break
@@ -14469,7 +14795,7 @@ extend type Mutation {
   startIssueChatThread(organizationID: ID!, number: Int!, input: ChatThreadInput!): ChatThread!
   "Posts a message to one of the threads of an issue's chat for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message is refused (CONFLICT, chat.id_taken)."
   postIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, input: ChatMessageInput!): ChatMessage!
-  "Changes the body of one of the viewer's messages on an issue; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. A deleted message is refused (CONFLICT, message.deleted); with expectedVersion, so is one at another version (CONFLICT, precondition.failed)."
+  "Changes the body of one of the viewer's messages on an issue; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. A deleted message is refused (CONFLICT, message.deleted), and so is an agent's plan (CONFLICT, message.plan), whose agent posts a new version instead; with expectedVersion, so is one at another version (CONFLICT, precondition.failed)."
   editIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, messageID: ID!, body: String!, expectedVersion: Int): ChatMessage!
   "Deletes a message on an issue, which empties it and keeps its place in its thread, marked with who deleted it, and answers true; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. With expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
   deleteIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, messageID: ID!, expectedVersion: Int): Boolean!
@@ -15711,6 +16037,140 @@ extend type Subscription {
   conversationUpdates(scope: ConversationScope!, updatesCursor: String!): ChatUpdate!
 }
 `, BuiltIn: false},
+	{Name: "../../../api/graphql/drives.graphqls", Input: `# Agents' work on issues: a drive for each assignment of an issue to an agent, with the plans it posts and the answers
+# people give them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+
+extend type Organization {
+  "The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue."
+  issueDrive(number: Int!): Drive
+}
+
+"Where the agent that works on an issue stands, as issueDrive says in full."
+type IssueDrive {
+  state: DriveState!
+  "What it waits for a person to do; null in any state but NEEDS_YOU."
+  needs: DriveNeed
+  "Whether a person paused it, which leaves its state as it is."
+  paused: Boolean!
+  "The number of the plan that waits for a person's answer; null for none."
+  waitingPlan: Int
+}
+
+"Where a drive stands."
+enum DriveState {
+  "Its agent writes a plan, and can't push."
+  PLANNING
+  "It waits for a person."
+  NEEDS_YOU
+  "Its agent does what its approved plan says."
+  WORKING
+  "Its agent has nothing left to do now."
+  ASLEEP
+  "The issue closed or was assigned away."
+  ENDED
+}
+
+"What a drive in NEEDS_YOU waits for a person to do."
+enum DriveNeed {
+  "To approve its plan, or to ask for changes to it."
+  APPROVAL
+  "To answer a question its task asked in its thread."
+  ANSWER
+  "To resume it, after its task ended before its work did."
+  RESUME
+}
+
+"Why a drive ended."
+enum DriveEndReason {
+  "The issue was assigned to someone else, or to nobody."
+  REASSIGNED
+  "The issue was closed."
+  ISSUE_CLOSED
+}
+
+"One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time."
+type Drive {
+  id: ID!
+  agent: IssuePrincipal!
+  "Who assigned the issue to the agent, whose permissions cap each of its tasks; null once they are gone."
+  assignedBy: IssuePrincipal
+  state: DriveState!
+  "What it waits for a person to do; null in any state but NEEDS_YOU."
+  needs: DriveNeed
+  "When a person paused it; null while it isn't. A paused drive keeps its state and starts no task."
+  pausedAt: Time
+  "Who paused it; null while it isn't, and once they are gone."
+  pausedBy: IssuePrincipal
+  "When it ended; null while it is live."
+  endedAt: Time
+  endReason: DriveEndReason
+  "Its newest task; null for none, and for a viewer who doesn't read the repository the task works in."
+  task: IssueTask
+  "The thread of the issue's chat that its plans and its tasks talk in; null until one does."
+  threadID: ID
+  "Its plans, the first first. Only the newest may wait for an answer."
+  plans: [DrivePlan!]!
+  createdAt: Time!
+  updatedAt: Time!
+  "Counts its changes from 1."
+  version: Int!
+}
+
+"One version of what an agent means to do about an issue, a message of the issue's chat."
+type DrivePlan {
+  "Its number in its drive, from 1."
+  number: Int!
+  state: DrivePlanState!
+  messageID: ID!
+  threadID: ID!
+  "What it says, in Markdown; empty once its message was deleted."
+  body: String!
+  "The task that wrote it; null once the task is gone."
+  taskNumber: Int
+  postedAt: Time!
+  "Who approved it or asked for changes to it; null while nobody has, and once they are gone."
+  answeredBy: IssuePrincipal
+  answeredAt: Time
+  "The message that asks for changes to it; null for none."
+  replyID: ID
+  "The changes asked for, in Markdown; null for none."
+  request: String
+}
+
+"What became of an agent's plan."
+enum DrivePlanState {
+  "It waits for a person's answer."
+  WAITING
+  APPROVED
+  "A person asked for changes to it."
+  CHANGES_ASKED
+  "A newer one took its place before anyone answered it."
+  REPLACED
+  "Its drive ended before anyone answered it."
+  CLOSED
+}
+
+"What an issue.drive_* event names of the drive it is about."
+type IssueEventDrive {
+  "The drive's agent's name, as it was then."
+  agentName: String!
+  "What it waited for a person to do, for an issue.drive_needs_you; null for the other kinds."
+  needs: DriveNeed
+  "The number of the plan it posted, or that a person answered; null for none."
+  plan: Int
+}
+
+extend type Mutation {
+  "Approves the plan an issue's agent waits on, and answers the drive. The task that does what the plan says starts at once, or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits is refused (CONFLICT, plan.answered), as are one whose message was deleted (plan.deleted), a drive that ended (drive.ended), and one whose assigner may no longer assign the agent (drive.assigner_gone)."
+  approveIssuePlan(organizationID: ID!, number: Int!, plan: Int!): Drive!
+  "Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, in Markdown of 1 to 20000 characters, and answers the drive. The task that plans again starts at once, or once a paused drive resumes. Takes what approveIssuePlan takes, and is refused as it is, but for plan.deleted."
+  requestIssuePlanChanges(organizationID: ID!, number: Int!, plan: Int!, body: String!): Drive!
+  "Pauses an issue's drive and answers it: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes what approveIssuePlan takes. A paused drive is refused (CONFLICT, drive.paused), and one that ended (drive.ended)."
+  pauseIssueDrive(organizationID: ID!, number: Int!): Drive!
+  "Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan, and answers it. A new task goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes what approveIssuePlan takes. A drive that is neither is refused (CONFLICT, drive.runs), as are one that ended (drive.ended) and one whose assigner may no longer assign the agent (drive.assigner_gone)."
+  resumeIssueDrive(organizationID: ID!, number: Int!): Drive!
+}
+`, BuiltIn: false},
 	{Name: "../../../api/graphql/environments.graphqls", Input: `# A repository's environments: a target of main's /cobranch.yaml and a live branch it delivers, with the deliveries that
 # pushes and members queue for each, and what a member does to them
 # (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/delivery.mdx, "The Console and APIs").
@@ -16193,7 +16653,7 @@ enum IssueFilterMatch {
   ANY
 }
 
-"One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, LABELS, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all."
+"One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, LABELS, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. AGENT takes those six, with where the agent that works on the issue stands: NEEDS_YOU, PLANNING, WORKING, ASLEEP or PAUSED, or NONE for an issue no agent works on. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all."
 input IssueCondition {
   property: IssueFilterProperty!
   operator: IssueFilterOperator!
@@ -16208,6 +16668,7 @@ enum IssueFilterProperty {
   PRIORITY
   ESTIMATE
   ASSIGNEE
+  AGENT
   CREATOR
   LABELS
   REPOSITORY
@@ -16239,6 +16700,7 @@ enum IssueGroupProperty {
   PRIORITY
   ESTIMATE
   ASSIGNEE
+  AGENT
   LABELS
   REPOSITORY
   EPIC
@@ -16253,6 +16715,7 @@ enum IssueSortProperty {
   PRIORITY
   ESTIMATE
   ASSIGNEE
+  AGENT
   CREATOR
   REPOSITORY
   EPIC
@@ -16286,7 +16749,7 @@ type IssueGroups {
 
 "One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people, labels or repositories names what its ID is, and an epic's what its number is."
 type IssueGroup {
-  "A status's, a priority's or an estimate's name in lower case, as a listed issue's group says, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set."
+  "A status's, a priority's or an estimate's name, or where an agent stands, in lower case, as a listed issue's group says, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set."
   value: String!
   count: Int!
   principal: IssuePrincipal
@@ -16319,6 +16782,7 @@ enum IssueViewProperty {
   PRIORITY
   ESTIMATE
   ASSIGNEE
+  AGENT
   CREATOR
   LABELS
   REPOSITORY
@@ -16582,6 +17046,8 @@ type Issue {
   assignee: IssuePrincipal
   "The task its agent assignee works on it in, the newest its assignment gave the agent; null when no agent is assigned, for a viewer who doesn't read the repository the task works in, and for a visitor, who reads no agent's work."
   task: IssueTask
+  "Where the agent that works on it stands; null when none does, and for a visitor, who reads no agent's work."
+  drive: IssueDrive
   "The repository it belongs to; null for a viewer who doesn't read it."
   repository: IssueRepository
   "The epic it is in; null for none, for an epic itself, and for a viewer who doesn't read the epic."
@@ -16810,7 +17276,7 @@ type IssueRepository {
 "Something that happened to an issue."
 type IssueEvent {
   id: ID!
-  "issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed or issue.task_started."
+  "issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started."
   kind: String!
   "Who did it; null once they are gone."
   actor: IssuePrincipal
@@ -16831,6 +17297,8 @@ type IssueEvent {
   relation: IssueEventRelation
   "The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names; null for the other kinds. The event is left out for a visitor who may not open the artifact through the issue now."
   artifact: IssueEventArtifact
+  "The drive an issue.drive_* is about; null for the other kinds. The event is left out for a visitor, who reads no agent's work."
+  drive: IssueEventDrive
 }
 
 "The artifact an event of an issue names."
@@ -16923,7 +17391,7 @@ input IssueInput {
   priority: IssuePriority
   "NONE when left out."
   estimate: IssueEstimate
-  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads."
+  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing."
   assigneeID: ID
   "The repository it belongs to, one of the organization's where the viewer holds issues.write, or that they read for an import. Whoever reads the repository's issues reads it."
   repositoryID: ID!
@@ -16979,7 +17447,7 @@ input IssuePatch {
   status: IssueStatus
   priority: IssuePriority
   estimate: IssueEstimate
-  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads; or null for nobody. Moving the issue from an agent cancels the agent's task, unless it has ended."
+  "One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive."
   assigneeID: ID
   "The repository it moves to, one of the organization's where the viewer holds issues.write. null is refused (BAD_USER_INPUT, repository.required), since every issue belongs to one."
   repositoryID: ID
@@ -20212,6 +20680,70 @@ func (ec *executionContext) childFields_DiffLine(ctx context.Context, field grap
 	return nil, fmt.Errorf("no field named %q was found under type DiffLine", field.Name)
 }
 
+func (ec *executionContext) childFields_Drive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_Drive_id(ctx, field)
+	case "agent":
+		return ec.fieldContext_Drive_agent(ctx, field)
+	case "assignedBy":
+		return ec.fieldContext_Drive_assignedBy(ctx, field)
+	case "state":
+		return ec.fieldContext_Drive_state(ctx, field)
+	case "needs":
+		return ec.fieldContext_Drive_needs(ctx, field)
+	case "pausedAt":
+		return ec.fieldContext_Drive_pausedAt(ctx, field)
+	case "pausedBy":
+		return ec.fieldContext_Drive_pausedBy(ctx, field)
+	case "endedAt":
+		return ec.fieldContext_Drive_endedAt(ctx, field)
+	case "endReason":
+		return ec.fieldContext_Drive_endReason(ctx, field)
+	case "task":
+		return ec.fieldContext_Drive_task(ctx, field)
+	case "threadID":
+		return ec.fieldContext_Drive_threadID(ctx, field)
+	case "plans":
+		return ec.fieldContext_Drive_plans(ctx, field)
+	case "createdAt":
+		return ec.fieldContext_Drive_createdAt(ctx, field)
+	case "updatedAt":
+		return ec.fieldContext_Drive_updatedAt(ctx, field)
+	case "version":
+		return ec.fieldContext_Drive_version(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Drive", field.Name)
+}
+
+func (ec *executionContext) childFields_DrivePlan(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "number":
+		return ec.fieldContext_DrivePlan_number(ctx, field)
+	case "state":
+		return ec.fieldContext_DrivePlan_state(ctx, field)
+	case "messageID":
+		return ec.fieldContext_DrivePlan_messageID(ctx, field)
+	case "threadID":
+		return ec.fieldContext_DrivePlan_threadID(ctx, field)
+	case "body":
+		return ec.fieldContext_DrivePlan_body(ctx, field)
+	case "taskNumber":
+		return ec.fieldContext_DrivePlan_taskNumber(ctx, field)
+	case "postedAt":
+		return ec.fieldContext_DrivePlan_postedAt(ctx, field)
+	case "answeredBy":
+		return ec.fieldContext_DrivePlan_answeredBy(ctx, field)
+	case "answeredAt":
+		return ec.fieldContext_DrivePlan_answeredAt(ctx, field)
+	case "replyID":
+		return ec.fieldContext_DrivePlan_replyID(ctx, field)
+	case "request":
+		return ec.fieldContext_DrivePlan_request(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type DrivePlan", field.Name)
+}
+
 func (ec *executionContext) childFields_Email(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "email":
@@ -20574,6 +21106,8 @@ func (ec *executionContext) childFields_Issue(ctx context.Context, field graphql
 		return ec.fieldContext_Issue_assignee(ctx, field)
 	case "task":
 		return ec.fieldContext_Issue_task(ctx, field)
+	case "drive":
+		return ec.fieldContext_Issue_drive(ctx, field)
 	case "repository":
 		return ec.fieldContext_Issue_repository(ctx, field)
 	case "epic":
@@ -20694,6 +21228,20 @@ func (ec *executionContext) childFields_IssueDescriptionPreview(ctx context.Cont
 	return nil, fmt.Errorf("no field named %q was found under type IssueDescriptionPreview", field.Name)
 }
 
+func (ec *executionContext) childFields_IssueDrive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_IssueDrive_state(ctx, field)
+	case "needs":
+		return ec.fieldContext_IssueDrive_needs(ctx, field)
+	case "paused":
+		return ec.fieldContext_IssueDrive_paused(ctx, field)
+	case "waitingPlan":
+		return ec.fieldContext_IssueDrive_waitingPlan(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type IssueDrive", field.Name)
+}
+
 func (ec *executionContext) childFields_IssueEpic(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -20736,6 +21284,8 @@ func (ec *executionContext) childFields_IssueEvent(ctx context.Context, field gr
 		return ec.fieldContext_IssueEvent_relation(ctx, field)
 	case "artifact":
 		return ec.fieldContext_IssueEvent_artifact(ctx, field)
+	case "drive":
+		return ec.fieldContext_IssueEvent_drive(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type IssueEvent", field.Name)
 }
@@ -20778,6 +21328,18 @@ func (ec *executionContext) childFields_IssueEventCause(ctx context.Context, fie
 		return ec.fieldContext_IssueEventCause_event(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type IssueEventCause", field.Name)
+}
+
+func (ec *executionContext) childFields_IssueEventDrive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "agentName":
+		return ec.fieldContext_IssueEventDrive_agentName(ctx, field)
+	case "needs":
+		return ec.fieldContext_IssueEventDrive_needs(ctx, field)
+	case "plan":
+		return ec.fieldContext_IssueEventDrive_plan(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type IssueEventDrive", field.Name)
 }
 
 func (ec *executionContext) childFields_IssueEventRelation(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -21626,6 +22188,8 @@ func (ec *executionContext) childFields_Organization(ctx context.Context, field 
 		return ec.fieldContext_Organization_activity(ctx, field)
 	case "conversation":
 		return ec.fieldContext_Organization_conversation(ctx, field)
+	case "issueDrive":
+		return ec.fieldContext_Organization_issueDrive(ctx, field)
 	case "issueKey":
 		return ec.fieldContext_Organization_issueKey(ctx, field)
 	case "issues":
@@ -23504,6 +24068,36 @@ func (ec *executionContext) field_Mutation_appendTranscriptEntry_args(ctx contex
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_approveIssuePlan_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "organizationID",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["organizationID"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "number",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["number"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "plan",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["plan"] = arg2
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_approveJoinRequest_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -25370,6 +25964,28 @@ func (ec *executionContext) field_Mutation_pauseEnvironment_args(ctx context.Con
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_pauseIssueDrive_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "organizationID",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["organizationID"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "number",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["number"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_pinIssueView_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -25776,6 +26392,44 @@ func (ec *executionContext) field_Mutation_replaceWebhookSigningSecret_args(ctx 
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_requestIssuePlanChanges_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "organizationID",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["organizationID"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "number",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["number"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "plan",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["plan"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "body",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNString2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["body"] = arg3
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_requestReview_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -26037,6 +26691,28 @@ func (ec *executionContext) field_Mutation_resumeEnvironment_args(ctx context.Co
 		return nil, err
 	}
 	args["environmentID"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_resumeIssueDrive_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "organizationID",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["organizationID"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "number",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["number"] = arg1
 	return args, nil
 }
 
@@ -27703,6 +28379,20 @@ func (ec *executionContext) field_Organization_issueDescriptionPreview_args(ctx 
 		return nil, err
 	}
 	args["description"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Organization_issueDrive_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "number",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["number"] = arg0
 	return args, nil
 }
 
@@ -39515,6 +40205,658 @@ func (ec *executionContext) fieldContext_DiffLine_noNewline(_ context.Context, f
 	return graphql.NewScalarFieldContext("DiffLine", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _Drive_id(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "ID")
+}
+
+func (ec *executionContext) _Drive_agent(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_agent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Agent, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssuePrincipal) graphql.Marshaler {
+			return ec.marshalNIssuePrincipal2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePrincipal(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_agent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Drive",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssuePrincipal(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Drive_assignedBy(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_assignedBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AssignedBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssuePrincipal) graphql.Marshaler {
+			return ec.marshalOIssuePrincipal2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePrincipal(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_assignedBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Drive",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssuePrincipal(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Drive_state(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v DriveState) graphql.Marshaler {
+			return ec.marshalNDriveState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "DriveState")
+}
+
+func (ec *executionContext) _Drive_needs(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_needs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Needs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *DriveNeed) graphql.Marshaler {
+			return ec.marshalODriveNeed2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNeed(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_needs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "DriveNeed")
+}
+
+func (ec *executionContext) _Drive_pausedAt(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_pausedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PausedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_pausedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "Time")
+}
+
+func (ec *executionContext) _Drive_pausedBy(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_pausedBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PausedBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssuePrincipal) graphql.Marshaler {
+			return ec.marshalOIssuePrincipal2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePrincipal(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_pausedBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Drive",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssuePrincipal(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Drive_endedAt(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_endedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EndedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_endedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "Time")
+}
+
+func (ec *executionContext) _Drive_endReason(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_endReason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.EndReason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *DriveEndReason) graphql.Marshaler {
+			return ec.marshalODriveEndReason2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveEndReason(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_endReason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "DriveEndReason")
+}
+
+func (ec *executionContext) _Drive_task(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_task(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Task, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssueTask) graphql.Marshaler {
+			return ec.marshalOIssueTask2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueTask(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_task(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Drive",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssueTask(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Drive_threadID(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_threadID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ThreadID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_threadID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "ID")
+}
+
+func (ec *executionContext) _Drive_plans(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_plans(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Plans, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*DrivePlan) graphql.Marshaler {
+			return ec.marshalNDrivePlan2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlanᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_plans(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Drive",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_DrivePlan(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Drive_createdAt(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_createdAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "Time")
+}
+
+func (ec *executionContext) _Drive_updatedAt(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_updatedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.UpdatedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "Time")
+}
+
+func (ec *executionContext) _Drive_version(ctx context.Context, field graphql.CollectedField, obj *Drive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Drive_version(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Version, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Drive_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Drive", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DrivePlan_number(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_number(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Number, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_number(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DrivePlan_state(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v DrivePlanState) graphql.Marshaler {
+			return ec.marshalNDrivePlanState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlanState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "DrivePlanState")
+}
+
+func (ec *executionContext) _DrivePlan_messageID(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_messageID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MessageID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_messageID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "ID")
+}
+
+func (ec *executionContext) _DrivePlan_threadID(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_threadID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ThreadID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_threadID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "ID")
+}
+
+func (ec *executionContext) _DrivePlan_body(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_body(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Body, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_body(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "String")
+}
+
+func (ec *executionContext) _DrivePlan_taskNumber(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_taskNumber(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TaskNumber, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_taskNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DrivePlan_postedAt(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_postedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PostedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_postedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "Time")
+}
+
+func (ec *executionContext) _DrivePlan_answeredBy(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_answeredBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AnsweredBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssuePrincipal) graphql.Marshaler {
+			return ec.marshalOIssuePrincipal2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePrincipal(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_answeredBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DrivePlan",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssuePrincipal(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DrivePlan_answeredAt(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_answeredAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AnsweredAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_answeredAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "Time")
+}
+
+func (ec *executionContext) _DrivePlan_replyID(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_replyID(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ReplyID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_replyID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "ID")
+}
+
+func (ec *executionContext) _DrivePlan_request(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_request(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Request, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_request(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "String")
+}
+
 func (ec *executionContext) _Email_email(ctx context.Context, field graphql.CollectedField, obj *Email) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -42578,6 +43920,38 @@ func (ec *executionContext) fieldContext_Issue_task(_ context.Context, field gra
 	return fc, nil
 }
 
+func (ec *executionContext) _Issue_drive(ctx context.Context, field graphql.CollectedField, obj *Issue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Issue_drive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Drive, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssueDrive) graphql.Marshaler {
+			return ec.marshalOIssueDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueDrive(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Issue_drive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Issue",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssueDrive(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Issue_repository(ctx context.Context, field graphql.CollectedField, obj *Issue) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -43774,6 +45148,98 @@ func (ec *executionContext) fieldContext_IssueDescriptionPreview_descriptionHTML
 	return graphql.NewScalarFieldContext("IssueDescriptionPreview", field, false, false, "String")
 }
 
+func (ec *executionContext) _IssueDrive_state(ctx context.Context, field graphql.CollectedField, obj *IssueDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueDrive_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v DriveState) graphql.Marshaler {
+			return ec.marshalNDriveState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IssueDrive_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueDrive", field, false, false, "DriveState")
+}
+
+func (ec *executionContext) _IssueDrive_needs(ctx context.Context, field graphql.CollectedField, obj *IssueDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueDrive_needs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Needs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *DriveNeed) graphql.Marshaler {
+			return ec.marshalODriveNeed2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNeed(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IssueDrive_needs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueDrive", field, false, false, "DriveNeed")
+}
+
+func (ec *executionContext) _IssueDrive_paused(ctx context.Context, field graphql.CollectedField, obj *IssueDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueDrive_paused(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Paused, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IssueDrive_paused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueDrive", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _IssueDrive_waitingPlan(ctx context.Context, field graphql.CollectedField, obj *IssueDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueDrive_waitingPlan(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WaitingPlan, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IssueDrive_waitingPlan(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueDrive", field, false, false, "Int")
+}
+
 func (ec *executionContext) _IssueEpic_id(ctx context.Context, field graphql.CollectedField, obj *IssueEpic) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -44237,6 +45703,38 @@ func (ec *executionContext) fieldContext_IssueEvent_artifact(_ context.Context, 
 	return fc, nil
 }
 
+func (ec *executionContext) _IssueEvent_drive(ctx context.Context, field graphql.CollectedField, obj *IssueEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueEvent_drive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Drive, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *IssueEventDrive) graphql.Marshaler {
+			return ec.marshalOIssueEventDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueEventDrive(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IssueEvent_drive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "IssueEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IssueEventDrive(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _IssueEventArtifact_id(ctx context.Context, field graphql.CollectedField, obj *IssueEventArtifact) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -44488,6 +45986,75 @@ func (ec *executionContext) _IssueEventCause_event(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_IssueEventCause_event(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("IssueEventCause", field, false, false, "BranchEvent")
+}
+
+func (ec *executionContext) _IssueEventDrive_agentName(ctx context.Context, field graphql.CollectedField, obj *IssueEventDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueEventDrive_agentName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AgentName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IssueEventDrive_agentName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueEventDrive", field, false, false, "String")
+}
+
+func (ec *executionContext) _IssueEventDrive_needs(ctx context.Context, field graphql.CollectedField, obj *IssueEventDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueEventDrive_needs(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Needs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *DriveNeed) graphql.Marshaler {
+			return ec.marshalODriveNeed2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNeed(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IssueEventDrive_needs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueEventDrive", field, false, false, "DriveNeed")
+}
+
+func (ec *executionContext) _IssueEventDrive_plan(ctx context.Context, field graphql.CollectedField, obj *IssueEventDrive) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueEventDrive_plan(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Plan, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IssueEventDrive_plan(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueEventDrive", field, false, false, "Int")
 }
 
 func (ec *executionContext) _IssueEventRelation_kind(ctx context.Context, field graphql.CollectedField, obj *IssueEventRelation) (ret graphql.Marshaler) {
@@ -53017,6 +54584,182 @@ func (ec *executionContext) fieldContext_Mutation_resolveConversationThread(ctx 
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_approveIssuePlan(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_approveIssuePlan(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ApproveIssuePlan(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int), fc.Args["plan"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Drive) graphql.Marshaler {
+			return ec.marshalNDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_approveIssuePlan(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Drive(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_approveIssuePlan_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_requestIssuePlanChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_requestIssuePlanChanges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().RequestIssuePlanChanges(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int), fc.Args["plan"].(int), fc.Args["body"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Drive) graphql.Marshaler {
+			return ec.marshalNDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_requestIssuePlanChanges(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Drive(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_requestIssuePlanChanges_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_pauseIssueDrive(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_pauseIssueDrive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().PauseIssueDrive(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Drive) graphql.Marshaler {
+			return ec.marshalNDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_pauseIssueDrive(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Drive(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_pauseIssueDrive_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_resumeIssueDrive(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mutation_resumeIssueDrive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Mutation().ResumeIssueDrive(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Drive) graphql.Marshaler {
+			return ec.marshalNDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mutation_resumeIssueDrive(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Drive(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_resumeIssueDrive_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_redeliver(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -57670,6 +59413,50 @@ func (ec *executionContext) fieldContext_Organization_conversation(ctx context.C
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Organization_conversation_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Organization_issueDrive(ctx context.Context, field graphql.CollectedField, obj *Organization) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Organization_issueDrive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Organization().IssueDrive(ctx, obj, fc.Args["number"].(int))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Drive) graphql.Marshaler {
+			return ec.marshalODrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Organization_issueDrive(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Organization",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Drive(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Organization_issueDrive_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -80948,6 +82735,192 @@ func (ec *executionContext) _DiffLine(ctx context.Context, sel ast.SelectionSet,
 	return out
 }
 
+var driveImplementors = []string{"Drive"}
+
+func (ec *executionContext) _Drive(ctx context.Context, sel ast.SelectionSet, obj *Drive) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, driveImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Drive")
+		case "id":
+			out.Values[i] = ec._Drive_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "agent":
+			out.Values[i] = ec._Drive_agent(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "assignedBy":
+			out.Values[i] = ec._Drive_assignedBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._Drive_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "needs":
+			out.Values[i] = ec._Drive_needs(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "pausedAt":
+			out.Values[i] = ec._Drive_pausedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "pausedBy":
+			out.Values[i] = ec._Drive_pausedBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "endedAt":
+			out.Values[i] = ec._Drive_endedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "endReason":
+			out.Values[i] = ec._Drive_endReason(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "task":
+			out.Values[i] = ec._Drive_task(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "threadID":
+			out.Values[i] = ec._Drive_threadID(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "plans":
+			out.Values[i] = ec._Drive_plans(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._Drive_createdAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updatedAt":
+			out.Values[i] = ec._Drive_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "version":
+			out.Values[i] = ec._Drive_version(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var drivePlanImplementors = []string{"DrivePlan"}
+
+func (ec *executionContext) _DrivePlan(ctx context.Context, sel ast.SelectionSet, obj *DrivePlan) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, drivePlanImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DrivePlan")
+		case "number":
+			out.Values[i] = ec._DrivePlan_number(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "state":
+			out.Values[i] = ec._DrivePlan_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "messageID":
+			out.Values[i] = ec._DrivePlan_messageID(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "threadID":
+			out.Values[i] = ec._DrivePlan_threadID(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "body":
+			out.Values[i] = ec._DrivePlan_body(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "taskNumber":
+			out.Values[i] = ec._DrivePlan_taskNumber(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "postedAt":
+			out.Values[i] = ec._DrivePlan_postedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "answeredBy":
+			out.Values[i] = ec._DrivePlan_answeredBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "answeredAt":
+			out.Values[i] = ec._DrivePlan_answeredAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "replyID":
+			out.Values[i] = ec._DrivePlan_replyID(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "request":
+			out.Values[i] = ec._DrivePlan_request(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var emailImplementors = []string{"Email"}
 
 func (ec *executionContext) _Email(ctx context.Context, sel ast.SelectionSet, obj *Email) graphql.Marshaler {
@@ -82096,6 +84069,11 @@ func (ec *executionContext) _Issue(ctx context.Context, sel ast.SelectionSet, ob
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "drive":
+			out.Values[i] = ec._Issue_drive(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "repository":
 			out.Values[i] = ec._Issue_repository(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -82461,6 +84439,54 @@ func (ec *executionContext) _IssueDescriptionPreview(ctx context.Context, sel as
 	return out
 }
 
+var issueDriveImplementors = []string{"IssueDrive"}
+
+func (ec *executionContext) _IssueDrive(ctx context.Context, sel ast.SelectionSet, obj *IssueDrive) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, issueDriveImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("IssueDrive")
+		case "state":
+			out.Values[i] = ec._IssueDrive_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "needs":
+			out.Values[i] = ec._IssueDrive_needs(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "paused":
+			out.Values[i] = ec._IssueDrive_paused(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "waitingPlan":
+			out.Values[i] = ec._IssueDrive_waitingPlan(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var issueEpicImplementors = []string{"IssueEpic"}
 
 func (ec *executionContext) _IssueEpic(ctx context.Context, sel ast.SelectionSet, obj *IssueEpic) graphql.Marshaler {
@@ -82582,6 +84608,11 @@ func (ec *executionContext) _IssueEvent(ctx context.Context, sel ast.SelectionSe
 			}
 		case "artifact":
 			out.Values[i] = ec._IssueEvent_artifact(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "drive":
+			out.Values[i] = ec._IssueEvent_drive(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -82722,6 +84753,49 @@ func (ec *executionContext) _IssueEventCause(ctx context.Context, sel ast.Select
 		case "event":
 			out.Values[i] = ec._IssueEventCause_event(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var issueEventDriveImplementors = []string{"IssueEventDrive"}
+
+func (ec *executionContext) _IssueEventDrive(ctx context.Context, sel ast.SelectionSet, obj *IssueEventDrive) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, issueEventDriveImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("IssueEventDrive")
+		case "agentName":
+			out.Values[i] = ec._IssueEventDrive_agentName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "needs":
+			out.Values[i] = ec._IssueEventDrive_needs(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "plan":
+			out.Values[i] = ec._IssueEventDrive_plan(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -85598,6 +87672,34 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "approveIssuePlan":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_approveIssuePlan(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requestIssuePlanChanges":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_requestIssuePlanChanges(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pauseIssueDrive":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_pauseIssueDrive(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "resumeIssueDrive":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_resumeIssueDrive(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "redeliver":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_redeliver(ctx, field)
@@ -86484,6 +88586,12 @@ func (ec *executionContext) _Organization(ctx context.Context, sel ast.Selection
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Organization_conversation(ctx, field, obj)
+				})
+		case "issueDrive":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Organization_issueDrive(ctx, field, obj)
 				})
 		case "issueKey":
 			out.Values[i] = ec._Organization_issueKey(ctx, field, obj)
@@ -92842,6 +94950,58 @@ func (ec *executionContext) marshalNDiffWhitespace2cobranchᚗdevᚋinternalᚋa
 	return v
 }
 
+func (ec *executionContext) marshalNDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx context.Context, sel ast.SelectionSet, v *Drive) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Drive!")
+		return graphql.Null
+	}
+	return ec._Drive(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNDrivePlan2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlanᚄ(ctx context.Context, sel ast.SelectionSet, v []*DrivePlan) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNDrivePlan2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlan(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNDrivePlan2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlan(ctx context.Context, sel ast.SelectionSet, v *DrivePlan) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "DrivePlan!")
+		return graphql.Null
+	}
+	return ec._DrivePlan(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNDrivePlanState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlanState(ctx context.Context, v any) (DrivePlanState, error) {
+	var res DrivePlanState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNDrivePlanState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrivePlanState(ctx context.Context, sel ast.SelectionSet, v DrivePlanState) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) unmarshalNDriveState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveState(ctx context.Context, v any) (DriveState, error) {
+	var res DriveState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNDriveState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveState(ctx context.Context, sel ast.SelectionSet, v DriveState) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) marshalNEmail2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐEmailᚄ(ctx context.Context, sel ast.SelectionSet, v []*Email) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -93605,6 +95765,14 @@ func (ec *executionContext) marshalNIssuePage2ᚖcobranchᚗdevᚋinternalᚋada
 func (ec *executionContext) unmarshalNIssuePatch2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePatch(ctx context.Context, v any) (IssuePatch, error) {
 	res, err := ec.unmarshalInputIssuePatch(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNIssuePrincipal2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePrincipal(ctx context.Context, sel ast.SelectionSet, v *IssuePrincipal) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "IssuePrincipal!")
+		return graphql.Null
+	}
+	return ec._IssuePrincipal(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNIssuePriority2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssuePriority(ctx context.Context, v any) (IssuePriority, error) {
@@ -96650,6 +98818,45 @@ func (ec *executionContext) marshalODiffCounts2ᚖcobranchᚗdevᚋinternalᚋad
 	return ec._DiffCounts(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalODrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDrive(ctx context.Context, sel ast.SelectionSet, v *Drive) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._Drive(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalODriveEndReason2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveEndReason(ctx context.Context, v any) (*DriveEndReason, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(DriveEndReason)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalODriveEndReason2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveEndReason(ctx context.Context, sel ast.SelectionSet, v *DriveEndReason) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) unmarshalODriveNeed2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNeed(ctx context.Context, v any) (*DriveNeed, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(DriveNeed)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalODriveNeed2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDriveNeed(ctx context.Context, sel ast.SelectionSet, v *DriveNeed) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) marshalOEndedCandidate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐEndedCandidate(ctx context.Context, sel ast.SelectionSet, v *EndedCandidate) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -96893,6 +99100,13 @@ func (ec *executionContext) unmarshalOIssueCondition2ᚕᚖcobranchᚗdevᚋinte
 	return res, nil
 }
 
+func (ec *executionContext) marshalOIssueDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueDrive(ctx context.Context, sel ast.SelectionSet, v *IssueDrive) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._IssueDrive(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalOIssueEpic2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueEpic(ctx context.Context, sel ast.SelectionSet, v *IssueEpic) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -96935,6 +99149,13 @@ func (ec *executionContext) marshalOIssueEventCause2ᚖcobranchᚗdevᚋinternal
 		return graphql.Null
 	}
 	return ec._IssueEventCause(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOIssueEventDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueEventDrive(ctx context.Context, sel ast.SelectionSet, v *IssueEventDrive) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._IssueEventDrive(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOIssueEventRelation2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐIssueEventRelation(ctx context.Context, sel ast.SelectionSet, v *IssueEventRelation) graphql.Marshaler {

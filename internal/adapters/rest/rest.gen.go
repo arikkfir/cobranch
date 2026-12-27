@@ -977,6 +977,99 @@ func (e DiffLineKind) Valid() bool {
 	}
 }
 
+// Defines values for DriveEndReason.
+const (
+	IssueClosed DriveEndReason = "issue_closed"
+	Reassigned  DriveEndReason = "reassigned"
+)
+
+// Valid indicates whether the value is a known member of the DriveEndReason enum.
+func (e DriveEndReason) Valid() bool {
+	switch e {
+	case IssueClosed:
+		return true
+	case Reassigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveNeed.
+const (
+	DriveNeedAnswer   DriveNeed = "answer"
+	DriveNeedApproval DriveNeed = "approval"
+	DriveNeedResume   DriveNeed = "resume"
+)
+
+// Valid indicates whether the value is a known member of the DriveNeed enum.
+func (e DriveNeed) Valid() bool {
+	switch e {
+	case DriveNeedAnswer:
+		return true
+	case DriveNeedApproval:
+		return true
+	case DriveNeedResume:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrivePlanState.
+const (
+	DrivePlanStateApproved     DrivePlanState = "approved"
+	DrivePlanStateChangesAsked DrivePlanState = "changes_asked"
+	DrivePlanStateClosed       DrivePlanState = "closed"
+	DrivePlanStateReplaced     DrivePlanState = "replaced"
+	DrivePlanStateWaiting      DrivePlanState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DrivePlanState enum.
+func (e DrivePlanState) Valid() bool {
+	switch e {
+	case DrivePlanStateApproved:
+		return true
+	case DrivePlanStateChangesAsked:
+		return true
+	case DrivePlanStateClosed:
+		return true
+	case DrivePlanStateReplaced:
+		return true
+	case DrivePlanStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveState.
+const (
+	DriveStateAsleep   DriveState = "asleep"
+	DriveStateEnded    DriveState = "ended"
+	DriveStateNeedsYou DriveState = "needs_you"
+	DriveStatePlanning DriveState = "planning"
+	DriveStateWorking  DriveState = "working"
+)
+
+// Valid indicates whether the value is a known member of the DriveState enum.
+func (e DriveState) Valid() bool {
+	switch e {
+	case DriveStateAsleep:
+		return true
+	case DriveStateEnded:
+		return true
+	case DriveStateNeedsYou:
+		return true
+	case DriveStatePlanning:
+		return true
+	case DriveStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EnvironmentState.
 const (
 	EnvironmentStateDrift  EnvironmentState = "drift"
@@ -1258,6 +1351,7 @@ func (e IssueConditionOperator) Valid() bool {
 
 // Defines values for IssueConditionProperty.
 const (
+	IssueConditionPropertyAgent      IssueConditionProperty = "agent"
 	IssueConditionPropertyAssignee   IssueConditionProperty = "assignee"
 	IssueConditionPropertyBranches   IssueConditionProperty = "branches"
 	IssueConditionPropertyClosed     IssueConditionProperty = "closed"
@@ -1279,6 +1373,8 @@ const (
 // Valid indicates whether the value is a known member of the IssueConditionProperty enum.
 func (e IssueConditionProperty) Valid() bool {
 	switch e {
+	case IssueConditionPropertyAgent:
+		return true
 	case IssueConditionPropertyAssignee:
 		return true
 	case IssueConditionPropertyBranches:
@@ -1456,6 +1552,7 @@ func (e IssueGrantKind) Valid() bool {
 
 // Defines values for IssueGroupProperty.
 const (
+	IssueGroupPropertyAgent      IssueGroupProperty = "agent"
 	IssueGroupPropertyAssignee   IssueGroupProperty = "assignee"
 	IssueGroupPropertyCreator    IssueGroupProperty = "creator"
 	IssueGroupPropertyEpic       IssueGroupProperty = "epic"
@@ -1469,6 +1566,8 @@ const (
 // Valid indicates whether the value is a known member of the IssueGroupProperty enum.
 func (e IssueGroupProperty) Valid() bool {
 	switch e {
+	case IssueGroupPropertyAgent:
+		return true
 	case IssueGroupPropertyAssignee:
 		return true
 	case IssueGroupPropertyCreator:
@@ -1678,6 +1777,7 @@ func (e IssueViewDefinitionLayout) Valid() bool {
 
 // Defines values for IssueViewDefinitionProperties.
 const (
+	IssueViewDefinitionPropertiesAgent      IssueViewDefinitionProperties = "agent"
 	IssueViewDefinitionPropertiesAssignee   IssueViewDefinitionProperties = "assignee"
 	IssueViewDefinitionPropertiesBlockedBy  IssueViewDefinitionProperties = "blocked_by"
 	IssueViewDefinitionPropertiesBranches   IssueViewDefinitionProperties = "branches"
@@ -1698,6 +1798,8 @@ const (
 // Valid indicates whether the value is a known member of the IssueViewDefinitionProperties enum.
 func (e IssueViewDefinitionProperties) Valid() bool {
 	switch e {
+	case IssueViewDefinitionPropertiesAgent:
+		return true
 	case IssueViewDefinitionPropertiesAssignee:
 		return true
 	case IssueViewDefinitionPropertiesBlockedBy:
@@ -4987,6 +5089,89 @@ type DiffLine struct {
 // DiffLineKind defines model for DiffLine.Kind.
 type DiffLineKind string
 
+// Drive One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time.
+type Drive struct {
+	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Agent Principal `json:"agent"`
+
+	// AssignedBy Who assigned the issue to the agent, whose permissions cap each of its tasks; absent once they are gone.
+	AssignedBy *Principal `json:"assignedBy,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+
+	// EndReason Why it ended; absent while it is live.
+	EndReason *DriveEndReason `json:"endReason,omitempty"`
+
+	// EndedAt When it ended; absent while it is live.
+	EndedAt *time.Time         `json:"endedAt,omitempty"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Needs What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+	Needs *DriveNeed `json:"needs,omitempty"`
+
+	// PausedAt When a person paused it; absent while it isn't. A paused drive keeps its state and starts no task.
+	PausedAt *time.Time `json:"pausedAt,omitempty"`
+
+	// PausedBy Who paused it; absent while it isn't, and once they are gone.
+	PausedBy *Principal `json:"pausedBy,omitempty"`
+
+	// Plans Its plans, the first first. Only the newest may wait for an answer.
+	Plans []DrivePlan `json:"plans"`
+
+	// State Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+	State DriveState `json:"state"`
+
+	// Task The task an issue's agent assignee works on it in, the newest its assignment gave the agent, by its number among the organization's tasks; absent when no agent is assigned, for a viewer who doesn't read the repository the task works in, and to a visitor, who reads no agent's work.
+	Task *IssueTask `json:"task,omitempty"`
+
+	// Thread The thread of the issue's chat that its plans and its tasks talk in; absent until one does.
+	Thread    *openapi_types.UUID `json:"thread,omitempty"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+
+	// Version Counts its changes from 1.
+	Version int64 `json:"version"`
+}
+
+// DriveEndReason Why it ended; absent while it is live.
+type DriveEndReason string
+
+// DriveNeed What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+type DriveNeed string
+
+// DrivePlan One version of what an agent means to do about an issue, a message of the issue's chat.
+type DrivePlan struct {
+	AnsweredAt *time.Time `json:"answeredAt,omitempty"`
+
+	// AnsweredBy Who approved it or asked for changes to it; absent while nobody has, and once they are gone.
+	AnsweredBy *Principal `json:"answeredBy,omitempty"`
+
+	// Body What it says, in Markdown; empty once its message was deleted.
+	Body      string             `json:"body"`
+	MessageID openapi_types.UUID `json:"messageID"`
+
+	// Number Its number in its drive, from 1.
+	Number   int       `json:"number"`
+	PostedAt time.Time `json:"postedAt"`
+
+	// ReplyID The message that asks for changes to it; absent for none.
+	ReplyID *openapi_types.UUID `json:"replyID,omitempty"`
+
+	// Request The changes asked for, in Markdown; absent for none.
+	Request *string `json:"request,omitempty"`
+
+	// State What became of it: waiting for a person's answer; approved; changes_asked; replaced by a newer one before anyone answered it; or closed with its drive, unanswered.
+	State DrivePlanState `json:"state"`
+
+	// TaskNumber The task that wrote it; absent once the task is gone.
+	TaskNumber *int64             `json:"taskNumber,omitempty"`
+	ThreadID   openapi_types.UUID `json:"threadID"`
+}
+
+// DrivePlanState What became of it: waiting for a person's answer; approved; changes_asked; replaced by a newer one before anyone answered it; or closed with its drive, unanswered.
+type DrivePlanState string
+
+// DriveState Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+type DriveState string
+
 // Email defines model for Email.
 type Email struct {
 	Email    string `json:"email"`
@@ -5410,6 +5595,9 @@ type Issue struct {
 	// DescriptionHTML A Markdown description rendered, as the Console shows it; getIssue, createIssue and updateIssue answer it, a list doesn't, nor an empty description. An MDX description has none, because the Console renders it in the browser.
 	DescriptionHTML *string `json:"descriptionHTML,omitempty"`
 
+	// Drive Where the agent that works on an issue stands, as getIssueDrive says in full; absent when none does, and to a visitor, who reads no agent's work.
+	Drive *IssueDrive `json:"drive,omitempty"`
+
 	// Epic The epic an issue is in; absent for none, for an epic itself, and for a viewer who doesn't read the epic.
 	Epic *IssueEpic `json:"epic,omitempty"`
 
@@ -5568,7 +5756,7 @@ type IssueChange struct {
 // IssueChangeField defines model for IssueChange.Field.
 type IssueChangeField string
 
-// IssueCondition One test of a filter. Identifier takes is, is_not, any_of and none_of, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. Kind, status, priority and estimate take those four, and priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six, with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, labels, repository, branches and relations take those six, with IDs, or none; assignee and creator also take me, the viewer. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339. Text takes contains, with the text to look for in the subject line or the description, or an identifier such as ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and is_not_set none. A filter holds at most 100 values in all.
+// IssueCondition One test of a filter. Identifier takes is, is_not, any_of and none_of, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. Kind, status, priority and estimate take those four, and priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six, with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, labels, repository, branches and relations take those six, with IDs, or none; assignee and creator also take me, the viewer. Agent takes those six, with where the agent that works on the issue stands: needs_you, planning, working, asleep or paused, or none for an issue no agent works on. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339. Text takes contains, with the text to look for in the subject line or the description, or an identifier such as ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and is_not_set none. A filter holds at most 100 values in all.
 type IssueCondition struct {
 	Operator IssueConditionOperator `json:"operator"`
 	Property IssueConditionProperty `json:"property"`
@@ -5597,6 +5785,21 @@ type IssueDescriptionPreview struct {
 
 	// DescriptionHTML A Markdown draft rendered, as the Console shows it; absent for an empty draft and for an MDX one, which the Console renders in the browser.
 	DescriptionHTML *string `json:"descriptionHTML,omitempty"`
+}
+
+// IssueDrive Where the agent that works on an issue stands, as getIssueDrive says in full; absent when none does, and to a visitor, who reads no agent's work.
+type IssueDrive struct {
+	// Needs What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+	Needs *DriveNeed `json:"needs,omitempty"`
+
+	// Paused Whether a person paused it, which leaves its state as it is.
+	Paused bool `json:"paused"`
+
+	// State Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
+	State DriveState `json:"state"`
+
+	// WaitingPlan The number of the plan that waits for a person's answer; absent for none.
+	WaitingPlan *int `json:"waitingPlan,omitempty"`
 }
 
 // IssueEpic The epic an issue is in; absent for none, for an epic itself, and for a viewer who doesn't read the epic.
@@ -5636,10 +5839,13 @@ type IssueEvent struct {
 	Cause *IssueEventCause `json:"cause,omitempty"`
 
 	// Changes The fields an issue.changed changed.
-	Changes []IssueChange      `json:"changes"`
-	Id      openapi_types.UUID `json:"id"`
+	Changes []IssueChange `json:"changes"`
 
-	// Kind issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed or issue.task_started.
+	// Drive What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
+	Drive *IssueEventDrive   `json:"drive,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// Kind issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
 	Kind string `json:"kind"`
 
 	// Relation The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows only to viewers who read every issue of the organization.
@@ -5696,6 +5902,18 @@ type IssueEventCause struct {
 
 // IssueEventCauseEvent What happened to the branch: linked, unlinked or verb_changed for its link, or a change of its stage. pushed is a merged branch that got new commits. reviewed, merged, delivered, archived and restored say what they name. What happened to the issue: joined or left its epic, deleted or status_changed.
 type IssueEventCauseEvent string
+
+// IssueEventDrive What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
+type IssueEventDrive struct {
+	// AgentName The drive's agent's name, as it was then.
+	AgentName string `json:"agentName"`
+
+	// Needs What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
+	Needs *DriveNeed `json:"needs,omitempty"`
+
+	// Plan The number of the plan it posted, or that a person answered; absent for none.
+	Plan *int `json:"plan,omitempty"`
+}
 
 // IssueEventRelation The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows only to viewers who read every issue of the organization.
 type IssueEventRelation struct {
@@ -5786,7 +6004,7 @@ type IssueGroup struct {
 	// Repository The repository an issue belongs to; absent for a viewer who doesn't read it.
 	Repository *IssueRepository `json:"repository,omitempty"`
 
-	// Value A status's, a priority's or an estimate's name, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
+	// Value A status's, a priority's or an estimate's name, where an agent stands, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
 	Value string `json:"value"`
 }
 
@@ -5829,7 +6047,7 @@ type IssueImport struct {
 
 // IssueInput What creates an issue.
 type IssueInput struct {
-	// AssigneeID One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads.
+	// AssigneeID One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (400 assignee.readonly). An agent an epic is assigned to starts nothing.
 	AssigneeID *openapi_types.UUID `json:"assigneeID,omitempty"`
 
 	// Description Markdown, or MDX when it uses one of Cobranch's components, at most 65536 characters.
@@ -5882,7 +6100,7 @@ type IssueLiveBranch struct {
 
 // IssuePatch What changes an issue, as a merge patch; a field left out keeps its value.
 type IssuePatch struct {
-	// AssigneeID One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and gives the agent a task of the issue, in its repository, which the viewer then reads; or null for nobody. Moving the issue from an agent cancels the agent's task, unless it has ended.
+	// AssigneeID One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (400 assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive.
 	AssigneeID nullable.Nullable[openapi_types.UUID] `json:"assigneeID,omitempty"`
 
 	// Description Markdown, or MDX when it uses one of Cobranch's components, at most 65536 characters.
@@ -5920,6 +6138,18 @@ type IssuePlace struct {
 
 	// BeforeNumber The number of the issue it goes right before.
 	BeforeNumber *int `json:"beforeNumber,omitempty"`
+}
+
+// IssuePlanChangesInput The changes a person wants in an agent's plan.
+type IssuePlanChangesInput struct {
+	// Body The changes, in Markdown, 1 to 20000 characters.
+	Body string `json:"body"`
+}
+
+// IssuePlanInput What an agent means to do about an issue.
+type IssuePlanInput struct {
+	// Body The whole plan, in Markdown, 1 to 20000 characters. A new version repeats what stays.
+	Body string `json:"body"`
 }
 
 // IssuePriority How urgent an issue is.
@@ -6001,7 +6231,7 @@ type IssueView struct {
 	// CreatedAt When it was saved; absent for a built-in view.
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 
-	// Definition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator. Its swim-lanes are its second.
+	// Definition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator or the agent. Its swim-lanes are its second.
 	Definition IssueViewDefinition `json:"definition"`
 
 	// Id A saved view's ID, or a built-in view's name (all, board, mine or epics).
@@ -6024,7 +6254,7 @@ type IssueView struct {
 	Version int64 `json:"version"`
 }
 
-// IssueViewDefinition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator. Its swim-lanes are its second.
+// IssueViewDefinition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator or the agent. Its swim-lanes are its second.
 type IssueViewDefinition struct {
 	// EmptyGroupsShown Whether a table shows the groups of its first grouping that hold no issue. A board ignores it.
 	EmptyGroupsShown *bool `json:"emptyGroupsShown,omitempty"`
@@ -6055,7 +6285,7 @@ type IssueViewDefinitionProperties string
 
 // IssueViewInput What saves a view.
 type IssueViewInput struct {
-	// Definition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator. Its swim-lanes are its second.
+	// Definition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator or the agent. Its swim-lanes are its second.
 	Definition *IssueViewDefinition `json:"definition,omitempty"`
 
 	// Name 1 to 100 characters on one line.
@@ -6067,7 +6297,7 @@ type IssueViewInput struct {
 
 // IssueViewPatch A change to a saved view, of the fields it names. Each part its definition names replaces that part of the view's, so a change of its sort keeps its filter.
 type IssueViewPatch struct {
-	// Definition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator. Its swim-lanes are its second.
+	// Definition What a view shows: its layout, which issues, how it groups and sorts them, and what of each it shows besides its subject line. A board's columns are its first grouping, by status when it names none, and never by the creator or the agent. Its swim-lanes are its second.
 	Definition *IssueViewDefinition `json:"definition,omitempty"`
 
 	// Name 1 to 100 characters on one line.
@@ -9183,6 +9413,9 @@ type OtherIssue = int
 // Path defines model for path.
 type Path = string
 
+// Plan defines model for plan.
+type Plan = int
+
 // PrincipalID defines model for principal.
 type PrincipalID = openapi_types.UUID
 
@@ -9805,6 +10038,15 @@ type ListIssueChatUpdatesParams struct {
 
 	// WaitSeconds How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+}
+
+// GetIssueDriveParams defines parameters for GetIssueDrive.
+type GetIssueDriveParams struct {
+	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // AddIssueFileParams defines parameters for AddIssueFile.
@@ -11295,6 +11537,12 @@ type PostIssueChatMessageJSONRequestBody = ChatMessageInput
 // EditIssueChatMessageApplicationMergePatchPlusJSONRequestBody defines body for EditIssueChatMessage for application/merge-patch+json ContentType.
 type EditIssueChatMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
+// PostIssuePlanJSONRequestBody defines body for PostIssuePlan for application/json ContentType.
+type PostIssuePlanJSONRequestBody = IssuePlanInput
+
+// RequestIssuePlanChangesJSONRequestBody defines body for RequestIssuePlanChanges for application/json ContentType.
+type RequestIssuePlanChangesJSONRequestBody = IssuePlanChangesInput
+
 // CreateIssueFileUploadJSONRequestBody defines body for CreateIssueFileUpload for application/json ContentType.
 type CreateIssueFileUploadJSONRequestBody = IssueFileUploadInput
 
@@ -11843,12 +12091,30 @@ type ServerInterface interface {
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params GetIssueChatMessageParams)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead.
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params EditIssueChatMessageParams)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
 	// (GET /orgs/{org}/issues/{number}/chat/updates)
 	ListIssueChatUpdates(w http.ResponseWriter, r *http.Request, org Org, number Number, params ListIssueChatUpdatesParams)
+	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// (GET /orgs/{org}/issues/{number}/drive)
+	GetIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number, params GetIssueDriveParams)
+	// PauseIssueDrive Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers 409 drive.paused, and one that ended drive.ended.
+	// (POST /orgs/{org}/issues/{number}/drive/pause)
+	PauseIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number)
+	// PostIssuePlan Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers 409 drive.paused, and one that ended drive.ended.
+	// (POST /orgs/{org}/issues/{number}/drive/plans)
+	PostIssuePlan(w http.ResponseWriter, r *http.Request, org Org, number Number)
+	// ApproveIssuePlan Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+	// (POST /orgs/{org}/issues/{number}/drive/plans/{plan}/approve)
+	ApproveIssuePlan(w http.ResponseWriter, r *http.Request, org Org, number Number, plan Plan)
+	// RequestIssuePlanChanges Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+	// (POST /orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes)
+	RequestIssuePlanChanges(w http.ResponseWriter, r *http.Request, org Org, number Number, plan Plan)
+	// ResumeIssueDrive Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan. A new task goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A drive that is neither answers 409 drive.runs, one that ended drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+	// (POST /orgs/{org}/issues/{number}/drive/resume)
+	ResumeIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number)
 	// CreateIssueFileUpload Makes an upload password, for a client that can't send a file with the credential it calls with, such as an agent whose tools carry only text: one use of it adds the file it names to the issue, with the answer it was made with, as addIssueFile adds one. It answers the address to send the file to, uploadIssueFile's, and the password, shown once. The upload acts as the caller, through the credential they called with, and checks again what the file takes. The password ends an hour after it was made, and sooner when that credential does. Takes issues.write. Without openToReaders, the answer is 400 artifact.open_to_readers_required, and one the organization has no room for 409 limit.artifacts.
 	// (POST /orgs/{org}/issues/{number}/file-uploads)
 	CreateIssueFileUpload(w http.ResponseWriter, r *http.Request, org Org, number Number)
@@ -18411,6 +18677,271 @@ func (siw *ServerInterfaceWrapper) ListIssueChatUpdates(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListIssueChatUpdates(w, r, org, number, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIssueDrive operation middleware
+func (siw *ServerInterfaceWrapper) GetIssueDrive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetIssueDriveParams
+
+	// ------------- Optional query parameter "waitSeconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIssueDrive(w, r, org, number, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PauseIssueDrive operation middleware
+func (siw *ServerInterfaceWrapper) PauseIssueDrive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PauseIssueDrive(w, r, org, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostIssuePlan operation middleware
+func (siw *ServerInterfaceWrapper) PostIssuePlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostIssuePlan(w, r, org, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveIssuePlan operation middleware
+func (siw *ServerInterfaceWrapper) ApproveIssuePlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "plan" -------------
+	var plan Plan
+
+	err = runtime.BindStyledParameterWithOptions("simple", "plan", r.PathValue("plan"), &plan, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "plan", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveIssuePlan(w, r, org, number, plan)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestIssuePlanChanges operation middleware
+func (siw *ServerInterfaceWrapper) RequestIssuePlanChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "plan" -------------
+	var plan Plan
+
+	err = runtime.BindStyledParameterWithOptions("simple", "plan", r.PathValue("plan"), &plan, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "plan", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestIssuePlanChanges(w, r, org, number, plan)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeIssueDrive operation middleware
+func (siw *ServerInterfaceWrapper) ResumeIssueDrive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number Number
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeIssueDrive(w, r, org, number)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32699,6 +33230,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issues/{number}/access", wrapper.GetIssueAccess)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/access", wrapper.ShareIssue)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/issues/{number}/access/{principal}", wrapper.UnshareIssue)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive", wrapper.GetIssueDrive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans", wrapper.PostIssuePlan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans/{plan}/approve", wrapper.ApproveIssuePlan)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes", wrapper.RequestIssuePlanChanges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/pause", wrapper.PauseIssueDrive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/resume", wrapper.ResumeIssueDrive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issues/{number}/activity", wrapper.ListIssueActivity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issues/{number}/chat", wrapper.ListIssueChatThreads)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/chat/threads", wrapper.StartIssueChatThread)
@@ -45611,6 +46148,677 @@ type ListIssueChatUpdatesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListIssueChatUpdatesdefaultApplicationProblemPlusJSONResponse) VisitListIssueChatUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssueDriveRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+	Params GetIssueDriveParams
+}
+
+type GetIssueDriveResponseObject interface {
+	VisitGetIssueDriveResponse(w http.ResponseWriter) error
+}
+
+type GetIssueDrive200ResponseHeaders struct {
+	ETag string
+}
+
+type GetIssueDrive200JSONResponse struct {
+	Body    Drive
+	Headers GetIssueDrive200ResponseHeaders
+}
+
+func (response GetIssueDrive200JSONResponse) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssueDrive304ResponseHeaders struct {
+	ETag string
+}
+
+type GetIssueDrive304Response struct {
+	Headers GetIssueDrive304ResponseHeaders
+}
+
+func (response GetIssueDrive304Response) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetIssueDrive401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetIssueDrive401ApplicationProblemPlusJSONResponse) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssueDrive403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetIssueDrive403ApplicationProblemPlusJSONResponse) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssueDrive404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetIssueDrive404ApplicationProblemPlusJSONResponse) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIssueDrivedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetIssueDrivedefaultApplicationProblemPlusJSONResponse) VisitGetIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseIssueDriveRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+}
+
+type PauseIssueDriveResponseObject interface {
+	VisitPauseIssueDriveResponse(w http.ResponseWriter) error
+}
+
+type PauseIssueDrive200ResponseHeaders struct {
+	ETag string
+}
+
+type PauseIssueDrive200JSONResponse struct {
+	Body    Drive
+	Headers PauseIssueDrive200ResponseHeaders
+}
+
+func (response PauseIssueDrive200JSONResponse) VisitPauseIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseIssueDrive401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PauseIssueDrive401ApplicationProblemPlusJSONResponse) VisitPauseIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseIssueDrive403ApplicationProblemPlusJSONResponse Problem
+
+func (response PauseIssueDrive403ApplicationProblemPlusJSONResponse) VisitPauseIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseIssueDrive404ApplicationProblemPlusJSONResponse Problem
+
+func (response PauseIssueDrive404ApplicationProblemPlusJSONResponse) VisitPauseIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseIssueDrive409ApplicationProblemPlusJSONResponse Problem
+
+func (response PauseIssueDrive409ApplicationProblemPlusJSONResponse) VisitPauseIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PauseIssueDrivedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PauseIssueDrivedefaultApplicationProblemPlusJSONResponse) VisitPauseIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlanRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+	Body   *PostIssuePlanJSONRequestBody
+}
+
+type PostIssuePlanResponseObject interface {
+	VisitPostIssuePlanResponse(w http.ResponseWriter) error
+}
+
+type PostIssuePlan201ResponseHeaders struct {
+	ETag     string
+	Location string
+}
+
+type PostIssuePlan201JSONResponse struct {
+	Body    Drive
+	Headers PostIssuePlan201ResponseHeaders
+}
+
+func (response PostIssuePlan201JSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlan400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PostIssuePlan400ApplicationProblemPlusJSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlan401ApplicationProblemPlusJSONResponse Problem
+
+func (response PostIssuePlan401ApplicationProblemPlusJSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlan403ApplicationProblemPlusJSONResponse Problem
+
+func (response PostIssuePlan403ApplicationProblemPlusJSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlan404ApplicationProblemPlusJSONResponse Problem
+
+func (response PostIssuePlan404ApplicationProblemPlusJSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlan409ApplicationProblemPlusJSONResponse Problem
+
+func (response PostIssuePlan409ApplicationProblemPlusJSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostIssuePlandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PostIssuePlandefaultApplicationProblemPlusJSONResponse) VisitPostIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveIssuePlanRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+	Plan   Plan   `json:"plan"`
+}
+
+type ApproveIssuePlanResponseObject interface {
+	VisitApproveIssuePlanResponse(w http.ResponseWriter) error
+}
+
+type ApproveIssuePlan200ResponseHeaders struct {
+	ETag string
+}
+
+type ApproveIssuePlan200JSONResponse struct {
+	Body    Drive
+	Headers ApproveIssuePlan200ResponseHeaders
+}
+
+func (response ApproveIssuePlan200JSONResponse) VisitApproveIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveIssuePlan401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveIssuePlan401ApplicationProblemPlusJSONResponse) VisitApproveIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveIssuePlan403ApplicationProblemPlusJSONResponse Problem
+
+func (response ApproveIssuePlan403ApplicationProblemPlusJSONResponse) VisitApproveIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveIssuePlan404ApplicationProblemPlusJSONResponse Problem
+
+func (response ApproveIssuePlan404ApplicationProblemPlusJSONResponse) VisitApproveIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveIssuePlan409ApplicationProblemPlusJSONResponse Problem
+
+func (response ApproveIssuePlan409ApplicationProblemPlusJSONResponse) VisitApproveIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveIssuePlandefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApproveIssuePlandefaultApplicationProblemPlusJSONResponse) VisitApproveIssuePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChangesRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+	Plan   Plan   `json:"plan"`
+	Body   *RequestIssuePlanChangesJSONRequestBody
+}
+
+type RequestIssuePlanChangesResponseObject interface {
+	VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error
+}
+
+type RequestIssuePlanChanges200ResponseHeaders struct {
+	ETag string
+}
+
+type RequestIssuePlanChanges200JSONResponse struct {
+	Body    Drive
+	Headers RequestIssuePlanChanges200ResponseHeaders
+}
+
+func (response RequestIssuePlanChanges200JSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChanges400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RequestIssuePlanChanges400ApplicationProblemPlusJSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChanges401ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestIssuePlanChanges401ApplicationProblemPlusJSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChanges403ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestIssuePlanChanges403ApplicationProblemPlusJSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChanges404ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestIssuePlanChanges404ApplicationProblemPlusJSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChanges409ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestIssuePlanChanges409ApplicationProblemPlusJSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestIssuePlanChangesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RequestIssuePlanChangesdefaultApplicationProblemPlusJSONResponse) VisitRequestIssuePlanChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIssueDriveRequestObject struct {
+	Org    Org    `json:"org"`
+	Number Number `json:"number"`
+}
+
+type ResumeIssueDriveResponseObject interface {
+	VisitResumeIssueDriveResponse(w http.ResponseWriter) error
+}
+
+type ResumeIssueDrive200ResponseHeaders struct {
+	ETag string
+}
+
+type ResumeIssueDrive200JSONResponse struct {
+	Body    Drive
+	Headers ResumeIssueDrive200ResponseHeaders
+}
+
+func (response ResumeIssueDrive200JSONResponse) VisitResumeIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIssueDrive401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResumeIssueDrive401ApplicationProblemPlusJSONResponse) VisitResumeIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIssueDrive403ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIssueDrive403ApplicationProblemPlusJSONResponse) VisitResumeIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIssueDrive404ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIssueDrive404ApplicationProblemPlusJSONResponse) VisitResumeIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIssueDrive409ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIssueDrive409ApplicationProblemPlusJSONResponse) VisitResumeIssueDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIssueDrivedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResumeIssueDrivedefaultApplicationProblemPlusJSONResponse) VisitResumeIssueDriveResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -70781,12 +71989,30 @@ type StrictServerInterface interface {
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(ctx context.Context, request GetIssueChatMessageRequestObject) (GetIssueChatMessageResponseObject, error)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead.
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(ctx context.Context, request EditIssueChatMessageRequestObject) (EditIssueChatMessageResponseObject, error)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
 	// (GET /orgs/{org}/issues/{number}/chat/updates)
 	ListIssueChatUpdates(ctx context.Context, request ListIssueChatUpdatesRequestObject) (ListIssueChatUpdatesResponseObject, error)
+	// GetIssueDrive The drive of one of the organization's issues: an agent's work on it, from its assignment until the issue closes or is assigned away, with its plans. It is the newest one, ended ones too; 404 drive.not_found for an issue no agent was ever assigned. Takes issues.read on it. With If-None-Match and wait, it waits up to wait seconds for the drive to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// (GET /orgs/{org}/issues/{number}/drive)
+	GetIssueDrive(ctx context.Context, request GetIssueDriveRequestObject) (GetIssueDriveResponseObject, error)
+	// PauseIssueDrive Pauses an issue's drive: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A paused drive answers 409 drive.paused, and one that ended drive.ended.
+	// (POST /orgs/{org}/issues/{number}/drive/pause)
+	PauseIssueDrive(ctx context.Context, request PauseIssueDriveRequestObject) (PauseIssueDriveResponseObject, error)
+	// PostIssuePlan Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers 409 drive.paused, and one that ended drive.ended.
+	// (POST /orgs/{org}/issues/{number}/drive/plans)
+	PostIssuePlan(ctx context.Context, request PostIssuePlanRequestObject) (PostIssuePlanResponseObject, error)
+	// ApproveIssuePlan Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+	// (POST /orgs/{org}/issues/{number}/drive/plans/{plan}/approve)
+	ApproveIssuePlan(ctx context.Context, request ApproveIssuePlanRequestObject) (ApproveIssuePlanResponseObject, error)
+	// RequestIssuePlanChanges Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+	// (POST /orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes)
+	RequestIssuePlanChanges(ctx context.Context, request RequestIssuePlanChangesRequestObject) (RequestIssuePlanChangesResponseObject, error)
+	// ResumeIssueDrive Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan. A new task goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A drive that is neither answers 409 drive.runs, one that ended drive.ended, and one whose assigner may no longer assign the agent drive.assigner_gone.
+	// (POST /orgs/{org}/issues/{number}/drive/resume)
+	ResumeIssueDrive(ctx context.Context, request ResumeIssueDriveRequestObject) (ResumeIssueDriveResponseObject, error)
 	// CreateIssueFileUpload Makes an upload password, for a client that can't send a file with the credential it calls with, such as an agent whose tools carry only text: one use of it adds the file it names to the issue, with the answer it was made with, as addIssueFile adds one. It answers the address to send the file to, uploadIssueFile's, and the password, shown once. The upload acts as the caller, through the credential they called with, and checks again what the file takes. The password ends an hour after it was made, and sooner when that credential does. Takes issues.write. Without openToReaders, the answer is 400 artifact.open_to_readers_required, and one the organization has no room for 409 limit.artifacts.
 	// (POST /orgs/{org}/issues/{number}/file-uploads)
 	CreateIssueFileUpload(ctx context.Context, request CreateIssueFileUploadRequestObject) (CreateIssueFileUploadResponseObject, error)
@@ -75076,6 +76302,185 @@ func (sh *strictHandler) ListIssueChatUpdates(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListIssueChatUpdatesResponseObject); ok {
 		if err := validResponse.VisitListIssueChatUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIssueDrive operation middleware
+func (sh *strictHandler) GetIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number, params GetIssueDriveParams) {
+	var request GetIssueDriveRequestObject
+
+	request.Org = org
+	request.Number = number
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetIssueDrive(ctx, request.(GetIssueDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIssueDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIssueDriveResponseObject); ok {
+		if err := validResponse.VisitGetIssueDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PauseIssueDrive operation middleware
+func (sh *strictHandler) PauseIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number) {
+	var request PauseIssueDriveRequestObject
+
+	request.Org = org
+	request.Number = number
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PauseIssueDrive(ctx, request.(PauseIssueDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PauseIssueDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PauseIssueDriveResponseObject); ok {
+		if err := validResponse.VisitPauseIssueDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostIssuePlan operation middleware
+func (sh *strictHandler) PostIssuePlan(w http.ResponseWriter, r *http.Request, org Org, number Number) {
+	var request PostIssuePlanRequestObject
+
+	request.Org = org
+	request.Number = number
+
+	var body PostIssuePlanJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PostIssuePlan(ctx, request.(PostIssuePlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostIssuePlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostIssuePlanResponseObject); ok {
+		if err := validResponse.VisitPostIssuePlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveIssuePlan operation middleware
+func (sh *strictHandler) ApproveIssuePlan(w http.ResponseWriter, r *http.Request, org Org, number Number, plan Plan) {
+	var request ApproveIssuePlanRequestObject
+
+	request.Org = org
+	request.Number = number
+	request.Plan = plan
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveIssuePlan(ctx, request.(ApproveIssuePlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveIssuePlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveIssuePlanResponseObject); ok {
+		if err := validResponse.VisitApproveIssuePlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestIssuePlanChanges operation middleware
+func (sh *strictHandler) RequestIssuePlanChanges(w http.ResponseWriter, r *http.Request, org Org, number Number, plan Plan) {
+	var request RequestIssuePlanChangesRequestObject
+
+	request.Org = org
+	request.Number = number
+	request.Plan = plan
+
+	var body RequestIssuePlanChangesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestIssuePlanChanges(ctx, request.(RequestIssuePlanChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestIssuePlanChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestIssuePlanChangesResponseObject); ok {
+		if err := validResponse.VisitRequestIssuePlanChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResumeIssueDrive operation middleware
+func (sh *strictHandler) ResumeIssueDrive(w http.ResponseWriter, r *http.Request, org Org, number Number) {
+	var request ResumeIssueDriveRequestObject
+
+	request.Org = org
+	request.Number = number
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResumeIssueDrive(ctx, request.(ResumeIssueDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResumeIssueDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResumeIssueDriveResponseObject); ok {
+		if err := validResponse.VisitResumeIssueDriveResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

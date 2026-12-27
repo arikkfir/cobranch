@@ -1,0 +1,133 @@
+# Agents' work on issues: a drive for each assignment of an issue to an agent, with the plans it posts and the answers
+# people give them (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx).
+
+extend type Organization {
+  "The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue."
+  issueDrive(number: Int!): Drive
+}
+
+"Where the agent that works on an issue stands, as issueDrive says in full."
+type IssueDrive {
+  state: DriveState!
+  "What it waits for a person to do; null in any state but NEEDS_YOU."
+  needs: DriveNeed
+  "Whether a person paused it, which leaves its state as it is."
+  paused: Boolean!
+  "The number of the plan that waits for a person's answer; null for none."
+  waitingPlan: Int
+}
+
+"Where a drive stands."
+enum DriveState {
+  "Its agent writes a plan, and can't push."
+  PLANNING
+  "It waits for a person."
+  NEEDS_YOU
+  "Its agent does what its approved plan says."
+  WORKING
+  "Its agent has nothing left to do now."
+  ASLEEP
+  "The issue closed or was assigned away."
+  ENDED
+}
+
+"What a drive in NEEDS_YOU waits for a person to do."
+enum DriveNeed {
+  "To approve its plan, or to ask for changes to it."
+  APPROVAL
+  "To answer a question its task asked in its thread."
+  ANSWER
+  "To resume it, after its task ended before its work did."
+  RESUME
+}
+
+"Why a drive ended."
+enum DriveEndReason {
+  "The issue was assigned to someone else, or to nobody."
+  REASSIGNED
+  "The issue was closed."
+  ISSUE_CLOSED
+}
+
+"One agent's work on one issue, from its assignment until the issue closes or is assigned away. Its tasks do the work, one at a time."
+type Drive {
+  id: ID!
+  agent: IssuePrincipal!
+  "Who assigned the issue to the agent, whose permissions cap each of its tasks; null once they are gone."
+  assignedBy: IssuePrincipal
+  state: DriveState!
+  "What it waits for a person to do; null in any state but NEEDS_YOU."
+  needs: DriveNeed
+  "When a person paused it; null while it isn't. A paused drive keeps its state and starts no task."
+  pausedAt: Time
+  "Who paused it; null while it isn't, and once they are gone."
+  pausedBy: IssuePrincipal
+  "When it ended; null while it is live."
+  endedAt: Time
+  endReason: DriveEndReason
+  "Its newest task; null for none, and for a viewer who doesn't read the repository the task works in."
+  task: IssueTask
+  "The thread of the issue's chat that its plans and its tasks talk in; null until one does."
+  threadID: ID
+  "Its plans, the first first. Only the newest may wait for an answer."
+  plans: [DrivePlan!]!
+  createdAt: Time!
+  updatedAt: Time!
+  "Counts its changes from 1."
+  version: Int!
+}
+
+"One version of what an agent means to do about an issue, a message of the issue's chat."
+type DrivePlan {
+  "Its number in its drive, from 1."
+  number: Int!
+  state: DrivePlanState!
+  messageID: ID!
+  threadID: ID!
+  "What it says, in Markdown; empty once its message was deleted."
+  body: String!
+  "The task that wrote it; null once the task is gone."
+  taskNumber: Int
+  postedAt: Time!
+  "Who approved it or asked for changes to it; null while nobody has, and once they are gone."
+  answeredBy: IssuePrincipal
+  answeredAt: Time
+  "The message that asks for changes to it; null for none."
+  replyID: ID
+  "The changes asked for, in Markdown; null for none."
+  request: String
+}
+
+"What became of an agent's plan."
+enum DrivePlanState {
+  "It waits for a person's answer."
+  WAITING
+  APPROVED
+  "A person asked for changes to it."
+  CHANGES_ASKED
+  "A newer one took its place before anyone answered it."
+  REPLACED
+  "Its drive ended before anyone answered it."
+  CLOSED
+}
+
+"What an issue.drive_* event names of the drive it is about."
+type IssueEventDrive {
+  "The drive's agent's name, as it was then."
+  agentName: String!
+  "What it waited for a person to do, for an issue.drive_needs_you; null for the other kinds."
+  needs: DriveNeed
+  "The number of the plan it posted, or that a person answered; null for none."
+  plan: Int
+}
+
+extend type Mutation {
+  "Approves the plan an issue's agent waits on, and answers the drive. The task that does what the plan says starts at once, or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits is refused (CONFLICT, plan.answered), as are one whose message was deleted (plan.deleted), a drive that ended (drive.ended), and one whose assigner may no longer assign the agent (drive.assigner_gone)."
+  approveIssuePlan(organizationID: ID!, number: Int!, plan: Int!): Drive!
+  "Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, in Markdown of 1 to 20000 characters, and answers the drive. The task that plans again starts at once, or once a paused drive resumes. Takes what approveIssuePlan takes, and is refused as it is, but for plan.deleted."
+  requestIssuePlanChanges(organizationID: ID!, number: Int!, plan: Int!, body: String!): Drive!
+  "Pauses an issue's drive and answers it: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes what approveIssuePlan takes. A paused drive is refused (CONFLICT, drive.paused), and one that ended (drive.ended)."
+  pauseIssueDrive(organizationID: ID!, number: Int!): Drive!
+  "Resumes an issue's drive that is paused, or whose task failed, was cancelled or ended without a plan, and answers it. A new task goes on from where the drive stood, unless it is asleep or its plan waits for an answer. Takes what approveIssuePlan takes. A drive that is neither is refused (CONFLICT, drive.runs), as are one that ended (drive.ended) and one whose assigner may no longer assign the agent (drive.assigner_gone)."
+  resumeIssueDrive(organizationID: ID!, number: Int!): Drive!
+}

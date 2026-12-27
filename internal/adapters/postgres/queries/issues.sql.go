@@ -352,7 +352,7 @@ SELECT t.id, t.number, t.started_at::timestamptz AS started_at, t.agent_id, p.di
 FROM agent_tasks t
 JOIN principals p ON p.id = t.agent_id
 LEFT JOIN branches b ON b.id = t.branch_id
-WHERE t.issue_id = $1 AND t.kind = 'issue' AND t.started_at IS NOT NULL
+WHERE t.issue_id = $1 AND t.kind IN ('plan', 'issue') AND t.started_at IS NOT NULL
 ORDER BY t.started_at, t.id
 `
 

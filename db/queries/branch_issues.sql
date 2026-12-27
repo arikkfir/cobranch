@@ -81,11 +81,11 @@ ON CONFLICT (branch_id, issue_id) DO UPDATE SET verb = excluded.verb, link_origi
 -- name: DeleteBranchLink :exec
 DELETE FROM branch_issues WHERE branch_id = $1 AND issue_id = $2;
 
--- LockIssueBranches locks the live branches linked to an issue and answers their IDs, by ID, as every link change locks
--- branches.
+-- LockIssueBranches locks the live branches linked to the issues issue_ids names and answers their IDs, by ID, as every
+-- link change locks branches.
 -- name: LockIssueBranches :many
 SELECT b.id FROM branches b
-WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = $1 AND NOT l.unlinked)
+WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = ANY (@issue_ids::uuid[]) AND NOT l.unlinked)
 ORDER BY b.id
 FOR UPDATE;
 

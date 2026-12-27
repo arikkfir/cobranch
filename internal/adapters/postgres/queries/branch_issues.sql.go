@@ -376,15 +376,15 @@ func (q *Queries) LockBranchText(ctx context.Context, id uuid.UUID) (LockBranchT
 
 const lockIssueBranches = `-- name: LockIssueBranches :many
 SELECT b.id FROM branches b
-WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = $1 AND NOT l.unlinked)
+WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = ANY ($1::uuid[]) AND NOT l.unlinked)
 ORDER BY b.id
 FOR UPDATE
 `
 
-// LockIssueBranches locks the live branches linked to an issue and answers their IDs, by ID, as every link change locks
-// branches.
-func (q *Queries) LockIssueBranches(ctx context.Context, issueID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockIssueBranches, issueID)
+// LockIssueBranches locks the live branches linked to the issues issue_ids names and answers their IDs, by ID, as every
+// link change locks branches.
+func (q *Queries) LockIssueBranches(ctx context.Context, issueIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockIssueBranches, issueIds)
 	if err != nil {
 		return nil, err
 	}
