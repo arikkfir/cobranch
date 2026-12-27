@@ -81,7 +81,7 @@ func keyed(c harness.Call, key uuid.UUID) harness.Call {
 }
 
 func TestChat(t *testing.T) {
-	for _, tc := range slices.Concat(threadCases(), postCases(), checkoutCases(), driveCheckoutCases(), archivedCases(), askCases(), askFailureCases(), conversationCases(),
+	for _, tc := range slices.Concat(threadCases(), postCases(), checkoutCases(), archivedCases(), askCases(), askFailureCases(), conversationCases(),
 		issueFileCases(), saveArtifactCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -239,7 +239,7 @@ func driveCheckoutCases() []chatCase {
 // checkoutCases are the cases of the task's workspace.
 func checkoutCases() []chatCase {
 	begun := entry(nil, agents.EntryInput, `{"text":"# Sweep"}`)
-	return []chatCase{
+	return append(driveCheckoutCases(), []chatCase{
 		{name: "a new task's clone", branch: "tidy", checkout: &checkout{clone: harness.Clone{Branch: "tidy", Fresh: true}}, turns: []harness.Turn{done},
 			check: func(t *testing.T, c *cobranch, m *model) {
 				if got := c.kinds(); !slices.Equal(got, kinds("input", "turn", "state")) {
@@ -295,7 +295,7 @@ func checkoutCases() []chatCase {
 					t.Errorf("the transcript's entries are %v", c.kinds())
 				}
 			}},
-	}
+	}...)
 }
 
 // pushesDriveBranch checks that a drive's task reads that its branch is the drive's, which people may push to.
