@@ -64,8 +64,10 @@ type Step struct {
 	Result *Result
 	// Idle says every conversation ended its turn, so nothing runs until the next message.
 	Idle bool
-	// Failure is why the program gave up, such as a provider that refuses the model; empty otherwise.
+	// Failure is why the program gave up, such as a provider that refuses the model; empty otherwise. Outage says that
+	// the provider failed rather than refused, which the task's next pod may get past.
 	Failure string
+	Outage  bool
 }
 
 // The inputs the harness gives the model of a task whose pod started again.
@@ -308,6 +310,8 @@ func (r *run) follow(ctx context.Context, c Coding, turns *int, finished <-chan 
 			return false, fmt.Errorf("following the agent's program: %w", err)
 		}
 		switch {
+		case step.Outage:
+			return false, fmt.Errorf("the model's provider failed: %s", step.Failure)
 		case step.Failure != "":
 			return true, r.fail(ctx, "The agent's program gave up: "+step.Failure)
 		case step.Idle:

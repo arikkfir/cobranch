@@ -41,6 +41,8 @@ type act struct {
 	run      *harness.Call
 	result   *harness.Result
 	failure  string
+	// outage says that failure is the provider's own.
+	outage bool
 	// together are calls of the task's tools that it makes side by side, reporting the first one's result.
 	together []harness.Call
 }
@@ -70,7 +72,7 @@ func (p *program) Next(ctx context.Context) (harness.Step, error) {
 	}
 	a := p.acts[0]
 	p.acts = p.acts[1:]
-	step := harness.Step{Subagent: a.subagent, Turn: a.turn, Result: a.result, Failure: a.failure}
+	step := harness.Step{Subagent: a.subagent, Turn: a.turn, Result: a.result, Failure: a.failure, Outage: a.outage}
 	if a.run != nil {
 		step.Result = p.ran(ctx, *a.run)
 	}
@@ -208,6 +210,8 @@ func coderCases() []harnessCase {
 		{name: "one that gives up", want: kinds("input", "state"),
 			program: &program{rounds: [][]act{{{failure: "the organization reached its spend cap"}}}},
 			check:   failedWith("The agent's program gave up: the organization reached its spend cap")},
+		{name: "one that gives up on a provider's outage, for the next pod to go on", wantErr: true, want: kinds("input"),
+			program: &program{rounds: [][]act{{{failure: "try later (status 503)", outage: true}}}}},
 		{name: "an image that can't run it", want: kinds("state"),
 			program: &program{startErr: &harness.UnfitError{Reason: "The agent's image can't run it."}},
 			check:   failedWith("The agent's image can't run it.")},

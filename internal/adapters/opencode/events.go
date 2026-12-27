@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 
+	"cobranch.dev/internal/adapters/models"
 	"cobranch.dev/internal/services/harness"
 )
 
@@ -204,7 +205,8 @@ func (t *translator) translate(e event) []harness.Step {
 		return append(t.conversation(d.SessionID).turn(), t.settle(t.running, d.SessionID, false)...)
 	case eventFailed:
 		if d.SessionID == t.session {
-			return append(t.conversation(d.SessionID).turn(), harness.Step{Failure: failure(d.Error.Message, d.Error.Status)})
+			return append(t.conversation(d.SessionID).turn(),
+				harness.Step{Failure: failure(d.Error.Message, d.Error.Status), Outage: models.Retryable(d.Error.Status)})
 		}
 		return append(t.conversation(d.SessionID).turn(), t.settle(t.running, d.SessionID, false)...)
 	default:

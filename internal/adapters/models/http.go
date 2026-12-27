@@ -51,7 +51,7 @@ func (c caller) exchange(ctx context.Context, method, url string, headers map[st
 			return nil
 		case ctx.Err() != nil:
 			return fmt.Errorf("asking %s: %w", c.provider, ctx.Err())
-		case attempt < attempts && (err != nil || retryable(status)):
+		case attempt < attempts && (err != nil || Retryable(status)):
 			if err := sleep(ctx, c.wait(attempt, after)); err != nil {
 				return fmt.Errorf("waiting to ask %s again: %w", c.provider, err)
 			}
@@ -86,9 +86,9 @@ func (c caller) send(ctx context.Context, method, url string, headers map[string
 	return resp.StatusCode, answer, time.Duration(after) * time.Second, nil
 }
 
-// retryable reports whether a provider's answer with status may differ when asked again: a timeout, a rate limit, its
+// Retryable reports whether a provider's answer with status may differ when asked again: a timeout, a rate limit, its
 // overload or its own failure.
-func retryable(status int) bool {
+func Retryable(status int) bool {
 	switch status {
 	case http.StatusRequestTimeout, http.StatusConflict, http.StatusTooEarly, http.StatusTooManyRequests, 529:
 		return true
@@ -128,7 +128,7 @@ func (c caller) refusal(status int, answer []byte) error {
 	if json.Unmarshal(answer, &problem) == nil && problem.Error.Message != "" {
 		message = problem.Error.Message
 	}
-	if retryable(status) {
+	if Retryable(status) {
 		return fmt.Errorf("%s answered %d: %s", c.provider, status, message)
 	}
 	return fmt.Errorf("the model's provider refused the request (%s, %d): %s", c.provider, status, message)
