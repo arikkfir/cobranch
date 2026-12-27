@@ -20,7 +20,7 @@ import { repoLinks } from "./repository.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
-import { callLine, callText, commandOutput, earlierCount, followsEnd, shell } from "./terminal.js";
+import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
 // principals, while it hasn't ended.
@@ -164,8 +164,8 @@ function spendCard(t, turns, calls) {
       row("Tool calls", count(calls)), row("Turns", count(turns))));
 }
 
-// transcriptCard is t's transcript (Transcript), which reads as a terminal: the commands its agent ran and what they
-// printed, and every other step as a card between them. Its steps are read a page at a time from the API and then from
+// transcriptCard is t's transcript (Transcript), which reads as a terminal: what the model thought, the commands its
+// agent ran and what they printed, and every other step as a card between them. Its steps are read a page at a time from the API and then from
 // its stream while t works. Its header stays in view, with how many turns t took and what it spent, and Follow while t
 // hasn't ended. A task that works opens at its newest step and keeps it in view (Following) until the viewer scrolls
 // up or opens a step. Scrolling back to the end, or Follow, takes them there again. Its assigner, org.principals.manage
@@ -195,7 +195,7 @@ export function transcriptCard(t, org) {
   setFollowing(following);
   // Whoever opens a step reads it, so the page stays there as more come.
   const body = h("div", { class: "task-transcript", onclick: (e) => {
-    if (e.target.closest("summary, .task-earlier")) setFollowing(false);
+    if (e.target.closest("summary, .log-more")) setFollowing(false);
   } }, list);
   const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);
   // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
@@ -281,8 +281,9 @@ export function transcriptCard(t, org) {
 }
 
 // steps are a transcript's entries as its page shows them: what the task was given, each move of its state, what the
-// model said, and each tool it called, with what the call answered once it did. Each step's key names it among them by
-// its entry's number: a turn's text, and each of its calls by its place in the turn.
+// model thought and said, and each tool it called, with what the call answered once it did. Each step's key names it
+// among them by its entry's number: a turn's thoughts, its text, and each of its calls by its place in the turn. The
+// steps of a subagent come under one that names it.
 function steps(entries, t) {
   const out = [];
   const calls = new Map();
@@ -292,9 +293,11 @@ function steps(entries, t) {
     if (e.kind === "result" && calls.has(b.callId)) {
       calls.get(b.callId).result = b;
     } else if (e.kind === "turn") {
-      if (typeof b.text === "string" && b.text.trim()) out.push({ key: e.seq + " say", at: e.createdAt, kind: "say", text: b.text, html: e.html });
+      const { subagent } = b;
+      if (b.thoughts) out.push({ key: e.seq + " think", at: e.createdAt, kind: "think", text: b.thoughts, size: b.thoughtsSize, subagent });
+      if (typeof b.text === "string" && b.text.trim()) out.push({ key: e.seq + " say", at: e.createdAt, kind: "say", text: b.text, html: e.html, subagent });
       (Array.isArray(b.calls) ? b.calls : []).forEach((c, place) => {
-        const s = { key: e.seq + " call " + place, at: e.createdAt, kind: "call", call: c, seq: e.seq };
+        const s = { key: e.seq + " call " + place, at: e.createdAt, kind: "call", call: c, seq: e.seq, subagent };
         calls.set(c.id, s);
         out.push(s);
       });
@@ -302,7 +305,8 @@ function steps(entries, t) {
       out.push({ key: String(e.seq), at: e.createdAt, kind: e.kind, body: b, html: e.html, first: e.kind === "input" && b.by !== "harness" && inputs++ === 0, seq: e.seq });
     }
   }
-  return out.map((s) => ({ ...s, offset: offset(s.at, t.startedAt || t.createdAt) }));
+  return out.flatMap((s, i) => s.subagent && s.subagent !== out[i - 1]?.subagent ? [{ key: s.key + " subagent", at: s.at, kind: "subagent", name: s.subagent }, s] : [s])
+    .map((s) => ({ ...s, offset: offset(s.at, t.startedAt || t.createdAt) }));
 }
 
 // offset is how long after its task started a step came, in minutes and seconds: 0:02, 12:40, 75:10.
@@ -317,10 +321,38 @@ const rendered = (html) => h("div", { class: "chat-message-body" }, messageBody(
 // timeOf is when step s came, as its line or its card starts.
 const timeOf = (s) => h("span", { class: "log-time", title: whenExactly(s.at) }, s.offset);
 
-// stepItem draws a step of the transcript: a command as a terminal's lines, and anything else as a card. opened holds
-// the IDs of the calls the viewer opened, which stay open while the page draws again.
+// stepItem draws a step of the transcript: a command, what the model thought and a subagent's name as a terminal's
+// lines, and anything else as a card. A subagent's steps stand further in than the agent's own. opened holds the IDs of
+// the calls the viewer opened, and the keys of the thoughts, which stay open while the page draws again.
 function stepItem(s, t, opened, at) {
-  return s.kind === "call" && s.call.name === shell ? commandItem(s, t, opened) : cardItem(s, t, opened, at);
+  const item = s.kind === "subagent" ? subagentItem(s) : s.kind === "think" ? thoughtItem(s, opened)
+    : s.kind === "call" && s.call.name === shell ? commandItem(s, t, opened) : cardItem(s, t, opened, at);
+  if (s.subagent) item.classList.add("task-inner");
+  return item;
+}
+
+// aiIcon is icon glyph in the colour of an agent's work, named label for assistive technology.
+const aiIcon = (glyph, label) => {
+  const el = icon(glyph, label);
+  el.classList.add("tone-ai");
+  return el;
+};
+
+// subagentItem names the subagent whose steps follow (Log/Subagent).
+const subagentItem = (s) => h("li", { class: "log-subagent" }, timeOf(s), aiIcon("bot"), h("span", { class: "log-subagent-name" }, s.name), h("span", { class: "log-subagent-note" }, "subagent"));
+
+// thoughtItem draws what the model thought before what it said and called in a turn (Log/Thought), as it was written.
+// Long thoughts show their first part, over a button that shows them all.
+function thoughtItem(s, opened) {
+  const text = h("div", { class: "log-thought-text" });
+  const draw = () => {
+    const { lead, hiddenWordCount } = opened.has(s.key) ? { lead: s.text, hiddenWordCount: 0 } : thoughtsLead(s.text);
+    text.replaceChildren(h("div", { class: "log-thoughts" }, lead), hiddenWordCount
+      ? h("button", { class: "log-more", type: "button", onclick: () => { opened.add(s.key); draw(); } }, "Show " + plural(hiddenWordCount, "more word"))
+      : s.size ? h("span", { class: "log-cut" }, cutNote(s)) : "");
+  };
+  draw();
+  return h("li", { class: "log-thought" }, timeOf(s), aiIcon("brain", "Thought"), text);
 }
 
 // terminalLine is a line of the terminal (Log/Line, without the space between lines): its time, if it says, and its text.
@@ -345,7 +377,7 @@ function commandItem(s, t, opened) {
   const id = s.call.id || String(s.seq);
   const hiddenCount = opened.has(id) ? 0 : earlierCount(lines.length);
   if (hiddenCount) {
-    const more = terminalLine(null, h("button", { class: "task-earlier", type: "button", onclick: () => {
+    const more = terminalLine(null, h("button", { class: "log-more", type: "button", onclick: () => {
       opened.add(id);
       more.replaceWith(...drawLines(lines.slice(0, hiddenCount)));
     } }, "Show " + plural(hiddenCount, "earlier line")));
@@ -357,7 +389,7 @@ function commandItem(s, t, opened) {
   return item;
 }
 
-// cutNote says how much of a result its transcript keeps.
+// cutNote says how much of a result, or of what the model thought, its transcript keeps.
 const cutNote = (r) => "Cut to its first 64 KiB, of " + Number(r.size).toLocaleString("en-US") + " bytes.";
 
 // cardItem draws a step that isn't a command (Turn) as a card between the terminal's lines: when it came, its icon,
@@ -366,7 +398,7 @@ const cutNote = (r) => "Cut to its first 64 KiB, of " + Number(r.size).toLocaleS
 // it answered.
 function cardItem(s, t, opened, at) {
   const [glyph, tone, name, note, text] = stepParts(s, t, at);
-  const lead = [timeOf(s), h("span", { class: "task-step-icon tone-" + tone }, icon(glyph, s.kind === "say" ? t.agent.displayName : null))];
+  const lead = [timeOf(s), h("span", { class: "task-step-icon tone-" + tone }, icon(glyph, s.kind === "say" ? s.subagent || t.agent.displayName : null))];
   if (s.kind !== "call") {
     const said = s.html ? h("div", { class: "task-step-body task-step-markdown chat-message-body" }, messageBody(s.html)) : "";
     return h("li", { class: "task-card" }, h("div", { class: "task-step" }, lead, h("div", { class: "task-step-text" },

@@ -1,9 +1,9 @@
-// Tests of an agent's task as a terminal: what a command's lines and another tool's card say, when the page follows the
-// newest step, and that the transcript draws each step as the one or the other. Run with `node --test
+// Tests of an agent's task as a terminal: what a command's lines and another tool's card say, how much of a thought shows,
+// when the page follows the newest step, and that the transcript draws each step as what it is. Run with `node --test
 // web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callLine, callText, commandOutput, earlierCount, followsEnd } from "../public/assets/lib/terminal.js";
+import { callLine, callText, commandOutput, earlierCount, followsEnd, thoughtsLead } from "../public/assets/lib/terminal.js";
 
 test("commandOutput", async (t) => {
   const cases = [
@@ -24,6 +24,19 @@ test("earlierCount", async (t) => {
     { name: "a long output", lineCount: 14, want: 2 },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(earlierCount(c.lineCount), c.want));
+});
+
+test("thoughtsLead", async (t) => {
+  const words = (count) => Array.from({ length: count }, () => "word").join(" ");
+  const cases = [
+    { name: "short thoughts", text: "Say hello.", lead: "Say hello.", hiddenWordCount: 0 },
+    { name: "thoughts a little longer than their first part", text: words(80), lead: words(80), hiddenWordCount: 0 },
+    { name: "long thoughts end at a word", text: words(100), lead: words(64) + " …", hiddenWordCount: 36 },
+    { name: "a word that the first part would cut", text: "a " + words(100), lead: "a " + words(63) + " …", hiddenWordCount: 37 },
+    { name: "thoughts of many lines", text: "one\n".repeat(60).trim(), lead: "one\n".repeat(6).trim() + " …", hiddenWordCount: 54 },
+    { name: "text without spaces", text: "x".repeat(900), lead: "x".repeat(320) + " …", hiddenWordCount: 1 },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(thoughtsLead(c.text), { lead: c.lead, hiddenWordCount: c.hiddenWordCount }));
 });
 
 test("callLine and callText", async (t) => {
@@ -159,12 +172,44 @@ test("a transcript draws commands as a terminal and other steps as cards", async
   }
   await t.test("a long output shows its last lines, and the others when asked", async () => {
     const el = await drawn("succeeded", [call("a", "shell", { command: "make" }), result("a", numbered(20))]);
-    const [button] = named(el, "task-earlier");
+    const [button] = named(el, "log-more");
     assert.equal(textOf(button), "Show 8 earlier lines");
     assert.equal(textOf(named(el, "task-line")[2].children[1]), "line 9");
     button.listeners.click();
-    assert.equal(named(el, "task-earlier").length, 0);
+    assert.equal(named(el, "log-more").length, 0);
     assert.deepEqual(named(el, "task-line").slice(1).map((line) => textOf(line.children[1])).join("\n"), numbered(20));
+  });
+});
+
+test("a transcript draws what the model thought before what it did", async (t) => {
+  const long = Array.from({ length: 100 }, () => "word").join(" ");
+  const thinking = (thoughts, more = {}) => ({ kind: "turn", body: { thoughts, text: "Reading it.", calls: [{ id: "a", name: "shell", arguments: { command: "ls" } }], ...more } });
+  // stepsOf are a card's steps in order, each by what it is, how far in it stands and what it says after its time.
+  const stepsOf = (el) => named(el, "task-steps")[0].children.map((x) => x.className + ": " + textOf(x).replace(/^\d+:\d\d/, ""));
+  await t.test("its thoughts, its text and its calls, in order", async () => {
+    assert.deepEqual(stepsOf(await drawn("succeeded", [thinking("It is **small**.\n\nRead it."), result("a", "x")])),
+      ["log-thought: It is **small**.\n\nRead it.", "task-card: Reading it.", "task-command: $ lsx"]);
+  });
+  await t.test("no thoughts, no line", async () => {
+    assert.equal(named(await drawn("succeeded", [thinking("")]), "log-thought").length, 0);
+  });
+  await t.test("long thoughts show their first part, and the rest when asked", async () => {
+    const { card, task } = await drawnCard("running", [thinking(long)]);
+    assert.match(textOf(named(card.el, "log-thought")[0]), /word …Show 36 more words$/);
+    named(card.el, "log-more")[0].listeners.click();
+    assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
+    assert.equal(named(card.el, "log-more").length, 0);
+    // The task starts again later, so every step draws again.
+    card.redraw({ ...task, startedAt: "2026-12-25T09:59:00Z" });
+    assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
+  });
+  await t.test("thoughts longer than the transcript keeps say so once they all show", async () => {
+    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 64 KiB, of 91,204 bytes\.$/);
+  });
+  await t.test("a subagent's steps stand under its name", async () => {
+    const el = await drawn("succeeded", [thinking("Mine."), result("a", "x"), thinking("Its own.", { subagent: "Look around" }), result("a", "y", { subagent: "Look around" }), { kind: "turn", body: { thoughts: "Mine again." } }]);
+    assert.deepEqual(stepsOf(el), ["log-thought: Mine.", "task-card: Reading it.", "task-command: $ lsx", "log-subagent: Look aroundsubagent",
+      "log-thought task-inner: Its own.", "task-card task-inner: Reading it.", "task-command task-inner: $ lsy", "log-thought: Mine again."]);
   });
 });
 
