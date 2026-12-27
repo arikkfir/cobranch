@@ -150,7 +150,7 @@ func (s *Service) answer(ctx context.Context, v Viewer, orgID uuid.UUID, number,
 	change.Drive = d
 	next := step{change: change, comment: request}
 	if d.PausedAt == nil {
-		if next.task, err = s.nextTask(ctx, issue, d, false); err != nil {
+		if next.task, err = s.nextTask(ctx, issue, d); err != nil {
 			return Drive{}, err
 		}
 	}
@@ -194,7 +194,7 @@ func (s *Service) ResumeDrive(ctx context.Context, v Viewer, orgID uuid.UUID, nu
 	next := step{}
 	if d.State != DriveAsleep && d.Needs != NeedsApproval {
 		d.State, d.Needs = d.Phase(), ""
-		if next.task, err = s.nextTask(ctx, issue, d, true); err != nil {
+		if next.task, err = s.nextTask(ctx, issue, d); err != nil {
 			return Drive{}, recordFailure(span, "resuming the agent", err)
 		}
 	}
@@ -235,7 +235,7 @@ func (s *Service) directed(ctx context.Context, v Viewer, orgID uuid.UUID, numbe
 
 // nextTask is driveTask for whoever assigned the issue to the drive's agent, whose permissions cap each of its tasks:
 // ErrAssignerGone when they may no longer assign it.
-func (s *Service) nextTask(ctx context.Context, issue Issue, d Drive, resumed bool) (*agents.Task, error) {
+func (s *Service) nextTask(ctx context.Context, issue Issue, d Drive) (*agents.Task, error) {
 	if d.AssignedBy == nil {
 		return nil, ErrAssignerGone
 	}
@@ -247,7 +247,7 @@ func (s *Service) nextTask(ctx context.Context, issue Issue, d Drive, resumed bo
 	if !reads {
 		return nil, ErrAssignerGone
 	}
-	task, err := s.driveTask(ctx, assigner, issue, d, resumed)
+	task, err := s.driveTask(ctx, assigner, issue, d)
 	switch {
 	case errors.Is(err, auth.ErrForbidden), errors.Is(err, orgs.ErrNotFound):
 		return nil, ErrAssignerGone

@@ -95,7 +95,7 @@ func (s *Service) handOver(ctx context.Context, v Viewer, next Issue) (Drive, ag
 	}
 	d := Drive{ID: id, OrgID: next.OrgID, IssueID: next.ID, Agent: *next.Assignee, AssignedBy: &Principal{ID: v.ID, DisplayName: v.DisplayName, Username: v.Username},
 		State: DrivePlanning, Version: 1}
-	task, err := s.driveTask(ctx, v, next, d, false)
+	task, err := s.driveTask(ctx, v, next, d)
 	if err != nil {
 		return Drive{}, agents.Task{}, fmt.Errorf("assigning the agent: %w", err)
 	}
@@ -125,7 +125,7 @@ func (s *Service) start(ctx context.Context, v Viewer, out Issue, d Drive, task 
 	if err := s.store.StartDrive(ctx, v.ID, d); err != nil {
 		return Issue{}, fmt.Errorf("starting the agent's drive: %w", err)
 	}
-	task.Title, task.Instructions = taskTitle(out, task.Kind), instructions(out, d, false) // which name its number
+	task.Title, task.Instructions = taskTitle(out, task.Kind), instructions(out, d) // which name its number
 	recorded, err := s.tasks.Assign(ctx, v.ID, task)
 	if err != nil {
 		return Issue{}, fmt.Errorf("giving the agent its task: %w", err)
@@ -158,15 +158,14 @@ func (s *Service) readsRepository(ctx context.Context, v Viewer, repoID uuid.UUI
 }
 
 // driveTask is the next task of d, the drive of issue, for v, whose permissions cap it, to record: one that plans, at
-// the head of the repository's default branch, or one that does what the approved plan says. resumed is whether an
-// earlier task of d began the same.
-func (s *Service) driveTask(ctx context.Context, v Viewer, issue Issue, d Drive, resumed bool) (agents.Task, error) {
+// the head of the repository's default branch, or one that does what the approved plan says.
+func (s *Service) driveTask(ctx context.Context, v Viewer, issue Issue, d Drive) (agents.Task, error) {
 	kind := KindTask
 	if d.Phase() == DrivePlanning {
 		kind = KindPlanTask
 	}
 	task, err := s.agents.Prepare(ctx, v, issue.OrgID, d.Agent.ID,
-		agents.TaskInput{Title: taskTitle(issue, kind), Instructions: instructions(issue, d, resumed), RepoID: issue.Repository.ID})
+		agents.TaskInput{Title: taskTitle(issue, kind), Instructions: instructions(issue, d), RepoID: issue.Repository.ID})
 	if err != nil {
 		return agents.Task{}, fmt.Errorf("preparing the agent's task: %w", err)
 	}

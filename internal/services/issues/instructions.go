@@ -36,14 +36,14 @@ The plan binds you. When the work turns out to need a repository or a branch it 
 Before you finish, push your work, and write in the branch's description what it changes and why, how you tested it and what is left.`
 
 // instructions are those of the next task of d, the drive of issue: what the task is for, the plan it follows or
-// writes again, and the issue's description, cut to what a task holds. resumed says an earlier task began the same.
-func instructions(issue Issue, d Drive, resumed bool) string {
+// writes again, and the issue's description, cut to what a task holds.
+func instructions(issue Issue, d Drive) string {
 	var parts []string
 	plan := d.NewestPlan()
 	switch {
 	case d.Phase() == DriveWorking:
 		parts = append(parts, fmt.Sprintf(working, plan.Number, issue.Identifier(), ToolPostPlan))
-		if resumed {
+		if d.Worked() {
 			parts = append(parts, "An earlier task of yours began this work, and stopped. Read the issue's comments and the branches linked to it for what it left, and go on from there.")
 		}
 		parts = append(parts, quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))

@@ -170,6 +170,17 @@ func (d Drive) Phase() DriveState {
 	return DrivePlanning
 }
 
+// Worked reports whether a task of the drive began the work its newest plan was approved for, or the work of an approved
+// plan before it.
+func (d Drive) Worked() bool {
+	for i, p := range d.Plans {
+		if p.State == PlanApproved && (i < len(d.Plans)-1 || d.Task != nil && d.Task.Number > p.TaskNumber) {
+			return true
+		}
+	}
+	return false
+}
+
 // AfterTask is where the drive stands, and what it needs, once its task of kind moved to state. A drive that ended, is
 // paused or waits for its plan's answer stays as it is, whatever its task does.
 func (d Drive) AfterTask(kind string, state agents.TaskState) (DriveState, DriveNeed) {

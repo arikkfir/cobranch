@@ -422,6 +422,58 @@ func TestAnswerWhilePaused(t *testing.T) {
 	stands(t, d, issues.DriveWorking, "", 2, agents.TaskQueued)
 }
 
+func TestWorkSaysWhatAnEarlierTaskLeft(t *testing.T) {
+	t.Parallel()
+	resume := func(f *agentFixture, t *testing.T, issue issues.Issue) {
+		t.Helper()
+		if _, err := f.service.ResumeDrive(context.Background(), f.max, f.acme.ID, issue.Number); err != nil {
+			t.Fatalf("ResumeDrive: %v", err)
+		}
+	}
+	tests := []struct {
+		name string
+		// before brings the drive of the issue to where its task of number works.
+		before func(f *agentFixture, t *testing.T)
+		number int64
+		want   bool
+	}{
+		{"the first to work", func(f *agentFixture, t *testing.T) { f.approved(t) }, 2, false},
+		{"the first to work, on a plan approved while paused", func(f *agentFixture, t *testing.T) {
+			issue := f.planned(t)
+			f.pause(t, issue)
+			if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 1); err != nil {
+				t.Fatalf("ApprovePlan: %v", err)
+			}
+			resume(f, t, issue)
+		}, 2, false},
+		{"resumed after a pause", func(f *agentFixture, t *testing.T) {
+			issue := f.approved(t)
+			f.pause(t, issue)
+			resume(f, t, issue)
+		}, 3, true},
+		{"on a new plan that the work asked for", func(f *agentFixture, t *testing.T) {
+			issue := f.approved(t)
+			if _, _, err := f.service.PostPlan(f.working(t, 2), f.builderViewer(), f.acme.ID, issue.Number, "Two branches."); err != nil {
+				t.Fatalf("PostPlan: %v", err)
+			}
+			if _, err := f.service.ApprovePlan(context.Background(), f.max, f.acme.ID, issue.Number, 2); err != nil {
+				t.Fatalf("ApprovePlan: %v", err)
+			}
+		}, 3, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			tt.before(f, t)
+			task := f.task(t, tt.number)
+			if got := strings.Contains(task.Instructions, "An earlier task of yours began this work"); task.Kind != issues.KindTask || got != tt.want {
+				t.Errorf("task %d, of kind %s, says an earlier one began its work: %t; want %t", tt.number, task.Kind, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestResumeAfterAFailure(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
