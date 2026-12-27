@@ -46,7 +46,7 @@ func (w *Workspace) shell(ctx context.Context, a shellArgs) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", a.Command)
-	cmd.Dir, cmd.Env = w.dir, w.environment()
+	cmd.Dir, cmd.Env = w.dir, w.Environment()
 	out := &headTail{}
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -68,9 +68,10 @@ func (w *Workspace) shell(ctx context.Context, a shellArgs) (string, error) {
 	return out.String(), nil
 }
 
-// environment is the harness's environment without Cobranch's own variables, with Git reading the workspace's
-// configuration as the user's.
-func (w *Workspace) environment() []string {
+// Environment is the harness's environment without Cobranch's own variables, with Git reading the workspace's
+// configuration as the user's: what a command of the model's runs with, the workspace's own and those of a program
+// that runs them in its place.
+func (w *Workspace) Environment() []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, "COBRANCH_") && !strings.HasPrefix(kv, "GIT_CONFIG_GLOBAL=") {

@@ -26,6 +26,8 @@ type Harness struct {
 	maxTurns   int
 	checkout   Checkout
 	kinds      map[string]Kind
+	// coder takes the tasks' turns in place of the loop; nil for the loop.
+	coder Coder
 }
 
 // New returns a Harness that works through c, asks m for its turns, offers it the tools and finish, and fails a task
@@ -62,7 +64,11 @@ func (h *Harness) Run(ctx context.Context) error {
 	ctx, span := tracer.Start(ctx, "harness.Harness.Run")
 	defer span.End()
 	r, err := h.resume(ctx)
-	if err == nil && r != nil {
+	switch {
+	case err != nil || r == nil:
+	case h.coder != nil:
+		err = r.drive(ctx)
+	default:
 		err = r.loop(ctx)
 	}
 	if errors.Is(err, ErrRefused) {
