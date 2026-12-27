@@ -46,13 +46,11 @@ func (s *Service) WithAgents(a Agents, t Tasks, c Comments) *Service {
 	return s
 }
 
-// save records next, an issue that was cur (the zero Issue when write creates it), through write, and answers it as
-// kept. When next is open and assigned to an agent cur wasn't, that starts the agent's drive with a task that plans,
-// which takes agents.assign, unless next is an epic, on which no agent works yet. The drive commits with the issue, or
-// neither does. The store ends the drive that the change of an assignee or of a status ends.
-func (s *Service) save(ctx context.Context, v Viewer, cur, next Issue, write func(ctx context.Context) (Issue, error)) (Issue, error) {
-	assigned := next.Assignee != nil && next.Assignee.IsAgent && idOf(cur.Assignee) != idOf(next.Assignee)
-	if !assigned || next.Kind == KindEpic || next.Status.Closed() || s.agents == nil {
+// save records next through write, and answers it as kept. When write assigns next (assigned) to an agent that may work
+// on it (workable), that starts the agent's drive with a task that plans, which takes agents.assign. The drive commits
+// with the issue, or neither does. The store ends the drive that the change of an assignee or of a status ends.
+func (s *Service) save(ctx context.Context, v Viewer, next Issue, assigned bool, write func(ctx context.Context) (Issue, error)) (Issue, error) {
+	if !assigned || !s.workable(next) {
 		return write(ctx)
 	}
 	drive, task, err := s.handOver(ctx, v, next)
@@ -71,6 +69,18 @@ func (s *Service) save(ctx context.Context, v Viewer, cur, next Issue, write fun
 		return Issue{}, fmt.Errorf("saving the issue with its agent's drive: %w", err)
 	}
 	return out, nil
+}
+
+// workable reports whether issue is an agent's to work on: assigned to one, open and not an epic, which no
+// agent works on yet.
+func (s *Service) workable(issue Issue) bool {
+	return s.agents != nil && issue.Assignee != nil && issue.Assignee.IsAgent && issue.Kind != KindEpic && !issue.Status.Closed()
+}
+
+// idle reports whether the agent issue is assigned to does nothing about it: the issue closed since and opened again,
+// or was assigned before agents wrote plans.
+func (s *Service) idle(issue Issue) bool {
+	return s.workable(issue) && issue.Drive == nil && (issue.Task == nil || !issue.Task.State.Active())
 }
 
 // handOver checks that v may hand next to the agent it is assigned to, and answers the agent's drive and its first

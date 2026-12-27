@@ -296,6 +296,34 @@ func TestDriveFollowsItsTask(t *testing.T) {
 	}
 }
 
+// TestDriveAfterReopening checks that an issue closed and opened again starts another drive only once its agent, whom it
+// still names, is assigned again.
+func TestDriveAfterReopening(t *testing.T) {
+	t.Parallel()
+	f := newDriveFixture(t)
+	f.assignScout(t)
+	update := func(p issues.Patch) {
+		t.Helper()
+		if _, err := f.issues.Update(context.Background(), f.person, f.acme.ID, 1, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, status := range []issues.Status{issues.StatusCanceled, issues.StatusTodo} {
+		update(issues.Patch{Status: &status})
+	}
+	d, err := f.issues.Drive(context.Background(), f.person, f.acme.ID, 1)
+	if err != nil || d.State != issues.DriveEnded || d.EndReason != issues.EndIssueClosed {
+		t.Fatalf("once open again, the drive = %s for %q, %v; want it ended with the issue", d.State, d.EndReason, err)
+	}
+	update(issues.Patch{AssigneeID: &f.scout.ID})
+	again := f.stands(t, issues.DrivePlanning, "", 2, agents.TaskQueued)
+	if again.ID == d.ID {
+		t.Error("assigned again, the ended drive goes on; want another")
+	}
+	update(issues.Patch{AssigneeID: &f.scout.ID})
+	f.stands(t, issues.DrivePlanning, "", 2, agents.TaskQueued)
+}
+
 // TestDriveEndsAutoMerges checks that a pause turns off the auto-merges that the drive's agent holds on the issue's
 // branches, and no other.
 func TestDriveEndsAutoMerges(t *testing.T) {

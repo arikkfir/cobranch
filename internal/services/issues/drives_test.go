@@ -475,6 +475,67 @@ func TestDriveEnds(t *testing.T) {
 	}
 }
 
+func TestAssignTheSameAgentAgain(t *testing.T) {
+	t.Parallel()
+	status := func(s issues.Status) issues.Patch { return issues.Patch{Status: &s} }
+	title := "Fix the sign-in"
+	tests := []struct {
+		name string
+		// before happens to the assigned issue, before the patch.
+		before func(t *testing.T, f *agentFixture, issue issues.Issue)
+		patch  func(f *agentFixture) issues.Patch
+		// started reports whether the patch starts the agent again, with task 2.
+		started bool
+	}{
+		{name: "once closed and open again", started: true, before: func(t *testing.T, f *agentFixture, issue issues.Issue) {
+			f.update(t, issue, status(issues.StatusCanceled))
+			f.update(t, issue, status(issues.StatusTodo))
+		}},
+		{name: "as it opens again", started: true, before: func(t *testing.T, f *agentFixture, issue issues.Issue) {
+			f.update(t, issue, status(issues.StatusCanceled))
+		}, patch: func(f *agentFixture) issues.Patch {
+			todo := issues.StatusTodo
+			return issues.Patch{Status: &todo, AssigneeID: &f.builder.ID}
+		}},
+		{name: "while it is closed", before: func(t *testing.T, f *agentFixture, issue issues.Issue) {
+			f.update(t, issue, status(issues.StatusCanceled))
+		}},
+		{name: "another change, once open again", before: func(t *testing.T, f *agentFixture, issue issues.Issue) {
+			f.update(t, issue, status(issues.StatusCanceled))
+			f.update(t, issue, status(issues.StatusTodo))
+		}, patch: func(*agentFixture) issues.Patch { return issues.Patch{Title: &title} }},
+		{name: "while it works"},
+		{name: "while it sleeps", before: func(_ *testing.T, f *agentFixture, _ issues.Issue) {
+			f.tasks.SetState(f.acme.ID, 1, agents.TaskFailed)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newAgentFixture(t)
+			issue := f.assigned(t)
+			if tt.before != nil {
+				tt.before(t, f, issue)
+			}
+			patch := issues.Patch{AssigneeID: &f.builder.ID}
+			if tt.patch != nil {
+				patch = tt.patch(f)
+			}
+			got := f.update(t, issue, patch)
+			if n := len(f.tasks.KeptTasks()); (n == 2) != tt.started {
+				t.Fatalf("the agent has %d tasks; want another: %t", n, tt.started)
+			}
+			if !tt.started {
+				return
+			}
+			if got.Drive == nil || got.Drive.State != issues.DrivePlanning || f.task(t, 2).Kind != issues.KindPlanTask {
+				t.Errorf("the issue's drive = %+v, its task %+v; want one that plans", got.Drive, f.task(t, 2))
+			}
+			stands(t, f.drive(t, issue), issues.DrivePlanning, "", 2, agents.TaskQueued)
+		})
+	}
+}
+
 // revoke takes role at a scope from a principal.
 func (f *agentFixture) revoke(principalID, roleID uuid.UUID, scope auth.Scope, scopeID uuid.UUID) {
 	revoked := orgstest.Grant{Principal: principalID, Role: roleID, Scope: scope, ScopeID: scopeID}

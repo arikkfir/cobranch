@@ -1649,7 +1649,7 @@ type IssuePatch struct {
 	Status   *IssueStatus   `json:"status,omitempty"`
 	Priority *IssuePriority `json:"priority,omitempty"`
 	Estimate *IssueEstimate `json:"estimate,omitempty"`
-	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive.
+	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
 	AssigneeID graphql.Omittable[*string] `json:"assigneeID,omitempty"`
 	// The repository it moves to, one of the organization's where the viewer holds issues.write. null is refused (BAD_USER_INPUT, repository.required), since every issue belongs to one.
 	RepositoryID graphql.Omittable[*string] `json:"repositoryID,omitempty"`
