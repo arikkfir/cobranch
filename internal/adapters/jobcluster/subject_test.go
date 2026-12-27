@@ -21,6 +21,7 @@ var (
 	deliveryID    = uuid.MustParse("0193a8c0-0000-7000-8000-000000000004")
 	environmentID = uuid.MustParse("0193a8c0-0000-7000-8000-000000000005")
 	agentID       = uuid.MustParse("0193a8c0-0000-7000-8000-000000000006")
+	driveID       = uuid.MustParse("0193a8c0-0000-7000-8000-000000000007")
 	rootID        = uuid.MustParse("0193a8c0-0000-7000-8000-000000000007")
 )
 
@@ -48,9 +49,9 @@ func TestDescribe(t *testing.T) {
 				labelRepository: repoID.String(), labelRepositorySlug: "site", labelCommit: sha, labelDeliveryID: deliveryID.String(), labelDeliveryNumber: "12",
 				labelDeliveryKind: "deliver", labelEnvironment: environmentID.String(), labelEnvironmentName: "production", labelRoot: "www", labelRootKind: "helm"},
 			wantAnnotations: map[string]string{annotationRef: "refs/heads/main"}},
-		{name: "a task", workload: "task", subject: runner.Subject{OrgSlug: "acme", AgentID: agentID, TaskNumber: 3},
+		{name: "a drive's task", workload: "task", subject: runner.Subject{OrgSlug: "acme", AgentID: agentID, TaskNumber: 3, DriveID: driveID},
 			wantLabels: map[string]string{labelManagedBy: "cobranch", labelWorkload: "task", labelOrganization: org.String(), labelOrganizationSlug: "acme",
-				labelAgent: agentID.String(), labelTaskNumber: "3"}},
+				labelAgent: agentID.String(), labelTaskNumber: "3", labelDrive: driveID.String()}},
 		{name: "a value no label takes is an annotation, whole", workload: "run", subject: runner.Subject{OrgSlug: long, RepoSlug: "-site"},
 			wantLabels:      map[string]string{labelManagedBy: "cobranch", labelWorkload: "run", labelOrganization: org.String()},
 			wantAnnotations: map[string]string{labelOrganizationSlug: long, labelRepositorySlug: "-site"}},
@@ -103,11 +104,11 @@ func TestPodsSayWhatTheyRunFor(t *testing.T) {
 		{name: "a task", pod: "task-" + taskID.String() + "-1",
 			start: func(c *Cluster) error {
 				l := taskLaunch(1)
-				l.Task.AgentID, l.Task.Number, l.Task.OrgSlug = agentID, 3, "acme"
+				l.Task.AgentID, l.Task.Number, l.Task.OrgSlug, l.Task.DriveID = agentID, 3, "acme", driveID
 				return c.StartTask(ctx, l)
 			},
 			wantLabels: map[string]string{labelTask: taskID.String(), labelTaskPod: "1", labelWorkload: "task", labelOrganizationSlug: "acme",
-				labelAgent: agentID.String(), labelTaskNumber: "3"}},
+				labelAgent: agentID.String(), labelTaskNumber: "3", labelDrive: driveID.String()}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -382,7 +382,7 @@ func (s *Store) placed(t agents.Task) agents.Task {
 }
 
 // TaskByID finds a task by its ID, with its organization's slug from OrgSlugs, its agent's instructions and email, and
-// its issue's key and number from IssueOf.
+// its issue's key and number from IssueOf, and its drive.
 func (s *Store) TaskByID(_ context.Context, id uuid.UUID) (agents.Work, error) {
 	s.mu.Lock()
 	i := slices.IndexFunc(s.tasks, func(t agents.Task) bool { return t.ID == id })
@@ -393,6 +393,14 @@ func (s *Store) TaskByID(_ context.Context, id uuid.UUID) (agents.Work, error) {
 	t := s.tasks[i]
 	w := agents.Work{Task: t, OrgSlug: s.OrgSlugs[t.OrgID], AgentInstructions: s.agents[t.Agent.ID].Instructions,
 		AgentEmail: agents.Email(t.Agent.ID)}
+	if t.DriveID != uuid.Nil {
+		w.Drive = &agents.WorkDrive{ID: t.DriveID}
+		for _, d := range s.tasks {
+			if first := w.Drive.BranchTaskNumber; d.DriveID == t.DriveID && d.Kind != agents.KindPlan && (first == 0 || d.Number < first) {
+				w.Drive.BranchTaskNumber = d.Number
+			}
+		}
+	}
 	s.mu.Unlock()
 	if t.IssueID != uuid.Nil && s.IssueOf != nil {
 		w.IssueKey, w.IssueNumber, w.Task.IssueRepoID = s.IssueOf(t.IssueID)

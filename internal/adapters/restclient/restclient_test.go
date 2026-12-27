@@ -36,6 +36,8 @@ type api struct {
 	conversation *MyTaskConversation
 	// branchArchived is whether the branch the token's task works on is archived.
 	branchArchived bool
+	// drive is the drive the token's task is of; nil for none.
+	drive *MyTaskDrive
 }
 
 var agentID, assignerID = uuid.New(), uuid.New()
@@ -55,7 +57,7 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Task: Task{Number: 7, Title: "Sweep", State: "running", Agent: Principal{Id: agentID, DisplayName: "Scout"},
 				AssignedBy: &Principal{Id: assignerID, DisplayName: "Olivia"}, RepositorySlug: ptr("website"), Branch: ptr("tidy"),
 				Sha: ptr("0123456789abcdef0123456789abcdef01234567"), CreatedAt: time.Unix(10, 0).UTC(), StartedAt: ptr(time.Unix(20, 0).UTC())},
-			Conversation: a.conversation, BranchArchived: ptr(a.branchArchived)})
+			Conversation: a.conversation, BranchArchived: ptr(a.branchArchived), Drive: a.drive})
 	case strings.Contains(r.URL.Path, "/chat") || strings.Contains(r.URL.Path, "/conversation"):
 		a.chat(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/orgs/acme/issues/12/files":

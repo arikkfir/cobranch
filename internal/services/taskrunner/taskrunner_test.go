@@ -1,6 +1,7 @@
 package taskrunner_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,6 +35,8 @@ type store struct {
 	tasks  map[uuid.UUID]taskrunner.Task
 	active []taskrunner.ActiveTask
 	states map[uuid.UUID]agents.TaskState
+	// drives are when each drive ended; zero for one that hasn't.
+	drives map[uuid.UUID]time.Time
 	tokens map[uuid.UUID]time.Time
 	events []string
 	// ended is a task a member cancels while its pod is made: MarkRunning finds it no longer queued.
@@ -134,6 +137,13 @@ func (s *store) States(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]agents
 	return out, nil
 }
 
+func (s *store) KeptVolumes(_ context.Context, ids []uuid.UUID, endedAfter time.Time) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
+		endedAt, ok := s.drives[id]
+		return !s.states[id].Active() && (!ok || !endedAt.IsZero() && !endedAt.After(endedAfter))
+	}), nil
+}
+
 // cluster is a taskrunner.Cluster in memory: each organization's tasks' newest pods, and what the Service asked of it.
 type cluster struct {
 	pods     map[uuid.UUID]map[uuid.UUID]taskrunner.Pod
@@ -228,6 +238,9 @@ func task(change func(*taskrunner.Task)) taskrunner.Task {
 	return t
 }
 
+// laterInDrive puts t in a drive, after an earlier task of it.
+func laterInDrive(t *taskrunner.Task) { t.DriveID, t.EarlierTaskID = id("d41e"), id("bbbb") }
+
 func TestDispatch(t *testing.T) {
 	claimed := "claimed #7 until 09:02:00"
 	tests := []struct {
@@ -245,6 +258,7 @@ func TestDispatch(t *testing.T) {
 		{name: "nothing queued"},
 		{name: "a task", queued: []taskrunner.Task{task(nil)}, wantOK: true, wantEvents: []string{claimed, "running"},
 			wantCluster: []string{"prepared 0001", "started aaaa/1"}},
+		{name: "a drive's task, once the pod of the one before it is gone", queued: []taskrunner.Task{task(laterInDrive)}, wantOK: true, wantEvents: []string{claimed, "running"}, wantCluster: []string{"prepared 0001", "removed bbbb", "started aaaa/1"}},
 		{name: "an installation that runs no pods", queued: []taskrunner.Task{task(nil)}, settings: func(s *taskrunner.Settings) { s.RunsPods = false },
 			wantOK: true, wantEvents: []string{claimed, "failed: this installation runs no pods"}},
 		{name: "an agent without a model", queued: []taskrunner.Task{task(func(t *taskrunner.Task) { t.Provider, t.Model = "", "" })}, wantOK: true,
@@ -308,6 +322,8 @@ type launchCase struct {
 	task         func(*taskrunner.Task)
 	wantEnv      map[string]string
 	wantOpenCode bool
+	// wantVolume is the prefix of the ID of the volume its pod mounts; empty for the task's own.
+	wantVolume string
 }
 
 // launchCases are TestLaunch's.
@@ -326,6 +342,7 @@ func launchCases() []launchCase {
 		{name: "without an MCP server", settings: func(s *taskrunner.Settings) { s.MCPURL = "" }, wantEnv: with(base, "COBRANCH_GIT_URL", "https://git.example.com")},
 		{name: "a model whose most input the catalog says", task: func(t *taskrunner.Task) { t.MaxInputTokens = 128000 },
 			wantEnv: with(both, "COBRANCH_MODEL_MAX_INPUT_TOKENS", "128000")},
+		{name: "a drive's task, on its drive's volume", task: func(t *taskrunner.Task) { t.DriveID = id("d41e") }, wantEnv: both, wantVolume: "d41e"},
 		{name: "a review of an agent on OpenCode", settings: onOpenCode, task: review("second-reviewer"), wantEnv: both, wantOpenCode: true},
 		{name: "a review of another agent", settings: onOpenCode, task: review("reviewer"), wantEnv: both},
 		{name: "a review where no agent is on OpenCode", task: review("scout"), wantEnv: both},
@@ -359,7 +376,7 @@ func (tt launchCase) run(t *testing.T) {
 	if l.OpenCode != tt.wantOpenCode {
 		t.Errorf("the task runs on OpenCode: %t, want %t", l.OpenCode, tt.wantOpenCode)
 	}
-	if string(l.Key) != "provider-key" || l.Pod != 1 || l.VolumeID != id("aaaa") || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
+	if string(l.Key) != "provider-key" || l.Pod != 1 || l.VolumeID != id(cmp.Or(tt.wantVolume, "aaaa")) || l.Timeout != 24*time.Hour || !strings.HasPrefix(l.Token, auth.PrefixTaskToken) {
 		t.Errorf("launch has key %q, pod %d, volume %s, timeout %s, token %q", l.Key, l.Pod, l.VolumeID, l.Timeout, l.Token)
 	}
 	if got := s.tokens[id("aaaa")]; !got.Equal(now.Add(taskrunner.TokenLife)) {
@@ -568,20 +585,22 @@ func TestSweep(t *testing.T) {
 	org, quiet := id("0001"), id("0002")
 	pod := taskrunner.Pod{Number: 1, Pod: runner.Pod{Outcome: runner.Pending}}
 	s := &store{states: map[uuid.UUID]agents.TaskState{id("aaaa"): agents.TaskRunning, id("bbbb"): agents.TaskSucceeded,
-		id("dddd"): agents.TaskQueued, id("eeee"): agents.TaskWaiting, id("ffff"): agents.TaskCancelled}}
+		id("dddd"): agents.TaskQueued, id("eeee"): agents.TaskWaiting, id("ffff"): agents.TaskCancelled},
+		drives: map[uuid.UUID]time.Time{id("d001"): {}, id("d002"): now.Add(-taskrunner.DriveVolumeTTL + time.Second), id("d003"): now.Add(-taskrunner.DriveVolumeTTL)}}
 	c := &cluster{pods: map[uuid.UUID]map[uuid.UUID]taskrunner.Pod{
 		org:   {id("aaaa"): pod, id("bbbb"): pod, id("cccc"): pod, id("dddd"): pod, id("eeee"): pod, id("ffff"): pod},
 		quiet: {},
 	}, volumes: map[uuid.UUID][]uuid.UUID{
 		// Volume bbbb's pod is there still, ffff's went with an earlier sweep, 9999's task is gone and dddd's waits for room.
-		org: {id("ffff"), id("aaaa"), id("bbbb"), id("9999"), id("dddd"), id("eeee")},
+		// Drive d001 goes on, d002 ended a second less than two weeks ago, and d003 two weeks ago.
+		org: {id("9999"), id("aaaa"), id("bbbb"), id("d001"), id("d002"), id("d003"), id("dddd"), id("eeee"), id("ffff")},
 	}}
 	svc := taskrunner.NewService(s, c, vault{}, settings)
 	svc.SetClock(func() time.Time { return now })
 	if err := svc.Sweep(context.Background()); err != nil {
 		t.Fatalf("Sweep() = %v", err)
 	}
-	checkEvents(t, s, c, nil, []string{"removed bbbb", "removed cccc", "removed ffff", "removed volume 9999", "removed volume bbbb", "removed volume ffff"})
+	checkEvents(t, s, c, nil, []string{"removed bbbb", "removed cccc", "removed ffff", "removed volume 9999", "removed volume bbbb", "removed volume d003", "removed volume ffff"})
 }
 
 // TestNoPods runs an installation without pods: its controller fails a queued task, fails a task left running when

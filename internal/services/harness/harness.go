@@ -114,12 +114,22 @@ type Clone struct {
 	// Branch is the branch the clone is on, which the task's work goes to; empty when the workspace holds no clone,
 	// for a task without a repository or an installation without a Git server.
 	Branch string
-	// Commit is the commit the clone is at, detached, for a task that works at one, such as a review; empty for a clone
-	// on Branch's head.
+	// Commit is the commit the clone is at, detached, for a task that works at one, such as a review, or NoCommit; empty
+	// for a clone on Branch's head.
 	Commit string
+	// Head is what a drive's last task left the clone on in place of Branch: another branch, or NoBranch; empty for a
+	// clone on Branch.
+	Head string
 	// Fresh is whether Prepare just made the clone.
 	Fresh bool
 }
+
+// NoBranch is the Clone's Head that is on no branch, such as in a rebase that a lost pod cut short. No branch has its
+// name.
+const NoBranch = "HEAD"
+
+// NoCommit is the Commit of a Clone on a branch without commits, where a drive's work began in a repository without any.
+const NoCommit = "none"
 
 // Model is the agent's model, behind its provider's adapter.
 type Model interface {
@@ -211,8 +221,14 @@ type Message struct {
 
 // Turn is a turn of the model, as a turn entry of the transcript records it.
 type Turn struct {
-	Text  string `json:"text,omitempty"`
-	Calls []Call `json:"calls,omitempty"`
+	// Thoughts are what the model thought before what it said and called, as far as its provider tells: all of it, a
+	// summary, or nothing. The transcript keeps them for its readers, and no provider is sent them back from there.
+	Thoughts string `json:"thoughts,omitempty"`
+	// ThoughtsSize is how many bytes the model thought, when Thoughts holds only the first of them; 0 when it holds them
+	// all.
+	ThoughtsSize int    `json:"thoughtsSize,omitempty"`
+	Text         string `json:"text,omitempty"`
+	Calls        []Call `json:"calls,omitempty"`
 	// Stop is why the model ended its turn, in its provider's words.
 	Stop string `json:"stop,omitempty"`
 	// Signature is what the provider asks to be sent back with the turn's text, opaque; empty for most.

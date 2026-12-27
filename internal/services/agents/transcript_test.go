@@ -216,6 +216,10 @@ func TestWorkBranch(t *testing.T) {
 		{name: "a task that plans an issue of a repository without a commit", work: agents.Work{IssueKey: "ACME", IssueNumber: 42,
 			Task: agents.Task{Number: 7, RepoSlug: "website", Kind: agents.KindPlan}}},
 		{name: "a task in a repository without a branch", work: agents.Work{Task: agents.Task{Number: 7, RepoSlug: "website"}}, want: "tasks/7"},
+		{name: "a drive's later task, on the branch of its first that works", work: agents.Work{IssueKey: "ACME", IssueNumber: 42,
+			Drive: &agents.WorkDrive{ID: uuid.New(), BranchTaskNumber: 5}, Task: agents.Task{Number: 7, RepoSlug: "website"}}, want: "acme-42-task-5"},
+		{name: "a drive's task that plans again after some work", work: agents.Work{IssueKey: "ACME", IssueNumber: 42, Drive: &agents.WorkDrive{ID: uuid.New(), BranchTaskNumber: 5},
+			Task: agents.Task{Number: 7, RepoSlug: "website", Kind: agents.KindPlan, SHA: "0123456789abcdef0123456789abcdef01234567"}}, want: "main"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := tt.work.Branch(); got != tt.want {

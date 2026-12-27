@@ -111,14 +111,14 @@ a.agent-task:hover { background: var(--color-bg-hover); }
 .task-cursor { display: inline-block; width: var(--space-6); height: var(--space-12); margin-left: var(--space-6); background: var(--color-fg-default); vertical-align: text-bottom; animation: task-cursor 1s steps(2, jump-none) infinite; }
 @keyframes task-cursor { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .task-cursor { animation: none; } }
-.task-earlier { padding: 0; border: 0; background: none; color: var(--color-fg-link); font: var(--text-code-small); cursor: pointer; }
-.task-earlier:hover { text-decoration: underline; }
 
 /* Any other step (Turn) is a card that breaks the terminal, its time in the terminal's column. Cards that follow each
    other are the rows of one card. */
 .task-card { margin: var(--space-4) var(--space-8); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-bg-surface); overflow: clip; }
-.task-card:has(+ .task-card) { margin-bottom: 0; border-bottom-color: var(--color-border-subtle); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.task-card + .task-card { margin-top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.task-card:not(.task-inner):has(+ .task-card:not(.task-inner)), .task-card.task-inner:has(+ .task-card.task-inner) {
+  margin-bottom: 0; border-bottom-color: var(--color-border-subtle); border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+}
+.task-card:not(.task-inner) + .task-card:not(.task-inner), .task-card.task-inner + .task-card.task-inner { margin-top: 0; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 .task-step { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-6) var(--space-8); }
 .task-step .log-time { font: var(--text-code-small); line-height: 18px; }
 .task-step-icon { display: inline-flex; flex: none; margin: 1px 0 1px var(--space-8); color: var(--color-fg-muted); }
@@ -132,6 +132,10 @@ a.agent-task:hover { background: var(--color-bg-hover); }
 /* A step's rendered Markdown wraps as the chat's messages do, not as the raw text's lines. */
 .task-step-markdown { white-space: normal; }
 .task-step-markdown ul { list-style-type: disc; }
+
+/* A subagent's step stands further in than the agent's own, under the subagent's name (Log/Subagent). */
+.task-inner { margin-left: var(--space-24); }
+.task-card.task-inner { margin-left: var(--space-32); }
 
 /* Another tool's call: its name, what it asked and how it went on one line, which opens to what it answered. */
 .task-call { align-items: center; }

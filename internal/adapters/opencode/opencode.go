@@ -36,8 +36,10 @@ const Version = "2.6.7"
 
 // How long OpenCode gets.
 const (
-	// startTimeout is how long its server may take to listen.
+	// startTimeout is how long its server may take to listen, and then to reach the task's tools.
 	startTimeout = 2 * time.Minute
+	// toolsInterval is how often it is asked whether it reached them.
+	toolsInterval = 100 * time.Millisecond
 	// stopTimeout is how long it may take to end once told to, before it is killed.
 	stopTimeout = 10 * time.Second
 	// toolTimeout is the longest one call of a task's tool may last.
@@ -118,6 +120,9 @@ func (p *Program) Start(ctx context.Context, s harness.Session) (_ harness.Codin
 		return nil, err
 	}
 	if err := w.serve(ctx, binary, p.settings.Dir, p.environment(configFile, w.password)); err != nil {
+		return nil, err
+	}
+	if err := w.reachTools(ctx); err != nil {
 		return nil, err
 	}
 	if err := w.open(ctx, s.Agent); err != nil {

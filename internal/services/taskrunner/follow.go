@@ -165,9 +165,9 @@ func (s *Service) end(ctx context.Context, a ActiveTask, reason string) error {
 	return nil
 }
 
-// Sweep removes the pods and the volumes of tasks that ended, or are gone: a task its agent finished, or someone
-// cancelled, leaves its pod to the sweep, though its harness exits once Cobranch refuses its token, and every task
-// leaves it its volume. It answers what failed, having gone on with the rest.
+// Sweep removes the pods of tasks that ended, or are gone, and the volumes nothing needs any more: a task its agent
+// finished, or someone cancelled, leaves its pod to the sweep, though its harness exits once Cobranch refuses its token,
+// and every task and drive leaves it its volume. It answers what failed, having gone on with the rest.
 func (s *Service) Sweep(ctx context.Context) (err error) {
 	ctx, span := tracer.Start(ctx, "taskrunner.Service.Sweep")
 	defer span.End()
@@ -208,22 +208,29 @@ func (s *Service) sweepPods(ctx context.Context, orgID uuid.UUID) error {
 	return errors.Join(errs...)
 }
 
-// sweepVolumes removes the organization's volumes of tasks that ended or are gone. It alone removes a volume, by what
-// the cluster holds and how the tasks stand now, so a volume goes within a sweep of its task's end however the task
-// ended, and one that a controller left behind as it died goes the same way.
+// sweepVolumes removes the organization's volumes of tasks that ended or are gone, and of drives that are gone or ended
+// DriveVolumeTTL ago. It alone removes a volume, by what the cluster holds and how the tasks and the drives stand now, so
+// a volume goes within a sweep of its time however the task or the drive ended, and one that a controller left behind as
+// it died goes the same way.
 func (s *Service) sweepVolumes(ctx context.Context, orgID uuid.UUID) error {
 	volumes, err := s.cluster.Volumes(ctx, orgID)
 	if err != nil {
 		return fmt.Errorf("listing organization %s's volumes: %w", orgID, err)
 	}
-	ids, err := s.ended(ctx, orgID, volumes)
+	if len(volumes) == 0 {
+		return nil
+	}
+	kept, err := s.store.KeptVolumes(ctx, volumes, s.now().Add(-DriveVolumeTTL))
 	if err != nil {
-		return err
+		return fmt.Errorf("finding which of organization %s's volumes stay: %w", orgID, err)
 	}
 	var errs []error
-	for _, id := range ids {
+	for _, id := range volumes {
+		if slices.Contains(kept, id) {
+			continue
+		}
 		if err := s.cluster.RemoveVolume(ctx, orgID, id); err != nil {
-			errs = append(errs, fmt.Errorf("removing task %s's volume: %w", id, err))
+			errs = append(errs, fmt.Errorf("removing volume %s: %w", id, err))
 		}
 	}
 	return errors.Join(errs...)

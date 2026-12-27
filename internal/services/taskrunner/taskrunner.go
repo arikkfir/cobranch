@@ -2,7 +2,8 @@
 // of its organization's job namespace, with its provider's key, its agent's secrets and a token of its own; renews the
 // token while the task runs; starts a pod that died again, at most three times; stops the pod of a task that waited
 // too long for an answer, and starts its next once one comes; fails a task whose pods keep dying or that outlives its
-// timeout; and keeps each task's files on a volume its pods mount in turn, which it deletes once the task ended. It reaches the tasks, the cluster and the secrets only through its ports
+// timeout; and keeps each task's files on a volume its pods mount in turn, which it deletes once the task ended, or, when
+// the task is of a drive, two weeks after the drive did. It reaches the tasks, the cluster and the secrets only through its ports
 // (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "The agent's pod").
 package taskrunner
 
@@ -34,6 +35,10 @@ const (
 // after one died.
 const MaxPods = 4
 
+// DriveVolumeTTL is how long a drive's volume stays once the drive ended, for people to get at what its agent never
+// pushed.
+const DriveVolumeTTL = 14 * 24 * time.Hour
+
 // Task is a task the controller starts a pod for, and what the pod starts from.
 type Task struct {
 	ID, OrgID, AgentID uuid.UUID
@@ -56,6 +61,9 @@ type Task struct {
 	Secrets map[string]uuid.UUID
 	// PodCount is how many pods it has had.
 	PodCount int
+	// DriveID is the drive the task is of, whose tasks keep their files on one volume, and EarlierTaskID the drive's
+	// task before it, which ended; uuid.Nil for none.
+	DriveID, EarlierTaskID uuid.UUID
 }
 
 // ActiveTask is a task that runs or waits in a pod the controller started.
@@ -111,6 +119,9 @@ type Store interface {
 	Active(ctx context.Context) ([]ActiveTask, error)
 	// States answers the states of those of ids that are tasks.
 	States(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]agents.TaskState, error)
+	// KeptVolumes answers those of ids whose volume still holds files that something needs: a task that hasn't ended, or
+	// a drive that hasn't, ended after endedAfter, or has such a task.
+	KeptVolumes(ctx context.Context, ids []uuid.UUID, endedAfter time.Time) ([]uuid.UUID, error)
 }
 
 // Secrets hands a principal the values of the secrets it may read, labelled: secrets.Service's Receive.
@@ -121,8 +132,8 @@ type Launch struct {
 	Task Task
 	// Pod is the pod's number, from 1.
 	Pod int
-	// VolumeID names the volume the pod keeps its files on, which outlives it. It is the task's ID, whose volume goes
-	// once the task ends (sweepVolumes).
+	// VolumeID names the volume the pod keeps its files on, which outlives it. It is the ID of the task's drive, whose
+	// tasks take turns on it, or the task's own when it has none (sweepVolumes).
 	VolumeID uuid.UUID
 	// Token is the task token, which the harness reads from a file the controller renews.
 	Token string

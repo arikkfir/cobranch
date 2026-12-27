@@ -17,6 +17,7 @@ import (
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
+	"cobranch.dev/internal/services/taskrunner"
 )
 
 // driveFixture is issueTaskFixture with the services over its stores, as the API servers build them.
@@ -484,4 +485,60 @@ func TestDrivesMigration(t *testing.T) {
 	if got, err := f.issues.View(ctx, f.person, f.acme.ID, view.ID.String()); err != nil || !slices.Equal(got.Definition.Properties, []issues.Property{issues.PropertyStatus}) {
 		t.Errorf("the view, up again = %+v, %v", got, err)
 	}
+}
+
+// TestDriveWorkspace follows what the controller and the harness know of the workspace that a drive's tasks share: which
+// drive and task came before, the task its branch is named after, and that its volume stays for as long as the drive
+// goes on, or a time after.
+func TestDriveWorkspace(t *testing.T) {
+	t.Parallel()
+	f := newDriveFixture(t)
+	ctx := context.Background()
+	pods, stray := NewTaskPodStore(f.pool), uuid.New()
+	f.assignScout(t)
+	// claims claims the drive's task of number, whose earlier one is earlierID, and checks what its harness starts from.
+	claims := func(number, branchTaskNumber int64, earlierID uuid.UUID) taskrunner.Task {
+		t.Helper()
+		claimed, ok, err := pods.Claim(ctx, time.Now().Add(time.Minute))
+		if err != nil || !ok || claimed.Number != number || claimed.DriveID == uuid.Nil || claimed.EarlierTaskID != earlierID {
+			t.Fatalf("Claim() = %+v, %t, %v; want task %d of the drive, after task %s", claimed, ok, err, number, earlierID)
+		}
+		want := agents.WorkDrive{ID: claimed.DriveID, BranchTaskNumber: branchTaskNumber}
+		if w, err := f.a.TaskByID(ctx, claimed.ID); err != nil || w.Drive == nil || *w.Drive != want {
+			t.Errorf("TaskByID() of task %d = drive %+v, %v; want %+v", number, w.Drive, err, want)
+		}
+		if marked, err := pods.MarkRunning(ctx, claimed.ID); err != nil || !marked {
+			t.Fatalf("starting task %d = %t, %v", number, marked, err)
+		}
+		return claimed
+	}
+	first := claims(1, 0, uuid.Nil)
+	if again, err := pods.Task(ctx, first.ID); err != nil || again.DriveID != first.DriveID {
+		t.Errorf("Task() = %+v, %v; want it on the drive's volume again", again, err)
+	}
+	// keeps checks which of the drive's volume and its first task's the sweep keeps, of drives that ended after a time.
+	keeps := func(when string, endedAfter time.Time, want ...uuid.UUID) {
+		t.Helper()
+		if kept, err := pods.KeptVolumes(ctx, []uuid.UUID{first.DriveID, first.ID, stray}, endedAfter); err != nil || !slices.Equal(kept, want) {
+			t.Errorf("KeptVolumes() %s = %v, %v; want %v", when, kept, err, want)
+		}
+	}
+	keeps("while the first task runs", time.Now(), first.DriveID, first.ID)
+	f.plans(t, 1, "I fix it.")
+	f.moves(t, 1, 1, agents.TaskSucceeded)
+	keeps("while the plan waits", time.Now(), first.DriveID)
+	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	second := claims(2, 2, first.ID)
+	f.moves(t, 2, 1, agents.TaskFailed)
+	if _, err := f.issues.ResumeDrive(ctx, f.person, f.acme.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	claims(3, 2, second.ID)
+	if _, err := f.issues.Update(ctx, f.person, f.acme.ID, 1, issues.Patch{Status: new(issues.StatusCanceled)}); err != nil {
+		t.Fatal(err)
+	}
+	keeps("just after the drive ended", time.Now().Add(-time.Minute), first.DriveID)
+	keeps("long after the drive ended", time.Now().Add(time.Minute))
 }

@@ -65,6 +65,37 @@ func TestStartTaskVolume(t *testing.T) {
 	}
 }
 
+// TestVolumeSaysWhatItIsFor checks the claims' labels that say whose work a volume holds: a drive's names no task, since
+// the drive's other tasks mount it too.
+func TestVolumeSaysWhatItIsFor(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name                  string
+		drive                 uuid.UUID
+		wantDrive, wantNumber string
+	}{
+		{name: "a task's", wantNumber: "3"},
+		{name: "a drive's", drive: driveID, wantDrive: driveID.String()},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			client := fake.NewClientset()
+			l := taskLaunch(1)
+			l.Task.AgentID, l.Task.Number, l.Task.DriveID = agentID, 3, tt.drive
+			if err := New(client, taskConfig()).StartTask(t.Context(), l); err != nil {
+				t.Fatalf("StartTask() = %v", err)
+			}
+			made := claims(t, client)
+			if len(made) != 1 {
+				t.Fatalf("claims = %+v, want one", made)
+			}
+			if got := made[0].Labels; got[labelDrive] != tt.wantDrive || got[labelTaskNumber] != tt.wantNumber || got[labelAgent] != agentID.String() {
+				t.Errorf("labels = %v, want drive %q, task number %q and agent %s", got, tt.wantDrive, tt.wantNumber, agentID)
+			}
+		})
+	}
+}
+
 // checkVolumeMounted checks that the pod's harness, and no other container of it, has its workspace and its home on the
 // claim's volume, each in a directory of its own, and that mounting it changes no file's rights a second time.
 func checkVolumeMounted(t *testing.T, client *fake.Clientset, pod, claim string) {

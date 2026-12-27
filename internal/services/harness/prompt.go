@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -65,16 +66,43 @@ func (r *run) where() string {
 			c.Branch + " was archived at, which the task reads: no ref reaches it any more, and the task pushes nothing. " +
 			"git log and git diff against origin/main show what the branch changed."
 	case c.Commit != "":
-		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + " at commit " + c.Commit + " of branch " +
-			c.Branch + ", which the task works at: push nothing."
+		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + c.at() + ", which the task works at: push nothing."
 	case c.Branch != "":
-		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + ", on branch " + c.Branch + ". Commit there, as " +
-			r.work.AgentEmail + ", and push branch " + c.Branch + " with git: what you don't push is lost when the task ends."
-		if r.work.Task.Branch == "" {
-			out += " The branch is the task's own: push no other."
+		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + ", on branch " + c.Branch + ". " + c.elsewhere() +
+			"Commit there, as " + r.work.AgentEmail + ", and push branch " + c.Branch + " with git: "
+		switch {
+		case r.work.Drive != nil:
+			out += "people and jobs see only what you push. The branch is your work's own on this issue: push no other. People may push to it too, " +
+				"so before you go on, fetch it and build on what is there."
+		case r.work.Task.Branch == "":
+			out += "what you don't push is lost when the task ends. The branch is the task's own: push no other."
+		default:
+			out += "what you don't push is lost when the task ends."
 		}
 	}
 	return out
+}
+
+// at names the commit the clone is at, and the branch it is of, when there is one.
+func (c Clone) at() string {
+	switch {
+	case c.Commit == NoCommit:
+		return " on branch " + cmp.Or(c.Head, c.Branch) + ", without a commit yet"
+	case c.Head == NoBranch:
+		return " at commit " + c.Commit
+	}
+	return " at commit " + c.Commit + " of branch " + cmp.Or(c.Head, c.Branch)
+}
+
+// elsewhere tells the model of a drive's task that the last one left the clone off its branch; empty when it didn't.
+func (c Clone) elsewhere() string {
+	switch c.Head {
+	case "":
+		return ""
+	case NoBranch:
+		return "Your last task left it on no branch, though, such as in the middle of a rebase: end or undo that first, and lose none of the work. "
+	}
+	return "Your last task left it on branch " + c.Head + ", though: go back to yours first, and lose none of the work. "
 }
 
 // PromptedTools are the tool server's tools that the system prompt names, for the tests that hold the two together.
