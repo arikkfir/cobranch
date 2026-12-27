@@ -440,6 +440,8 @@ func TestDiffHTMLAPI(t *testing.T) {
 			f.code = code.NewService(f.codeStore, nil, nil, auth.NewAuthorizer(f.store))
 		}, wantStatus: 503, wantCode: "markdown.unavailable"},
 		{name: "a page over 1 MiB", viewer: olivia, method: "POST", path: at, body: long(code.MaxText + 1), wantStatus: 400, wantCode: "html.too_long"},
+		{name: "a page nested too deep", viewer: olivia, method: "POST", path: at, body: `{"oldHTML": "", "newHTML": "` + strings.Repeat("<i>", 101) + `"}`,
+			wantStatus: 400, wantCode: "html.too_deep"},
 		{name: "a visitor's body over what one may send", viewer: nia, method: "POST", path: at, body: long(maxVisitorBody), before: public, wantStatus: 400},
 		{name: "a Member who doesn't read it", viewer: maxim, method: "POST", path: at, body: edit, wantStatus: 404, wantCode: "repository.not_found"},
 	})

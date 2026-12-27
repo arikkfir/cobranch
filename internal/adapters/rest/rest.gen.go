@@ -5467,14 +5467,14 @@ type GranteeKind string
 
 // HTMLDiff The change of one page between two HTML documents, as one document.
 type HTMLDiff struct {
-	// Changed Whether the two documents differ; false leaves html without marks or folds.
+	// Changed Whether the two documents read differently; false when they differ in white space alone, and leaves html without marks or folds.
 	Changed bool `json:"changed"`
 
 	// Html The document, marked and folded as MarkdownDiff's html is. The marks' classes are taken off what the two documents held, so every one of them is a mark.
 	Html string `json:"html"`
 }
 
-// HTMLDiffInput One page's HTML before and after a change, at most 1 MiB each.
+// HTMLDiffInput One page's HTML before and after a change, at most 1 MiB each, as a browser writes it (innerHTML): every element but a void one with its end tag.
 type HTMLDiffInput struct {
 	// NewHTML The page after the change.
 	NewHTML string `json:"newHTML"`
@@ -12567,7 +12567,7 @@ type ServerInterface interface {
 	// CreateGitCredential Makes a Git credential for the repository, a password for its Git over HTTPS alone, and shows it once. It acts as the caller, through the credential they called with, and ends an hour after it was made, sooner when that credential does, and the moment that credential is revoked or ends; no other API, the MCP server's included, takes it. Any caller may ask, with a session, a personal token, an API key, an app's access token or a task's, as long as they hold, of their own and as their credential lets them use it, repo.read on the repository for read access, or repo.push for write access, which pushes as they would; an app with read-only access gets read access alone, and a Git credential gets none (403). A caller holds at most 20 Git credentials for a repository that haven't ended (429 git_credential.limited); an installation without a Git server answers 503 git.unavailable.
 	// (POST /orgs/{org}/repos/{repo}/git-credentials)
 	CreateGitCredential(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
-	// DiffHTML What changed between two HTML documents, one page of the repository before and after a change, marked as getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before showing it. A document over 1 MiB is a 400 whose code is html.too_long, and an installation that renders no Markdown answers 503 markdown.unavailable.
+	// DiffHTML What changed between two HTML documents, one page of the repository before and after a change, marked as getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400 whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What is too long to compare inside shows removed and added whole.
 	// (POST /orgs/{org}/repos/{repo}/html-diff)
 	DiffHTML(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
 	// ListRepositoryJobs The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
@@ -72765,7 +72765,7 @@ type StrictServerInterface interface {
 	// CreateGitCredential Makes a Git credential for the repository, a password for its Git over HTTPS alone, and shows it once. It acts as the caller, through the credential they called with, and ends an hour after it was made, sooner when that credential does, and the moment that credential is revoked or ends; no other API, the MCP server's included, takes it. Any caller may ask, with a session, a personal token, an API key, an app's access token or a task's, as long as they hold, of their own and as their credential lets them use it, repo.read on the repository for read access, or repo.push for write access, which pushes as they would; an app with read-only access gets read access alone, and a Git credential gets none (403). A caller holds at most 20 Git credentials for a repository that haven't ended (429 git_credential.limited); an installation without a Git server answers 503 git.unavailable.
 	// (POST /orgs/{org}/repos/{repo}/git-credentials)
 	CreateGitCredential(ctx context.Context, request CreateGitCredentialRequestObject) (CreateGitCredentialResponseObject, error)
-	// DiffHTML What changed between two HTML documents, one page of the repository before and after a change, marked as getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before showing it. A document over 1 MiB is a 400 whose code is html.too_long, and an installation that renders no Markdown answers 503 markdown.unavailable.
+	// DiffHTML What changed between two HTML documents, one page of the repository before and after a change, marked as getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400 whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What is too long to compare inside shows removed and added whole.
 	// (POST /orgs/{org}/repos/{repo}/html-diff)
 	DiffHTML(ctx context.Context, request DiffHTMLRequestObject) (DiffHTMLResponseObject, error)
 	// ListRepositoryJobs The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.

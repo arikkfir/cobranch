@@ -76,7 +76,9 @@ A changed `.mdx` file in a diff (a commit's, a branch's Files changed, an archiv
 - **Links compare as the page wrote them**, so a relative link the change left alone isn't marked. After that, what was removed points at the old page's files, and the rest at the new one's.
 - **Both pages' styles apply** where they differ, the new page's last.
 - **A diff renders its pages one at a time**, in its cards' order, so a branch that changes many designs starts one renderer at a time. Each page renders once, and each pair compares once, however often the layout switches.
-- **Each side is at most 1 MiB of HTML**, as a Markdown file's is of text. The largest of our designs is about a quarter of that.
+- **Each side is at most 1 MiB of HTML**, as a Markdown file's is of text, and nests at most 100 elements. The largest of our designs is about a quarter of that.
+- **A comparison's work has a limit**, since visitors can ask for one of any HTML they write. Past it, a block that differs shows removed and added whole, not compared inside. So does a paragraph or a code block over 128 KiB, in a Markdown file too.
+- **The API reads a page's tags as the browser wrote them.** It repairs nothing, because the browser did.
 - **Tabs are told apart by their place on the page.** A change that puts new Tabs before others marks the later ones as replaced, because their numbers moved.
 
 ## What a page may use

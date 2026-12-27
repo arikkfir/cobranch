@@ -12990,8 +12990,9 @@ paths:
         getMarkdownDiff marks a Markdown file's; takes repo.read, and keeps nothing. It is for a page the API can't
         render, such as an MDX one, whose own code runs only in its viewer's browser. The documents are too long for an
         address, so they come in the body. The answer holds what they held, sanitized no further: sanitize it before
-        showing it. A document over 1 MiB is a 400 whose code is html.too_long, and an installation that renders no
-        Markdown answers 503 markdown.unavailable.
+        showing it. A document over 1 MiB is a 400 whose code is html.too_long, one that nests over 100 elements a 400
+        whose code is html.too_deep, and an installation that renders no Markdown answers 503 markdown.unavailable. What
+        is too long to compare inside shows removed and added whole.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -20852,7 +20853,9 @@ components:
             rewrapped lines.
     HTMLDiffInput:
       type: object
-      description: One page's HTML before and after a change, at most 1 MiB each.
+      description: >-
+        One page's HTML before and after a change, at most 1 MiB each, as a browser writes it (innerHTML): every element
+        but a void one with its end tag.
       required: [oldHTML, newHTML]
       properties:
         oldHTML:
@@ -20873,7 +20876,9 @@ components:
             documents held, so every one of them is a mark.
         changed:
           type: boolean
-          description: Whether the two documents differ; false leaves html without marks or folds.
+          description: >-
+            Whether the two documents read differently; false when they differ in white space alone, and leaves html
+            without marks or folds.
     TreeEntry:
       type: object
       description: One of a directory's entries.
