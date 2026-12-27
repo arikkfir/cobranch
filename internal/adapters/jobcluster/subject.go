@@ -33,6 +33,8 @@ const (
 	// labelAgent is the agent's ID.
 	labelAgent      = "cobranch.dev/agent"
 	labelTaskNumber = "cobranch.dev/task-number"
+	// labelDrive is the ID of the drive a task is of.
+	labelDrive = "cobranch.dev/drive"
 	// annotationJobName and annotationRef are never labels: a job's name and a ref hold a '/'.
 	annotationJobName = "cobranch.dev/job-name"
 	annotationRef     = "cobranch.dev/ref"
@@ -55,6 +57,7 @@ func describe(meta *metav1.ObjectMeta, workload string, orgID uuid.UUID, s runne
 		{labelDeliveryKind, s.DeliveryKind}, {labelEnvironment, idText(s.EnvironmentID)},
 		{labelEnvironmentName, s.EnvironmentName}, {labelRoot, s.RootName}, {labelRootKind, s.RootKind},
 		{labelAgent, idText(s.AgentID)}, {labelTaskNumber, numberText(s.TaskNumber)},
+		{labelDrive, idText(s.DriveID)},
 	}
 	for _, f := range facts {
 		switch {

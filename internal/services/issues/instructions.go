@@ -16,7 +16,7 @@ const ToolPostPlan = "post_issue_plan"
 const maxQuoted = 7000
 
 // planning asks for a plan. It takes the issue's identifier, its repository's slug and ToolPostPlan.
-const planning = `Issue %s is assigned to you. Before any work on it, a person approves your plan, so this task only plans: it can't push.
+const planning = `Issue %s is assigned to you. Before any work on it, a person approves your plan, so this task only plans: it changes no files, and can't push.
 
 Read the issue with its comments, and the code it is about. Then post your plan with Cobranch's tool %[3]s, in Markdown, and finish. The plan is short, and says:
 
@@ -29,7 +29,7 @@ Read the issue with its comments, and the code it is about. Then post your plan 
 The plan binds you: once it is approved, another task of yours does what it says and nothing more.`
 
 // working asks for what the approved plan says. It takes the plan's number, the issue's identifier and ToolPostPlan.
-const working = `Your plan %d for issue %s was approved. Do what it says and nothing more, on this task's own branch, and test it as it says.
+const working = `Your plan %d for issue %s was approved. Do what it says and nothing more, on the branch your workspace is on, and test it as it says.
 
 The plan binds you. When the work turns out to need a repository or a branch it doesn't name, stop: post a new version of the whole plan with Cobranch's tool %s, and finish. A person answers it before the work goes on.
 
@@ -44,7 +44,7 @@ func instructions(issue Issue, d Drive) string {
 	case d.Phase() == DriveWorking:
 		parts = append(parts, fmt.Sprintf(working, plan.Number, issue.Identifier(), ToolPostPlan))
 		if d.Worked() {
-			parts = append(parts, "An earlier task of yours began this work, and stopped. Read the issue's comments and the branches linked to it for what it left, and go on from there.")
+			parts = append(parts, "An earlier task of yours began this work, and stopped. The workspace is as it left it: go on from there. If it is empty of that work, the issue's comments and the branches linked to it hold what it posted and pushed.")
 		}
 		parts = append(parts, quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))
 	default:

@@ -18,8 +18,8 @@ func entry(r queries.AgentTaskEntry) agents.Entry {
 	return agents.Entry{Seq: int(r.Seq), Kind: agents.EntryKind(r.Kind), Body: r.Body, CreatedAt: r.CreatedAt}
 }
 
-// TaskByID finds a task by its ID, with its organization's slug, its agent's standing instructions and email, and
-// its issue's key and number (agents.Store).
+// TaskByID finds a task by its ID, with its organization's slug, its agent's standing instructions and email, its
+// issue's key and number, and its drive (agents.Store).
 func (s *AgentStore) TaskByID(ctx context.Context, id uuid.UUID) (agents.Work, error) {
 	r, err := s.db.Of(AgentTasks, id).TaskByID(ctx, id)
 	if err != nil {
@@ -32,6 +32,9 @@ func (s *AgentStore) TaskByID(ctx context.Context, id uuid.UUID) (agents.Work, e
 		BranchArchived: r.BranchArchived}
 	if issue := cmp.Or(r.IssueNumber, r.ThreadIssueNumber); issue != nil {
 		w.IssueKey, w.IssueNumber = r.IssueKey, int64(*issue)
+	}
+	if t.DriveID != uuid.Nil {
+		w.Drive = &agents.WorkDrive{ID: t.DriveID, BranchTaskNumber: r.DriveBranchTaskNumber}
 	}
 	if r.ConversationID != nil {
 		w.Conversation = &agents.Conversation{RepoSlug: orEmpty(r.ConversationRepoSlug), AgentID: orNil(r.ConversationAgentID)}

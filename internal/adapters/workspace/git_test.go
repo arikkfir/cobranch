@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -242,7 +243,7 @@ func TestPrepareUnfitImage(t *testing.T) {
 func TestPrepareAfterAnEarlierPod(t *testing.T) {
 	url, _ := server(t)
 	task := work("website", "tidy")
-	partial := cloneDir(task.Task)
+	partial := cloneDir(task)
 	tests := []struct {
 		name string
 		// files are what the earlier pod left, by path.
@@ -278,6 +279,127 @@ func TestPrepareAfterAnEarlierPod(t *testing.T) {
 				t.Error("the clone isn't at its branch's head")
 			}
 		})
+	}
+}
+
+// pushed pushes a commit of file README.md to branch of acme/website at url, from main's head, and answers its SHA.
+func pushed(t *testing.T, url, branch, subject string) string {
+	t.Helper()
+	dir := t.TempDir()
+	gitIn(t, dir, "clone", "--quiet", url+"/acme/website.git", ".")
+	writeFiles(t, dir, map[string]string{"README.md": subject})
+	gitIn(t, dir, "add", "README.md")
+	gitIn(t, dir, "-c", "user.name=Olivia", "-c", "user.email=olivia@example.com", "commit", "--quiet", "-m", subject)
+	gitIn(t, dir, "push", "--quiet", "origin", "HEAD:refs/heads/"+branch)
+	return gitIn(t, dir, "rev-parse", "HEAD")
+}
+
+// driveCase is a drive's next task, in the workspace where the drive's first planned at a commit of main whose
+// README.md is "Second, for the plan", before main moved on to Third.
+type driveCase struct {
+	name string
+	// left is what the drive's tasks left in dir since; nil for nothing.
+	left func(t *testing.T, dir string)
+	// plans says the task plans, at Third; branchTask is the number of the drive's first task that works, 0 for none.
+	plans      bool
+	branchTask int64
+	repo       string
+	// want is the clone the task gets, its Commit by its subject, and wantReadme what README.md then says.
+	want       harness.Clone
+	wantReadme string
+	// wantLoose says a file the last task made and never committed is still there.
+	wantLoose bool
+}
+
+// ofDrive is the drive's task of number, on ACME-42: one that plans at commit sha, or one that works, without it.
+func ofDrive(number, branchTask int64, sha string) agents.Work {
+	w := work("website", "")
+	w.IssueKey, w.IssueNumber, w.Task.ID, w.Task.Number = "ACME", 42, uuid.New(), number
+	w.Drive = &agents.WorkDrive{ID: uuid.MustParse("0190f1b2-0000-7000-8000-00000000000d"), BranchTaskNumber: branchTask}
+	if sha != "" {
+		w.Task.Kind, w.Task.SHA = agents.KindPlan, sha
+	}
+	return w
+}
+
+// driveCases are TestPrepareForADrive's.
+func driveCases() []driveCase {
+	edited := func(t *testing.T, dir string) {
+		writeFiles(t, dir, map[string]string{"README.md": "A try", "notes/try.md": "Loose"})
+	}
+	half := func(t *testing.T, dir string) {
+		gitIn(t, dir, "switch", "--quiet", "--create", "acme-42-task-8")
+		gitIn(t, dir, "-c", "user.name=Scout", "-c", "user.email=scout@example.com", "commit", "--quiet", "--allow-empty", "-m", "Half")
+		edited(t, dir)
+	}
+	return []driveCase{
+		{name: "plans again, at main's new head, without what the last plan's task changed", left: edited, plans: true,
+			want: harness.Clone{Branch: "main", Commit: "Third"}, wantReadme: "Third"},
+		{name: "begins the work, on a branch from main's new head", left: edited, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "Third"},
+		{name: "goes on with the work, as the last task left it", left: half, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "A try", wantLoose: true},
+		{name: "goes on with work that only the Git server has", branchTask: 7, want: harness.Clone{Branch: "acme-42-task-7"}, wantReadme: "Pushed"},
+		{name: "plans again in the middle of the work, which stays", left: half, plans: true, branchTask: 8,
+			want: harness.Clone{Branch: "acme-42-task-8", Commit: "Half"}, wantReadme: "A try", wantLoose: true},
+		{name: "finds a clone that an earlier task's pod died making", left: func(t *testing.T, dir string) {
+			writeFiles(t, dir, map[string]string{cloneDir(ofDrive(9, 0, "")) + "/README.md": ""})
+		}, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
+		{name: "works in the repository its issue moved to", left: half, branchTask: 8, repo: "docs", want: harness.Clone{Branch: "acme-42-task-8", Fresh: true}, wantReadme: "Third"},
+		{name: "finds no clone where the last task removed it", left: func(t *testing.T, dir string) {
+			if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+				t.Fatal(err)
+			}
+		}, branchTask: 8, want: harness.Clone{Branch: "acme-42-task-8"}, wantReadme: "Second, for the plan"},
+	}
+}
+
+// TestPrepareForADrive checks what each next task of a drive makes of the workspace that the drive's tasks share.
+func TestPrepareForADrive(t *testing.T) {
+	for _, tt := range driveCases() {
+		t.Run(tt.name, func(t *testing.T) {
+			url, _ := server(t)
+			second := pushed(t, url, "main", "Second, for the plan")
+			dir, w := t.TempDir(), (*Workspace)(nil)
+			var err error
+			if w, err = New(dir, time.Second); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = w.Close() }()
+			w.WithGit(Git{URL: url})
+			planned := harness.Clone{Branch: "main", Commit: second, Fresh: true}
+			if clone, err := w.Prepare(context.Background(), ofDrive(7, 0, second)); err != nil || clone != planned {
+				t.Fatalf("Prepare() for the first plan = %+v, %v, want %+v", clone, err, planned)
+			}
+			third := pushed(t, url, "main", "Third")
+			pushed(t, url, "acme-42-task-7", "Pushed")
+			root := strings.TrimPrefix(url, "file://") + "/acme/"
+			gitIn(t, root, "clone", "--quiet", "--bare", root+"website.git", root+"docs.git")
+			if tt.left != nil {
+				tt.left(t, dir)
+			}
+			task := ofDrive(9, tt.branchTask, "")
+			if tt.plans {
+				task = ofDrive(9, tt.branchTask, third)
+			}
+			task.Task.RepoSlug = cmp.Or(tt.repo, "website")
+			tt.checkPrepare(t, w, dir, task)
+		})
+	}
+}
+
+// checkPrepare checks what w, on dir, readies for task: the clone, README.md, and whether the last task's loose file
+// is still there.
+func (tt driveCase) checkPrepare(t *testing.T, w *Workspace, dir string, task agents.Work) {
+	t.Helper()
+	clone, err := w.Prepare(context.Background(), task)
+	if clone.Commit != "" {
+		clone.Commit = gitIn(t, dir, "log", "-1", "--format=%s", clone.Commit)
+	}
+	readme, readErr := os.ReadFile(filepath.Join(dir, "README.md"))
+	if err != nil || clone != tt.want || readErr != nil || string(readme) != tt.wantReadme {
+		t.Errorf("Prepare() = %+v, %v, with README.md %q, %v; want %+v and %q", clone, err, readme, readErr, tt.want, tt.wantReadme)
+	}
+	if loose := slices.Contains(fileNames(t, dir), "notes"); loose != tt.wantLoose {
+		t.Errorf("the last task's loose file is there: %t, want %t", loose, tt.wantLoose)
 	}
 }
 

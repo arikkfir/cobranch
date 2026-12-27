@@ -69,9 +69,15 @@ func (r *run) where() string {
 			c.Branch + ", which the task works at: push nothing."
 	case c.Branch != "":
 		out += "\n\nThe workspace holds a clone of repository " + r.work.Task.RepoSlug + ", on branch " + c.Branch + ". Commit there, as " +
-			r.work.AgentEmail + ", and push branch " + c.Branch + " with git: what you don't push is lost when the task ends."
-		if r.work.Task.Branch == "" {
-			out += " The branch is the task's own: push no other."
+			r.work.AgentEmail + ", and push branch " + c.Branch + " with git: "
+		switch {
+		case r.work.Drive != nil:
+			out += "people and jobs see only what you push. The branch is your work's own on this issue: push no other. People may push to it too, " +
+				"so before you go on, fetch it and build on what is there."
+		case r.work.Task.Branch == "":
+			out += "what you don't push is lost when the task ends. The branch is the task's own: push no other."
+		default:
+			out += "what you don't push is lost when the task ends."
 		}
 	}
 	return out

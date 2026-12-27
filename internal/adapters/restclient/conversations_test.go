@@ -2,6 +2,7 @@ package restclient
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -92,5 +93,28 @@ func TestWorkOnAnArchivedBranch(t *testing.T) {
 	c, _ := client(t, &api{branchArchived: true})
 	if w, err := c.Work(context.Background()); err != nil || !w.BranchArchived || w.Task.SHA == "" {
 		t.Errorf("Work() = %+v, %v; want the task on an archived branch, at its head", w, err)
+	}
+}
+
+// TestWorkInADrive reads the task of a drive: which one, and whose branch its tasks push.
+func TestWorkInADrive(t *testing.T) {
+	t.Parallel()
+	driveID := uuid.New()
+	for _, tt := range []struct {
+		name  string
+		drive *MyTaskDrive
+		want  *agents.WorkDrive
+	}{
+		{name: "none"},
+		{name: "before any work", drive: &MyTaskDrive{Id: driveID}, want: &agents.WorkDrive{ID: driveID}},
+		{name: "at work", drive: &MyTaskDrive{Id: driveID, BranchTaskNumber: ptr(int64(5))}, want: &agents.WorkDrive{ID: driveID, BranchTaskNumber: 5}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, _ := client(t, &api{drive: tt.drive})
+			if w, err := c.Work(context.Background()); err != nil || !reflect.DeepEqual(w.Drive, tt.want) {
+				t.Errorf("Work() = drive %+v, %v; want %+v", w.Drive, err, tt.want)
+			}
+		})
 	}
 }

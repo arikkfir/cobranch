@@ -660,6 +660,7 @@ Every pod the controller creates in a job namespace, a job's run, a delivery's r
 | `cobranch.dev/task-pod`          | The number of the task's pod, from 1                           | Tasks            |
 | `cobranch.dev/task-number`       | The task's number                                              | Tasks            |
 | `cobranch.dev/agent`             | The agent's ID                                                 | Tasks            |
+| `cobranch.dev/drive`             | The ID of the drive the task is of; none for a task of none    | Tasks            |
 
 - **Labels, unless the value can't be one.** Each key is a label, which a selector takes. A value Kubernetes refuses as a label's (more than 63 characters, a character outside letters, digits, `-`, `_` and `.`, or a first or last character that is no letter or digit) is an annotation under the same key instead, whole: nothing is cut short. A job's name may hold a `/` or run to 100 characters, and a ref holds a `/`, so both are always annotations, and a job is selected by its ID.
 - **`cobranch.dev/delivery` holds the root's ID**, not the delivery's: a delivery runs a pod per root, named `render-<the root's ID>`, and the controller finds it by that label. The delivery's own ID is `cobranch.dev/delivery-id`.

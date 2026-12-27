@@ -99,8 +99,10 @@ WITH claimed AS (
     ON CONFLICT (task_id) DO UPDATE SET lease_until = excluded.lease_until
     RETURNING task_id, attempt
 )
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, pr.username AS agent_username, o.slug AS org_slug, a.provider, a.model, a.image,
-    a.secrets, mp.secret_id AS key_secret_id,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.drive_id,
+    coalesce((SELECT e.id FROM agent_tasks e WHERE e.drive_id = t.drive_id AND e.number < t.number ORDER BY e.number DESC LIMIT 1),
+        '00000000-0000-0000-0000-000000000000')::uuid AS earlier_task_id, pr.username AS agent_username, o.slug AS org_slug, a.provider, a.model,
+    a.image, a.secrets, mp.secret_id AS key_secret_id,
     EXISTS (SELECT FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS cataloged,
     (SELECT c.max_input_tokens FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS max_input_tokens,
     leased.attempt
@@ -115,6 +117,8 @@ type ClaimTaskRow struct {
 	Number         int64
 	AgentID        uuid.UUID
 	Kind           string
+	DriveID        *uuid.UUID
+	EarlierTaskID  uuid.UUID
 	AgentUsername  *string
 	OrgSlug        string
 	Provider       *string
@@ -128,8 +132,9 @@ type ClaimTaskRow struct {
 }
 
 // ClaimTask claims the queued task that has waited longest and that no controller holds, until lease_until, with what
-// its pod starts from: its kind, its organization's slug, its agent's username, model and secrets, whether the catalog
-// holds that model and the most tokens it reads, and the secret that holds the key of its agent's provider.
+// its pod starts from: its kind, its drive and the drive's task before it, nil for none, its organization's slug, its
+// agent's username, model and secrets, whether the catalog holds that model and the most tokens it reads, and the secret
+// that holds the key of its agent's provider.
 func (q *Queries) ClaimTask(ctx context.Context, leaseUntil time.Time) (ClaimTaskRow, error) {
 	row := q.db.QueryRow(ctx, claimTask, leaseUntil)
 	var i ClaimTaskRow
@@ -139,6 +144,8 @@ func (q *Queries) ClaimTask(ctx context.Context, leaseUntil time.Time) (ClaimTas
 		&i.Number,
 		&i.AgentID,
 		&i.Kind,
+		&i.DriveID,
+		&i.EarlierTaskID,
 		&i.AgentUsername,
 		&i.OrgSlug,
 		&i.Provider,
@@ -225,6 +232,34 @@ func (q *Queries) KeepTaskPodWait(ctx context.Context, arg KeepTaskPodWaitParams
 		arg.Attempt,
 	)
 	return err
+}
+
+const keptVolumes = `-- name: KeptVolumes :many
+SELECT v.id::uuid AS id FROM unnest($1::uuid[]) AS v(id)
+WHERE EXISTS (SELECT FROM agent_tasks t WHERE v.id IN (t.id, t.drive_id) AND t.state IN ('queued', 'running', 'waiting'))
+    OR EXISTS (SELECT FROM drives d WHERE d.id = v.id AND (d.ended_at IS NULL OR d.ended_at > $2::timestamptz))
+`
+
+// KeptVolumes answers those of ids whose volume stays: a task's that hasn't ended, and a drive's that hasn't ended,
+// ended after a time, or has a task that hasn't.
+func (q *Queries) KeptVolumes(ctx context.Context, ids []uuid.UUID, endedAfter time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, keptVolumes, ids, endedAfter)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const leaseTaskRestart = `-- name: LeaseTaskRestart :one
@@ -335,8 +370,10 @@ func (q *Queries) TaskStates(ctx context.Context, ids []uuid.UUID) ([]TaskStates
 }
 
 const taskToStart = `-- name: TaskToStart :one
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, pr.username AS agent_username, o.slug AS org_slug, a.provider, a.model, a.image,
-    a.secrets, mp.secret_id AS key_secret_id,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.drive_id,
+    coalesce((SELECT e.id FROM agent_tasks e WHERE e.drive_id = t.drive_id AND e.number < t.number ORDER BY e.number DESC LIMIT 1),
+        '00000000-0000-0000-0000-000000000000')::uuid AS earlier_task_id, pr.username AS agent_username, o.slug AS org_slug, a.provider, a.model,
+    a.image, a.secrets, mp.secret_id AS key_secret_id,
     EXISTS (SELECT FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS cataloged,
     (SELECT c.max_input_tokens FROM model_catalog c WHERE c.provider = a.provider AND c.model = a.model) AS max_input_tokens,
     p.attempt
@@ -352,6 +389,8 @@ type TaskToStartRow struct {
 	Number         int64
 	AgentID        uuid.UUID
 	Kind           string
+	DriveID        *uuid.UUID
+	EarlierTaskID  uuid.UUID
 	AgentUsername  *string
 	OrgSlug        string
 	Provider       *string
@@ -375,6 +414,8 @@ func (q *Queries) TaskToStart(ctx context.Context, id uuid.UUID) (TaskToStartRow
 		&i.Number,
 		&i.AgentID,
 		&i.Kind,
+		&i.DriveID,
+		&i.EarlierTaskID,
 		&i.AgentUsername,
 		&i.OrgSlug,
 		&i.Provider,
