@@ -12,7 +12,7 @@ Every issue belongs to one repository, whose permissions say who reads and chang
 
 [Issue management](./issue-management.mdx) proposes what comes next for issues: nine statuses that follow the branches to delivery, relations, and table and board views. Eight of its slices are built. The first ([ENG-650](https://linear.app/arikkfir/issue/ENG-650)) brought seven of the statuses in place of six states, an estimate, and a subject line that renders inline Markdown. The second ([ENG-651](https://linear.app/arikkfir/issue/ENG-651)) brought relations between issues and an eighth status, Duplicate. The third ([ENG-652](https://linear.app/arikkfir/issue/ENG-652)) lets a branch link to any number of issues, and each link says whether the branch fixes the issue or is part of it. The fourth ([ENG-655](https://linear.app/arikkfir/issue/ENG-655)) makes the status follow the branches: a link, a review, a merge and a delivery move the issue. The fifth ([ENG-653](https://linear.app/arikkfir/issue/ENG-653)) lets a description be MDX. The sixth ([ENG-654](https://linear.app/arikkfir/issue/ENG-654)) answers views of the issues in the API, the seventh ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)) draws them in the Console as a live table, and the eighth ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)) as a live board. The ninth status, Blocked, came after them ([ENG-695](https://linear.app/arikkfir/issue/ENG-695)). So did [epics](./epics.mdx), issues of another kind that hold the issues of one large piece of work ([ENG-696](https://linear.app/arikkfir/issue/ENG-696)). [Files on issues](./issue-files.mdx) is agreed and not built yet. This page describes issues as they are built.
 
-An organization tracks its work in Linear-like issues, `ACME-42`, with a status, a priority, an estimate, an assignee and a Markdown or MDX description. A branch whose name or description holds an issue’s identifier links to it, as can anyone by hand; the issue then follows its branches from In progress to Delivered, and assigning an issue to an agent hands it over as the agent’s task.
+An organization tracks its work in Linear-like issues, `ACME-42`, with a status, a priority, an estimate, an assignee and a Markdown or MDX description. A branch whose name or description holds an issue’s identifier links to it, as can anyone by hand; the issue then follows its branches from In progress to Delivered, and an agent assigned an issue plans it, and works once a person approves the plan.
 
 ## Scope
 
@@ -62,7 +62,7 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
       { id: 'repo', x: 544, y: 96, w: 200, h: 52, title: 'Repository', lines: ['says who may read it'] },
       { id: 'br', x: 280, y: 216, w: 200, h: 52, title: 'Branches', lines: ['fixes or part of'], tone: 'accent' },
       { id: 'act', x: 16, y: 216, w: 200, h: 52, title: 'Activity', lines: ['events, then comments'] },
-      { id: 'task', x: 544, y: 216, w: 200, h: 52, title: 'Agent task', lines: ['when an agent is assigned'], tone: 'ai' },
+      { id: 'task', x: 544, y: 216, w: 200, h: 52, title: 'Drive', lines: ['an assigned agent’s work'], tone: 'ai' },
     ]}
   edges={[
       { from: 'org', to: 'issue', label: 'owns' },
@@ -70,7 +70,7 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
       { from: 'issue', to: 'repo', label: 'belongs to' },
       { from: 'br', to: 'issue', label: 'work on' },
       { from: 'issue', to: 'act', from_side: 'left', to_side: 'top', from_offset: 40, label: 'records' },
-      { from: 'who', to: 'task', from_side: 'right', to_side: 'right', via: [[760], [null, 242]], tone: 'ai', label: ['an agent:', 'its task'], label_at: [752, 166], label_anchor: 'end' },
+      { from: 'who', to: 'task', from_side: 'right', to_side: 'right', via: [[760], [null, 242]], tone: 'ai', label: ['an agent:', 'its drive'], label_at: [752, 166], label_anchor: 'end' },
     ]}
 >
   A branch works on any number of issues, by its name, its description or by hand; an issue has any number of branches, in any of the organization’s repositories.
@@ -80,10 +80,10 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
 - **What it says.** A subject line of 1 to 200 characters, a description in Markdown of at most 65,536 characters, rendered as the Console renders a repository's Markdown ([code browsing](./code-browsing.mdx)), or MDX when it uses one of Cobranch's components ([issue management](./issue-management.mdx#the-description)), a [status](#statuses), a priority (None, Urgent, High, Medium or Low), an estimate (none, XS, S, M, L or XL), one assignee, any of the organization's [labels](#labels), and the repository it belongs to.
 - **The subject line renders inline Markdown** wherever the Console shows an issue: code, bold, italic and strikethrough. A link renders as its text, since the line is already part of a link, or of a row or card that a click [selects](./issue-management.mdx#table). The APIs call it `title` and hand it as it was written. The Console draws it with its own elements and never as HTML, so nothing in it runs.
 - **The estimate is a size, not a number.** Nothing sums it. The APIs say `none` for an issue without one (`NONE` in GraphQL).
-- **One assignee, any principal of the organization** who acts: a member, or one of its agents once they exist. Assigning an agent hands it the issue as its task ([below](#agents)).
+- **One assignee, any principal of the organization** who acts: a member, or one of its agents once they exist. Assigning an agent starts its work on the issue ([below](#agents)).
 - **Its repository says who may read it** ([who may do what](#who-may-do-what)). The agent its task goes to works there, and the Console filters by it. It can move to another. Only viewers who read that repository's code too see which one it is.
-- **A version, its ETag.** Each change bumps an issue's version. Its ETag is the version and the organization's key, `"3-ACME"`, since a changed key renames the issue without changing it, and while an agent works on it, its task's number and state, `"3-ACME-12-running"`, since the task moves on without changing it. Its branches, the issues that block it, its [epic](./epics.mdx) and an epic's progress add to it too, for the same reason. REST's `PATCH` and `DELETE` name the ETag they were made from in `If-Match`, by its version: 412 when another change came first, 428 without it, as for annotations ([branch status](./branch-status.mdx#annotations)); a key changed meanwhile doesn't refuse them. GraphQL's `expectedVersion` does the same, optionally.
-- **Its activity** is the [architecture](./architecture.mdx#events-and-background-work)'s events with the issue as their subject: `issue.created`, or `issue.imported` for one [brought in from elsewhere](./issue-import.mdx), `issue.changed` with each field's old and new value (a label's by name), `issue.branch_linked` and `issue.branch_unlinked`, `issue.relation_added` and `issue.relation_removed`, `issue.artifact_added`, `issue.artifact_opened`, `issue.artifact_closed` and `issue.artifact_removed`, each naming its actor, so the issue page shows who moved it and when; among them `issue.task_started`, read from the tasks its assignments gave agents, names the agent, the task and its branch, and only to the readers of the task's repository. A deleted issue's events go with it, and the organization's own event `issue.deleted` keeps its number and title. Its [comments](#comments) show beside them, a chat of its own; the table carries trigger `audit()`.
+- **A version, its ETag.** Each change bumps an issue's version. Its ETag is the version and the organization's key, `"3-ACME"`, since a changed key renames the issue without changing it, and while an agent works on it, its task's number and state, `"3-ACME-12-running"`, since the task moves on without changing it. Where the [agent stands](#agents), its branches, the issues that block it, its [epic](./epics.mdx) and an epic's progress add to it too, for the same reason. REST's `PATCH` and `DELETE` name the ETag they were made from in `If-Match`, by its version: 412 when another change came first, 428 without it, as for annotations ([branch status](./branch-status.mdx#annotations)); a key changed meanwhile doesn't refuse them. GraphQL's `expectedVersion` does the same, optionally.
+- **Its activity** is the [architecture](./architecture.mdx#events-and-background-work)'s events with the issue as their subject: `issue.created`, or `issue.imported` for one [brought in from elsewhere](./issue-import.mdx), `issue.changed` with each field's old and new value (a label's by name), `issue.branch_linked` and `issue.branch_unlinked`, `issue.relation_added` and `issue.relation_removed`, `issue.artifact_added`, `issue.artifact_opened`, `issue.artifact_closed` and `issue.artifact_removed`, each naming its actor, so the issue page shows who moved it and when; `issue.drive_needs_you`, `issue.drive_changes_asked`, `issue.drive_approved`, `issue.drive_paused` and `issue.drive_resumed` name the agent and its plan's number; among them `issue.task_started`, read from the tasks its assignments gave agents, names the agent, the task and its branch, and only to the readers of the task's repository. A deleted issue's events go with it, and the organization's own event `issue.deleted` keeps its number and title. Its [comments](#comments) show beside them, a chat of its own; the table carries trigger `audit()`.
 - **Deleting is for mistakes.** `issues.manage` deletes an issue, its links and its activity with it; work that won't be done is Canceled, which keeps its history.
 
 ## Statuses
@@ -341,39 +341,70 @@ An issue's comments are a chat, as a branch's are ([agents](./agents.mdx#branch-
 
 ## Agents
 
-The seams with agents ([ENG-215](https://linear.app/arikkfir/issue/ENG-215)), agreed with its thread on 2026-11-02: tasks and chats are its own, and issues use both rather than a second model.
+An agent assigned an issue plans it, waits for a person's yes, and then does what the plan says. Its work on the issue, from the assignment until the issue closes, is a **drive** ([the epic](https://cobranch.app/kfirs/issues/KFIRS-754)). Tasks and chats are the [agents'](./agents.mdx) own; a drive says which task comes next.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Planning: assigned
+  Planning --> NeedsYou: plan posted
+  NeedsYou --> Planning: changes asked for, or answered
+  NeedsYou --> Working: plan approved, or answered
+  Planning --> NeedsYou: a question, or its task failed
+  Working --> NeedsYou: a question, or its task failed
+  Working --> Asleep: its task finished
+  Planning --> Ended
+  NeedsYou --> Ended
+  Working --> Ended
+  Asleep --> Ended: assigned away, or issue closed
+  NeedsYou: Needs you
+```
+
+| State     | What the agent does                                         | Leaves it by                                                                                                    |
+| --------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Planning  | Reads the issue and the code, and posts a plan              | Its plan, a question, or its task's end without a plan                                                          |
+| Needs you | Waits, for one of an approval, an answer or a resume        | Approve, or Ask for changes; an answer in the thread; Resume                                                    |
+| Working   | Does what the approved plan says, on one branch, and pushes | Its task's end, or a question. A new version of the plan waits for a yes again                                  |
+| Asleep    | Nothing, with no pod                                        | The issue's end. Nothing wakes it yet ([KFIRS-758](https://cobranch.app/kfirs/issues/KFIRS-758) adds what does) |
+| Ended     | Nothing, for good                                           |                                                                                                                 |
 
 <Sequence
   id="fig-agent"
-  title="Assigning an issue to an agent creates the agent’s task; its branch links back by name"
-  label="A member assigns ACME-42 to the agent Builder; the API server checks issues.write and agents.assign and, in one transaction, sets the assignee and creates a task through the agents service naming the issue, its repository and the member as assigner; the controller starts the agent; the agent pushes acme-42-retry, which links by name and moves the issue to In progress; when the branch merges and is delivered, the issue moves on to Delivered"
+  title="Assigning an issue to an agent starts its plan; nothing is pushed before a person’s yes"
+  label="A member assigns ACME-42 to the agent Builder; the API server checks issues.write and agents.assign and, in one transaction, sets the assignee, starts a drive and gives Builder a task that plans; the task reads the issue and the code with a token that can’t push, and posts its plan as a comment, so the issue shows Needs you; the member approves the plan with an action of its own; a second task works, pushes acme-42-task-8, which links by name and moves the issue to In progress; the drive then sleeps"
   number
   actors={[
       { id: 'u', name: 'Member' },
       { id: 'api', name: 'API server' },
       { id: 'pg', name: 'PostgreSQL' },
-      { id: 'ctl', name: 'Controller' },
       { id: 'a', name: 'Agent Builder', tone: 'ai' },
       { id: 'g', name: 'Git server' },
     ]}
   steps={[
       { from: 'u', to: 'api', text: 'assign `ACME-42` to Builder', wrap: 150 },
       { from: 'api', to: 'api', text: '`issues.write` and `agents.assign`', wrap: 160 },
-      { from: 'api', to: 'pg', text: 'one transaction: the assignee, and the agent’s task (ENG-215) naming the issue, its repository and the member', wrap: 240 },
-      { from: 'pg', to: 'ctl', text: 'a task waits', reply: true },
-      { from: 'ctl', to: 'a', text: 'start it, as the member at most', tone: 'ai' },
-      { from: 'a', to: 'g', text: 'push `acme-42-retry`', tone: 'ai' },
-      { note: 'The push worker links the branch by name: ACME-42 turns In progress. Its merge and its delivery take ACME-42 to Delivered.', over: ['pg', 'g'], w: 320, tone: 'accent' },
+      { from: 'api', to: 'pg', text: 'one transaction: the assignee, a drive, and a task that plans', wrap: 200 },
+      { from: 'pg', to: 'a', text: 'task #7, whose token can’t push', tone: 'ai', wrap: 200 },
+      { from: 'a', to: 'api', text: '`post_issue_plan`: a comment, and the issue shows Needs you', tone: 'ai', wrap: 220 },
+      { from: 'u', to: 'api', text: 'approve plan 1', wrap: 150 },
+      { from: 'api', to: 'pg', text: 'one transaction: the answer, and a task that works', wrap: 200 },
+      { from: 'pg', to: 'a', text: 'task #8, with the plan', tone: 'ai', wrap: 200 },
+      { from: 'a', to: 'g', text: 'push `acme-42-task-8`', tone: 'ai' },
+      { note: 'The push worker links the branch by name: ACME-42 turns In progress. Its merge and its delivery take ACME-42 to Delivered, which ends the drive.', over: ['pg', 'g'], w: 320, tone: 'accent' },
     ]}
 >
-  Reassigning the issue cancels the agent’s open task. Mentioning the agent in the issue’s comments, its chat, hands it work as in a branch chat, once agents follow mentions.
+  Asking for changes gives the agent another task that plans, with what was asked for. The person who assigned the agent stays the assigner of every task.
 </Sequence>
 
-- **Assigning an agent creates its task,** in the same transaction as the assignment: the agents service checks it and the agents' store records it in the issue's transaction, so both happen or neither does. The viewer is the task's assigner, so the agent does no more than they can, and must read the issue's repository, where the task works. The task is of kind `issue`; its title is the issue's identifier and title, its instructions the description, cut to the 20,000 characters a task holds with a line that says so. The task row names its issue (`agent_tasks.issue_id`), and the issue shows the task's number and state beside the agent, to viewers who read its repository.
-- **Its task reads as the issue does.** The task carries the issue's title and description, so the agents service shows a task of kind `issue` only to viewers who read the issue, beside `repo.read` on the repository it names: whoever reads the repository's code but not its issues finds neither the issue nor its task.
-- **Reassigning cancels it.** Moving the issue to another assignee, or nobody, cancels the agent's open task in the same transaction, for whoever moved it; a task that has ended stays as it ended. Closing the issue leaves a running task to finish its turn and record it. Deleting the issue cancels its task too, which then names no issue.
+- **Assigning starts a drive,** with its first task, in the same transaction as the assignment, so both happen or neither does. The viewer is the assigner of every task of the drive, so the agent does no more than they can. The agent must read and write the issue: one that can't is refused (`assignee.readonly`), since it could post no plan.
+- **The token holds a planning task back, not the harness.** A task that plans is of kind `plan` and reads the repository at `main`'s head. Its token is [a task's at a commit](./agents.mdx#tasks), which never holds `repo.push`, `repo.merge` or `repo.bypass`.
+- **A plan is a comment and a record.** The agent posts it with `post_issue_plan`, in the drive's thread, and each version has a number. Nobody can edit it, so what was approved stays what was read. Deleting its message closes the way to approve it. Plans are for agents alone: a person assigned an issue writes none, which departs from agents and people being one kind of actor, and the owner agreed to it on 2026-12-27.
+- **Approving is an action, never a comment's words.** So is asking for changes, whose text is posted as a reply under the plan. Both take what assigning takes, `issues.write` and `agents.assign`, and a person: an agent directs no agent's work. An answer names the plan it is about, and is refused once that plan has another answer or a newer version.
+- **An approved plan binds the agent.** The next task is of kind `issue`. Its instructions hold the plan and say to do nothing more. Work that needs another repository or branch needs a new version, and a new yes.
+- **A person can pause the agent, and resume it.** Pausing cancels its task and turns off the [auto-merges](./auto-merge.mdx) it holds on the issue's branches. The drive keeps its state, and a plan can still be answered: what the answer starts waits for the resume. Resuming also starts again a drive whose task failed or was cancelled.
+- **Assigning the issue away ends the drive, and so does closing it,** by hand or by its branches. The agent's open task is cancelled in the same transaction, and an issue assigned away loses the agent's auto-merges. An ended drive never starts again: assigning the agent once more starts another. Reopening an issue starts none.
+- **Its tasks read as the issue does.** They carry the issue's title and description, so the agents service shows a task of kinds `plan` and `issue` only to viewers who read the issue, beside `repo.read` on the repository it names: whoever reads the repository's code but not its issues finds neither the issue nor its tasks. The issue shows the newest task's number and state to viewers who read its repository.
 - **The agent works like anyone.** It pushes a branch named after the issue, which links by name and moves the issue to In progress, and the branch's merge and delivery move it on to Delivered.
-- **Comments reach it as a chat does.** The issue's [comments](#comments) are a chat, so mentioning an agent there hands it work as a branch chat's mention does, once agents follow mentions.
+- **Comments reach it as a chat does.** The issue's [comments](#comments) are a chat, so asking an agent there hands it work as a branch chat does. That task belongs to no drive.
 
 ## APIs
 
@@ -388,6 +419,11 @@ REST under `/v1/orgs/{org}`, GraphQL beside it, by the house's API rules: an ETa
 | Change fields                                                                                | `PATCH /issues/{number}`, merge patch, `If-Match`                                           | `updateIssue`                                                              | `issues.write`, on the repository it moves to as well, and `agents.assign` for an agent |
 | Preview a draft of a description, rendered as one saved is, saving nothing                   | `POST /issues/preview`, the draft in the body, 200                                          | `Organization.issueDescriptionPreview`                                     | `issues.write` on any repository                                                        |
 | Its agent's task, number and state                                                           | the issue's `task`                                                                          | `Issue.task`                                                               | `issues.read`, and `repo.read` on the task's repository                                 |
+| Where its agent stands: its state, what it needs, whether it is paused                       | the issue's `drive`                                                                         | `Issue.drive`                                                              |                                                                                         |
+| Its agent's drive, with its plans                                                            | `GET /issues/{number}/drive`, 304 on its ETag, `waitSeconds`                                | `Organization.issueDrive(number)`                                          | `issues.read`                                                                           |
+| Post a plan, as the task that plans or works                                                 | `POST /issues/{number}/drive/plans`, 201 with its message's `Location`                      |                                                                            | the task's own token, `issues.write`                                                    |
+| Answer a plan                                                                                | `POST …/drive/plans/{plan}/approve`, `…/request-changes`                                    | `approveIssuePlan`, `requestIssuePlanChanges`                              | `issues.write` and `agents.assign`, a person                                            |
+| Pause its agent, or resume it                                                                | `POST /issues/{number}/drive/pause`, `…/resume`                                             | `pauseIssueDrive`, `resumeIssueDrive`                                      | `issues.write` and `agents.assign`, a person                                            |
 | Delete                                                                                       | `DELETE /issues/{number}`, `If-Match`                                                       | `deleteIssue`                                                              | `issues.manage`                                                                         |
 | Its activity, oldest first, its tasks' starts among it                                       | `GET /issues/{number}/activity`                                                             | `Issue.activity`                                                           | `issues.read`                                                                           |
 | Its branches, each with its verb and what linked it                                          | `GET /issues/{number}/branches`                                                             | `Issue.branches`                                                           | `issues.read`, and `repo.read` per branch                                               |
@@ -454,7 +490,7 @@ An organization gains an Issues page beside its repositories, as the [design sys
 <Flow
   id="fig-er"
   title="This slice’s tables: issues and their numbers, branch links, labels, and the key on organizations"
-  label="organizations gains issue_key; issue_numbers counts each organization’s issues; issues holds number, kind, title, description, status, priority, estimate, assignee, repository, epic, creator, times and version; branch_issues links a branch to any number of issues, each with its verb, what made the link, who set the verb and the issue key the text named it with, and keeps the links a person removed; labels holds the organization’s labels, and issue_labels which issues carry them; events record each issue’s activity; chat_threads gains issue_id for the comments, and agent_tasks with agents"
+  label="organizations gains issue_key; issue_numbers counts each organization’s issues; issues holds number, kind, title, description, status, priority, estimate, assignee, repository, epic, creator, times and version; branch_issues links a branch to any number of issues, each with its verb, what made the link, who set the verb and the issue key the text named it with, and keeps the links a person removed; labels holds the organization’s labels, and issue_labels which issues carry them; events record each issue’s activity; chat_threads gains issue_id for the comments; an issue has one live drive at most, whose tasks are its agent’s"
   width={840}
   nodes={[
       { id: 'org', kind: 'entity', x: 16, y: 16, w: 220, title: 'organizations', lines: ['+ issue_key'], tone: 'accent' },
@@ -463,7 +499,7 @@ An organization gains an Issues page beside its repositories, as the [design sys
       { id: 'bi', kind: 'entity', x: 310, y: 224, w: 220, title: 'branch_issues', lines: ['branch_id, issue_id — key', 'verb — fixes or part-of', 'link_origin, verb_origin', 'unlinked, linked_at', 'issue_key'], tone: 'accent' },
       { id: 'branches', kind: 'entity', x: 16, y: 236, w: 220, title: 'branches', lines: ['id; repo_id, name'], tone: 'muted' },
       { id: 'events', kind: 'entity', x: 604, y: 16, w: 220, title: 'events', lines: ['subject_id — the issue', 'kind — issue.*'], tone: 'muted' },
-      { id: 'tasks', kind: 'entity', x: 604, y: 120, w: 220, title: 'agent_tasks (agents)', lines: ['+ issue_id; kind issue'], tone: 'ai' },
+      { id: 'tasks', kind: 'entity', x: 604, y: 120, w: 220, title: 'drives, their tasks', lines: ['one live drive an issue'], tone: 'ai' },
       { id: 'chat', kind: 'entity', x: 604, y: 196, w: 220, title: 'chat_threads (branch chats)', lines: ['+ issue_id, or branch_id'], tone: 'accent' },
       { id: 'il', kind: 'entity', x: 604, y: 290, w: 220, title: 'issue_labels', lines: ['issue_id, label_id — key'], tone: 'accent' },
       { id: 'labels', kind: 'entity', x: 604, y: 370, w: 220, title: 'labels', lines: ['id; org_id, name — unique', 'color, description', 'version'], tone: 'accent' },
@@ -490,7 +526,8 @@ An organization gains an Issues page beside its repositories, as the [design sys
 - **Numbers come from a counter per organization,** `issue_numbers`, incremented in the issue's transaction, so two issues created at once never share a number and a deleted one never frees its own.
 - **`branch_issues` is keyed by the branch and the issue,** one row for each link. A row with `unlinked` is a link a person removed, which the text never makes again. `issue_key` is the organization's key when the text last named the issue. After the key changes, the text is read under that key too, so a link made before the change follows its old identifier.
 - **`labels` is unique by name in any case,** an index on the organization and the lowercased name; `issue_labels` joins an issue to a label, and deleting either deletes the row.
-- **`agent_tasks` takes `issue_id`,** which a deleted issue sets to null, and `task_kinds` the kind `issue`; the issue shows its assignee's newest task on it.
+- **`agent_tasks` takes `issue_id`,** which a deleted issue sets to null, and `task_kinds` the kinds `issue` and `plan`; the issue shows its assignee's newest task on it.
+- **`drives` holds one row for each time an agent was assigned an issue,** with its state, what it needs, who assigned it and who paused it. An index allows one live drive an issue. `drive_plans` holds each version of its plan, naming its message, who answered it and their reply, and `agent_tasks.drive_id` the drive a task works in. Both carry `org_id`, trigger `audit()` and no row a visitor reads. Migration `00189_drives` added them.
 - **`chat_threads` takes `issue_id`** beside `branch_id`, exactly one of them set, and `repo_id` only with a branch; an issue's thread has no anchor. Its messages, their trigger `audit()` and the events stay as the branch chats have them.
 - **Every new row carries `org_id`,** but `issue_labels`, which joins two rows that do; `issues`, `branch_issues`, `labels` and `issue_labels` carry trigger `audit()`, and `issues` and `labels` trigger `bump_version()`. The counter carries neither: it is bookkeeping.
 
