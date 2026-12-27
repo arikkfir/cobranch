@@ -138,7 +138,7 @@ type run struct {
 }
 
 // prepare readies the task's workspace, unless its kind ended it, and tells the model when a task under way got a
-// fresh one, as it does when its pod starts again: what it didn't push is gone.
+// fresh one, as it does when the volume that held its files is lost: what it didn't push is gone.
 func (r *run) prepare(ctx context.Context) error {
 	if r.checkout == nil || r.kit.End != nil {
 		return nil

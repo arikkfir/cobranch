@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -234,4 +235,73 @@ func TestPrepareUnfitImage(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPrepareAfterAnEarlierPod checks what a task's next pod makes of the files the one before left on the task's
+// volume: the task's stay as they are, and a clone the earlier pod died in is made anew.
+func TestPrepareAfterAnEarlierPod(t *testing.T) {
+	url, _ := server(t)
+	tests := []struct {
+		name string
+		// files are what the earlier pod left, by path.
+		files     map[string]string
+		wantFresh bool
+		// wantFiles are the files the workspace then holds, at its root.
+		wantFiles []string
+	}{
+		{name: "the clone and what the task wrote", files: map[string]string{".git/HEAD": "ref: refs/heads/tidy", "notes.md": "half done"},
+			wantFiles: []string{".git", "notes.md"}},
+		{name: "files of a task that removed its clone", files: map[string]string{"notes.md": "half done"}, wantFiles: []string{"notes.md"}},
+		{name: "a clone it died making", files: map[string]string{cloneDir + "/.git/HEAD": "ref: refs/heads/tidy"}, wantFresh: true, wantFiles: []string{".git"}},
+		{name: "a clone it died moving", files: map[string]string{cloneDir + "/README.md": "", ".git/HEAD": "ref: refs/heads/tidy"},
+			wantFresh: true, wantFiles: []string{".git"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, tt.files)
+			w, err := New(dir, time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = w.Close() }()
+			clone, err := w.WithGit(Git{URL: url}).Prepare(context.Background(), work("website", "tidy"))
+			if err != nil || clone != (harness.Clone{Branch: "tidy", Fresh: tt.wantFresh}) {
+				t.Fatalf("Prepare() = %+v, %v, want fresh %t", clone, err, tt.wantFresh)
+			}
+			if names := fileNames(t, dir); !slices.Equal(names, tt.wantFiles) {
+				t.Errorf("the workspace holds %v, want %v", names, tt.wantFiles)
+			}
+			if tt.wantFresh && gitIn(t, dir, "log", "-1", "--format=%s") != "First" {
+				t.Error("the clone isn't at its branch's head")
+			}
+		})
+	}
+}
+
+// writeFiles writes files into dir, by path.
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for path, text := range files {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(path)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// fileNames are the names of the files at the root of dir, in order.
+func fileNames(t *testing.T, dir string) []string {
+	t.Helper()
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range files {
+		names = append(names, f.Name())
+	}
+	return names
 }
