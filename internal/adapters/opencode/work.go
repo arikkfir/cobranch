@@ -45,6 +45,61 @@ var _ harness.Coding = (*work)(nil)
 // Resumed reports whether OpenCode had the conversation saved (harness.Coding).
 func (w *work) Resumed() bool { return w.resumed }
 
+// reachTools waits until OpenCode is connected to the task's tools, for startTimeout at most. It connects by itself once
+// it is asked about them, and gives a turn that comes earlier 2 seconds, then asks the model without them: a busy
+// machine takes longer.
+func (w *work) reachTools(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, startTimeout)
+	defer cancel()
+	next := time.NewTicker(toolsInterval)
+	defer next.Stop()
+	for {
+		status, body, err := w.request(ctx, http.MethodGet, "/api/mcp", nil)
+		switch {
+		case err != nil:
+			return err
+		case status != http.StatusOK:
+			return fmt.Errorf("asking whether OpenCode reached the task's tools: it answered %d: %s", status, body)
+		}
+		connected, err := toolsConnected(body)
+		if connected || err != nil {
+			return err
+		}
+		select {
+		case <-next.C:
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for OpenCode to reach the task's tools: %w", ctx.Err())
+		}
+	}
+}
+
+// toolsConnected reads what OpenCode says of its tool servers: whether it is connected to the task's, or why it can't.
+// It lists none until it has read its configuration.
+func toolsConnected(body []byte) (bool, error) {
+	var servers struct {
+		Data []struct {
+			Name   string `json:"name"`
+			Status struct {
+				Status string `json:"status"`
+				Error  string `json:"error"`
+			} `json:"status"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &servers); err != nil {
+		return false, fmt.Errorf("reading whether OpenCode reached the task's tools: %w", err)
+	}
+	for _, s := range servers.Data {
+		if s.Name != toolServerName || s.Status.Status == "pending" {
+			continue
+		}
+		if s.Status.Status != "connected" {
+			return false, fmt.Errorf("OpenCode can't reach the task's tools: %s: %s", s.Status.Status, s.Status.Error)
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
 // open follows the server's events, then finds the task's conversation, or creates it as agent. The events come first,
 // so that none of the conversation's is missed.
 func (w *work) open(ctx context.Context, agent string) error {
