@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"cobranch.dev/internal/adapters/models"
 )
 
 // TestThoughts reports what the model thought with the turn it thought it in, and has the provider sent it back with
@@ -125,7 +127,7 @@ func TestThoughtsOfProviders(t *testing.T) {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
 			var second atomic.Value
-			b := newBedOn(t, p.name, p.model, p.serve(t, &second))
+			b := newBedOn(t, p.name, p.model, models.DefaultMaxTokens, p.serve(t, &second))
 			steps, _ := b.steps(t, session(&tool{name: "echo"}), "Do the task.")
 			if got := shown(steps); !slices.Equal(got, p.want) {
 				t.Errorf("steps:\n got %q\nwant %q", got, p.want)
@@ -135,6 +137,26 @@ func TestThoughtsOfProviders(t *testing.T) {
 				if !strings.Contains(body, part) {
 					t.Errorf("the second turn's request doesn't hold %s of the first's thoughts: %s", part, body)
 				}
+			}
+		})
+	}
+}
+
+// TestThinkingBudget lowers the budget of a model that thinks only within one to half of what a turn may write: OpenCode
+// does it, and Anthropic refuses a budget that leaves the turn nothing.
+func TestThinkingBudget(t *testing.T) {
+	t.Parallel()
+	p := thinkingProviders[0]
+	p.can = `{"capabilities":{"thinking":{"types":{"enabled":{"supported":true}}}}}`
+	for maxTokens, budget := range map[int]int{8192: 4096, 4096: 2048} {
+		t.Run(fmt.Sprint(maxTokens), func(t *testing.T) {
+			t.Parallel()
+			p := p
+			p.ask = fmt.Sprintf(`"thinking":{"type":"enabled","budget_tokens":%d}`, budget)
+			b := newBedOn(t, p.name, p.model, maxTokens, p.serve(t, &atomic.Value{}))
+			steps, _ := b.steps(t, session(&tool{name: "echo"}), "Do the task.")
+			if got := shown(steps); !slices.Equal(got, p.want) {
+				t.Errorf("steps:\n got %q\nwant %q", got, p.want)
 			}
 		})
 	}
