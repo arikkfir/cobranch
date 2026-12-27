@@ -143,7 +143,7 @@ docker push registry.example.com/cobranch:dev && docker push registry.example.co
 docker push registry.example.com/cobranch-back-office:dev
 ```
 
-Image `cobranch-opencode` is needed by an installation whose agents are assigned issues, or that lists agents in `agents.openCode.agents`:
+Image `cobranch-opencode` is needed by an installation with agents, whose every task runs on it:
 
 ```bash
 docker build -t registry.example.com/cobranch-opencode:dev opencode
