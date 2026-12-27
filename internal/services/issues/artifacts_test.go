@@ -119,6 +119,16 @@ func (s *storing) StoreFile(_ context.Context, v artifacts.Viewer, orgID uuid.UU
 		Grants: []artifacts.NewGrant{{PrincipalID: v.ID, RoleID: auth.RoleArtifactOwner}}}, 0, nil
 }
 
+func (s *storing) Draft(_ context.Context, v artifacts.Viewer, orgID uuid.UUID, in artifacts.Input) (artifacts.NewArtifact, int64, error) {
+	if s.err != nil {
+		return artifacts.NewArtifact{}, 0, s.err
+	}
+	id := uuid.New()
+	return artifacts.NewArtifact{Artifact: artifacts.Artifact{ID: id, OrgID: orgID, Title: in.Title, Kind: in.Kind, Owner: artifacts.Principal{ID: v.ID}},
+		First:  artifacts.VersionInput{ID: id, MediaType: in.MediaType, Body: in.Body},
+		Grants: []artifacts.NewGrant{{PrincipalID: v.ID, RoleID: auth.RoleArtifactEditor}}}, 0, nil
+}
+
 func TestAddFile(t *testing.T) {
 	open, closed := true, false
 	for _, tc := range []struct {

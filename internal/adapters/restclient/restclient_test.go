@@ -38,6 +38,8 @@ type api struct {
 	branchArchived bool
 	// drive is the drive the token's task is of; nil for none.
 	drive *MyTaskDrive
+	// notes are the notes of the drive of ACME-12; nil for none.
+	notes *DriveNotes
 }
 
 var agentID, assignerID = uuid.New(), uuid.New()
@@ -60,6 +62,8 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Conversation: a.conversation, BranchArchived: ptr(a.branchArchived), Drive: a.drive})
 	case strings.Contains(r.URL.Path, "/chat") || strings.Contains(r.URL.Path, "/conversation"):
 		a.chat(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/orgs/acme/issues/12/drive":
+		answer(w, http.StatusOK, Drive{State: "working", Notes: a.notes})
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/orgs/acme/issues/12/files":
 		a.issueFile(w, r)
 	case strings.HasSuffix(r.URL.Path, "/versions/0/raw"):
@@ -148,6 +152,31 @@ func TestWork(t *testing.T) {
 		w.Task.Branch != "tidy" || w.Task.ThreadID != uuid.Nil || w.Task.SHA != "0123456789abcdef0123456789abcdef01234567" ||
 		!w.Task.CreatedAt.Equal(time.Unix(10, 0)) || !w.Task.StartedAt.Equal(time.Unix(20, 0)) {
 		t.Errorf("Work() = %+v", w)
+	}
+}
+
+func TestNotesTask(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name        string
+		notes       *DriveNotes
+		issueNumber int64
+		want        int64
+		wantErr     string
+	}{
+		{name: "no notes", issueNumber: 12},
+		{name: "a task's", issueNumber: 12, notes: &DriveNotes{ArtifactID: uuid.New(), TaskNumber: ptr(int64(7))}, want: 7},
+		{name: "those of a task that is gone", issueNumber: 12, notes: &DriveNotes{ArtifactID: uuid.New()}},
+		{name: "an issue without a drive", issueNumber: 13, wantErr: "404"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, _ := client(t, &api{notes: tt.notes})
+			got, err := c.NotesTask(t.Context(), "acme", tt.issueNumber)
+			if got != tt.want || (err == nil) != (tt.wantErr == "") || err != nil && !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("NotesTask() = %d, %v; want %d, %q", got, err, tt.want, tt.wantErr)
+			}
+		})
 	}
 }
 

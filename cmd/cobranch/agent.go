@@ -62,7 +62,7 @@ func runAgent(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	if len(cfg.OpenCodeBinaries) > 0 {
 		tools = nil // OpenCode's own file, search and shell tools take their place
 	}
-	work := harness.NewIssueWork(api)
+	work := harness.NewIssueWork(api, api)
 	h := harness.New(api, model, cfg.MaxTurns, tools...).WithCheckout(ws).Handle(agents.KindReview, reviewer.New(api)).
 		Handle(agents.KindJob, harness.JobRun{}).Handle(issues.KindPlanTask, work).Handle(issues.KindTask, work)
 	if len(cfg.OpenCodeBinaries) > 0 {

@@ -26,6 +26,19 @@ func (f rulesFile) File(_ context.Context, org, repo, ref, path string) (code.Fi
 	return f.file, f.err
 }
 
+// notesTask is the Drives of acme, whose issue 42 has notes that task taskNumber wrote.
+type notesTask struct {
+	taskNumber int64
+	err        error
+}
+
+func (n notesTask) NotesTask(_ context.Context, org string, issueNumber int64) (int64, error) {
+	if org != "acme" || issueNumber != 42 {
+		return 0, fmt.Errorf("issue %d of %s: %w", issueNumber, org, harness.ErrNotFound)
+	}
+	return n.taskNumber, n.err
+}
+
 // TestIssueWork checks what the tasks of an agent's work on an issue get: their repository's rules as main holds them,
 // and for one that plans, no tools that change files.
 func TestIssueWork(t *testing.T) {
@@ -51,13 +64,49 @@ func TestIssueWork(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			kit, err := harness.NewIssueWork(tt.files).Prepare(t.Context(), agents.Work{OrgSlug: "acme",
+			kit, err := harness.NewIssueWork(tt.files, notesTask{}).Prepare(t.Context(), agents.Work{OrgSlug: "acme",
 				Task: agents.Task{Kind: tt.taskKind, RepoSlug: "website", Branch: tt.branch}})
 			if (err == nil) != (tt.wantErr == "") || err != nil && err.Error() != tt.wantErr {
 				t.Fatalf("Prepare() = %v, want %q", err, tt.wantErr)
 			}
 			if kit.Rules != tt.wantRules || kit.ReadOnly != tt.wantReadOnly {
 				t.Errorf("the kit has rules of %d bytes, read-only %t; want %d bytes, %t", len(kit.Rules), kit.ReadOnly, len(tt.wantRules), tt.wantReadOnly)
+			}
+		})
+	}
+}
+
+// TestIssueWorkUnfinished checks that a task that works in a drive can't succeed before it wrote the drive's notes.
+func TestIssueWorkUnfinished(t *testing.T) {
+	t.Parallel()
+	const asked = "rewrite your notes first, with Cobranch's tool write_issue_notes: what you did, what you decided and what is next"
+	drive := &agents.WorkDrive{BranchTaskNumber: 7}
+	for _, tt := range []struct {
+		name, taskKind string
+		drive          *agents.WorkDrive
+		notes          notesTask
+		want, wantErr  string
+	}{
+		{name: "no notes", taskKind: issues.KindTask, drive: drive, want: asked},
+		{name: "an earlier task's", taskKind: issues.KindTask, drive: drive, notes: notesTask{taskNumber: 7}, want: asked},
+		{name: "its own", taskKind: issues.KindTask, drive: drive, notes: notesTask{taskNumber: 9}},
+		{name: "notes that can't be read", taskKind: issues.KindTask, drive: drive, notes: notesTask{err: errors.New("bad gateway")}, wantErr: "reading the notes on the work: bad gateway"},
+		{name: "one of no drive", taskKind: issues.KindTask},
+		{name: "one that plans", taskKind: issues.KindPlanTask, drive: drive},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			kit, err := harness.NewIssueWork(rulesFile{}, tt.notes).Prepare(t.Context(), agents.Work{OrgSlug: "acme", IssueNumber: 42, Drive: tt.drive,
+				Task: agents.Task{Number: 9, Kind: tt.taskKind, RepoSlug: "website"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got string
+			if kit.Unfinished != nil {
+				got, err = kit.Unfinished(t.Context())
+			}
+			if got != tt.want || (err == nil) != (tt.wantErr == "") || err != nil && err.Error() != tt.wantErr {
+				t.Errorf("Unfinished() = %q, %v; want %q, %q", got, err, tt.want, tt.wantErr)
 			}
 		})
 	}

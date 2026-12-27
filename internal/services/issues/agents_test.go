@@ -52,7 +52,7 @@ func newAgentFixture(t *testing.T) *agentFixture {
 	f.orgs.Grant(f.tara.ID, auth.RoleReader, auth.ScopeRepository, f.website.ID)
 	f.chats = chatstest.NewStore()
 	f.store.Heads = map[uuid.UUID]string{f.website.ID: websiteHead}
-	f.service.WithAgents(agents.NewService(f.tasks, auth.NewAuthorizer(f.orgs)), f.tasks, issuestest.Comments{Store: f.chats, Issues: f.store})
+	f.service.WithAgents(agents.NewService(f.tasks, auth.NewAuthorizer(f.orgs)), f.tasks, issuestest.Comments{Store: f.chats, Issues: f.store}).WithFiles(&storing{})
 	f.store.Tasks = f.tasks
 	return f
 }

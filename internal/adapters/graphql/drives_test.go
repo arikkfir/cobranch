@@ -20,12 +20,24 @@ func oncePlanned(number int64, body string, viewer func(f *orgFixture) *auth.Aut
 	}
 }
 
+// onceNoted is a viewer once Scout's task of number wrote its notes on ACME-1.
+func onceNoted(number int64, viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixture) *auth.Authentication {
+	return func(f *orgFixture) *auth.Authentication {
+		scout := agentOnTask(number)(f)
+		if _, err := f.issues.WriteNotes(auth.WithViewer(context.Background(), *scout), scout.User, f.acme.ID, 1, "I moved it."); err != nil {
+			panic(err)
+		}
+		return viewer(f)
+	}
+}
+
 // TestDrives has Max assign ACME-1 to Scout, who plans, and direct Scout's work until the issue is closed.
 func TestDrives(t *testing.T) {
 	t.Parallel()
 	f := newOrgFixture()
 	withIssues(maxim)(f)
 	const drive = `{ organization(slug: "acme") { issueDrive(number: 1) { agent { displayName } assignedBy { displayName } state needs pausedBy { displayName } endReason task { number state } threadID plans { number state body taskNumber answeredBy { displayName } request } version } } }`
+	const notes = `{ organization(slug: "acme") { issueDrive(number: 1) { notes { artifactID taskNumber } } } }`
 	direct := func(field, args, fields string) string {
 		return `mutation { ` + field + `(organizationID: "{org}", number: 1` + args + `) { ` + fields + ` } }`
 	}
@@ -50,6 +62,8 @@ func TestDrives(t *testing.T) {
 		{name: "Max approves the next plan", viewer: oncePlanned(5, "I fix it, and test it.", maxim), document: direct("approveIssuePlan", ", plan: 2", "state task { number state } plans { state }"),
 			want: []string{`"state":"WORKING","task":{"number":6,"state":"QUEUED"},"plans":[{"state":"CHANGES_ASKED"},{"state":"APPROVED"}]`}},
 		{name: "once", viewer: maxim, document: direct("approveIssuePlan", ", plan: 2", "id"), wantCode: conflict, wantReason: "plan.answered"},
+		{name: "Scout wrote no notes", viewer: maxim, document: notes, want: []string{`"issueDrive":{"notes":null}`}},
+		{name: "until it did", viewer: onceNoted(6, maxim), document: notes, want: []string{`"issueDrive":{"notes":{"artifactID":"`, `","taskNumber":6}}`}},
 		{name: "Max pauses Scout", viewer: maxim, document: direct("pauseIssueDrive", "", "state pausedBy { displayName } task { state }"),
 			want: []string{`"state":"WORKING","pausedBy":{"displayName":"Max"},"task":{"state":"CANCELLED"}`}},
 		{name: "who is paused", viewer: maxim, document: direct("pauseIssueDrive", "", "id"), wantCode: conflict, wantReason: "drive.paused"},

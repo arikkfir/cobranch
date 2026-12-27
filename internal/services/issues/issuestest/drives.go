@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/chats/chatstest"
 	"cobranch.dev/internal/services/issues"
@@ -137,6 +138,26 @@ func (s *Store) SaveDrive(ctx context.Context, actor uuid.UUID, c issues.DriveCh
 	s.event(actor, d.IssueID, string(c.Event), nil)
 	events := s.Events[d.IssueID]
 	events[len(events)-1].Drive = &event
+	return nil
+}
+
+// SaveNotes writes page as the notes of d, over the artifact that holds them, or as a new one on the issue.
+func (s *Store) SaveNotes(ctx context.Context, actor uuid.UUID, issue issues.Issue, d issues.Drive, page artifacts.NewArtifact, limit int64) error {
+	kept := s.driveOf(issue.ID)
+	switch {
+	case s.Fail != nil:
+		return s.Fail
+	case kept == nil, kept.ID != d.ID, kept.Version != d.Version, kept.State == issues.DriveEnded:
+		return issues.ErrDriveChanged
+	}
+	notes := issues.Notes{ArtifactID: page.Artifact.ID, Head: 1, Body: page.First.Body, TaskNumber: kept.Task.Number}
+	if kept.Notes != nil {
+		notes.ArtifactID, notes.Head = kept.Notes.ArtifactID, kept.Notes.Head+1
+	} else if err := s.AddFile(ctx, actor, issue, page, limit, true); err != nil {
+		return err
+	}
+	kept.Notes = &notes
+	kept.Version++
 	return nil
 }
 

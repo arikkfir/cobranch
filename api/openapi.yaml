@@ -6040,6 +6040,48 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/drive/notes:
+    post:
+      operationId: writeIssueNotes
+      summary: >-
+        Writes the notes of an issue's agent on its work: what it did, what it decided and what is next. They are a
+        Markdown artifact on the issue, open to its readers, which gets another version each time. Only the newest task of
+        the issue's drive writes them, with its own token, and it takes issues.write on the issue. Writing what the task
+        wrote last again answers the drive as it is. A paused drive answers 409 drive.paused, one that ended
+        drive.ended, and one that another change came first to drive.changed.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/number"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueNotesInput"
+      responses:
+        "201":
+          description: The drive. Location is the notes' version.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Drive"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/issues/{number}/drive/plans/{plan}/approve:
     post:
       operationId: approveIssuePlan
@@ -15858,6 +15900,8 @@ components:
           description: Its plans, the first first. Only the newest may wait for an answer.
           items:
             $ref: "#/components/schemas/DrivePlan"
+        notes:
+          $ref: "#/components/schemas/DriveNotes"
         createdAt:
           type: string
           format: date-time
@@ -15868,6 +15912,21 @@ components:
           type: integer
           format: int64
           description: Counts its changes from 1.
+    DriveNotes:
+      type: object
+      description: >-
+        What a drive's agent last wrote of its work: what it did, what it decided and what is next, in Markdown. Absent
+        until it did, and once the artifact was deleted.
+      required: [artifactID]
+      properties:
+        artifactID:
+          type: string
+          format: uuid
+          description: The artifact that holds them, whose newest version is what they say now.
+        taskNumber:
+          type: integer
+          format: int64
+          description: The task that last wrote them; absent once it is gone.
     DrivePlan:
       type: object
       description: One version of what an agent means to do about an issue, a message of the issue's chat.
@@ -15921,6 +15980,15 @@ components:
           type: string
           minLength: 1
           description: The whole plan, in Markdown, 1 to 20000 characters. A new version repeats what stays.
+    IssueNotesInput:
+      type: object
+      description: An agent's notes on its work.
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: The whole page, in Markdown, 1 to 7000 characters, in place of what the notes said before.
     IssuePlanChangesInput:
       type: object
       description: The changes a person wants in an agent's plan.

@@ -13,6 +13,7 @@ import (
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
@@ -34,7 +35,8 @@ func newDriveFixture(t *testing.T) *driveFixture {
 	f := &driveFixture{issueTaskFixture: newIssueTaskFixture(t)}
 	authorizer := auth.NewAuthorizer(NewOrgStore(f.pool))
 	f.agents = agents.NewService(f.a, authorizer)
-	f.issues = issues.NewService(f.is, nil, authorizer).WithAgents(f.agents, f.a, f.s).WithNotifier(ListenChanges(t.Context(), f.pool))
+	f.issues = issues.NewService(f.is, nil, authorizer).WithAgents(f.agents, f.a, f.s).WithNotifier(ListenChanges(t.Context(), f.pool)).
+		WithFiles(artifacts.NewService(NewArtifactStore(f.pool), authorizer, nil))
 	f.person = issues.Viewer{Principal: auth.Principal{ID: f.olivia, Kind: auth.KindUser, DisplayName: "Olivia"}}
 	return f
 }
@@ -484,6 +486,113 @@ func TestDrivesMigration(t *testing.T) {
 	}
 	if got, err := f.issues.View(ctx, f.person, f.acme.ID, view.ID.String()); err != nil || !slices.Equal(got.Definition.Properties, []issues.Property{issues.PropertyStatus}) {
 		t.Errorf("the view, up again = %+v, %v", got, err)
+	}
+}
+
+// notes has Scout's task of number write body as its notes on ACME-1, as version head of their artifact.
+func (f *driveFixture) notes(t *testing.T, number int64, body string, head int32) issues.Notes {
+	t.Helper()
+	ctx, scout := f.working(t, number)
+	d, err := f.issues.WriteNotes(ctx, scout, f.acme.ID, 1, body)
+	if err != nil || d.Notes == nil || d.Notes.Body != body || d.Notes.Head != head || d.Notes.TaskNumber != number {
+		t.Fatalf("WriteNotes by task %d = %+v, %v; want version %d", number, d.Notes, err, head)
+	}
+	return *d.Notes
+}
+
+// TestDriveNotes has Scout's tasks write their notes on ACME-1, one after another, which Olivia changes in between and
+// deletes at last.
+func TestDriveNotes(t *testing.T) {
+	t.Parallel()
+	f := newDriveFixture(t)
+	ctx := context.Background()
+	issue := f.assignScout(t)
+	f.starts(t, 1)
+	first := f.notes(t, 1, "I look around.", 1)
+	listed, err := f.issues.Artifacts(ctx, f.person, f.acme.ID, 1)
+	if err != nil || len(listed) != 1 || listed[0].ID != first.ArtifactID || listed[0].Title != "Scout's notes on ACME-1" || !listed[0].OpenToReaders {
+		t.Fatalf("the issue's artifacts = %+v, %v; want the notes, open to its readers", listed, err)
+	}
+	f.plans(t, 1, "I fix it.")
+	if _, err := f.issues.ApprovePlan(ctx, f.person, f.acme.ID, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	f.starts(t, 2)
+	if again := f.notes(t, 2, "I fixed it.", 2); again.ArtifactID != first.ArtifactID {
+		t.Errorf("the second task's notes are artifact %s, want the first one's, %s", again.ArtifactID, first.ArtifactID)
+	}
+
+	store := NewArtifactStore(f.pool)
+	if _, err := store.AddVersion(ctx, f.olivia, first.ArtifactID, artifacts.AnyVersion, artifacts.VersionInput{ID: v7(), MediaType: artifacts.MediaMarkdown, Body: "Test it too."}, uuid.Nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := f.is.Drive(ctx, issue.ID); err != nil || d.Notes == nil || d.Notes.Body != "Test it too." || d.Notes.TaskNumber != 2 {
+		t.Errorf("the notes Olivia changed = %+v, %v; want what they say now", d.Notes, err)
+	}
+	f.notes(t, 2, "I tested it.", 4)
+
+	if err := store.Delete(ctx, f.olivia, first.ArtifactID, artifacts.AnyVersion); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := f.is.Drive(ctx, issue.ID); err != nil || d.Notes != nil {
+		t.Errorf("the notes, deleted = %+v, %v; want none", d.Notes, err)
+	}
+	if anew := f.notes(t, 2, "I tested it.", 1); anew.ArtifactID == first.ArtifactID {
+		t.Error("the notes are the artifact that Olivia deleted")
+	}
+}
+
+// TestSaveNotesMeanwhile checks that notes written over a drive that changed meanwhile leave nothing behind.
+func TestSaveNotesMeanwhile(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		// noted is whether the drive has notes, and change what happened after it was read.
+		noted  bool
+		change func(t *testing.T, f *driveFixture, read issues.Drive)
+	}{
+		{name: "paused", change: func(t *testing.T, f *driveFixture, _ issues.Drive) {
+			if _, err := f.issues.PauseDrive(context.Background(), f.person, f.acme.ID, 1); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "ended", noted: true, change: func(t *testing.T, f *driveFixture, _ issues.Drive) {
+			if _, err := f.issues.Update(context.Background(), f.person, f.acme.ID, 1, issues.Patch{Status: new(issues.StatusCanceled)}); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "with its notes deleted", noted: true, change: func(t *testing.T, f *driveFixture, read issues.Drive) {
+			if err := NewArtifactStore(f.pool).Delete(context.Background(), f.olivia, read.Notes.ArtifactID, artifacts.AnyVersion); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newDriveFixture(t)
+			ctx := context.Background()
+			issue := f.assignScout(t)
+			f.starts(t, 1)
+			if tt.noted {
+				f.notes(t, 1, "I look around.", 1)
+			}
+			d, err := f.is.Drive(ctx, issue.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.change(t, f, d)
+			before := count(t, f.pool, "SELECT count(*) FROM artifact_versions")
+			id := v7()
+			page := artifacts.NewArtifact{Artifact: artifacts.Artifact{ID: id, OrgID: f.acme.ID, Owner: artifacts.Principal{ID: f.scout.ID}, Title: "Scout's notes on ACME-1",
+				Kind: artifacts.KindDocument, RepositoryAccess: artifacts.ReachNone, OrganizationAccess: artifacts.ReachNone},
+				First: artifacts.VersionInput{ID: id, MediaType: artifacts.MediaMarkdown, Body: "I fixed it."}}
+			if err := f.is.SaveNotes(ctx, f.scout.ID, issue, d, page, 0); !errors.Is(err, issues.ErrDriveChanged) {
+				t.Errorf("SaveNotes() = %v, want %v", err, issues.ErrDriveChanged)
+			}
+			if after := count(t, f.pool, "SELECT count(*) FROM artifact_versions"); after != before {
+				t.Errorf("refused notes left %d versions, want %d", after, before)
+			}
+		})
 	}
 }
 

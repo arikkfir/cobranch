@@ -68,21 +68,9 @@ func (s *Service) PostPlan(ctx context.Context, v Viewer, orgID uuid.UUID, numbe
 }
 
 func (s *Service) postPlan(ctx context.Context, v Viewer, orgID uuid.UUID, number int, body string) (Drive, bool, error) {
-	issue, _, err := s.allowed(ctx, v, orgID, number, PermWrite)
+	issue, d, err := s.ownDrive(ctx, v, orgID, number)
 	if err != nil {
 		return Drive{}, false, err
-	}
-	d, err := s.store.Drive(ctx, issue.ID)
-	taskID, works := auth.WorkingTask(ctx, v.ID)
-	switch {
-	case err != nil && !errors.Is(err, ErrDriveNotFound):
-		return Drive{}, false, wrap("reading the drive", err)
-	case err != nil, !works, d.TaskID != taskID:
-		return Drive{}, false, fmt.Errorf("%w: only the task that an issue's assignment gave its agent posts a plan", auth.ErrForbidden)
-	case d.State == DriveEnded:
-		return Drive{}, false, ErrDriveEnded
-	case d.PausedAt != nil:
-		return Drive{}, false, ErrDrivePaused
 	}
 	if err := chats.ValidateBody(body); err != nil {
 		return Drive{}, false, err //nolint:wrapcheck // a validation error is the caller's answer as it is

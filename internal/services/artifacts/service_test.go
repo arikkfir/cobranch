@@ -730,6 +730,29 @@ func TestLimit(t *testing.T) {
 	}
 }
 
+func TestDraft(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.service.WithLimits(orgLimits{ArtifactsPerOrganization: 20})
+	taskCtx := auth.WithViewer(t.Context(), auth.Authentication{User: auth.User(f.scout), Credential: auth.Credential{Kind: auth.CredentialTaskToken,
+		PrincipalID: f.scout.ID, Task: auth.TaskGrant{ID: f.task, OrgID: f.acme, AssignerID: f.max.ID}}})
+	got, limit, err := f.service.Draft(taskCtx, f.scout, f.acme, artifacts.Input{Title: " Notes ", Kind: artifacts.KindDocument, MediaType: artifacts.MediaMarkdown, Body: "I moved it."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := got.Artifact
+	if a.Title != "Notes" || a.OrgID != f.acme || a.RepoID != uuid.Nil || a.Owner.ID != f.max.ID || a.Agent.ID != f.scout.ID || a.TaskID != f.task || got.First.Body != "I moved it." || len(got.Grants) == 0 || limit != 20 {
+		t.Errorf("Draft() = %+v, %d; want notes that Scout wrote in its task for Max", got, limit)
+	}
+	if kept, err := f.service.Get(t.Context(), f.olivia, f.acme, a.ID); !errors.Is(err, artifacts.ErrNotFound) {
+		t.Errorf("the draft was kept: %+v, %v", kept, err)
+	}
+	var verr *orgs.ValidationError
+	if _, _, err := f.service.Draft(taskCtx, f.scout, f.acme, artifacts.Input{Kind: artifacts.KindDocument, MediaType: artifacts.MediaMarkdown, Body: "I moved it."}); !errors.As(err, &verr) || verr.Code != "artifact.title_invalid" {
+		t.Errorf("Draft() without a title = %v", err)
+	}
+}
+
 func TestAddVersionOnTask(t *testing.T) {
 	runCases(t, []serviceCase{
 		{name: "an agent's task writes it in the task", run: func(ctx context.Context, t *testing.T, f *fixture) error {

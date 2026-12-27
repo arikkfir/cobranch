@@ -26,6 +26,13 @@ type Files interface {
 	File(ctx context.Context, org, repo, ref, path string) (code.File, error)
 }
 
+// Drives reads agents' work on issues through Cobranch's API.
+type Drives interface {
+	// NotesTask answers the number of the task that last wrote the notes of the work on the organization's issue; 0 for
+	// none.
+	NotesTask(ctx context.Context, org string, issueNumber int64) (int64, error)
+}
+
 // RepositoryRules are the repository's own rules for agents, as main holds them, for a program that reads them beside
 // the prompt: never a branch's copy, which its change may rewrite. Empty when main has none.
 func RepositoryRules(ctx context.Context, files Files, org, repo string) (string, error) {
@@ -46,21 +53,42 @@ func RepositoryRules(ctx context.Context, files Files, org, repo string) (string
 // the tasks that do what its approved plan says. Their instructions, the task's own, say which is which
 // (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Agents").
 type IssueWork struct {
-	files Files
+	files  Files
+	drives Drives
 }
 
 var _ Kind = IssueWork{}
 
-// NewIssueWork returns the IssueWork that reads the rules of the tasks' repositories from files.
-func NewIssueWork(files Files) IssueWork {
-	return IssueWork{files: files}
+// NewIssueWork returns the IssueWork that reads the rules of the tasks' repositories from files, and from drives whether
+// a task wrote its notes.
+func NewIssueWork(files Files, drives Drives) IssueWork {
+	return IssueWork{files: files, drives: drives}
 }
 
-// Prepare gives the task its repository's rules, and one that plans no tools that change files (Kind).
+// Prepare gives the task its repository's rules. One that plans gets no tools that change files, and one that works
+// can't succeed before it wrote its notes (Kind).
 func (k IssueWork) Prepare(ctx context.Context, w agents.Work) (Kit, error) {
 	rules, err := RepositoryRules(ctx, k.files, w.OrgSlug, w.Task.RepoSlug)
 	if err != nil {
 		return Kit{}, err
 	}
-	return Kit{Rules: rules, ReadOnly: w.Task.Kind == agents.KindPlan}, nil
+	if w.Task.Kind == agents.KindPlan {
+		return Kit{Rules: rules, ReadOnly: true}, nil
+	}
+	return Kit{Rules: rules, Unfinished: func(ctx context.Context) (string, error) { return k.unwritten(ctx, w) }}, nil
+}
+
+// unwritten asks for the notes of the task w, which works in a drive, until it wrote them.
+func (k IssueWork) unwritten(ctx context.Context, w agents.Work) (string, error) {
+	if w.Drive == nil {
+		return "", nil
+	}
+	taskNumber, err := k.drives.NotesTask(ctx, w.OrgSlug, w.IssueNumber)
+	if err != nil {
+		return "", fmt.Errorf("reading the notes on the work: %w", err)
+	}
+	if taskNumber == w.Task.Number {
+		return "", nil
+	}
+	return "rewrite your notes first, with Cobranch's tool write_issue_notes: what you did, what you decided and what is next", nil
 }

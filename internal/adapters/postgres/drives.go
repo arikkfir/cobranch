@@ -12,6 +12,7 @@ import (
 
 	"cobranch.dev/internal/adapters/postgres/queries"
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
@@ -61,6 +62,9 @@ func driveOf(r queries.IssueDriveRow) issues.Drive {
 		EndedAt: d.EndedAt, EndReason: issues.EndReason(orEmpty(d.EndReason)), ThreadID: orNil(r.ThreadID), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Version: d.Version}
 	if r.TaskID != nil && r.TaskNumber != nil {
 		out.TaskID, out.Task = *r.TaskID, &issues.Task{Number: *r.TaskNumber, State: agents.TaskState(orEmpty(r.TaskState)), RepoID: orNil(r.TaskRepoID)}
+	}
+	if d.NotesID != nil && r.NotesHead != nil {
+		out.Notes = &issues.Notes{ArtifactID: *d.NotesID, Head: *r.NotesHead, Body: orEmpty(r.NotesBody), TaskNumber: r.NotesTaskNumber}
 	}
 	return out
 }
@@ -144,6 +148,39 @@ func (s *IssueStore) SaveDrive(ctx context.Context, actor uuid.UUID, c issues.Dr
 			event.PlanNumber = c.Plan.Number
 		}
 		return driveEvent(ctx, q, actor, d.OrgID, d.IssueID, c.Event, event)
+	})
+}
+
+// SaveNotes writes page as the notes of d, for actor: the next version of their artifact, or for a drive without one page
+// itself, on the issue and open to its readers (issues.NotesStore).
+func (s *IssueStore) SaveNotes(ctx context.Context, actor uuid.UUID, issue issues.Issue, d issues.Drive, page artifacts.NewArtifact, limit int64) error {
+	return s.db.In(d.OrgID).Transact(ctx, "saving the agent's notes", actor, func(ctx context.Context, q *queries.Queries) error {
+		artifactID := page.Artifact.ID
+		if d.Notes != nil {
+			artifactID = d.Notes.ArtifactID
+			err := addArtifactVersion(ctx, q, actor, artifactID, artifacts.AnyVersion, page.First, page.Artifact.TaskID, limit)
+			if errors.Is(err, artifacts.ErrNotFound) { // deleted since the drive was read, which no longer names it
+				return issues.ErrDriveChanged
+			}
+			if err != nil {
+				return err
+			}
+		} else {
+			if err := createArtifact(ctx, q, actor, page, limit); err != nil {
+				return err
+			}
+			if err := attachArtifact(ctx, q, actor, issue, artifactID, true); err != nil {
+				return err
+			}
+		}
+		updatedCount, err := q.SetDriveNotes(ctx, &artifactID, d.ID, d.Version)
+		if err != nil {
+			return fmt.Errorf("naming the notes of drive %s: %w", d.ID, err)
+		}
+		if updatedCount == 0 {
+			return issues.ErrDriveChanged
+		}
+		return nil
 	})
 }
 

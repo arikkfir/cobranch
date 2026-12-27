@@ -114,7 +114,9 @@ type Drive struct {
 	// ThreadID is the thread its plans and its tasks talk in; uuid.Nil until one does.
 	ThreadID uuid.UUID
 	// Plans are its plans, the first first.
-	Plans     []Plan
+	Plans []Plan
+	// Notes are what its agent last wrote of its work; nil until it did, and once their artifact was deleted.
+	Notes     *Notes
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// Version counts its changes from 1: it is its ETag.
@@ -284,6 +286,7 @@ type DriveStore interface {
 	SaveDrive(ctx context.Context, actor uuid.UUID, c DriveChange) error
 	// DefaultHead answers the head of a repository's default branch; empty for a repository without one.
 	DefaultHead(ctx context.Context, repoID uuid.UUID) (string, error)
+	NotesStore
 }
 
 // Comments is the chats' store, as a drive's plans, and the changes people want of them, are messages of its issue's

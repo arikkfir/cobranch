@@ -10,15 +10,19 @@ FROM drives d LEFT JOIN drive_plans p ON p.drive_id = d.id AND p.state = 'waitin
 WHERE d.issue_id = ANY (@issue_ids::uuid[]) AND d.state <> 'ended';
 
 -- IssueDrive finds the newest drive of an issue, an ended one too, with the names of its agent, its assigner and who
--- paused it, its newest task, null for none, and the thread that the newest of its tasks that talk in one talks in.
+-- paused it, its newest task, null for none, the thread that the newest of its tasks that talk in one talks in, and its
+-- notes as they are, null for none, with the number of the last task that wrote them, 0 for none.
 -- name: IssueDrive :one
 SELECT sqlc.embed(d), ag.display_name AS agent_name, ag.username AS agent_username, asg.display_name AS assigner_name,
     asg.username AS assigner_username, ps.display_name AS pauser_name, ps.username AS pauser_username, t.id AS task_id, t.number AS task_number,
     t.state AS task_state, t.repo_id AS task_repo_id,
-    (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id
+    (SELECT th.thread_id FROM agent_tasks th WHERE th.drive_id = d.id AND th.thread_id IS NOT NULL ORDER BY th.number DESC LIMIT 1) AS thread_id,
+    nv.number AS notes_head, nv.body AS notes_body,
+    coalesce((SELECT max(nt.number) FROM artifact_versions w JOIN agent_tasks nt ON nt.id = w.task_id WHERE w.artifact_id = d.notes_id AND nt.drive_id = d.id), 0)::bigint AS notes_task_number
 FROM drives d JOIN principals ag ON ag.id = d.agent_id
 LEFT JOIN principals asg ON asg.id = d.assigned_by LEFT JOIN principals ps ON ps.id = d.paused_by
 LEFT JOIN agent_tasks t ON t.drive_id = d.id AND t.number = (SELECT max(n.number) FROM agent_tasks n WHERE n.drive_id = d.id)
+LEFT JOIN artifacts na ON na.id = d.notes_id LEFT JOIN artifact_versions nv ON nv.artifact_id = na.id AND nv.number = na.head_version
 WHERE d.issue_id = @issue_id
 ORDER BY d.created_at DESC, d.id DESC LIMIT 1;
 
@@ -42,6 +46,11 @@ SELECT id FROM issues WHERE id = @issue_id FOR NO KEY UPDATE;
 -- name: UpdateDrive :execrows
 UPDATE drives SET state = @state, needs = sqlc.narg(needs), paused_at = sqlc.narg(paused_at), paused_by = sqlc.narg(paused_by), updated_at = now()
 WHERE id = @id AND version = @version AND state <> 'ended';
+
+-- SetDriveNotes names the artifact that holds a live drive's notes, once they are written over the drive's version that
+-- was read: no row when it is at another now, or ended.
+-- name: SetDriveNotes :execrows
+UPDATE drives SET notes_id = @notes_id, updated_at = now() WHERE id = @id AND version = @version AND state <> 'ended';
 
 -- InsertDrivePlan records a plan of a drive, which waits for a person's answer.
 -- name: InsertDrivePlan :exec
