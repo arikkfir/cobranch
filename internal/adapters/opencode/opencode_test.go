@@ -633,7 +633,8 @@ func (b *bed) kill(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+		// One that ended since it was found is gone already.
+		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
 			t.Fatalf("killing process %d: %v", pid, err)
 		}
 		killedCount++

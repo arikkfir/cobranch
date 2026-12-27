@@ -123,6 +123,21 @@ func askGoneCases() []chatCase {
 	waiting := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
 		`{"calls":[{"id":"a","name":"ask","arguments":{"question":"Main or tidy?"}}]}`), agents.EntryState, `{"state":"waiting"}`)
 	gone, older := &program{resumed: true, rounds: [][]act{finishing()}}, &program{resumed: true, rounds: [][]act{finishing()}}
+	// The pod stopped before it recorded the turn that asked, so the transcript holds no words of the question.
+	unrecorded := &program{resumed: true, rounds: [][]act{finishing()}}
+	wordless := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn, `{"text":"Let me ask."}`),
+		agents.EntryState, `{"state":"waiting"}`)
+	after := []harness.ChatMessage{{ID: uuid.New(), Author: "Scout", Task: 7, Body: "On it."}, {ID: uuid.New(), Author: "Olivia", Body: "Thanks."},
+		{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}
+	unanswered := func(p *program) func(*testing.T, *cobranch, *model) {
+		return func(t *testing.T, c *cobranch, _ *model) {
+			checkStates(t, c, "waiting", "running")
+			containsAll(t, p.sent[0], "Reading the answer failed: the question isn't in the thread any more. Read the thread.")
+			if strings.Contains(p.sent[0], "Thanks.") {
+				t.Errorf("the program was sent %q, with what answered no question", p.sent[0])
+			}
+		}
+	}
 	return []chatCase{
 		{name: "a program's pod that starts again without its question", branch: "tidy", state: agents.TaskWaiting, thread: ours,
 			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}}},
@@ -135,18 +150,11 @@ func askGoneCases() []chatCase {
 				containsAll(t, gone.sent[0], "Reading the answer failed: the question isn't in the thread any more. Read the thread.")
 			}},
 		{name: "a program's pod that starts again without its question, after an older message of the task's", branch: "tidy",
-			state: agents.TaskWaiting, thread: ours,
-			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
-				{ID: uuid.New(), Author: "Scout", Task: 7, Body: "On it."}, {ID: uuid.New(), Author: "Olivia", Body: "Thanks."},
-				{ID: question, Author: "Scout", Task: 7, Deleted: true}, olivia}}},
-			entries: waiting, program: older,
-			check: func(t *testing.T, c *cobranch, _ *model) {
-				checkStates(t, c, "waiting", "running")
-				containsAll(t, older.sent[0], "Reading the answer failed: the question isn't in the thread any more. Read the thread.")
-				if strings.Contains(older.sent[0], "Thanks.") {
-					t.Errorf("the program was sent %q, with what answered no question", older.sent[0])
-				}
-			}},
+			state: agents.TaskWaiting, thread: ours, threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: after}},
+			entries: waiting, program: older, check: unanswered(older)},
+		{name: "a program's pod that starts again without its question or the turn that asked it, after an older message of the task's",
+			branch: "tidy", state: agents.TaskWaiting, thread: ours, threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: slices.Clone(after)}},
+			entries: wordless, program: unrecorded, check: unanswered(unrecorded)},
 	}
 }
 

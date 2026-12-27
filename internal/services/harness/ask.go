@@ -76,12 +76,17 @@ func (r *run) answered(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reading the thread: %w", err)
 	}
-	// The question is the last message the task posted, since it posts nothing while it waits: the one with the words
-	// of the call the earlier pod stopped in, so that an older message doesn't stand in for a question that is gone.
+	// The question is the last message the task posted, since it posts nothing while it waits. One that is deleted,
+	// or hasn't the words of the call the earlier pod stopped in, is a question that is gone: no older message stands
+	// in for it.
 	words, known := r.asked()
 	var question uuid.UUID
 	for _, m := range messages {
-		if m.Task == r.work.Task.Number && !m.Deleted && (!known || strings.TrimSpace(m.Body) == words) {
+		if m.Task != r.work.Task.Number {
+			continue
+		}
+		question = uuid.Nil
+		if !m.Deleted && (!known || strings.TrimSpace(m.Body) == words) {
 			question = m.ID
 		}
 	}
