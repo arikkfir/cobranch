@@ -32,6 +32,14 @@ func TestCheckPod(t *testing.T) {
 			wantErr: "volumes[0] may only be emptyDir or ephemeral, not hostPath"},
 		{name: "a Secret volume", spec: `{"containers":[{"name":"a","image":"b"}],"volumes":[{"name":"s","secret":{}}]}`,
 			wantErr: "volumes[0] may only be emptyDir or ephemeral, not secret"},
+		{name: "an ephemeral volume of a size and a class", spec: `{"containers":[{"name":"a","image":"b"}],"volumes":[{"name":"e","ephemeral":{"volumeClaimTemplate":
+			{"spec":{"accessModes":["ReadWriteOnce"],"storageClassName":"fast","resources":{"requests":{"storage":"1Gi"}}}}}}]}`},
+		{name: "a copy of another volume", spec: `{"containers":[{"name":"a","image":"b"}],"volumes":[{"name":"e","ephemeral":{"volumeClaimTemplate":
+			{"spec":{"dataSource":{"kind":"PersistentVolumeClaim","name":"volume-x"}}}}}]}`,
+			wantErr: "volumes[0] may not set dataSource: a job's volume starts empty"},
+		{name: "a copy of another volume by reference", spec: `{"containers":[{"name":"a","image":"b"}],"volumes":[{"name":"e","ephemeral":{"volumeClaimTemplate":
+			{"spec":{"dataSourceRef":{"kind":"PersistentVolumeClaim","name":"volume-x"}}}}}]}`,
+			wantErr: "volumes[0] may not set dataSourceRef: a job's volume starts empty"},
 		{name: "plain variables and the pod's own fields", spec: `{"containers":[{"name":"a","image":"b","env":[{"name":"X","value":"1"},
 			{"name":"N","valueFrom":{"fieldRef":{"fieldPath":"metadata.name"}}}]}]}`},
 		{name: "a Secret's variables", spec: `{"containers":[{"name":"a","image":"b","envFrom":[{"secretRef":{"name":"other-run"}}]}]}`,
@@ -63,6 +71,9 @@ func TestCheckPodSpelling(t *testing.T) {
 			wantErr: "pod spells initContainers as InitContainers: a pod spec's field names are case-sensitive"},
 		{name: "a forbidden field spelt in another case", spec: `{"NodeName":"n","containers":[{"name":"a","image":"b"}]}`,
 			wantErr: "pod spells nodeName as NodeName: a pod spec's field names are case-sensitive"},
+		{name: "a copied volume spelt in another case", spec: `{"containers":[{"name":"a","image":"b"}],"volumes":[{"name":"e","ephemeral":{"volumeClaimTemplate":
+			{"spec":{"DataSource":{"kind":"PersistentVolumeClaim","name":"volume-x"}}}}}]}`,
+			wantErr: "pod.volumes[0].ephemeral.volumeClaimTemplate.spec spells dataSource as DataSource: a pod spec's field names are case-sensitive"},
 	})
 }
 

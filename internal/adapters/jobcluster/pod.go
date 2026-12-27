@@ -324,12 +324,7 @@ func (c *Cluster) keepArtifacts(spec *corev1.PodSpec, l runner.Launch) {
 
 // mountArtifact gives the pod a volume of size bytes for an artifact, mounted at dir in every container it has so far.
 func (c *Cluster) mountArtifact(spec *corev1.PodSpec, name, dir string, size int64) {
-	var class *string
-	if c.cfg.ArtifactStorageClass != "" {
-		class = &c.cfg.ArtifactStorageClass
-	}
-	claim := corev1.PersistentVolumeClaimSpec{AccessModes: []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}, StorageClassName: class,
-		Resources: corev1.VolumeResourceRequirements{Requests: corev1.ResourceList{corev1.ResourceStorage: *resource.NewQuantity(size, resource.BinarySI)}}}
+	claim := claimSpec(c.cfg.ArtifactStorageClass, size, corev1.ReadWriteOnce)
 	spec.Volumes = append(spec.Volumes, corev1.Volume{Name: name, VolumeSource: corev1.VolumeSource{
 		Ephemeral: &corev1.EphemeralVolumeSource{VolumeClaimTemplate: &corev1.PersistentVolumeClaimTemplate{Spec: claim}}}})
 	for _, containers := range [][]corev1.Container{spec.InitContainers, spec.Containers} {

@@ -59,6 +59,10 @@ type Agents struct {
 	Image string `envconfig:"IMAGE"`
 	// Resources are the harness's requests and limits.
 	Resources JSON[corev1.ResourceRequirements] `envconfig:"RESOURCES"`
+	// VolumeSize is the size of the volume a task keeps its files on, and VolumeStorageClass its StorageClass: the
+	// cluster's default when empty.
+	VolumeSize         Size   `envconfig:"VOLUME_SIZE" default:"10Gi"`
+	VolumeStorageClass string `envconfig:"VOLUME_STORAGE_CLASS"`
 	// Timeout is the longest a task may run.
 	Timeout time.Duration `envconfig:"TIMEOUT" default:"24h"`
 	// Idle is how long a task that waits for an answer keeps its pod.

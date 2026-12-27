@@ -20,9 +20,14 @@ var forbiddenPodFields = []string{
 // allowedVolumeSources are the only volumes a job's pod may mount: scratch space that lives and dies with it.
 var allowedVolumeSources = []string{"emptyDir", "ephemeral"}
 
+// claimSources are the fields of an ephemeral volume's claim that fill it with a copy of another volume or of a
+// snapshot: the namespace holds the volume of each of the organization's agents' tasks.
+var claimSources = []string{"dataSource", "dataSourceRef"}
+
 // CheckPod checks a job's pod spec, as JSON decodes it, against what jobs may use: one or more containers, each named
-// and with an image, no field of forbiddenPodFields, no volume but emptyDir and ephemeral ones, and no privileged
-// container. It answers what's wrong, naming the field, or nil. Kubernetes checks the rest when the pod is created.
+// and with an image, no field of forbiddenPodFields, no volume but emptyDir and ephemeral ones that start empty, and
+// no privileged container. It answers what's wrong, naming the field, or nil. Kubernetes checks the rest when the pod
+// is created.
 func CheckPod(spec map[string]any) error {
 	if err := checkSpelling("pod", spec); err != nil {
 		return err
@@ -54,8 +59,9 @@ func CheckPod(spec map[string]any) error {
 }
 
 // checkedNames are the names of the pod spec's fields that CheckPod reads, as Kubernetes spells them.
-var checkedNames = slices.Concat(forbiddenPodFields, namespaceSources, []string{"containers", "initContainers",
-	"ephemeralContainers", "volumes", "env", "envFrom", "valueFrom", "securityContext", "privileged"})
+var checkedNames = slices.Concat(forbiddenPodFields, namespaceSources, claimSources, []string{"containers",
+	"initContainers", "ephemeralContainers", "volumes", "volumeClaimTemplate", "spec", "env", "envFrom", "valueFrom",
+	"securityContext", "privileged"})
 
 // checkSpelling refuses a key anywhere in v, which path names, that spells one of checkedNames in another case, such as
 // Env for env: CheckPod reads each field by its exact name, as Kubernetes does, so a field spelt otherwise would pass
@@ -128,7 +134,7 @@ func checkEnv(path string, container map[string]any) error {
 	return nil
 }
 
-// checkVolumes checks that a pod spec's volumes, if any, are all scratch space.
+// checkVolumes checks that a pod spec's volumes, if any, are all scratch space that starts empty.
 func checkVolumes(v any) error {
 	if v == nil {
 		return nil
@@ -145,6 +151,15 @@ func checkVolumes(v any) error {
 		for field := range volume {
 			if field != "name" && !slices.Contains(allowedVolumeSources, field) {
 				return fmt.Errorf("volumes[%d] may only be emptyDir or ephemeral, not %s", i, field)
+			}
+		}
+		// What isn't a map here, Kubernetes refuses.
+		ephemeral, _ := volume["ephemeral"].(map[string]any)
+		template, _ := ephemeral["volumeClaimTemplate"].(map[string]any)
+		claim, _ := template["spec"].(map[string]any)
+		for _, source := range claimSources {
+			if _, ok := claim[source]; ok {
+				return fmt.Errorf("volumes[%d] may not set %s: a job's volume starts empty", i, source)
 			}
 		}
 	}

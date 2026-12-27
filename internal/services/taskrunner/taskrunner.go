@@ -1,8 +1,8 @@
 // Package taskrunner is the controller's work for agents: it takes the agents' queued tasks and starts each in a pod
 // of its organization's job namespace, with its provider's key, its agent's secrets and a token of its own; renews the
 // token while the task runs; starts a pod that died again, at most three times; stops the pod of a task that waited
-// too long for an answer, and starts its next once one comes; and fails a task whose pods keep dying or that outlives
-// its timeout. It reaches the tasks, the cluster and the secrets only through its ports
+// too long for an answer, and starts its next once one comes; fails a task whose pods keep dying or that outlives its
+// timeout; and keeps each task's files on a volume its pods mount in turn, which it deletes once the task ended. It reaches the tasks, the cluster and the secrets only through its ports
 // (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "The agent's pod").
 package taskrunner
 
@@ -117,6 +117,9 @@ type Launch struct {
 	Task Task
 	// Pod is the pod's number, from 1.
 	Pod int
+	// VolumeID names the volume the pod keeps its files on, which outlives it. It is the task's ID, whose volume goes
+	// once the task ends (sweepVolumes).
+	VolumeID uuid.UUID
 	// Token is the task token, which the harness reads from a file the controller renews.
 	Token string
 	// Key is the provider's API key, which only the pod's model proxy holds: the harness reaches the provider through it.
@@ -139,15 +142,20 @@ type Pod struct {
 type Cluster interface {
 	// Prepare makes the organization's job namespace ready, as for runs.
 	Prepare(ctx context.Context, orgID uuid.UUID) error
-	// StartTask creates the task's pod and its Secret in its organization's namespace; runner.ErrNoRoom when the quota
-	// refuses it, runner.ErrRefused when the cluster refuses its spec.
+	// StartTask creates the task's pod and its Secret in its organization's namespace, and the volume the pod mounts
+	// unless it is there; runner.ErrNoRoom when the quota refuses one, runner.ErrRefused when the cluster refuses its
+	// spec.
 	StartTask(ctx context.Context, l Launch) error
 	// TaskPods reports the organization's tasks' newest pods, by task ID: a task without one has none.
 	TaskPods(ctx context.Context, orgID uuid.UUID) (map[uuid.UUID]Pod, error)
 	// Renew writes a new token into the Secret of the task's pod numbered pod, which the harness reads.
 	Renew(ctx context.Context, orgID, taskID uuid.UUID, pod int, token string) error
-	// RemoveTask deletes every pod of the task, and their Secrets with them.
+	// RemoveTask deletes every pod of the task, and their Secrets with them. Its volume stays.
 	RemoveTask(ctx context.Context, orgID, taskID uuid.UUID) error
+	// Volumes lists the volumes StartTask made in the organization's namespace, by ID.
+	Volumes(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
+	// RemoveVolume deletes a volume and the files on it, once no pod mounts it.
+	RemoveVolume(ctx context.Context, orgID, volumeID uuid.UUID) error
 	// Namespaces lists the organizations that have a job namespace.
 	Namespaces(ctx context.Context) ([]uuid.UUID, error)
 }

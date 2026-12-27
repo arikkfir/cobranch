@@ -2,13 +2,12 @@ package workspace
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"cobranch.dev/internal/services/agents"
@@ -32,10 +31,10 @@ func (w *Workspace) WithGit(g Git) *Workspace {
 
 // Prepare readies the workspace for the task: Git's configuration, which names the agent as the author of its
 // commits and gives the Git server the task's token, read from its file each time; and, when the task names a
-// repository and the workspace holds none, the repository, cloned on the branch the task's work goes to. A task that
-// names no branch gets one of its own, which a clone of an earlier pod of the task may have pushed already; one that
-// works at a commit, such as a review or an archived branch's head, gets the clone at that commit, detached, fetched
-// by its SHA, since no ref may reach it (harness.Checkout).
+// repository, the repository, cloned on the branch the task's work goes to, unless an earlier pod of the task left its
+// files there. A task that names no branch gets one of its own, which a clone of an earlier pod of the task may have
+// pushed already; one that works at a commit, such as a review or an archived branch's head, gets the clone at that
+// commit, detached, fetched by its SHA, since no ref may reach it (harness.Checkout).
 func (w *Workspace) Prepare(ctx context.Context, work agents.Work) (harness.Clone, error) {
 	if err := fit(); err != nil {
 		return harness.Clone{}, err
@@ -51,30 +50,69 @@ func (w *Workspace) Prepare(ctx context.Context, work agents.Work) (harness.Clon
 		slog.WarnContext(ctx, "The installation gives its agents no Git server, so the task's repository isn't cloned", "repository", t.RepoSlug)
 		return harness.Clone{}, nil
 	}
-	if _, err := os.Stat(filepath.Join(w.dir, ".git")); err == nil {
+	files, err := os.ReadDir(w.dir)
+	if err != nil {
+		return harness.Clone{}, fmt.Errorf("reading the workspace: %w", err)
+	}
+	if len(files) > 0 && !slices.ContainsFunc(files, func(f os.DirEntry) bool { return f.Name() == cloneDir(t) }) {
 		return harness.Clone{Branch: branch, Commit: t.SHA}, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return harness.Clone{}, fmt.Errorf("finding the workspace's clone: %w", err)
+	}
+	if err := w.clone(ctx, work, files); err != nil {
+		return harness.Clone{}, err
+	}
+	slog.InfoContext(ctx, "Cloned the task's repository", "repository", t.RepoSlug, "branch", branch, "commit", t.SHA)
+	return harness.Clone{Branch: branch, Commit: t.SHA, Fresh: true}, nil
+}
+
+// cloneDir is the workspace's directory t's clone is made in. It stays until the clone is whole, so a pod that finds it
+// knows that an earlier one died halfway. The task's ID keeps it apart from what the repository holds.
+func cloneDir(t agents.Task) string { return ".cobranch-clone-" + t.ID.String() }
+
+// clone clones the task's repository into the workspace, in place of partial, what an earlier pod that died halfway
+// left of its clone.
+func (w *Workspace) clone(ctx context.Context, work agents.Work, partial []os.DirEntry) error {
+	t := work.Task
+	dir := filepath.Join(w.dir, cloneDir(t))
+	for _, f := range partial {
+		if f.Name() == cloneDir(t) {
+			continue // last, below: without it the rest would pass for the task's files
+		}
+		if err := os.RemoveAll(filepath.Join(w.dir, f.Name())); err != nil {
+			return fmt.Errorf("removing a clone an earlier pod didn't finish: %w", err)
+		}
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("removing a clone an earlier pod didn't finish: %w", err)
 	}
 	args := []string{"clone", "--quiet", "--no-tags"}
 	if t.Branch != "" && t.SHA == "" {
 		args = append(args, "--branch", t.Branch)
 	}
-	if _, err := w.run(ctx, append(args, "--", w.remote(work), w.dir)...); err != nil {
-		return harness.Clone{}, fmt.Errorf("cloning repository %s: %w", t.RepoSlug, err)
+	if _, err := w.run(ctx, append(args, "--", w.remote(work), dir)...); err != nil {
+		return fmt.Errorf("cloning repository %s: %w", t.RepoSlug, err)
 	}
-	var err error
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("reading the clone: %w", err)
+	}
+	for _, f := range files {
+		if err := os.Rename(filepath.Join(dir, f.Name()), filepath.Join(w.dir, f.Name())); err != nil {
+			return fmt.Errorf("moving the clone into the workspace: %w", err)
+		}
+	}
 	switch {
 	case t.SHA != "":
 		err = w.detach(ctx, t.SHA)
 	case t.Branch == "":
-		err = w.own(ctx, branch)
+		err = w.own(ctx, work.Branch())
 	}
 	if err != nil {
-		return harness.Clone{}, err
+		return err
 	}
-	slog.InfoContext(ctx, "Cloned the task's repository", "repository", t.RepoSlug, "branch", branch, "commit", t.SHA)
-	return harness.Clone{Branch: branch, Commit: t.SHA, Fresh: true}, nil
+	if err := os.Remove(dir); err != nil {
+		return fmt.Errorf("marking the clone whole: %w", err)
+	}
+	return nil
 }
 
 // detach fetches commit sha by its SHA and puts the clone at it, detached.

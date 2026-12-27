@@ -16,7 +16,7 @@ import { whatTheChartInstalls, insideTheServers, installsAndUpgrades, whereTheDa
 One chart, `chart/cobranch/`, installs Cobranch's first workloads (a REST server, a GraphQL server and the Console) and a Job that migrates their schema before they roll out, over a PostgreSQL the chart runs or the operator brings, which keeps Git's packs too unless the operator names a bucket. Every pull request proves it on a throwaway cluster.
 
 - **Installs**: REST ×2, GraphQL ×2, Console ×2, each with a disruption budget; a migrate Job; PostgreSQL ×1 (optional)
-- **Requires**: Nothing: `blob.url` is optional, the database by default
+- **Requires**: Kubernetes 1.32 or later, for [agents' tasks' volumes](./agents.mdx#the-tasks-volume), and nothing else: `blob.url` is optional, the database by default
 - **Database**: Bundled, or the operator's by URL
 - **Proven by**: Install, upgrade and `helm test` on kind, every PR; a seeded preview per PR
 

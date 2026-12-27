@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/google/uuid"
@@ -164,9 +165,9 @@ func (s *Service) end(ctx context.Context, a ActiveTask, reason string) error {
 	return nil
 }
 
-// Sweep removes the pods of tasks that ended, or are gone: a task its agent finished, or someone cancelled, leaves its
-// pod to the sweep, though its harness exits once Cobranch refuses its token. It answers what failed, having gone on
-// with the rest.
+// Sweep removes the pods and the volumes of tasks that ended, or are gone: a task its agent finished, or someone
+// cancelled, leaves its pod to the sweep, though its harness exits once Cobranch refuses its token, and every task
+// leaves it its volume. It answers what failed, having gone on with the rest.
 func (s *Service) Sweep(ctx context.Context) (err error) {
 	ctx, span := tracer.Start(ctx, "taskrunner.Service.Sweep")
 	defer span.End()
@@ -177,37 +178,70 @@ func (s *Service) Sweep(ctx context.Context) (err error) {
 	}
 	var errs []error
 	for _, orgID := range orgs {
-		if err := s.sweep(ctx, orgID); err != nil {
+		if err := s.sweepPods(ctx, orgID); err != nil {
+			errs = append(errs, err)
+		}
+		if err := s.sweepVolumes(ctx, orgID); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// sweep removes the organization's pods of tasks that ended or are gone. A queued task's pod stays: a controller is
-// starting it.
-func (s *Service) sweep(ctx context.Context, orgID uuid.UUID) error {
+// sweepPods removes the organization's pods of tasks that ended or are gone. A queued task's pod stays: a controller
+// is starting it.
+func (s *Service) sweepPods(ctx context.Context, orgID uuid.UUID) error {
 	pods, err := s.cluster.TaskPods(ctx, orgID)
-	if err != nil || len(pods) == 0 {
-		return wrapIf(err, "listing organization "+orgID.String()+"'s task pods")
-	}
-	ids := make([]uuid.UUID, 0, len(pods))
-	for id := range pods {
-		ids = append(ids, id)
-	}
-	slices.SortFunc(ids, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-	states, err := s.store.States(ctx, ids)
 	if err != nil {
-		return fmt.Errorf("finding organization %s's tasks: %w", orgID, err)
+		return fmt.Errorf("listing organization %s's task pods: %w", orgID, err)
+	}
+	ids, err := s.ended(ctx, orgID, slices.Collect(maps.Keys(pods)))
+	if err != nil {
+		return err
 	}
 	var errs []error
 	for _, id := range ids {
-		if state, ok := states[id]; ok && state.Active() {
-			continue
-		}
 		if err := s.cluster.RemoveTask(ctx, orgID, id); err != nil {
 			errs = append(errs, fmt.Errorf("removing task %s's pods: %w", id, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// sweepVolumes removes the organization's volumes of tasks that ended or are gone. It alone removes a volume, by what
+// the cluster holds and how the tasks stand now, so a volume goes within a sweep of its task's end however the task
+// ended, and one that a controller left behind as it died goes the same way.
+func (s *Service) sweepVolumes(ctx context.Context, orgID uuid.UUID) error {
+	volumes, err := s.cluster.Volumes(ctx, orgID)
+	if err != nil {
+		return fmt.Errorf("listing organization %s's volumes: %w", orgID, err)
+	}
+	ids, err := s.ended(ctx, orgID, volumes)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, id := range ids {
+		if err := s.cluster.RemoveVolume(ctx, orgID, id); err != nil {
+			errs = append(errs, fmt.Errorf("removing task %s's volume: %w", id, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// ended answers those of the organization's tasks ids that ended or are gone, in order.
+func (s *Service) ended(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	states, err := s.store.States(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("finding organization %s's tasks: %w", orgID, err)
+	}
+	out := slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
+		state, ok := states[id]
+		return ok && state.Active()
+	})
+	slices.SortFunc(out, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	return out, nil
 }

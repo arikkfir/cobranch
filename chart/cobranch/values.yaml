@@ -534,6 +534,12 @@ agents:
   image: ""
   # The harness's requests and memory limit. Empty: jobs.resources.
   resources: {}
+  # The volume each task keeps its workspace and home in, from its first pod to its end, so that a pod started again
+  # finds its files.
+  volume:
+    size: 10Gi
+    # Its StorageClass, which must provision volumes on demand. Empty: the cluster's default.
+    storageClass: ""
   # The longest a task may run, after which it fails.
   timeout: 24h
   # How long a task that asked a question in its thread keeps its pod while it waits for the answer. Then the pod stops,
