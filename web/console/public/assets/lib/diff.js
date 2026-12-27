@@ -527,14 +527,15 @@ function mdxPages(repo, at, d, f, inTurn) {
 }
 
 // mdxChange is what changed between an MDX page's two sides, page("old") and page("new"), as one document with its
-// marks ({ html, style, changed }), which the API compares, or { unmarked }, why it has none: a side can't be read or
-// shown, or the two can't be compared.
+// marks (changeOf), which the API compares, or { unmarked }, why it has none: a side can't be read or shown, the two
+// can't be compared, or they differ in their stylesheets alone.
 async function mdxChange(repo, page) {
   try {
     const [before, after] = await Promise.all([page("old"), page("new")]);
     if (after.error !== undefined) return { unmarked: "the page can't be shown." };
     if (before.error !== undefined) return { unmarked: "the page before it can't be shown. " + sentence(before.error) };
-    return await changeOf(before, after, (oldHTML, newHTML) => api("POST", repo + "/html-diff", { oldHTML, newHTML }));
+    const change = await changeOf(before, after, (oldHTML, newHTML) => api("POST", repo + "/html-diff", { oldHTML, newHTML }));
+    return change.restyled && !change.changed ? { unmarked: "only the page's styles changed." } : change;
   } catch (err) {
     return { unmarked: sentence(err.message) };
   }

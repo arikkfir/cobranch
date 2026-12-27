@@ -256,8 +256,8 @@ function namesImages(body, page) {
 }
 
 // changeOf is the change from before to after, a page rendered before and after it (renderMDX), as one document:
-// { html, style, changed }. compare(oldHTML, newHTML) marks what changed from one to the other ({ html, changed }),
-// which the API does. The pages are compared with their links as written, so that a relative one the change left alone
+// { html, style, changed }, and whether their stylesheets differ (restyled), which no mark shows. compare(oldHTML,
+// newHTML) marks what changed from one to the other ({ html, changed }), which the API does. The pages are compared with their links as written, so that a relative one the change left alone
 // is the same on both sides; what was removed then points at the old page's files, and the rest at the new one's. The
 // marked document is cleaned like any page, since it is made of what the pages' own code wrote.
 export async function changeOf(before, after, compare) {
@@ -269,7 +269,8 @@ export async function changeOf(before, after, compare) {
   const sides = [...body.querySelectorAll("*")].map((el) => [el, isRemoved(el) ? before : after]);
   for (const [el, page] of sides) rewrite(el, page.path, page.links);
   const [oldStyle, newStyle] = [before, after].map(styleOf);
-  return { html: body.innerHTML, style: oldStyle === newStyle ? newStyle : oldStyle + newStyle, changed: marked.changed };
+  const restyled = oldStyle !== newStyle;
+  return { html: body.innerHTML, style: restyled ? oldStyle + newStyle : newStyle, changed: marked.changed, restyled };
 }
 
 // sentence is reason, why a page can't be shown, as a sentence: with a capital first, unless it starts with a file's

@@ -55,12 +55,13 @@ test("changeOf compares both pages cleaned, under their titles, and cleans what 
   const { answer, cleaned, compared } = await changed([], "a{}", "a{}");
   assert.deepEqual(compared, ["Title old: clean <p>old</p>", "Title new: clean <p>new</p>"]);
   assert.deepEqual(cleaned, ["<p>old</p>", "<p>new</p>", "marked"]);
-  assert.deepEqual(answer, { html: "clean marked", style: "a{}", changed: true });
+  assert.deepEqual(answer, { html: "clean marked", style: "a{}", changed: true, restyled: false });
 });
 
 test("changeOf draws with both pages' stylesheets when they differ, none ending its style element", async () => {
   const { answer } = await changed([], "a{}</style>", "b{}");
   assert.equal(answer.style, "a{}\\3c /style>b{}");
+  assert.equal(answer.restyled, true);
 });
 
 test("changeOf compares an image a page imported by its path, not by its address at the page's commit", async (t) => {

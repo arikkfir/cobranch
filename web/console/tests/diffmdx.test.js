@@ -8,12 +8,12 @@ import { test } from "node:test";
 
 // The browser renders an MDX page in a renderer frame of its own (lib/mdx.js), which a test run has none of. This
 // stand-in renders a page as a paragraph of its source, and says it can't be shown when its source says so. A change
-// compares the two pages' HTML.
+// compares the two pages' HTML, and one whose source says "restyled" changed its stylesheets.
 registerHooks({ resolve: (specifier, context, next) => specifier === "./mdx.js" && /\/lib\/(code|diff)\.js$/.test(context.parentURL)
   ? { url: "data:text/javascript," + encodeURIComponent('export const sentence = (r) => r + ".";' +
     'export const renderMDX = async (source) => source.startsWith("broken") ? { error: "it is broken" } : { html: "<p>" + source + "</p>" };' +
     'export const documentOf = async (page) => ({ html: page.html, style: "" });' +
-    'export const changeOf = async (before, after, compare) => ({ ...await compare(before.html, after.html), style: "" });' +
+    'export const changeOf = async (before, after, compare) => ({ ...await compare(before.html, after.html), style: "", restyled: after.html.includes("restyled") });' +
     "export const selectTab = () => false;"), shortCircuit: true }
   : next(specifier, context) });
 
@@ -121,6 +121,8 @@ test("an MDX page's Preview in a diff", async (t) => {
       want: ["Rendered document: " + marked("a.mdx", "b.MDX")], folds: true },
     { name: "a change that leaves the page as it was says so", f: { path: "same.mdx", status: "modified" }, layout: "unified", want: [],
       notes: ["No visible changes. See Source."] },
+    { name: "a change of the page's styles alone shows the page, and says so", f: { path: "same-restyled.mdx", status: "modified" }, layout: "unified",
+      want: ["Rendered document, after: <p>same-restyled.mdx</p>"], notes: ["The change isn't marked: only the page's styles changed."] },
     { name: "split, an added page has nothing beside it", f: { path: "a.mdx", status: "added" }, layout: "split", want: ["filler", "Rendered document, after: <p>h1:a.mdx</p>"] },
     { name: "split, a deleted page has nothing beside it", f: { path: "a.mdx", status: "deleted" }, layout: "split", want: ["Rendered document, before: <p>b0:a.mdx</p>", "filler"] },
     { name: "a page that can't be rendered says why, as its file's page does", f: { path: "broken.mdx", status: "added" }, layout: "unified",
