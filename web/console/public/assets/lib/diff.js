@@ -504,7 +504,8 @@ function diffCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, prev
 
 // mdxPages are MDX page f's pages in diff d, read from the repository at repo (the API's path) and rendered once each
 // first shows: page(side) answers the page before the change ("old", at d's base) or after it ("new", at its head),
-// as its file's page shows it (mdxPage), in its own padding. A side that can't be read is read again when next asked.
+// as its file's page shows it (mdxPage), in its own padding, its frame titled by its side as renderedChange titles
+// its own. A side that can't be read is read again when next asked.
 function mdxPages(repo, at, d, f) {
   const pages = new Map();
   return (side) => {
@@ -513,7 +514,9 @@ function mdxPages(repo, at, d, f) {
     const page = api("GET", repo + "/blob?" + new URLSearchParams({ ref: sha, path })).then(async (b) => {
       const why = b.kind !== "blob" ? "it is a link" : b.binary ? "it is binary" : b.truncated ? "it is over 1 MiB" : null;
       if (why) throw new Error(path + " can't be read: " + why);
-      return h("div", { class: "file-markdown" }, await mdxPage(repo, at, sha, b));
+      const page = await mdxPage(repo, at, sha, b);
+      if (page.tagName === "IFRAME") page.title = side === "old" ? "Rendered document, before" : "Rendered document, after";
+      return h("div", { class: "file-markdown" }, page);
     }).catch((err) => { pages.delete(side); throw err; });
     pages.set(side, page);
     return page;

@@ -78,7 +78,7 @@ async function preview(f, layout) {
   const card = all(parts).find((el) => el.className === "card diff-card");
   const pane = card.children.find((el) => el.className === "diff-preview");
   const pages = pane.hidden ? [] : all(pane).filter((el) => el.tagName === "IFRAME" || el.className === "diff-filler" || el.className.split(" ").includes("banner"))
-    .map((el) => (el.tagName === "IFRAME" ? el.getAttribute("srcdoc").split("<body>")[1] : el.className === "diff-filler" ? "filler" : textOf(el)));
+    .map((el) => (el.tagName === "IFRAME" ? el.title + ": " + el.getAttribute("srcdoc").split("<body>")[1] : el.className === "diff-filler" ? "filler" : textOf(el)));
   const failed = card.children.find((el) => el.tagName === "P" && el.className === "diff-note" && !el.hidden);
   return { pages, failed: failed ? failed.textContent : null };
 }
@@ -86,15 +86,15 @@ async function preview(f, layout) {
 test("an MDX page's Preview in a diff", async (t) => {
   const cases = [
     { name: "a changed page shows its page at the head", f: { path: "docs/a.mdx", status: "modified" }, layout: "unified",
-      want: ["<p>h1:docs/a.mdx</p>"] },
-    { name: "an added page shows its page at the head", f: { path: "a.mdx", status: "added" }, layout: "unified", want: ["<p>h1:a.mdx</p>"] },
-    { name: "a deleted page shows its page at the base", f: { path: "a.mdx", status: "deleted" }, layout: "unified", want: ["<p>b0:a.mdx</p>"] },
+      want: ["Rendered document, after: <p>h1:docs/a.mdx</p>"] },
+    { name: "an added page shows its page at the head", f: { path: "a.mdx", status: "added" }, layout: "unified", want: ["Rendered document, after: <p>h1:a.mdx</p>"] },
+    { name: "a deleted page shows its page at the base", f: { path: "a.mdx", status: "deleted" }, layout: "unified", want: ["Rendered document, before: <p>b0:a.mdx</p>"] },
     { name: "split, a changed page shows the old page beside the new", f: { path: "a.mdx", status: "modified" }, layout: "split",
-      want: ["<p>b0:a.mdx</p>", "<p>h1:a.mdx</p>"] },
+      want: ["Rendered document, before: <p>b0:a.mdx</p>", "Rendered document, after: <p>h1:a.mdx</p>"] },
     { name: "split, a renamed page reads the old page at its old path", f: { path: "b.MDX", oldPath: "a.mdx", status: "renamed" }, layout: "split",
-      want: ["<p>b0:a.mdx</p>", "<p>h1:b.MDX</p>"] },
-    { name: "split, an added page has nothing beside it", f: { path: "a.mdx", status: "added" }, layout: "split", want: ["filler", "<p>h1:a.mdx</p>"] },
-    { name: "split, a deleted page has nothing beside it", f: { path: "a.mdx", status: "deleted" }, layout: "split", want: ["<p>b0:a.mdx</p>", "filler"] },
+      want: ["Rendered document, before: <p>b0:a.mdx</p>", "Rendered document, after: <p>h1:b.MDX</p>"] },
+    { name: "split, an added page has nothing beside it", f: { path: "a.mdx", status: "added" }, layout: "split", want: ["filler", "Rendered document, after: <p>h1:a.mdx</p>"] },
+    { name: "split, a deleted page has nothing beside it", f: { path: "a.mdx", status: "deleted" }, layout: "split", want: ["Rendered document, before: <p>b0:a.mdx</p>", "filler"] },
     { name: "a page that can't be rendered says why, as its file's page does", f: { path: "broken.mdx", status: "modified" }, layout: "unified",
       want: ["This page can't be shownit is broken."] },
     { name: "a page that can't be read says why and goes back to Source", f: { path: "binary.mdx", status: "modified" }, layout: "unified",
