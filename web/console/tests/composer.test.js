@@ -1,0 +1,119 @@
+// Tests of writing in a conversation (lib/chat.js, lib/pane.js): the agent a message asks, whom Ask picks, stands over
+// the words until the message is sent or its × clears it, and Send takes Ask's place meanwhile; a message that isn't sent
+// keeps its words; and a page starts one in the pane's composer. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+
+const { body } = document, Element = body.constructor;
+Object.assign(globalThis, { window: globalThis, innerHeight: 900, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, removeEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0,
+  requestAnimationFrame: () => 0, HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
+Object.assign(document, { hidden: false, createTextNode: (text) => text, removeEventListener() {} });
+Object.assign(Element.prototype, { getBoundingClientRect: () => ({ top: 800, bottom: 848, left: 0, right: 300, width: 300 }), contains: () => false, closest: () => null, setSelectionRange(...range) { this.selected = range; },
+  requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
+
+Object.defineProperty(Element.prototype, "placeholder", { get() { return this.getAttribute("placeholder"); }, set(words) { this.setAttribute("placeholder", words); } });
+globalThis.Event = class { constructor(type) { this.type = type; } };
+
+const builder = { id: "a1", name: "Builder", username: "builder", description: "Writes changes" };
+let posted = []; // the messages posted
+let refusal = null; // what the API refuses a message with, if anything
+const answer = (json, status = 200) => Promise.resolve({ status, ok: status < 400, headers: { get: () => null }, json: async () => json });
+globalThis.fetch = (url, { method, body: sent } = {}) => {
+  if (method === "POST" && refusal) return answer({ detail: refusal }, 403);
+  if (method === "POST") {
+    posted.push(JSON.parse(sent));
+    return answer({ id: "t" + posted.length, version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [] });
+  }
+  if (url.endsWith("/agents")) return answer({ agents: [builder, { ...builder, id: "a2", name: "Retired", retiredAt: "2026-12-01T09:00:00Z" }] });
+  return url.includes("/updates") ? new Promise(() => {}) : answer({ threads: [], updatesCursor: "c1" });
+};
+const { conversation } = await import("../public/assets/lib/chat.js");
+const { compose, converse, paneElement } = await import("../public/assets/lib/pane.js");
+const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
+
+const subject = { key: "issue:acme/3", chat: "/orgs/acme/issues/3/chat", post: true, ask: true, placeholder: "Comment on the issue" };
+// writing draws the composer of a conversation whose subject is s: its text, what sends it and what picks an agent.
+async function writing(s = subject) {
+  posted = [];
+  refusal = null;
+  const el = await conversation(s, new AbortController().signal), text = el.querySelector(".composer-text");
+  return { el, text, form: el.querySelector("form"), ask: el.querySelector(".button-ai"), send: el.querySelector(".composer-send") };
+}
+// agentsAsked opens Ask's menu and answers its rows, each an agent.
+async function agentsAsked(ask) {
+  ask.click();
+  await settled();
+  return body.querySelectorAll(".ask-menu-row");
+}
+const askedNow = ({ form, text, ask, send }) => ({ asked: form.querySelector(".composer-asked")?.textContent || null, placeholder: text.placeholder, ask: !ask.hidden, send: !send.hidden });
+const nobodyAsked = { asked: null, placeholder: "Comment on the issue, or @mention an agent", ask: true, send: false };
+
+test("the agent a message asks", async () => {
+  const c = await writing();
+  assert.deepEqual(askedNow(c), nobodyAsked);
+  const rows = await agentsAsked(c.ask);
+  assert.deepEqual(rows.map((row) => row.textContent), ["BuilderWrites changes"], "an agent that is retired can't be asked");
+  rows[0].click();
+  assert.deepEqual(askedNow(c), { asked: "Builder", placeholder: "Ask Builder", ask: false, send: true });
+  c.form.querySelector(".composer-asked").querySelector("button").click();
+  assert.deepEqual(askedNow(c), nobodyAsked, "its × asks nobody again");
+  (await agentsAsked(c.ask))[0].click();
+  c.text.value = "Fix the limit.";
+  c.form.requestSubmit();
+  await settled();
+  assert.deepEqual(posted, [{ body: "Fix the limit.", askedAgentID: "a1" }]);
+  assert.deepEqual({ ...askedNow(c), words: c.text.value }, { ...nobodyAsked, words: "" }, "the next message asks nobody");
+});
+
+test("sending a message", async (t) => {
+  const cases = [
+    { name: "words", words: "Fix it.", want: { posted: [{ body: "Fix it." }], left: "" } },
+    { name: "spaces alone", words: "  \n", want: { posted: [], left: "  \n" } },
+    { name: "words the API refuses stay", words: "Fix it.", refusal: "You may not post here.", want: { posted: [], left: "Fix it." } },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const { form, text, ask } = await writing();
+      refusal = c.refusal || null;
+      text.value = c.words;
+      form.requestSubmit();
+      assert.equal(ask.disabled, c.words.trim() !== "", "busy while it is sent");
+      form.requestSubmit();
+      await settled();
+      assert.deepEqual({ posted, left: text.value }, c.want);
+      assert.equal(ask.disabled, false);
+    });
+  }
+});
+
+test("who may write, and ask", async (t) => {
+  const cases = [
+    { name: "a member who may ask an agent", subject, want: ["Ask"] },
+    { name: "a member who may not", subject: { ...subject, ask: false }, want: ["Send"] },
+    { name: "a member in an agent's conversation, where every thread asks it", subject: { ...subject, asks: builder }, want: ["Send"] },
+    { name: "a member who may not ask the agent of its conversation", subject: { ...subject, ask: false, asks: builder }, want: [] },
+    { name: "a visitor", subject: { ...subject, post: false, note: "Only members write here." }, want: [], wantNote: "Only members write here." },
+    { name: "anyone once its branch was archived", subject: { ...subject, gone: true, title: "x" }, want: [] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const { el, ask, send } = await writing(c.subject);
+      assert.deepEqual([ask && !ask.hidden ? "Ask" : null, send && !send.hidden ? "Send" : null].filter(Boolean), c.want);
+      assert.equal(el.querySelector(".composer-note")?.textContent, c.wantNote);
+    });
+  }
+});
+
+test("a page starts a message in the pane, for its viewer to finish", async () => {
+  converse(subject);
+  await settled();
+  compose("Write a report about ", true);
+  await settled();
+  const text = paneElement().querySelector(".composer-text");
+  assert.equal(text.value, "Write a report about ");
+  assert.equal(document.activeElement, text);
+  assert.deepEqual(text.selected, [21, 21], "the caret after the words");
+  assert.deepEqual(body.querySelectorAll(".ask-menu-row").map((row) => row.textContent), ["BuilderWrites changes"], "the agents to ask open");
+});

@@ -4,7 +4,7 @@
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { ghostButton, secondaryButton } from "./actions.js";
+import { aiButton, ghostButton, iconButton, secondaryButton } from "./actions.js";
 import { statusWord } from "./status.js";
 
 // asMention draws el, who a text names, as a Mention: an agent's name in violet, a person's in the text's own colour. el
@@ -80,3 +80,65 @@ export const threadAnchor = ({ lines, inReview, outdated, note }) => h("div", { 
 // why, in words, over the lines it is on, and Show, which calls toggle, as Hide does once they are open.
 export const threadFold = ({ resolved, words, lines = null, open, toggle }) => h("div", { class: "thread-fold" + (resolved ? " thread-fold-resolved" : "") }, icon(resolved ? "circle-check" : "clock"),
   h("div", { class: "thread-fold-words" }, h("span", {}, words), lines), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
+
+// composerText is the text of a Composer, a box that label names and that grows with what is written, up to ten lines
+// (fitText, for text that code sets).
+export function composerText(label, placeholder, attrs = {}) {
+  const text = h("textarea", { class: "composer-text", rows: 1, placeholder, "aria-label": label, ...attrs });
+  text.addEventListener("input", () => fitText(text));
+  return text;
+}
+export function fitText(text) {
+  text.style.height = "auto";
+  text.style.height = text.scrollHeight + "px";
+}
+
+// composer is a Composer, the form that writes a message: its text, a composerText, as field shows it (lib/codemarks.js),
+// then what ends it (composerAsk, composerSend). Enter sends it, unless Shift is held or a word is being composed, and
+// Escape calls cancel, for one that closes.
+export function composer(text, { field = text, end = [], cancel = null, ...attrs } = {}) {
+  const form = h("form", { class: "composer", ...attrs }, h("div", { class: "composer-field" }, field), end.length ? h("div", { class: "composer-end" }, end) : null);
+  text.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      form.requestSubmit();
+    } else if (e.key === "Escape" && cancel) cancel();
+  });
+  return form;
+}
+
+// composerAsk opens the agents that a Composer's message may ask (askMenuClass), and composerSend sends it, for one that
+// asks nobody or somebody already: words name what it sends.
+export const composerAsk = (attrs) => aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents", ...attrs });
+export function composerSend(words) {
+  const send = iconButton("arrow-up", words, { type: "inverse", size: 32, class: "composer-send", title: words + " (Enter), in Markdown; Shift+Enter starts a new line" });
+  send.setAttribute("type", "submit");
+  return send;
+}
+
+// showAsked shows over form's text the agent that its message asks, by name, whose × calls clear; without a name, that it
+// asks nobody.
+export function showAsked(form, name, clear) {
+  form.querySelector(".composer-asked")?.remove();
+  if (name) form.prepend(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
+}
+
+// composerNote stands in a Composer's place for a reader who may not write, and says who may.
+export const composerNote = (words) => h("p", { class: "composer-note" }, icon("lock"), h("span", {}, words));
+
+// askMenuClass makes an Ask menu of a menu that lib/menu.js or lib/mentionmenu.js opens, as wide as its composer: under
+// each askMenuHeading an askMenuRow for each agent or person, whose attributes say its role, an item of a menu unless it is
+// an option of a list; or an askMenuNote, where there is none.
+export const askMenuClass = "ask-menu";
+export const askMenuHeading = (words) => h("div", { class: "ask-menu-heading", role: "presentation" }, words);
+export const askMenuRow = (face, name, note, attrs = {}) => h(attrs.role === "option" ? "div" : "button", { class: "menu-item ask-menu-row", ...(attrs.role === "option" ? {} : { type: "button", role: "menuitem" }), ...attrs },
+  face, h("span", { class: "ask-menu-words" }, h("strong", {}, name), note ? h("span", {}, note) : null));
+export const askMenuNote = (words) => h("p", { class: "ask-menu-note" }, words);
+
+// conversationFrame is a Conversation, in the room of whatever holds it: notices on how it stands, then its messages, which
+// scroll, over foot, its composer or what stands in its place. conversationMessages holds the threads
+// (conversationThreads), the oldest first, or conversationEmpty, an Empty state, until there is one.
+export const conversationFrame = (notices, messages, foot) => h("div", { class: "conversation" }, h("div", { class: "conversation-notices" }, notices), messages, foot ? h("div", { class: "conversation-foot" }, foot) : null);
+export const conversationMessages = (...parts) => h("div", { class: "conversation-messages" }, parts);
+export const conversationThreads = () => h("div", { class: "conversation-threads" });
+export const conversationEmpty = (state) => h("div", { class: "conversation-empty" }, state);

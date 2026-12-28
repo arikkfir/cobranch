@@ -149,12 +149,18 @@ test("ui/actions.css rules each class its builders write, at rest too, and no ot
 });
 
 test("ui/conversation.css rules each class its builders write, at rest too, and no other", () => {
-  const { answering, artifactCard, asMention, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } = conversation;
+  const { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
+    markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
   markLinked(linked, true);
   const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
+  const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
+  showAsked(asks, "Builder", () => {});
+  const menu = Object.assign(document.createElement("div"), { className: askMenuClass });
+  menu.append(askMenuHeading("Agents"), askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."));
   rulesWhatItDraws("ui/conversation.css", [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
     answering("", "Builder is answering you"), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
-    thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" })],
+    thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
+    asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)],
   sheets.filter(({ path }) => path === "components.css" || path === "ui/actions.css").flatMap((sheet) => sheet.ruled));
 });

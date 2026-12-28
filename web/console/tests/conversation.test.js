@@ -6,9 +6,9 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { ghostButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
-import { answering, artifactCard, asMention, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
-  threadMessages } from "../public/assets/lib/ui/conversation.js";
+import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
+import { answering, artifactCard, asMention, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
+  conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "../public/assets/lib/ui/conversation.js";
 import { statusWord } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -22,6 +22,13 @@ const linkedMessage = () => {
 const header = (rest = "") => `<div class="message-header"><span class="message-author">Noa Levi</span>${rest}</div>`;
 const lines = () => threadLines("worker.go:142", { href: "/worker.go#L142", title: "graph/worker.go:142 at 9f3c2e1" });
 const linesMarkup = `<a class="thread-lines" href="/worker.go#L142" title="graph/worker.go:142 at 9f3c2e1">${glyph("file")}<code>worker.go:142</code></a>`;
+const textMarkup = `<textarea class="composer-text" rows="1" placeholder="Message Acme" aria-label="New thread"></textarea>`;
+// asking is a Composer whose message asks the agents called names, one after the other.
+const asking = (...names) => {
+  const form = composer(composerText("New thread", "Message Acme"), { end: [composerSend("Send")] });
+  names.forEach((name) => showAsked(form, name, () => {}));
+  return form;
+};
 const foldButton = (word, open) => `<button class="button button-ghost button-xs" type="button" aria-expanded="${open}">${word}</button>`;
 
 for (const { name, drawn, markup } of [
@@ -75,6 +82,32 @@ for (const { name, drawn, markup } of [
     markup: `<div class="thread-fold thread-fold-resolved">${glyph("circle-check")}<div class="thread-fold-words"><span>Resolved by Noa · 2 messages</span>${linesMarkup}</div>${foldButton("Show", false)}</div>` },
   { name: "a Thread on lines that a diff doesn't show, open", drawn: threadFold({ resolved: false, words: "Outdated · 1 message", open: true, toggle() {} }),
     markup: `<div class="thread-fold">${glyph("clock")}<div class="thread-fold-words"><span>Outdated · 1 message</span></div>${foldButton("Hide", true)}</div>` },
+  { name: "a Composer that asks an agent", drawn: composer(composerText("New thread", "Message Acme"), { end: [composerAsk()] }),
+    markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">` +
+      `${aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents" }).outerHTML}</div></form>` },
+  { name: "a Composer that can't be written in", drawn: composer(composerText("New thread", "Read-only", { disabled: true }), { "aria-disabled": "true" }),
+    markup: `<form class="composer" aria-disabled="true"><div class="composer-field"><textarea class="composer-text" rows="1" placeholder="Read-only" aria-label="New thread" disabled></textarea></div></form>` },
+  { name: "what sends a Composer's message, and says how", drawn: composerSend("Send"),
+    markup: `<button class="icon-button icon-button-inverse icon-button-32 composer-send" type="submit" aria-label="Send" title="Send (Enter), in Markdown; Shift+Enter starts a new line">${glyph("arrow-up")}</button>` },
+  { name: "the last agent a Composer's message asks, alone", drawn: asking("Reviewer", "Builder"),
+    markup: `<form class="composer"><div class="composer-asked"><span class="composer-asked-agent">${glyph("sparkles")}<span>Builder</span>${iconButton("x", "Ask nobody", { size: 24 }).outerHTML}</span></div>` +
+      `<div class="composer-field">${textMarkup}</div><div class="composer-end">${composerSend("Send").outerHTML}</div></form>` },
+  { name: "a Composer whose message asks nobody again", drawn: asking("Builder", null),
+    markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">${composerSend("Send").outerHTML}</div></form>` },
+  { name: "a note in a Composer's place", drawn: composerNote("Only members write here."), markup: `<p class="composer-note">${glyph("lock")}<span>Only members write here.</span></p>` },
+  { name: "an Ask menu's heading", drawn: askMenuHeading("Agents"), markup: `<div class="ask-menu-heading" role="presentation">Agents</div>` },
+  { name: "an item of an Ask menu", drawn: askMenuRow(h("i", {}, "B"), "Builder", "Writes changes"),
+    markup: `<button class="menu-item ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong><span>Writes changes</span></span></button>` },
+  { name: "an item of an Ask menu for an agent without a description", drawn: askMenuRow(h("i", {}, "B"), "Builder", ""),
+    markup: `<button class="menu-item ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong></span></button>` },
+  { name: "an option of an Ask menu, for a text that keeps the focus", drawn: askMenuRow(h("i", {}, "NL"), "Noa Levi", "@noa", { role: "option", id: "o1", "aria-selected": "true" }),
+    markup: `<div class="menu-item ask-menu-row" role="option" id="o1" aria-selected="true"><i>NL</i><span class="ask-menu-words"><strong>Noa Levi</strong><span>@noa</span></span></div>` },
+  { name: "an Ask menu's note", drawn: askMenuNote("No agents yet."), markup: `<p class="ask-menu-note">No agents yet.</p>` },
+  { name: "a Conversation", drawn: conversationFrame([h("p", {}, "Reconnecting…"), null], conversationMessages(conversationThreads()), composerNote("Members write here.")),
+    markup: `<div class="conversation"><div class="conversation-notices"><p>Reconnecting…</p></div><div class="conversation-messages"><div class="conversation-threads"></div></div>` +
+      `<div class="conversation-foot">${composerNote("Members write here.").outerHTML}</div></div>` },
+  { name: "a Conversation without threads, where nobody writes", drawn: conversationFrame([], conversationMessages(conversationEmpty("Nothing yet.")), null),
+    markup: `<div class="conversation"><div class="conversation-notices"></div><div class="conversation-messages"><div class="conversation-empty">Nothing yet.</div></div></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
@@ -89,4 +122,39 @@ test("Show opens a folded Thread", () => {
   let toggleCount = 0;
   threadFold({ resolved: true, words: "Resolved", open: false, toggle: () => { toggleCount++; } }).querySelector("button").click();
   assert.equal(toggleCount, 1);
+});
+
+test("a Composer's keys", async (t) => {
+  const cases = [
+    { name: "Enter sends", key: { key: "Enter" }, want: ["kept from the text", "sent"] },
+    { name: "Shift and Enter start a line", key: { key: "Enter", shiftKey: true }, want: [] },
+    { name: "Enter that ends a composed word sends nothing", key: { key: "Enter", isComposing: true }, want: [] },
+    { name: "Escape closes one that closes", key: { key: "Escape" }, want: ["closed"] },
+    { name: "Escape leaves one that doesn't", key: { key: "Escape" }, stays: true, want: [] },
+    { name: "another key is the text's", key: { key: "a" }, want: [] },
+  ];
+  for (const { name, key, stays, want } of cases) {
+    await t.test(name, () => {
+      const done = [], text = composerText("Reply", "Reply");
+      const form = composer(text, { cancel: stays ? null : () => done.push("closed") });
+      form.requestSubmit = () => done.push("sent");
+      text.dispatchEvent({ type: "keydown", preventDefault: () => done.push("kept from the text"), ...key });
+      assert.deepEqual(done, want);
+    });
+  }
+});
+
+test("a Composer's text grows with what is written", () => {
+  const text = composerText("Reply", "Reply");
+  text.scrollHeight = 56;
+  text.dispatchEvent({ type: "input" });
+  assert.equal(text.style.height, "56px");
+});
+
+test("the × beside the agent a message asks clears it", () => {
+  const form = asking();
+  let clearedCount = 0;
+  showAsked(form, "Builder", () => { clearedCount++; });
+  form.querySelector(".icon-button-24").click();
+  assert.equal(clearedCount, 1);
 });

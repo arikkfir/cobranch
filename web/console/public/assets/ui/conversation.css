@@ -52,6 +52,7 @@ a.message-agent:hover { text-decoration: underline; }
 .message-actions { position: absolute; top: var(--space-4); right: var(--space-4); display: flex; gap: var(--space-2); padding: var(--space-2); visibility: hidden; border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
 .message:is(:hover, :focus-within) .message-actions { visibility: visible; }
 @media (hover: none) { .message-actions { visibility: visible; } }
+.message-on-line .message-actions { top: 0; }
 .message:has(.message-actions):not(.message-linked):is(:hover, :focus-within) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 /* The message a link names stays marked, pointed at or not. */
 .message-linked { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
@@ -124,3 +125,49 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-on-line > .thread-fold > .icon svg { width: var(--space-14); height: var(--space-14); }
 .thread-on-line > .thread-fold > .thread-fold-words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-on-line > .thread-fold-resolved > .thread-fold-words { color: var(--color-status-success-fg); }
+
+/* Composer: the text grows, and its buttons stay at its foot. On a line of a change it stands on the surface, since the
+   box there is the canvas. */
+.composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--space-8); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-16); border-radius: var(--radius-4xl); background: var(--color-bg-canvas); }
+.composer:has(.composer-text:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+.thread > .composer { margin-top: var(--space-4); }
+.thread-on-line > .composer { margin-top: 0; background: var(--color-bg-surface); }
+.composer-field { flex: 1 1 0; min-width: 0; }
+.composer-text { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(10lh + 2 * var(--space-8)); padding: var(--space-8) 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-body-regular); resize: none; }
+.composer-text:focus-visible { outline: none; box-shadow: none; }
+.composer-text::placeholder { color: var(--color-fg-subtle); }
+.composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
+/* A placeholder too long for the line ends in an ellipsis, which it takes from both of them. */
+.composer-text:placeholder-shown, .composer-text::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-end { display: flex; align-items: center; gap: var(--space-8); min-height: var(--size-control-md); }
+.composer-send { margin-right: var(--space-2); }
+.composer-asked { flex: 0 0 100%; min-width: 0; padding-top: var(--space-6); }
+.composer-asked-agent { display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; max-width: 100%; padding-left: var(--space-8); border-radius: var(--radius-full); background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); font: var(--text-caption-medium); }
+.composer-asked-agent > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-asked-agent > button { color: inherit; }
+.composer-asked-agent > .icon svg { width: var(--space-12); height: var(--space-12); }
+.composer-note { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-4xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.composer-note > .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Ask menu: over the composer and as wide. The row that Enter picks is marked, in an @ menu while the text keeps the
+   focus. */
+.ask-menu { gap: 0; box-sizing: border-box; padding: var(--space-6); border: 0; }
+.ask-menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-medium); }
+.ask-menu-row { gap: var(--space-10); height: auto; padding: var(--space-6) var(--space-10); border-radius: var(--radius-xl); }
+.ask-menu-row:is(:hover, :focus-visible, [aria-selected="true"]) { outline: none; background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); box-shadow: none; }
+.ask-menu-words { display: grid; min-width: 0; }
+.ask-menu-words > * { overflow: hidden; text-overflow: ellipsis; }
+.ask-menu-words > strong { font: var(--text-body-medium); }
+.ask-menu-words > span { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.ask-menu-note { margin: 0; padding: var(--space-4) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll. */
+.conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12) var(--space-12) 0; }
+.conversation-notices:not(:has(> :not([hidden]))) { display: none; }
+.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: var(--space-12); overflow-y: auto; }
+.conversation-messages > button { align-self: center; }
+.conversation-empty { margin: auto calc(-1 * var(--space-12)); }
+.conversation-threads { display: flex; flex-direction: column; gap: var(--space-12); }
+.conversation-threads > .thread + .thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
+.conversation-foot { flex: none; padding: 0 var(--space-12) var(--space-12); }

@@ -140,53 +140,8 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-mode:hover, .app-pane-mode[aria-expanded="true"] { background: var(--color-bg-sunken); color: var(--color-fg-default); }
 .app-pane-mode .icon svg { width: var(--space-12); height: var(--space-12); }
 .app-pane-scope { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.app-pane-body, .app-pane-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.app-pane-conversation > .banner { margin: var(--space-12) var(--space-12) 0; }
+.app-pane-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .app-pane-close { display: none; }
-.app-pane-none { margin: 0; padding: var(--space-16); color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.app-pane-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-12); }
-.app-pane-messages > button { align-self: center; }
-.app-pane-messages > .app-pane-none { padding: var(--space-4); }
-.app-pane-messages > .empty { margin: auto 0; padding-inline: 0; }
-.app-pane-threads { display: flex; flex-direction: column; gap: var(--space-12); }
-
-/* The composer, which starts a thread: Enter sends, Shift+Enter starts a new line. */
-.app-pane-composer { display: flex; align-items: flex-end; gap: var(--space-8); flex: none; margin: var(--space-8) var(--space-12) var(--space-12);
-  padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-default); border-radius: var(--radius-3xl); background: var(--color-bg-canvas); }
-.app-pane-composer:focus-within { box-shadow: var(--shadow-focus-ring); }
-.app-pane-composer-text { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-small-regular); resize: none; }
-.app-pane-composer-text:focus-visible { box-shadow: none; }
-.app-pane-composer-text::placeholder { color: var(--color-fg-subtle); }
-.app-pane-composer > .code-marks-box { flex: 1; }
-.app-pane-composer-text:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* The read-only note that takes the composer's place for a visitor: who writes here, beside a lock. */
-.app-pane-note { flex: none; padding: var(--space-8) var(--space-12) var(--space-12); }
-.app-pane-note p { margin: 0; display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: var(--radius-xl);
-  background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.app-pane-note .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-.app-pane-composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
-/* Ask, at the composer's end, opens the organization's agents; the agent picked shows as its AI tag at the start, in
-   Ask's place, whose × asks nobody again. A thread's reply is the same box, under its actions. */
-.app-pane-ask { display: inline-flex; align-items: center; gap: var(--space-4); flex: none; align-self: center; padding: 0; border: 0; background: none;
-  color: var(--color-status-ai-fg); font: var(--text-small-medium); cursor: pointer; }
-.app-pane-ask .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-.app-pane-asked { align-self: center; }
-.app-pane-asked button { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
-.app-pane-reply.app-pane-composer { margin: var(--space-4) 0 0; padding: var(--space-6) calc(var(--space-8) + var(--space-2)); border-radius: var(--radius-2xl); background: var(--color-bg-surface); }
-/* The menu Ask opens, above the composer and as wide: Ask an agent, then a row per agent, its avatar, name and
-   description. */
-.app-ask-menu { gap: 0; max-width: var(--pane-width); padding: 0; overflow: hidden; }
-.app-ask-menu-heading { padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-caption-medium); }
-.app-ask-menu .menu-item { height: auto; padding: var(--space-8) var(--space-12); border-radius: 0; }
-.app-ask-menu .menu-item:focus-visible { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); box-shadow: none; }
-.app-ask-menu-text { display: grid; min-width: 0; }
-.app-ask-menu-text strong { color: var(--color-fg-default); font: var(--text-body-regular); }
-.app-ask-menu-text span { overflow: hidden; text-overflow: ellipsis; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.app-ask-menu-none { margin: 0; padding: var(--space-8) var(--space-12); color: var(--color-fg-muted); font: var(--text-small-regular); }
-/* The @ menu (lib/mentionmenu.js), drawn as Ask's: Agents, then People, each heading over its rows, which show their
-   @username under their name; the row Enter picks shows as hovered while the text box keeps the focus. */
-.app-ask-menu .menu-item + .app-ask-menu-heading { border-top: 1px solid var(--color-border-default); }
-.app-mention-menu .menu-item[aria-selected="true"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 
 /* App/Sidebar rail (Logo=Mark, Logo=Expand): the sidebar collapsed to a column of its places' icons, 56 px wide
    (Nav/Rail item, 40 by 32), the organization's mark and Settings. Hovering the logo row shows Expand sidebar in the

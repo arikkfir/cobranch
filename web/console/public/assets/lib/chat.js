@@ -6,7 +6,7 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { avatar, icon } from "./icons.js";
+import { avatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
 import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
@@ -18,7 +18,9 @@ import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
-import { answering, artifactCard, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "./ui/conversation.js";
+import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
+  conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
+  threadMessages } from "./ui/conversation.js";
 import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -227,42 +229,35 @@ export function threadBoard(s, o) {
     return card;
   };
 
-  // asker picks the agent a message asks, beside its text: Ask opens the agents that work here in a menu above form,
-  // and picking one of them in the @ menu asks it too (askMentioned). The agent picked shows as its tag at the start
-  // of form, in Ask's place, whose × asks nobody again, and the text's placeholder asks it.
-  const asker = (form, text) => {
+  // asker picks the agent that the message of form asks: ask opens the agents that work here in a menu over form, and
+  // picking one of them in the @ menu asks it too (askMentioned). The agent picked shows over text until its × asks nobody
+  // again; text's placeholder asks it, and send takes ask's place.
+  const asker = (form, text, ask, send) => {
     const placeholder = text.placeholder;
     let picked = null;
-    const ask = h("button", { class: "app-pane-ask", type: "button", "aria-haspopup": "menu", title: "Ask one of the organization's agents" }, icon("sparkles"), h("span", {}, "Ask"));
-    const tag = h("span", { class: "tag tone-ai app-pane-asked", hidden: true });
     const pick = (a) => {
       picked = a;
       ask.hidden = !!a;
-      tag.hidden = !a;
+      send.hidden = !a;
       text.placeholder = a ? "Ask " + a.name : placeholder;
-      tag.replaceChildren(...(a ? [icon("sparkles"), h("span", {}, a.name), h("button", { type: "button", "aria-label": "Ask nobody", title: "Ask nobody",
-        onclick: () => { pick(null); text.focus(); } }, icon("x"))] : []));
+      showAsked(form, a && a.name, () => { pick(null); text.focus(); });
     };
-    const menu = (list) => (close) => [h("div", { class: "app-ask-menu-heading", "aria-hidden": "true" }, "Ask an agent"),
-      list.length ? list.map((a) => h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => {
-        close();
-        pick(a);
-        text.focus();
-      } }, avatar(a.name, true, 24), h("span", { class: "app-ask-menu-text" }, h("strong", {}, a.name), a.description ? h("span", {}, a.description) : null)))
-        : h("p", { class: "app-ask-menu-none" }, "The organization has no agents yet.")];
+    pick(null);
+    const menu = (list) => (close) => [askMenuHeading("Ask an agent"), list.length ? list.map((a) => askMenuRow(avatar(a.name, true, 24), a.name, a.description, { onclick: () => {
+      close();
+      pick(a);
+      text.focus();
+    } })) : askMenuNote("The organization has no agents yet.")];
     ask.addEventListener("click", () => agentsToAsk().then((list) => {
-      const el = popover(form, "above", menu(list), "app-ask-menu");
+      const el = popover(form, "above", menu(list), askMenuClass);
       if (el) el.style.width = form.offsetWidth + "px";
     }).catch(fail));
     // askMentioned asks the agent a choice of the @ menu names, when it works here.
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);
     };
-    return { tag, ask, askMentioned, agent: () => picked, clear: () => pick(null) };
+    return { askMentioned, agent: () => picked, clear: () => pick(null) };
   };
-  // asking is what a message's input adds for the agent it asks, if any.
-  const asking = (picker) => (picker && picker.agent() ? { askedAgentID: picker.agent().id } : {});
-
   // placeMessage draws one of a thread's messages, or draws it again as it is now, unless its author is editing it.
   const placeMessage = (v, m) => {
     const old = v.messages.get(m.id);
@@ -431,7 +426,7 @@ export function threadBoard(s, o) {
     v.list.hidden = folded;
     v.status.hidden = folded;
     v.foot.hidden = folded;
-    if (v.reply) v.reply.hidden = folded;
+    if (v.reply) v.reply.form.hidden = folded;
   };
   // foot is a thread's actions: replying, for a viewer who may post, and resolving or reopening it, for its starter,
   // a moderator, or the author of the branch's head when it is a review's comment, which holds their merge.
@@ -449,53 +444,44 @@ export function threadBoard(s, o) {
     return threadFoot(post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null,
       may ? ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle }) : null, more);
   };
-  // replying opens a thread's reply under its actions: a box like the composer, where Enter sends and Escape closes it,
-  // with Ask for a viewer who may ask an agent, or a Reply button, and Add to review with o.draftReply.
+  // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply.
   const replying = (v) => {
-    if (v.reply) return v.reply.querySelector("textarea").focus();
-    const close = () => { v.reply.remove(); v.reply = null; };
+    if (v.reply) return v.reply.text.focus();
+    const close = () => { v.reply.form.remove(); v.reply = null; };
     const drafts = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
-    v.reply = composerBox("Reply in Markdown", "Reply", { ask: s.ask, button: "Reply", cancel: close, extra: drafts }, (text, picker, done) => {
+    v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: drafts }, (body, asked) => {
       const was = atBottom();
-      return api("POST", chat + "/threads/" + v.t.id + "/messages", { body: text.value, ...asking(picker) }).then((m) => {
+      return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, ...asked }).then((m) => {
         close();
         placeMessage(v, m);
         keepDown(was);
         // A reply changes its thread's version, which Resolve sends; the chat's updates bring it if this read fails.
         return api("GET", chat + "/threads/" + v.t.id).then(place, () => {});
-      }).finally(done);
+      });
     }, (err) => fail(err, v));
-    v.reply.classList.add("app-pane-reply");
-    v.el.append(v.reply);
-    v.reply.querySelector("textarea").focus();
+    v.el.append(v.reply.form);
+    v.reply.text.focus();
   };
-  // composerBox is a form that sends one message: its text, which grows with what is written, Enter sending it and
-  // Shift+Enter starting a new line, Escape calling o.cancel when given; at its end what o.extra(text) answers, if
-  // anything, then Ask, when o.ask, or else the button o.button names, if any. submit(text, picker, done) sends it,
-  // calling done once it is through.
-  const composerBox = (placeholder, label, { ask, button, cancel, extra }, submit, failed = fail) => {
-    const text = h("textarea", { class: "app-pane-composer-text", name: "body", required: true, maxlength: 20000, rows: 1, placeholder, "aria-label": label });
-    const grow = () => { text.style.height = "auto"; text.style.height = Math.min(text.scrollHeight, 200) + "px"; };
-    const form = h("form", { class: "app-pane-composer" });
-    const picker = ask ? asker(form, text) : null;
-    mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
-    const send = picker || !button ? null : primaryButton(button, { size: "xs", type: "submit", title: button + " (Enter), in Markdown; Shift+Enter starts a new line" });
+  // composerBox is a form that writes one message, called label, with the button that sends it, called sends, and, when
+  // asks, Ask, whose agent the message asks; extra answers what goes before them, given the form's text. submit(body,
+  // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one.
+  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label }, submit, failed = fail) => {
+    const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
+    const send = composerSend(sends), ask = asks ? composerAsk() : null;
     let busy = false;
-    text.addEventListener("input", grow);
-    s.takeFiles?.(text, failed);
-    text.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
-      if (e.key === "Escape" && cancel) cancel();
-    });
-    form.addEventListener("submit", (e) => {
+    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel, onsubmit: (e) => {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       busy = true;
-      if (send) showBusy(send);
-      submit(text, picker, () => { busy = false; if (send) showReady(send); }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
-    });
-    form.append(...[picker && picker.tag, markCode(text), extra && extra(text), picker ? picker.ask : send].filter(Boolean));
-    return form;
+      const pressed = ask && !ask.hidden ? ask : send;
+      showBusy(pressed);
+      submit(text.value, picker && picker.agent() ? { askedAgentID: picker.agent().id } : {}).finally(() => { busy = false; showReady(pressed); })
+        .then(() => { text.value = ""; fitText(text); if (picker) picker.clear(); }, failed);
+    } });
+    const picker = ask ? asker(form, text, ask, send) : null;
+    mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
+    s.takeFiles?.(text, failed);
+    return { form, text, ask };
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the
   // top, and a new one at the bottom, by the composer.
@@ -530,7 +516,7 @@ export function threadBoard(s, o) {
     fold(threadViews.get(u.thread.id));
     keepDown(was);
   };
-  return { views: threadViews, place, apply, fold, composerBox, asking };
+  return { views: threadViews, place, apply, fold, composerBox };
 }
 
 // conversation draws a subject's conversation for the pane (lib/pane.js), which it follows live until signal stops it:
@@ -544,20 +530,20 @@ export async function conversation(s, signal) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
-  if (!page) return h("p", { class: "app-pane-none" }, "This conversation is gone.");
+  if (!page) return conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
   const post = s.post && !gone, moderate = s.moderate && !gone;
   const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const live = banner("warning", null, "Reconnecting…");
   live.hidden = true;
-  const list = h("div", { class: "app-pane-threads" });
-  const empty = gone ? goneState(s) : noConversation(s);
+  const list = conversationThreads();
+  const empty = conversationEmpty(gone ? goneState(s) : noConversation(s));
   const more = ghostButton("Older threads", { size: "xs", hidden: true });
-  const messages = h("div", { class: "app-pane-messages" }, more, empty, list);
+  const messages = conversationMessages(more, empty, list);
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
   const atBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24;
   const keepDown = (was) => { if (was) messages.scrollTop = messages.scrollHeight; };
-  const { views: threadViews, place, apply, fold, composerBox, asking } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown,
+  const { views: threadViews, place, apply, fold, composerBox } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown,
     attach: (v, older) => { if (older) list.prepend(v.el); else list.append(v.el); empty.hidden = true; } });
   let next = null; // the page of older threads, while there is one
   const show = (p) => {
@@ -603,19 +589,22 @@ export async function conversation(s, signal) {
   show(page);
   empty.hidden = threadViews.size > 0;
 
-  let composer = gone ? h("div", { class: "app-pane-composer", "aria-disabled": "true" },
-    h("textarea", { class: "app-pane-composer-text", rows: 1, disabled: true, placeholder: "Read-only: the branch was archived", "aria-label": "New thread" })) : null;
   // The composer starts a thread; in an agent's conversation every thread asks the agent, which a viewer who may not
-  // ask it can't start.
-  if (post && (!s.asks || s.ask)) {
-    const placeholder = (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "");
-    composer = composerBox(placeholder, "New thread", { ask: s.ask && !s.asks, button: s.asks ? null : "Send" }, (text, picker, done) =>
-      api("POST", chat + "/threads", { body: text.value, ...asking(picker) }).then((t) => { place(t); keepDown(true); }).finally(done));
-  }
-  // A visitor reads the conversation and writes nothing: where the composer would be, the pane says who writes (s.note).
-  if (!composer && s.note) composer = h("div", { class: "app-pane-note" }, h("p", {}, icon("lock"), s.note));
-  const el = h("div", { class: "app-pane-conversation" }, error, missing, gone && threadViews.size ? goneBanner(s) : null, gone ? null : live, messages, composer);
+  // ask it can't start. A visitor reads the conversation and writes nothing: in its place the pane says who writes (s.note).
+  const box = post && (!s.asks || s.ask) ? composerBox("Send", "New thread", { asks: s.ask && !s.asks, placeholder: (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "") },
+    (body, asked) => api("POST", chat + "/threads", { body, ...asked }).then((t) => { place(t); keepDown(true); })) : null;
+  const foot = gone ? composer(composerText("New thread", "Read-only: the branch was archived", { disabled: true }), { "aria-disabled": "true" }) : box ? box.form : s.note ? composerNote(s.note) : null;
+  const el = conversationFrame([error, missing, gone && threadViews.size ? goneBanner(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
+  // compose puts words in the composer, where there is one, for the viewer to finish and send, and with asks opens the
+  // agents to ask, as a page's "Ask an agent for one" does (lib/pane.js).
+  if (box) el.compose = (words, asks) => {
+    box.text.value = words;
+    box.text.dispatchEvent(new Event("input"));
+    box.text.focus();
+    box.text.setSelectionRange(words.length, words.length);
+    if (asks && box.ask && !box.ask.hidden) box.ask.click();
+  };
   if (!gone) followChat(chat, page.data.updatesCursor, apply, live, signal);
   // The newest messages show first, or the thread or message a link names.
   setTimeout(() => {
