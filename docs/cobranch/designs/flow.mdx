@@ -57,10 +57,10 @@ The move is done when:
 
 Two files hold the design while the Console moves.
 
-| File                                                                         | Leads                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [The new file](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo)          | Layout, components and the look every slice builds towards                                                                                                                                                       |
-| [The old file](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch) | Until the slice Tokens merges, `tokens.css`, which is still generated from its export: every colour, size, radius and text style the CSS names. Until its slice ships, a screen or a component that hasn't moved |
+| File                                                                         | Leads                                                                                                                      |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [The new file](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo)          | Every token: `tokens.css` is generated from its export. The layout, the components and the look every slice builds towards |
+| [The old file](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch) | Until its slice ships, a screen or a component that hasn't moved                                                           |
 
 So a slice follows the new file, and any other change to today's Console, such as a fix to a button, follows the old one. One button in the new look would match nothing around it.
 
@@ -95,7 +95,7 @@ What stays as it is: the router, the API client, held reads (`lib/live.js`, `lib
 
 Tokens keep their names (`bg/canvas`, `fg/muted`, `status/info/solid`). Their values change, and so do four scales:
 
-| Scale   | Today                                   | In Flow                                                                   |
+| Scale   | Before                                  | In Flow                                                                   |
 | ------- | --------------------------------------- | ------------------------------------------------------------------------- |
 | Radii   | xs 2, sm 4, md 6, lg 8, xl 12           | 2xs 2, xs 4, sm 6, md 8, lg 10, xl 12, 2xl 16, 3xl 20, 4xl 24, 5xl 28     |
 | Type    | From Display (30/36) to Caption (12/16) | From Display (44/54) to Nano (9/12), the same steps for text and for code |
