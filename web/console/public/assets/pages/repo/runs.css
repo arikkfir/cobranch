@@ -46,8 +46,8 @@
   .runs-filters > .filters-count { flex-basis: 100%; }
 }
 
-/* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around a
-   Small button, a head nothing ran on in a line, and the link that opens the earlier pushes. */
+/* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around an
+   XS button, a head nothing ran on in a line, and the link that opens the earlier pushes. */
 .push-card .manual-job { padding-block: var(--space-8); }
 .manual-job-icon { color: var(--color-fg-muted); }
 .push-card > .card-note { padding-block: var(--space-12); }

@@ -117,7 +117,7 @@ function editsView(v) {
 // maxSearch is the longest text the API takes as a condition's value, so the search box holds no more.
 const maxSearch = 200;
 
-// barButton is a Small Ghost button of the view bar: its icon, its label and a chevron.
+// barButton is an XS Ghost button of the view bar: its icon, its label and a chevron.
 const barButton = (glyph, label) => {
   const text = h("span", {}, label);
   return { el: ghostButton(text, { size: "xs", glyph, menu: true }), text };

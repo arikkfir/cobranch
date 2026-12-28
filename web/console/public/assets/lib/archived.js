@@ -214,7 +214,7 @@ function archivedRow({ path, at, can }, b) {
     can("repo.push") ? restoreButton(path, at, b) : null);
 }
 
-// restoreButton is Restore (a Ghost Small Button, archive-restore), which opens the dialog that restores b.
+// restoreButton is Restore (an XS Ghost Button, archive-restore), which opens the dialog that restores b.
 export const restoreButton = (path, at, b) => ghostButton("Restore", { size: "xs", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
 
 // restoreDialog asks for the name the archived branch b of the repository at path comes back under, the name it was
