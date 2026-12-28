@@ -42,7 +42,7 @@ export const visibilities = {
 // The icon of each visibility.
 const visibilityIcons = { private: "lock", internal: "building-2", public: "globe" };
 
-// visibilityIcon is the icon that stands for a visibility, as its Pill shows it and the sidebar's badge on a repository.
+// visibilityIcon is the icon that stands for a visibility, as its Pill shows it and the sidebar's mark on a repository.
 export const visibilityIcon = (visibility) => visibilityIcons[visibility] || null;
 
 // visibilityPill is the Pill that says who reads a repository, by its visibility, or an organization, public as a

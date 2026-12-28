@@ -79,8 +79,8 @@ export function blockedByMark(issue) {
 // needsYouMark is the mark of an issue whose agent waits for a person; null for any other issue, a paused agent's included.
 export const needsYouMark = (issue) => (agentStateOf(issue.drive) === "needs_you" ? pill(h("span", { class: "issue-mark-words" }, agentStates.needs_you.word),
   { tone: agentStates.needs_you.tone, glyph: agentStates.needs_you.icon, title: "Its agent waits for a person", class: "issue-mark" }) : null);
-// agentStateBadge is where an issue's agent stands (agentStates), as a Status word.
-export const agentStateBadge = (state) => statusWord(agentStates[state].tone, agentStates[state].icon, agentStates[state].word);
+// agentStateWord is where an issue's agent stands (agentStates), as a Status word.
+export const agentStateWord = (state) => statusWord(agentStates[state].tone, agentStates[state].icon, agentStates[state].word);
 
 // epicIcon is the icon that tells an epic from an issue, before its identifier; null for an issue.
 export function epicIcon(issue) {

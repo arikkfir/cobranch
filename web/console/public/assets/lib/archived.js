@@ -1,6 +1,6 @@
 import { api, apiPage } from "./api.js";
 import { autoMergedFor, autoMergedHow } from "./automerge.js";
-import { branchBadge, branchNumber } from "./branches.js";
+import { branchNumber, branchPill } from "./branches.js";
 import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
@@ -210,7 +210,7 @@ function archivedRow({ path, at, can }, b) {
     h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.archived(b.id), "data-nav": "" }, b.name),
       copyBranchName(b.name)),
       h("span", { class: "row-meta", title: "Archived " + whenExactly(b.archivedAt) }, branchNumber(b), meta)),
-    b.merged ? branchBadge("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
+    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
     can("repo.push") ? restoreButton(path, at, b) : null);
 }
 

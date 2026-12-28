@@ -113,15 +113,15 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   const downloadable = podStarted && (r.state === "running" || (Array.isArray(logs) && logs.length > 0));
   const header = h("header", { class: "run-header" },
     h("div", { class: "run-title-line" }, icon("bot"), h("h1", { class: "run-title" }, h("span", {}, r.job.displayName), h("span", { class: "run-number" }, "#" + r.number)),
-      statusBadge(r), h("div", { class: "run-actions" }, runActions(path, at, r, can, fail), downloadable ? downloadButton(runPath, r, fail) : null)),
+      statusPill(r), h("div", { class: "run-actions" }, runActions(path, at, r, can, fail), downloadable ? downloadButton(runPath, r, fail) : null)),
     meta);
   if (streamed) await followRun(runPath, view, refresh);
   else if (active.includes(r.state)) followAgentRun(runPath, view, refreshTask);
   return [h("div", { class: "run-page" }, header, body)];
 }
 
-// statusBadge is a run's status as its job's annotation says it, its state and why in its tooltip.
-const statusBadge = (r) => { const s = annotationStatusOf(r); return pill(s.word, { tone: s.tone, glyph: s.icon, title: stateWords(r) }); };
+// statusPill is a run's status as its job's annotation says it, its state and why in its tooltip.
+const statusPill = (r) => { const s = annotationStatusOf(r); return pill(s.word, { tone: s.tone, glyph: s.icon, title: stateWords(r) }); };
 
 // metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
 // queued it, when it started or why it hasn't, how long it waited and then ran, by steps as the page has them, how long it has left, for a

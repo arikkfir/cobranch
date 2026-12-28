@@ -192,7 +192,7 @@ function findingsCard(findings, whereOf, whoIs, decide) {
   const row = (f) => h("tr", {},
     h("td", { class: "cell-two-lines" }, ...found(f)),
     h("td", { class: "cell-two-lines" }, ...whereOf(f)),
-    h("td", {}, decisionBadge(f, whoIs)),
+    h("td", {}, decisionWord(f, whoIs)),
     h("td", { class: "cell-actions" }, f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
       : [ghostButton("Mark fixed", { size: "xs", title: "It's gone from what would be published, or rotated, so publishing it harms nobody", onclick: () => decide(f, "fixed") }),
         ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })]));
@@ -214,8 +214,8 @@ const foundBy = (f) => f.kind === "secret" ? "A stored secret's value" : f.kind 
 // found is what found f, over what kind of finding it is.
 const found = (f) => [h("span", {}, foundName(f)), h("span", {}, foundBy(f))];
 
-// decisionBadge is f's Decision, with who decided it and when in its tooltip.
-function decisionBadge(f, whoIs) {
+// decisionWord is f's Decision, with who decided it and when in its tooltip.
+function decisionWord(f, whoIs) {
   const decidedBy = f.decidedByID && whoIs(f.decidedByID);
   return statusWord(...decisions[f.decision || "open"], { title: f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null });
 }
@@ -233,7 +233,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     h("td", { class: "cell-two-lines" }, h("a", { href: at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), "data-nav": "" }, "Run #" + f.runNumber),
       h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
       f.reason ? h("span", {}, "Why: " + f.reason) : null),
-    h("td", {}, decisionBadge(f, whoIs)),
+    h("td", {}, decisionWord(f, whoIs)),
     h("td", { class: "cell-actions" }, f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
       : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })]));
   const rows = h("tbody", {}, first.data.findings.map(row));

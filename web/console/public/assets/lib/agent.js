@@ -50,9 +50,9 @@ export const taskStatuses = { queued: ["neutral", "clock", "Queued"], running: [
   succeeded: ["success", "circle-check", "Done"], failed: ["danger", "circle-x", "Failed"], cancelled: ["neutral", "ban", "Cancelled"] };
 export const activeTask = (t) => ["queued", "running", "waiting"].includes(t.state);
 export const workingTask = (t) => t.state === "running" || t.state === "waiting";
-export const stateBadge = (state) => statusWord(...(taskStatuses[state] || ["neutral", "circle-dashed", state]));
-// statusBadge is an agent's status: Working while one of its tasks runs or waits for an answer, Idle otherwise.
-export const statusBadge = (working) => working ? statusWord("ai", "loader-circle", "Working") : statusWord("neutral", "circle", "Idle");
+export const taskWord = (state) => statusWord(...(taskStatuses[state] || ["neutral", "circle-dashed", state]));
+// agentWord is an agent's status: Working while one of its tasks runs or waits for an answer, Idle otherwise.
+export const agentWord = (working) => working ? statusWord("ai", "loader-circle", "Working") : statusWord("neutral", "circle", "Idle");
 
 // declaredIn is where a repository's agent a is declared: the lines of main's /cobranch.yaml that name it, as a
 // repository's Files show them.
@@ -60,8 +60,8 @@ export const declaredIn = (org, a) => base + org.slug + "/" + a.repositorySlug +
 // worksIn says whether agent a takes a task in the repository of ID repoID, or anywhere when there is none: an
 // organization's agent works anywhere, a repository's in its repository alone, and a retired one nowhere.
 export const worksIn = (a, repoID) => !a.retiredAt && (!a.repositoryID || a.repositoryID === repoID);
-// retiredBadge is a retired agent's status, Retired; none for one main's /cobranch.yaml declares.
-export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "archive", "Retired") : null;
+// retiredWord is a retired agent's status, Retired; none for one main's /cobranch.yaml declares.
+export const retiredWord = (a) => a.retiredAt ? statusWord("neutral", "archive", "Retired") : null;
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
@@ -105,7 +105,7 @@ function momentOf(t) {
 export const taskRow = (org, t) => taskLink(org, t, "agent-task",
   h("span", { class: "agent-task-number" }, "#" + t.number),
   h("span", { class: "row-text" }, h("span", { class: "row-title" }, taskTitle(t)), h("span", { class: "row-meta" }, place(t))),
-  stateBadge(t.state), h("span", { class: "agent-task-spend" }, spendOf(t)), h("span", { class: "agent-task-when" }, momentOf(t)),
+  taskWord(t.state), h("span", { class: "agent-task-spend" }, spendOf(t)), h("span", { class: "agent-task-when" }, momentOf(t)),
   t.assignedBy ? principalFace(t.assignedBy, { nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
 
 // events are what happened to tasks, newest first: each was queued, perhaps started, and perhaps ended in its state.
@@ -221,7 +221,7 @@ function agentHeader(org, a, can, tasks, refresh) {
   return h("header", { class: "page-header agent-header" }, agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }),
     h("div", { class: "page-header-text" },
       h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), agentPill(),
-        retiredBadge(a) || statusBadge(working)),
+        retiredWord(a) || agentWord(working)),
       meta),
     h("div", { class: "page-header-actions" },
       a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })

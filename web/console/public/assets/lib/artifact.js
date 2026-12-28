@@ -60,7 +60,7 @@ export function artifactSubject(org, can, id) {
     "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", can) : null));
 }
 
-// reaches say how far an audience reaches an artifact: as its header's badge, its Access card and Share say it.
+// reaches say how far an audience reaches an artifact: as its header's Status word, its Access card and Share say it.
 const reaches = { view: "can view", edit: "can edit" };
 const reachRoles = { view: "View", edit: "Edit" };
 const reachWords = { none: "No access", view: "Can view", edit: "Can edit" };
@@ -68,9 +68,9 @@ const reachWords = { none: "No access", view: "Can view", edit: "Can edit" };
 // roles are the roles an artifact grants, as its Access card names them.
 const roles = { owner: "Owner", editor: "Editor", viewer: "Viewer", lister: "Lister" };
 
-// reachBadge is an artifact's widest audience as a Status word: its organization's, its repository's, or nobody past
+// reachWord is an artifact's widest audience as a Status word: its organization's, its repository's, or nobody past
 // those it is shared with.
-function reachBadge(a) {
+function reachWord(a) {
   if (a.organizationAccess && a.organizationAccess !== "none") return statusWord("success", "building-2", "Organization " + reaches[a.organizationAccess]);
   if (a.repositoryAccess && a.repositoryAccess !== "none") return statusWord("info", "folder-git-2", "Repository " + reaches[a.repositoryAccess]);
   return statusWord(...privateAudience(a));
@@ -282,7 +282,7 @@ export async function showArtifact(org, main, can, id) {
   const originLine = h("p", { class: "page-header-description artifact-origin" }, origin(a, v.number, visitor));
   const header = h("header", { class: "page-header artifact-header" }, h("div", { class: "page-header-text" },
     h("div", { class: "app-page-heading-title artifact-heading" }, icon(kinds[a.kind].icon), h("h1", { class: "page-header-title" }, a.title),
-      pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachBadge(a)),
+      pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)),
     originLine), h("div", { class: "page-header-actions" }, actions));
   originLine.title = originLine.textContent;
   const older = v.number !== a.head ? banner("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",

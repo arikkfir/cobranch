@@ -1,4 +1,4 @@
-import { stateBadge, taskTitleLink } from "./agent.js";
+import { taskTitleLink, taskWord } from "./agent.js";
 import { annotationStatuses } from "./annotations.js";
 import { api } from "./api.js";
 import { branchStatuses } from "./branchdata.js";
@@ -18,8 +18,8 @@ import { pill } from "./ui/status.js";
 // from an API that numbers none yet.
 export const branchNumber = (b) => b.number ? "#" + b.number + " · " : "";
 
-// branchBadge is a branch's status as a pill.
-export function branchBadge(status) {
+// branchPill is a branch's status as a pill.
+export function branchPill(status) {
   const s = branchStatuses[status];
   return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
@@ -70,7 +70,7 @@ export async function archiveDialog({ org, path }, b, onArchived) {
       " Its environments are torn down, and it moves to the archived branches with its conversation, changes, jobs and deliveries."),
     cancelTasks ? h("p", {}, (tasks.length === 1 ? "An agent task is" : plural(tasks.length, "agent task") + " are") + " at work on it. Archiving it cancels " + them + ":") : null,
     cancelTasks ? h("ul", { class: "branch-tasks" }, tasks.map((t) => h("li", { class: "branch-task" },
-      taskTitleLink(org, t, "branch-task-title"), principal(t.agent, { agent: true, org }), stateBadge(t.state)))) : null],
+      taskTitleLink(org, t, "branch-task-title"), principal(t.agent, { agent: true, org }), taskWord(t.state)))) : null],
     submit: async () => {
       try {
         await archiveBranch(path, b, cancelTasks);

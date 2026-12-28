@@ -6,7 +6,7 @@ import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateBadge, blockedByMark, propertyIcon } from "../lib/issues.js";
+import { agentStateWord, blockedByMark, propertyIcon } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
 import { visibilityPill } from "../lib/organization.js";
 import { answerLine } from "../lib/plan.js";
@@ -330,7 +330,7 @@ function figures() {
 const agentAtWork = () => h("section", { class: "card agent-at-work" },
   h("header", { class: "card-header" }, agentAvatar("Builder", { size: 24 }), h("h2", { class: "card-title" }, "Builder"),
     ghostButton("Pause", { size: "xs", glyph: "pause" })),
-  h("div", { class: "facts" }, [["State", agentStateBadge("needs_you")], ["Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")],
+  h("div", { class: "facts" }, [["State", agentStateWord("needs_you")], ["Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")],
     ["Task", link("#41", "#")], ["Assigned", "12 minutes ago by Arik Kfir"]].map(([label, value]) =>
     h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value)))));
 

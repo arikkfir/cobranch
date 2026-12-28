@@ -4,7 +4,7 @@
 
 import { taskPage, worksIn } from "./agent.js";
 import { api } from "./api.js";
-import { branchBadge } from "./branches.js";
+import { branchPill } from "./branches.js";
 import { copyBranchName, copyIssueKey, designStyle } from "./code.js";
 import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
@@ -312,7 +312,7 @@ export function branchesCard(org, issue, branches) {
   const row = (b) => h("li", { class: "branch-row" }, icon("git-branch"), h("div", { class: "row-text" },
     h("span", { class: "row-name" }, h("a", { class: "row-title", href: branchHref(org, b.repository.slug, b.name), "data-nav": "" }, b.name), copyBranchName(b.name)),
     h("span", { class: "row-meta", title: "Linked " + whenExactly(b.linkedAt) }, b.repository.slug + " · " + linkVerbs[b.verb] + " · linked " + linkOrigins[b.linkOrigin])),
-  b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchBadge(b.status) : null);
+  b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchPill(b.status) : null);
   const key = issue.identifier;
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Fixed by"),
     h("span", { class: "card-meta" }, branches.length === 1 ? "1 branch" : branches.length + " branches")),

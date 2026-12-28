@@ -2,7 +2,7 @@ import { annotationIcons } from "../../lib/annotations.js";
 import { api } from "../../lib/api.js";
 import { archivedCount, archivedList, stateSwitch } from "../../lib/archived.js";
 import { autoMergedFor, autoMergedHow } from "../../lib/automerge.js";
-import { archiveDialog, branchBadge, branchNumber, checkShort, mayArchive, processingWhat } from "../../lib/branches.js";
+import { archiveDialog, branchNumber, branchPill, checkShort, mayArchive, processingWhat } from "../../lib/branches.js";
 import { copyBranchName, copyTagName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { commitLink, fromNow, plural } from "../../lib/format.js";
@@ -114,19 +114,19 @@ function branchRow({ org, path, at, can }, b) {
   return h("li", { class: "branch-row" }, icon("git-branch"),
     h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.branchPage(b.name), "data-nav": "" }, b.name),
       copyBranchName(b.name)), meta),
-    autoMergeBadge(b),
-    b.status ? branchBadge(shownStatus(b)) : null, author ? authorFace(author) : null,
+    autoMergeWord(b),
+    b.status ? branchPill(shownStatus(b)) : null, author ? authorFace(author) : null,
     mayArchive(b, can) ? iconButton("archive", label, { onclick: () => archiveDialog({ org, path }, b, render) }) : null);
 }
 
-// autoMergeBadge is the badge a branch's row shows while its auto-merge is on: the branch's place in the merge queue,
+// autoMergeWord is the Status word a branch's row shows while its auto-merge is on: its place in the merge queue,
 // or that it joins the queue once Ready. It is null while the auto-merge is off.
-function autoMergeBadge(b) {
+function autoMergeWord(b) {
   const a = b.autoMerge;
   if (!a) return null;
-  const badge = (title, label) => statusWord("info", "list-ordered", label, { title: title + ", for " + a.holder.displayName });
-  if (a.queue) return badge("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
-  return badge("Joins the merge queue once Ready", "Queues once Ready");
+  const word = (title, label) => statusWord("info", "list-ordered", label, { title: title + ", for " + a.holder.displayName });
+  if (a.queue) return word("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
+  return word("Joins the merge queue once Ready", "Queues once Ready");
 }
 
 // queueCard is main's merge queue, as Repository · Merge queue draws it: a row for each branch in the queue, in order.

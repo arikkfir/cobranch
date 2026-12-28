@@ -1,5 +1,5 @@
 import { api } from "../../../lib/api.js";
-import { agentPage, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
+import { agentPage, agentWord, spendReport, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural, shownTask } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -37,7 +37,7 @@ async function showAgents(org, main) {
       h("td", {}, opensCard(h("a", { class: "agents-agent", href: agentPage(org, a.id), "data-nav": "" }, agentAvatar(a.name, { size: 32, state: t ? "working" : "free" }),
         h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
       h("td", { class: a.model ? "cell-mono" : "cell-muted" }, a.model || "Not set"),
-      h("td", {}, statusBadge(!!t)),
+      h("td", {}, agentWord(!!t)),
       h("td", {}, t ? taskLink(org, t, "", "#" + t.number + " " + taskTitle(t)) : h("span", { class: "cell-muted" }, "—")),
       h("td", { title: "Tasks it was given this month" }, report ? String(monthly.get(a.id) || 0) : "–"));
   };

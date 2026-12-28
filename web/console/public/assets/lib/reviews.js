@@ -19,8 +19,8 @@ export const reviewStates = {
   changes_requested: { word: "Changes requested", icon: "circle-alert", tone: "warning", count: "change request" },
   neutral: { word: "Neutral", icon: "message-square", tone: "neutral", count: "comment" },
 };
-// reviewBadge is a review's state as a pill, the same way.
-function reviewBadge(state) {
+// reviewPill is a review's state as a pill, the same way.
+function reviewPill(state) {
   const s = reviewStates[state];
   return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
@@ -72,7 +72,7 @@ function reviewItem(at, c, r, older) {
   return h("li", { class: "review" + (older ? " earlier" : "") },
     h("div", { class: "review-header" }, reviewer ? principal({ ...reviewer, kind: r.reviewerKind }, { size: 24 })
       : h("strong", { class: "review-who" }, "A principal since gone"), kind,
-      h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewBadge(r.state)),
+      h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewPill(r.state)),
     r.html ? h("div", { class: "review-body chat-message-body" }, messageBody(r.html)) : r.body ? h("pre", { class: "review-body" }, r.body) : null);
 }
 

@@ -39,8 +39,8 @@ export const listedOnly = (a) => !a.permissions || !a.permissions.includes("arti
 // artifactHref is the Console's page of an artifact, at its version n when given.
 export const artifactHref = (org, a, n) => base + org.slug + "/artifacts/" + a.id + (n ? "?version=" + n : "");
 
-// audienceBadge is an artifact's widest audience as a Status word.
-function audienceBadge(a) {
+// audienceWord is an artifact's widest audience as a Status word.
+function audienceWord(a) {
   if (listedOnly(a)) return statusWord("neutral", "lock", "Listed", { title: "You may see that it exists, not open it" });
   return statusWord(...(audiences[a.audience] || privateAudience(a)));
 }
@@ -51,7 +51,7 @@ export const isPublic = (a, repository) => a.publicAccess === "view" && !!reposi
 
 // accessCell is an artifact's row's Access cell: its widest audience, then the Public pill while
 // everyone reads it (isPublic); a visitor, who lists only what everyone reads, sees the pill alone.
-export const accessCell = (a, repository, visitor) => h("td", {}, h("div", { class: "artifact-access" }, visitor ? null : audienceBadge(a),
+export const accessCell = (a, repository, visitor) => h("td", {}, h("div", { class: "artifact-access" }, visitor ? null : audienceWord(a),
   visitor || isPublic(a, repository) ? visibilityPill("public") : null));
 
 // updatedLabel is how long ago a moment was, as a list of artifacts says it: 14 minutes ago, yesterday, last week.

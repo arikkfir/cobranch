@@ -29,7 +29,7 @@ export function queueStanding(b) {
   return queue.candidate ? "tested" : "queued";
 }
 
-// shownStatus is the status b's badge and merge card show: its status, but for a Ready branch in its base's merge
+// shownStatus is the status b's pill and merge card show: its status, but for a Ready branch in its base's merge
 // queue, which shows as queued, so that a branch on its way into the base doesn't read as one waiting for someone.
 // A viewer who may not read its auto-merge, a visitor, sees it Ready.
 export const shownStatus = (b) => (b.status === "ready" && b.autoMerge && b.autoMerge.queue ? "queued" : b.status);

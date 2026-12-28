@@ -2,7 +2,7 @@ import { commitAnnotations } from "../../lib/annotations.js";
 import { api } from "../../lib/api.js";
 import { restoreButton } from "../../lib/archived.js";
 import { autoMergedFor, autoMergedHow } from "../../lib/automerge.js";
-import { branchBadge, branchNumber, descriptionCard } from "../../lib/branches.js";
+import { branchNumber, branchPill, descriptionCard } from "../../lib/branches.js";
 import { archivedSubject } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
 import { confirmByName, dangerCard } from "../../lib/danger.js";
@@ -145,7 +145,7 @@ function archivedTabBar({ path, at }, b, shownTab, changes) {
 // Copy branch name follows the name.
 function archivedHeader({ org }, b) {
   const title = h("div", { class: "branch-title" }, icon("archive"), h("h1", {}, b.name), copyBranchName(b.name), pill("Archived", { glyph: "archive" }),
-    b.merged ? branchBadge("merged") : pill("Not merged", { glyph: "circle-slash" }));
+    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }));
   const commits = b.aheadCount ? plural(b.aheadCount, "commit") : "it";
   const into = [" into ", h("code", {}, "main")];
   const author = b.commit && b.commit.author;

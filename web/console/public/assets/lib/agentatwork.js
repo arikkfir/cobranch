@@ -7,7 +7,7 @@ import { api } from "./api.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
 import { factRow } from "./issue.js";
-import { agentStateBadge } from "./issues.js";
+import { agentStateWord } from "./issues.js";
 import { agentStateOf, agentStates } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
@@ -44,7 +44,7 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
   const plan = drive.plans.at(-1);
   return h("section", { class: "card agent-at-work" }, h("header", { class: "card-header" }, avatar, h("h2", { class: "card-title" }, name), button),
     h("div", { class: "facts" },
-      factRow("State", agentStateBadge(state)),
+      factRow("State", agentStateWord(state)),
       factRow("Plan", plan ? h("span", {}, messageLink(plan.messageID, "Version " + plan.number), ", " + planWords[plan.state]) : waitsForResume(drive) ? "None yet" : "Being written"),
       drive.task ? factRow("Task", link("#" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" })) : null,
       moment("Assigned", drive.createdAt, drive.assignedBy),

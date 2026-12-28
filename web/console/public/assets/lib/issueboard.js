@@ -15,7 +15,7 @@ import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, putChildren, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, progressWords, propertyIcon } from "./issues.js";
+import { agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, progressWords, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
 import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { principalAvatar } from "./principal.js";
@@ -113,7 +113,7 @@ function cardProperty(t, i, p) {
     case "status": return h("span", {}, propertyIcon(p, i.status, 14), issueStatuses[i.status].word);
     case "priority": return i.priority === "none" ? null : h("span", {}, propertyIcon(p, i.priority), issuePriorities[i.priority].word);
     case "estimate": return i.estimate === "none" ? null : h("span", { title: propertyWords.estimate }, propertyIcon(p), issueEstimates[i.estimate].word);
-    case "agent": return agentStateOf(i.drive) ? agentStateBadge(agentStateOf(i.drive)) : null;
+    case "agent": return agentStateOf(i.drive) ? agentStateWord(agentStateOf(i.drive)) : null;
     case "creator": return i.createdBy ? h("span", {}, icon("user"), "By " + i.createdBy.displayName) : null;
     case "repository": return i.repository ? h("span", {}, propertyIcon(p, t.choices.repositories.find((r) => r.id === i.repository.id)), h("code", {}, i.repository.slug)) : null;
     case "created": return timed("clock", "Created ", i.createdAt);

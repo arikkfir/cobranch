@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { fact, healthBadge, healths, notesLog, releaseBadge, section } from "./facts.js";
+import { fact, healthWord, healths, notesLog, releaseWord, section } from "./facts.js";
 import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
 import { ghostButton } from "./ui/actions.js";
@@ -49,7 +49,7 @@ const worstFirst = ["degraded", "missing", "progressing", "unknown", "healthy"];
 
 // unknownStatus is a state the Console doesn't list yet, by the API's name.
 const unknownStatus = (state) => ["neutral", "circle-dashed", capitalized(state)];
-const badge = (states, state) => statusWord(...(states[state] || unknownStatus(state)));
+const stateWord = (states, state) => statusWord(...(states[state] || unknownStatus(state)));
 const none = () => h("span", { class: "cell-muted" }, "—");
 // shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
 const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
@@ -88,10 +88,10 @@ function imageCard(r, image, look) {
   const replacedCount = destinations.filter((d) => d.replacedDigest).length;
   const changeCount = destinations.filter((d) => d.state !== "present").length;
   const would = (d) => (d.state === "differs" ? "Replace it" : d.state === "missing" ? "Copy it" : none());
-  const row = (d) => h("tr", {}, h("td", { class: "cell-mono", title: d.reference }, d.reference), h("td", {}, badge(destinationStates, d.state)),
+  const row = (d) => h("tr", {}, h("td", { class: "cell-mono", title: d.reference }, d.reference), h("td", {}, stateWord(destinationStates, d.state)),
     dry ? h("td", { class: "cell-muted", title: d.state === "differs" ? "It holds " + d.digest : null }, would(d))
       : h("td", { class: "cell-mono", title: d.replacedDigest || null }, d.replacedDigest ? shortDigest(d.replacedDigest) : "–"));
-  return card("Image", badge(imageStates, image.state), image.reportedAt,
+  return card("Image", stateWord(imageStates, image.state), image.reportedAt,
     h("div", { class: "facts" }, fact("Source", image.source, true), image.sourceDigest ? fact("Digest", image.sourceDigest, true) : null,
       look && !dry && replacedCount ? fact("Drift", replacedCount + " of " + plural(destinations.length, "tag") + " held another image, and "
         + (replacedCount === 1 ? "was" : "were") + " put back") : null,
@@ -125,7 +125,7 @@ function bucketCard(r, bucket) {
     h("span", {}, "Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
       + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : "")),
     ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { rows.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })], "root-more") : null;
-  return card("Bucket", badge(bucketStates, bucket.state), bucket.reportedAt,
+  return card("Bucket", stateWord(bucketStates, bucket.state), bucket.reportedAt,
     h("div", { class: "facts" }, fact("Source", bucket.source, true),
       fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, true),
       fact("Objects", countsSentence(counts)), dry ? fact("Dry run", "Nothing was written or deleted") : null, dependsOn(r)),
@@ -148,9 +148,9 @@ export const resultsSentence = (resources) => [resources.length + " planned", ..
   .map(([result, [,, word]]) => [resources.filter((res) => res.result === result).length, word.toLowerCase()])
   .filter(([n]) => n).map(([n, word]) => n + " " + word)].join(" · ");
 
-// resultCell is how the apply ended for a resource, with Terraform's error beneath the badge of one that failed.
-const resultCell = (res) => (res.error ? h("td", { class: "cell-two-lines" }, h("span", {}, badge(resourceResults, res.result)), h("span", {}, res.error))
-  : h("td", {}, res.result ? badge(resourceResults, res.result) : none()));
+// resultCell is how the apply ended for a resource, with Terraform's error beneath the word of one that failed.
+const resultCell = (res) => (res.error ? h("td", { class: "cell-two-lines" }, h("span", {}, stateWord(resourceResults, res.result)), h("span", {}, res.error))
+  : h("td", {}, res.result ? stateWord(resourceResults, res.result) : none()));
 
 // outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
 const outputsTable = (outputs) => table("root-outputs", ["Output", "Value"], outputs.map((o) => h("tr", {}, h("td", { class: "cell-mono", title: o.name }, o.name),
@@ -166,14 +166,14 @@ function terraformCard(r, terraform) {
   const failed = terraform.state === "failed";
   const ended = resources.some((res) => res.result);
   const row = (res) => h("tr", {}, h("td", { class: "cell-mono", title: res.address }, res.address),
-    h("td", {}, badge(resourceActions, resourceAction(res.actions || []))),
+    h("td", {}, stateWord(resourceActions, resourceAction(res.actions || []))),
     h("td", { class: "cell-mono" }, res.attributes && res.attributes.length ? res.attributes.join(", ") : "–"), ended ? resultCell(res) : null);
   const meta = !resources.length ? "none touched" : failed && ended ? resultsSentence(resources)
     : failed ? resources.length + " planned · which of them were applied is only in the log"
       : resources.length + (terraform.state === "planned" || terraform.state === "applying" ? " planned" : " touched") + " · the plan’s values are never shown";
   const reason = [r.reason ? capitalized(r.reason).replace(/[.!?]?$/, ".") : "", ended ? "" : "The log says how far the apply got."].filter(Boolean).join(" ");
   const sensitiveCount = outputs.filter((o) => o.sensitive).length;
-  return card("Terraform", badge(terraformStates, terraform.state), terraform.reportedAt,
+  return card("Terraform", stateWord(terraformStates, terraform.state), terraform.reportedAt,
     h("div", { class: "facts" }, failed && reason ? fact("Reason", reason) : null, fact("Plan", planSentence(terraform)), dependsOn(r)),
     section("Resources", meta),
     resources.length ? [table(ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null]
@@ -204,8 +204,8 @@ export const objectsSentence = (objects) => [objects.length + " applied", ...wor
 const objectsTable = (objects) => table("root-objects", ["Object", "Kind", "Apply", "Health", "Ready"], objects.map((o) => {
   const pruned = o.action === "pruned";
   return h("tr", {}, h("td", { class: "cell-mono", title: (o.namespace ? o.namespace + "/" : "") + o.name }, o.name),
-    h("td", { class: "cell-muted" }, o.kind), h("td", {}, o.action ? badge(objectActions, o.action) : none()),
-    h("td", { title: pruned ? null : o.message || null }, pruned ? none() : healthBadge(o.health)), h("td", {}, pruned ? none() : o.readiness || none()));
+    h("td", { class: "cell-muted" }, o.kind), h("td", {}, o.action ? stateWord(objectActions, o.action) : none()),
+    h("td", { title: pruned ? null : o.message || null }, pruned ? none() : healthWord(o.health)), h("td", {}, pruned ? none() : o.readiness || none()));
 }));
 
 // prunedSentence counts the objects of a root that holds none but those its delivery pruned: 3 objects pruned.
@@ -219,7 +219,7 @@ function kubernetesCard(r, e, objects) {
   const held = objects.filter((o) => o.action !== "pruned");
   const worst = worstFirst.find((health) => held.some((o) => (healths[o.health] ? o.health : "unknown") === health));
   const latestDelivery = Math.max(0, ...held.map((o) => o.delivery || 0));
-  return card("Kubernetes", worst ? healthBadge(worst) : null, null,
+  return card("Kubernetes", worst ? healthWord(worst) : null, null,
     h("div", { class: "facts" }, e && e.namespace ? fact("Namespace", e.namespace, true) : null,
       fact("Objects", held.length ? objectsSentence(held) : prunedSentence(objects)), dependsOn(r)),
     section("Objects", held.length ? held.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "") : prunedSentence(objects)),
@@ -237,7 +237,7 @@ function releaseCard(r, objects, ended) {
   const noteText = rel.notes ? null : releaseNoteText(rel, r.state, ended);
   const heldCount = objects.filter((o) => o.action !== "pruned").length;
   return h("section", { class: "card root-card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Release", rel.status ? releaseBadge(rel.status) : null),
+    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Release", rel.status ? releaseWord(rel.status) : null),
       rel.revision ? h("span", { class: "card-meta" }, "revision " + rel.revision) : null),
     h("div", { class: "facts" }, fact("Name", rel.name, true), fact("Namespace", rel.namespace, true), chart ? fact("Chart", chart, true) : null,
       changes.length ? fact("Would change", changesSentence(changes)) : null, dependsOn(r)),

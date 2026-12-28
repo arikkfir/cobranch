@@ -5,7 +5,7 @@
 
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, card, dollars, fact, micros, stateBadge } from "./agent.js";
+import { activeTask, agentPage, card, dollars, fact, micros, taskWord } from "./agent.js";
 import { messageBody } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
@@ -46,8 +46,8 @@ const whenOf = (t) => [[t.startedAt ? "started " + ago(t.startedAt) : "queued " 
   t.endedAt ? (ends[t.state] || "ended") + " " + ago(t.endedAt) : ""];
 // waitsOf is what t's pod waits for, said in its header beside when it was queued, until it is stalled, which its banner says.
 const waitsOf = (t) => t.startProblem && !cantStart(t) ? t.startProblem.reason : "";
-// badge is t's state; a task's page says a task that succeeded finished.
-const badge = (t) => t.state === "succeeded" ? statusWord("success", "circle-check", "Finished") : stateBadge(t.state);
+// stateWord is t's state; a task's page says a task that succeeded finished.
+const stateWord = (t) => t.state === "succeeded" ? statusWord("success", "circle-check", "Finished") : taskWord(t.state);
 // turnsOf is how many turns t's model took, as the page says it: the turn it is on while t runs, how many once it ended.
 const turnsOf = (t, turns) => turns === null ? "" : activeTask(t) ? "turn " + turns : plural(turns, "turn");
 
@@ -113,7 +113,7 @@ function taskHeader(org, t, can, turns, cancel) {
   return h("header", { class: "page-header agent-header" },
     h("div", { class: "page-header-text" },
       h("div", { class: "app-page-heading-title" }, h("span", { class: "task-number" }, "#" + t.number),
-        h("h1", { class: "page-header-title" }, t.title), badge(t)),
+        h("h1", { class: "page-header-title" }, t.title), stateWord(t)),
       h("p", { class: "page-header-description task-meta" }, facts)),
     h("div", { class: "page-header-actions" }, branch,
       mayCancel(t, can) ? dangerButton("Cancel task", { glyph: "x", onclick: cancel }) : ""));

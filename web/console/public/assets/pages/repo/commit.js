@@ -118,7 +118,7 @@ function commitJobs(path, at, c, can, fail) {
   // It deletes the version it shows: one changed meanwhile is refused, saying so.
   const remove = (a) => api("DELETE", path + "/commits/" + c.sha + "/annotations/" + encodeURIComponent(a.name), undefined, { "If-Match": `"${a.version}"` })
     .then(render).catch(fail);
-  const badge = (a) => {
+  const annotationWord = (a) => {
     const s = annotationStatuses[a.status];
     const label = a.name + " " + annotationWords[a.status];
     const title = (a.summary ? plainText(a.summary) + " · " : "") + (a.principal ? "Set by " + a.principal.displayName : "Set by a principal since gone");
@@ -131,7 +131,7 @@ function commitJobs(path, at, c, can, fail) {
     return button;
   };
   const jobs = link("", at.runs(c.sha), { class: "commit-jobs-count", "data-nav": "", hidden: true });
-  const line = h("div", { class: "commit-jobs", hidden: !c.annotations.length }, c.annotations.map(badge), jobs);
+  const line = h("div", { class: "commit-jobs", hidden: !c.annotations.length }, c.annotations.map(annotationWord), jobs);
   // A count that fails to arrive leaves the line without one.
   const counted = apiPage(path + "/runs?" + new URLSearchParams({ sha: c.sha })).then((page) => {
     const n = page.data.runs.length;

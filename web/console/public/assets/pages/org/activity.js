@@ -1,5 +1,5 @@
 import { workingTask } from "../../lib/agent.js";
-import { branchBadge, reviewingCheck } from "../../lib/branches.js";
+import { branchPill, reviewingCheck } from "../../lib/branches.js";
 import { copyBranchName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { ago, capitalized, commitLink, plural, separated, shownTask, since, whenExactly } from "../../lib/format.js";
@@ -62,7 +62,7 @@ function attentionCard(org, list) {
     h("span", { class: "row-name" }, h("a", { class: "row-title", href: base + org.slug + "/" + repository + "/branches/" + b.name.split("/").map(encodeURIComponent).join("/"), "data-nav": "" }, b.name),
       copyBranchName(b.name)),
     h("span", { class: "row-meta" }, separated([repository, "into " + (b.base || "main"), ...why(repoLinks(org, { slug: repository }), b, need)]))),
-  b.status ? branchBadge(b.status) : null, author(b));
+  b.status ? branchPill(b.status) : null, author(b));
   return card("Needs your attention", list.length ? h("span", { class: "card-meta" }, branches(list.length)) : null,
     list.length ? h("ul", { class: "list" }, list.map(row)) : cardNote("Nothing needs you right now."));
 }

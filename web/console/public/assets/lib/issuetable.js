@@ -18,7 +18,7 @@ import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
+import { agentStateWord, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { checkMenu, popover, saving, showSaving } from "./menu.js";
 import { principal, principalAvatar } from "./principal.js";
@@ -247,7 +247,7 @@ export function cellOf(t, i, p) {
       (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
     case "assignee": return menuCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : h("span", { class: "cell-unassigned" }, "Unassigned"),
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));
-    case "agent": return h("td", {}, agentStateOf(i.drive) ? agentStateBadge(agentStateOf(i.drive)) : nothing());
+    case "agent": return h("td", {}, agentStateOf(i.drive) ? agentStateWord(agentStateOf(i.drive)) : nothing());
     case "labels": return labelsCell(t, i);
     case "epic": return i.kind === "epic" ? h("td", {}, nothing()) : menuCell(t, i, "Epic", i.epic ? propertyValue("epic", i) : nothing(),
       (choose) => epicItems(t.choices.epics, i.epic?.number ?? null, choose));
