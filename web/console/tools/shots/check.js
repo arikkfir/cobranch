@@ -6,7 +6,7 @@
 // STACK_PORT is the stack's port, as for dev/stack.sh.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { chromium, consoleURL, open, pageSets, schemes, signIn } from "./stack.js";
+import { chromium, consoleURL, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
 // After this many pages that don't draw, each of which takes as long as open waits, the others would tell nothing new.
@@ -83,7 +83,7 @@ async function styleVariables() {
 // check opens a page in a browser context of its own, so that none depends on another, and answers whether it drew, its
 // problems and its styles' variables.
 async function check(browser, { user, storageState, path, colorScheme }) {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, colorScheme });
+  const context = await viewerContext(browser, { storageState, colorScheme });
   const problems = [];
   let drawn = false, variables = { definedNames: [], uses: [] };
   try {

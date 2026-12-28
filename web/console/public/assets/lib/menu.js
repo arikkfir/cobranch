@@ -4,6 +4,7 @@
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
+import { showPopover } from "./popovers.js";
 
 let open = null; // the menu open now: { el, anchor, close }
 
@@ -46,7 +47,7 @@ export function popover(anchor, align, build, kind = "", onClose = null) {
     }
   };
   el.append(...build(close).flat(Infinity).filter(Boolean));
-  document.body.append(el);
+  showPopover(el, anchor);
   const r = anchor.getBoundingClientRect();
   el.style.top = Math.round(r.bottom + 4) + "px";
   if (align === "end") el.style.right = Math.round(document.documentElement.clientWidth - r.right) + "px";

@@ -41,6 +41,14 @@ export async function open(page, path) {
   }
 }
 
+// viewerContext answers a browser context for a page's viewer, in which the scheme alone picks the colours: a theme the
+// demo user saved would draw light and dark the same.
+export async function viewerContext(browser, options) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", ...options });
+  await context.route("**/v1/me/preferences", (route) => route.request().method() === "GET" ? route.fulfill({ json: { theme: "system", version: 1 } }) : route.continue());
+  return context;
+}
+
 // signIn answers the browser state of the demo user signed in, or of a visitor for null.
 export async function signIn(browser, user) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });

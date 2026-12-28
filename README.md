@@ -64,9 +64,10 @@ One command builds the checkout and runs it on the demo data: PostgreSQL, the RE
 ```bash
 dev/stack.sh up      # https://localhost:8443, with a certificate it signs itself; sign in as one of the demo users
 dev/stack.sh down    # stops it and deletes its data
+dev/stack.sh logs rest-server    # a part's log; every part's without a name
 ```
 
-An edit under `web/console/public/` shows when the page loads again. For any other change run `dev/stack.sh up` again, which keeps the data. `STACK_PORT` picks another port. A stack takes its checkout's directory's name, so a branch and `main`, each in a worktree of its own, run side by side on two ports. Two directories of the same name would share one stack and its data: give one of them another with `COMPOSE_PROJECT_NAME`, for `up` and `down` alike. A browser profile is signed in to one stack at a time, since cookies don't tell ports apart. `docker compose -p <project> logs rest-server` shows a server's log, with the project that `up` names. Nothing in the stack runs jobs, delivers or works agents' tasks ([the design](docs/cobranch/designs/repository.mdx#the-local-stack)). `web/console/tools/shots/` takes pictures of its pages ([how](web/console/tools/README.md#pictures-of-the-pages)) and checks every one of them ([how](web/console/tools/README.md#the-check-of-every-page)).
+An edit under `web/console/public/` shows when the page loads again. For any other change run `dev/stack.sh up` again, which keeps the data. `STACK_PORT` picks another port. A stack takes its checkout's directory's name, so a branch and `main`, each in a worktree of its own, run side by side on two ports. Two directories of the same name would share one stack and its data: give one of them another with `COMPOSE_PROJECT_NAME`, for `up` and `down` alike. A browser profile is signed in to one stack at a time, since cookies don't tell ports apart. Nothing in the stack runs jobs, delivers or works agents' tasks ([the design](docs/cobranch/designs/repository.mdx#the-local-stack)). `web/console/tools/shots/` takes pictures of its pages ([how](web/console/tools/README.md#pictures-of-the-pages)) and checks every one of them ([how](web/console/tools/README.md#the-check-of-every-page)).
 
 ### Each workload by hand
 

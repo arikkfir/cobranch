@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { chromium, open, pageSets, schemes, signIn } from "./stack.js";
+import { chromium, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const kinds = ["figma", "before", "after"];
 
@@ -16,7 +16,7 @@ const kinds = ["figma", "before", "after"];
 // page that fails leaves no file, so that no sheet shows an earlier run's picture as this one's.
 async function shoot(browser, storageState, viewport, colorScheme, path, file) {
   rmSync(file, { force: true });
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, viewport, colorScheme });
+  const context = await viewerContext(browser, { storageState, viewport, colorScheme });
   try {
     const page = await context.newPage();
     const errors = [];
