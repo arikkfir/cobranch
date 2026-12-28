@@ -3,6 +3,7 @@
 // choice in this browser, and says why nothing shows once every file is hidden. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // Element is as much of a DOM element as lib/diff.js and the helpers it calls use to draw a branch's diff, with the
 // classes it holds kept, so a test can tell what Not viewed hides.
@@ -68,6 +69,7 @@ globalThis.fetch = (url, options = {}) => {
   return new Promise(() => {});
 };
 const { diffView } = await import("../public/assets/lib/diff.js");
+new ScrolledPage();
 
 // file is a file the branch adds at path, its content the object object.
 const file = (path, object) => ({ path, status: "added", additions: 1, deletions: 0, object,

@@ -3,33 +3,39 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { foldReadingOn } from "../public/assets/lib/readon.js";
+import { setScrollTop } from "../public/assets/lib/scroll.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
-// page is a card at card on the screen and its header at header, each card with a 1px border, in a list of cards
-// (cards) scrolled by content, scrolled down by scrollTop; with next, another card after it, and with after, a third
-// after that. A card in hidden doesn't show once folded, as a file hidden once viewed doesn't: "card", "next". Scrolling
-// a card into view writes what it asked to events and scrolls content to 5000, as the next card's top would. content
-// lays a fold out when asked its height, or at the next frame (layout); with scroll anchoring on, it scrolls up by the
-// height a card hidden at the top gave up (left), as a browser holding the next card still does.
+// Content is what scrolls the cards. It lays a fold out when asked its height, or at the next frame (layout); with scroll
+// anchoring on, it scrolls up by the height a card hidden at the top gave up (left), as a browser holding the next card
+// still does.
+class Content extends ScrolledPage {
+  left = 0;
+  layout() {
+    if (this.style.overflowAnchor !== "none") setScrollTop(this.scrollTop - this.left);
+    this.left = 0;
+  }
+  get offsetHeight() {
+    this.layout();
+    return this.clientHeight;
+  }
+}
+
+// page is a card at card on the screen and its header at header, each card with a 1px border, in content scrolled down
+// by scrollTop; with next, another card after it, and with after, a third after that. A card in hidden doesn't show once
+// folded, as a file hidden once viewed doesn't: "card", "next". Scrolling a card into view writes what it asked to
+// events and scrolls content to 5000, as the next card's top would.
 const page = ({ card, header, next, after, hidden = [], scrollTop }) => {
   const events = [];
-  const content = { scrollTop, parentElement: null, style: {}, left: 0,
-    layout() {
-      if (this.style.overflowAnchor !== "none") this.scrollTop = Math.max(0, this.scrollTop - this.left);
-      this.left = 0;
-    },
-    get offsetHeight() {
-      this.layout();
-      return 10000;
-    } };
-  const cards = { scrollTop: 0, parentElement: content };
+  const content = new Content({ height: 10000 });
+  setScrollTop(scrollTop);
   const element = (name, top, border = 0) => ({
     clientTop: border,
     getClientRects: () => hidden.includes(name) ? [] : [{ top }],
-    parentElement: cards,
     getBoundingClientRect: () => ({ top }),
     scrollIntoView: (options) => {
       events.push("scroll " + name + " " + options.block);
-      content.scrollTop = 5000;
+      setScrollTop(5000);
     },
   });
   const shown = element("card", card, 1);
@@ -66,6 +72,8 @@ test("foldReadingOn", async (t) => {
     // ENG-573: the second file, at the top under the pinned stats, hid and took the page to its top.
     { name: "a card at the top hidden once folded leaves its place to the next", page: { card: 0, header: 1, next: true, hidden: ["card"], scrollTop: 383 },
       left: 667, want: ["fold"], folded: 383, back: ["unfold"], scrollTop: 383 },
+    { name: "a card folded at the page's top leaves its viewer where they scrolled since", page: { card: 100, header: 101, next: true, scrollTop: 0 },
+      want: ["fold"], scrolledTo: 120, back: ["unfold"], scrollTop: 120 },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
@@ -77,6 +85,7 @@ test("foldReadingOn", async (t) => {
       p.content.layout();
       assert.deepEqual(p.events, c.want, "folded");
       if (c.folded !== undefined) assert.equal(p.content.scrollTop, c.folded, "where its viewer reads once it is folded");
+      if (c.scrolledTo) setScrollTop(c.scrolledTo);
       p.events.length = 0;
       back();
       assert.deepEqual(p.events, c.back, "taken back");

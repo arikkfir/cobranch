@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, thoughtsLead } from "../public/assets/lib/terminal.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 test("commandOutput", async (t) => {
   const cases = [
@@ -81,11 +82,10 @@ class Element {
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   addEventListener(name, fn) { this.listeners[name] = fn; }
-  closest() { return page; }
   getBoundingClientRect() { return { top: -page.scrollTop, bottom: page.cardHeight - page.scrollTop }; }
   scrollIntoView() {
     this.scrollCount++;
-    page.scrollTo(page.cardHeight - page.clientHeight);
+    page.scrollTo({ top: page.cardHeight - page.clientHeight });
   }
   append(...children) {
     for (const c of children) if (typeof c !== "string") c.parent = this;
@@ -102,20 +102,18 @@ class Element {
   get firstChild() { return this.children[0] || null; }
 }
 
-// page is the part of the Console's page that scrolls, 600 px tall, with a transcript cardHeight tall at its top and 300
-// px of other cards under it, as on a narrow window.
-const page = {
-  clientHeight: 600, cardHeight: 0, scrollTop: 0, listeners: new Set(),
-  get scrollHeight() { return this.cardHeight + 300; },
-  getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
-  addEventListener(_, fn) { this.listeners.add(fn); },
-  removeEventListener(_, fn) { this.listeners.delete(fn); },
-  scrollTo(top) {
-    this.scrollTop = top;
-    for (const fn of [...this.listeners]) fn();
-  },
-  open(cardHeight) { Object.assign(this, { cardHeight, scrollTop: 0, listeners: new Set() }); },
+// page is the page shown, which shows 600 px of itself: a transcript cardHeight tall at its top and 300 px of other cards
+// under it, as on a narrow window. grow makes the transcript taller, and open shows a page anew.
+let page;
+const grow = (height) => {
+  page.cardHeight += height;
+  page.scrollHeight += height;
 };
+const open = (cardHeight) => {
+  page = Object.assign(new ScrolledPage({ height: 300 }), { cardHeight: 0 });
+  grow(cardHeight);
+};
+open(0);
 
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
 globalThis.window = globalThis;
@@ -223,7 +221,7 @@ test("a task that works opens at its newest step, and one that ended at its top"
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      page.open(1000);
+      open(1000);
       const el = await drawn(c.state, [call("a", "shell", { command: "make" })]);
       assert.equal(el.scrollCount, c.scrollCount);
       assert.equal(named(el, "task-cursor").length, c.cursorCount);
@@ -241,21 +239,21 @@ test("a working task's page follows its newest step until the viewer scrolls up"
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      page.open(c.cardHeight);
+      open(c.cardHeight);
       const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
-      for (const top of c.scroll) page.scrollTo(top);
+      for (const top of c.scroll) page.scrollTo({ top });
       // A step comes, 100 px tall.
-      page.cardHeight += 100;
+      grow(100);
       card.redraw(task);
       assert.equal(page.scrollTop, c.want);
     });
   }
   await t.test("a card that left the page lets go of it", async () => {
-    page.open(1000);
+    open(1000);
     const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
     assert.equal(page.listeners.size, 1);
     card.el.isConnected = false;
-    page.scrollTo(0);
+    page.scrollTo({ top: 0 });
     assert.equal(page.listeners.size, 0);
     // A run's page puts its card back after it showed the run's definition.
     card.el.isConnected = true;

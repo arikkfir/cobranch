@@ -2,9 +2,11 @@
 // then the next one shows at once, so moving between pages, or between a page's tabs, never shows the content blank, or
 // a part the two pages share (a tab bar, a header) gone and back.
 //
-// It imports only lib/progress.js, which imports nothing, so its tests run in Node (web/console/tests/swap.test.js).
+// It imports only lib/progress.js and lib/scroll.js, which import nothing, so its tests run in Node
+// (web/console/tests/swap.test.js).
 
 import { endProgress } from "./progress.js";
+import { setScrollTop } from "./scroll.js";
 
 // pageLongestMillis is how long, in milliseconds, showPage keeps the page shown while the next one draws nothing: a
 // page that takes longer has stalled, and shows as it is.
@@ -21,7 +23,7 @@ export function showPage(content, parts, main, shown, longestMillis = pageLonges
   if (pendingPage) pendingPage();
   if (!shown || !content.childElementCount) {
     content.replaceChildren(...parts);
-    content.scrollTop = 0;
+    setScrollTop(0);
     endProgress();
     return;
   }
@@ -37,7 +39,7 @@ export function showPage(content, parts, main, shown, longestMillis = pageLonges
     settle();
     before.forEach((el) => el.remove());
     parts.forEach((el) => el.classList.remove("app-pending"));
-    content.scrollTop = 0;
+    setScrollTop(0);
     endProgress();
   };
   parts.forEach((el) => el.classList.add("app-pending"));

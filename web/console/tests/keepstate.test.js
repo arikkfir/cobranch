@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { keeps, pairsOf, replaceKeeping, stateOf } from "../public/assets/lib/keepstate.js";
+import { scrollTop, setScrollTop } from "../public/assets/lib/scroll.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // page is what the elements under test share: the element with the focus, and each element taken out of the page,
 // which a frame loads again after.
@@ -19,7 +21,8 @@ class El {
   get isConnected() { return this.nodeName === "MAIN" || !!this.parentNode?.isConnected; }
   getAttribute(name) { return this.attrs[name] ?? null; }
   detach() { if (this.parentNode) this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1); this.parentNode = null; }
-  remove() { this.detach(); page.removed.push(this); }
+  // What leaves the page shortens it, and a browser scrolls a page up that ends above where it shows.
+  remove() { this.detach(); page.removed.push(this); setScrollTop(0); }
   append(...nodes) { for (const n of nodes) { n.detach(); n.parentNode = this; this.childNodes.push(n); } }
   replaceChildren(...nodes) { [...this.childNodes].filter((n) => !nodes.includes(n)).forEach((n) => n.remove()); this.append(...nodes); }
   focus() { page.activeElement = this; }
@@ -89,6 +92,7 @@ test("stateOf", () => {
 });
 
 test("replaceKeeping", async (t) => {
+  t.beforeEach(() => new ScrolledPage());
   const cases = [
     { name: "an unchanged page keeps its frame, its scroll and its focus", rows: ["a", "b"], document: "<p>readme", moving: true, wantFrameKept: true },
     { name: "a row changed above the frame keeps them too", rows: ["new", "a", "b"], document: "<p>readme", moving: true, wantFrameKept: true },
@@ -100,9 +104,8 @@ test("replaceKeeping", async (t) => {
       const olds = drawn(["a", "b"], "<p>readme"), news = drawn(c.rows, c.document);
       const error = el("P", { id: "error" });
       const main = c.moving ? el("MAIN", {}, error, ...olds) : new El("MAIN", {}, error, ...olds);
-      const content = el("DIV", {}, main);
       const frame = olds[1].children[0];
-      Object.assign(content, { scrollTop: 300 });
+      setScrollTop(300);
       olds[0].scrollTop = 120;
       frame.style.height = "900px";
       Object.assign(page, { activeElement: olds[2], removed: [] });
@@ -120,14 +123,13 @@ test("replaceKeeping", async (t) => {
       assert.equal(page.removed.includes(frame), false);
       assert.equal(page.removed.includes(error), false, "an element drawn again as it is stays in the page");
       assert.equal(news[0].scrollTop, 120);
-      assert.equal(content.scrollTop, 300);
+      assert.equal(scrollTop(), 300);
       assert.equal(page.activeElement, news[2]);
     });
   }
   await t.test("a frame that is the page's own child stays", () => {
     const frame = el("IFRAME", { srcdoc: "<p>readme" }), kept = el("DIV", { "data-keep": "editor" });
     const main = el("MAIN", {}, el("P"), frame, kept);
-    el("DIV", {}, main);
     page.removed = [];
     replaceKeeping(main, [el("P"), el("IFRAME", { srcdoc: "<p>readme" }), el("DIV", { "data-keep": "editor" })]);
     assert.deepEqual(names(main.children), ["P", "IFRAME", "DIV"]);
@@ -136,8 +138,7 @@ test("replaceKeeping", async (t) => {
     assert.equal(page.removed.includes(frame) || page.removed.includes(kept), false);
   });
   await t.test("a page's first draw has nothing to keep", () => {
-    const main = el("MAIN"), content = el("DIV", {}, main);
-    content.scrollTop = 300; // the page shown before it, still in place
+    const main = el("MAIN");
     const news = drawn(["a"], "<p>readme");
     replaceKeeping(main, news);
     assert.deepEqual(main.children, news);

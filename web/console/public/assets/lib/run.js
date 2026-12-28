@@ -15,6 +15,7 @@ import { principal } from "./principal.js";
 import { logFindingsBanner, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
 import { began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, runStates, runStatuses, waited, waitedThenRan } from "./runs.js";
+import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
@@ -415,7 +416,7 @@ function liveBody(s, log) {
 // addLines adds a log's new lines, as the stream sends them, to the end of the log, which draws nothing again. A line
 // the log already holds is left out. A viewer at the bottom of the page stays there, and one who scrolled up stays
 // where they are. The log's times all turn to h:mm:ss once a line comes an hour after its step started.
-function addLines(view, lines) {
+export function addLines(view, lines) {
   const log = liveLog(view.live, lines.container);
   const { texts, times } = newLines(log.count, lines);
   if (!texts.length) return;
@@ -426,13 +427,12 @@ function addLines(view, lines) {
     log.hours = true;
     log.el.querySelectorAll(".log-time").forEach((el, i) => { el.textContent = clock(log.seconds[i], true); });
   }
-  const scroller = log.el.closest(".app-content");
-  const atBottom = scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24;
+  const atEnd = log.el.isConnected && endShows();
   if (!log.count) log.el.replaceChildren();
   log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(runs, times[i], seconds[i], log.hours)));
   log.count += texts.length;
   log.seconds.push(...seconds);
-  if (atBottom) scroller.scrollTop = scroller.scrollHeight;
+  if (atEnd) showEnd();
 }
 
 // clock is a number of seconds as a log's line says it: m:ss, or h:mm:ss.

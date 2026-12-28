@@ -19,6 +19,7 @@ import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, 
 import { groupLeading } from "./issuetable.js";
 import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { go } from "./router.js";
+import { reveal } from "./scroll.js";
 import { me } from "./state.js";
 import { branchIcon, issueStatuses } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
@@ -43,7 +44,8 @@ export function issueBoard({ org, ...options }) {
     drop: (drag, target) => drop(t, drag, target) });
   // The side panel narrows the board as it opens, which may leave the card just picked out of sight.
   new ResizeObserver(() => {
-    if (!t.drag && root.contains(document.activeElement)) document.activeElement.closest(".issue-card")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const card = !t.drag && root.contains(document.activeElement) && document.activeElement.closest(".issue-card");
+    if (card) reveal(card, "nearest");
   }).observe(root);
   return { el: root, show: (shown, q) => showGroups(t, shown, q), mark: () => markSelection(t), stop: () => stopGroups(t) };
 }

@@ -6,7 +6,9 @@
 // It keeps the page's new elements, not the old ones that look the same: each draw's handlers know the elements and
 // the data of that draw, so a page of some old elements and some new would filter, follow or save the wrong ones.
 //
-// It imports nothing, so its tests run in Node (web/console/tests/keepstate.test.js).
+// It imports only lib/scroll.js, which imports nothing, so its tests run in Node (web/console/tests/keepstate.test.js).
+
+import { scrollTop, setScrollTop } from "./scroll.js";
 
 // keyOf is what tells an element from its siblings across two draws: its data-key, else its id, else none.
 const keyOf = (el) => el.getAttribute("data-key") || el.id || "";
@@ -54,14 +56,13 @@ export function stateOf(olds, news, active) {
 }
 
 // replaceKeeping replaces el's children with nodes, as replaceChildren does, in one step, and keeps what stateOf finds
-// in those shown, and how far el's parent, which scrolls the page, was scrolled. An element stays only where the
+// in those shown, and how far the page was scrolled. An element stays only where the
 // browser can move it without loading it again (moveBefore); elsewhere its new one takes its place, as before. A new
 // frame is as tall as the old one until its document loads, so that the page stays long enough for its scroll.
 export function replaceKeeping(el, nodes) {
   const replace = Object.getPrototypeOf(el).replaceChildren;
   const before = [...el.childNodes];
-  const scroller = el.parentNode;
-  const top = scroller ? scroller.scrollTop : 0;
+  const top = scrollTop();
   const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), el.ownerDocument.activeElement);
   for (const [now, height] of state.sized) now.style.height = height;
   if (state.kept.length && typeof el.moveBefore === "function") {
@@ -77,5 +78,5 @@ export function replaceKeeping(el, nodes) {
   }
   for (const [now, scrollTop, scrollLeft] of state.scrolled) Object.assign(now, { scrollTop, scrollLeft });
   if (state.focused && state.focused.isConnected) state.focused.focus({ preventScroll: true });
-  if (scroller && before.length) scroller.scrollTop = top;
+  if (el.isConnected && before.length) setScrollTop(top);
 }
