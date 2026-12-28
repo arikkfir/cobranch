@@ -126,6 +126,14 @@ test("no module's or page's stylesheet names a component's class", () => {
   assert.deepEqual(styled, []);
 });
 
+test("only what is an agent's, or an agent does, is violet", () => {
+  // Agents' own: the tone and the parts named after them, what they do in a terminal, and the way to ask one.
+  const isAgents = (selector) => /\.(terminal|[\w-]+-(ai|agent|ask))(?![a-z])/.test(selector);
+  const violet = [...texts("public/assets/", ".css")].flatMap(([path, css]) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*var\(--color-(?:status-ai|avatar-agent)-[^{}]*\}/g)]
+    .flatMap(([, selectors]) => selectors.trim().split(/,\s*/)).filter((selector) => /\./.test(selector) && !isAgents(selector)).map((selector) => path + ": " + selector));
+  assert.deepEqual(violet, []);
+});
+
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 

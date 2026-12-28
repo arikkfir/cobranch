@@ -170,11 +170,11 @@ function dayName(at) {
 // lanes from page to page: each lane waits for a commit, whose dot sits in the first lane that waited for it while
 // the others bend into it; its first parent continues that lane, and its other parents bend out to the lanes that
 // wait for them or open new ones. A commit no page shows leaves its lane running on, through the next day's header.
-// Lane 0 is history's main line, the others take the status colours in turn; days, whose cards it widens to make
-// room for every lane, holds the graph's width.
+// Lane 0 is history's main line, the others take three of the status colours in turn; days, whose cards it widens to
+// make room for every lane, holds the graph's width.
 function historyGraph(days) {
   const x = (i) => 24 + 16 * i;
-  const tone = (i) => "lane-" + (i ? 1 + ((i - 1) % 4) : 0);
+  const tone = (i) => "lane-" + (i ? 1 + ((i - 1) % 3) : 0);
   const line = (i, top, bottom) => h("span", { class: "graph-line " + tone(i), style: `left:${x(i)}px;top:${top};bottom:${bottom}` });
   // bend is a diagonal in lane i's colour from lane a down to lane b, 16px lower: from the row's middle when below,
   // or to it.
