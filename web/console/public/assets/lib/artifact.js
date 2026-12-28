@@ -17,13 +17,13 @@ import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
 import { go } from "./router.js";
-import { visibilityTag, visiting } from "./organization.js";
+import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { banner, failure } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
-import { statusDisc, statusWord } from "./ui/status.js";
+import { pill, statusDisc, statusWord } from "./ui/status.js";
 
 // titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
 // its artifact again.
@@ -282,7 +282,7 @@ export async function showArtifact(org, main, can, id) {
   const originLine = h("p", { class: "page-header-description artifact-origin" }, origin(a, v.number, visitor));
   const header = h("header", { class: "page-header artifact-header" }, h("div", { class: "page-header-text" },
     h("div", { class: "app-page-heading-title artifact-heading" }, icon(kinds[a.kind].icon), h("h1", { class: "page-header-title" }, a.title),
-      h("span", { class: "tag" }, kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityTag("public") : reachBadge(a)),
+      pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachBadge(a)),
     originLine), h("div", { class: "page-header-actions" }, actions));
   originLine.title = originLine.textContent;
   const older = v.number !== a.head ? banner("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",

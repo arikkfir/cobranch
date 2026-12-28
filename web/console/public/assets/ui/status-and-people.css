@@ -1,24 +1,34 @@
 /* Status: how a thing stands and what it is, as Figma's Components page draws them. Each component is one class named
-   after it: Status word, Status icon, Status disc, Code chip and Key, which the builders of lib/ui/status.js write.
+   after it: Pill, Status word, Status icon, Status disc, Code chip and Key, which the builders of lib/ui/status.js write.
    No page writes them. */
 
 /* The tones: --status-fg for a word and its icon, --status-bg for the tint under them, --status-solid for an icon that
    stands before a name. Violet is agents' alone. Merged is ink, since what merged is final. On a tinted ground --fill-bg
-   takes the place of bg/sunken, which wouldn't show there. */
-.status-word-neutral, .status-icon-neutral, .status-disc-neutral { --status-fg: var(--color-fg-muted); --status-bg: var(--fill-bg, var(--color-bg-sunken)); --status-solid: var(--color-fg-subtle); }
-.status-word-info, .status-icon-info, .status-disc-info { --status-fg: var(--color-status-info-fg); --status-bg: var(--color-status-info-bg); --status-solid: var(--color-status-info-solid); }
-.status-word-success, .status-icon-success, .status-disc-success { --status-fg: var(--color-status-success-fg); --status-bg: var(--color-status-success-bg); --status-solid: var(--color-status-success-solid); }
-.status-word-warning, .status-icon-warning, .status-disc-warning { --status-fg: var(--color-status-warning-fg); --status-bg: var(--color-status-warning-bg); --status-solid: var(--color-status-warning-solid); }
-.status-word-danger, .status-icon-danger, .status-disc-danger { --status-fg: var(--color-status-danger-fg); --status-bg: var(--color-status-danger-bg); --status-solid: var(--color-status-danger-solid); }
-.status-word-ai, .status-icon-ai, .status-disc-ai { --status-fg: var(--color-status-ai-fg); --status-bg: var(--color-status-ai-bg); --status-solid: var(--color-status-ai-solid); }
+   takes the place of bg/sunken, and on a ground of status/info/bg itself --fill-info-bg that of Info's tint: neither would
+   show there. */
+.pill-neutral, .status-word-neutral, .status-icon-neutral, .status-disc-neutral { --status-fg: var(--color-fg-muted); --status-bg: var(--fill-bg, var(--color-bg-sunken)); --status-solid: var(--color-fg-subtle); }
+.pill-info, .status-word-info, .status-icon-info, .status-disc-info { --status-fg: var(--color-status-info-fg); --status-bg: var(--fill-info-bg, var(--color-status-info-bg)); --status-solid: var(--color-status-info-solid); }
+.pill-success, .status-word-success, .status-icon-success, .status-disc-success { --status-fg: var(--color-status-success-fg); --status-bg: var(--color-status-success-bg); --status-solid: var(--color-status-success-solid); }
+.pill-warning, .status-word-warning, .status-icon-warning, .status-disc-warning { --status-fg: var(--color-status-warning-fg); --status-bg: var(--color-status-warning-bg); --status-solid: var(--color-status-warning-solid); }
+.pill-danger, .status-word-danger, .status-icon-danger, .status-disc-danger { --status-fg: var(--color-status-danger-fg); --status-bg: var(--color-status-danger-bg); --status-solid: var(--color-status-danger-solid); }
+.pill-ai, .status-word-ai, .status-icon-ai, .status-disc-ai { --status-fg: var(--color-status-ai-fg); --status-bg: var(--color-status-ai-bg); --status-solid: var(--color-status-ai-solid); }
+.pill-quiet { --status-fg: var(--color-fg-muted); --status-bg: none; }
+.pill-merged { --status-fg: var(--color-fg-inverse); --status-bg: var(--color-bg-inverse); }
 .status-word-merged, .status-icon-merged { --status-fg: var(--color-status-merged-fg); --status-solid: var(--color-status-merged-fg); }
+
+/* Pill: a status or a label. One that leads somewhere underlines its word under the pointer. */
+.pill {
+  --status-glyph: var(--space-12);
+  display: inline-flex; align-items: center; gap: var(--space-4); flex: none; box-sizing: border-box; height: 22px; padding: 0 var(--space-8);
+  border-radius: var(--radius-full); background: var(--status-bg); color: var(--status-fg); font: var(--text-caption-medium); text-decoration: none; white-space: nowrap;
+}
 
 /* Status word: an icon, a word and a colour, always the three. */
 .status-word { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-xs); color: var(--status-fg); text-decoration: none; white-space: nowrap; }
 .status-word-m { --status-glyph: var(--space-14); gap: var(--space-6); font: var(--text-small-medium); }
 .status-word-s { --status-glyph: var(--space-12); gap: var(--space-4); font: var(--text-caption-medium); }
 button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
-:is(a, button).status-word:hover { text-decoration: underline; }
+:is(a, button):is(.pill, .status-word):hover { text-decoration: underline; }
 
 /* Status icon: before the name of an issue or a branch. An amber one stands with its word, which it is too faint for. The
    word is an inline block in one, for the underline of a link around it to run under the name alone. */
@@ -36,8 +46,8 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .status-disc-40 { --status-disc-size: var(--space-40); --status-glyph: var(--space-20); }
 
 /* An icon's lines are 1/12 of its size, as Figma scales them. */
-:is(.status-word, .status-icon, .status-disc) > .icon { color: inherit; }
-:is(.status-word, .status-icon, .status-disc) > .icon svg { width: var(--status-glyph); height: var(--status-glyph); stroke-width: calc(var(--status-glyph) / 12); }
+:is(.pill, .status-word, .status-icon, .status-disc) > .icon { color: inherit; }
+:is(.pill, .status-word, .status-icon, .status-disc) > .icon svg { width: var(--status-glyph); height: var(--status-glyph); stroke-width: calc(var(--status-glyph) / 12); }
 
 /* Code chip: the name of a branch, a file, a commit or a key. Key: a keyboard shortcut. */
 .code-chip, .key { display: inline-flex; align-items: center; flex: none; box-sizing: border-box; background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); white-space: nowrap; }

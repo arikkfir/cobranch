@@ -6,21 +6,19 @@
    shell's own components (App/*, Nav item, Nav/Sub item, Chat message) are the shell's. The page /help/components draws
    every one of these, and each component in the Figma file names its class here and links this file. */
 
-/* --fill-bg: what fills a chip, a neutral tag, a person's avatar or a hovered button on a ground that is tinted itself, a
+/* --fill-bg: what fills a chip, a neutral pill, a person's avatar or a hovered button on a ground that is tinted itself, a
    hovered row's or a footer's, which would hide the fill it has elsewhere. Such a ground sets it to bg/surface beside its
-   background, and a part of it on bg/surface sets it back to initial. */
+   background, and a part of it on bg/surface sets it back to initial. --fill-info-bg does the same for an info pill, on a
+   picked row, card or message, whose ground is info's own. */
 
-/* Tones: the status language's six tones, and inverse for Merged. A badge, tag, icon or banner takes its
-   colours from the tone class on it or around it. */
+/* Tones: the status language's six tones. A banner, a card, a meter, a log's text or a note takes its colours from the tone
+   class on it or around it; a status has its own (ui/status-and-people.css). */
 .tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
 .tone-info, .banner-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-border: transparent; --tone-solid: var(--color-status-info-solid); }
 .tone-success, .banner-success, .card-success, .meter-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-border: transparent; --tone-solid: var(--color-status-success-solid); }
 .tone-warning, .banner-warning, .meter-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-border: transparent; --tone-solid: var(--color-status-warning-solid); }
 .tone-danger, .banner-danger, .card-danger, .meter-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-border: transparent; --tone-solid: var(--color-status-danger-solid); }
 .tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-border: transparent; --tone-solid: var(--color-status-ai-solid); }
-.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-border: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
-/* A picked row, card or message is filled with status/info/bg itself, so an info chip on it takes the ground's fill. */
-:is(.row-selected, .issue-card-selected, .issue-card:focus-visible, .card-row[aria-selected="true"], .card-row[aria-current="true"], .chat-message-linked) .tone-info { --tone-bg: var(--fill-bg); }
 
 /* icon/*: a Lucide icon, 16px with a 1.5px stroke at any size, in its tone's colour or its context's. */
 .icon { display: inline-flex; flex: none; color: var(--tone-fg, currentColor); vertical-align: -3px; }
@@ -35,26 +33,6 @@
 /* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
 :is(.menu-item, .tab):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
 :is(.menu-item, .tab):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-
-/* Badge/Branch status, Badge/Annotation, Badge/Review: a status as a tinted pill, its icon, its word and its tone
-   (lib/ui/status.js pill). Merged is the inverse tone. */
-.badge {
-  display: inline-flex; align-items: center; gap: var(--space-4); flex: none;
-  padding: var(--space-2) var(--space-6); border-radius: var(--radius-full);
-  background: var(--tone-bg); color: var(--tone-fg); font: var(--text-caption-medium); white-space: nowrap;
-}
-.badge .icon svg, .tag .icon svg { width: var(--space-12); height: var(--space-12); }
-
-/* Tag: a label (an issue's, an environment's, a principal's kind) with square corners, which tell it from a status;
-   AI-tone tags carry the sparkles icon. One that links, as a repository's count of mirrors does, underlines under the pointer. */
-.tag {
-  display: inline-flex; align-items: center; gap: var(--space-4); flex: none;
-  padding: var(--space-2) var(--space-6); border-radius: var(--radius-md);
-  background: var(--tone-bg, var(--fill-bg, var(--color-bg-sunken))); color: var(--tone-fg, var(--color-fg-muted));
-  font: var(--text-caption-medium); white-space: nowrap;
-}
-a.tag { text-decoration: none; }
-a.tag:hover { text-decoration: underline; }
 
 /* Avatar: a principal at 20px unless a size says 16, 24, 32 or 40. A person (User) is a circle with the person glyph, until
    people have pictures; Unclaimed, a commit author with no account, a dashed one; an Agent a violet rounded square with
@@ -230,7 +208,7 @@ a.tag:hover { text-decoration: underline; }
    State=Selected for the row a pane or detail shows. */
 .table tr.row-muted td { background: var(--color-bg-canvas); color: var(--color-fg-muted); }
 .table tr.row-muted .cell-two-lines > :first-child { color: var(--color-fg-muted); }
-.table tr.row-selected td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
+.table tr.row-selected td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
 /* Table/Row State=Dragging: the row's place while the viewer drags it to another. */
 .table tr.row-dragging { opacity: 0.5; }
 .table .cell-muted { color: var(--color-fg-muted); }
@@ -258,7 +236,7 @@ a.tag:hover { text-decoration: underline; }
 .cell-two-lines:has(> .icon) > :not(.icon) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Table/Cell Kind=Issue: an issue as the Issues table leads its row with it: its 16px state icon in its tone's solid
    colour, its key in Code small/Regular muted, which opens the issue (.issue-key-link), its title in Body/Regular, which fills the width the other columns leave and
-   truncates, then its Blocked by mark and its tags; the cells after it keep to one line. Kind=Person (.cell-person) is an avatar beside a
+   truncates, then its Blocked by mark and its labels; the cells after it keep to one line. Kind=Person (.cell-person) is an avatar beside a
    name, and Kind=Unassigned what stands for nobody, or nothing (a dash), in fg/subtle. */
 .table td:has(> .cell-issue) { width: 100%; max-width: 0; padding-block: var(--space-8); }
 .table td:has(> .cell-issue) ~ td { white-space: nowrap; }
@@ -269,25 +247,25 @@ a.tag:hover { text-decoration: underline; }
 .issue-key-link > code { color: inherit; font: var(--text-code-small-regular); white-space: nowrap; }
 :is(.cell-issue, .issue-card-head, .issue-marks) > .issue-key-link:is(:hover, :focus-visible) { text-decoration: underline; }
 /* In a card or a narrow column, the Blocked by mark's words are cut before the subject line is, and the issue it names never. */
-:is(.cell-issue, .issue-card-head) > .tag { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-:is(.cell-issue, .issue-card-head) > .tag > :not(.tag-words) { flex: none; }
-.tag > .tag-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(.cell-issue, .issue-card-head) > .issue-mark { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+:is(.cell-issue, .issue-card-head) > .issue-mark > :not(.issue-mark-words) { flex: none; }
+.issue-mark-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; white-space: nowrap; }
 @container issue-cell (width < 16rem) {
-  .cell-issue > .tag { flex: none; }
-  .tag > .tag-words { display: none; }
+  .cell-issue > .issue-mark { flex: none; }
+  .cell-issue > .issue-mark > .issue-mark-words { display: none; }
   .cell-issue-subject { flex-shrink: 1; }
 }
 .cell-unassigned { color: var(--color-fg-subtle); }
 /* Table/Cell Kind=Menu (.cell-menu): a property that changes in place, as an XS Value button that opens its menu,
    4px from the row's divider and 8px in, so its label lines up with its column's header. A reader's button is
-   disabled, and reads as the plain value rather than faded. Kind=Tags (.cell-tags): labels as Tags, 4px apart. */
+   disabled, and reads as the plain value rather than faded. Kind=Pills (.cell-pills): labels as Pills, 4px apart. */
 .table td.cell-menu { padding: var(--space-4) var(--space-8); }
 .table td.cell-menu > button { max-width: 100%; }
 /* Its row is hovered with it, so the button is on bg/surface. */
-.table td.cell-menu > button:hover > * { --fill-bg: initial; }
-.table td.cell-menu > button > span:not(.icon, .tag, .status-icon, .avatar) { overflow: hidden; text-overflow: ellipsis; }
-.cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
+.table td.cell-menu > button:hover > * { --fill-bg: initial; --fill-info-bg: initial; }
+.table td.cell-menu > button > span:not(.icon, .status-icon, .avatar) { overflow: hidden; text-overflow: ellipsis; }
+.cell-pills { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 /* Table/Cell Kind=Progress (.cell-progress): an epic's Meter, which fills the cell, then how many of its issues are delivered. */
 .cell-progress { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :is(.cell-progress, .issue-card-progress) > .meter-share { flex: 1; min-width: 0; }
@@ -337,7 +315,7 @@ a.tag:hover { text-decoration: underline; }
 }
 .issue-card:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .issue-card:focus { outline: none; }
-.issue-card-selected, .issue-card:focus-visible { border-color: var(--color-border-focus); background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
+.issue-card-selected, .issue-card:focus-visible { border-color: var(--color-border-focus); background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
 .issue-card-dragging { opacity: 0.5; }
 .issue-card-head { display: flex; align-items: center; gap: var(--space-8); min-height: var(--space-20); }
 .issue-card-head > :nth-child(1 of .icon:not(.epic-icon), .avatar) { margin-left: auto; }
@@ -390,7 +368,7 @@ form.card { gap: var(--space-8); }
 }
 .card-row:last-child { border-bottom: 0; }
 .card-row:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.card-row[aria-selected="true"], .card-row[aria-current="true"] { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
+.card-row[aria-selected="true"], .card-row[aria-current="true"] { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
 .card-row > .icon { color: var(--color-fg-muted); }
 .card-row-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
 .card-row-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
@@ -424,19 +402,16 @@ a.file-row-name:hover { text-decoration: underline; }
   padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface);
 }
 
-/* Swatch: one colour to pick for a label, drawn as the Tag it gives, in a wrapping row, padded inside 1px of
+/* Swatch: one colour to pick for a label, drawn as the Pill it gives, in a wrapping row, padded inside 1px of
    transparent border; State=Chosen (.is-chosen) rings it 2px in border/focus, 1px over that border and 1px outside it,
-   and its Tag shows the check. Its radio stays out of sight but takes the keyboard. */
+   and its Pill shows the check. Its radio stays out of sight but takes the keyboard. */
 .swatches { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.swatch { position: relative; display: inline-flex; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); cursor: pointer; }
+.swatch { position: relative; display: inline-flex; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-full); cursor: pointer; }
 .swatch > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .swatch.is-chosen { border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
 .swatch:has(> input:focus-visible) { box-shadow: var(--shadow-focus-ring); }
 .swatch.is-chosen:has(> input:focus-visible) { box-shadow: 0 0 0 1px var(--color-border-focus), var(--shadow-focus-ring); }
-.swatch:not(.is-chosen) > .tag > .icon { display: none; }
-/* Figma draws the name in a swatch's Tag in the Tag's own text and tone. Caption muted is the label dialog's own look,
-   until it is drawn as Figma draws it. */
-label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.swatch:not(.is-chosen) > .pill > .icon { display: none; }
 
 /* Fact row: one property of an object, in a card of them (an issue's, beside it): its label in Small/Regular muted in a
    104px column, then its value, which wraps. Kind=Text is the value as text; Kind=Editable, for whoever may change
@@ -680,7 +655,7 @@ a.row-branch:hover { text-decoration: underline; }
 /* Member row: avatar, name over email, when they joined, their role (a Value button that opens a menu) and more
    actions (a ghost icon button): nothing of its own beyond the row. */
 /* Pattern/Agent row: an agent at work, its Avatar Agent 24, its name over what it does now, which wraps, and its
-   status Tag: Working (Info), Watching (AI) or Idle (Neutral). */
+   status Pill: Working or Watching (AI), or Idle (Neutral). */
 .agent-row .row-meta { white-space: normal; }
 /* Activity/Item: one happening in a feed, in an .activity-list: the Avatar 20 of whoever did it, of any kind, the
    sentence in Small/Regular, which wraps, and how long ago in Caption, gap 8; items stack 16 apart inside the list's

@@ -12,7 +12,7 @@ import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { formField, select } from "../../../lib/ui/forms.js";
-import { statusWord } from "../../../lib/ui/status.js";
+import { pill, statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
 export const allowed = (can) => can("org.manage");
@@ -105,18 +105,18 @@ function removeProvider(org, p, refresh) {
 
 // modelsTable is the organization's models under a filter of their names (Filters), with how many there are: each one's
 // provider, what a million fresh input tokens, tokens read from its provider's cache and output tokens cost, the agents
-// on it, whether it is the default, and a tag on one its provider retires or the catalog no longer lists, which the
+// on it, whether it is the default, and a mark on one its provider retires or the catalog no longer lists, which the
 // note under them explains; a listed one that isn't the default has a menu that makes it the default. fail shows what
 // failed.
 function modelsTable(org, models, providers, refresh, fail) {
   const usedBy = (m) => m.agents.length ? h("span", { class: "settings-models-agents" }, m.agents.map((a) =>
     principal(a, { agent: true, org }))) : h("span", { class: "cell-muted" }, "No agent");
-  const tag = (m) => !m.listed ? h("span", { class: "tag tone-warning" }, "Unlisted")
-    : m.deprecationDate ? h("span", { class: "tag tone-warning" }, retires(m.deprecationDate)) : "";
+  const mark = (m) => !m.listed ? pill("Unlisted", { tone: "warning", glyph: "triangle-alert" })
+    : m.deprecationDate ? pill(retires(m.deprecationDate), { tone: "warning", glyph: "clock" }) : "";
   const row = (m) => h("tr", { "data-filter": m.name.toLowerCase() },
-    h("td", {}, h("span", { class: "settings-models-name" }, h("code", {}, m.name), tag(m))), h("td", {}, providerName(m.provider)),
+    h("td", {}, h("span", { class: "settings-models-name" }, h("code", {}, m.name), mark(m))), h("td", {}, providerName(m.provider)),
     ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => h("td", {}, h("code", {}, dollars(price)))), h("td", {}, usedBy(m)),
-    h("td", {}, m.default ? h("span", { class: "tag tone-info" }, icon("check"), "Default") : ""),
+    h("td", {}, m.default ? pill("Default", { tone: "info", glyph: "check" }) : ""),
     h("td", { class: "cell-actions" }, m.default || !m.listed ? "" : more("More for " + m.name, [
       ["Make default", "check", () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail)]])));
   const rows = models.map(row);

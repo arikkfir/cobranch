@@ -10,6 +10,7 @@ import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { checkbox, copyField, dateField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
+import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -63,10 +64,10 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
     const keyGone = !working.length;
     return h("tr", { class: keyGone ? "row-muted" : "", "data-filter": k.name.toLowerCase() },
       h("td", { class: "cell-two-lines" }, h("span", {}, k.name), hint ? h("code", {}, "cbk_…" + hint) : null),
-      h("td", {}, keyGone ? h("span", { class: "tag" }, revokedAt ? "Revoked" : "Expired")
+      h("td", {}, keyGone ? revokedAt ? pill("Revoked", { glyph: "ban" }) : pill("Expired", { glyph: "circle-x" })
         : grants ? rolesMenu(k.roles, "The roles " + k.name + " holds", (grantedRoles, revokedRoles) =>
           saveRoles(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path + "/" + k.id + "/roles", { roleID: r.id }), (r) => api("DELETE", path + "/" + k.id + "/roles/" + r.id))), true)
-          : k.roles.length ? k.roles.map((r) => h("span", { class: "tag tone-info" }, r.name)) : h("span", { class: "cell-muted" }, "No role")),
+          : k.roles.length ? k.roles.map((r) => pill(r.name, { tone: "info" })) : h("span", { class: "cell-muted" }, "No role")),
       h("td", { class: "cell-muted" }, when(k.createdAt)),
       h("td", { class: "cell-muted" }, keyGone ? (revokedAt ? "revoked " + ago(revokedAt) : "expired " + ago(newest(k, (s) => s.expiresAt))) : usedAt ? ago(usedAt) : "never"),
       h("td", { class: "cell-actions" }, keyGone

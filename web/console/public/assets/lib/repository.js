@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { frame, pageHeading } from "./layout.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
-import { crumbsOf, subjectOf, visibilities, visibilityTag, visiting } from "./organization.js";
+import { crumbsOf, subjectOf, visibilityPill, visiting } from "./organization.js";
 import { busyUntil, readStore } from "./reads.js";
 import { go, render } from "./router.js";
 import { base, carried, config, setCarried } from "./state.js";
@@ -14,6 +14,7 @@ import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 import { secondaryButton } from "./ui/actions.js";
 import { plainBanner } from "./ui/containers.js";
+import { pill } from "./ui/status.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
 // viewer's own, private to them, where the agents they ask work in the repository.
@@ -61,7 +62,6 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const path = "/orgs/" + org.slug + "/repos/" + repo.slug;
   const at = repoLinks(org, repo);
   const ctx = { org, repo, path, at, rest, can, orgCan, root };
-  const visibility = visibilities[repo.visibility];
   const headed = pageModule.heading === undefined || (typeof pageModule.heading === "function" ? pageModule.heading(rest) : pageModule.heading);
   const tabLinks = headed ? tabs.map(([t, m]) => [h("a", { class: "tab", href: root + (t ? "/" + t : ""), "data-nav": "", "aria-current": t === tabOf ? "page" : null }, m.nav.label), m]) : [];
   // A tab's count draws at once as it was read last, none for 0, and a count that fails to arrive leaves it so; a page
@@ -72,7 +72,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
   // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing
   // again. A count that fails to arrive leaves the heading as it was.
-  const mirrored = h("a", { class: "tag tone-neutral", href: root + "/settings/mirrors", "data-nav": "", hidden: true, title: "Exact copies of this repository on other Git hosts" });
+  const mirrored = pill("", { href: root + "/settings/mirrors", "data-nav": "", hidden: true, title: "Exact copies of this repository on other Git hosts" });
   const mirrorList = path + "/mirrors";
   const showMirrors = (n) => {
     mirrored.textContent = plural(n, "mirror");
@@ -87,9 +87,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     }, mirrorList + "#count"); // a key of its own: the Mirrors page draws again as the list changes
     return data.mirrors.length;
   }), true, showMirrors);
-  // A public repository's Tag says so in the tone and icon its lists give it; a private or an internal one's is quiet.
-  const visibilityShown = repo.visibility === "public" ? visibilityTag("public") : h("span", { class: "tag tone-neutral", title: visibility.title }, visibility.name);
-  const head = headed ? pageHeading({ title: repo.name, tag: [visibilityShown, mirrored],
+  const head = headed ? pageHeading({ title: repo.name, mark: [visibilityPill(repo.visibility), mirrored],
     description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
   const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: repo.slug, href: root }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });

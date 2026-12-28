@@ -16,7 +16,7 @@ import { render } from "../../lib/router.js";
 import { me } from "../../lib/state.js";
 import { link, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
-import { statusWord } from "../../lib/ui/status.js";
+import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
 export const accepts = (rest) => rest.length === 1;
@@ -104,7 +104,7 @@ function commitMeta(at, c) {
 // broughtBy is b, the branch that brought a commit, on its meta line: its live status icon and its name, which links
 // its page, or for an archived branch the Archived icon, its name, which links its archived page, and Archived.
 // Copy branch name follows the name.
-const broughtBy = (at, b) => b.archived ? [at.branchIcon(b, { size: 14 }), link(b.name, at.archived(b.id), { "data-nav": "" }), copyBranchName(b.name), h("span", { class: "tag" }, "Archived")]
+const broughtBy = (at, b) => b.archived ? [at.branchIcon(b, { size: 14 }), link(b.name, at.archived(b.id), { "data-nav": "" }), copyBranchName(b.name), pill("Archived", { glyph: "archive" })]
   : [at.branchIcon(b, { size: 14 }), link(b.name, at.branchPage(b.name), { "data-nav": "" }), copyBranchName(b.name)];
 
 // annotationWords are what a commit's Jobs line says of each annotation's status, after its name.

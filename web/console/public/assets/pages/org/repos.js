@@ -3,7 +3,7 @@ import { plural, since } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib/organization.js";
+import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
@@ -46,7 +46,7 @@ export const crumbs = [{ label: "Repositories" }];
 
 // heading is the page's title, what it holds and New repository, for a viewer holding repos.create; for a visitor, whose
 // home it is, the organization's name, as public, over what it shows them.
-export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, tag: visibilityTag("public"),
+export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, mark: visibilityPill("public"),
   description: "The repositories " + org.name + " makes public. Anyone may read them; its members change them." }) : pageHeading({ title: "Repositories",
   description: "Every repository " + org.name + " hosts. Push to one and Cobranch runs its pipelines, reviews the push and keeps the branch status current.",
   actions: can("repos.create") ? [primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
@@ -114,7 +114,7 @@ function repositoryRow(org, r, withVisibility) {
   return h("tr", {},
     h("td", { class: "cell-two-lines" }, icon("folder-git-2"), h("code", {}, h("a", { href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug)),
       r.description ? h("span", {}, r.description) : null),
-    withVisibility ? h("td", {}, visibilityTag(r.visibility)) : null,
+    withVisibility ? h("td", {}, visibilityPill(r.visibility)) : null,
     h("td", { class: "cell-mono" }, "main"),
     h("td", {}, s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
     h("td", {}, statusWord(main.tone, main.icon, main.word)),

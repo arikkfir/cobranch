@@ -1,4 +1,4 @@
-// Tests of what a thing is and how it stands (lib/ui/status.js): the markup of a pill, a Status word, a Status icon, a
+// Tests of what a thing is and how it stands (lib/ui/status.js): the markup of a Pill, a Status word, a Status icon, a
 // Status disc, a Code chip and a Key in every tone, size and state, and the name each gives to assistive technology. Run
 // with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -12,8 +12,14 @@ const glyph = (name, word) => icon(name, word).outerHTML;
 const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
 
 for (const { name, drawn, markup } of [
-  ...[...tones, "inverse"].map((tone) => ({ name: `a pill, ${tone}`, drawn: pill(tone, "check", "Passed"), markup: `<span class="badge tone-${tone}">${glyph("check")}Passed</span>` })),
-  { name: "a pill that says more", drawn: pill("success", "check", "Passed", "Succeeded"), markup: `<span class="badge tone-success" title="Succeeded">${glyph("check")}Passed</span>` },
+  { name: "a Pill, neutral unless told otherwise", drawn: pill("Private"), markup: `<span class="pill pill-neutral">Private</span>` },
+  ...[...tones, "quiet", "merged"].map((tone) => ({ name: "a Pill, " + tone, drawn: pill("Passed", { tone, glyph: "check" }), markup: `<span class="pill pill-${tone}">${glyph("check")}Passed</span>` })),
+  { name: "a Pill that says more, which its page lays out", drawn: pill("Archived", { title: "Archived yesterday", class: "issue-mark" }),
+    markup: `<span class="pill pill-neutral issue-mark" title="Archived yesterday">Archived</span>` },
+  { name: "a Pill whose words are elements", drawn: pill(["at ", h("code", {}, "1f3c")]), markup: `<span class="pill pill-neutral">at <code>1f3c</code></span>` },
+  { name: "a Pill that leads somewhere is a link", drawn: pill("Billing", { glyph: "boxes", href: "/acme/issues/ACME-7", "data-nav": "" }),
+    markup: `<a class="pill pill-neutral" href="/acme/issues/ACME-7" data-nav="">${glyph("boxes")}Billing</a>` },
+  { name: "a Pill that is pressed is a button", drawn: pill("Security", { tone: "danger", onclick() {} }), markup: `<button class="pill pill-danger" type="button">Security</button>` },
   ...[...tones, "merged"].map((tone) => ({ name: "a Status word, " + tone, drawn: statusWord(tone, "circle-check", "Live"),
     markup: `<span class="status-word status-word-m status-word-${tone}">${glyph("circle-check")}Live</span>` })),
   { name: "a Status word among captions", drawn: statusWord("danger", "octagon-alert", "2 blocked", { size: "s" }),
@@ -47,7 +53,7 @@ for (const { name, drawn, markup } of [
 const saidOf = (el) => (typeof el === "string" ? el : el.getAttribute("aria-hidden") ? "" : el.getAttribute("aria-label") ?? el.childNodes.map(saidOf).join(""));
 
 for (const { name, drawn, said } of [
-  { name: "a pill's name is its word", drawn: pill("success", "check", "Passed"), said: "Passed" },
+  { name: "a Pill's name is its word", drawn: pill("Passed", { tone: "success", glyph: "check" }), said: "Passed" },
   { name: "a Status word's name is its word", drawn: statusWord("success", "check", "Passed"), said: "Passed" },
   { name: "a Status icon's name is its word", drawn: statusIcon("success", "check", "Passed"), said: "Passed" },
   { name: "a Status icon in amber says its word once", drawn: statusIcon("warning", "eye", "In review"), said: "In review" },
@@ -57,8 +63,10 @@ for (const { name, drawn, said } of [
   test(name, () => assert.equal(saidOf(drawn), said));
 }
 
-test("a Status word that is pressed runs what it was given", () => {
-  let pressCount = 0;
-  statusWord("danger", "circle-x", "2 failed", { onclick: () => { pressCount++; } }).dispatchEvent(new Event("click"));
-  assert.equal(pressCount, 1);
+test("a Pill and a Status word that are pressed run what they were given", () => {
+  for (const build of [(attrs) => pill("Security", attrs), (attrs) => statusWord("danger", "circle-x", "2 failed", attrs)]) {
+    let pressCount = 0;
+    build({ onclick: () => { pressCount++; } }).dispatchEvent(new Event("click"));
+    assert.equal(pressCount, 1);
+  }
 });

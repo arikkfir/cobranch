@@ -2,7 +2,6 @@ import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
 import { h } from "./dom.js";
-import { icon } from "./icons.js";
 import { frame, notFound, pageHeading, showCard } from "./layout.js";
 import { checkButton } from "./menu.js";
 import { leavePreview, previewing } from "./preview.js";
@@ -12,6 +11,7 @@ import { base, me, orgs, roles, setAgents, setRoles } from "./state.js";
 import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
 import { select } from "./ui/forms.js";
+import { pill } from "./ui/status.js";
 
 export const roleSelect = (selected) => select(roles.map((r) => [r.id, r.name]), { name: "roleID", value: selected });
 
@@ -39,16 +39,16 @@ export const visibilities = {
   public: { name: "Public", title: "Anyone reads it, signed in or not." },
 };
 
-// The Tag each visibility shows in a list: its icon and tone.
-const visibilityTags = { private: { icon: "lock", tone: "warning" }, internal: { icon: "building-2", tone: "neutral" }, public: { icon: "globe", tone: "info" } };
+// The icon of each visibility.
+const visibilityIcons = { private: "lock", internal: "building-2", public: "globe" };
 
-// visibilityIcon is the icon that stands for a visibility, as its Tag shows it and the sidebar's badge on a repository.
-export const visibilityIcon = (visibility) => visibilityTags[visibility]?.icon || null;
+// visibilityIcon is the icon that stands for a visibility, as its Pill shows it and the sidebar's badge on a repository.
+export const visibilityIcon = (visibility) => visibilityIcons[visibility] || null;
 
-// visibilityTag is the Tag that says who reads a repository, by its visibility, as a list shows it, or an organization,
-// public as a visitor's home shows it.
-export const visibilityTag = (visibility) => h("span", { class: "tag tone-" + visibilityTags[visibility].tone, title: visibilities[visibility].title },
-  icon(visibilityTags[visibility].icon), visibilities[visibility].name);
+// visibilityPill is the Pill that says who reads a repository, by its visibility, or an organization, public as a
+// visitor's home shows it. Only public, which anyone reads, has a colour.
+export const visibilityPill = (visibility) => pill(visibilities[visibility].name,
+  { tone: visibility === "public" ? "info" : "neutral", glyph: visibilityIcons[visibility], title: visibilities[visibility].title });
 
 // visiting is whether the viewer visits org: they hold nothing of their own there (no org.read), so they read what it
 // makes public, as anyone does: a signed-out browser, or someone signed in who isn't a member. A Console page drawn

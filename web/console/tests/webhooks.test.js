@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { answered, branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, standingOf, wantedEvents, watchedIssues, watchHelp, watchTags, webhookBody }
+import { answered, branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventPills, isRepositoryPath, standingOf, wantedEvents, watchedIssues, watchHelp, watchPills, webhookBody }
   from "../public/assets/lib/webhookdata.js";
 
 test("webhookBody", async (t) => {
@@ -55,21 +55,21 @@ test("webhookBody", async (t) => {
   });
 });
 
-test("eventTags", async (t) => {
-  // shown is what the tags read, and whether they read as one that says every event.
-  const shown = (tags) => [tags].flat().map((tag) => [tag.className, tag.childNodes.join("")]);
+test("eventPills", async (t) => {
+  // shown is what the Pills read, and whether they read as one that says every event.
+  const shown = (pills) => pills.map((el) => [el.className, el.textContent]);
   const cases = [
-    { name: "every event is one tag", events: eventKinds.map(([kind]) => kind), want: [["tag tone-info", "Every event"]] },
-    { name: "some events are a tag each, in the Events field's order", events: ["run.ended", "push"], want: [["tag", "Push"], ["tag", "Run ended"]] },
-    { name: "an event the Console doesn't list yet shows by its API name", events: ["branch.renamed", "review.submitted"], want: [["tag", "Review submitted"], ["tag", "branch.renamed"]] },
+    { name: "every event is one Pill", events: eventKinds.map(([kind]) => kind), want: [["pill pill-info", "Every event"]] },
+    { name: "some events are a Pill each, in the Events field's order", events: ["run.ended", "push"], want: [["pill pill-neutral", "Push"], ["pill pill-neutral", "Run ended"]] },
+    { name: "an event the Console doesn't list yet shows by its API name", events: ["branch.renamed", "review.submitted"], want: [["pill pill-neutral", "Review submitted"], ["pill pill-neutral", "branch.renamed"]] },
     {
       name: "every event and one the Console doesn't list yet",
       events: [...eventKinds.map(([kind]) => kind), "branch.renamed"],
-      want: [["tag tone-info", "Every event"], ["tag", "branch.renamed"]],
+      want: [["pill pill-info", "Every event"], ["pill pill-neutral", "branch.renamed"]],
     },
   ];
   for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual(shown(eventTags(c.events)), c.want));
+    await t.test(c.name, () => assert.deepEqual(shown(eventPills(c.events)), c.want));
   }
 });
 
@@ -125,11 +125,11 @@ test("watchedIssues", async (t) => {
   }
 });
 
-test("watchTags", async (t) => {
-  // shown is what the tags read, and which icon each carries.
-  const shown = (tags) => tags.map((tag) => [tag.childNodes[0].className, tag.childNodes[1]]);
+test("watchPills", async (t) => {
+  // shown is what the Pills read, and which icon each carries.
+  const shown = (pills) => pills.map((el) => [el.childNodes[0].className, el.childNodes[1]]);
   const cases = [
-    { name: "a webhook that watches nothing has no tags", w: { branches: [], issues: [] }, want: [] },
+    { name: "a webhook that watches nothing has no Pills", w: { branches: [], issues: [] }, want: [] },
     {
       name: "branches come first, then issues by their number",
       w: { branches: ["live-3", "release/2.4"], issues: [12] },
@@ -137,10 +137,10 @@ test("watchTags", async (t) => {
     },
   ];
   for (const c of cases) {
-    await t.test(c.name, () => assert.deepEqual(shown(watchTags(c.w)), c.want));
+    await t.test(c.name, () => assert.deepEqual(shown(watchPills(c.w)), c.want));
   }
   await t.test("a branch carries the branch icon and an issue the issue icon", () => {
-    const [branch, issue] = watchTags({ branches: ["live-3"], issues: [12] });
+    const [branch, issue] = watchPills({ branches: ["live-3"], issues: [12] });
     assert.match(branch.children[0].innerHTML, /M18 9a9 9 0 0 1-9 9/);
     assert.match(issue.children[0].innerHTML, /r="1"/);
   });

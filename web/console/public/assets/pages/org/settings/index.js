@@ -2,7 +2,7 @@ import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
 import { icon } from "../../../lib/icons.js";
-import { roleSelect, visibilityTag } from "../../../lib/organization.js";
+import { roleSelect, visibilityPill } from "../../../lib/organization.js";
 import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
@@ -10,7 +10,8 @@ import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, failure } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, textField } from "../../../lib/ui/forms.js";
-import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
+import { pill } from "../../../lib/ui/status.js";
+import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };
 export const view = "organization.settings";
@@ -107,10 +108,10 @@ async function visibilitySection(org, manage) {
       meta: allowed ? "Only members read " + org.name + ", its repositories and its issues." : "Only members read " + org.name + ". This installation doesn’t allow public organizations; its administrator decides.",
       action: manage ? switchButton(true, toPublic, !allowed) : null });
   }
-  if (!allowed) return visibilityRow({ glyph: "globe", title: "Public, paused", tag: pausedTag(), action: manage ? switchButton(false, toPrivate) : null,
+  if (!allowed) return visibilityRow({ glyph: "globe", title: "Public, paused", aside: pausedPill(), action: manage ? switchButton(false, toPrivate) : null,
     meta: "This installation doesn’t allow public organizations now, so visitors find nothing; its administrator decides. " +
       (theirs ? org.name + " and " + theirs + " open again once it does." : org.name + " opens again once it does.") });
-  return visibilityRow({ glyph: "globe", title: "Public", tag: visibilityTag("public"), action: manage ? switchButton(false, toPrivate) : null,
+  return visibilityRow({ glyph: "globe", title: "Public", aside: visibilityPill("public"), action: manage ? switchButton(false, toPrivate) : null,
     meta: "Anyone, signed in or not, reads " + org.name + "’s name" +
       (publicCount === null ? " and the repositories it made public" : publicCount ? " and the " + countOf(publicCount) + " it made public" : "; none of its repositories is public yet") +
       ". Members, agents, spend and Settings stay private." });
@@ -149,7 +150,7 @@ function providerRows(org, providers, manage, change) {
     return h("div", { class: "card-row" }, icon("globe"),
       h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, p.name || p.id),
         h("span", { class: "card-row-meta" }, enabled ? "Members may sign in with it" : "Members can't sign in with it")),
-      h("span", { class: "tag " + (enabled ? "tone-success" : "tone-neutral") }, enabled ? "Enabled" : "Off"),
+      enabled ? pill("Enabled", { tone: "success", glyph: "circle-check" }) : pill("Off", { glyph: "circle-slash" }),
       manage ? h("div", { class: "card-row-actions" }, button) : null);
   }));
 }

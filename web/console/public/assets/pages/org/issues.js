@@ -5,11 +5,10 @@ import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
 import { h } from "../../lib/dom.js";
 import { epicHead } from "../../lib/epic.js";
-import { icon } from "../../lib/icons.js";
 import { assignToAgent, branchesCard, descriptionField, descriptionHelp, descriptionView, issueActivity, issueContext, issueFacts, issueHeader, noDescription,
   readIssue, relationsCard, sharedCard, subjectHelp } from "../../lib/issue.js";
 import { filesCard } from "../../lib/issuefiles.js";
-import { holdsIssues, issueCan, issueChoices, issuePath, issuesPath, issueStatuses, labelTag, labelTones, openFilter, sidebarIssueOrder, sidebarIssuePaths } from "../../lib/issues.js";
+import { holdsIssues, issueCan, issueChoices, issuePath, issuesPath, issueStatuses, labelPill, labelTones, openFilter, sidebarIssueOrder, sidebarIssuePaths } from "../../lib/issues.js";
 import { conditionOf, epicName, filterParams } from "../../lib/issueviews.js";
 import { pageHeading, recrumb } from "../../lib/layout.js";
 import { putChildren } from "../../lib/issuegroups.js";
@@ -21,6 +20,7 @@ import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../lib/ui/containers.js";
 import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
+import { pill } from "../../lib/ui/status.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
 // nav puts Issues in the sidebar, counting the open ones. Under it are the views first: All issues, Board, My issues for a
@@ -238,7 +238,7 @@ async function showLabels(org, main, can, head) {
     () => api("DELETE", path + "/" + l.id, undefined, { "If-Match": '"' + l.version + '"' }).then(refresh));
   const actions = head?.querySelector(".page-header-actions");
   if (actions) actions.replaceChildren(manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
-  const row = (l) => h("tr", {}, h("td", {}, labelTag(l)), h("td", { class: "cell-muted" }, l.description),
+  const row = (l) => h("tr", {}, h("td", {}, labelPill(l)), h("td", { class: "cell-muted" }, l.description),
     h("td", { class: "cell-number" }, link(String(l.issues), base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), { "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" })),
     manage ? h("td", { class: "cell-actions" }, ghostButton("Edit", { size: "xs", onclick: () => labelDialog(path, l, refresh) }),
       ghostButton("Delete", { size: "xs", onclick: () => remove(l) })) : null);
@@ -251,16 +251,16 @@ async function showLabels(org, main, can, head) {
 }
 
 // labelDialog makes a label, or changes l from the version shown, in a dialog: its name, in lower case, its colour
-// picked from Swatches that show the name as each colour's Tag, and its description; then refresh.
+// picked from Swatches that show the name as each colour's Pill, and its description; then refresh.
 function labelDialog(path, l, refresh) {
   const name = textField({ name: "name", required: true, maxlength: 50, value: l ? l.name : "", autocomplete: "off" });
   const description = textField({ name: "description", maxlength: 200, value: l ? l.description : "" });
-  const tags = [];
+  const shownNames = [];
   const swatches = h("div", { class: "swatches" }, Object.keys(labelTones).map((c) => {
-    const tag = h("span", { class: "tag tone-" + labelTones[c] }, icon("check"), h("span", {}, name.value || "label"));
-    tags.push(tag);
+    const shownName = h("span", {}, name.value || "label");
+    shownNames.push(shownName);
     const chosen = c === (l ? l.color : "blue");
-    return h("label", { class: "swatch" + (chosen ? " is-chosen" : ""), title: labelColors[c] }, h("input", { type: "radio", name: "color", value: c, checked: chosen, "aria-label": labelColors[c] }), tag);
+    return h("label", { class: "swatch" + (chosen ? " is-chosen" : ""), title: labelColors[c] }, h("input", { type: "radio", name: "color", value: c, checked: chosen, "aria-label": labelColors[c] }), pill(shownName, { tone: labelTones[c], glyph: "check" }));
   }));
   swatches.addEventListener("change", () => {
     for (const s of swatches.children) s.classList.toggle("is-chosen", s.firstChild.checked);
@@ -269,7 +269,7 @@ function labelDialog(path, l, refresh) {
     const at = name.selectionStart;
     name.value = name.value.toLowerCase();
     name.setSelectionRange(at, at);
-    for (const tag of tags) tag.lastChild.textContent = name.value || "label";
+    for (const shownName of shownNames) shownName.textContent = name.value || "label";
   });
   const body = () => ({ name: name.value, color: swatches.querySelector("input:checked").value, description: description.value });
   openDialog({ title: l ? "Edit label" : "New label", action: l ? "Save" : "Create label",

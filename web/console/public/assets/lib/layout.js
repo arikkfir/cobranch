@@ -55,16 +55,16 @@ function userMenu(anchor) {
 }
 
 // pageHeading is the heading a group of pages shares above their tabs, as a repository's and Settings' do: B's Page
-// header, its title with a tag beside it, what it is and the actions at its end, then its tabs (B's Tab), each a link
+// header, its title with a mark beside it, such as a Pill, what it is and the actions at its end, then its tabs (B's Tab), each a link
 // to its page.
-export const pageHeading = ({ title, tag, description, actions, tabs }) => h("div", { class: "app-page-heading" },
-  pageHeader({ title, tag, description, actions }), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": title }, tabs) : null);
+export const pageHeading = ({ title, mark, description, actions, tabs }) => h("div", { class: "app-page-heading" },
+  pageHeader({ title, mark, description, actions }), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": title }, tabs) : null);
 
-// pageHeader is B's Page header, the top of a page's content: its title, with a tag beside it, a line on what the page
+// pageHeader is B's Page header, the top of a page's content: its title, with a mark beside it, a line on what the page
 // holds, and its actions on the right, primary last.
-export const pageHeader = ({ title, tag, description, actions }) => h("header", { class: "page-header" },
+export const pageHeader = ({ title, mark, description, actions }) => h("header", { class: "page-header" },
   h("div", { class: "page-header-text" },
-    tag ? h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, title), tag) : h("h1", { class: "page-header-title" }, title),
+    mark ? h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, title), mark) : h("h1", { class: "page-header-title" }, title),
     description ? h("p", { class: "page-header-description" }, description) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 

@@ -8,6 +8,7 @@ import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { failure } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, optionsField, textField } from "../../../lib/ui/forms.js";
+import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Roles", order: 20 };
 export const view = "organization.roles";
@@ -45,7 +46,7 @@ async function showRoles(org, main, can, actions, open = null) {
     return h("div", { class: "card-row", "aria-selected": String(r.id === open) },
       icon("users"),
       h("div", { class: "card-row-text" },
-        h("span", { class: "card-row-title" }, r.name, h("span", { class: "tag" + (r.builtIn ? "" : " tone-info") }, r.builtIn ? "Built-in" : "Custom")),
+        h("span", { class: "card-row-title" }, r.name, r.builtIn ? pill("Built-in") : pill("Custom", { tone: "info" })),
         h("span", { class: "card-row-meta" }, (r.permissions.length === labels.length ? "Everything" : plural(r.permissions.length, "permission")) + " · " + holdersLabel(r))),
       h("div", { class: "card-row-actions" }, editable(r)
         ? [ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: () => redraw(r.id) }),

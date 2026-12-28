@@ -21,7 +21,7 @@ export const branchNumber = (b) => b.number ? "#" + b.number + " · " : "";
 // branchBadge is a branch's status as a pill.
 export function branchBadge(status) {
   const s = branchStatuses[status];
-  return pill(s.tone, s.icon, s.word);
+  return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
 
 // checkShort names an unmet check in a few words, as a merge card's title and a branch row say it.

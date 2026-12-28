@@ -1,9 +1,9 @@
 // Starlight's components, as an MDX page that the Console renders imports them from @astrojs/starlight/components
 // (frames/mdx-worker.js), and as an issue's MDX description uses them: Starlight's are Astro components, which only
-// Astro builds, so Cobranch's own stand in for them, drawn as the Console's components (components.css): a Badge as a
-// Tag, an Aside as a Banner, a Card as a Card, Steps as Steps and Tabs as a Tab bar over each tab's content. A class of
-// the document's own on each stands it among the document's blocks (ui/document.css). A component of Starlight's that
-// isn't here renders only its children.
+// Astro builds, so Cobranch's own stand in for them, drawn as the Console's components: a Badge as a Pill, an Aside as a Banner, a
+// Card as a Card, Steps as Steps and Tabs as a Tab bar over each tab's content. A class of the document's own on each
+// stands it among the document's blocks (ui/document.css). A component of Starlight's that isn't here renders only its
+// children.
 import { Children, isValidElement } from "../vendor/mdx/react.js";
 import { jsx, jsxs } from "../vendor/mdx/react-jsx-runtime.js";
 
@@ -29,7 +29,7 @@ const glyphs = {
 // words, and the bold, links and marks among them, run on as one text.
 const content = (children) => jsx("div", { className: "document-box-content", children });
 
-export const Badge = ({ text, variant }) => jsx("span", { className: "tag tone-" + (own(tones, variant) || "neutral"), children: text });
+export const Badge = ({ text, variant }) => jsx("span", { className: "pill pill-" + (own(tones, variant) || "neutral"), children: text });
 
 export const Aside = ({ type = "note", title, children }) => {
   const tone = own(tones, type) || "info";

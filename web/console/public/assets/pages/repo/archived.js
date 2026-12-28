@@ -25,6 +25,7 @@ import { secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
+import { pill } from "../../lib/ui/status.js";
 
 // archived/<id> shows an archived branch's page, as the Branch · Archived screens draw it. Its ID names it, since its
 // name is free for another branch; the page lights the repository's Branches tab, as a live branch's does.
@@ -143,8 +144,8 @@ function archivedTabBar({ path, at }, b, shownTab, changes) {
 // a viewer who may read issues.
 // Copy branch name follows the name.
 function archivedHeader({ org }, b) {
-  const title = h("div", { class: "branch-title" }, icon("archive"), h("h1", {}, b.name), copyBranchName(b.name), h("span", { class: "tag" }, "Archived"),
-    b.merged ? branchBadge("merged") : h("span", { class: "tag" }, "Not merged"));
+  const title = h("div", { class: "branch-title" }, icon("archive"), h("h1", {}, b.name), copyBranchName(b.name), pill("Archived", { glyph: "archive" }),
+    b.merged ? branchBadge("merged") : pill("Not merged", { glyph: "circle-slash" }));
   const commits = b.aheadCount ? plural(b.aheadCount, "commit") : "it";
   const into = [" into ", h("code", {}, "main")];
   const author = b.commit && b.commit.author;

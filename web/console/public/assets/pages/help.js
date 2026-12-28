@@ -6,8 +6,9 @@ import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateBadge, propertyIcon } from "../lib/issues.js";
+import { agentStateBadge, blockedByMark, propertyIcon } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
+import { visibilityPill } from "../lib/organization.js";
 import { answerLine } from "../lib/plan.js";
 import { principal } from "../lib/principal.js";
 import { base } from "../lib/state.js";
@@ -48,9 +49,8 @@ const section = (title, says, names, ...specimens) => h("section", { class: "spe
 // grid lays specimens out under column headings, a row of them per line, as the Figma page does.
 const grid = (heads, rows) => h("div", { class: "specimens-grid", style: "--columns: " + heads.length }, heads.map((t) => h("span", { class: "specimens-head" }, t)),
   rows.flat().map((cell) => h("div", {}, cell)));
-const statusPill = (s) => pill(s.tone, s.icon, s.word);
-const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
-const toneName = (t) => t === "ai" ? "AI" : t[0].toUpperCase() + t.slice(1);
+// statusPill is a status of a set, such as branchStatuses, as a Pill.
+const statusPill = (s) => pill(s.word, { tone: s.tone, glyph: s.icon });
 
 // holdStates lets a specimen hold a state that only a pointer or the keyboard gives: the Console's own rules for the
 // state then draw data-held's "hover", "pressed" and "focus" too, so a specimen shows what a person gets.
@@ -71,7 +71,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), tags(), avatars(), principals(), fields(), sentences(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), avatars(), principals(), fields(), sentences(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -133,12 +133,6 @@ function options() {
       boxes.map(([name, build]) => [name, ...[false, true].flatMap((checked) => states.map((state) => own(name, build)({ checked, ...state })))])),
     grid(["Option", "Default", "Disabled", "Without help"], boxes.map(([name, build]) => [name,
       ...[false, true].map((disabled) => option(build({ checked: true, disabled }), "What it picks", "What it means")), option(build({ checked: true }), "What it picks")])));
-}
-
-function tags() {
-  return section("Tags", "Tags label things (issue labels, environments, principal kinds). Square corners tell them apart from status pills. The AI tone marks anything an agent produced, its reviews included.",
-    [["Tag", ".tag .tone-*"]],
-    h("div", { class: "specimens-row" }, tones.map((t) => h("span", { class: "tag tone-" + t }, t === "ai" ? icon("sparkles") : null, toneName(t)))));
 }
 
 function avatars() {
@@ -276,9 +270,9 @@ function menus() {
 const keyLink = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
 // issueCard is an Issue card specimen, with a property of each kind.
 const issueCard = (key, subject, state = "") => h("article", { class: "issue-card" + state }, h("div", { class: "issue-card-head" }, keyLink(key),
-  h("span", { class: "tag tone-warning" }, icon("arrow-left"), h("span", {}, "Blocked by KF-57")), h("span", { class: "avatar" }, icon("user"))), h("span", { class: "issue-card-title" }, subject),
+  blockedByMark({ blockedBy: ["KF-57"] }), h("span", { class: "avatar" }, icon("user"))), h("span", { class: "issue-card-title" }, subject),
 h("div", { class: "issue-card-properties" }, h("span", {}, icon("signal-high"), "High"), h("span", { title: "Estimate" }, icon("ruler"), "M"), h("span", {}, icon("folder-git-2"), h("code", {}, "cobranch"))),
-h("div", { class: "issue-card-labels" }, h("span", { class: "tag tone-warning" }, "security"), h("span", { class: "tag tone-info" }, "api")),
+h("div", { class: "issue-card-labels" }, pill("security", { tone: "warning" }), pill("api", { tone: "info" })),
 h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" }, "feature/push-worker"), h("span", {}, "Reviewed")));
 // epicLine leads an epic's key with the icon that tells it from an issue.
 const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " epic-icon"; return [el, keyLink(key)]; };
@@ -293,7 +287,7 @@ function tables() {
   const rows = [["feature/push-worker", branchStatuses.processing, h("span", { class: "avatar" }, icon("user")), "Noa Levi", "2 minutes ago"],
     ["agent/eng-212-annotations", branchStatuses.ready, h("span", { class: "avatar avatar-agent" }, icon("bot")), "Reviewer", "1 hour ago"],
     ["fix/sign-in-redirect", branchStatuses.blocked, h("span", { class: "avatar avatar-unclaimed" }, icon("user")), "dana@example.com", "Yesterday"]];
-  return section("Tables", "Tables list objects of one kind: branches, commits, members. Header cells sit on bg/sunken; body rows are divided by border/default and hovered. SHAs, paths and branch names are mono. A cell may hold a badge, an avatar or a button instead of text.",
+  return section("Tables", "Tables list objects of one kind: branches, commits, members. Header cells sit on bg/sunken; body rows are divided by border/default and hovered. SHAs, paths and branch names are mono. A cell may hold a Pill, an avatar or a button instead of text.",
     [["Table/Header cell, Table/Cell", ".table"], ["Kind=Muted", ".cell-muted"], ["Kind=Mono", ".cell-mono"]],
     h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Branch", "Status", "Author", "Updated"].map((t) => h("th", {}, t)))),
       h("tbody", {}, rows.map(([branch, status, avatar, who, when]) => h("tr", {}, h("td", { class: "cell-mono" }, branch), h("td", {}, statusPill(status)),
@@ -392,7 +386,7 @@ function patterns() {
       ["Section header", ".section-header .section-header-title .section-header-description"], ["Filters", ".filters .filters-count"], ["Card/Row", ".card-row .card-row-wrapped .card-row-text .card-row-title .card-row-meta .card-row-actions .card-row-label"],
       ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Meter", ".meter .meter-share .meter-bar .meter-warning .meter-danger .meter-success"], ["Resize handle", ".resize-handle .resize-handle-grip"],
       ["Table/Cell Number, Actions, Two lines", ".cell-number .cell-actions .cell-two-lines"], ["Table/Cell Issue, Person, Unassigned, Branch", ".cell-issue .issue-key-link .cell-issue-subject .cell-person .cell-unassigned .cell-branch"],
-      ["Table/Cell Menu, Tags, Progress", ".cell-menu .cell-tags .cell-progress"], ["an epic's icon", ".epic-icon"], ["Table/Group header", ".table-group-header .table-group-label .table-group-count"],
+      ["Table/Cell Menu, Pills, Progress", ".cell-menu .cell-pills .cell-progress"], ["an epic's icon", ".epic-icon"], ["Table/Group header", ".table-group-header .table-group-label .table-group-count"],
       ["Table/Group row", ".table-group-row .table-group-row-level-2 .table-group-toggle"], ["a column's resize edge", ".table-resize"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-progress .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
       ["Table/Row Muted, Selected, Dragging", ".row-muted .row-selected .row-dragging"], ["Drop line", ".drop-line-before .drop-line-after"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
@@ -422,10 +416,10 @@ function patterns() {
     h("ul", { class: "list" },
       h("li", { class: "repository-row" }, icon("folder-git-2"), h("div", { class: "row-text" }, h("span", { class: "row-title" }, "website"),
         h("span", { class: "row-description" }, "The project's website and its docs."), h("span", { class: "row-meta" }, "12 branches · 2 ready to merge · updated 5 minutes ago")),
-        h("span", { class: "tag" }, "Private"))),
+        visibilityPill("private"))),
     h("ul", { class: "list" },
       h("li", { class: "issue-row" }, issueStatusIcon(issueStatuses.todo), h("code", { class: "row-mono" }, "DEV-42"), h("span", { class: "row-title" }, "Issue title"),
-        h("span", { class: "tag tone-info" }, "Git"), h("span", { class: "row-branch" }, icon("git-branch"), "feature/push-worker"), h("span", { class: "avatar" }, icon("user")))),
+        pill("Git", { tone: "info" }), h("span", { class: "row-branch" }, icon("git-branch"), "feature/push-worker"), h("span", { class: "avatar" }, icon("user")))),
     h("ul", { class: "list" },
       h("li", { class: "member-row" }, h("span", { class: "avatar avatar-32" }, icon("user")), text("Noa Levi", "noa@example.com"), h("span", { class: "row-aside" }, "Joined Oct 2026"),
         valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
@@ -434,14 +428,14 @@ function patterns() {
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("section", { class: "card" },
-      h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", h("span", { class: "tag" }, "Built-in")),
+      h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", pill("Built-in")),
         h("span", { class: "card-row-meta" }, "Everything · 2 hold it")), h("div", { class: "card-row-actions" }, ghostButton("View", { size: "xs" }))),
-      h("div", { class: "card-row", "aria-selected": "true" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Reviewer", h("span", { class: "tag tone-info" }, "Custom")),
+      h("div", { class: "card-row", "aria-selected": "true" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Reviewer", pill("Custom", { tone: "info" })),
         h("span", { class: "card-row-meta" }, "4 permissions · nobody holds it")), h("div", { class: "card-row-actions" }, ghostButton("Edit", { size: "xs", glyph: "pencil" }),
         ghostButton("Delete", { size: "xs" }))),
       h("div", { class: "card-row card-row-wrapped" }, icon("globe"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Public"),
         h("span", { class: "card-row-meta" }, "Anyone reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public: a wrapped meta takes as many lines as it needs.")),
-        h("span", { class: "tag tone-info" }, icon("globe"), "Public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))),
+        visibilityPill("public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))),
       h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, "Organization"), h("div", { class: "card-row-picks" },
         option(checkbox({ checked: true }), "Read the organization"), option(checkbox(), "Manage members"))),
       h("footer", { class: "card-footer" }, secondaryButton("Discard"), primaryButton("Save"))),
@@ -462,7 +456,7 @@ function patterns() {
         h("tr", { class: "row-dragging" }, h("td", {}, "The row being dragged"), h("td", { class: "cell-number" }, "7 MiB"), h("td", {})))),
     h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Issue"), h("th", {}, "Assignee"), h("th", {}, "Branch"))),
       h("tbody", {}, h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, issueStatusIcon(issueStatuses.in_review), keyLink("KF-42"),
-        h("span", { class: "cell-issue-subject" }, "Show pushes in the UI before the Git client returns"), h("span", { class: "tag tone-info" }, "Git"))),
+        h("span", { class: "cell-issue-subject" }, "Show pushes in the UI before the Git client returns"), pill("Git", { tone: "info" }))),
         h("td", {}, h("span", { class: "cell-person" }, h("span", { class: "avatar" }, icon("user")), "Noa Levi")), h("td", { class: "cell-mono" }, h("span", { class: "cell-branch" }, h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))),
         h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, issueStatusIcon(issueStatuses.canceled), keyLink("KF-51"), h("span", { class: "cell-issue-subject" }, "Public repositories"))),
           h("td", {}, h("span", { class: "cell-unassigned" }, "Unassigned")), h("td", {}, h("span", { class: "cell-unassigned" }, "–"))))),
@@ -474,7 +468,7 @@ function patterns() {
       h("tbody", {}, groupRow(1, true, "Todo", 1), groupRow(2, true, "Noa Levi", 1),
         h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, keyLink("KF-55"), h("span", { class: "cell-issue-subject" }, "CLI login"))),
           h("td", { class: "cell-menu" }, valueButton([propertyIcon("status", "todo", 14), h("span", {}, "Todo")], { size: "xs" })),
-          h("td", {}, h("span", { class: "cell-tags" }, h("span", { class: "tag tone-info" }, "cli"), h("span", { class: "tag tone-neutral" }, "docs")))),
+          h("td", {}, h("span", { class: "cell-pills" }, pill("cli", { tone: "info" }), pill("docs")))),
         groupRow(1, false, "Backlog", 2))),
     h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
       h("div", { class: "board-cell" }, h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, epicLine("KF-70"), h("span", { class: "avatar" }, icon("user"))), h("span", { class: "issue-card-title" }, "Sign in with a passkey"),
@@ -493,12 +487,12 @@ function patterns() {
         h("span", { class: "avatar avatar-agent" }, icon("bot")), h("span", {}, "Builder"))))),
     h("ol", { class: "list" }, h("li", { class: "event-row" }, h("span", {}, "Arik Kfir assigned Builder · moved it to In progress"), h("time", {}, "yesterday"))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
-      h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, h("span", { class: "tag tone-" + tone }, icon("check"), h("span", {}, "bug"))))),
+      h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
     h("section", { class: "card" }, [["push-timeout.png", "Picture · 44 KiB · Arik Kfir, yesterday", true, true], ["push-worker.log", "Text · 1.8 MiB · Builder, 12 minutes ago", true],
       ["customer-report.pdf", "File · 640 KiB · Arik Kfir, 2 minutes ago", false]].map(([name, meta, open, picture]) => h("div", { class: "file-row" },
       h("span", { class: "file-row-lead" }, picture ? h("img", { src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#0d1520" d="M0 0h48v32H0z"/></svg>'), alt: "" }) : icon("file")),
       h("div", { class: "file-row-text" }, h("a", { class: "file-row-name", href: "#" }, name), h("span", { class: "file-row-meta" }, meta)),
-      h("div", { class: "file-row-actions" }, h("span", { class: "tag" }, icon(open ? "users" : "lock"), open ? "Everyone who reads this issue" : "Its own access"),
+      h("div", { class: "file-row-actions" }, pill(open ? "Everyone who reads this issue" : "Its own access", { glyph: open ? "users" : "lock" }),
         open ? null : ghostButton("Open to readers", { size: "xs" }), iconButton("ellipsis", "More for " + name))))),
     h("ul", { class: "list" }, [["Builder", "Implementing KF-57 on agent/kf-57-annotation-api", "ai", "loader-circle", "Working"], ["Researcher", "Waiting for a task", "neutral", "circle", "Idle"]]
       .map(([name, does, tone, glyph, word]) => h("li", { class: "agent-row" }, h("span", { class: "avatar avatar-agent avatar-24" }, icon("bot")),
@@ -508,7 +502,7 @@ function patterns() {
       ["circle-alert", "warning", "Security", true, ["Changes requested on ", commitSample("9f3c2e1"), " · task #14"], "Review again"],
       ["loader-circle", "info", "Migrations", false, ["Reviewing ", commitSample("9f3c2e1"), " · task #16"], null],
       ["circle-pause", "neutral", "Reviewer", false, "Waiting for a member to start it · task #15", "Start review"]].map(([glyph, tone, name, required, detail, action]) =>
-      h("li", { class: "reviewer-row" }, statusIcon(tone, glyph), principal({ id: name, displayName: name, username: name.toLowerCase() }, { agent: name !== "dana" }), required ? h("span", { class: "tag" }, "Required") : null,
+      h("li", { class: "reviewer-row" }, statusIcon(tone, glyph), principal({ id: name, displayName: name, username: name.toLowerCase() }, { agent: name !== "dana" }), required ? pill("Required") : null,
         h("span", { class: "reviewer-row-detail" }, detail), action ? ghostButton(action, { size: "xs" }) : null))),
     h("section", { class: "card" }, h("ol", { class: "activity-list" },
       h("li", { class: "activity-item" }, h("span", { class: "avatar" }, icon("user")), h("span", {}, "Noa Levi approved ", commitSample("3c9d0e2"), " on fix/sign-in-redirect"), h("time", {}, "4 min")),

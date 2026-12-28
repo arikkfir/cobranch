@@ -6,6 +6,7 @@ import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers
 import { base } from "../../../lib/state.js";
 import { link } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Reviewers", order: 37 };
 
@@ -29,9 +30,9 @@ export default async ({ org, repo, path, follow }) => {
     : link("main’s /cobranch.yaml · line " + r.line, base + org.slug + "/" + repo.slug + "/blob/main/cobranch.yaml#L" + r.line, { "data-nav": "" });
   const row = (r) => {
     const name = r.agent ? principal(r.agent, { agent: true, org }) : r.agentName;
-    const tags = [r.required ? h("span", { class: "tag" }, "Required") : null, r.agent ? null : h("span", { class: "tag tone-warning" }, "No such agent")];
+    const marks = [r.required ? pill("Required") : null, r.agent ? null : pill("No such agent", { tone: "warning", glyph: "triangle-alert" })];
     const line = r.agent ? instructionsLine(r) : "No agent of the repository or the organization is named " + r.agentName + ", so nothing reviews for it.";
-    return h("tr", {}, reviewerCell(name, tags, line), reviewsCell(r), h("td", {}, defined(r)));
+    return h("tr", {}, reviewerCell(name, marks, line), reviewsCell(r), h("td", {}, defined(r)));
   };
   return [header, h("table", { class: "table reviewers-table reviewers-table-repo" },
     h("thead", {}, h("tr", {}, h("th", {}, "Reviewer"), h("th", {}, "Reviews"), h("th", {}, "Defined in"))), h("tbody", {}, list.map(row)))];

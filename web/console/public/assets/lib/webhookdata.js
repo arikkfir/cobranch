@@ -1,9 +1,8 @@
 // What the Console makes of webhooks' data, apart from the page that draws them (lib/webhooks.js): the events a
 // webhook may want, what it watches, the webhooks a header may copy from, the body its form sends, and how its
 // deliveries read.
-import { h } from "./dom.js";
 import { capitalized } from "./format.js";
-import { icon } from "./icons.js";
+import { pill } from "./ui/status.js";
 
 // eventKinds are the events a webhook may want, by the API's name and as the Console labels them, in the order its
 // Events field lists them: down the first column, then the second.
@@ -30,12 +29,12 @@ export const answered = (d) => {
 export const standingOf = (d) => d.state === "delivered" ? ["success", "circle-check", "Delivered"] : d.state === "failed" ? ["danger", "circle-x", "Failed"]
   : d.attemptCount ? ["warning", "refresh-cw", "Retrying"] : ["info", "clock", "Pending"];
 
-// eventTags are the events a webhook wants as tags, in the order of eventKinds, or one that says it wants every event;
+// eventPills are the events a webhook wants as Pills, in the order of eventKinds, or one that says it wants every event;
 // a kind the Console doesn't list yet follows by its API name.
-export const eventTags = (events) => {
-  const unlisted = events.filter((kind) => !kindLabels.has(kind)).map((kind) => h("span", { class: "tag" }, kind));
-  if (eventKinds.every(([kind]) => events.includes(kind))) return [h("span", { class: "tag tone-info" }, "Every event"), ...unlisted];
-  return [...eventKinds.filter(([kind]) => events.includes(kind)).map(([, label]) => h("span", { class: "tag" }, label)), ...unlisted];
+export const eventPills = (events) => {
+  const unlisted = events.filter((kind) => !kindLabels.has(kind)).map((kind) => pill(kind));
+  if (eventKinds.every(([kind]) => events.includes(kind))) return [pill("Every event", { tone: "info" }), ...unlisted];
+  return [...eventKinds.filter(([kind]) => events.includes(kind)).map(([, label]) => pill(label)), ...unlisted];
 };
 
 // wantedEvents are the events a webhook's form sends: the kinds checked, and those of the webhook's own the Console
@@ -98,11 +97,11 @@ export function watchedIssues(text) {
   });
 }
 
-// watchTags are the branches and issues a webhook watches, as tags, branches first. A webhook that watches neither has
+// watchPills are the branches and issues a webhook watches, as Pills, branches first. A webhook that watches neither has
 // none, and gets every event it wants.
-export const watchTags = (w) => [
-  ...w.branches.map((name) => h("span", { class: "tag" }, icon("git-branch"), name)),
-  ...w.issues.map((n) => h("span", { class: "tag" }, icon("circle-dot"), "#" + n)),
+export const watchPills = (w) => [
+  ...w.branches.map((name) => pill(name, { glyph: "git-branch" })),
+  ...w.issues.map((n) => pill("#" + n, { glyph: "circle-dot" })),
 ];
 
 // copyLabel is how a webhook reads where a header copies from it: its receiver's host and the last two parts of its

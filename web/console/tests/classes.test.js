@@ -9,7 +9,7 @@ import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
-import { codeChip, key, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
+import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -152,7 +152,7 @@ function drawnForms() {
 }
 function drawnStatuses() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
-  return [...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
+  return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K")];
 }

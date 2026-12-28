@@ -17,7 +17,7 @@ import { config, me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
-import { statusWord } from "../../lib/ui/status.js";
+import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const nav = { label: "Branches", order: 0 };
 export const view = "repository.branches";
@@ -175,7 +175,7 @@ function branchMeta(at, b) {
 // where to clone the repository from.
 export function mergeCard({ org, repo }, main) {
   const r = main.requirements;
-  const requires = r.annotations.length ? h("span", { class: "fact-row-tags" }, r.annotations.map((n) => h("span", { class: "tag" }, n)))
+  const requires = r.annotations.length ? h("span", { class: "fact-row-pills" }, r.annotations.map((n) => pill(n)))
     : "Nothing besides the queue";
   const reviews = reviewsWords(r.reviews);
   const url = config.gitURL ? config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : config.gitSSHURL ? config.gitSSHURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
@@ -204,15 +204,17 @@ export function environmentsCard(at, root, environments) {
     return h("li", { class: "environment-row" },
       h("span", { class: "row-name" }, h("a", { class: "row-mono", href: at.environment(e.id), "data-nav": "", title: ref ? e.target.displayName + " · " + ref : name }, name),
         candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null),
-      environmentTag(e));
+      environmentPill(e));
   }))
     : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches.")));
 }
 
-// environmentTag is how an environment stands, as a tag: Paused, its health when it is degraded or missing, Syncing
+// environmentPill is how an environment stands, as a Pill: Paused, its health when it is degraded or missing, Syncing
 // while a delivery runs, else Synced, Error once the controller gave up, or Drift.
-function environmentTag(e) {
-  const [tone, word] = e.paused ? ["neutral", "Paused"] : e.health === "degraded" ? ["danger", "Degraded"] : e.health === "missing" ? ["danger", "Missing"]
-    : e.latestDelivery && ["queued", "rendering", "applying"].includes(e.latestDelivery.state) ? ["info", "Syncing"] : e.state === "sync" ? ["success", "Synced"] : e.state === "error" ? ["danger", "Error"] : ["neutral", "Drift"];
-  return h("span", { class: "tag tone-" + tone }, word);
+function environmentPill(e) {
+  const [tone, glyph, word] = e.paused ? ["neutral", "circle-pause", "Paused"] : e.health === "degraded" ? ["danger", "circle-x", "Degraded"]
+    : e.health === "missing" ? ["danger", "circle-slash", "Missing"]
+      : e.latestDelivery && ["queued", "rendering", "applying"].includes(e.latestDelivery.state) ? ["info", "loader-circle", "Syncing"]
+        : e.state === "sync" ? ["success", "circle-check", "Synced"] : e.state === "error" ? ["danger", "circle-x", "Error"] : ["neutral", "triangle-alert", "Drift"];
+  return pill(word, { tone, glyph });
 }

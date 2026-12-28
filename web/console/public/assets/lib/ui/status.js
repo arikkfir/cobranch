@@ -1,8 +1,8 @@
-// How a thing stands and what it is, as Figma's Components page draws them (ui/status-and-people.css): a Status word, a
-// Status icon, a Status disc, a Code chip and a Key, and a pill beside a title (components.css). Every page draws them
-// here, so a change to their markup is one change. A tone is one of the status language's: neutral, info, success, warning,
-// danger, ai, which is agents' alone, or merged, which is final and inverse for a pill. The attributes a builder takes are
-// its element's own, such as title, and class for what its page's layout says of it.
+// How a thing stands and what it is, as Figma's Components page draws them (ui/status-and-people.css): a Pill, a Status
+// word, a Status icon, a Status disc, a Code chip and a Key. Every page draws them here, so a change to their markup is
+// one change. A tone is one of the status language's: neutral, info, success, warning, danger, ai, which is agents' alone,
+// or merged, which is final. The attributes a builder takes are its element's own, such as title, and class for what its
+// page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
@@ -14,8 +14,9 @@ function spoken(classes, { class: layoutClass, ...attrs }, ...children) {
   return h(tag, { class: layoutClass ? classes + " " + layoutClass : classes, ...(tag === "button" ? { type: "button" } : {}), ...attrs }, ...children);
 }
 
-// pill is a Badge: word after its icon, on tone's tint; title says more under the pointer.
-export const pill = (tone, glyph, word, title) => h("span", { class: "badge tone-" + tone, title: title || null }, icon(glyph), word);
+// pill is a Pill, a status or a label: its content, words or elements, on the tint of tone, after the icon glyph names,
+// if any. tone may also be quiet, for a label without a tint.
+export const pill = (content, { tone = "neutral", glyph, ...attrs } = {}) => spoken(`pill pill-${tone}`, attrs, glyph ? icon(glyph) : null, content);
 
 // statusWord is a Status word: how a thing stands in a row or a line of facts, by an icon, a word and a colour. size is
 // m, or s among captions.

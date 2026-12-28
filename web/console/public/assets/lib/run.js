@@ -121,7 +121,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
 }
 
 // statusBadge is a run's status as its job's annotation says it, its state and why in its tooltip.
-const statusBadge = (r) => { const s = annotationStatusOf(r); return pill(s.tone, s.icon, s.word, stateWords(r)); };
+const statusBadge = (r) => { const s = annotationStatusOf(r); return pill(s.word, { tone: s.tone, glyph: s.icon, title: stateWords(r) }); };
 
 // metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
 // queued it, when it started or why it hasn't, how long it waited and then ran, by steps as the page has them, how long it has left, for a

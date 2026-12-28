@@ -13,7 +13,7 @@ import { plural } from "./format.js";
 import { avatar, icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
-import { agentStateBadge, holdsIssues, issueCan, issueChoices, issuePath, item, labelTag, propertyIcon } from "./issues.js";
+import { agentStateBadge, holdsIssues, issueCan, issueChoices, issuePath, item, labelPill, propertyIcon } from "./issues.js";
 import { issueTable } from "./issuetable.js";
 import { agentStates, alikeProperties, changedParts, changesOf, conditionOf, conditionWords, editedCondition, epicName, epicsAsked, filterProperties, groupProperties, groupWords, issueEstimates,
   issueKinds, issueNumber, issuePriorities, laidOut, laneProperties, listedKind, operatorOf, operatorsOf, operatorWords, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
@@ -411,7 +411,7 @@ export function valueChoices(v, property) {
     case "estimate": return Object.entries(issueEstimates).map(([value, e]) => ({ value, word: e.word, lead: propertyIcon("estimate", value) }));
     case "assignee": case "creator": return people();
     case "agent": return Object.keys(agentStates).map((value) => ({ value, word: agentStateBadge(value) }));
-    case "labels": return labels.map((l) => ({ value: l.id, word: labelTag(l) }));
+    case "labels": return labels.map((l) => ({ value: l.id, word: labelPill(l) }));
     case "epic": return [...epics.filter((e) => e.open), ...epics.filter((e) => !e.open)].map((e) => ({ value: String(e.number), word: epicName(e), lead: propertyIcon("epic") }));
     case "repository": return repositories.map((r) => ({ value: r.id, word: r.slug, lead: propertyIcon("repository", r) }));
   }

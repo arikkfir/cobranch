@@ -13,6 +13,7 @@ import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
 import { banner, cardNote, failure } from "./ui/containers.js";
 import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
+import { pill } from "./ui/status.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
 // download is set.
@@ -80,8 +81,8 @@ function fileRow(page, a, write) {
     h("div", { class: "file-row-text" }, a.readable ? h("a", { class: "file-row-name", href: artifactHref(org, a), "data-nav": "" }, a.title) : h("span", { class: "file-row-name" }, a.title),
       h("span", { class: "file-row-meta", title: "Added " + whenExactly(a.attachedAt) },
         separated([typeOf(a), size(a.size), (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt)]))),
-    h("div", { class: "file-row-actions" }, a.openToReaders ? h("span", { class: "tag" }, icon("users"), "Everyone who reads this issue")
-      : h("span", { class: "tag", title: "Its owner, and those it is shared with, open it" }, icon("lock"), "Its own access"),
+    h("div", { class: "file-row-actions" }, a.openToReaders ? pill("Everyone who reads this issue", { glyph: "users" })
+      : pill("Its own access", { glyph: "lock", title: "Its owner, and those it is shared with, open it" }),
     a.manageable && !a.openToReaders ? ghostButton("Open to readers", { size: "xs", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }) : null, more));
 }
 

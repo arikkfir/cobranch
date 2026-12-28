@@ -177,17 +177,17 @@ const placed = (card) => {
 test("counting a file's threads", async (t) => {
   const cases = [
     { name: "no threads show no count", threads: [], want: ["none", "none", "none", "none"] },
-    { name: "an open thread counts amber", threads: [thread("t1", "h1", "a.go")], want: ["1 / 0 tone-warning", "none", "none", "none"] },
+    { name: "an open thread counts amber", threads: [thread("t1", "h1", "a.go")], want: ["1 / 0 pill-warning", "none", "none", "none"] },
     { name: "resolved threads alone count grey", threads: [thread("t1", "h1", "b.go", resolved), thread("t2", "old", "b.go", { ...resolved, outdated: true })],
-      want: ["none", "0 / 2 tone-neutral", "none", "none"] },
+      want: ["none", "0 / 2 pill-neutral", "none", "none"] },
     { name: "open and resolved count together, amber", threads: [thread("t1", "h1", "a.go"), thread("t2", "h1", "a.go", resolved)],
-      want: ["1 / 1 tone-warning", "none", "none", "none"] },
+      want: ["1 / 1 pill-warning", "none", "none", "none"] },
     { name: "a renamed file counts threads on its old path", threads: [thread("t1", "b0", "old/c.go"), thread("t2", "h1", "c.go")],
-      want: ["none", "none", "2 / 0 tone-warning", "none"] },
+      want: ["none", "none", "2 / 0 pill-warning", "none"] },
     { name: "an open thread on a commit the branch moved on from counts too", threads: [thread("t1", "old", "d.go", { outdated: true })],
-      want: ["none", "none", "none", "1 / 0 tone-warning"] },
+      want: ["none", "none", "none", "1 / 0 pill-warning"] },
     { name: "a thread whose lines moved to a renamed file counts there", threads: [thread("t1", "old", "gone/c.go", movedTo("c.go"))],
-      want: ["none", "none", "1 / 0 tone-warning", "none"] },
+      want: ["none", "none", "1 / 0 pill-warning", "none"] },
     { name: "a thread on no line counts nowhere", threads: [{ id: "t1", version: 1, messages: [] }], want: ["none", "none", "none", "none"] },
   ];
   for (const c of cases) {
@@ -344,7 +344,7 @@ test("following the chat's updates", async (t) => {
       await tick();
       assert.deepEqual(placed(cards[0]), c.want);
       assert.deepEqual(all(cards[0], hasClass("chat-message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
-      assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " tone-warning" : " tone-neutral"));
+      assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " pill-warning" : " pill-neutral"));
     });
   }
 });

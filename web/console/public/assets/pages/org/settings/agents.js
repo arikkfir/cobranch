@@ -14,6 +14,7 @@ import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
+import { pill } from "../../../lib/ui/status.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };
@@ -63,11 +64,11 @@ async function showAgents(org, main, can, editing, saved = false) {
   if (!open) followLists([[path, list.tag], ...(modelList ? [[modelsPath, modelList.tag]] : [])], () => error.el.isConnected, () => redraw(editing, saved));
 }
 
-// modelCell is the model agent a runs on, as a list of agents shows it: Not set without one, and over a tag when the
+// modelCell is the model agent a runs on, as a list of agents shows it: Not set without one, and beside a mark when the
 // organization's models, which the installation's catalog brings, lack it, as its tasks fail until it gets another.
 const modelCell = (models, a) => !a.model ? h("td", { class: "settings-agents-unset" }, "Not set")
   : inCatalog(models, a) ? h("td", { class: "cell-mono" }, a.model)
-    : h("td", { class: "cell-mono" }, h("span", { class: "settings-agents-model" }, h("span", {}, a.model), h("span", { class: "tag tone-warning" }, "Not in the catalog")));
+    : h("td", { class: "cell-mono" }, h("span", { class: "settings-agents-model" }, h("span", {}, a.model), pill("Not in the catalog", { tone: "warning", glyph: "triangle-alert" })));
 
 // repositoryAgents lists the agents the organization's repositories declare (Settings · Agents, Repository agents),
 // read-only: the repository of each, linking to it, the model it runs on, marked when models lack it, its image, the

@@ -129,7 +129,7 @@ test("the header names the open issues that block the issue", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const header = issueHeader(page(["issues.read", "issues.write"], c.issue));
-      assert.deepEqual(byClass(header, "tone-warning").map((x) => [textOf(x), x.getAttribute("title")]), c.want);
+      assert.deepEqual(byClass(header, "pill-warning").map((x) => [textOf(x), x.getAttribute("title")]), c.want);
     });
   }
 });

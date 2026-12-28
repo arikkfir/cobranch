@@ -6,13 +6,14 @@ import { ago, capitalized, commitLink, plural, separated, shownTask, since, when
 import { icon, machineAvatar } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { visibilities } from "../../lib/organization.js";
+import { visibilityPill } from "../../lib/organization.js";
 import { author as principalAuthor, authorFace, principalParts } from "../../lib/principal.js";
 import { repoLinks } from "../../lib/repository.js";
 import { reviewerState, reviewingShort, reviewsWhat } from "../../lib/reviewerdata.js";
 import { base } from "../../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { pill } from "../../lib/ui/status.js";
 
 // nav puts Activity in the sidebar beside Overview.
 export const nav = { label: "Activity", order: 5, icon: "activity" };
@@ -113,15 +114,15 @@ function repositoriesCard(org, list, can) {
   const row = (r) => h("li", { class: "repository-row" }, icon("folder-git-2"), h("div", { class: "row-text" },
     h("a", { class: "row-title", href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug),
     r.description ? h("span", { class: "row-description" }, r.description) : null, h("span", { class: "row-meta" }, meta(r.summary))),
-  h("span", { class: "tag", title: visibilities[r.visibility]?.title }, visibilities[r.visibility]?.name || capitalized(r.visibility)));
+  visibilityPill(r.visibility));
   return card("Repositories", list.length ? link("View all", base + org.slug + "/repos", { "data-nav": "" }) : null,
     list.length ? h("ul", { class: "list" }, shownRepos.map(row)) : emptyState("folder-git-2", "No repository yet",
       can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
       can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 }
 
-// The states an agent at work shows, as its Tag says them, in the order the card lists them.
-const agentStates = [{ word: "Working", tone: "info" }, { word: "Watching", tone: "ai" }, { word: "Idle", tone: "neutral" }];
+// The states an agent at work shows, as its Pill says them, in the order the card lists them.
+const agentStates = [{ word: "Working", icon: "loader-circle", tone: "ai" }, { word: "Watching", icon: "eye", tone: "ai" }, { word: "Idle", icon: "circle", tone: "neutral" }];
 
 // agentsCard is Agents at work: each agent as an Agent row, its name linked to its page over what it does now, and
 // whether it works on a task (running, or waiting for an answer, as its own page counts it; a running one is named
@@ -140,7 +141,7 @@ function agentsCard(org, agents, working, reviewers, can) {
   const row = ({ a, state, does }) => {
     const named = principalParts(a, { agent: true, org, size: 24 }, "row-title");
     return h("li", { class: "agent-row" }, named.avatar, h("div", { class: "row-text" }, named.name, h("span", { class: "row-meta" }, does)),
-      h("span", { class: "tag tone-" + state.tone }, state.word));
+      pill(state.word, { tone: state.tone, glyph: state.icon }));
   };
   return card("Agents at work", null, rows.length ? h("ul", { class: "list" }, rows.map(row)) : cardNote(["No agent yet.",
     can("agents.create") ? secondaryButton("Make an agent", { size: "xs", href: base + org.slug + "/agents", "data-nav": "" }) : null], "activity-none"));

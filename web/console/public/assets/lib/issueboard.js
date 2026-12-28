@@ -15,7 +15,7 @@ import { icon, principalAvatar } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, putChildren, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelTag, mayMove, moveDialog, needsYouTag, progressMeter, progressWords, propertyIcon } from "./issues.js";
+import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, progressWords, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
 import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { go } from "./router.js";
@@ -88,7 +88,7 @@ const groupHeader = (property, g) => h("div", { class: "table-group-header" }, g
 // branches. While saving, a spinner leads the assignee, and the card stays.
 export function issueCard(t, i, saving = false) {
   const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
-  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null, needsYouTag(i),
+  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null, needsYouMark(i),
     saving ? icon("loader-circle", "Saving") : null, shows("assignee") && i.assignee ? principalAvatar(i.assignee) : null].filter(Boolean);
   const properties = t.shown.properties.filter(shows).map((p) => cardProperty(t, i, p)).filter(Boolean);
   const branches = shows("branches") ? i.branches : [];
@@ -99,7 +99,7 @@ export function issueCard(t, i, saving = false) {
   shows("epic") && i.epic ? h("div", { class: "issue-card-epic" }, propertyIcon("epic"), subjectLine(i.epic.title)) : null,
   shows("progress") && i.progress ? h("div", { class: "issue-card-progress" }, progressMeter(i.progress), progressWords(i.progress)) : null,
   properties.length ? h("div", { class: "issue-card-properties" }, properties) : null,
-  shows("labels") && i.labels.length ? h("div", { class: "issue-card-labels" }, i.labels.map(labelTag)) : null,
+  shows("labels") && i.labels.length ? h("div", { class: "issue-card-labels" }, i.labels.map(labelPill)) : null,
   branches.slice(0, shownBranchCount).map((b) => cardBranch(t, b)),
   branches.length > shownBranchCount ? h("div", { class: "issue-card-properties" }, h("span", {}, "+" + (branches.length - shownBranchCount) + (branches.length === shownBranchCount + 1 ? " more branch" : " more branches"))) : null);
 }

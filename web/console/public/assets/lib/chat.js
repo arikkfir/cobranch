@@ -18,7 +18,7 @@ import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { pill, statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
 export const lineLabel = (a) => a.path + ":" + a.startLine + (a.endLine > a.startLine ? "–" + a.endLine : "");
@@ -233,20 +233,20 @@ export function threadBoard(s, o) {
   };
 
   // asker picks the agent a message asks, beside its text: Ask opens the agents that work here in a menu above form,
-  // and picking one of them in the @ menu asks it too (askMentioned). The agent picked shows as its tag at the start
+  // and picking one of them in the @ menu asks it too (askMentioned). The agent picked shows as its pill at the start
   // of form, in Ask's place, whose × asks nobody again, and the text's placeholder asks it.
   const asker = (form, text) => {
     const placeholder = text.placeholder;
     let picked = null;
     const ask = h("button", { class: "app-pane-ask", type: "button", "aria-haspopup": "menu", title: "Ask one of the organization's agents" }, icon("sparkles"), h("span", {}, "Ask"));
-    const tag = h("span", { class: "tag tone-ai app-pane-asked", hidden: true });
+    const asked = h("span", { class: "app-pane-asked", hidden: true });
     const pick = (a) => {
       picked = a;
       ask.hidden = !!a;
-      tag.hidden = !a;
+      asked.hidden = !a;
       text.placeholder = a ? "Ask " + a.name : placeholder;
-      tag.replaceChildren(...(a ? [icon("sparkles"), h("span", {}, a.name), h("button", { type: "button", "aria-label": "Ask nobody", title: "Ask nobody",
-        onclick: () => { pick(null); text.focus(); } }, icon("x"))] : []));
+      asked.replaceChildren(...(a ? [pill([h("span", {}, a.name), h("button", { type: "button", "aria-label": "Ask nobody", title: "Ask nobody",
+        onclick: () => { pick(null); text.focus(); } }, icon("x"))], { tone: "ai", glyph: "sparkles" })] : []));
     };
     const menu = (list) => (close) => [h("div", { class: "app-ask-menu-heading", "aria-hidden": "true" }, "Ask an agent"),
       list.length ? list.map((a) => h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => {
@@ -263,7 +263,7 @@ export function threadBoard(s, o) {
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);
     };
-    return { tag, ask, askMentioned, agent: () => picked, clear: () => pick(null) };
+    return { asked, ask, askMentioned, agent: () => picked, clear: () => pick(null) };
   };
   // asking is what a message's input adds for the agent it asks, if any.
   const asking = (picker) => (picker && picker.agent() ? { askedAgentID: picker.agent().id } : {});
@@ -384,8 +384,7 @@ export function threadBoard(s, o) {
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
       mine && post ? act("pencil", "Edit", edit) : null, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
     const who = m.author ? principalParts(m.author, { agent, size: avatarSize }) : { avatar: avatar("Someone since gone", agent, avatarSize), name: h("strong", {}, "Someone since gone") };
-    const tag = !agent ? null : m.taskNumber ? h("a", { class: "tag tone-ai", href: taskAt(m.author, m.taskNumber), "data-nav": "",
-      title: "An agent posted it, working task #" + m.taskNumber + "." }, icon("sparkles"), "Agent") : h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent");
+    const kind = !agent ? null : pill("Agent", { tone: "ai", glyph: "sparkles", ...(m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {}) });
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
     const askedState = h("span", { class: "chat-message-asked-state", hidden: true });
     const askedNote = m.askedTaskNumber ? h("p", { class: "chat-message-asked" }, icon("sparkles"), h("span", {}, "Asked ", m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone"),
@@ -398,7 +397,7 @@ export function threadBoard(s, o) {
     // The message a link names is marked, wherever it shows.
     return h("div", { class: m.id === linkedMessage() ? "chat-message chat-message-linked" : "chat-message", id: idOf("message-" + m.id) }, who.avatar,
       h("div", { class: "chat-message-text-column" },
-        h("div", { class: "chat-message-header" }, who.name, tag,
+        h("div", { class: "chat-message-header" }, who.name, kind,
           h("time", { datetime: m.createdAt, title: whenExactly(m.createdAt) }, ago(m.createdAt)),
           m.editedAt ? h("span", { title: "Edited " + whenExactly(m.editedAt) }, "edited") : null,
           actions.length ? h("span", { class: "chat-message-actions" }, actions) : null),
@@ -417,7 +416,7 @@ export function threadBoard(s, o) {
       h("div", { class: "app-thread-anchor" },
         a ? h("a", { class: "app-thread-lines", href: s.at.blob(a.sha, a.path) + linesAnchor(a.startLine, a.endLine), "data-nav": "", title: "At " + shortSHA(a.sha) },
           icon("file"), h("code", {}, lineLabel(a))) : h("span", { class: "app-thread-lines" }, icon("message-square"), h("span", {}, "Thread")),
-        t.reviewID ? h("span", { class: "tag tone-neutral", title: "A comment of a review, which opened this thread." }, "review") : null, state),
+        t.reviewID ? pill("review", { title: "A comment of a review, which opened this thread." }) : null, state),
       outdated && a && !t.resolvedAt ? h("p", { class: "app-thread-note" }, "The lines changed after ", commitLink(s.at, a.sha), "; this thread is about that version.") : null);
   };
   // foldedRow stands for a folded thread's messages, which Show opens: who resolved it and when, or why else it is
@@ -502,7 +501,7 @@ export function threadBoard(s, o) {
       if (send) showBusy(send);
       submit(text, picker, () => { busy = false; if (send) showReady(send); }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
     });
-    form.append(...[picker && picker.tag, markCode(text), extra && extra(text), picker ? picker.ask : send].filter(Boolean));
+    form.append(...[picker && picker.asked, markCode(text), extra && extra(text), picker ? picker.ask : send].filter(Boolean));
     return form;
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the

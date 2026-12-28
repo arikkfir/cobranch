@@ -18,7 +18,7 @@ import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelTag, needsYouTag, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
+import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { checkMenu, popover, saving, showSaving } from "./menu.js";
 import { principal } from "./principal.js";
@@ -227,7 +227,7 @@ export function issueCell(t, i) {
   return h("td", {}, h("span", { class: "cell-issue" }, shown.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i),
     shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
     h("span", { class: "cell-issue-subject" }, subjectLine(i.title)), shown.includes("blocked_by") ? blockedByMark(i) : null,
-    needsYouTag(i)));
+    needsYouMark(i)));
 }
 
 // nothing is what an empty cell shows: a dash, as Table/Cell Kind=Unassigned draws it.
@@ -282,17 +282,17 @@ function menuCell(t, i, label, value, build) {
 // agents.assign, beside the one it is assigned to now.
 const agentsFor = (t, i) => t.choices.agents.filter((a) => (t.can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id);
 
-// labelsCell is an issue's labels as a Table/Cell Kind=Tags, which a viewer with issues.write changes from a check
+// labelsCell is an issue's labels as a Table/Cell Kind=Pills, which a viewer with issues.write changes from a check
 // menu of the organization's labels; it saves them all once the menu closes.
 function labelsCell(t, i) {
-  const tags = (labels) => (labels.length ? h("span", { class: "cell-tags" }, labels.map(labelTag)) : nothing());
+  const pills = (labels) => (labels.length ? h("span", { class: "cell-pills" }, labels.map(labelPill)) : nothing());
   const write = t.can("issues.write", i) && t.choices.labels.length > 0;
-  const button = valueButton(tags(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
+  const button = valueButton(pills(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
   if (write) {
     const labelIDs = i.labels.map((l) => l.id);
     button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
       labelChoices(t.choices.labels, (l) => ({ checked: labelIDs.includes(l.id) })),
-      (added, removed, picked) => showSaving(button, tags(picked.map((c) => t.choices.labels.find((l) => l.id === c.id))),
+      (added, removed, picked) => showSaving(button, pills(picked.map((c) => t.choices.labels.find((l) => l.id === c.id))),
         save(t, i, { labelIDs: picked.map((c) => c.id) }))));
   }
   return h("td", { class: "cell-menu" }, button);

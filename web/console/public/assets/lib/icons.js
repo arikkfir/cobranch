@@ -110,12 +110,6 @@ export function icon(name, label) {
   if (spin) el.style.setProperty("--spin-phase", -(Date.now() % spinMillis) + "ms");
   return el;
 }
-// badgeOf is a value as a badge, as one of the tables above draws it.
-export function badgeOf(table, value) {
-  const s = table[value];
-  return h("span", { class: "badge tone-" + s.tone }, icon(s.icon), s.word);
-}
-
 // avatar is a principal's avatar (B's Avatar): a person's glyph in a circle, or an agent's bot in a violet square,
 // until people have pictures and agents images; size is 20 (the default), 16, 24, 32 or 40. Its name shows on hover.
 export const avatar = (name, agent, size = 20) => h("span", { class: "avatar" + (agent ? " avatar-agent" : "") + (size !== 20 ? " avatar-" + size : ""), "aria-hidden": "true", title: name },

@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
-import { visibilityTag } from "./organization.js";
+import { visibilityPill } from "./organization.js";
 import { base, me } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
@@ -49,10 +49,10 @@ function audienceBadge(a) {
 // repository it is attached to as the viewer read it, is public. A public audience counts for nothing until then.
 export const isPublic = (a, repository) => a.publicAccess === "view" && !!repository && repository.visibility === "public";
 
-// accessCell is an artifact's row's Access cell: its widest audience as a quiet badge, then the Public tag while
-// everyone reads it (isPublic); a visitor, who lists only what everyone reads, sees the tag alone.
+// accessCell is an artifact's row's Access cell: its widest audience, then the Public pill while
+// everyone reads it (isPublic); a visitor, who lists only what everyone reads, sees the pill alone.
 export const accessCell = (a, repository, visitor) => h("td", {}, h("div", { class: "artifact-access" }, visitor ? null : audienceBadge(a),
-  visitor || isPublic(a, repository) ? visibilityTag("public") : null));
+  visitor || isPublic(a, repository) ? visibilityPill("public") : null));
 
 // updatedLabel is how long ago a moment was, as a list of artifacts says it: 14 minutes ago, yesterday, last week.
 export function updatedLabel(at) {

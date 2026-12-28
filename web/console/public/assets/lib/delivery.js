@@ -119,7 +119,7 @@ export async function deliveryPage(ctx) {
 function stateBadge(d) {
   const [glyph, tone, word] = d.kind === "teardown" && !ended(d) ? ["trash-2", "info", "Deleting"] : deliveryGlyphs[d.state];
   const said = capitalized(doing(d));
-  return pill(tone || "neutral", glyph, said || word, d.reason && !said ? capitalized(plainText(d.reason)) : null);
+  return pill(said || word, { tone, glyph, title: d.reason && !said ? capitalized(plainText(d.reason)) : null });
 }
 
 // metaLine is the line under a delivery's title: its branch, or the tag it delivers, and its commit, linked, then the

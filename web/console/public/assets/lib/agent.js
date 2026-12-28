@@ -8,7 +8,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
-import { avatar, icon } from "./icons.js";
+import { avatar } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
 import { principal, principalFace } from "./principal.js";
@@ -18,7 +18,7 @@ import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
-import { statusIcon, statusWord } from "./ui/status.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
 
@@ -206,7 +206,7 @@ function showName(org, a) {
   if (!a.retiredAt) remember(org, "agents", { key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
 }
 
-// agentHeader is the top of an agent's page: its avatar, name, Agent tag and status, what it runs on, who made it, or
+// agentHeader is the top of an agent's page: its avatar, name, Agent pill and status, what it runs on, who made it, or
 // the file that declares it, and what it is for, then Edit, or a repository's agent's lines of its file, and Assign a
 // task for a viewer who may.
 function agentHeader(org, a, can, tasks, refresh) {
@@ -219,7 +219,7 @@ function agentHeader(org, a, can, tasks, refresh) {
   const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   return h("header", { class: "page-header agent-header" }, avatar(a.name, true, 40),
     h("div", { class: "page-header-text" },
-      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent"),
+      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), pill("Agent", { tone: "ai", glyph: "sparkles" }),
         retiredBadge(a) || statusBadge(tasks.some(workingTask))),
       meta),
     h("div", { class: "page-header-actions" },

@@ -3,7 +3,7 @@ import { h } from "../lib/dom.js";
 import { since } from "../lib/format.js";
 import { icon } from "../lib/icons.js";
 import { frame, pageHeader } from "../lib/layout.js";
-import { lastOrganization, visibilityTag } from "../lib/organization.js";
+import { lastOrganization, visibilityPill } from "../lib/organization.js";
 import { publicAccessAllowed } from "../lib/publication.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
@@ -83,5 +83,5 @@ const row = (r) => h("tr", {},
     h("code", {}, h("a", { href: base + r.organization.slug, "data-nav": "", title: r.organization.name }, r.organization.slug), "/",
       h("a", { href: base + r.organization.slug + "/" + r.repository.slug, "data-nav": "", title: r.repository.name }, r.repository.slug)),
     r.repository.description ? h("span", {}, r.repository.description) : null),
-  h("td", {}, visibilityTag(r.repository.visibility)),
+  h("td", {}, visibilityPill(r.repository.visibility)),
   h("td", { class: "cell-muted" }, r.pushedAt ? since(r.pushedAt) : "never"));

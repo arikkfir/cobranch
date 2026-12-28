@@ -7,7 +7,7 @@ export const branchStatuses = {
   processing: { word: "Processing", icon: "loader-circle", tone: "info" },
   blocked: { word: "Blocked", icon: "octagon-alert", tone: "danger" },
   empty: { word: "Empty", icon: "circle-dashed", tone: "neutral" },
-  merged: { word: "Merged", icon: "git-merge", tone: "inverse" },
+  merged: { word: "Merged", icon: "git-merge", tone: "merged" },
   ready: { word: "Ready", icon: "circle-check", tone: "success" },
   // Not a status of its own: a Ready branch in its base's merge queue, as lib/mergequeue.js's shownStatus says it.
   queued: { word: "In queue", icon: "list-ordered", tone: "info" },
@@ -41,5 +41,5 @@ export function branchLinkStatus(b) {
   if (b.archived) return { tone: "merged", title: b.name + " · Archived" };
   if (!b.status) return { tone: "neutral", title: b.name };
   const s = branchStatuses[shownStatus(b)];
-  return { tone: b.status === "merged" ? "merged" : s.tone, title: b.name + " · " + s.word };
+  return { tone: s.tone, title: b.name + " · " + s.word };
 }
