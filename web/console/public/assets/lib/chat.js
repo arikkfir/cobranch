@@ -248,7 +248,7 @@ export function threadBoard(s, o) {
         onclick: () => { pick(null); text.focus(); } }, icon("x"))] : []));
     };
     const menu = (list) => (close) => [h("div", { class: "app-ask-menu-heading", "aria-hidden": "true" }, "Ask an agent"),
-      list.length ? list.map((a) => h("button", { class: "menu-item app-ask-menu-item", type: "button", role: "menuitem", onclick: () => {
+      list.length ? list.map((a) => h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => {
         close();
         pick(a);
         text.focus();

@@ -1,0 +1,109 @@
+// Tests that the Console's modules and stylesheets name the same classes: a class without a rule draws nothing and says
+// nothing, as a rule for a class nobody writes does, so a component renamed in Figma would lose its look unseen. The
+// classes of a component (assets/ui/) are its builder's to write and its stylesheet's to draw. Run with
+// `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const root = new URL("../", import.meta.url);
+
+// ruledIn are the classes the selectors of css name.
+const ruledIn = (css) => new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap(([, selectors]) => [...selectors.replace(/"[^"]*"/g, "").matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name)));
+
+// withoutComments is a module's source without its comments' lines.
+const withoutComments = (source) => source.replace(/^\s*\/\/.*$/gm, "");
+
+// stringsIn are the strings source holds, what a template's ${} holds as *.
+const stringsIn = (source) => [...source.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`([^`]*)`/g)].map(([, double, single, template]) => double ?? single ?? template.replace(/\$\{[^}]*\}/g, "*"));
+
+// expressionAt is the expression source holds at start, up to the comma, the semicolon or the bracket that ends it.
+// With list, its commas are part of it, as in a call's arguments.
+function expressionAt(source, start, list) {
+  let depth = 0;
+  let quote = "";
+  for (let i = start; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === quote) quote = "";
+    } else if (`"'\``.includes(c)) quote = c;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c) && --depth < 0) return source.slice(start, i);
+    else if (!depth && (c === ";" || (c === "," && !list))) return source.slice(start, i);
+  }
+  return source.slice(start);
+}
+
+// writtenIn are the classes a module's source puts on an element, in a class attribute or by classList and className. A
+// part of a name that code completes ends, or starts, with a dash: "tone-" of "tone-" + tone.
+const writtenIn = (source) => new Set([...source.matchAll(/\bclass: |\bclassName \+?= |\bclassList\.(add|remove|toggle|replace)\(|\bclass="([^"]*)"/g)]
+  .flatMap(({ 0: found, 1: call, 2: markup, index }) => (markup !== undefined ? [markup]
+    : stringsIn(expressionAt(source, index + found.length, Boolean(call)).replace(/[!=]== "[^"]*"/g, ""))))
+  .flatMap((classes) => classes.split(/\s+/)).map((name) => name.replace(/\*.*$/, "")).filter((name) => /^-?[a-z][\w-]*$/.test(name)));
+
+// named says whether name, or a part of one that code completes, is among names.
+const named = (name, names) => (name.endsWith("-") ? names.some((n) => n.startsWith(name)) : name.startsWith("-") ? names.some((n) => n.endsWith(name)) : names.includes(name));
+
+test("ruledIn", () => {
+  const css = `/* .gone */ .card > a:hover, .menu:not(.menu-panel) { margin: 0.5px; } @media (min-width: 1px) { .tab[href$=".pdf"] { color: red; } }`;
+  assert.deepEqual([...ruledIn(css)], ["card", "menu", "menu-panel", "tab"]);
+});
+
+test("writtenIn", async (t) => {
+  const cases = [
+    { name: "an attribute", source: `h("p", { class: "card card-note", title: "a title" }, "words")`, want: ["card", "card-note"] },
+    { name: "an attribute that a condition picks, by another string", source: `h("p", { class: "row" + (kind === "epic" ? " row-epic" : "") })`, want: ["row", "row-epic"] },
+    { name: "a name that code completes at its end, or at its start", source: `h("p", { class: "tag tone-" + tone }); h("p", { class: kind + "-header" })`, want: ["tag", "tone-", "-header"] },
+    { name: "a template", source: "h(\"p\", { class: `tag tag-${size}` })", want: ["tag", "tag-"] },
+    { name: "classList and className", source: `el.classList.toggle("open", on); el.classList.add("a", "b"); el.className = "menu";`, want: ["open", "a", "b", "menu"] },
+    { name: "markup", source: `el.innerHTML = '<span class="icon icon-spin"></span>'`, want: ["icon", "icon-spin"] },
+    { name: "another attribute, a list and a comment's end", source: `h("p", { title: "card", class: ["a", b ? "c" : ""].join(" ") }, icon("d"))`, want: ["a", "c"] },
+  ];
+  for (const { name, source, want } of cases) await t.test(name, () => assert.deepEqual([...writtenIn(source)], want));
+});
+
+// lookedForIn are the classes that source's selectors name.
+const lookedForIn = (source) => stringsIn(source).flatMap((text) => [...text.matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name));
+
+const texts = (directory, extension) => new Map(readdirSync(new URL(directory, root), { recursive: true }).filter((path) => path.endsWith(extension) && !/^(frames|vendor)\//.test(path))
+  .map((path) => [path, readFileSync(new URL(directory + path, root), "utf8")]));
+// The frames that draw a page's document have stylesheets of their own, and so has an outside package.
+const sheets = [...texts("public/assets/", ".css")].map(([path, css]) => ({ path, ruled: [...ruledIn(css)] }));
+const modules = [...texts("public/assets/", ".js")].map(([path, source]) => ({ path, source: withoutComments(source) }));
+// The catalogue also lists the classes it shows, for a person to read.
+const catalogue = "pages/help.js";
+const page = readFileSync(new URL("public/index.html", root), "utf8");
+const tests = [...texts("tests/", ".test.js").values()].map(withoutComments);
+const ruled = sheets.flatMap((sheet) => sheet.ruled);
+// A component's stylesheet may name a class that every page writes too, such as an icon's.
+const sharedClasses = sheets.filter(({ path }) => !path.includes("/")).flatMap((sheet) => sheet.ruled);
+const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => !sharedClasses.includes(name));
+
+test("every class a module writes has a rule, or someone who looks for it", () => {
+  const lookedFor = [...modules.filter(({ path }) => path !== catalogue).map(({ source }) => source), ...tests].flatMap(lookedForIn).concat(tests.flatMap(stringsIn));
+  const lost = modules.flatMap(({ path, source }) => [...writtenIn(source)].filter((name) => !named(name, ruled) && !lookedFor.includes(name)).map((name) => path + ": " + name));
+  assert.deepEqual(lost, []);
+});
+
+test("every class a stylesheet has a rule for is written", () => {
+  // A word with a dash is a class wherever a module holds it, such as a table's. A word alone is one only where a class
+  // is written, or in a builder, which passes it on.
+  const written = modules.concat({ path: "index.html", source: page }).flatMap(({ path, source }) => [...writtenIn(source),
+    ...(path === catalogue ? [] : stringsIn(source)).flatMap((text) => text.replace(/\*.*$/, "").split(/[^\w-]+/)).filter((word) => /^[a-z][\w]*-/.test(word) || path.startsWith("lib/ui/"))]);
+  const parts = [...new Set(written)].filter((name) => name.startsWith("-") || name.endsWith("-"));
+  const unwritten = sheets.flatMap((sheet) => sheet.ruled.filter((name) => !written.includes(name) && !parts.some((part) => named(part, [name]))).map((name) => sheet.path + ": " + name));
+  assert.deepEqual(unwritten, []);
+});
+
+test("a component's classes are its builder's to write", () => {
+  const byHand = modules.filter(({ path }) => !path.startsWith("lib/ui/")).flatMap(({ path, source }) => {
+    const words = stringsIn(source).flatMap((text) => text.split(/\s+/)).filter((word) => word.includes("-"));
+    return [...new Set([...writtenIn(source), ...words])].filter((name) => componentClasses.includes(name)).map((name) => path + ": " + name);
+  });
+  assert.deepEqual(byHand, []);
+});
+
+test("no module's or page's stylesheet names a component's class", () => {
+  const styled = sheets.filter(({ path }) => /^(lib|pages)\//.test(path)).flatMap((sheet) => sheet.ruled.filter((name) => componentClasses.includes(name)).map((name) => sheet.path + ": " + name));
+  assert.deepEqual(styled, []);
+});

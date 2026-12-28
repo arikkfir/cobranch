@@ -208,7 +208,7 @@ function changeWebhook(item, w, ifMatch, listed, inRepository) {
 async function showDeliveries(item, w) {
   const page = await api("GET", item + "/deliveries?limit=" + deliveryPageSize);
   const rows = page.deliveries.map((d) => h("div", { class: "webhook-delivery" },
-    h("div", { class: "webhook-delivery-head" }, h("span", { class: "webhook-delivery-when" }, capitalized(fromNow(d.queuedAt)) + " · " + (kindLabels.get(d.eventKind) || d.eventKind)),
+    h("div", { class: "webhook-delivery-head" }, h("span", {}, capitalized(fromNow(d.queuedAt)) + " · " + (kindLabels.get(d.eventKind) || d.eventKind)),
       statusWord(...standingOf(d))),
     h("p", {}, deliveryLine(d))));
   openDialog({ title: "Deliveries to " + hostOf(w.url),

@@ -133,7 +133,7 @@ function viewBar(v) {
   const properties = barButton("table", "Properties");
   properties.el.addEventListener("click", () => popover(properties.el, "start", () => propertyItems(v), "issues-properties-menu"));
   const actions = h("div", { class: "issues-view-actions" });
-  const layout = h("div", { class: "issues-layout" });
+  const layout = h("div");
   const refresh = () => {
     layout.replaceChildren(segmentedControl("Layout", [{ value: "table", words: "Table" }, { value: "board", words: "Board" }], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked))));
     group.text.textContent = "Group: " + groupWords(v.shown.groupBy);
@@ -340,7 +340,7 @@ function filterRow(v) {
   add.addEventListener("click", () => popover(add, "start", (close) => offeredProperties(v, filterProperties).map((p) =>
     h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); conditionPanel(v, add, -1, p); } }, h("span", {}, propertyWords[p]))),
   "issues-add-filter-menu"));
-  const match = h("div", { class: "issues-match" });
+  const match = h("div");
   const refresh = () => {
     const { conditions } = v.shown.filter;
     chips.replaceChildren(...conditions.map((c, n) => chip(v, c, n)));

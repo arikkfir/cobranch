@@ -230,7 +230,7 @@ function agentHeader(org, a, can, tasks, refresh) {
 // taskCards are an agent's tasks by where they stand: what it works on now, its queue, oldest first as it takes them,
 // and the latest ten it ended; a retired agent's, which works on nothing, the latest ten alone.
 function taskCards(org, a, can, tasks, working, refresh) {
-  const rows = (list) => h("div", { class: "agent-tasks" }, list.map((t) => taskRow(org, t)));
+  const rows = (list) => h("div", {}, list.map((t) => taskRow(org, t)));
   const queuedTasks = tasks.filter((t) => t.state === "queued").sort((x, y) => x.number - y.number);
   const endedTasks = tasks.filter((t) => !activeTask(t)).slice(0, 10);
   const history = card("History", endedTasks.length ? "latest " + endedTasks.length : "",

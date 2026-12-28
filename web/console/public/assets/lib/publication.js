@@ -353,7 +353,7 @@ function rowPlace(f, at, org) {
 // only a check that is clean and current does. It follows the check while the dialog is open, and starts one, or
 // opens its report, from its banner.
 export function publicationGate(scope, { onChange }) {
-  const el = h("div", { class: "publication-gate" });
+  const el = h("div");
   let allows = null;
   const tell = (now) => {
     if (now !== allows) onChange(allows = now);

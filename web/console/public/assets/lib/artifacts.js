@@ -81,7 +81,7 @@ export function producer(org, a) {
   if (!by) return h("span", { class: "cell-muted" }, listedOnly(a) ? "" : "Someone since gone");
   const who = principalParts(by, { agent: !!a.agent, org });
   return h("div", { class: "cell-person" }, who.avatar,
-    h("div", { class: "cell-two-lines artifact-by" }, who.name, whence(a) ? h("span", {}, whence(a)) : null));
+    h("div", { class: "cell-two-lines" }, who.name, whence(a) ? h("span", {}, whence(a)) : null));
 }
 
 // nameCell is an artifact's row's first cell: the icon it leads with, its title, which opens it unless the viewer may

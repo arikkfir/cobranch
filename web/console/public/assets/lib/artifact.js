@@ -100,7 +100,7 @@ function body(org, a, v) {
   if (a.kind === "file" && v.mediaType === "application/octet-stream") return emptyCard("No preview", "Cobranch shows images and text. Download the file to open it.");
   if (v.mediaType === "text/markdown") return h("div", { class: "card card-body artifact-document" }, renderedFrame(v.html || ""));
   if (v.mediaType.startsWith("image/")) return h("div", { class: "card card-body artifact-image" }, h("img", { src: rawHref(org, a, v.number), alt: a.title }));
-  return h("div", { class: "card artifact-page" }, h("iframe", { class: "artifact-frame", sandbox: "", src: rawHref(org, a, v.number), title: a.title }));
+  return h("div", { class: "card" }, h("iframe", { class: "artifact-frame", sandbox: "", src: rawHref(org, a, v.number), title: a.title }));
 }
 
 // fact is one of the About card's Fact rows: its muted label and its value, which wraps; kind names its Kind, code or

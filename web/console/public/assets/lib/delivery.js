@@ -69,7 +69,7 @@ export async function deliveryPage(ctx) {
   ]);
   const view = { d, e, roots, logs, reports: await rootReports(path, d, roots), reportsRead: 0, live: streamed && !visitor ? new Map() : null,
     awaited: await waitsOn(path, d) };
-  const body = h("div", { class: "run-body" });
+  const body = h("div");
   // The line under the title and its banners, drawn again as the stream brings the delivery and its roots: a start
   // that fails shows there without a change of state.
   const meta = h("div", { class: "run-meta-slot" });

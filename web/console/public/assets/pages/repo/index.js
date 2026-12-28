@@ -145,7 +145,7 @@ function queueCard(at, main, { branches, candidate }) {
     const meta = h("span", { class: "row-meta" }, standing, " · for ", principal(q.holder));
     meta.title = meta.textContent;
     const icons = tested ? annotationIcons(candidateAnnotations(tested.annotations || [], required).filter((c) => c.required && c.annotation.status).map((c) => c.annotation)) : null;
-    return h("li", { class: "branch-row queue-row" }, h("span", { class: "queue-place" }, String(q.position)),
+    return h("li", { class: "branch-row" }, h("span", { class: "queue-place" }, String(q.position)),
       h("div", { class: "row-text" }, h("a", { class: "row-title", href: at.branchPage(q.name), "data-nav": "" }, q.name), meta), icons, principalFace(q.holder));
   };
   return h("section", { class: "card" }, header(branchCount(branches.length) + " · one at a time"), h("ul", { class: "list" }, branches.map(row)));

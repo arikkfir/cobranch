@@ -72,7 +72,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       if (!last || last.day !== day) {
         const header = h("div", { class: "card-header" }, draw ? draw.through() : null, h("h2", { class: "card-title" }, dayName(c.committer.at)));
         last = { day, list: h("ul", { class: "list" }) };
-        days.append(h("section", { class: "card commits-day" }, header, last.list));
+        days.append(h("section", { class: "card" }, header, last.list));
       }
       const row = rowOf(c);
       if (draw) row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));

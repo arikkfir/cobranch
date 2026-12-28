@@ -73,7 +73,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   ]);
   const view = { r, commit, first, steps, logs, artifacts, task: await runTask(org, r), live: streamed ? new Map() : null };
   const meta = h("div", { class: "run-meta-slot" });
-  const body = h("div", { class: "run-body" });
+  const body = h("div");
   const drawMeta = () => meta.replaceChildren(...[metaLine(at, view.r, view.steps, commit, first), ratesLine(view.r.performance, ["run", "runs"]), failure(view.r, can),
     logFindingsBanner(found, root + "/settings/publication")].filter(Boolean));
   const draw = () => {
