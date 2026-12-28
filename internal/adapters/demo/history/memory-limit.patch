@@ -1,0 +1,14 @@
+Subject: Write the memory limit in Mi
+
+Kubernetes takes no MB, so production's delivery failed.
+
+diff --git a/deploy/deployment.yaml b/deploy/deployment.yaml
+index 2b7d329..854258f 100644
+--- a/deploy/deployment.yaml
++++ b/deploy/deployment.yaml
+@@ -17,4 +17,4 @@ spec:
+             - containerPort: 8080
+           resources:
+             requests: {cpu: 10m, memory: 32Mi}
+-            limits: {memory: 96MB}
++            limits: {memory: 96Mi}

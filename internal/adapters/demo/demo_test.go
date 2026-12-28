@@ -1,0 +1,222 @@
+package demo_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"cobranch.dev/db/migrations"
+	"cobranch.dev/db/seeds"
+	"cobranch.dev/internal/adapters/blob"
+	"cobranch.dev/internal/adapters/demo"
+	"cobranch.dev/internal/adapters/gitserver"
+	"cobranch.dev/internal/adapters/litellm"
+	"cobranch.dev/internal/adapters/postgres"
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
+	"cobranch.dev/internal/services/auth/authtest"
+	"cobranch.dev/internal/services/deliverer"
+	"cobranch.dev/internal/services/git"
+	"cobranch.dev/internal/services/modelcatalog"
+)
+
+// hookEnv marks the test binary's run as a push's hook, and quickExit stops one built with -race sleeping a second as
+// it exits.
+const (
+	hookEnv   = "COBRANCH_TEST_GIT_HOOK"
+	quickExit = "GORACE=atexit_sleep_ms=0"
+)
+
+// TestMain runs the test binary as a push's hook when the story's Git server runs it, as the cobranch binary runs as
+// git-hook.
+func TestMain(m *testing.M) {
+	if os.Getenv(hookEnv) == "1" {
+		os.Exit(gitserver.RunHook(context.Background(), gitserver.HookEnv{
+			URL: os.Getenv(gitserver.HookURLEnv), Token: os.Getenv(gitserver.HookTokenEnv), Quarantine: os.Getenv("GIT_QUARANTINE_PATH"),
+			ObjectDirectory: os.Getenv("GIT_OBJECT_DIRECTORY"), Alternates: os.Getenv("GIT_ALTERNATE_OBJECT_DIRECTORIES"),
+		}, os.Stdin, os.Stderr))
+	}
+	os.Exit(postgrestest.Main(m))
+}
+
+// installation returns a pool connected to a new database as cobranch migrate leaves a demo installation's: at the
+// schema, with the model catalog and the tests' seeds.
+func installation(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("the demo data's story drives the git CLI, which isn't installed")
+	}
+	pool, err := postgres.Connect(t.Context(), postgrestest.FromTemplate(t, "Cobranch's schema, catalog and seeds", migrate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+// migrate brings the database at url to the schema and adds the model catalog and the seeds.
+func migrate(ctx context.Context, url string) error {
+	pool, err := postgres.Connect(ctx, url)
+	if err != nil {
+		return fmt.Errorf("connecting to %s: %w", url, err)
+	}
+	defer pool.Close()
+	schema, err := postgres.NewSchema(pool, migrations.FS, migrations.Go...)
+	if err != nil {
+		return fmt.Errorf("reading the schema's migrations: %w", err)
+	}
+	defer func() { _ = schema.Close() }() // holds nothing once migrated
+	if err := schema.Migrate(ctx); err != nil {
+		return fmt.Errorf("migrating: %w", err)
+	}
+	snapshot, err := litellm.Bundled()
+	if err != nil {
+		return fmt.Errorf("reading the release's model catalog: %w", err)
+	}
+	if _, err := modelcatalog.NewService(postgres.NewModelCatalogStore(pool)).Seed(ctx, snapshot); err != nil {
+		return fmt.Errorf("seeding the model catalog: %w", err)
+	}
+	seeded, err := postgres.NewSeeds(pool, seeds.Go...)
+	if err != nil {
+		return fmt.Errorf("reading the seeds: %w", err)
+	}
+	defer func() { _ = seeded.Close() }() // holds nothing once seeded
+	if err := seeded.Migrate(ctx); err != nil {
+		return fmt.Errorf("seeding: %w", err)
+	}
+	return nil
+}
+
+// seed adds the demo data to pool's database, and answers whether it did.
+func seed(t *testing.T, pool *pgxpool.Pool) bool {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bucket, err := blob.Open(t.Context(), "", pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = bucket.Close() }()
+	seeded, err := demo.Seed(t.Context(), demo.Config{Pool: pool, Bucket: bucket, Sealer: authtest.Sealer{}, GitHook: []string{"env", hookEnv + "=1", quickExit, self}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return seeded
+}
+
+// TestSeed adds the demo data beside the tests' seeds, then looks at what it left.
+func TestSeed(t *testing.T) {
+	t.Parallel()
+	pool := installation(t)
+	wantOrganizations := organizations(t, pool)
+	startedAt := time.Now()
+	if !seed(t, pool) {
+		t.Fatal("Seed() = false on an installation without the demo data")
+	}
+	endedAt := time.Now()
+
+	t.Run("each time lies before the seeding", func(t *testing.T) { noTimeWithin(t, pool, startedAt, endedAt) })
+	t.Run("no worker finds work", func(t *testing.T) { noWork(t, pool) })
+	t.Run("the tests' users are where they were", func(t *testing.T) {
+		if got := organizations(t, pool); !reflect.DeepEqual(got, wantOrganizations) {
+			t.Errorf("the tests' users are in %v, want %v", got, wantOrganizations)
+		}
+	})
+	t.Run("once", func(t *testing.T) {
+		if seed(t, pool) {
+			t.Error("Seed() = true on an installation that has the demo data")
+		}
+	})
+}
+
+// organizations lists the slugs of the organizations each of the tests' seeds' users is in, by their subjects.
+func organizations(t *testing.T, pool *pgxpool.Pool) map[string][]string {
+	t.Helper()
+	slugs := map[string][]string{}
+	for _, subject := range []string{"owner", "member", "guest", "newcomer", "admin"} {
+		user, err := postgres.NewAuthStore(pool).SeededUser(t.Context(), subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := postgres.NewOrgStore(pool).OrganizationsOf(t.Context(), user.UserID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, org := range found {
+			slugs[subject] = append(slugs[subject], org.Slug)
+		}
+	}
+	return slugs
+}
+
+// noTimeWithin fails the test for each column that holds a time between startedAt and endedAt: something the story
+// didn't date. The audit log's times are when the rows changed, which was then.
+func noTimeWithin(t *testing.T, pool *pgxpool.Pool, startedAt, endedAt time.Time) {
+	rows, err := pool.Query(t.Context(), `SELECT table_name, column_name FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name)
+		WHERE table_schema = 'public' AND data_type = 'timestamp with time zone' AND table_type = 'BASE TABLE' AND table_name <> 'audit_log'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	columns, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct{ Table, Name string }])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, column := range columns {
+		var count int
+		name := pgx.Identifier{column.Name}.Sanitize()
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM "+pgx.Identifier{column.Table}.Sanitize()+" WHERE "+name+" BETWEEN $1 AND $2", startedAt, endedAt).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count > 0 {
+			t.Errorf("%d rows of %s have the seeding's time as their %s", count, column.Table, column.Name)
+		}
+	}
+}
+
+// noWork fails the test for each worker that finds something to do, as the workers of a demo installation look for it.
+func noWork(t *testing.T, pool *pgxpool.Pool) {
+	until := time.Now().Add(time.Minute)
+	codeStore, gitStore := postgres.NewCodeStore(pool), postgres.NewGitStore(pool)
+	deliveryStore := postgres.NewDeliveryStore(pool, deliverer.Backoff{Initial: time.Second, Retries: 5})
+	for work, claim := range map[string]func(ctx context.Context) (bool, error){
+		"a run":               claiming(postgres.NewRunStore(pool).Claim, until),
+		"a task":              claiming(postgres.NewTaskPodStore(pool).Claim, until),
+		"a delivery":          claiming(deliveryStore.Claim, until),
+		"a push":              git.NewService(gitStore).Process,
+		"a merge":             claiming(codeStore.ClaimQueueFront, until),
+		"a merge's candidate": claiming(codeStore.ClaimCandidate, until),
+		"a webhook's event":   claiming(postgres.NewWebhookStore(pool).Claim, until),
+		"a mirror":            claiming(postgres.NewMirrorStore(pool).Claim, time.Minute),
+		"a publication check": claiming(postgres.NewPublicationStore(pool).Claim, time.Minute),
+	} {
+		if found, err := claim(t.Context()); err != nil || found {
+			t.Errorf("claiming %s = %v, %v, want none", work, found, err)
+		}
+	}
+	if queuedCount, observations, err := deliveryStore.Schedule(t.Context(), time.Second); err != nil || queuedCount > 0 || len(observations) > 0 {
+		t.Errorf("the controller's schedule queues %d deliveries and looks at %d environments, %v, want none", queuedCount, len(observations), err)
+	}
+	if due, err := gitStore.DueBranches(t.Context(), time.Now(), git.ArchivePerRun); err != nil || len(due) > 0 {
+		t.Errorf("maintenance archives %v, %v, want none", due, err)
+	}
+	if due, err := codeStore.IconsDue(t.Context(), 100); err != nil || len(due) > 0 {
+		t.Errorf("the Git server picks the icons of %v, %v, want none", due, err)
+	}
+}
+
+// claiming has a worker's store claim the work that waited longest, for as long as lease says, and answers whether any
+// waited.
+func claiming[Work, Lease any](claim func(ctx context.Context, lease Lease) (Work, bool, error), lease Lease) func(ctx context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
+		_, found, err := claim(ctx, lease)
+		return found, err
+	}
+}
