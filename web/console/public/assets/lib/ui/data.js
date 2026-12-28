@@ -147,11 +147,28 @@ export const tableHead = (columns) => h("thead", {}, h("tr", {}, shownColumns(co
 // table is a Table, which label names, of the columns, each its name or what headCell takes, and body, a tableBody or
 // several, one for each group of its rows. fixed keeps the columns at the widths their page gives them, or at their
 // own, whatever they hold, and cut makes each of its cells a cut one. Narrower than its columns, it scrolls sideways.
+// While it scrolls and holds nothing that takes the focus, it takes the focus itself, under its name, so that the
+// keyboard reaches the columns past its edge.
 export function table(label, columns, body, { fixed = false, cut = false, class: layoutClass, ...attrs } = {}) {
   const shown = shownColumns(columns);
-  return h("div", { class: classes("table", fixed && "table-fixed", cut && "table-cut", layoutClass), ...attrs }, h("table", { "aria-label": label },
+  const rows = h("table", { "aria-label": label },
     shown.some(({ width }) => width) ? h("colgroup", {}, shown.map(({ width }) => h("col", { style: width ? "width: " + width : null }))) : null,
-    tableHead(shown), body));
+    tableHead(shown), body);
+  const box = h("div", { class: classes("table", fixed && "table-fixed", cut && "table-cut", layoutClass), ...attrs }, rows);
+  if (!("tabindex" in attrs) && typeof ResizeObserver === "function") {
+    const sized = new ResizeObserver(() => reachScrolled(box, label));
+    sized.observe(box);
+    sized.observe(rows);
+  }
+  return box;
+}
+const focusable = "a[href], button, input, select, textarea, [tabindex]";
+function reachScrolled(box, label) {
+  const reached = box.scrollWidth > box.clientWidth && !box.querySelector(focusable);
+  for (const [name, value] of [["tabindex", "0"], ["role", "group"], ["aria-label", label]]) {
+    if (reached) box.setAttribute(name, value);
+    else box.removeAttribute(name);
+  }
 }
 export const tableBody = (rows = []) => h("tbody", {}, rows);
 

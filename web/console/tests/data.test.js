@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
   tableRow } from "../public/assets/lib/ui/data.js";
@@ -141,5 +142,39 @@ test("the arrow keys, Home and End move between the days of Bars, which stays on
       plot.dispatchEvent({ type: "keydown", key, ...held, target: document.activeElement, preventDefault() { prevented = true; } });
       assert.deepEqual([days.indexOf(document.activeElement), days.map((day) => day.getAttribute("tabindex")), prevented], [want, days.map((_, i) => (i === want ? "0" : "-1")), taken]);
     });
+  }
+});
+
+test("a day near both ends of a short chart keeps its tooltip over its bar", () => {
+  const ends = rulesOf(sourceOf("ui/data.css")).map(({ selectorText }) => selectorText).filter((selectorText) => /^\.bars-day:nth-(last-)?child/.test(selectorText));
+  assert.deepEqual(ends, [
+    ".bars-day:nth-child(-n + 5):not(:nth-last-child(-n + 5)):is(:hover, :focus-visible)::after",
+    ".bars-day:nth-last-child(-n + 5):not(:nth-child(-n + 5)):is(:hover, :focus-visible)::after",
+  ]);
+});
+
+test("a table that scrolls with nothing to focus in it takes the focus, under its name", () => {
+  const observed = [];
+  globalThis.ResizeObserver = class { constructor(resized) { observed.push(resized); } observe() {} };
+  try {
+    const plain = table("Objects", ["Kind", "Name"], tableBody([tableRow([cell("Deployment"), codeCell("storefront")])]));
+    const [resized] = observed;
+    Object.assign(plain, { scrollWidth: 640, clientWidth: 320 });
+    resized();
+    assert.deepEqual(["tabindex", "role", "aria-label"].map((name) => plain.getAttribute(name)), ["0", "group", "Objects"]);
+    Object.assign(plain, { scrollWidth: 320 });
+    resized();
+    assert.deepEqual(["tabindex", "role", "aria-label"].map((name) => plain.getAttribute(name)), [null, null, null], "one that fits is no stop of Tab");
+
+    const linked = table("Runs", ["Job"], tableBody([tableRow([cell(Object.assign(document.createElement("a"), { textContent: "test" }))])]));
+    linked.querySelector("a").setAttribute("href", "/runs/18");
+    Object.assign(linked, { scrollWidth: 640, clientWidth: 320 });
+    observed[1]();
+    assert.equal(linked.getAttribute("tabindex"), null, "a link in it already brings the keyboard there");
+
+    table("Repositories", ["Repository"], tableBody(), { tabindex: "0" });
+    assert.equal(observed.length, 2, "a page that gives the focus itself is left alone");
+  } finally {
+    delete globalThis.ResizeObserver;
   }
 });
