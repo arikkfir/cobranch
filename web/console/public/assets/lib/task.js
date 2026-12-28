@@ -18,6 +18,7 @@ import { logText } from "./logtext.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { go } from "./router.js";
+import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
@@ -180,7 +181,7 @@ export function transcriptCard(t, org) {
   let task = t;
   let readable = null;
   let following = activeTask(t);
-  let scroller = null;
+  let stopWatching = null; // stops watchScroll, while it watches
   const list = h("ol", { class: "task-steps" });
   const meta = h("span", { class: "card-meta" });
   const toggle = h("button", { class: "btn btn-sm", type: "button", onclick: () => {
@@ -201,27 +202,24 @@ export function transcriptCard(t, org) {
   const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);
   // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
   const newest = () => {
-    if (scroller && el.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom) el.scrollIntoView({ block: "end" });
+    if (stopWatching && el.getBoundingClientRect().bottom > viewport().bottom) reveal(el, "end");
   };
   // watchScroll follows the end, or stops, as the viewer scrolls the page, from the first draw that finds the card on
-  // it. The page's scroller outlives the card, so it lets go of a card that left the page.
+  // it. The page outlives the card, so it lets go of a card that left the page.
   const watchScroll = () => {
-    if (scroller || !el.isConnected) return;
-    scroller = el.closest(".app-content");
-    if (!scroller) return;
-    let lastTop = scroller.scrollTop;
-    const scrolled = () => {
+    if (stopWatching || !el.isConnected) return;
+    let lastTop = scrollTop();
+    stopWatching = onScroll(() => {
       if (!el.isConnected) {
-        scroller.removeEventListener("scroll", scrolled);
-        scroller = null;
+        stopWatching();
+        stopWatching = null;
         return;
       }
-      const end = el.getBoundingClientRect().bottom, shown = scroller.getBoundingClientRect(), top = scroller.scrollTop;
-      const now = followsEnd(following, { endInView: end > shown.top && end - shown.bottom < 24, atPageEnd: scroller.scrollHeight - scroller.clientHeight - top < 1, top, lastTop });
+      const end = el.getBoundingClientRect().bottom, shown = viewport(), top = scrollTop();
+      const now = followsEnd(following, { endInView: end > shown.top && end - shown.bottom < 24, atPageEnd: endShows(1), top, lastTop });
       lastTop = top;
       if (now !== following) setFollowing(now);
-    };
-    scroller.addEventListener("scroll", scrolled, { passive: true });
+    });
   };
   const turns = () => readable ? entries.filter((e) => e.kind === "turn").length : null;
   const calls = () => readable ? entries.reduce((n, e) => n + (e.kind === "turn" && Array.isArray(e.body.calls) ? e.body.calls.length : 0), 0) : null;

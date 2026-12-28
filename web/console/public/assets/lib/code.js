@@ -14,6 +14,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
 import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
+import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -204,12 +205,12 @@ function marked(path, at) {
 // it has nothing to clone yet.
 export function cloneMenu(anchor, org, repo, push) {
   const path = "/" + org.slug + "/" + repo.slug + ".git";
-  const settings = (text) => h("a", { href: base + "settings", "data-nav": "" }, text);
+  const settings = (text) => h("a", { class: "link", href: base + "settings", "data-nav": "" }, text);
   const way = (label, url) => h("div", { class: "field" }, h("span", { class: "field-label" }, label),
     h("div", { class: "clone-url" }, h("code", { title: url }, url), copyButton(url)));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
-  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", {}, "Clone " + repo.slug),
-    ways.length ? ways : h("p", {}, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
+  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", { class: "section-header-title" }, "Clone " + repo.slug),
+    ways.length ? ways : h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
     ways.length ? h("p", { class: "field-help" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
       config.gitSSHURL ? ["SSH uses the ", settings("keys on your account"), ". "] : null, push ? null : "You may read this repository, but not push to it.") : null)])
     ?.setAttribute("role", "dialog");
@@ -298,7 +299,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
     h("a", { class: "file-entry-name file-entry-dir", href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), "data-nav": "", "aria-label": "Up a directory" }, "..")) : null;
   return [latestCommit(at, ref, dir, tree.commitSHA, last, commits),
     h("section", { class: "card" }, entries.length || up ? h("ul", { class: "file-entries" }, up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name))))
-      : h("div", { class: "card-body" }, h("p", { class: "muted" }, "This directory is empty."))),
+      : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This directory is empty."))),
     tree.readme ? readme(at, ref, tree.readme) : null].filter(Boolean);
 }
 
@@ -312,7 +313,7 @@ function latestCommit(at, ref, dir, commit, last, commits) {
   const who = c ? authorParts(c.author, { size: 24 }) : null;
   const text = c ? h("div", { class: "last-commit-text" }, h("a", { class: "last-commit-title", href: at.commit(c.sha), "data-nav": "" }, subject(c.message)),
     h("span", { class: "last-commit-meta" }, who.name, h("span", { title: whenExactly(c.author.at) }, " committed " + fromNow(c.author.at))))
-    : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", h("a", { href: at.commit(commit), "data-nav": "" }, shortSHA(commit))));
+    : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", h("a", { class: "link", href: at.commit(commit), "data-nav": "" }, shortSHA(commit))));
   return h("section", { class: "card last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
     c ? h("a", { class: "last-commit-sha", href: at.commit(c.sha), "data-nav": "" }, shortSHA(c.sha)) : null, historyLink));
 }
@@ -398,7 +399,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
-  const code = count ? fileLines(f.text, lines) : h("div", { class: "card-body" }, h("p", { class: "muted" }, "This file is empty."));
+  const code = count ? fileLines(f.text, lines) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This file is empty."));
   const fileFacts = [plural(count, "line"), size(f.size), language(f.name), f.mode === "100755" ? "executable" : null];
   const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
@@ -504,7 +505,7 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
 // says Rendering…, and is busy, until the page shows, and why it can't be shown when it can't. Drawn again, it answers
 // once the page is rendered, so the one shown stays until then.
 async function mdxFile(path, at, ref, f, code, lines, again) {
-  const preview = h("div", { class: "file-markdown", "aria-busy": "true" }, h("p", { class: "muted" }, "Rendering…"));
+  const preview = h("div", { class: "file-markdown", "aria-busy": "true" }, h("p", { class: "caption" }, "Rendering…"));
   const rendered = mdxPage(path, at, ref, f).then(mdxFrame).then((page) => preview.replaceChildren(page))
     .finally(() => preview.removeAttribute("aria-busy"));
   if (again) await rendered;
@@ -593,10 +594,10 @@ function linePicker(path, at, branch, f, can, again) {
   };
   // The marked lines come into view once the page shows them, which it does only after the calls that draw it: until
   // then, each frame looks again, for up to two seconds.
-  const reveal = (frames = 120) => requestAnimationFrame(() => {
+  const revealPicked = (frames = 120) => requestAnimationFrame(() => {
     const row = range && rows[range[0] - 1];
-    if (row && row.isConnected) row.scrollIntoView({ block: "center" });
-    else if (row && frames) reveal(frames - 1);
+    if (row && row.isConnected) reveal(row, "center");
+    else if (row && frames) revealPicked(frames - 1);
   });
   return {
     picked: () => range,
@@ -611,7 +612,7 @@ function linePicker(path, at, branch, f, can, again) {
       });
     },
     panel: () => {
-      if (!again) reveal();
+      if (!again) revealPicked();
       return branch ? threadsCard(path, at, branch, f, can, start, end) : null;
     },
   };
@@ -654,5 +655,5 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   }
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Threads on this file"),
     h("span", { class: "card-meta" }, threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range")), error,
-  threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : h("div", { class: "card-body" }, h("p", { class: "muted" }, "None yet.")), form);
+  threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet.")), form);
 }

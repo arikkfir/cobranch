@@ -1,7 +1,8 @@
 // Command tokens writes the Console's tokens.css from tokens.json, the design system's tokens as figma-export.js
 // exports them from the Figma file: every variable under the CSS name its codeSyntax gives it, each mode but the first
 // (Dark) in the blocks that the system's theme or the person's choice turns on, every text style as a font shorthand
-// with its letter-spacing, and every effect style as a box-shadow. The Figma file is the source of truth, so tokens.css
+// with its letter-spacing, and every effect style as a box-shadow, a backdrop-filter's blur, or both.
+// The Figma file is the source of truth, so tokens.css
 // is never edited by hand: go generate in web/console/tools runs this, and CI fails when tokens.css differs from what
 // it writes.
 //
@@ -32,6 +33,7 @@ type variable struct {
 	Name        string                     `json:"name"`
 	CSS         string                     `json:"css"`
 	Type        string                     `json:"type"`
+	Scopes      []string                   `json:"scopes"`
 	Description string                     `json:"description"`
 	Values      map[string]json.RawMessage `json:"values"`
 }
@@ -52,12 +54,13 @@ type effectStyle struct {
 }
 
 type effect struct {
-	Type   string          `json:"type"`
-	X      float64         `json:"x"`
-	Y      float64         `json:"y"`
-	Radius float64         `json:"radius"`
-	Spread float64         `json:"spread"`
-	Color  json.RawMessage `json:"color"`
+	Type     string          `json:"type"`
+	X        float64         `json:"x"`
+	Y        float64         `json:"y"`
+	Radius   float64         `json:"radius"`
+	Spread   float64         `json:"spread"`
+	Color    json.RawMessage `json:"color"`
+	BlurType string          `json:"blurType"`
 }
 
 func main() {

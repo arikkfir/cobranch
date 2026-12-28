@@ -14,6 +14,7 @@ import { popover } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
+import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -344,7 +345,7 @@ export function threadBoard(s, o) {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
     const target = chat + "/threads/" + v.t.id + "/messages/" + m.id;
-    const content = m.deletedAt ? h("p", { class: "muted" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
+    const content = m.deletedAt ? h("p", { class: "caption" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
       : m.html ? h("div", { class: "chat-message-body" }, messageBody(m.html)) : h("p", { class: "chat-message-body chat-message-text" }, m.body);
     const edit = () => {
       const entry = v.messages.get(m.id);
@@ -484,7 +485,7 @@ export function threadBoard(s, o) {
   // anything, then Ask, when o.ask, or else the button o.button names, if any. submit(text, picker, done) sends it,
   // calling done once it is through.
   const composerBox = (placeholder, label, { ask, button, cancel, extra }, submit, failed = fail) => {
-    const text = h("textarea", { name: "body", required: true, maxlength: 20000, rows: 1, placeholder, "aria-label": label });
+    const text = h("textarea", { class: "app-pane-composer-text", name: "body", required: true, maxlength: 20000, rows: 1, placeholder, "aria-label": label });
     const grow = () => { text.style.height = "auto"; text.style.height = Math.min(text.scrollHeight, 200) + "px"; };
     const form = h("form", { class: "app-pane-composer" });
     const picker = ask ? asker(form, text) : null;
@@ -558,7 +559,7 @@ export async function conversation(s, signal) {
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return h("p", { class: "app-pane-none" }, "This conversation is gone.");
   const post = s.post && !gone, moderate = s.moderate && !gone;
-  const error = h("p", { class: "alert", hidden: true });
+  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const live = h("div", { class: "banner banner-warning app-pane-live", role: "status", hidden: true }, icon("triangle-alert"), h("div", { class: "banner-text" }, h("p", {})));
   const list = h("div", { class: "app-pane-threads" });
@@ -608,14 +609,14 @@ export async function conversation(s, signal) {
     v.open = true;
     fold(v);
     const linked = messageID && v.messages.get(messageID).el;
-    if (linked) linked.scrollIntoView({ block: linked.offsetHeight > messages.clientHeight ? "start" : "center" });
-    else v.el.scrollIntoView({ block: "start" });
+    if (linked) revealInPart(linked, linked.offsetHeight > messages.clientHeight ? "start" : "center");
+    else revealInPart(v.el, "start");
   };
   show(page);
   empty.hidden = threadViews.size > 0;
 
   let composer = gone ? h("div", { class: "app-pane-composer", "aria-disabled": "true" },
-    h("textarea", { rows: 1, disabled: true, placeholder: "Read-only: the branch was archived", "aria-label": "New thread" })) : null;
+    h("textarea", { class: "app-pane-composer-text", rows: 1, disabled: true, placeholder: "Read-only: the branch was archived", "aria-label": "New thread" })) : null;
   // The composer starts a thread; in an agent's conversation every thread asks the agent, which a viewer who may not
   // ask it can't start.
   if (post && (!s.asks || s.ask)) {

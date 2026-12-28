@@ -145,7 +145,7 @@ function draw() {
     return void body.append(h("div", { class: "app-pane-messages" }, emptyState(s)));
   }
   conversation(s, signal.signal).then((el) => { if (!signal.signal.aborted) { body.replaceWith(el); fill(); } },
-    (err) => { if (!signal.signal.aborted) body.replaceChildren(h("p", { class: "alert" }, err.message)); });
+    (err) => { if (!signal.signal.aborted) body.replaceChildren(h("p", { class: "banner banner-danger banner-plain" }, err.message)); });
 }
 
 // compose opens the pane on the page's conversation with text in its composer, for the viewer to finish and send, and,

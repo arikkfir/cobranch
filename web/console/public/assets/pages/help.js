@@ -26,13 +26,13 @@ export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help",
 
 export default function show({ main, rest }) {
   if (rest[0] === "components") return main.append(...components());
-  main.append(h("h1", {}, "Help"), h("ul", {}, h("li", {}, h("a", { href: base + "help/components", "data-nav": "" }, "Components"),
+  main.append(h("h1", { class: "display-title" }, "Help"), h("ul", {}, h("li", {}, h("a", { class: "link", href: base + "help/components", "data-nav": "" }, "Components"),
     ": the design system's components and marks, as the Console draws them.")));
 }
 
 // section is one of the Components page's sections: its title, what it says, the Figma components and classes it
 // shows, and their specimens.
-const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, h("h2", {}, title), h("p", {}, says),
+const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "muted-paragraph" }, says),
   h("p", { class: "specimens-names" }, names.map(([figma, css], i) => [i ? " · " : null, figma, " ", h("code", {}, css)])), ...specimens);
 // grid lays specimens out under column headings, a row of them per line, as the Figma page does.
 const grid = (heads, rows) => h("div", { class: "specimens-grid", style: "--columns: " + heads.length }, heads.map((t) => h("span", { class: "specimens-head" }, t)),
@@ -42,8 +42,8 @@ const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
 const toneName = (t) => t === "ai" ? "AI" : t[0].toUpperCase() + t.slice(1);
 
 function components() {
-  return [h("h1", {}, "Components"),
-    h("p", {}, "Every component of the Console's component stylesheet, and the brand's marks, as the design system's Figma file draws them. Hover a control to see its hover state and Tab to it to see its focus ring; the segmented control under Forms switches the theme, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
+  return [h("h1", { class: "display-title" }, "Components"),
+    h("p", { class: "muted-paragraph" }, "Every component of the Console's component stylesheet, and the brand's marks, as the design system's Figma file draws them. Hover a control to see its hover state and Tab to it to see its focus ring; the segmented control under Forms switches the theme, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
     brand(), buttons(), iconButtons(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
 }
 
@@ -343,13 +343,13 @@ function patterns() {
             h("div", { class: "log-thought-text" }, h("div", { class: "log-thoughts" }, thoughts), more))))),
     h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "lint")),
       h("div", { class: "log" }, h("p", { class: "log-note" }, "This installation keeps no logs: it has no object store for them."))),
-    h("div", { class: "specimens-fields" }, h("p", {}, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
+    h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       (() => { const t = textarea({ rows: 2, "aria-label": "Inline code as it is typed" }); t.value = "Is `ask.busy` covered by a test?"; return markCode(t); })()),
     h("div", { class: "specimens-row" }, [["merged", "#398"], ["success", "kfirs/website#87"], ["danger", "#412"], ["info", "#415"], ["neutral", "#416"]].map(([tone, reference]) =>
       h("a", { class: "branch-link", href: "#" }, toned(icon("git-branch"), tone), reference))),
     h("div", { class: "specimens-row" }, Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, statusIcon(s), "ACME-" + (42 + n)))),
-    h("p", {}, subjectLine("Show pushes before `git push` returns, **not** after")),
-    h("div", { class: "draft-comment" }, h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "muted" }, "Sent with your review"),
+    h("p", { class: "muted-paragraph" }, subjectLine("Show pushes before `git push` returns, **not** after")),
+    h("div", { class: "draft-comment" }, h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "caption" }, "Sent with your review"),
       h("span", { class: "spacer" }), h("button", { class: "btn btn-sm btn-ghost", type: "button" }, "Edit"), h("button", { class: "btn btn-sm btn-ghost", type: "button" }, "Remove")),
       h("p", { class: "draft-comment-text" }, "Agreed: the ack stays last. The next push writes the graph, recomputes, then acknowledges.")),
     h("ul", { class: "list" },

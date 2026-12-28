@@ -14,7 +14,7 @@
 .diff-added { color: var(--color-status-success-fg); font-variant-numeric: tabular-nums; }
 .diff-removed { color: var(--color-status-danger-fg); font-variant-numeric: tabular-nums; }
 .diff-cards { display: grid; gap: var(--space-24); }
-.diff-left-out { color: var(--color-fg-muted); font: var(--text-body-small); }
+.diff-left-out { margin: 0; color: var(--color-fg-muted); font: var(--text-body-small); }
 /* Viewed X / Y: how many files a branch's viewer marked Viewed, in fg/muted, 8px past what the diff adds and removes.
    Not viewed hides the files they marked: their cards, and their rows in Files. With comments hides the files without
    unresolved comments in the same way, but not a card that holds the message the page's address names. */
@@ -26,7 +26,7 @@
    keep the page's layout as it was. The Files card and the file headers that stick below sit under it. Its
    height here is that of one line, until the page measures the row (lib/diff.js). */
 .app-content:has(.diff-stats-pinned) { --diff-pinned-height: calc(30px + 2 * var(--space-8) + var(--space-4)); }
-.diff-stats-pinned { position: sticky; top: calc(-1 * var(--app-content-padding)); z-index: 3;
+.diff-stats-pinned { position: sticky; top: var(--sticky-top); z-index: 3;
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--app-content-padding)) calc(-1 * (var(--space-8) + var(--space-4)));
   padding: var(--space-8) var(--app-content-padding) calc(var(--space-8) + var(--space-4)); background: var(--color-bg-canvas); }
 .diff-stats-meter { position: absolute; right: 0; bottom: 0; left: 0; }
@@ -55,9 +55,9 @@
 .diff-body > * { flex: 1 1 100%; min-width: 0; }
 .diff-files-title, .diff-files-side, .diff-body > .resize-handle { display: none; }
 @container (min-width: 1000px) {
-  .diff-body > .diff-files { flex: 0 0 clamp(200px, var(--diff-files-width, 280px), 60%); position: sticky; top: 0; max-height: calc(100vh - var(--size-topbar) - 2 * var(--app-content-padding, 0px)); }
-  .app-content:has(.diff-stats-pinned) .diff-body > .diff-files { top: calc(var(--diff-pinned-height) + var(--space-16) - var(--app-content-padding));
-    max-height: calc(100vh - var(--size-topbar) - var(--diff-pinned-height) - var(--space-16) - var(--app-content-padding)); }
+  .diff-body > .diff-files { flex: 0 0 clamp(200px, var(--diff-files-width, 280px), 60%); position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding)); max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
+  .app-content:has(.diff-stats-pinned) .diff-body > .diff-files { top: calc(var(--sticky-top) + var(--diff-pinned-height) + var(--space-16));
+    max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - var(--diff-pinned-height) - var(--space-16) - var(--app-content-padding)); }
   .diff-body > .diff-files-folded { flex-basis: 40px; }
   .diff-body > .diff-files:not(.diff-files-folded, [hidden]) + .resize-handle { display: block; flex: none; align-self: stretch; margin-inline: calc(-1 * var(--space-24)); }
   .diff-body > .diff-cards { flex: 1 1 0; }
@@ -84,7 +84,7 @@
    ends and the next file's header takes its place. A card clips rather than hides what overflows it, which would make
    it the header's scroll container and keep the header from sticking. */
 .card.diff-card { overflow: clip; }
-.diff-card-header { position: sticky; top: calc(var(--diff-pinned-height, 0px) - var(--app-content-padding, 0px)); z-index: 2; display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); background: var(--color-bg-sunken); }
+.diff-card-header { position: sticky; top: calc(var(--sticky-top) + var(--diff-pinned-height, 0px)); z-index: 2; display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); background: var(--color-bg-sunken); }
 .diff-card-header > .icon { color: var(--color-fg-muted); }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-overflow: ellipsis; white-space: nowrap; }
 .diff-card-header :is(.diff-added, .diff-removed) { flex: none; font: var(--text-code-small); }
@@ -178,7 +178,7 @@
 .diff-thread-comment :is(.app-thread-foot, .app-pane-form) { padding-inline: 0; }
 .diff-thread-comment .app-thread-resolved { padding-left: 0; }
 .diff-thread-comment .app-thread-status:empty { display: none; }
-.diff-thread > .alert { margin-top: var(--space-8); }
+.diff-thread > .banner { margin-top: var(--space-8); }
 /* Replies drafted to a thread (Draft comment), under its messages, as wide as they are, until the review sends them. */
 .diff-thread-drafts { display: grid; gap: var(--space-8); }
 .diff-thread-drafts :is(.draft-comment, .draft-form) { max-width: none; }

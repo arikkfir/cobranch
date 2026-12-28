@@ -64,7 +64,7 @@ export async function repositoryBranches(ctx) {
   const rows = others.map((b) => [b, branchRow(ctx, b)]);
   const none = h("li", { class: "branch-row", hidden: true }, h("span", { class: "row-meta" }, "No branches match."));
   const list = others.length ? h("ul", { class: "list" }, rows.map(([, el]) => el), none)
-    : h("div", { class: "card-body" }, h("p", { class: "muted" }, "No branches besides main yet. Push one, and it shows here as a request to merge into main."));
+    : h("div", { class: "card-body" }, h("p", { class: "caption" }, "No branches besides main yet. Push one, and it shows here as a request to merge into main."));
   return [h("div", { class: "branches-page" },
     h("div", { class: "branches-main" }, branchFilters(rows, none, stateSwitch(root, false, others.length, archived.archivedCount)),
       main ? h("ul", { class: "list" }, branchRow(ctx, main)) : null,
@@ -139,7 +139,7 @@ function autoMergeBadge(b) {
 function queueCard(at, main, { branches, candidate }) {
   const header = (meta) => h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Merge queue"), h("span", { class: "card-meta" }, meta));
   if (!branches.length) return h("section", { class: "card" }, header("One branch at a time"),
-    h("div", { class: "card-body" }, h("p", { class: "muted" }, "No branch is in the queue. A Ready branch joins it from its page, with Queue when ready.")));
+    h("div", { class: "card-body" }, h("p", { class: "caption" }, "No branch is in the queue. A Ready branch joins it from its page, with Queue when ready.")));
   const required = (main.requirements && main.requirements.annotations) || [];
   const row = (q) => {
     const tested = candidate && candidate.queued === q.name ? candidate : null;
@@ -209,7 +209,7 @@ export function environmentsCard(at, root, environments) {
         candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null),
       environmentTag(e));
   }))
-    : h("div", { class: "card-body" }, h("p", { class: "muted" }, "None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches.")));
+    : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches.")));
 }
 
 // environmentTag is how an environment stands, as a tag: Paused, its health when it is degraded or missing, Syncing

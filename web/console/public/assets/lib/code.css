@@ -43,7 +43,7 @@
 
 .file-header { padding: var(--space-8) var(--space-16); }
 .file-header > .icon { color: var(--color-fg-muted); }
-.file-name { flex: none; max-width: 40%; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-overflow: ellipsis; white-space: nowrap; }
+.file-name { flex: none; max-width: 40%; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); letter-spacing: var(--text-heading-small-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .file-facts { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-body-small); text-overflow: ellipsis; white-space: nowrap; }
 .file-views { width: 240px; }
 .file-lines { padding: var(--space-8) 0; overflow-x: auto; }
@@ -85,6 +85,5 @@
 
 /* The Clone popover, until components.css draws it. */
 .clone-menu { display: grid; gap: var(--space-12); width: min(400px, calc(100vw - var(--space-32))); padding: var(--space-12); }
-.clone-menu h2 { margin: 0; color: var(--color-fg-default); font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
 .clone-url { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-12); border-radius: var(--radius-md); background: var(--color-bg-sunken); }
 .clone-url code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small); text-overflow: ellipsis; white-space: nowrap; }

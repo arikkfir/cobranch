@@ -71,12 +71,12 @@ function showConsent(token, request) {
   const deny = h("button", { class: "btn", type: "button" }, "Deny");
   const allow = h("button", { class: "btn btn-primary", type: "button" }, "Allow");
   const form = h("form", { class: "consent-form", onsubmit: (e) => e.preventDefault() },
-    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, h("h2", { id: "consent-access" }, "What it may do"),
+    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, h("h2", { class: "section-header-title", id: "consent-access" }, "What it may do"),
       radioOption("access", "read", "Read only", true, "Reads what you may read: code, branches, issues, conversation and runs."),
       radioOption("access", "write", "Read and write", false, "Does what you may do, in the organizations below. Never manages your tokens, keys or apps."),
       managesInstallation(me) ? radioOption("access", "administer", "Read, write and run the installation", false,
         "Also runs the installation through the Back-office's tools, as you may: its organizations, users, settings and sign-in. Always in all your organizations.") : null),
-    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-where" }, h("h2", { id: "consent-where" }, "Where"),
+    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-where" }, h("h2", { class: "section-header-title", id: "consent-where" }, "Where"),
       radioOption("where", "all", "All your organizations", true, "Including those you join later."),
       radioOption("where", "picked", "Only the ones I pick", false, null, picked)));
   const value = (field) => form.querySelector("input[name=" + field + "]:checked").value;

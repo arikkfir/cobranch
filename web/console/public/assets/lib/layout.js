@@ -9,6 +9,7 @@ import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, popover } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
 import { previewBanner, previewing } from "./preview.js";
+import { setScroller } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
 import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
@@ -25,7 +26,7 @@ export function signOut() {
 }
 
 export function notFound(slug) {
-  showCard(h("h2", {}, "No such organization"), h("p", {}, "There is no organization ", h("code", {}, slug), " that you may see."), h("a", { class: "button", href: base, "data-nav": "" }, "Back"));
+  showCard(h("h2", { class: "section-header-title" }, "No such organization"), h("p", { class: "muted-paragraph" }, "There is no organization ", h("code", {}, slug), " that you may see."), h("a", { class: "btn", href: base, "data-nav": "" }, "Back"));
 }
 
 // themeNames name the themes lib/theme.js knows.
@@ -91,6 +92,7 @@ function build() {
     : h("a", { class: "btn btn-primary btn-sm", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } }, "Sign in");
   const crumbs = h("ol");
   const content = h("div", { class: "app-content" });
+  setScroller(content);
   const root = h("div", { class: "app" }, h("div", { class: "app-sidebar-slot" }),
     h("div", { class: "app-main" }, h("header", { class: "app-topbar" }, menu, h("nav", { class: "app-crumbs", "aria-label": "Breadcrumb" }, crumbs), paneToggle(), viewer),
       h("div", { class: "app-body" }, content, paneElement())),

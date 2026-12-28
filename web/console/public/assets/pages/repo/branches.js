@@ -207,7 +207,7 @@ function branchMeta({ org, at }, b) {
   const author = b.commit && b.commit.author;
   const who = author ? [authorPrincipal(author)] : [];
   const into = [" into ", h("code", {}, b.base)];
-  const head = h("a", { href: at.commit(b.head), "data-nav": "" }, h("code", {}, shortSHA(b.head)));
+  const head = h("a", { class: "link", href: at.commit(b.head), "data-nav": "" }, h("code", {}, shortSHA(b.head)));
   const holder = autoMergedFor(b);
   let what;
   if (!b.status) what = [...who, author ? " pushed " : "At ", head, " · updated ", fromNow(b.updatedAt)];
@@ -417,7 +417,7 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
     const env = a.principal ? environments.get(a.principal.id) : null;
     const href = run ? at.run(run.number) : env ? at.environment(env.id) : null;
     const standing = [isRequired ? "Required" : "Not required", s ? s.word : "Not started", run ? "run #" + run.number : null].filter(Boolean).join(" · ");
-    const row = checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? h("a", { href, "data-nav": "" }, a.name) : a.name,
+    const row = checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? h("a", { class: "link", href, "data-nav": "" }, a.name) : a.name,
       run ? [standing, " · ", times.shift()] : standing);
     row.classList.add("check-row-candidate");
     return row;
@@ -432,7 +432,7 @@ function turnOffAutoMerge({ path, fail }, b, button) {
     .then(render, (err) => { button.disabled = false; fail(err); });
 }
 // reviewTaskLink links an agent's review task.
-const reviewTaskLink = (org, t) => h("a", { href: base + org.slug + "/tasks/" + t.taskNumber, "data-nav": "" }, "task #" + t.taskNumber);
+const reviewTaskLink = (org, t) => h("a", { class: "link", href: base + org.slug + "/tasks/" + t.taskNumber, "data-nav": "" }, "task #" + t.taskNumber);
 // checkRow is one requirement of a branch's merge (Check row, until the Patterns page draws it): an icon in its tone,
 // what is required, and how it stands; and an action, when it has one.
 const checkRow = (iconName, tone, label, detail, action = null) => h("li", { class: "check-row" }, h("span", { class: "tone-" + tone }, icon(iconName)),
@@ -465,7 +465,7 @@ async function branchCommits({ path, at }, b) {
   const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
     b.ahead === undefined ? null : h("span", { class: "card-meta" }, b.ahead + " ahead of " + b.base + (b.behind ? " · " + b.behind + " behind" : ""))));
   if (!b.ahead) {
-    card.append(h("div", { class: "card-body" }, h("p", { class: "muted" }, b.ahead === 0 ? "None to merge."
+    card.append(h("div", { class: "card-body" }, h("p", { class: "caption" }, b.ahead === 0 ? "None to merge."
       : "Cobranch counts them once it has processed the push that last moved the branch.")));
     return card;
   }

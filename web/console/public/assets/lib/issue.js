@@ -173,7 +173,7 @@ export function descriptionField(org, description, identifier, help) {
     preview.hidden = !previewing;
     if (!previewing) return description.focus();
     const draft = description.value, mine = ++asked;
-    preview.replaceChildren(h("p", { class: "muted" }, "Rendering…"));
+    preview.replaceChildren(h("p", { class: "caption" }, "Rendering…"));
     // An answer to an earlier Preview draws nothing, so the browser doesn't render an MDX draft nobody will see.
     const latest = (draw) => (answer) => { if (mine === asked) preview.replaceChildren(draw(answer)); };
     api("POST", "/orgs/" + org.slug + "/issues/preview", { description: draft }).then(
@@ -187,10 +187,10 @@ export function descriptionField(org, description, identifier, help) {
 }
 
 // mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,
-// and busy, until it shows, with the design pages' stylesheet when it draws a diagram. When it can't be shown, it says why, over
-// its source, which shows as a document's code block does.
+// and busy, until it shows, with the design pages' stylesheet when it draws a diagram. When it can't be shown, it says
+// why, over its source, which shows as a document's code block does.
 function mdxDescription(org, issue) {
-  const el = h("div", { class: "issue-description", "aria-busy": "true" }, h("p", { class: "muted" }, "Rendering…"));
+  const el = h("div", { class: "issue-description", "aria-busy": "true" }, h("p", { class: "caption" }, "Rendering…"));
   renderDescription(issue.description, org.slug, issue.identifier)
     .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
     .catch((err) => ({ error: String((err && err.message) || err) }))

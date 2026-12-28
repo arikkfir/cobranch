@@ -54,5 +54,5 @@
 .push-card .manual-job { padding-block: var(--space-8); }
 .manual-job-icon { color: var(--color-fg-muted); }
 .push-card > .card-note { padding-block: var(--space-12); }
-.earlier-pushes { font: var(--text-body-small); text-decoration: none; }
+.earlier-pushes { color: var(--color-fg-link); font: var(--text-body-small); text-decoration: none; }
 .earlier-pushes:hover { text-decoration: underline; }

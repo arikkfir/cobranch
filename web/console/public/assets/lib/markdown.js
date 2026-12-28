@@ -4,11 +4,13 @@ import { h } from "./dom.js";
 import { selectTab } from "./mdx.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
+import { reveal, scrollTop } from "./scroll.js";
 import { base, isConsolePage } from "./state.js";
 import { onThemeChange } from "./theme.js";
 
 // frameStyle draws a rendered document with the design system's tokens, which the frame takes from the page (tokens), as
-// the File · Markdown screen draws one, its inline code as Figma's Inline code does.
+// the File · Markdown screen draws one, its inline code as Figma's Inline code does. An anchor brought into view shows 16
+// pixels under the top of what scrolls.
 const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--color-fg-default);font:var(--text-body-medium);overflow-wrap:break-word}" +
   "body>:first-child{margin-top:0}body>:last-child{margin-bottom:0}a{color:var(--color-fg-link)}img{max-width:100%}" +
   "h1{font:var(--text-heading-medium);letter-spacing:var(--text-heading-medium-tracking)}" +
@@ -21,7 +23,7 @@ const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--c
   "table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}th,td{padding:var(--space-6) var(--space-12);border:1px solid var(--color-border-default)}" +
   "blockquote{margin-left:0;padding:0 var(--space-16);color:var(--color-fg-muted);border-left:4px solid var(--color-border-default)}" +
   "hr{border:0;border-top:1px solid var(--color-border-default)}li>input[type=checkbox]{margin:0 .4em 0 -1.3em}kbd{font:var(--text-code-small);" +
-  "padding:0 var(--space-4);border:1px solid var(--color-border-default);border-radius:var(--radius-sm)}" +
+  "padding:0 var(--space-4);border:1px solid var(--color-border-default);border-radius:var(--radius-sm)}[id]{scroll-margin-top:var(--space-16)}" +
   "figure.diagram{overflow:auto;text-align:center}figure.diagram svg{max-width:100%;height:auto;vertical-align:top}p.diagram-error{color:var(--color-status-danger-fg)}" +
   "figure.diagram-shrunk{cursor:zoom-in;border-radius:var(--radius-sm)}figure.diagram-shrunk:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}";
 
@@ -117,8 +119,8 @@ export function renderedFrame(html, extraStyle = "", drawn = null) {
     doc.addEventListener("toggle", fit, true);
     doc.addEventListener("click", (e) => (selectTab(e) ? fit() : enlarge(e) ? undefined : follow(e, frame)));
     doc.addEventListener("keydown", (e) => (selectTab(e) ? fit() : enlarge(e)));
-    Promise.all([doc.fonts.ready.then(fit), drawDiagrams(frame, fit)]).finally(() => { leastHeight = 0; fit(); });
-    if (location.hash) reveal(frame, location.hash.slice(1), "auto");
+    const drawnWhole = Promise.all([doc.fonts.ready.then(fit), drawDiagrams(frame, fit)]).finally(() => { leastHeight = 0; fit(); });
+    if (location.hash) openAtAnchor(frame, drawnWhole);
   });
   new ResizeObserver(([entry]) => {
     if (entry.contentRect.width !== width) { width = entry.contentRect.width; fit(); markShrunkDiagrams(frame); }
@@ -157,17 +159,39 @@ export function follow(e, frame) {
   if (!a) return;
   e.preventDefault();
   const href = a.getAttribute("href");
-  if (href.startsWith("#")) return reveal(frame, href.slice(1), "smooth");
+  if (href.startsWith("#")) {
+    const target = anchorTarget(frame, href.slice(1));
+    if (target) reveal(target, "start", "smooth");
+    return;
+  }
   const url = new URL(href, location.href);
   if (!/^(https?|mailto):$/.test(url.protocol)) return;
   if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
   open(url.href, "_blank", "noopener");
 }
 
-// reveal scrolls the page to the element of a rendered document's frame whose id is the anchor, if it has one.
-function reveal(frame, anchor, behavior) {
+// anchoredPages are the pages that have shown a document with the anchor their address names, each its main element,
+// which the shell makes anew for each page it opens (lib/layout.js frame).
+const anchoredPages = new WeakSet();
+
+// openAtAnchor opens the page of a rendered document's frame at the anchor the address names, if the document has it:
+// once for each page, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
+// opens at its top, so one scrolled down as the document loads is being read already, and stays. Typefaces and diagrams
+// can move the anchor until the document is drawn whole, when drawnWhole resolves. The page goes to it again then,
+// unless its reader has scrolled, which moves the page, or the frame in the window when a part around it scrolls.
+function openAtAnchor(frame, drawnWhole) {
+  const page = frame.closest("main"), target = anchorTarget(frame, location.hash.slice(1));
+  if (!page || !target || anchoredPages.has(page)) return;
+  anchoredPages.add(page);
+  if (scrollTop() > 0) return;
+  reveal(target, "start");
+  const { top } = frame.getBoundingClientRect(), pageTop = scrollTop();
+  drawnWhole.then(() => { if (frame.getBoundingClientRect().top === top && scrollTop() === pageTop) reveal(target, "start"); });
+}
+
+// anchorTarget is the element of a rendered document's frame whose id is the anchor, or null when it has none.
+function anchorTarget(frame, anchor) {
   let id = anchor;
   try { id = decodeURIComponent(anchor); } catch { /* not percent-encoded: the id as written */ }
-  const target = frame.contentDocument && frame.contentDocument.getElementById(id);
-  if (target) scrollTo({ top: scrollY + frame.getBoundingClientRect().top + target.getBoundingClientRect().top - 16, behavior });
+  return frame.contentDocument && frame.contentDocument.getElementById(id);
 }

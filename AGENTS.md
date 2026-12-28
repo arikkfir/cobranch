@@ -121,8 +121,8 @@
   look (`docs/cobranch/designs/flow.mdx`): `mKKCglu5PbC9tt6PsjE5Zo` leads the layout, the components and the look to
   build towards, and `ZJVoycorwQStSjh89hnSrK` still gives every token, until the branch that moves them. A slice of the
   move follows the first. Any other change to a screen or a component that hasn't moved follows the second until its
-  slice ships. A visual change (a colour, size, radius, text style, shadow, component or screen) is made in Figma first;
-  a value that isn't a token is a Figma change, never a CSS one. `web/console/public/assets/tokens.css` is generated
+  slice ships. A visual change (a colour, size, radius, text style, shadow, blur, duration, easing, component or screen)
+  is made in Figma first; a value that isn't a token is a Figma change, never a CSS one. `web/console/public/assets/tokens.css` is generated
   from the second file's export (`web/console/tools/`): never edit it by hand, and a pull request that changes it names
   the Figma change it carries.
   Each Figma component maps to one class of the Console's component stylesheet, named after it (`Badge/Quiet` is

@@ -224,7 +224,7 @@ function pushesIn(runs, seen) {
 // earlierLine is the link under a branch's push cards that opens more of them: what load answers takes its place.
 function earlierLine(label, load, fail) {
   const open = h("a", { class: "earlier-pushes", href: "#", role: "button" }, label);
-  const line = h("p", {}, open);
+  const line = h("p", { class: "muted-paragraph" }, open);
   open.addEventListener("click", async (e) => {
     e.preventDefault();
     try {
