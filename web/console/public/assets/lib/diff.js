@@ -25,7 +25,7 @@ import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
-import { fileDocument } from "./ui/code.js";
+import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, threadCount } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
@@ -125,7 +125,7 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
     // The file that a message's link showed stays shown, folded or not as it was.
     const linked = [...cards.children].findIndex((c) => c.classList.contains("diff-card-linked"));
     const folded = linked >= 0 && cards.children[linked].classList.contains("diff-card-viewed");
-    cards.replaceChildren(...d.files.map((f, i) => diffCard(f, i, at, d, drafting, threads, layout, marks, folds,
+    cards.replaceChildren(...d.files.map((f, i) => fileCard(f, i, at, d, drafting, threads, layout, marks, folds,
       f.hunks.length ? expansionOf(f, i) : null, previewFor(f, i))));
     if (linked < 0) return;
     cards.children[linked].classList.add("diff-card-linked");
@@ -149,7 +149,7 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   // With Viewed marks, the stats row stays pinned under the top bar, its Viewed meter along its bottom (diff.css).
   const stats = h("div", { class: progress ? "diff-stats diff-stats-pinned" : "diff-stats" },
     h("span", { class: "diff-stats-files" }, files ? plural(files, "file") + " changed" : "No files changed"),
-    files ? [h("span", { class: "diff-added" }, "+" + d.additions), h("span", { class: "diff-removed" }, "−" + d.deletions)] : null,
+    files ? diffStat(d.additions, d.deletions) : null,
     progress ? progress.count : null,
     h("div", { class: "diff-stats-controls" }, shown ? shown.switcher : null, d.files.length || whitespace.ignored ? whitespaceBox(whitespace) : null, d.files.length ? switcher : null),
     progress ? progress.meter : null);
@@ -241,7 +241,7 @@ function shownFiles(files, marks, threads, cards, list) {
       el.classList.toggle("diff-only-commented", chosen === "with-comments");
     }
     commented.forEach((on, i) => {
-      list.rows[i].classList.toggle("diff-files-row-commented", on);
+      list.rows[i].classList.toggle("changed-file-commented", on);
       showCommented(cards.children[i], on, chosen === "with-comments");
     });
     list.hidden = leftOut;
@@ -336,26 +336,15 @@ function filesCard(d, cards, marks, threads) {
     const card = cards.children[i];
     if (card) reveal(card, "start");
   };
-  const rows = d.files.map((f, i) => {
-    const link = h("a", { class: "diff-files-path", href: "#file-" + (i + 1), title: pathOf(f), onclick: down(i) }, h("bdi", {}, pathOf(f)));
-    const check = h("span", { class: "diff-files-viewed", role: "img", "aria-label": "Viewed", title: "Viewed", hidden: true }, icon("check"));
-    const paint = () => {
-      const on = !!marks && marks.has(f);
-      link.classList.toggle("diff-files-path-viewed", on);
-      check.hidden = !on;
-      row.classList.toggle("diff-files-row-viewed", on);
-    };
-    const row = h("li", { class: "diff-files-row" }, icon("file-code"), link, copyPath(f), h("span", { class: "spacer" }),
-      threads ? threadsBadge(f, threads, "files") : null, f.binary ? h("span", { class: "diff-files-binary" }, "binary") : [h("span", { class: "diff-added" }, "+" + f.additions), h("span", { class: "diff-removed" }, "−" + f.deletions)],
-      check);
+  const rows = d.files.map((f, i) => changedFile({ ...f, href: "#file-" + (i + 1), path: pathOf(f), open: down(i), copy: copyPath(f), threads: threads ? countOf(f, threads, "files") : null }));
+  if (marks) {
+    const paint = () => rows.forEach((row, i) => row.view(marks.has(d.files[i])));
     paint();
-    return { paint, el: row };
-  });
-  if (marks) marks.listen(() => rows.forEach((r) => r.paint()));
-  const card = h("section", { class: "card diff-files", "aria-label": "Files" }, null,
-    h("ul", { class: "diff-files-list", id: "diff-files-list" }, rows.map((r) => r.el)));
+    marks.listen(paint);
+  }
+  const card = h("section", { class: "card diff-files", "aria-label": "Files" }, changedFiles(rows.map((row) => row.el), "diff-files-list"));
   card.prepend(filesHeader(card));
-  card.rows = rows.map((r) => r.el);
+  card.rows = rows.map((row) => row.el);
   return card;
 }
 
@@ -397,25 +386,18 @@ function filesHeader(card) {
 // pathsOf are the paths file f's threads name: its own, and for a renamed file its old one.
 const pathsOf = (f) => f.oldPath ? [f.path, f.oldPath] : [f.path];
 
-// threadsBadge counts the review threads on file f (Badge/Threads): open / resolved, after a speech bubble. It is
-// amber while any is open, grey once all are resolved, and hidden while f holds none. It counts again as threads
-// resolve or reopen. A renamed file counts the threads on its old path too. place names where the badge sits, the
-// Files card or the file's own card, so a badge drawn again in its place takes over from the one before it.
-function threadsBadge(f, threads, place) {
-  const paths = pathsOf(f);
-  const label = h("span", {});
-  const badge = h("span", { role: "img" }, icon("message-square"), label);
+// countOf counts the review threads on file f (threadCount), again as threads resolve or reopen. A renamed file counts
+// the threads on its old path too. place names where the count sits, the Files card or the file's own card, so a count
+// drawn again in its place takes over from the one before it.
+function countOf(f, threads, place) {
+  const paths = pathsOf(f), { el, count } = threadCount();
   const paint = () => {
     const { open, resolved } = threads.tally(paths);
-    badge.className = "badge-threads " + (open ? "tone-warning" : "tone-neutral");
-    badge.hidden = !open && !resolved;
-    label.replaceChildren(open + " / " + resolved);
-    badge.title = plural(open, "open thread") + ", " + plural(resolved, "resolved thread");
-    badge.setAttribute("aria-label", badge.title);
+    count(open, resolved);
   };
   paint();
   threads.listen(place + "\n" + f.path, paint);
-  return badge;
+  return el;
 }
 
 // viewedBox is a file's Viewed checkbox in its card's header, which folds card while the viewer has f marked Viewed in
@@ -464,21 +446,19 @@ function foldButton(f, card, folds) {
 // copyPath is a file's Copy path button, beside its path: it copies the path the file has in the diff's head.
 const copyPath = (f) => copyIcon(f.path, "Copy path " + f.path);
 
-// diffCard is d's i-th file's change (Diff card): Collapse with folds, its path, Copy path, what it adds and removes, Full file
+// fileCard is d's i-th file's change (Diff card): Collapse with folds, its path, Copy path, what it adds and removes, Full file
 // with ex, a menu to its file, and Viewed with marks, last, over its hunks, laid out as layout says, or why it shows none;
 // threads draws the threads on its lines under them. With ex (expansion), each hunk's header row, and a row after the
 // last hunk while the file goes on, show more of the unchanged lines around the changes, and Full file shows them all,
 // or the changes alone again. With preview (a Markdown file's rendered change and its viewer's chosen view), its header
 // has Source and Preview, and Preview shows the document in place of the lines, the old beside the new when layout is
 // split, with a Full file of its own, which opens the document's folds.
-function diffCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
+function fileCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
   const file = f.status === "deleted" ? (d.base ? at.blob(d.base, f.path) : null) : at.blob(d.head, f.path);
   const more = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "More for " + f.path, title: "More", "aria-haspopup": "menu",
     onclick: () => fileMenu(more, f, file) }, icon("ellipsis"));
-  const header = h("div", { class: "diff-card-header" }, icon("file-code"),
-    h("span", { class: "diff-card-path", title: pathOf(f) }, pathOf(f)), copyPath(f),
-    f.binary ? null : [h("span", { class: "diff-added" }, "+" + f.additions), h("span", { class: "diff-removed" }, "−" + f.deletions)],
-    threads ? threadsBadge(f, threads, "card") : null, h("span", { class: "spacer" }));
+  const { el: card, header } = diffCard("file-" + (i + 1), f.path, pathOf(f), copyPath(f), f.binary ? null : diffStat(f.additions, f.deletions),
+    threads ? countOf(f, threads, "card") : null);
   const notes = [];
   if (f.oldMode && f.mode && f.oldMode !== f.mode) notes.push("Mode " + f.oldMode + " → " + f.mode + ".");
   if (f.binary) notes.push("A binary file: its lines don't show.");
@@ -494,8 +474,7 @@ function diffCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, prev
   const { body, problem, fullButton } = f.hunks.length ? hunksView(f, ex, layout, rowsOf, top) : {};
   // A file with a Preview keeps its lines apart, so that Preview hides them whole.
   const source = preview ? h("div", { class: "diff-source" }, problem, body) : null;
-  const card = h("section", { class: "card diff-card", id: "file-" + (i + 1), "aria-label": f.path }, header, notes.map((n) => h("p", { class: "diff-note" }, n)),
-    loose, source || [problem, body]);
+  card.append(...notes.map((n) => diffNote(n)), ...[loose, ...(source ? [source] : [problem, body])].filter(Boolean));
   // Full file shows on every file, so the header's buttons stay in the same places. It is disabled when the change
   // already shows the whole file, or shows no lines.
   const full = fullButton || noFullFileButton(f);
@@ -568,7 +547,7 @@ function oneAtATime() {
 function viewSwitch(f, d, preview, card, source, comments, layout) {
   const pane = h("div", { class: "diff-preview", hidden: true });
   // Why the preview didn't show, once it didn't.
-  const failed = h("p", { class: "diff-note", hidden: true });
+  const failed = diffNote();
   card.append(failed, pane);
   const button = (value, label) => h("button", { type: "button", value, "aria-pressed": "false", onclick: () => choose(value) }, label);
   const switcher = h("div", { class: "segmented diff-view", role: "group", "aria-label": "View of " + f.path }, button("source", "Source"), button("preview", "Preview"));
@@ -592,7 +571,7 @@ function viewSwitch(f, d, preview, card, source, comments, layout) {
     paint(value);
     if (value !== "preview") return;
     failed.hidden = true;
-    pane.replaceChildren(h("p", { class: "diff-note" }, "Rendering…"));
+    pane.replaceChildren(diffNote("Rendering…"));
     try {
       const documents = await (preview.mdx ? mdxDocuments(preview.mdx, layout, f.status) : preview.read().then((rendered) => renderedChange(rendered, layout, f.status)));
       if (shown !== "preview") return;
@@ -625,12 +604,12 @@ function renderedChange({ html, changed }, layout, status, style = markStyle) {
     return { element: frame, frames: [frame], folds };
   }
   const sides = splitSides(status).map((side) => {
-    if (!side) return h("div", { class: "diff-filler" });
+    if (!side) return null;
     const frame = renderedFrame(html, style + sideStyle(side));
     frame.title = sideTitles[side];
     return frame;
   });
-  return { element: h("div", { class: "diff-preview-split" }, sides), frames: sides.filter((el) => el.tagName === "IFRAME"), folds };
+  return { element: diffSides(sides), frames: sides.filter(Boolean), folds };
 }
 
 // sideTitles name the frame of a document's side before the change and after it.
@@ -657,8 +636,8 @@ async function renderedPages(page, layout, status) {
     return fileDocument(frame);
   };
   if (layout !== "split") return { element: await shown(status === "deleted" ? "old" : "new"), frames: [] };
-  const sides = await Promise.all(splitSides(status).map((side) => (side ? shown(side) : h("div", { class: "diff-filler" }))));
-  return { element: h("div", { class: "diff-preview-split" }, sides), frames: [] };
+  const sides = await Promise.all(splitSides(status).map((side) => (side ? shown(side) : null)));
+  return { element: diffSides(sides), frames: [] };
 }
 
 // foldsOf are the folds of a rendered change that frames show, each frame the same document: toggle() opens them all,
@@ -697,9 +676,8 @@ function previewContent(f, d, documents, comments, toSource) {
   const replyCount = comments.threads ? sides.reduce((n, [sha, path]) => n + comments.threads.draftsAt(sha, path), 0) : 0;
   const sourceLink = () => h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: toSource }, "Show Source");
   const note = commentsNote(threadCount, draftCount, replyCount);
-  return [...(note ? [h("p", { class: "diff-note" }, h("span", {}, note), sourceLink())] : []),
-    ...(documents && documents.note ? [h("p", { class: "diff-note" }, documents.note)] : []),
-    documents ? documents.element : h("p", { class: "diff-note" }, h("span", {}, "No visible changes. See Source."))];
+  return [...(note ? [diffNote(note, sourceLink())] : []), ...(documents && documents.note ? [diffNote(documents.note)] : []),
+    documents ? documents.element : diffNote("No visible changes. See Source.")];
 }
 
 // hunksView is the lines of file f's hunks, laid out as layout says, rowsOf drawing lines in it, with what ex (its
@@ -711,23 +689,23 @@ function previewContent(f, d, documents, comments, toSource) {
 // shows, so the two read as one.
 function hunksView(f, ex, layout, rowsOf, fresh) {
   // Why more of the file didn't show, once it didn't.
-  const problem = h("p", { class: "diff-note", hidden: true });
-  // gapRows are the rows of the gaps that show, the n-th gap's under n, each { row, gutter }; drawn tells whether the
+  const problem = diffNote();
+  // gapRows are the rows of the gaps that show (diffGap), the n-th gap's under n; drawn tells whether the
   // hunks' lines show yet.
   let gapRows = [], drawn = false, body, fullButton = null;
   const count = f.hunks.length;
   const shows = (n) => rowShows(ex.gaps[n], n, count);
   const paintGap = (n) => {
-    if (shows(n)) gapRows[n].gutter.replaceChildren(...gapControls(ex.gaps[n], n, count).map((kind) => expandButton(f, ex.gaps[n], kind, () => showMore(n, kind))));
+    if (shows(n)) gapRows[n].buttons.replaceChildren(...gapControls(ex.gaps[n], n, count).map((kind) => expandButton(f, ex.gaps[n], kind, () => showMore(n, kind))));
     else {
-      gapRows[n].row.remove();
+      gapRows[n].el.remove();
       gapRows[n] = null;
     }
   };
   const gapRow = (n) => {
-    gapRows[n] = gapHead(layout, n < count ? hunkHead(f.hunks[n]) : "");
+    gapRows[n] = diffGap(n < count ? hunkHead(f.hunks[n]) : "", layout === "split");
     paintGap(n);
-    return gapRows[n].row;
+    return gapRows[n].el;
   };
   // rows are the hunks' lines between their gaps, each gap's lines that show around its row.
   const rows = () => {
@@ -742,7 +720,7 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
       out.push(...rowsOf(shownLines(g, ex.file, "bottom")));
       if (n < count) out.push(...rowsOf(f.hunks[n].lines));
     }
-    return layout === "split" ? h("div", { class: "diff-lines diff-split" }, out) : h("div", { class: "diff-lines" }, h("div", { class: "diff-rows" }, out));
+    return diffLines(out, layout === "split");
   };
   const redraw = () => {
     const next = rows();
@@ -757,10 +735,10 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
   // (down), or all that are left (all), in place, so the rest of the card, and comments being written in it, stay.
   const showMore = async (n, kind) => {
     const head = gapRows[n];
-    if (!await read([...head.gutter.children]) || gapRows[n] !== head) return;
+    if (!await read([...head.buttons.children]) || gapRows[n] !== head) return;
     const g = ex.gaps[n];
-    if (kind === "up") head.row.after(...rowsOf(showLines(g, ex.file, "bottom", step)));
-    else head.row.before(...rowsOf(showLines(g, ex.file, "top", kind === "all" ? hiddenLines(g) : step)));
+    if (kind === "up") head.el.after(...rowsOf(showLines(g, ex.file, "bottom", step)));
+    else head.el.before(...rowsOf(showLines(g, ex.file, "top", kind === "all" ? hiddenLines(g) : step)));
     paintGap(n);
     paintFull();
   };
@@ -774,7 +752,7 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
         const g = ex.gaps[n], hidden = hiddenLines(g);
         if (!hidden) continue;
         const lines = showLines(g, ex.file, "top", hidden);
-        if (drawn && gapRows[n]) gapRows[n].row.before(...rowsOf(lines));
+        if (drawn && gapRows[n]) gapRows[n].el.before(...rowsOf(lines));
       }
       if (drawn) gapRows.forEach((head, n) => { if (head) paintGap(n); });
       else redraw();
@@ -782,7 +760,7 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
     paintFull();
   };
   const lineCount = f.hunks.reduce((n, hk) => n + hk.lines.length, 0);
-  body = lineCount <= longFile ? rows() : h("div", { class: "diff-note" }, h("span", {}, "A long change, folded."),
+  body = lineCount <= longFile ? rows() : diffNote("A long change, folded.",
     h("button", { class: "btn btn-sm", type: "button", onclick: redraw }, "Show " + plural(lineCount, "line")));
   if (ex.gaps.some((g) => g.size !== 0)) {
     fullButton = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", onclick: toggleFull });
@@ -808,24 +786,10 @@ async function readFile(ex, controls, problem) {
   }
 }
 
-// gapHead is the row of a gap, as layout lays it out: its gutter, which holds its buttons over the number columns
-// (Expand gutter), then text, the header of the hunk after it; in two halves, text in each and the gutter in the old.
-function gapHead(layout, text) {
-  const gutter = h("span", { class: "diff-expand" });
-  const row = layout === "split" ? h("div", { class: "diff-split-row" }, h("div", { class: "diff-half diff-hunk" }, gutter, h("span", { class: "diff-text" }, text)),
-    h("div", { class: "diff-half diff-hunk" }, h("span", { class: "diff-expand" }), h("span", { class: "diff-text" }, text)))
-    : h("div", { class: "diff-line diff-hunk" }, gutter, h("span", { class: "diff-text" }, text));
-  return { row, gutter };
-}
-
-// expandButtons are the icons and labels of a gap's buttons, by what each shows (lib/context.js gapControls).
-const expandButtons = { up: ["chevron-up", "Show more lines above"], down: ["chevron-down", "Show more lines below"], all: ["unfold-vertical"] };
-
-// expandButton is the button of gap g of file f that shows what kind names of its lines when pressed.
-function expandButton(f, g, kind, press) {
-  const label = kind === "all" ? "Show " + plural(hiddenLines(g), "hidden line") : expandButtons[kind][1];
-  return h("button", { class: "diff-expand-button", type: "button", title: label, "aria-label": label + " in " + f.path, onclick: press }, icon(expandButtons[kind][0]));
-}
+// expandButton is the button of gap g of file f that shows what kind (lib/context.js gapControls) names of its lines when
+// pressed.
+const expandButton = (f, g, kind, press) => kind === "all" ? diffGapButton("all", "Show " + plural(hiddenLines(g), "hidden line"), f.path, press)
+  : kind === "up" ? diffGapButton("above", "Show more lines above", f.path, press) : diffGapButton("below", "Show more lines below", f.path, press);
 
 // paintFullButton draws file f's Full file button as whether its whole file shows: unfold-vertical, which shows it,
 // or fold-vertical, which shows its changes alone again.
@@ -862,55 +826,28 @@ function fileMenu(anchor, f, file) {
       icon("copy"), h("span", {}, "Copy path"))]);
 }
 
-// signs are what a line's sign column shows for each kind of line.
-const signs = { context: " ", added: "+", removed: "-" };
-
 // hunkHead is a hunk's header line: its ranges in the old file and the new, and the section it falls in.
 const hunkHead = (hk) => "@@ -" + hk.oldStart + "," + hk.oldLines + " +" + hk.newStart + "," + hk.newLines + " @@" + (hk.section ? " " + hk.section : "");
 
-// lineText is a line's text, the stretches of it that changed from the line it pairs with (lib/inlinechanges.js)
-// marked, and the mark of a last line without a newline.
-const lineText = (l, changed) => h("span", { class: "diff-text" }, changedText(l.text, changed || []),
-  l.noNewline ? h("span", { class: "diff-no-newline" }, "  No newline at end of file") : null);
-
-// changedText is text with each of ranges, [start, end) each, in a diff-change.
-function changedText(text, ranges) {
-  const parts = [];
-  let at = 0;
-  for (const [start, end] of ranges) {
-    parts.push(text.slice(at, start), h("span", { class: "diff-change" }, text.slice(start, end)));
-    at = end;
-  }
-  parts.push(text.slice(at));
-  return parts;
-}
-
-// unifiedRows are lines in one column: each line under its numbers in the old file and the new, then its sign, and
-// below(line) beneath it; with drafter, a line takes a comment. A changed line marks what changed from its pair.
+// unifiedRows are lines in one column, each with below(line) beneath it; with drafter, a line takes a comment. A changed
+// line marks what changed from its pair (lib/inlinechanges.js).
 function unifiedRows(lines, drafter, below) {
   const changes = lineChanges(lines);
   return lines.flatMap((l) => {
-    const row = h("div", { class: "diff-line diff-" + l.kind }, drafter ? drafter.button(l) : null,
-      h("span", { class: "diff-num" }, l.oldLine || ""), h("span", { class: "diff-num" }, l.newLine || ""), h("span", { class: "diff-sign" }, signs[l.kind]),
-      lineText(l, changes.get(l)));
+    const row = diffLine(l, changes.get(l), drafter?.comment(l));
     return [row, ...below(l, row)];
   });
 }
 
 // splitRows are lines with the old beside the new: context on both sides, and a removed line beside the added line at
-// its place in the change (changeRows), as a changed line when its words are marked against it and on their own tints
-// otherwise; a line with none at its place has the other side empty. What shows below a line spans both. With drafter, a removed line takes a comment on the old side and every other
-// line on the new.
+// its place in the change (changeRows), each marking what changed from the other when they are alike; a line with none at
+// its place has the other side empty. What shows below a line spans both. With drafter, a removed line takes a comment
+// on the old side and every other line on the new.
 function splitRows(lines, drafter, below) {
   const changes = lineChanges(lines);
-  // A changed line, a removed line paired with the added line that replaced it, shows on both sides in its own colour.
-  const half = (l, side, changed) => l ? h("div", { class: "diff-half diff-" + l.kind + (changed ? " diff-changed" : "") },
-    drafter && (side === "old") === (l.kind === "removed") ? drafter.button(l) : null,
-    h("span", { class: "diff-num" }, (side === "old" ? l.oldLine : l.newLine) || ""), h("span", { class: "diff-sign" }, signs[l.kind]), lineText(l, changes.get(l)))
-    : h("div", { class: "diff-half diff-filler" });
+  const half = (l, takesComment) => l && { line: l, changes: changes.get(l), comment: takesComment ? drafter?.comment(l) : null };
   const row = (old, now) => {
-    const changed = !!old && !!now && changes.has(old);
-    const el = h("div", { class: "diff-split-row" }, half(old, "old", changed), half(now, "new", changed));
+    const el = diffSplitLine(half(old, old?.kind === "removed"), half(now, now?.kind !== "removed"));
     return [el, ...(old && old.kind === "removed" ? below(old, el) : []), ...(now ? below(now, el) : [])];
   };
   const out = [];
@@ -946,7 +883,7 @@ const anchorOf = (f, d, l) => l.kind === "removed" ? { sha: d.base, path: f.oldP
 function lineDrafter(f, d, drafting) {
   const same = (a, b) => a.sha === b.sha && a.path === b.path && a.startLine === b.startLine && a.endLine === b.endLine;
   const drafted = (c) => {
-    const row = h("div", { class: "diff-draft" }, draftCard(drafting.comments, c, () => drafting.changed(), () => row.remove()));
+    const row = diffDraft(draftCard(drafting.comments, c, () => drafting.changed(), () => row.remove()));
     return row;
   };
   const open = (line, anchor) => {
@@ -956,15 +893,14 @@ function lineDrafter(f, d, drafting) {
       row.replaceWith(drafted(c));
       drafting.changed();
     };
-    const row = h("div", { class: "diff-draft" }, draftForm("", "What about this line? In Markdown.", "Add comment", add, () => row.remove()));
+    const row = diffDraft(draftForm("", "What about this line? In Markdown.", "Add comment", add, () => row.remove()));
     line.after(row);
     row.querySelector("textarea").focus();
   };
   return {
-    button: (l) => {
+    comment: (l) => {
       const a = anchorOf(f, d, l);
-      return h("button", { class: "diff-comment", type: "button", title: "Comment on this line", "aria-label": "Comment on line " + a.startLine + " of " + a.path,
-        onclick: (e) => open(e.currentTarget.closest(".diff-line, .diff-split-row"), a) }, icon("plus"));
+      return { label: "Comment on line " + a.startLine + " of " + a.path, press: (row) => open(row, a) };
     },
     drafted: (l) => drafting.comments.filter((c) => same(c.anchor, anchorOf(f, d, l))).map(drafted),
   };

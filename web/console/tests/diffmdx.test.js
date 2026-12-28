@@ -96,10 +96,10 @@ async function preview(f, layout, then) {
     all(parts).find((el) => el.className.includes("diff-layout")).children.find((b) => (b.value ?? b.getAttribute("value")) === then).click();
     await settle();
   }
-  const card = all(parts).find((el) => el.className === "card diff-card");
+  const card = all(parts).find((el) => el.className === "diff-card");
   const pane = card.children.find((el) => el.className === "diff-preview");
-  const pages = pane.hidden ? [] : all(pane).filter((el) => el.tagName === "IFRAME" || el.className === "diff-filler" || el.className.split(" ").includes("banner"))
-    .map((el) => (el.tagName === "IFRAME" ? (el.title ?? el.getAttribute("title")) + ": " + el.getAttribute("srcdoc").split("<body>")[1] : el.className === "diff-filler" ? "filler" : textOf(el)));
+  const pages = pane.hidden ? [] : all(pane).filter((el) => el.tagName === "IFRAME" || el.className === "diff-sides-empty" || el.className.split(" ").includes("banner"))
+    .map((el) => (el.tagName === "IFRAME" ? (el.title ?? el.getAttribute("title")) + ": " + el.getAttribute("srcdoc").split("<body>")[1] : el.className === "diff-sides-empty" ? "filler" : textOf(el)));
   const failed = card.children.find((el) => el.tagName === "P" && el.className === "diff-note" && !el.hidden);
   const notes = pane.hidden ? [] : all(pane).filter((el) => el.className === "diff-note").map(textOf);
   const folds = all(card).some((el) => el.tagName === "BUTTON" && (el.title || el.getAttribute("title")) === "Show full file" && !el.hidden);

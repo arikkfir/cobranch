@@ -73,3 +73,116 @@ button.code-line-number { cursor: pointer; }
 .tree-row-message { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row :is(a.tree-row-name, a.tree-row-message):hover { text-decoration: underline; }
 .tree-row-when { flex: none; min-width: 92px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
+
+/* Diff card: one file of a change. Its header stays at the top of the content while its lines scroll under it, so the card
+   clips what overflows it instead of hiding it, which would make the card what the header sticks to. State=Hover has the
+   header on the canvas; State=Folded and State=Viewed are the header alone. */
+.diff-card { overflow: clip; scroll-margin-top: var(--space-16); }
+.diff-card-header { position: sticky; top: calc(var(--sticky-top) + var(--diff-pinned-height, 0px)); z-index: 2; border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+.diff-card:hover > .diff-card-header { background: var(--color-bg-canvas); }
+.diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
+.diff-card-header > .checkbox { flex: none; font: var(--text-small-regular); }
+:is(.diff-card-folded, .diff-card-viewed) > :not(.diff-card-header) { display: none; }
+:is(.diff-card-folded, .diff-card-viewed) > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
+/* What a card says in place of lines, or above them. */
+.diff-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); margin: 0; padding: var(--space-12) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.diff-note + .diff-note { padding-top: 0; }
+/* A document before its change beside the same after it, with a line between them; a side without one is empty. */
+.diff-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.diff-sides > :last-child { border-left: 1px solid var(--color-border-default); }
+.diff-sides-empty { background: var(--color-bg-canvas); }
+
+/* Diff stat: how many lines a change adds and removes. */
+.diff-stat { display: inline-flex; flex: none; gap: var(--space-4); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.diff-stat-added { color: var(--color-status-success-fg); }
+.diff-stat-removed { color: var(--color-status-danger-fg); }
+
+/* Changed file: a file of a change in the list that leads to each. Where its path doesn't fit, its end shows, which names
+   the file. State=Viewed is quiet, with a check. */
+.changed-files { margin: 0; padding: var(--space-8); list-style: none; }
+.changed-file { display: flex; align-items: center; gap: var(--space-12); min-width: 0; min-height: 32px; padding: 0 var(--space-8); border-radius: var(--radius-xl); }
+.changed-file:hover { background: var(--color-bg-sunken); }
+.changed-file > .icon, .changed-file-check { flex: none; color: var(--color-fg-subtle); }
+.changed-file-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-align: left; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+.changed-file-path:hover { text-decoration: underline; }
+.changed-file-viewed > .changed-file-path { color: var(--color-fg-subtle); }
+.changed-file-binary { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+/* Diff line: a line of a change, its numbers before and after, its sign and its text, on the tint of what happened to it.
+   A line's own words that changed are marked, 17px of its 22. Its text passes AA on the tint and on the mark. The lines
+   scroll together, and show each character as it is written. */
+.diff-lines { container: diff-lines / inline-size; padding: var(--space-8) 0; overflow-x: auto; }
+.diff-lines-rows { display: grid; width: max-content; min-width: 100%; }
+.diff-line, .diff-half { position: relative; display: flex; align-items: flex-start; min-width: 0; color: var(--color-fg-default); font: var(--text-code-regular); font-variant-ligatures: none; }
+.diff-line > :not(.diff-comment), .diff-half > :not(.diff-comment) { line-height: 22px; }
+.diff-number { flex: none; box-sizing: border-box; width: 44px; padding-right: var(--space-10); color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-align: right; user-select: none; }
+.diff-sign { flex: none; width: 22px; font: var(--text-code-bold); text-align: center; user-select: none; }
+.diff-text { padding-right: var(--space-20); white-space: pre; tab-size: 4; }
+:is(.diff-line-added, .diff-half-added) { background: var(--color-status-success-bg); }
+:is(.diff-line-removed, .diff-half-removed) { background: var(--color-status-danger-bg); }
+:is(.diff-line-added, .diff-half-added) > .diff-sign { color: var(--color-status-success-fg); }
+:is(.diff-line-removed, .diff-half-removed) > .diff-sign { color: var(--color-status-danger-fg); }
+.diff-change { border-radius: var(--radius-2xs); }
+:is(.diff-line-added, .diff-half-added) .diff-change { background: var(--color-status-success-mark); }
+:is(.diff-line-removed, .diff-half-removed) .diff-change { background: var(--color-status-danger-mark); }
+.diff-no-newline { padding-left: var(--space-16); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+/* The button that comments on the line under the pointer, over its first number. */
+.diff-comment {
+  position: absolute; top: 1px; left: var(--space-4); z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0;
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-bg-surface); color: var(--color-fg-link); cursor: pointer; opacity: 0;
+}
+.diff-comment .icon svg { width: var(--space-12); height: var(--space-12); }
+:is(.diff-line, .diff-half):hover > .diff-comment, .diff-comment:focus-visible { opacity: 1; }
+
+/* Diff split line: the same line before beside after, each half on its own tint, and on the canvas where it has no line.
+   A long line wraps inside its half, so that both stay in step. */
+.diff-lines-split { overflow-x: visible; }
+.diff-split-line, .diff-gap-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+:is(.diff-split-line, .diff-gap-split) > :last-child { border-left: 1px solid var(--color-border-default); }
+.diff-half > .diff-sign { width: 18px; }
+.diff-half > .diff-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff-half-empty { background: var(--color-bg-canvas); }
+
+/* Diff gap: the unchanged lines that a change leaves out, as the row between two of its hunks: over the numbers, the
+   buttons that show more of them, then where the next hunk is. In two columns it says the same on each side. */
+.diff-gap, .diff-gap-half { display: flex; align-items: center; min-width: 0; min-height: 30px; background: var(--color-bg-canvas); }
+.diff-gap-split { min-height: 0; }
+.diff-gap-buttons { display: flex; flex: none; align-self: stretch; width: 110px; }
+.diff-gap-half > .diff-gap-buttons { width: 62px; }
+.diff-gap-button { display: grid; flex: none; place-items: center; width: 44px; padding: 0; border: 0; background: none; color: var(--color-fg-subtle); cursor: pointer; }
+.diff-gap-half .diff-gap-button { width: 31px; }
+.diff-gap-button:hover { background: var(--color-bg-sunken); color: var(--color-fg-default); }
+.diff-gap-button:disabled { background: none; color: var(--color-fg-disabled); cursor: default; }
+.diff-gap-button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: var(--radius-sm); }
+.diff-gap-text { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-code-small-regular); font-variant-ligatures: none; text-overflow: ellipsis; white-space: pre; }
+
+/* Diff thread: what people and agents say about a line, under it, at the indent of its text: a box that holds the
+   conversation's thread, folded to a row once resolved (State=Resolved). It stays in view while the lines scroll under
+   it. State=Being written is a reviewer's box with its text, and State=Draft one that waits for their review. */
+.diff-thread { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; padding: var(--space-8) var(--space-20) var(--space-10) 110px; }
+.diff-lines-split .diff-thread { padding-left: 62px; }
+.diff-threads > .diff-thread { position: static; width: auto; padding-left: var(--space-16); }
+@container diff-lines (max-width: 640px) { .diff-thread, .diff-lines-split .diff-thread { padding-inline: var(--space-12); } }
+.diff-thread-box { display: grid; gap: var(--space-12); box-sizing: border-box; width: 580px; max-width: 100%; padding: var(--space-14) var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); font: var(--text-small-regular); }
+.diff-thread > .banner { margin-top: var(--space-8); }
+.diff-thread-drafts { display: grid; gap: var(--space-8); }
+:is(.diff-thread-writing, .diff-thread-draft) { background: var(--color-bg-surface); border-color: var(--color-border-strong); }
+.diff-thread-writing:focus-within { border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
+.diff-thread-writing .textarea { --textarea-min-height: 2lh; padding: 0; border: 0; border-radius: 0; background: none; font: var(--text-small-regular); }
+.diff-thread-writing .textarea:focus-visible { box-shadow: none; }
+.diff-thread-draft { border-style: dashed; }
+.diff-thread-draft-head { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.diff-thread-draft-head > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.diff-thread-draft-text { margin: calc(-1 * var(--space-8)) 0 0 var(--space-32); color: var(--color-fg-default); font: var(--text-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff-thread-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); }
+/* The conversation's thread (lib/chat.js) as the box lays it out. */
+.diff-thread-box :is(.app-thread, .app-thread-messages) { display: grid; gap: var(--space-12); }
+.diff-thread-box .chat-message { gap: var(--space-8); padding: 0; }
+.diff-thread-box .chat-message-linked { padding: var(--space-4) var(--space-8); }
+.diff-thread-box .chat-message-text-column { gap: var(--space-2); }
+.diff-thread-box .chat-message-actions { top: calc(-1 * var(--space-4)); right: 0; }
+.diff-thread-box :is(.app-thread-foot, .app-pane-form) { padding-inline: 0; }
+.diff-thread-box .app-thread-foot { flex-wrap: wrap; justify-content: flex-end; }
+.diff-thread-box .app-thread-resolved { padding-left: 0; }
+.diff-thread-box .app-thread-resolved:not(.app-thread-folded) > span:not(.icon) { color: var(--color-status-success-fg); }
+.diff-thread-box .app-thread-status:empty { display: none; }

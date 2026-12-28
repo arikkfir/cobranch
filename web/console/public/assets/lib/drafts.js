@@ -1,10 +1,13 @@
-// The drafts of a review on a branch's diff (Figma "Draft comment"): a comment on a line, or a reply to a thread, that
-// waits in the browser tab to be sent with the viewer's review (lib/reviews.js reviewDrafting).
+// The drafts of a review on a branch's diff (Diff thread, Being written and Draft): a comment on a line, or a reply to a
+// thread, that waits in the browser tab to be sent with the viewer's review (lib/reviews.js reviewDrafting).
 
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
+import { avatar } from "./icons.js";
 import { mentionMenu } from "./mentionmenu.js";
+import { me } from "./state.js";
+import { threadDraft, threadForm } from "./ui/code.js";
 
 // reviewDrafts holds the comments and replies a reviewer drafted on a branch's changes, by repository, branch and
 // head, until they submit their review, so that a review arrives whole: a head that moved on starts afresh. The tab's
@@ -55,9 +58,8 @@ export function draftForm(body, placeholder, label, done, cancel) {
     e.preventDefault();
     if (text.value.trim()) done(text.value);
   };
-  const form = h("form", { class: "draft-form", onsubmit: submit }, markCode(mentionMenu(text)),
-    h("div", { class: "draft-form-actions" }, h("button", { class: "btn btn-sm", type: "button", onclick: cancel }, "Cancel"),
-      h("button", { class: "btn btn-sm btn-primary", type: "submit" }, label)));
+  const form = threadForm(markCode(mentionMenu(text)), [h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: cancel }, "Cancel"),
+    h("button", { class: "btn btn-sm btn-primary", type: "submit" }, label)], submit);
   text.value = body; // once its code is marked, which draws what it is set to
   return form;
 }
@@ -66,11 +68,8 @@ export function draftForm(body, placeholder, label, done, cancel) {
 // takes it out of list and calls removed with the card; changed hears of either.
 export function draftCard(list, d, changed, removed) {
   const card = h("div", {});
-  const shown = () => card.replaceChildren(h("div", { class: "draft-comment" },
-    h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "caption" }, "Sent with your review"),
-      h("span", { class: "spacer" }), h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: edit }, "Edit"),
-      h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: remove }, "Remove")),
-    h("p", { class: "draft-comment-text" }, d.body)));
+  const shown = () => card.replaceChildren(threadDraft(avatar(me ? me.displayName : "You", false, 24), d.body,
+    [h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: edit }, "Edit"), h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: remove }, "Remove")]));
   const edit = () => {
     const form = draftForm(d.body, "", "Save", (body) => { d.body = body; shown(); changed(); }, shown);
     card.replaceChildren(form);

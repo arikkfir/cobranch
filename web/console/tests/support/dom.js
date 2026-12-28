@@ -8,6 +8,12 @@ class Element {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [] });
     this.style = { setProperty() {} };
   }
+  // classList changes className's names.
+  get classList() {
+    const names = this.className.split(" ").filter(Boolean);
+    const keep = (kept) => { this.className = kept.join(" "); };
+    return { contains: (name) => names.includes(name), toggle: (name, on = !names.includes(name)) => keep(on ? [...new Set([...names, name])] : names.filter((kept) => kept !== name)) };
+  }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
@@ -27,6 +33,7 @@ class Element {
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
   dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(event); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
+  prepend(...nodes) { this.replaceChildren(...nodes, ...this.childNodes); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
   // querySelectorAll finds elements by a tag, by classes, or by a tag and its classes: "form", ".dialog", "p.card-note".

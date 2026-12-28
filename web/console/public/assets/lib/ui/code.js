@@ -3,7 +3,9 @@
 // nothing of the API: what a link opens, what a press does and what a time says is their caller's.
 
 import { h } from "../dom.js";
+import { plural } from "../format.js";
 import { icon } from "../icons.js";
+import { pill } from "./status.js";
 
 // link is a link within the Console to href, or without one the same words alone.
 const link = (className, href, words, title) => h(href ? "a" : "span", { class: className, href, "data-nav": href ? "" : null, title }, words);
@@ -100,3 +102,116 @@ export function treeRow(kind, { href, name, title, message, when }) {
     icon({ up: "arrow-left", folder: "folder", file: "file", submodule: "folder-git-2" }[kind]), named,
     link("tree-row-message", message?.href, message?.words, message?.words), h("span", { class: "tree-row-when", title: when?.exactly }, when?.words));
 }
+
+// diffStat is a Diff stat: how many lines a change adds and removes.
+export const diffStat = (additions, deletions) => h("span", { class: "diff-stat", role: "img", "aria-label": plural(additions, "line") + " added, " + deletions + " removed" },
+  h("span", { class: "diff-stat-added" }, "+" + additions), h("span", { class: "diff-stat-removed" }, "−" + deletions));
+
+// threadCount counts a file's review threads, open and resolved: a warning's pill while any is open, and hidden while the
+// file has none. count(open, resolved) counts them again.
+export function threadCount() {
+  const el = h("span", { role: "img", hidden: true });
+  return { el, count(open, resolved) {
+    const words = plural(open, "open thread") + ", " + plural(resolved, "resolved thread");
+    el.hidden = !open && !resolved;
+    el.setAttribute("aria-label", words);
+    el.replaceChildren(pill(open ? "warning" : "neutral", "message-square", open + " / " + resolved, words));
+  } };
+}
+
+// changedFiles is the list of a change's files, and changedFile a Changed file: its path, a link to its change on the
+// page that open follows, with threads, a threadCount's, and how much it changes. It answers the element, and
+// view(viewed), which shows it as one its reader viewed or not.
+export const changedFiles = (rows, id) => h("ul", { class: "changed-files", id }, rows);
+export function changedFile({ href, path, open, copy, threads, binary, additions, deletions }) {
+  const check = h("span", { class: "changed-file-check", role: "img", "aria-label": "Viewed", title: "Viewed", hidden: true }, icon("check"));
+  const el = h("li", { class: "changed-file" }, icon("file-code"), h("a", { class: "changed-file-path", href, title: path, onclick: open }, h("bdi", {}, path)), copy, h("span", { class: "spacer" }),
+    threads, binary ? h("span", { class: "changed-file-binary" }, "binary") : diffStat(additions, deletions), check);
+  return { el, view(viewed) { el.classList.toggle("changed-file-viewed", viewed); check.hidden = !viewed; } };
+}
+
+// diffCard is a Diff card: the change of the file at path, which its page's address names by id. name is its path, or for
+// a renamed file both of them; copy, stat and threads follow it. It answers the element and its header, whose other
+// buttons are its caller's; the classes diff-card-folded and diff-card-viewed show the header alone.
+export function diffCard(id, path, name, ...beside) {
+  const header = h("div", { class: "diff-card-header" }, icon("file-code"), h("span", { class: "diff-card-path", title: name }, name), beside, h("span", { class: "spacer" }));
+  return { el: h("section", { class: "diff-card", id, "aria-label": path }, header), header };
+}
+
+// diffNote is what a Diff card says in place of its lines or above them, with an action, if any; without words it is
+// hidden, until its caller sets some.
+export const diffNote = (words, action) => h("p", { class: "diff-note", hidden: !words }, action ? h("span", {}, words) : words, action);
+
+// diffSides are a document before a change beside the same after it, null for a side that has none.
+export const diffSides = (sides) => h("div", { class: "diff-sides" }, sides.map((side) => side || h("div", { class: "diff-sides-empty" })));
+
+// diffLines hold a change's lines: in one column, which scroll together, or split.
+export const diffLines = (rows, split) => split ? h("div", { class: "diff-lines diff-lines-split" }, rows) : h("div", { class: "diff-lines" }, h("div", { class: "diff-lines-rows" }, rows));
+
+// signs are what a line's sign column shows for each kind of line.
+const signs = { context: " ", added: "+", removed: "−" };
+
+// diffNumber, diffSign and diffText are a line's parts: its number, its sign and its text, in which changes, each
+// [start, end), are the stretches that changed from the line it pairs with.
+const diffNumber = (n) => h("span", { class: "diff-number" }, n || "");
+const diffSign = (kind) => h("span", { class: "diff-sign" }, signs[kind]);
+function diffText({ text, noNewline }, changes = []) {
+  const parts = [];
+  let at = 0;
+  for (const [start, end] of changes) {
+    parts.push(text.slice(at, start), h("span", { class: "diff-change" }, text.slice(start, end)));
+    at = end;
+  }
+  return h("span", { class: "diff-text" }, parts, text.slice(at), noNewline ? h("span", { class: "diff-no-newline" }, "No newline at end of file") : null);
+}
+
+// commentButton comments on a line: comment is { label, press(row) }, which gets the row its box goes under.
+const commentButton = ({ label, press }, row) => h("button", { class: "diff-comment", type: "button", title: "Comment on this line", "aria-label": label, onclick: () => press(row) }, icon("plus"));
+
+// diffLine is a Diff line: line is { kind, text, oldLine, newLine, noNewline }, kind one of context, added and removed;
+// with comment, it takes one (commentButton).
+export function diffLine(line, changes, comment) {
+  const row = h("div", { class: "diff-line diff-line-" + line.kind }, diffNumber(line.oldLine), diffNumber(line.newLine), diffSign(line.kind), diffText(line, changes));
+  if (comment) row.prepend(commentButton(comment, row));
+  return row;
+}
+
+// diffSplitLine is a Diff split line: before and after are each { line, changes, comment }, as diffLine takes them, or
+// null for a side with no line at this place.
+export function diffSplitLine(before, after) {
+  const half = (side, number) => side ? h("div", { class: "diff-half diff-half-" + side.line.kind }, diffNumber(side.line[number]), diffSign(side.line.kind), diffText(side.line, side.changes))
+    : h("div", { class: "diff-half diff-half-empty" });
+  const row = h("div", { class: "diff-split-line" }, half(before, "oldLine"), half(after, "newLine"));
+  [before, after].forEach((side, i) => { if (side?.comment) row.children[i].prepend(commentButton(side.comment, row)); });
+  return row;
+}
+
+// diffGap is a Diff gap: words says where the hunk after it is, on both sides when split. It answers the element and
+// buttons, which holds the gap's (diffGapButton).
+export function diffGap(words, split) {
+  const buttons = h("span", { class: "diff-gap-buttons" });
+  const text = () => h("span", { class: "diff-gap-text" }, words);
+  const el = split ? h("div", { class: "diff-gap-split" }, h("div", { class: "diff-gap-half" }, buttons, text()), h("div", { class: "diff-gap-half" }, h("span", { class: "diff-gap-buttons" }), text()))
+    : h("div", { class: "diff-gap" }, buttons, text());
+  return { el, buttons };
+}
+
+// diffGapButton shows more of the lines a gap of the file at path leaves out: those above the change below it, those
+// below the change above it, or all of them.
+export const diffGapButton = (shows, words, path, press) => h("button", { class: "diff-gap-button", type: "button", title: words, "aria-label": words + " in " + path, onclick: press },
+  icon({ above: "chevron-up", below: "chevron-down", all: "unfold-vertical" }[shows]));
+
+// diffThreads are the threads at the top of a file, on lines its change no longer shows. diffThread is a Diff thread, the
+// box of the thread whose ID is id, over error, why something done to it failed; diffDraft is the row under a line that
+// holds what a reviewer writes there (threadForm, threadDraft); and threadDrafts holds the replies drafted to a thread.
+export const diffThreads = () => h("div", { class: "diff-threads" });
+export const diffThread = (id, thread, error) => h("div", { class: "diff-thread", "data-thread": id }, h("div", { class: "diff-thread-box" }, thread), error);
+export const diffDraft = (box) => h("div", { class: "diff-thread" }, box);
+export const threadDrafts = () => h("div", { class: "diff-thread-drafts" });
+
+// threadForm is a Diff thread that a reviewer writes: its text's field over its buttons, which submit sends.
+export const threadForm = (field, buttons, submit) => h("form", { class: "diff-thread-box diff-thread-writing", onsubmit: submit }, field, h("div", { class: "diff-thread-actions" }, buttons));
+
+// threadDraft is a Diff thread that waits for its writer's review: face is their avatar.
+export const threadDraft = (face, text, buttons) => h("div", { class: "diff-thread-box diff-thread-draft" }, h("div", { class: "diff-thread-draft-head" }, face, h("strong", {}, "You"), "Sent with your review"),
+  h("p", { class: "diff-thread-draft-text" }, text), h("div", { class: "diff-thread-actions" }, buttons));
