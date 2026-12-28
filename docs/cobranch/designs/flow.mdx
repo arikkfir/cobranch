@@ -17,7 +17,7 @@ Flow is the Console's new design, drawn in [a Figma file of its own](https://www
 | [Functions](./flow/functions.mdx)                   | The ledger: 600 functions the new design doesn't plainly draw, and the fate of each                      |
 | [Fields](./flow/fields.mdx)                         | 473 numbers and fields the new design shows, where each comes from, and who may read it                  |
 | [Later](./flow/later.mdx)                           | 39 capabilities it draws and the server doesn't have                                                     |
-| [Reversed decisions](./flow/reversed-decisions.mdx) | 47 written decisions it goes against, and which side wins                                                |
+| [Reversed decisions](./flow/reversed-decisions.mdx) | 49 written decisions it goes against, and which side wins                                                |
 
 ## Context and goal
 
@@ -115,7 +115,7 @@ flowchart LR
   subgraph Now["Today"]
     A["console.css<br/>elements, layout, old classes"]
     B["components.css<br/>every component"]
-    C["lib/shell.css<br/>shell and conversation"]
+    C["lib/shell.css<br/>the shell"]
   end
   subgraph Then["In Flow"]
     R["console.css<br/>a reset"]
@@ -131,7 +131,7 @@ flowchart LR
 
 - **Bare elements lose their rules first.** `console.css` styles every `form`, `label`, `input`, `h3`, `p` and `a`, and each new component would fight it. The Bare elements slice gives those rules to classes, changes no pixel, and comes before any restyle.
 - **A family is one stylesheet,** `actions.css` the first; Code alone has two, one for each of its modules. The directory is linked after `components.css` and before `lib/` and the pages, an order `lib/assets.js` spells out, so a page's stylesheet can say where a component stands. Inside it the order says nothing: a family's rules name its own classes. A new directory is invisible until both `index.html` and `lib/assets.js` list it, so a test holds the two equal to the directories on disk.
-- **Selectors stay flat.** A frame's document draws with the page's own rules: `lib/ui/document.js` reads them from the loaded stylesheets by selector and writes them into the frame, so there is no second copy to keep the same. Those of a document itself are `document.css`, which tabs, steps, tags, banners and cards join, each with its family's slice. None sits inside `@layer`, `@media` or another selector, and none sets a shorthand and then a part of it, since a browser gives such a rule back without its `var()`. A test holds both (`document.test.js`).
+- **Selectors stay flat.** A frame's document draws with the page's own rules: `lib/ui/document.js` reads them from the loaded stylesheets by selector and writes them into the frame, so there is no second copy to keep the same. Those of a document itself are `document.css`; a mention's are in `conversation.css`, and tabs, steps, tags, banners and cards follow, each with its family's slice. None sits inside `@layer`, `@media` or another selector, and none sets a shorthand and then a part of it, since a browser gives such a rule back without its `var()`. A test holds both (`document.test.js`).
 - **Names keep the rule:** a class is named after its Figma component. The mock-up's own class names are not copied, since `.row`, `.chip` and `.card` already mean something else here.
 - **One ladder of layers.** The `z-index` values become custom properties in one place, and `layers.test.js` checks their order: page, ask bar, conversation over the page, island, popover, progress line. A dialog needs none: the browser puts it above them all.
 
@@ -144,7 +144,7 @@ flowchart LR
 - **Actions are the first family** (`lib/ui/actions.js`): the button of nine types, the icon button, the link, the segmented control, the facet, the tile and the filter chip. About seventy modules call them, and `classes.test.js` fails one that writes their classes by hand, a page's stylesheet that styles them, and a type or a size that a builder draws without a rule. Every page keeps today's layout, so its buttons are as high as the old ones until its area's slice takes the drawn sizes: S and XS, but M on the pages a person arrives at, such as Sign in, and L to authorize an app. The tile alone is on no page: it shares the facet's states, and waits for the slice Facets.
 - **A button is busy from its press until the answer.** `showBusy` lets it take no press, tells assistive technology and puts a loader in its icon's place, or over its words, so the button stays as wide, and `showReady` gives it back. A page calls them itself, and may call either twice, because its reads overlap and some buttons stay busy until the next page draws.
 - **Sentences are functions too.** "Three things need you", or "Live for 2 hours", comes from a function in `lib/sentences/` with a table test: none, one, many, unknown, failed.
-- **`/help/components` is the catalogue.** It draws every builder in every state, and it is what is held against Figma's Components page. A state that only a pointer or a key brings (hover, pressed, focus) is held on a specimen by `data-held`: the page adds that attribute to the selectors of the loaded stylesheets, so what shows is the rule every page gets, never a copy of it.
+- **`/help/components` is the catalogue.** It draws every builder in every state, and it is what is held against Figma's Components page. A state that only a pointer or a key brings (hover, pressed, focus) is held on a specimen by `data-held`: the page adds that attribute to the selectors of the loaded stylesheets, so what shows is the rule every page gets, never a copy of it. A test fails when a family's stylesheet styles a class that no specimen shows (`specimens.test.js`).
 - **Menus open on a click as they do on a hover.** They use the engine of `lib/menu.js`: Enter opens, arrows move, Escape closes, `aria-expanded` says so, and touch works. The drawing shows the hover alone.
 - **Code has two modules, each with its stylesheet.** `lib/ui/code.js` and `code.css` draw files, changes, logs and an agent's terminal; `lib/ui/document.js` and `document.css` draw a written document, what a change did to it, and its diagrams. They keep today's layout and give it Flow's look, with these rules of their own:
   - Code shows each character as it is written: no ligatures, and a tab as wide as four.
@@ -153,6 +153,12 @@ flowchart LR
   - Long lines scroll together in one column, under a header that stays, and wrap in two.
   - A diagram's tints keep their transparency. Where a shape lies over lines, the page's own ground goes under it, so that the lines don't show through.
   - The classes `md-added`, `md-removed`, `md-changed` and `md-fold` are names the API writes into a document, not the Console's to rename.
+- **A conversation is one module** (`lib/ui/conversation.js`, `conversation.css`): what a message says, the message, the thread, the composer with the menus that pick whom it asks, and the frame around them. `lib/chat.js` still owns what a conversation knows (who may do what, the updates, the links), and draws it all through these builders, in the pane, on a file's page and under a change's lines alike. A transcript is Code's `terminal`, which moved with that family. The rules of its own:
+  - Three things tell an agent apart: the square of its face, its name in violet where a text mentions it, and Agent beside its name where it speaks.
+  - What Cobranch says of an answer has no face, and stands where the next message would. It is a live region, drawn again only when its words change, so a screen reader hears each thing once.
+  - A message pointed at, or one that a link names, has a ground. What stands on it (a face, code, the lines of a file) then takes `bg/surface`, through `--fill-bg`, as on every tinted ground.
+  - On a line of a change everything is a size smaller, and the box around the thread, a Diff thread, gives it its room. That box is `bg/canvas`, so the composer in it is `bg/surface`.
+  - A composer's buttons stay at its foot while its text grows. Its placeholder keeps the words of its subject, and ends in an ellipsis where the pane is too narrow for them.
 
 ### The shell
 
@@ -606,3 +612,4 @@ Work goes on with the recommendation until the owner answers. What can't be take
 | 5   | Where Figma clashes with a rule that means something: violet for what isn't an agent's, two filled buttons on a view, a task's steps folded, archiving without typing the name, no credit line   | [Keep the written rule](./flow/reversed-decisions.mdx#look-against-a-rule-with-a-meaning-where-the-owner-decides), and correct the drawing. An agent's violet button may stand beside the blue one |
 | 6   | Three smaller ones: comments leave the issues' side panel (W17), Estimate reads Size on screen (W19), and `fg/subtle`, once for placeholders alone, holds times and captions (W12)               | The panel gets a way to its comments. "Size", with `estimate` kept in the API. Yes for `fg/subtle`: its new values pass AA in both themes, at 4.6:1 or more                                        |
 | 7   | In two columns, is a document's block blue too when the one in its place is hardly like it? The owner's rule of 2026-12-28 is about lines: one that went, and what replaced it, are both blue    | No: red beside green, as today. The two documents don't line up row by row, so which block replaced which is a guess, which the API would have to make and mark                                    |
+| 8   | In a message, may who it mentions keep their face (W48), and code its ground (W49)? The screens draw neither                                                                                     | Yes to both: the written rules hold, and the screens are corrected                                                                                                                                 |
