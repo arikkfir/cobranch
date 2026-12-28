@@ -1,12 +1,13 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input } from "../../../lib/forms.js";
+import { checkbox, field, input } from "../../../lib/forms.js";
 import { plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
+import { failure } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Roles", order: 20 };
 export const view = "organization.roles";

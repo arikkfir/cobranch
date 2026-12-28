@@ -4,7 +4,7 @@ import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { checkbox, field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
@@ -13,7 +13,7 @@ import { opensCard } from "../../../lib/principal.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, emptyState } from "../../../lib/ui/containers.js";
+import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };

@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { failure, field, selectBox } from "../../../lib/forms.js";
+import { field, selectBox } from "../../../lib/forms.js";
 import { plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -10,7 +10,7 @@ import { dollars, providerLists, providerName, retires } from "../../../lib/mode
 import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };

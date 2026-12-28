@@ -1,9 +1,8 @@
 // The pieces of a form, as B's components draw them (components.css): a field's label, control and help (Input, Select,
-// Textarea, Copy field), a checkbox beside its label, and the banner that says why it failed.
+// Textarea, Copy field), and a checkbox beside its label.
 
 import { h } from "./dom.js";
 import { iconButton, setIcon } from "./ui/actions.js";
-import { banner } from "./ui/containers.js";
 
 // field is a control with its label above it and its help under it.
 export const field = (label, control, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), control,
@@ -32,17 +31,3 @@ export const checkbox = (box, label) => h("label", { class: "checkbox" }, box, l
 export const radioOption = (name, value, label, checked, helper, ...more) => h("div", { class: "option" },
   h("label", { class: "radio" }, h("input", { type: "radio", name, value, checked }), label),
   helper ? h("p", { class: "option-helper" }, helper) : null, ...more);
-
-// failure is a danger banner, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
-// a warning instead for an error whose tone says so, such as a refusal that asks to confirm.
-export function failure() {
-  const el = banner("danger");
-  el.hidden = true;
-  return { el, fail: (err) => {
-    const shown = banner(err.tone === "warning" ? "warning" : "danger", null, err.message);
-    el.className = shown.className;
-    el.setAttribute("role", shown.getAttribute("role"));
-    el.replaceChildren(...shown.children);
-    el.hidden = false;
-  } };
-}

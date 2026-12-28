@@ -2,13 +2,12 @@ import { api } from "../lib/api.js";
 import { accessWords, appFrom, appReach } from "../lib/apps.js";
 import { ask, dialog, openDialog } from "../lib/dialog.js";
 import { h } from "../lib/dom.js";
-import { failure } from "../lib/forms.js";
 import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
-import { banner, emptyState } from "../lib/ui/containers.js";
+import { banner, emptyState, failure } from "../lib/ui/containers.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 

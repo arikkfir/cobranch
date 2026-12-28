@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input, selectBox } from "../../../lib/forms.js";
+import { checkbox, field, input, selectBox } from "../../../lib/forms.js";
 import { icon } from "../../../lib/icons.js";
 import { roleSelect, visibilityTag } from "../../../lib/organization.js";
 import { readOrganizations } from "../../../lib/orgs.js";
@@ -9,7 +9,7 @@ import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner } from "../../../lib/ui/containers.js";
+import { banner, failure } from "../../../lib/ui/containers.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };

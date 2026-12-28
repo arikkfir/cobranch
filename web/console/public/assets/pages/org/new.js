@@ -1,10 +1,11 @@
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
-import { failure, field, input, textarea } from "../../lib/forms.js";
+import { field, input, textarea } from "../../lib/forms.js";
 import { pageHeading } from "../../lib/layout.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
+import { failure } from "../../lib/ui/containers.js";
 
 export const allowed = (can) => can("repos.create");
 export const view = "organization.new-repository";

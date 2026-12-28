@@ -1,13 +1,14 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a banner in each tone, with and without a
-// title, a text and actions, and what assistive technology hears of it, and that of an Empty state and a card's note.
-// Run with `node --test web/console/tests/`.
+// title, a text and actions, and what assistive technology hears of it, and that of an Empty state and a card's note;
+// and what a form's failure banner shows of an error, in which tone, and that the element its page placed stays the one
+// it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { banner, bannerLedBy, cardNote, emptyState, plainBanner } from "../public/assets/lib/ui/containers.js";
+import { banner, bannerLedBy, cardNote, emptyState, failure, plainBanner } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
@@ -44,3 +45,23 @@ for (const { name, drawn, markup } of [
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
+
+test("failure is hidden until it fails", () => {
+  const { el } = failure();
+  assert.equal(el.hidden, true);
+});
+
+test("fail shows why, in the element its page placed", async (t) => {
+  const cases = [
+    { name: "an error", errs: [new Error("It broke.")], want: banner("danger", null, "It broke.") },
+    { name: "one that asks to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }], want: banner("warning", null, "Archive it anyway?") },
+    { name: "an error after one that asked to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }, new Error("It broke.")], want: banner("danger", null, "It broke.") },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const { el, fail } = failure();
+      c.errs.forEach(fail);
+      assert.equal(el.outerHTML, c.want.outerHTML);
+    });
+  }
+});

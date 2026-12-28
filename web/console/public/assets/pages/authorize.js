@@ -1,12 +1,12 @@
 import { logo } from "../lib/brand.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { app, h } from "../lib/dom.js";
-import { failure, radioOption } from "../lib/forms.js";
+import { radioOption } from "../lib/forms.js";
 import { avatar } from "../lib/icons.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { banner } from "../lib/ui/containers.js";
+import { banner, failure } from "../lib/ui/containers.js";
 import { showSignIn } from "./sign-in.js";
 
 // The consent page (Authorize): where the Auth server sends a person whom an app, such as Claude, asks to act as,

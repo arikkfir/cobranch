@@ -1,14 +1,14 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { checkbox, field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
 import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, failure } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";

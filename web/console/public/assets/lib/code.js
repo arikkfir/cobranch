@@ -4,7 +4,7 @@ import { linesAnchor } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { commitLink, fromNow, plural, shortSHA, size, subject, whenExactly } from "./format.js";
-import { failure, field, input, textarea } from "./forms.js";
+import { field, input, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
@@ -17,7 +17,7 @@ import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
-import { banner, emptyState } from "./ui/containers.js";
+import { banner, emptyState, failure } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker

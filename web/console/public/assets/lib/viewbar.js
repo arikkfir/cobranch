@@ -10,7 +10,7 @@ import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { checkbox, failure, field, input, selectBox } from "./forms.js";
+import { checkbox, field, input, selectBox } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
@@ -27,7 +27,7 @@ import { readSectionAgain } from "./sidebar.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { emptyState, failure } from "./ui/containers.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.

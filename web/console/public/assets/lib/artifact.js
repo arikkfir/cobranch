@@ -12,7 +12,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
-import { failure, field, input, selectBox, textarea } from "./forms.js";
+import { field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
@@ -22,7 +22,7 @@ import { visibilityTag, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config, me } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { banner } from "./ui/containers.js";
+import { banner, failure } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads

@@ -1,6 +1,6 @@
-import { failure } from "../../../lib/forms.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
+import { failure } from "../../../lib/ui/containers.js";
 import { webhooksSections } from "../../../lib/webhooks.js";
 
 export const tab = { label: "Webhooks", order: 52 };

@@ -1,10 +1,9 @@
 import { accessWords, appFrom, appReach, appsCount } from "../../../lib/apps.js";
 import { h } from "../../../lib/dom.js";
-import { failure } from "../../../lib/forms.js";
 import { fromNow, when } from "../../../lib/format.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, failure } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Connected apps", order: 35 };
 export const allowed = (can) => can("org.principals.manage");

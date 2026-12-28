@@ -7,12 +7,12 @@ import { artifactHref, isPublic, kinds, listedOnly, search, updatedLabel } from 
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
-import { failure, field, radioOption } from "./forms.js";
+import { field, radioOption } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
-import { banner, cardNote } from "./ui/containers.js";
+import { banner, cardNote, failure } from "./ui/containers.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
 // download is set.

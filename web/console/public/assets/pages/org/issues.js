@@ -5,7 +5,7 @@ import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
 import { h } from "../../lib/dom.js";
 import { epicHead } from "../../lib/epic.js";
-import { failure, field, input, selectBox, textarea } from "../../lib/forms.js";
+import { field, input, selectBox, textarea } from "../../lib/forms.js";
 import { icon } from "../../lib/icons.js";
 import { assignToAgent, branchesCard, descriptionField, descriptionHelp, descriptionView, issueActivity, issueContext, issueFacts, issueHeader, noDescription,
   readIssue, relationsCard, sharedCard, subjectHelp } from "../../lib/issue.js";
@@ -20,7 +20,7 @@ import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, emptyState } from "../../lib/ui/containers.js";
+import { banner, emptyState, failure } from "../../lib/ui/containers.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
 // nav puts Issues in the sidebar, counting the open ones. Under it are the views first: All issues, Board, My issues for a
