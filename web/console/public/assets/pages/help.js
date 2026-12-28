@@ -18,10 +18,11 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
-// Help: the Console's reference pages, behind the sign-in. /help/components draws every component of components.css
-// and the brand's marks, in the Figma file's order and under its names, each with the class that draws it, so a
-// reviewer holds the page beside the Figma file's Components page, in either theme, and a designer finds which code a
-// component is. It draws from the classes alone: what differs from Figma is a bug in components.css or in the file.
+// Help: the Console's reference pages, behind the sign-in. /help/components draws every component and the brand's
+// marks, in the Figma file's order and under its names, each with the class of components.css that draws it, or with its
+// builder in lib/ui/ once its family has one, so a reviewer holds the page beside the Figma file's Components page, in
+// either theme, and a designer finds which code a component is. It draws from the classes and the builders alone: what
+// differs from Figma is a bug in them, in their stylesheet or in the file.
 // The app shell's own components are the shell's to draw, not specimens here.
 
 export const view = (rest) => ({ components: "help.components" })[rest[0]] || "help";
@@ -46,7 +47,7 @@ const toneName = (t) => t === "ai" ? "AI" : t[0].toUpperCase() + t.slice(1);
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console's component stylesheet, and the brand's marks, as the design system's Figma file draws them. Hover a control to see its hover state and Tab to it to see its focus ring; the segmented control under Forms switches the theme, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Hover a control to see its hover state and Tab to it to see its focus ring; the segmented control under Forms switches the theme, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
     brand(), buttons(), iconButtons(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
 }
 

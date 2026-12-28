@@ -48,7 +48,7 @@ export const changedLabel = (at, t) => t.position?.changed
 //     each drawn once and kept, so a view moves with its line as the diff's layout changes;
 //   - countAt(sha, path) is how many are now on lines of the file at path in the commit sha names, and
 //     draftsAt(sha, path) how many replies to them drafting holds;
-//   - tally(paths) is how many on the files at paths are open and how many resolved (Badge/Threads), and
+//   - tally(paths) is how many on the files at paths are open and how many resolved (threadCount), and
 //     listen(key, fn) calls fn after each change of a thread; key names what fn paints, so the same part drawn again
 //     replaces its fn;
 //   - follow(el) applies the chat's updates as they come, until el, which shows the diff, has left the page, or
