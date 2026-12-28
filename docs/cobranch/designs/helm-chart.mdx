@@ -142,6 +142,8 @@ A demo installation holds two sets of demo data, because they have two readers. 
 | `db/seeds/`                        | A user per role, and the few rows the tests expect                                                                                                                 | The migrate Job (`cobranch migrate` with `COBRANCH_SEED`), once per seed | When a test asserts it         |
 | Orchard (`internal/adapters/demo`) | Three weeks of a small shop: two repositories, an epic, an agent's plan and work, reviews, ended runs with logs, deliveries, transcripts, artifacts, conversations | The seed Job (`cobranch seed`), unless its people are there              | Always, in the same branch     |
 
+The [local stack](./repository.mdx#the-local-stack) adds both sets with the same two commands, so a checkout shows Orchard too.
+
 `cobranch seed` tells Orchard's story through the product's own services, in one transaction:
 
 <Sequence

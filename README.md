@@ -59,10 +59,10 @@ bin/cobranch version
 
 ### The local stack
 
-One command builds the checkout and runs it on the demo data: PostgreSQL, the REST, GraphQL, Auth and Git servers, the push worker and the Console. It takes Go, Node 22 or later and Docker with Compose, and answers once every part serves:
+One command builds the checkout and runs it on the [demo data](docs/cobranch/designs/helm-chart.mdx#demo-data), organization Orchard included: PostgreSQL, the REST, GraphQL, Auth and Git servers, the push worker and the Console. It takes Go, Node 22 or later and Docker with Compose, and answers once every part serves:
 
 ```bash
-dev/stack.sh up      # https://localhost:8443, with a certificate it signs itself; sign in as one of the demo users
+dev/stack.sh up      # https://localhost:8443, with a certificate it signs itself; sign in as a demo user, such as Rosa, who owns Orchard
 dev/stack.sh down    # stops it and deletes its data
 dev/stack.sh logs rest-server    # a part's log; every part's without a name
 ```
