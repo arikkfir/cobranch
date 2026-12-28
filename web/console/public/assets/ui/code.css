@@ -62,7 +62,7 @@ button.code-line-number { cursor: pointer; }
 .blame-when { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 /* In line with the title over it. */
 .blame-branch { display: flex; min-width: 0; padding-left: var(--space-28); overflow: hidden; }
-.blame-branch > .row-branch { gap: var(--space-8); }
+.blame-branch > * { gap: var(--space-8); }
 .blame-branch .icon { color: var(--color-fg-subtle); }
 .blame-branch .icon svg { width: var(--space-14); height: var(--space-14); }
 .blame-branch > a { color: var(--color-fg-link); }
@@ -95,13 +95,12 @@ button.code-line-number { cursor: pointer; }
 /* What takes the focus in a card comes into view under its header, not behind it. */
 .diff-card > :not(.diff-card-header) :is(a, button, input, summary, textarea) { scroll-margin-top: calc(var(--diff-pinned-height, 0px) + 52px + var(--space-8)); }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
-.diff-card-header > .checkbox { flex: none; font: var(--text-small-regular); }
-:is(.diff-card-header, .changed-file) > .spacer { flex: 1; }
+.diff-card-header > label { flex: none; font: var(--text-small-regular); }
 /* On a phone the header's controls go under the file's path, which they would push out. */
 @media (max-width: 768px) {
   .diff-card-header { flex-wrap: wrap; }
   .diff-card-path { flex: 1 1 50%; }
-  .diff-card-header > .spacer { display: none; }
+  .diff-card-spacer { display: none; }
 }
 .diff-card-folded > :not(.diff-card-header) { display: none; }
 .diff-card-folded > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
@@ -185,16 +184,16 @@ button.code-line-number { cursor: pointer; }
 .diff-threads > .diff-thread { position: static; width: auto; padding-left: var(--space-16); }
 @container diff-lines (max-width: 640px) { .diff-thread, .diff-lines-split .diff-thread { padding-inline: var(--space-12); } }
 .diff-thread-box { display: grid; gap: var(--space-12); box-sizing: border-box; width: 580px; max-width: 100%; padding: var(--space-14) var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); font: var(--text-small-regular); }
-.diff-thread > .banner { margin-top: var(--space-8); }
+.diff-thread > * + * { margin-top: var(--space-8); }
 .diff-thread-drafts { display: grid; gap: var(--space-8); }
 /* A drafted reply is as wide as the thread it stands in. */
 .diff-thread-drafts .diff-thread-box { width: auto; }
 :is(.diff-thread-writing, .diff-thread-draft) { background: var(--color-bg-surface); border-color: var(--color-border-strong); }
 .diff-thread-writing:focus-within { border-color: var(--color-border-focus); box-shadow: inset 0 0 0 1px var(--color-border-focus); }
-.diff-thread-writing .textarea { --textarea-min-height: 1lh; padding: 0; border: 0; border-radius: 0; background: none; font: var(--text-small-regular); }
-.diff-thread-writing .textarea:focus-visible { box-shadow: none; }
+.diff-thread-writing textarea { --textarea-min-height: 1lh; padding: 0; border: 0; border-radius: 0; background: none; font: var(--text-small-regular); }
+.diff-thread-writing textarea:focus-visible { box-shadow: none; }
 /* A field that grows with its words needs no handle. */
-@supports (field-sizing: content) { .diff-thread-writing .textarea { resize: none; } }
+@supports (field-sizing: content) { .diff-thread-writing textarea { resize: none; } }
 .diff-thread-draft { border-style: dashed; }
 .diff-thread-draft-message { display: flex; align-items: flex-start; gap: var(--space-10); }
 .diff-thread-draft-words { display: grid; gap: var(--space-2); min-width: 0; }
@@ -209,7 +208,7 @@ button.code-line-number { cursor: pointer; }
 .log-line { display: flex; min-height: 18px; padding-right: var(--space-16); color: var(--color-fg-default); font: var(--text-code-small-regular); }
 .log-label { flex: none; box-sizing: border-box; min-width: 52px; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-code-micro-regular); line-height: 18px; text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
 .log-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
-.log-text > :is(.tone-danger, .tone-success, .tone-warning, .tone-info) { color: var(--tone-fg); }
+.log-text > * { color: var(--tone-fg, inherit); }
 .log-muted { color: var(--color-fg-muted); }
 .log-bold { font: var(--text-code-small-bold); }
 .log-italic { font-style: italic; }
@@ -225,8 +224,7 @@ button.code-line-number { cursor: pointer; }
 .terminal-time { flex: none; min-width: 40px; color: var(--color-fg-subtle); font: var(--text-code-small-regular); line-height: 20px; font-variant-numeric: tabular-nums; user-select: none; }
 /* In step with the first line of what it came with. */
 :is(.terminal-said, .terminal-call) .terminal-time { margin-top: var(--space-12); }
-.terminal-icon { flex: none; display: flex; align-items: center; height: 20px; color: var(--color-fg-subtle); }
-.terminal-icon:not(.tone-neutral) { color: var(--tone-fg); }
+.terminal-icon { flex: none; display: flex; align-items: center; height: 20px; color: var(--tone-fg, var(--color-fg-subtle)); }
 :is(.terminal-thought, .terminal-subagent) .terminal-icon svg { width: var(--space-14); height: var(--space-14); }
 /* Kind=Command, Running, Failed and No answer: the prompt, then what the command printed. */
 .terminal-prompt { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-code-bold); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }

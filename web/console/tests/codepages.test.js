@@ -180,6 +180,5 @@ test("the catalogue draws every component of the family in every state that has 
   parsing([]);
   const catalogue = h("div", {}, codeSpecimens((title, says, names, ...specimens) => h("section", {}, specimens)));
   const drawn = new Set([...catalogue.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" ")));
-  // A thread's error is a banner, which the family Containers draws.
-  assert.deepEqual([...classesOf("code")].filter((name) => !drawn.has(name)), ["banner"]);
+  assert.deepEqual([...classesOf("code")].filter((name) => !drawn.has(name)), []);
 });

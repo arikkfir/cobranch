@@ -9,6 +9,7 @@ import { h } from "./dom.js";
 import { checkbox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
+import { ghostButton, iconButton, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
@@ -18,8 +19,8 @@ import { emptyState } from "./ui/containers.js";
 const states = (...drawn) => h("div", { class: "specimens-states" }, drawn.map(([name, ...specimen]) => [h("span", { class: "specimens-head" }, name), h("div", {}, specimen)]));
 // ground is the raised surface that a part of a card stands on.
 const ground = (...parts) => h("section", { class: "card" }, parts);
-const iconButton = (label, glyph) => h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": label, title: label }, icon(glyph));
-const ghost = (label, glyph) => h("button", { class: "btn btn-ghost btn-sm", type: "button" }, glyph ? icon(glyph) : null, label);
+// ghost is a Ghost button as high as the pages have one in a file's header or a thread.
+const ghost = (words, glyph) => ghostButton(words, { size: "xs", glyph });
 
 const linesOfCode = ["func (k *Key) matches(secret string, now time.Time) bool {", "\tif subtle.ConstantTimeCompare(hash(secret), k.hash) == 1 {", "\t\treturn true", "\t}"];
 // pickedLines are lines of code whose numbers pick them, as on a file's page, with the third picked.
@@ -70,7 +71,7 @@ function changedFileRows() {
   const row = (path, rest) => changedFile({ href: "#", path, additions: 74, deletions: 12, ...rest });
   const viewed = row("docs/cobranch/designs/api-key-rotation.mdx");
   viewed.view(true);
-  return changedFiles([row("internal/services/apikeys/rotate.go").el, row("internal/services/apikeys/rotate.go", { copy: iconButton("Copy path", "copy") }).el, row("api/openapi.yaml", { threads: counted(1, 2) }).el,
+  return changedFiles([row("internal/services/apikeys/rotate.go").el, row("internal/services/apikeys/rotate.go", { copy: iconButton("copy", "Copy path") }).el, row("api/openapi.yaml", { threads: counted(1, 2) }).el,
     row("api/openapi.yaml", { threads: counted(0, 3) }).el, viewed.el, row("docs/cobranch/designs/api-key-rotation/after.webp", { binary: true }).el]);
 }
 
@@ -79,9 +80,9 @@ const changeRows = () => [gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["be
 // changeCard is a file's Diff card with the buttons a change's page puts in its header, folded once viewed.
 function changeCard(name, { folded = false, viewed = false } = {}, ...body) {
   const hidden = folded || viewed, code = !name.endsWith(".webp");
-  const card = diffCard("specimen-" + name, name, name, iconButton("Copy path", "copy"), code ? diffStat(74, 12) : null, name === "rotate.go" ? counted(1, 2) : null);
-  card.header.prepend(iconButton(hidden ? "Expand" : "Collapse", hidden ? "chevron-right" : "chevron-down"));
-  card.header.append(iconButton("Show the full file", "unfold-vertical"), iconButton("More", "ellipsis"), checkbox(h("input", { type: "checkbox", checked: viewed }), "Viewed"));
+  const card = diffCard("specimen-" + name, name, name, iconButton("copy", "Copy path"), code ? diffStat(74, 12) : null, name === "rotate.go" ? counted(1, 2) : null);
+  card.header.prepend(iconButton(hidden ? "chevron-right" : "chevron-down", hidden ? "Expand" : "Collapse"));
+  card.header.append(iconButton("unfold-vertical", "Full file"), iconButton("ellipsis", "More"), checkbox(h("input", { type: "checkbox", checked: viewed }), "Viewed"));
   foldDiffCard(card.el, hidden);
   card.el.append(...body);
   return card.el;
@@ -118,7 +119,7 @@ function awayThreads() {
 function writtenThread() {
   const field = textarea({ "aria-label": "Draft", rows: 1 });
   field.value = "Say why an hour, where the grace is set.";
-  return diffDraft(threadForm(field, [ghost("Cancel"), h("button", { class: "btn btn-sm btn-primary", type: "submit" }, "Add comment")], (e) => e.preventDefault()));
+  return diffDraft(threadForm(field, [ghost("Cancel"), primaryButton("Add comment", { size: "xs", type: "submit" })], (e) => e.preventDefault()));
 }
 
 // printed is a command and what it printed, after how long its task had run.
@@ -201,12 +202,12 @@ const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor sec
 export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
     [["File card", "fileCard() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "tree() treeRow()"]],
-    states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("Copy", "copy")], pickedLines().el)],
+    states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("copy", "Copy")], pickedLines().el)],
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
-      ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("Copy", "copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
+      ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("copy", "Copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
       ["Not shown", fileCard("file-code", "backup.tar", "2.4 MB · binary", [ghost("Download"), ghost("History", "history")], h("div", { class: "empty-centred" },
-        emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", h("button", { class: "btn btn-primary", type: "button" }, "Download 2.4 MB"))))],
+        emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", primaryButton("Download 2.4 MB"))))],
       ["Blame", ground(blamedLines())], ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
     [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() diffNote()"],

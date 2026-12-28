@@ -78,7 +78,7 @@ function name(el, previous) {
 
 // controls are the controls that show on the right of a file's header, after its spacer, in order.
 function controls(header) {
-  const right = header.children.slice(header.children.findIndex((c) => c.className === "spacer") + 1);
+  const right = header.children.slice(header.children.findIndex((c) => c.className.includes("spacer")) + 1);
   return right.map((c, i) => c.hidden ? null : name(c, right[i - 1])).filter(Boolean);
 }
 

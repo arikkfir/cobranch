@@ -7,7 +7,7 @@ import { h } from "../dom.js";
 // A document draws with the rules that name a class of its own, and with those of the Console's components that one may
 // hold, which start with the component's class: a mention, a link to a branch or an issue with its status, and those that
 // stand in for Starlight's (frames/starlight.js).
-const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+|component-content|card-grid|tab-panel)(?![\w-])/;
+const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+)(?![\w-])/;
 const componentClasses = /^\.(principal(-name)?|avatar(-[a-z0-9]+)?|icon(-spin)?|branch-link|status-icon|tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|steps|tab(-bar)?)(?![\w-])/;
 
 // isDocumentRule says whether a document draws with rule: one that names such a class, the turn of an In progress icon,

@@ -13,13 +13,13 @@ import { pill } from "../public/assets/lib/ui/status.js";
 const glyph = (name, label) => icon(name, label).outerHTML;
 const face = () => h("span", { class: "avatar" }, "NL");
 const branch = () => h("a", { href: "/b" }, "rotate-keys");
-const button = (label = "Raw") => h("button", { class: "btn", type: "button" }, label);
+const button = (label = "Raw") => h("button", { type: "button" }, label);
 const age = (opacity) => `<span class="blame-age" style="opacity: ${opacity}"></span>`;
 const change = { message: { href: "/c1", words: "Say where pages live" }, when: { words: "2 weeks ago", exactly: "Dec 14, 09:20" } };
 const changed = `<a class="tree-row-message" href="/c1" data-nav="" title="Say where pages live">Say where pages live</a><span class="tree-row-when" title="Dec 14, 09:20">2 weeks ago</span>`;
 const stat = `<span class="diff-stat" role="img" aria-label="74 lines added, 12 removed"><span class="diff-stat-added">+74</span><span class="diff-stat-removed">−12</span></span>`;
 const file = (viewed) => { const row = changedFile({ href: "#file-1", path: "a/b.go", additions: 74, deletions: 12 }); row.view(viewed); return row.el; };
-const path = `<a class="changed-file-path" href="#file-1" title="a/b.go"><bdi>a/b.go</bdi></a>`, spacer = `<span class="spacer"></span>`;
+const path = `<a class="changed-file-path" href="#file-1" title="a/b.go"><bdi>a/b.go</bdi></a>`, spacer = `<span class="spacer"></span>`, cardSpacer = `<span class="spacer diff-card-spacer"></span>`;
 const viewedCheck = (hidden) => `<span class="changed-file-check" role="img" aria-label="Viewed" title="Viewed"${hidden}>${glyph("check")}</span>`;
 const counted = (...counts) => { const threads = threadCount(); threads.count(...counts); return threads.el; };
 const number = (n) => `<span class="diff-number">${n}</span>`;
@@ -35,7 +35,7 @@ const gapWords = `<span class="diff-gap-text">@@ -31,8 +31,8 @@</span>`;
 const at = { words: "0:14", exactly: "Dec 28, 2026" };
 const row = (parts, came = ` title="Dec 28, 2026"`, when = "0:14") => `<div class="terminal-row"><span class="terminal-time"${came}>${when}</span>${parts}</div>`;
 const step = (kind, parts) => `<li class="terminal-step terminal-${kind}">${row(parts)}</li>`;
-const stepIcon = (name, tone, label) => `<span class="terminal-icon tone-${tone}">${icon(name, label).outerHTML}</span>`;
+const stepIcon = (name, tone, label) => `<span class="terminal-icon${tone === "neutral" ? "" : " tone-" + tone}">${icon(name, label).outerHTML}</span>`;
 const thoughts = (inner, ...shown) => { const thought = terminalThought({ ...at, inner }); thought.show(...shown); return thought.el; };
 const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
 const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
@@ -88,9 +88,9 @@ for (const { name, drawn, markup } of [
   { name: "a changed file of bytes", drawn: changedFile({ href: "#file-1", path: "a/b.go", binary: true }).el,
     markup: `<li class="changed-file">${glyph("file-code")}${path}${spacer}<span class="changed-file-binary">binary</span>${viewedCheck(" hidden")}</li>` },
   { name: "a changed file's card", drawn: diffCard("file-1", "b.go", "a.go → b.go", button("Copy path"), null).el,
-    markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="a.go → b.go">a.go → b.go</span>${button("Copy path").outerHTML}${spacer}</div></section>` },
-  { name: "a changed file's card, folded", drawn: folded(true), markup: `<section class="diff-card diff-card-folded" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${spacer}</div></section>` },
-  { name: "a changed file's card, unfolded again", drawn: folded(true, false), markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${spacer}</div></section>` },
+    markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="a.go → b.go">a.go → b.go</span>${button("Copy path").outerHTML}${cardSpacer}</div></section>` },
+  { name: "a changed file's card, folded", drawn: folded(true), markup: `<section class="diff-card diff-card-folded" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${cardSpacer}</div></section>` },
+  { name: "a changed file's card, unfolded again", drawn: folded(true, false), markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${cardSpacer}</div></section>` },
   { name: "a card's note", drawn: diffNote("A binary file."), markup: `<p class="diff-note">A binary file.</p>` },
   { name: "a card's note with an action", drawn: diffNote("A long change, folded.", button("Show")), markup: `<p class="diff-note"><span>A long change, folded.</span>${button("Show").outerHTML}</p>` },
   { name: "a card's note without words yet", drawn: diffNote(), markup: `<p class="diff-note" hidden></p>` },

@@ -93,18 +93,18 @@
 .diagram-shrunk { border-radius: var(--radius-md); cursor: zoom-in; }
 .document .diagram-error { margin-bottom: var(--space-8); color: var(--color-status-danger-fg); font: var(--text-small-medium); }
 
-/* The components an MDX page draws in place of Starlight's (frames/starlight.js), spaced as the document's own blocks.
-   Their look is their own families'. */
-.document :is(.banner, .card, .card-grid, .steps, .tabs) { margin: 0 0 var(--space-14); }
-.document .card-grid > .card { margin: 0; }
-.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-16); }
-.tab-panel { padding-top: var(--space-14); }
+/* The components an MDX page draws in place of Starlight's (frames/starlight.js), spaced as the document's own blocks: a
+   box, which is an aside or a card, a grid of cards, steps and tabs. Their look is their own families'. */
+.document :is(.document-box, .document-cards, .document-steps, .document-tabs) { margin: 0 0 var(--space-14); }
+.document .document-cards > .document-box { margin: 0; }
+.document-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-16); }
+.document-tab-panel { padding-top: var(--space-14); }
 /* A tab's bar scrolls, which would cut a ring around it. */
-.document .tab:focus-visible { outline-offset: -2px; }
+.document-tabs [role="tab"]:focus-visible { outline-offset: -2px; }
 
 /* What holds blocks of its own adds nothing around them. */
-.document > :first-child, .document :is(li, blockquote, td, .component-content, .tab-panel) > :first-child:not(ul, ol) { margin-top: 0; }
-.document > :last-child, .document :is(li, blockquote, td, .component-content, .tab-panel, .md-fold) > :last-child { margin-bottom: 0; }
+.document > :first-child, .document :is(li, blockquote, td, .document-box-content, .document-tab-panel) > :first-child:not(ul, ol) { margin-top: 0; }
+.document > :last-child, .document :is(li, blockquote, td, .document-box-content, .document-tab-panel, .md-fold) > :last-child { margin-bottom: 0; }
 
 /* Document mark: what a change did to a document, on the document itself, which stays laid out as it is. The API marks
    the elements (internal/adapters/markdown/diff.go): a block on its tint across the frame, with a bar at the frame's
@@ -118,20 +118,20 @@ a.md-changed { --mark-bg: var(--color-status-info-bg); }
 .md-removed img { opacity: .5; }
 /* The tint reaches 4px over and under the block, and its gradient is fixed to the frame, so that the bar stands at the
    frame's edge however deep the block is. */
-:is(.md-added, .md-removed, .md-changed):not(ins, del, a, tr, td, th, thead, tbody, tfoot, pre, .document-table, .diagram, .card, .banner, :is(.card, .banner, .steps) *) { position: relative; }
-:is(.md-added, .md-removed, .md-changed):not(ins, del, a, tr, td, th, thead, tbody, tfoot, pre, .document-table, .diagram, .card, .banner, :is(.card, .banner, .steps) *)::before {
+:is(.md-added, .md-removed, .md-changed):not(ins, del, a, tr, td, th, thead, tbody, tfoot, pre, .document-table, .diagram, .document-box, :is(.document-box, .document-steps) *) { position: relative; }
+:is(.md-added, .md-removed, .md-changed):not(ins, del, a, tr, td, th, thead, tbody, tfoot, pre, .document-table, .diagram, .document-box, :is(.document-box, .document-steps) *)::before {
   content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--space-4)) -100vw;
   background: linear-gradient(to right, var(--mark-fg) 0 3px, var(--mark-bg) 3px) fixed;
 }
 /* What scrolls would take that for something to scroll to, and a component's own ground would hide it, so the tint there
    is the image of the block's border: out to the frame's edges, or just past the block inside a component. */
-:is(pre, .document-table, .diagram, :is(.card, .banner, .steps) :not(ins, del, a, tr, td, th, thead, tbody, tfoot, .card, .banner)):is(.md-added, .md-removed, .md-changed) {
+:is(pre, .document-table, .diagram, :is(.document-box, .document-steps) :not(ins, del, a, tr, td, th, thead, tbody, tfoot, .document-box)):is(.md-added, .md-removed, .md-changed) {
   border-image: linear-gradient(to right, var(--mark-fg) 3px, var(--mark-bg) 3px) fill 0 / 0 / var(--mark-reach);
 }
 pre:is(.md-added, .md-removed) { background: none; }
 .document-change { --mark-reach: 0 var(--space-24); }
-.document-change :is(.card, .banner, .steps) { --mark-reach: var(--space-4) var(--space-12); }
-:is(.card, .banner):is(.md-added, .md-removed, .md-changed) { background-image: linear-gradient(var(--mark-bg), var(--mark-bg)); box-shadow: inset 3px 0 0 var(--mark-fg); }
+.document-change :is(.document-box, .document-steps) { --mark-reach: var(--space-4) var(--space-12); }
+.document-box:is(.md-added, .md-removed, .md-changed) { background-image: linear-gradient(var(--mark-bg), var(--mark-bg)); box-shadow: inset 3px 0 0 var(--mark-fg); }
 :is(tr, td, th):is(.md-added, .md-removed) { background: var(--mark-bg); }
 :is(td.md-changed, th.md-changed, tr.md-added > :first-child, tr.md-removed > :first-child) { box-shadow: inset 3px 0 0 var(--mark-fg); }
 .document-change :is(td, th) { padding-left: var(--space-12); }
@@ -139,7 +139,7 @@ pre:is(.md-added, .md-removed) { background: none; }
 ins.md-added { text-decoration: none; }
 pre :is(ins, del):is(.md-added, .md-removed) { display: block; padding: 0; border-radius: 0; }
 /* A tab's panel shows when it changed, though its tab isn't the selected one. */
-:where(.tab-panel[hidden]):is(.md-added, .md-removed, .md-changed, :has(.md-added, .md-removed, .md-changed)) { display: block; }
+:where(.document-tab-panel[hidden]):is(.md-added, .md-removed, .md-changed, :has(.md-added, .md-removed, .md-changed)) { display: block; }
 /* One side of a change laid out Split: the document before it, without what it added, or after it, without what it removed. */
 .document-old .md-added, .document-new .md-removed { display: none; }
 

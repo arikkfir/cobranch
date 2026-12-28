@@ -11,7 +11,7 @@ const sheet = rulesOf(sourceOf("ui/document.css"));
 const styleRule = (selectorText, declaration) => ({ selectorText, cssText: `${selectorText} { ${declaration} }` });
 const media = (mediaText, rule) => ({ media: { mediaText }, cssRules: [rule], cssText: `@media ${mediaText} { ${rule.cssText} }` });
 const keyframes = (name) => ({ name, cssRules: [{ keyText: "100%", cssText: "100% { rotate: 360deg; }" }], cssText: `@keyframes ${name} { 100% { rotate: 360deg; } }` });
-const spinning = styleRule(".icon-spin svg", "animation: none"), button = styleRule(".btn .icon", "color: inherit"), card = styleRule(".card-title", "margin: 0");
+const spinning = styleRule(".icon-spin svg", "animation: none"), button = styleRule(".button .icon", "color: inherit"), card = styleRule(".card-title", "margin: 0");
 const lessMotion = media("(prefers-reduced-motion: reduce)", spinning);
 const otherRules = [button, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
 document.styleSheets.push({ cssRules: [...sheet, card, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });

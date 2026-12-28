@@ -134,7 +134,7 @@ export function changedFile({ href, path, open, copy, threads, binary, additions
 // a renamed file both of them; copy, stat and threads follow it. It answers the element and its header, whose other
 // buttons are its caller's. foldDiffCard shows a card's header alone, or all of the card again.
 export function diffCard(id, path, name, ...beside) {
-  const header = h("div", { class: "diff-card-header" }, icon("file-code"), h("span", { class: "diff-card-path", title: name }, name), beside, h("span", { class: "spacer" }));
+  const header = h("div", { class: "diff-card-header" }, icon("file-code"), h("span", { class: "diff-card-path", title: name }, name), beside, h("span", { class: "spacer diff-card-spacer" }));
   return { el: h("section", { class: "diff-card", id, "aria-label": path }, header), header };
 }
 export const foldDiffCard = (card, folded) => card.classList.toggle("diff-card-folded", folded);
@@ -249,7 +249,8 @@ export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ te
 export const terminal = () => h("ol", { class: "terminal" });
 const terminalStep = (kind, at, ...parts) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, terminalRow(at, parts));
 const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, h("span", { class: "terminal-time", title: at?.exactly }, at?.words), parts);
-const terminalIcon = (glyph, tone, label) => h("span", { class: "terminal-icon tone-" + tone }, icon(glyph, label));
+// terminalIcon is a step's icon in its tone: a neutral one takes no tone, and is as quiet as the step's time.
+const terminalIcon = (glyph, tone, label) => h("span", { class: tone === "neutral" ? "terminal-icon" : "terminal-icon tone-" + tone }, icon(glyph, label));
 
 // terminalCommand is a command, with a cursor while it is running; its caller appends what it printed, a terminalLine
 // each. A line holds a logText, a terminalNote, or terminalMore's button, which shows more of what the step leaves out.
