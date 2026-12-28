@@ -140,7 +140,7 @@ flowchart LR
 `lib/ui/` has one module for each stylesheet. A builder is a pure function that answers an element with its classes, its accessible name and its keyboard already right.
 
 - **They import no API.** A Node test loads them without a server or a browser, over one shared fake DOM (`tests/support/dom.js`).
-- **A builder lands with its first real user.** Four come before any restyle, because about thirty places write their markup by hand today: the status word, the pill, the notice and the empty line.
+- **A builder lands with its first real user.** Four components came before any restyle, because about fifty modules wrote their markup by hand: the status word (`statusWord`) and the pill (`pill`) in `lib/ui/status.js`, the notice (`banner`) and the empty line (`emptyState`, and `cardNote` in a card) in `lib/ui/containers.js`. They draw today's look until their family's restyle, and a test keeps their classes out of every other module.
 - **Sentences are functions too.** "Three things need you", or "Live for 2 hours", comes from a function in `lib/sentences/` with a table test: none, one, many, unknown, failed.
 - **`/help/components` is the catalogue.** It draws every builder in every state, and it is what is held against Figma's Components page.
 - **Menus open on a click as they do on a hover.** They use the engine of `lib/menu.js`: Enter opens, arrows move, Escape closes, `aria-expanded` says so, and touch works. The drawing shows the hover alone.
