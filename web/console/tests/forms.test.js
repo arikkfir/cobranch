@@ -7,6 +7,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { checkbox, clearSearch, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
 function markupOf(el) {
@@ -213,6 +214,12 @@ test("the Sentence says why a change is refused whose Word panel was closed mean
 test("a Text area starts as its value, which is its default until its viewer types", () => {
   assert.equal(textArea({ value: "First." }).defaultValue, "First.");
   assert.equal(textArea({}).defaultValue, "");
+});
+
+test("a Field and a Text area in focus lose the veil that the pointer lays over them", () => {
+  const veils = rulesOf(sourceOf("ui/forms.css")).filter(({ selectorText, declarations }) => selectorText.startsWith(":is(.field, .text-area)") && /--color-bg-veil\b/.test(declarations["background-image"]));
+  assert.ok(veils.length);
+  for (const { selectorText } of veils) assert.match(selectorText, /:not\([^)]*:focus-visible\b/);
 });
 
 test("a Field for a day says whether it is empty, as it is drawn and each time that changes", () => {
