@@ -17,7 +17,7 @@ Cobranch is a Kfirs project, © 2026 Arik Kfir. The design system is [ENG-194](h
 | Cover       | Title, status, a sample of the language, credit                                                                                                          |
 | Foundations | Principles, colour in light and dark, type scale, spacing, radii, elevation, layout                                                                      |
 | Icons       | 223 Lucide icons as components, the 164 a repository's icon is picked from among them                                                                    |
-| Components  | 92 components: controls, badges, tags, avatars, principals, menus, tables, cards, meters, counters, charts, dialogs, the app shell, list rows, brand     |
+| Components  | 93 components: controls, badges, tags, avatars, principals, menus, tables, cards, meters, counters, charts, dialogs, the app shell, list rows, brand     |
 | Screens     | 232 screens: sign-in, sign-up, the organization's pages, the repository's, the branch (light and dark), the issue's, the agents', artifacts and settings |
 
 ## Principles
@@ -61,7 +61,7 @@ Seven rules decide every screen; when a design breaks one, the design changes, n
 <Flow
   id="fig-layers"
   title="Two layers of colour, components from tokens only, screens from instances only"
-  label="In Figma, primitives feed semantic tokens with a Light and a Dark mode; 41 components use only semantic tokens; the screens use only component instances. The tokens are exported and tokens.css generated from the export in the cobranch repository; the Console draws each component with one class, and these pages run on the same tokens"
+  label="In Figma, primitives feed semantic tokens with a Light and a Dark mode; the components use only semantic tokens; the screens use only component instances. The tokens are exported and tokens.css generated from the export in the cobranch repository; the Console draws each component with one class, and these pages run on the same tokens"
   groups={[
       { x: 8, y: 8, w: 744, h: 160, label: 'Figma: the source of truth' },
       { x: 8, y: 188, w: 744, h: 92, label: 'cobranch repository: follows, never leads', tone: 'plain' },
@@ -69,8 +69,8 @@ Seven rules decide every screen; when a design breaks one, the design changes, n
   nodes={[
       { id: 'prim', x: 24, y: 44, w: 140, h: 108, title: 'Primitives', lines: ['gray in 12 steps;', 'blue, green, amber,', 'red, violet in 5 or 6;', 'tints with an alpha'] },
       { id: 'sem', x: 224, y: 44, w: 156, h: 108, title: 'Semantic tokens', lines: ['collection Color', 'modes Light, Dark', 'bg, fg, border, action,', 'avatar, status, shadow'], tone: 'accent' },
-      { id: 'comp', x: 440, y: 44, w: 132, h: 108, title: '41 components', lines: ['semantic tokens only;', 'never detached'] },
-      { id: 'screens', x: 632, y: 44, w: 104, h: 108, title: '22 screens', lines: ['1440 wide;', 'instances only'] },
+      { id: 'comp', x: 440, y: 44, w: 132, h: 108, title: 'Components', lines: ['semantic tokens only;', 'never detached'] },
+      { id: 'screens', x: 632, y: 44, w: 104, h: 108, title: 'Screens', lines: ['1440 wide;', 'instances only'] },
       { id: 'css', kind: 'store', x: 224, y: 212, w: 156, h: 56, title: '`tokens.css`', lines: ['generated, never edited'] },
       { id: 'console', x: 440, y: 212, w: 132, h: 56, title: 'The Console', lines: ['a class per component'] },
       { id: 'this', x: 632, y: 216, w: 104, h: 48, title: 'These pages', lines: ['run on them too'] },
@@ -282,7 +282,7 @@ Icons come from [Lucide](https://lucide.dev) (ISC licence), drawn at 16 px with 
 
 ## Components
 
-The Components page holds 92 components built only from the tokens above; screens are assembled from their instances, so a fix to a component reaches every screen. In the Console each maps to one class named after it (`Badge/Quiet` is `.badge-quiet`), in `components.css`, or in its family's stylesheet under `assets/ui/` once a slice of [Flow](./flow.mdx#stylesheets) restyled it, as it did those below whose row names a builder of `lib/ui/`; a page composes those classes, through the builders where they exist, and styles no component of its own; the app shell's components (App/\*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn around every page by `lib/shell.css`, one root class each. The Console's `/help/components` page, behind the sign-in, draws every component and the marks in both themes, those with a builder in every state, for review beside the file. Each component in the file links its source and ends its description with the classes that draw it; Figma's Code Connect would do this in Dev Mode, but needs an Organization or Enterprise plan.
+The old file's Components page holds 93 components built only from the tokens above; screens are assembled from their instances, so a fix to a component reaches every screen. In the Console each maps to one class named after it (`Badge/Quiet` is `.badge-quiet`), in `components.css`, or in its family's stylesheet under `assets/ui/` once a slice of [Flow](./flow.mdx#stylesheets) restyled it, as it did those below whose row names a builder of `lib/ui/`; a page composes those classes, through the builders where they exist, and styles no component of its own; the app shell's components (App/\*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn around every page by `lib/shell.css`, one root class each. The Console's `/help/components` page, behind the sign-in, draws every component and the marks in both themes, those with a builder in every state, for review beside the file. Each component in the file links its source and ends its description with the classes that draw it; Figma's Code Connect would do this in Dev Mode, but needs an Organization or Enterprise plan.
 
 <Drawing of={components} />
 
