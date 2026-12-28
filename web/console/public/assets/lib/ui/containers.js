@@ -25,6 +25,6 @@ export const plainBanner = (text) => h("p", { class: "banner banner-danger banne
 export const emptyState = (glyph, title, text, action, titleTag = "h2") => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),
   h(titleTag, { class: "empty-title" }, title), h("p", { class: "empty-description" }, text), action);
 
-// cardNote is the muted line a card shows in place of what it would list, or under it; cls sets it apart where a card
-// spaces it otherwise.
-export const cardNote = (content, cls) => h("p", { class: "card-body card-note" + (cls ? " " + cls : "") }, content);
+// cardNote is the muted line a card shows in place of what it would list, or under it; className sets it apart where
+// a card spaces it otherwise.
+export const cardNote = (content, className) => h("p", { class: "card-body card-note" + (className ? " " + className : "") }, content);
