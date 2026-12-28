@@ -71,11 +71,11 @@ const coAuthor = /^co-authored-by:\s*(.*?)\s*(<[^>]*>)?\s*$/i;
 // shaButton is the button that shows a commit's short SHA and copies the whole, showing a check for two seconds once
 // it has.
 function shaButton(sha) {
-  const glyph = h("span", { class: "commit-sha-icon" }, icon("copy"));
-  const button = secondaryButton([glyph, shortSHA(sha)], { title: "Copy " + sha, "aria-label": "Copy the commit's SHA, " + sha });
+  const button = secondaryButton(shortSHA(sha), { glyph: "copy", title: "Copy " + sha, "aria-label": "Copy the commit's SHA, " + sha });
+  const show = (glyph) => button.firstElementChild.replaceWith(icon(glyph));
   button.onclick = () => navigator.clipboard.writeText(sha).then(() => {
-    glyph.replaceChildren(icon("check"));
-    setTimeout(() => glyph.replaceChildren(icon("copy")), 2000);
+    show("check");
+    setTimeout(() => show("copy"), 2000);
   }, () => {});
   return button;
 }

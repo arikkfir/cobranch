@@ -34,7 +34,6 @@
 .commit-header { display: grid; gap: var(--space-8); min-width: 0; }
 .commit-title-line { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .commit-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
-.commit-sha-icon { display: inline-flex; }
 .commit-body { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
 .commit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .commit-meta-part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }

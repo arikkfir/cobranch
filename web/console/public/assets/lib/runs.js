@@ -9,7 +9,7 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
-import { link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -355,7 +355,7 @@ export function runActions(path, at, r, can, fail) {
   const name = r.job.displayName + " #" + r.number;
   const active = ["waiting", "queued", "running"].includes(r.state);
   const start = r.state === "waiting" ? primaryButton("Start", { glyph: "play", title: "Start " + name, onclick: (e) => act("start", e.currentTarget, render) }) : null;
-  const cancel = active ? secondaryButton("Cancel", { title: "Cancel " + name, onclick: (e) => confirm("Cancel " + name + "?") && act("cancel", e.currentTarget, render) }) : null;
+  const cancel = active ? dangerButton("Cancel", { title: "Cancel " + name, onclick: (e) => confirm("Cancel " + name + "?") && act("cancel", e.currentTarget, render) }) : null;
   const rerun = active ? null : secondaryButton("Re-run", { title: "Run " + name + "'s definition again at its commit", onclick: (e) => act("rerun", e.currentTarget, (n) => go(at.run(n.number))) });
   return [start, cancel, rerun];
 }

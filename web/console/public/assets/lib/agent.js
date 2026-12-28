@@ -16,7 +16,7 @@ import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
-import { ghostButton, link, primaryButton, secondaryButton } from "./ui/actions.js";
+import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
@@ -216,7 +216,7 @@ function agentHeader(org, a, can, tasks, refresh) {
   const meta = h("p", { class: "page-header-description agent-header-meta" }, separated([a.provider ? providerName(a.provider) : "", a.model || (a.retiredAt ? "" : "no model yet"), origin,
     a.description || (tasks.length ? "" : "no tasks")]));
   meta.title = meta.textContent;
-  const assign = can("agents.assign") && !a.retiredAt ? primaryButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
+  const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   return h("header", { class: "page-header agent-header" }, avatar(a.name, true, 40),
     h("div", { class: "page-header-text" },
       h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent"),
@@ -236,7 +236,7 @@ function taskCards(org, a, can, tasks, working, refresh) {
   const history = card("History", endedTasks.length ? "latest " + endedTasks.length : "",
     endedTasks.length ? rows(endedTasks) : emptyState("circle-check", "Nothing ended yet", "The tasks " + a.name + " finished, failed or had cancelled show here."));
   if (a.retiredAt) return [history];
-  const give = can("agents.assign") && a.model ? primaryButton("Give it work", { size: "xs", onclick: () => assignTask(org, [a], a, refresh) }) : "";
+  const give = can("agents.assign") && a.model ? aiButton("Give it work", { size: "xs", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   return [
     card("Working on", working.length && working[0].startedAt ? "started " + ago(working[0].startedAt) : "",
       working.length ? rows(working) : emptyState("sparkles", "Nothing right now", "Give " + a.name + " a task, and it shows here while " + a.name + " works on it.", give)),

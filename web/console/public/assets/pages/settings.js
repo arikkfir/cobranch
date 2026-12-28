@@ -52,7 +52,7 @@ function showPreferences(main) {
     card("Appearance", null, null, h("div", { class: "preference" },
       h("div", { class: "row-text" }, h("span", { class: "row-title" }, "Theme"),
         h("span", { class: "row-meta" }, "System follows your device; Light and Dark override it. The same switch is in the avatar menu.")),
-      themeSwitch(showSaveError))));
+      themeSwitch({ onSaved: showSaveError }))));
 }
 
 // showAccount draws the viewer's account: who they are, their personal tokens, which act as them wherever a password

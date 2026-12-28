@@ -33,11 +33,11 @@ export function notFound(slug) {
 // themeNames name the themes lib/theme.js knows.
 export const themeNames = { light: "Light", dark: "Dark", system: "System" };
 
-// themeSwitch is the theme as a segmented control (Light, Dark, System), which changes it at once and saves it with
-// the person; saved hears how each save ended, null or its error, which the avatar menu's switch leaves to Preferences
-// to report.
-export function themeSwitch(onSaved = () => {}) {
-  return segmentedControl("Theme", themes.map((value) => ({ value, words: themeNames[value] })), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved));
+// themeSwitch is the theme as a segmented control of size (Light, Dark, System), which changes it at once and saves it
+// with the person; onSaved hears how each save ended, null or its error, which the avatar menu's switch leaves to
+// Preferences to report.
+export function themeSwitch({ size = "m", onSaved = () => {} } = {}) {
+  return segmentedControl("Theme", themes.map((value) => ({ value, words: themeNames[value] })), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved), { size });
 }
 
 // userMenu opens the avatar menu (App/User menu): who is signed in, their Account, the theme, their Preferences and
@@ -47,7 +47,7 @@ function userMenu(anchor) {
   popover(anchor, "end", (close) => [
     h("div", { class: "app-user-menu-who" }, h("strong", {}, me.displayName), email ? h("span", {}, email) : null),
     h("a", { class: "menu-item", href: base + "settings", "data-nav": "", role: "menuitem", onclick: close }, icon("user"), h("span", {}, "Account")),
-    h("div", { class: "app-user-menu-theme" }, h("span", {}, "Theme"), themeSwitch()),
+    h("div", { class: "app-user-menu-theme" }, h("span", {}, "Theme"), themeSwitch({ size: "s" })),
     h("a", { class: "menu-item", href: base + "settings/preferences", "data-nav": "", role: "menuitem", onclick: close }, icon("cog"), h("span", {}, "Preferences")),
     h("hr", { class: "menu-divider" }),
     h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem", onclick: () => { close(); signOut(); } }, icon("log-out"), h("span", {}, "Log out")),

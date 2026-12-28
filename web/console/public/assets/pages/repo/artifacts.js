@@ -4,7 +4,7 @@ import { h } from "../../lib/dom.js";
 import { readTagged } from "../../lib/live.js";
 import { compose } from "../../lib/pane.js";
 import { go } from "../../lib/router.js";
-import { primaryButton } from "../../lib/ui/actions.js";
+import { aiButton } from "../../lib/ui/actions.js";
 
 // nav makes Artifacts one of a repository's tabs, before its Settings.
 export const nav = { label: "Artifacts", order: 70 };
@@ -28,7 +28,7 @@ export default async ({ org, repo, path, orgCan, follow }) => {
   list.forEach(knowTitle);
   const kind = kinds[query.get("kind")];
   const visitor = !orgCan("org.read");
-  const ask = orgCan("agents.assign") ? primaryButton("Ask an agent for one", { glyph: "sparkles", onclick: () => compose("Write a " + (kind ? kind.word.toLowerCase() : "document") + " about ", true) }) : null;
+  const ask = orgCan("agents.assign") ? aiButton("Ask an agent for one", { glyph: "sparkles", onclick: () => compose("Write a " + (kind ? kind.word.toLowerCase() : "document") + " about ", true) }) : null;
   if (!list.length && !query.size) {
     return [!visitor ? emptyCard("No artifacts yet", "Ask an agent for a document, a diagram, a report or a page about this repository, and it shows here.", ask)
       : emptyCard("No public artifacts", "Documents, diagrams, reports and pages about this repository show here once its members make them public.")];
