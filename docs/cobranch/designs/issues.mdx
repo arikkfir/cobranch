@@ -88,12 +88,12 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
 
 ## Statuses
 
-Nine fixed statuses, in Linear's order, with Blocked after In progress; an organization doesn't define its own. People move an issue between any two, and the branches linked to it move it too ([issue management](./issue-management.mdx#branches-drive-the-status)). An issue becomes a Duplicate only by duplicating another ([relations](./issue-management.mdx#relations)).
+Nine fixed statuses, in Linear's order, with Blocked after In progress; an organization doesn't define its own. People move an issue between any two, and the branches linked to it move it too ([issue management](./issue-management.mdx#branches-drive-the-status)), as does [assigning it to an agent](#agents). An issue becomes a Duplicate only by duplicating another ([relations](./issue-management.mdx#relations)).
 
 <Flow
   id="fig-statuses"
-  title="Nine statuses; people move an issue between any two, and its branches move it along"
-  label="An issue starts in Backlog or Todo; linking a branch moves it to In progress; a review of every branch moves it to In review; the merge of a branch that fixes it moves it to Merged, and its delivery to Delivered, or straight to Delivered where nothing delivers main; Blocked is set by hand while the work waits for something, and a branch that gets further moves the issue on; Canceled is reached by hand from any status, or when every branch is archived unmerged; Duplicate is reached by marking it a duplicate of another issue; people move it between any two statuses"
+  title="Nine statuses; people move an issue between any two, and its branches and its agent move it along"
+  label="An issue starts in Backlog or Todo; linking a branch or assigning it to an agent moves it to In progress; a review of every branch moves it to In review; the merge of a branch that fixes it moves it to Merged, and its delivery to Delivered, or straight to Delivered where nothing delivers main; Blocked is set by hand while the work waits for something, and a branch that gets further moves the issue on; Canceled is reached by hand from any status, or when every branch is archived unmerged; Duplicate is reached by marking it a duplicate of another issue; people move it between any two statuses"
   groups={[
       { x: 8, y: 8, w: 744, h: 132, label: 'Open', tone: 'plain' },
       { x: 8, y: 220, w: 744, h: 72, label: 'Closed', tone: 'plain' },
@@ -111,7 +111,7 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
     ]}
   edges={[
       { from: 'back', to: 'todo' },
-      { from: 'todo', to: 'prog', label: 'a branch is linked', tone: 'accent' },
+      { from: 'todo', to: 'prog', label: ['a branch is linked,', 'or an agent assigned'], tone: 'accent' },
       { from: 'prog', to: 'rev', tone: 'accent' },
       { from: 'prog', to: 'block', from_side: 'bottom', to_side: 'right', from_offset: -40, dashed: true },
       { from: 'rev', to: 'merged', tone: 'success' },
@@ -121,7 +121,7 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
       { from: 'todo', to: 'dup', from_side: 'bottom', to_side: 'top', from_offset: 30, dashed: true, via: [[null, 200], [360]], label: ['a duplicate', 'of another'], label_at: [268, 150], label_anchor: 'start' },
     ]}
   texts={[
-      { x: 16, y: 322, text: 'Solid arrows are the usual path; people move an issue between any two statuses, and the coloured moves come from its branches.' },
+      { x: 16, y: 322, text: 'Solid arrows are the usual path; people move an issue between any two statuses, and the coloured moves come by themselves.' },
     ]}
 >
   The branches never undo Canceled or Duplicate set by a person. Any other status set by hand holds until a branch changes stage, or a link changes.
