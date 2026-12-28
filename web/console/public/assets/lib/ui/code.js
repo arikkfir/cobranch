@@ -132,11 +132,12 @@ export function changedFile({ href, path, open, copy, threads, binary, additions
 
 // diffCard is a Diff card: the change of the file at path, which its page's address names by id. name is its path, or for
 // a renamed file both of them; copy, stat and threads follow it. It answers the element and its header, whose other
-// buttons are its caller's; the classes diff-card-folded and diff-card-viewed show the header alone.
+// buttons are its caller's. foldDiffCard shows a card's header alone, or all of the card again.
 export function diffCard(id, path, name, ...beside) {
   const header = h("div", { class: "diff-card-header" }, icon("file-code"), h("span", { class: "diff-card-path", title: name }, name), beside, h("span", { class: "spacer" }));
   return { el: h("section", { class: "diff-card", id, "aria-label": path }, header), header };
 }
+export const foldDiffCard = (card, folded) => card.classList.toggle("diff-card-folded", folded);
 
 // diffNote is what a Diff card says in place of its lines or above them, with an action, if any; without words it is
 // hidden, until its caller sets some.

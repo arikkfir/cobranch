@@ -203,8 +203,8 @@ test("With comments", async (t) => {
     page.switcher.children.find((b) => b.children[0] === "With comments").dispatch("click");
     return { page, shows: () => {
       assert.ok(hasClass("diff-only-commented")(page.body) && hasClass("diff-only-commented")(page.list));
-      const paths = files.filter((f, i) => hasClass("diff-card-commented")(page.cards[i])).map((f) => f.path);
-      assert.deepEqual(files.filter((f, i) => hasClass("changed-file-commented")(page.rows[i])).map((f) => f.path), paths, "Files rows");
+      const paths = files.filter((f, i) => hasClass("diff-file-commented")(page.cards[i])).map((f) => f.path);
+      assert.deepEqual(files.filter((f, i) => hasClass("diff-file-commented")(page.rows[i])).map((f) => f.path), paths, "Files rows");
       assert.equal(page.list.hidden, !paths.length);
       return paths.length ? paths : textOf(page.note);
     } };

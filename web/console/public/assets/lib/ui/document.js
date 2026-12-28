@@ -57,7 +57,7 @@ export function documentFrame(html, { style = "", onCanvas = false, change = fal
   const frame = h("iframe", { class: "document-frame", sandbox: "allow-same-origin", title,
     srcdoc: '<!doctype html><html data-theme="' + drawnTheme() + '">' +
       '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
-      '<link rel="stylesheet" href="' + fonts.href + '"><style id="tokens">' + tokens(names) + "</style><style>" + css + '</style><body class="' + classes + '">' + html });
+      '<link rel="stylesheet" href="' + fonts.href + '"><style id="tokens">' + tokens(names) + "</style><style>" + css + `</style><body class="${classes}">` + html });
   tokenNames.set(frame, names);
   return frame;
 }
@@ -105,6 +105,10 @@ export function markShrunk(figure, width) {
 
 // diagramError is the line over the source of a diagram that can't be drawn, which says why.
 export const diagramError = (reason) => h("p", { class: "diagram-error" }, "This diagram can't be drawn: " + reason + ".");
+
+// diagramRenderer is the frame of html that Mermaid draws diagrams in: it may run script, and has no origin. No one sees
+// or reaches it.
+export const diagramRenderer = (html) => h("iframe", { class: "diagram-renderer", sandbox: "allow-scripts", "aria-hidden": "true", tabindex: "-1", srcdoc: html });
 
 // diagramDialog is a diagram at full size over the page: frame, which holds the drawing, in a panel that scrolls when it is
 // larger than the window. Escape or a click outside the panel closes it.

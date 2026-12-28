@@ -76,17 +76,20 @@ button.code-line-number { cursor: pointer; }
 
 /* Diff card: one file of a change. Its header stays at the top of the content while its lines scroll under it, so the card
    clips what overflows it instead of hiding it, which would make the card what the header sticks to. State=Hover has the
-   header on the canvas; State=Folded and State=Viewed are the header alone. */
-.diff-card { overflow: clip; scroll-margin-top: var(--space-16); }
+   header on the canvas; State=Folded, which a file its reader viewed has too, is the header alone. What the page pins
+   above it (--diff-pinned-height) stays above its header, and above the card brought into view. */
+.diff-card { overflow: clip; scroll-margin-top: var(--diff-pinned-height, var(--space-16)); }
 .diff-card-header { position: sticky; top: calc(var(--sticky-top) + var(--diff-pinned-height, 0px)); z-index: 2; border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
 .diff-card:hover > .diff-card-header { background: var(--color-bg-canvas); }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
 .diff-card-header > .checkbox { flex: none; font: var(--text-small-regular); }
-:is(.diff-card-folded, .diff-card-viewed) > :not(.diff-card-header) { display: none; }
-:is(.diff-card-folded, .diff-card-viewed) > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
+:is(.diff-card-header, .changed-file) > .spacer { flex: 1; }
+.diff-card-folded > :not(.diff-card-header) { display: none; }
+.diff-card-folded > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
 /* What a card says in place of lines, or above them. */
 .diff-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); margin: 0; padding: var(--space-12) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .diff-note + .diff-note { padding-top: 0; }
+.diff-note:has(+ :is(.document-frame, .diff-sides, .file-card-document)) { border-bottom: 1px solid var(--color-border-default); }
 /* A document before its change beside the same after it, with a line between them; a side without one is empty. */
 .diff-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .diff-sides > :last-child { border-left: 1px solid var(--color-border-default); }
@@ -175,17 +178,6 @@ button.code-line-number { cursor: pointer; }
 .diff-thread-draft-head > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
 .diff-thread-draft-text { margin: calc(-1 * var(--space-8)) 0 0 var(--space-32); color: var(--color-fg-default); font: var(--text-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff-thread-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); }
-/* The conversation's thread (lib/chat.js) as the box lays it out. */
-.diff-thread-box :is(.app-thread, .app-thread-messages) { display: grid; gap: var(--space-12); }
-.diff-thread-box .chat-message { gap: var(--space-8); padding: 0; }
-.diff-thread-box .chat-message-linked { padding: var(--space-4) var(--space-8); }
-.diff-thread-box .chat-message-text-column { gap: var(--space-2); }
-.diff-thread-box .chat-message-actions { top: calc(-1 * var(--space-4)); right: 0; }
-.diff-thread-box :is(.app-thread-foot, .app-pane-form) { padding-inline: 0; }
-.diff-thread-box .app-thread-foot { flex-wrap: wrap; justify-content: flex-end; }
-.diff-thread-box .app-thread-resolved { padding-left: 0; }
-.diff-thread-box .app-thread-resolved:not(.app-thread-folded) > span:not(.icon) { color: var(--color-status-success-fg); }
-.diff-thread-box .app-thread-status:empty { display: none; }
 
 /* Log line: a line of a log, after how long its step had run or its number, in the colours its own codes give it, black
    and white excepted, so that it reads in both themes. A long line wraps. */
@@ -236,7 +228,7 @@ button.code-line-number { cursor: pointer; }
 .terminal-box { flex: 1; box-sizing: border-box; min-width: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
 .terminal-said > .terminal-row > .terminal-box { display: flex; gap: var(--space-10); }
 .terminal-said-text { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
-.terminal-said-text > .chat-message-body { font: inherit; white-space: normal; }
+.terminal-said-text > div { font: inherit; white-space: normal; }
 .terminal-said-text ul { list-style-type: disc; }
 .terminal-said-who { display: flex; align-items: center; gap: var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .terminal-said-who > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }

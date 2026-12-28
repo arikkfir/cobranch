@@ -5,11 +5,11 @@
 import { mark } from "./brand.js";
 import { threadBoard } from "./chat.js";
 import { h } from "./dom.js";
-import { textarea } from "./forms.js";
+import { checkbox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSplitLine, diffStat, diffThread,
-  fileCard, fileDocument, fileLink, filePicture, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent,
+  fileCard, fileDocument, fileLink, filePicture, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent,
   terminalThought, threadCount, threadDraft, threadForm, tree, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 
@@ -17,6 +17,7 @@ import { emptyState } from "./ui/containers.js";
 const states = (...drawn) => h("div", { class: "specimens-states" }, drawn.map(([name, ...specimen]) => [h("span", { class: "specimens-head" }, name), h("div", {}, specimen)]));
 // ground is the raised surface that a part of a card stands on.
 const ground = (...parts) => h("section", { class: "card" }, parts);
+const iconButton = (label, glyph) => h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": label, title: label }, icon(glyph));
 const ghost = (label, glyph) => h("button", { class: "btn btn-ghost btn-sm", type: "button" }, glyph ? icon(glyph) : null, label);
 
 const linesOfCode = ["func (k *Key) matches(secret string, now time.Time) bool {", "\tif subtle.ConstantTimeCompare(hash(secret), k.hash) == 1 {", "\t\treturn true", "\t}"];
@@ -73,10 +74,13 @@ function changedFileRows() {
 
 const changeRows = () => [gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), diffLine(context(32, linesOfCode[0])), diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")),
   diffLine(lineAfter, words(lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"))];
-function changeCard(name, state, ...body) {
-  const card = diffCard("specimen-" + name, name, name, name.endsWith(".go") ? diffStat(74, 12) : null, name === "rotate.go" ? counted(1, 2) : null);
-  card.header.prepend(h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": state ? "Unfold" : "Fold" }, icon(state ? "chevron-right" : "chevron-down")));
-  if (state) card.el.classList.add(state);
+// changeCard is a file's Diff card with the buttons a change's page puts in its header, folded once viewed.
+function changeCard(name, { folded = false, viewed = false } = {}, ...body) {
+  const hidden = folded || viewed, code = !name.endsWith(".webp");
+  const card = diffCard("specimen-" + name, name, name, iconButton("Copy path", "copy"), code ? diffStat(74, 12) : null, name === "rotate.go" ? counted(1, 2) : null);
+  card.header.prepend(iconButton(hidden ? "Expand" : "Collapse", hidden ? "chevron-right" : "chevron-down"));
+  card.header.append(iconButton("Show the full file", "unfold-vertical"), iconButton("More", "ellipsis"), checkbox(h("input", { type: "checkbox", checked: viewed }), "Viewed"));
+  foldDiffCard(card.el, hidden);
   card.el.append(...body);
   return card.el;
 }
@@ -173,9 +177,9 @@ const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor sec
 export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
     [["File card", "fileCard()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "treeRow()"]],
-    states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "clock")], pickedLines().el)],
-      ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download")], filePicture(mark("logo.png")))],
-      ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "clock")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
+    states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("Copy", "copy")], pickedLines().el)],
+      ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
+      ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("Copy", "copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
       ["Not shown", fileCard("file-code", "after.webp", "2.4 MB · binary", [ghost("Download")], emptyState("file", "Not shown", "Download it, or clone the repository."))],
       ["Blame", ground(blamedLines())], ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
@@ -190,8 +194,9 @@ export const codeSpecimens = (section) => [
       ["Diff gap", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), gapRow("@@ -58,3 +58,4 @@ func (s *Service) Rotate", ["all"]), gapRow("", ["below"])]))],
       ["Diff gap, split", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], true)], true))],
       ["Diff stat", diffStat(74, 12)], ["Changed file", ground(changedFileRows())], ["Its threads", counted(1, 2), " ", counted(0, 3)],
-      ["Diff card", changeCard("rotate.go", "", diffLines(changeRows()))], ["Folded", changeCard("rotate_test.go", "diff-card-folded", diffLines(changeRows()))], ["Without lines", changeCard("after.webp", "", diffNote("A binary file: its lines don’t show."))],
-      ["Diff thread", ground(diffLines([thread(false)]))], ["Resolved", ground(diffLines([thread(true)]))], ["Being written", ground(diffLines([writtenThread()]))],
+      ["Diff card", changeCard("rotate.go", {}, diffLines(changeRows()))], ["Folded", changeCard("rotate_test.go", { folded: true }, diffLines(changeRows()))],
+      ["Viewed", changeCard("openapi.yaml", { viewed: true }, diffLines(changeRows()))], ["Without lines", changeCard("after.webp", {}, diffNote("A binary file: its lines don’t show."))],
+      ["Diff thread", h("div", { class: "diff-parts" }, ground(diffLines([thread(false)])))], ["Resolved", h("div", { class: "diff-parts" }, ground(diffLines([thread(true)])))], ["Being written", ground(diffLines([writtenThread()]))],
       ["Draft", ground(diffLines([diffDraft(threadDraft(avatar("You", false, 24), "Say why an hour, where the grace is set.", [ghost("Edit"), ghost("Remove")]))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
     [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],

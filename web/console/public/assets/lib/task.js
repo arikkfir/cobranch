@@ -197,7 +197,7 @@ export function transcriptCard(t, org) {
   };
   setFollowing(following);
   // Whoever opens a step reads it, so the page stays there as more come.
-  const body = h("div", { class: "task-transcript", onclick: (e) => {
+  const body = h("div", { onclick: (e) => {
     if (e.target.closest("summary, button")) setFollowing(false);
   } }, list);
   const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);

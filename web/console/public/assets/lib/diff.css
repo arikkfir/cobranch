@@ -4,7 +4,7 @@
 .diff-parts { display: contents; }
 .diff-stats .checkbox { flex: none; }
 .diff-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 30px; color: var(--color-fg-default); font: var(--text-body-regular); }
-.diff-stats .spacer, .diff-card-header .spacer, .changed-file .spacer { flex: 1; }
+.diff-stats .spacer { flex: 1; }
 /* The row's controls sit at its end. Where they don't fit beside the counts, they take a line of their own. */
 .diff-stats-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); margin-left: auto; }
 .diff-layout { flex: none; width: 240px; }
@@ -17,8 +17,7 @@
    Not viewed hides the files they marked: their cards, and their rows in Files. With comments hides the files without
    unresolved comments in the same way, but not a card that holds the message the page's address names. */
 .diff-stats-viewed { margin-left: var(--space-8); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
-.diff-hide-viewed > .diff-card-viewed, .diff-hide-viewed .changed-file-viewed,
-.diff-only-commented > .diff-card:not(.diff-card-commented, .diff-card-linked), .diff-only-commented .changed-file:not(.changed-file-commented) { display: none; }
+.diff-hide-viewed .diff-file-viewed, .diff-cards.diff-only-commented > :not(.diff-file-commented, .diff-file-linked), .diff-files.diff-only-commented li:not(.diff-file-commented) { display: none; }
 /* With Viewed marks, the stats row stays pinned under the top bar as the page scrolls: it spans the content's width on
    the canvas, padded 8px, with Meter Share in Tone=Success along its bottom, the share of files viewed. Its margins
    keep the page's layout as it was. The Files card and the file headers that stick below sit under it. Its
@@ -28,8 +27,6 @@
   margin: calc(-1 * var(--space-8)) calc(-1 * var(--app-content-padding)) calc(-1 * (var(--space-8) + var(--space-4)));
   padding: var(--space-8) var(--app-content-padding) calc(var(--space-8) + var(--space-4)); background: var(--color-bg-canvas); }
 .diff-stats-meter { position: absolute; right: 0; bottom: 0; left: 0; }
-/* Under the pinned stats row, a card brought to the top starts where its header pins, so that no line of it is under the header. */
-.app-content:has(.diff-stats-pinned) .diff-card { scroll-margin-top: var(--diff-pinned-height); }
 
 /* Files: the card's header collapses it when clicked: a chevron in fg/muted, down while the list shows and right while it
    doesn't, 8px before the title. Collapsed, the card is its header alone, without the line under it. */
@@ -53,18 +50,27 @@
   .diff-body > .diff-files-folded { flex-basis: 40px; }
   .diff-body > .diff-files:not(.diff-files-folded, [hidden]) + .resize-handle { display: block; flex: none; align-self: stretch; margin-inline: calc(-1 * var(--space-24)); }
   .diff-body > .diff-cards { flex: 1 1 0; }
-  .diff-body > .diff-files > .changed-files { overflow-y: auto; }
+  .diff-body > .diff-files > :last-child { overflow-y: auto; }
   .diff-body .diff-files-header { padding: var(--space-8) var(--space-16); cursor: default; }
   .diff-body .diff-files-toggle { display: none; }
   .diff-body .diff-files-title { display: inline; }
   .diff-body .diff-files-side { display: inline-flex; }
   .diff-body .diff-files-folded > .diff-files-header { justify-content: center; padding: var(--space-8) var(--space-4); }
   .diff-body .diff-files-folded .card-title { display: none; }
-  .diff-body .changed-file { gap: var(--space-8); }
-  .diff-body .changed-file > .icon-btn { display: none; }
+  .diff-body .diff-files-copy { display: none; }
 }
 
 /* View: a Markdown file's Source and Preview, a 160px segmented control before the header's buttons. */
 .diff-view { flex: none; width: 160px; }
-/* Preview: the rendered document's frame fills the card; its rows keep the card's sides themselves. */
-.diff-preview > .diff-note:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+
+/* The conversation's thread (lib/chat.js) as the box it shows in on a diff lays it out. */
+.diff-parts :is(.app-thread, .app-thread-messages) { display: grid; gap: var(--space-12); }
+.diff-parts .chat-message { gap: var(--space-8); padding: 0; }
+.diff-parts .chat-message-linked { padding: var(--space-4) var(--space-8); }
+.diff-parts .chat-message-text-column { gap: var(--space-2); }
+.diff-parts .chat-message-actions { top: calc(-1 * var(--space-4)); right: 0; }
+.diff-parts :is(.app-thread-foot, .app-pane-form) { padding-inline: 0; }
+.diff-parts .app-thread-foot { flex-wrap: wrap; justify-content: flex-end; }
+.diff-parts .app-thread-resolved { padding-left: 0; }
+.diff-parts .app-thread-resolved:not(.app-thread-folded) > span:not(.icon) { color: var(--color-status-success-fg); }
+.diff-parts .app-thread-status:empty { display: none; }

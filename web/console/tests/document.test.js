@@ -11,7 +11,7 @@ const sheet = rulesOf(sourceOf("ui/document.css"));
 const button = { selectorText: ".btn .icon", cssText: ".btn .icon { color: inherit }" }, card = { selectorText: ".card-title", cssText: ".card-title { margin: 0 }" };
 document.styleSheets.push({ cssRules: [...sheet, button, card, { cssText: "@media print {}" }] }, { get cssRules() { throw new Error("another origin's"); } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
-const { diagram, diagramDialog, diagramError, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
+const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
 const { h } = await import("../public/assets/lib/dom.js");
 
 test("documentFrame", async (t) => {
@@ -83,6 +83,10 @@ test("a diagram, and the line that says why one can't be drawn", () => {
   assert.equal(diagram(h("svg")).outerHTML, '<figure class="diagram"><svg></svg></figure>');
   assert.equal(diagram(h("svg"), ["md-removed"]).outerHTML, '<figure class="diagram md-removed"><svg></svg></figure>');
   assert.equal(diagramError("parse error on line 2").outerHTML, '<p class="diagram-error">This diagram can\'t be drawn: parse error on line 2.</p>');
+});
+
+test("the frame Mermaid draws in runs script alone, and no one reaches it", () => {
+  assert.equal(diagramRenderer("<p>Hi").outerHTML, '<iframe class="diagram-renderer" sandbox="allow-scripts" aria-hidden="true" tabindex="-1" srcdoc="&lt;p>Hi"></iframe>');
 });
 
 test("markShrunk makes a diagram a button while it is narrower than its drawing", () => {

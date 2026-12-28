@@ -5,7 +5,7 @@
 // source and the theme's colours, takes back an SVG or an error, cleans the SVG and places it in the document's frame,
 // which still runs no script.
 
-import { diagram, diagramError, markShrunk, marksOf } from "./ui/document.js";
+import { diagram, diagramError, diagramRenderer, markShrunk, marksOf } from "./ui/document.js";
 
 // assets is where the Console's files came from, under their release, which the renderer frame loads Mermaid, its
 // script and the typefaces from.
@@ -76,13 +76,8 @@ export function drawer(start, { drawTimeoutMs = 10000, loadTimeoutMs = 30000, ti
 // Mermaid with it, only once a diagram asks.
 function startFrame(receive) {
   const policy = `default-src 'none'; script-src ${assets.href}; style-src 'unsafe-inline' ${assets.href}; font-src ${assets.href}`;
-  const frame = document.createElement("iframe");
-  frame.className = "diagram-renderer";
-  frame.setAttribute("sandbox", "allow-scripts");
-  frame.setAttribute("aria-hidden", "true");
-  frame.tabIndex = -1;
-  frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
-    '<link rel="stylesheet" href="' + new URL("fonts.css", assets).href + '"><body><script type="module" src="' + new URL("frames/diagram.js", assets).href + '"></script>';
+  const frame = diagramRenderer('<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
+    '<link rel="stylesheet" href="' + new URL("fonts.css", assets).href + '"><body><script type="module" src="' + new URL("frames/diagram.js", assets).href + '"></script>');
   const listen = (e) => { if (e.source === frame.contentWindow && e.data && typeof e.data === "object") receive(e.data); };
   addEventListener("message", listen);
   document.body.append(frame);

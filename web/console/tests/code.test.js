@@ -6,7 +6,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, logBlock, logLine, logNote, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
 import { pill } from "../public/assets/lib/ui/status.js";
 
@@ -39,6 +39,12 @@ const stepIcon = (name, tone, label) => `<span class="terminal-icon tone-${tone}
 const thoughts = (inner, ...shown) => { const thought = terminalThought({ ...at, inner }); thought.show(...shown); return thought.el; };
 const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
 const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
+// folded is a changed file's card after each of turns, which fold it or unfold it.
+const folded = (...turns) => {
+  const { el } = diffCard("file-1", "b.go", "b.go");
+  for (const on of turns) foldDiffCard(el, on);
+  return el;
+};
 
 for (const { name, drawn, markup } of [
   { name: "a file's card", drawn: fileCard("file-code", "rotate.go", "2 lines · Go", [button()], h("p", {}, "body")),
@@ -83,6 +89,8 @@ for (const { name, drawn, markup } of [
     markup: `<li class="changed-file">${glyph("file-code")}${path}${spacer}<span class="changed-file-binary">binary</span>${viewedCheck(" hidden")}</li>` },
   { name: "a changed file's card", drawn: diffCard("file-1", "b.go", "a.go → b.go", button("Copy path"), null).el,
     markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="a.go → b.go">a.go → b.go</span>${button("Copy path").outerHTML}${spacer}</div></section>` },
+  { name: "a changed file's card, folded", drawn: folded(true), markup: `<section class="diff-card diff-card-folded" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${spacer}</div></section>` },
+  { name: "a changed file's card, unfolded again", drawn: folded(true, false), markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${spacer}</div></section>` },
   { name: "a card's note", drawn: diffNote("A binary file."), markup: `<p class="diff-note">A binary file.</p>` },
   { name: "a card's note with an action", drawn: diffNote("A long change, folded.", button("Show")), markup: `<p class="diff-note"><span>A long change, folded.</span>${button("Show").outerHTML}</p>` },
   { name: "a card's note without words yet", drawn: diffNote(), markup: `<p class="diff-note" hidden></p>` },

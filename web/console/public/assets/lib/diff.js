@@ -25,7 +25,7 @@ import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
-import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, threadCount } from "./ui/code.js";
+import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, foldDiffCard, threadCount } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
 import { documentTitles } from "./ui/document.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
@@ -124,13 +124,13 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   };
   const draw = () => {
     // The file that a message's link showed stays shown, folded or not as it was.
-    const linked = [...cards.children].findIndex((c) => c.classList.contains("diff-card-linked"));
-    const folded = linked >= 0 && cards.children[linked].classList.contains("diff-card-viewed");
+    const linked = [...cards.children].findIndex((c) => c.classList.contains("diff-file-linked"));
+    const viewed = linked >= 0 && cards.children[linked].classList.contains("diff-file-viewed");
     cards.replaceChildren(...d.files.map((f, i) => fileCard(f, i, at, d, drafting, threads, layout, marks, folds,
       f.hunks.length ? expansionOf(f, i) : null, previewFor(f, i))));
     if (linked < 0) return;
-    cards.children[linked].classList.add("diff-card-linked");
-    cards.children[linked].classList.toggle("diff-card-viewed", folded);
+    cards.children[linked].classList.add("diff-file-linked");
+    showViewed(cards.children[linked], viewed);
   };
   const drawAgain = () => { draw(); if (shown) shown.paint(); };
   const choose = (to) => () => {
@@ -149,7 +149,7 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   const shown = list && (marks || threads) ? shownFiles(d.files, marks, threads, cards, list) : null;
   // With Viewed marks, the stats row stays pinned under the top bar, its Viewed meter along its bottom (diff.css).
   const stats = h("div", { class: progress ? "diff-stats diff-stats-pinned" : "diff-stats" },
-    h("span", { class: "diff-stats-files" }, files ? plural(files, "file") + " changed" : "No files changed"),
+    h("span", {}, files ? plural(files, "file") + " changed" : "No files changed"),
     files ? diffStat(d.additions, d.deletions) : null,
     progress ? progress.count : null,
     h("div", { class: "diff-stats-controls" }, shown ? shown.switcher : null, d.files.length || whitespace.ignored ? whitespaceBox(whitespace) : null, d.files.length ? switcher : null),
@@ -180,8 +180,8 @@ function revealLinked(threads, frames = 120) {
     }
     revealedAt = location.href;
     const card = el.closest(".diff-card");
-    card.classList.remove("diff-card-viewed");
-    card.classList.add("diff-card-linked");
+    showViewed(card, false);
+    card.classList.add("diff-file-linked");
     if (card.querySelector(".diff-source")?.hidden) card.querySelector(".diff-view").show("source");
     reveal(el, "center");
   });
@@ -242,7 +242,7 @@ function shownFiles(files, marks, threads, cards, list) {
       el.classList.toggle("diff-only-commented", chosen === "with-comments");
     }
     commented.forEach((on, i) => {
-      list.rows[i].classList.toggle("changed-file-commented", on);
+      list.rows[i].classList.toggle("diff-file-commented", on);
       showCommented(cards.children[i], on, chosen === "with-comments");
     });
     list.hidden = leftOut;
@@ -252,7 +252,7 @@ function shownFiles(files, marks, threads, cards, list) {
   const switcher = h("div", { class: "segmented diff-shown", role: "group", "aria-label": "Files shown" },
     options.map(([value, label]) => h("button", { type: "button", value, onclick: () => {
       kept.set(value);
-      for (const card of cards.children) card.classList.remove("diff-card-linked");
+      for (const card of cards.children) card.classList.remove("diff-file-linked");
       paint();
     } }, label)));
   if (marks) marks.listen(paint);
@@ -263,9 +263,15 @@ function shownFiles(files, marks, threads, cards, list) {
 // showCommented marks card as a file with unresolved comments, or no longer one. A card that this hides, while only
 // files with comments show, leaves its place to the next file, as one that Viewed hides does.
 function showCommented(card, on, only) {
-  const mark = (is) => card.classList.toggle("diff-card-commented", is);
-  if (only && !on && card.classList.contains("diff-card-commented")) foldReadingOn(card, card.children[0], () => mark(false), () => mark(true));
+  const mark = (is) => card.classList.toggle("diff-file-commented", is);
+  if (only && !on && card.classList.contains("diff-file-commented")) foldReadingOn(card, card.children[0], () => mark(false), () => mark(true));
   else mark(on);
+}
+
+// showViewed marks card as a file its viewer viewed, which folds it, and which Not viewed hides, or no longer one.
+function showViewed(card, viewed) {
+  card.classList.toggle("diff-file-viewed", viewed);
+  foldDiffCard(card, viewed);
 }
 
 // besideFiles is list, the Files card, and cards, the files' changes, which sit side by side where there is room
@@ -337,9 +343,13 @@ function filesCard(d, cards, marks, threads) {
     const card = cards.children[i];
     if (card) reveal(card, "start");
   };
-  const rows = d.files.map((f, i) => changedFile({ ...f, href: "#file-" + (i + 1), path: pathOf(f), open: down(i), copy: copyPath(f), threads: threads ? countOf(f, threads, "files") : null }));
+  const rows = d.files.map((f, i) => changedFile({ ...f, href: "#file-" + (i + 1), path: pathOf(f), open: down(i), copy: copyPath(f, "diff-files-copy"), threads: threads ? countOf(f, threads, "files") : null }));
   if (marks) {
-    const paint = () => rows.forEach((row, i) => row.view(marks.has(d.files[i])));
+    const paint = () => rows.forEach((row, i) => {
+      const viewed = marks.has(d.files[i]);
+      row.view(viewed);
+      row.el.classList.toggle("diff-file-viewed", viewed);
+    });
     paint();
     marks.listen(paint);
   }
@@ -406,7 +416,7 @@ function countOf(f, threads, place) {
 // while header is pinned over the file's lines, it brings the next file to the top, to read on from its first line,
 // and a mark that then doesn't change returns its viewer to where they were.
 function viewedBox(f, card, header, marks) {
-  const fold = (on) => card.classList.toggle("diff-card-viewed", on);
+  const fold = (on) => showViewed(card, on);
   const box = h("input", { type: "checkbox", checked: marks.has(f), "aria-label": "Viewed " + f.path, onchange: () => {
     const on = box.checked;
     box.disabled = true;
@@ -430,7 +440,7 @@ function foldButton(f, card, folds) {
   const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button" });
   const paint = () => {
     const folded = folds.has(f.path);
-    card.classList.toggle("diff-card-folded", folded);
+    foldDiffCard(card, folded);
     button.setAttribute("aria-expanded", String(!folded));
     button.setAttribute("aria-label", (folded ? "Expand " : "Collapse ") + f.path);
     button.title = folded ? "Expand" : "Collapse";
@@ -444,8 +454,13 @@ function foldButton(f, card, folds) {
   return button;
 }
 
-// copyPath is a file's Copy path button, beside its path: it copies the path the file has in the diff's head.
-const copyPath = (f) => copyIcon(f.path, "Copy path " + f.path);
+// copyPath is a file's Copy path button, beside its path, with a class of its place, if any: it copies the path the file
+// has in the diff's head.
+function copyPath(f, className) {
+  const button = copyIcon(f.path, "Copy path " + f.path);
+  if (className) button.classList.add(className);
+  return button;
+}
 
 // fileCard is d's i-th file's change (Diff card): Collapse with folds, its path, Copy path, what it adds and removes, Full file
 // with ex, a menu to its file, and Viewed with marks, last, over its hunks, laid out as layout says, or why it shows none;
