@@ -27,7 +27,7 @@ import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.j
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
-import { banner, bannerLedBy } from "../../lib/ui/containers.js";
+import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 
@@ -494,8 +494,8 @@ export async function noLiveBranch({ path, at, root }, name) {
     go(at.archived(archived.id, tabShown()).slice(base.length - 1) + location.hash, true);
     return [];
   }
-  return [h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("git-branch")), h("h1", { class: "empty-title" }, "No branch " + name),
-    h("p", { class: "empty-description" }, "No branch of this repository has had that name."), h("a", { class: "btn", href: root, "data-nav": "" }, "Branches"))];
+  return [emptyState("git-branch", "No branch " + name, "No branch of this repository has had that name.",
+    h("a", { class: "btn", href: root, "data-nav": "" }, "Branches"), "h1")];
 }
 
 // mayMerge reports whether the viewer may merge b, Ready, into its base: with repo.merge, while it has commits to merge.

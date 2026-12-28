@@ -7,6 +7,7 @@ import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, rolesMenu } from "../../../lib/organization.js";
 import { roles } from "../../../lib/state.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -90,8 +91,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "API keys"),
       h("p", { class: "section-header-description" }, "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."))),
     ...(keys.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), countLabel), table, none]
-      : [h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("key-round")), h("h2", { class: "empty-title" }, "No API keys yet"),
-        h("p", { class: "empty-description" }, "Make a key for a script that calls " + org.name + "'s API as itself.")))]));
+      : [h("div", { class: "card" }, emptyState("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself."))]));
   followLists([[path, list.tag]], still, () => drawAgain(() => showAPIKeys(org, main, can, actions, newKey), still));
 }
 

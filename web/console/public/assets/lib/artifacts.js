@@ -8,6 +8,7 @@ import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
 import { visibilityTag } from "./organization.js";
 import { base, me } from "./state.js";
+import { emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // kinds are what an artifact is for, each with its word and the icon its row leads with (Figma "Repository ·
@@ -125,5 +126,4 @@ export function search(placeholder, draw) {
 }
 
 // emptyCard is B's Empty state in a card: a list with nothing in it, what would fill it, and the action that does.
-export const emptyCard = (title, description, action) => h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("file")),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, description), action || null));
+export const emptyCard = (title, description, action) => h("div", { class: "card" }, emptyState("file", title, description, action));

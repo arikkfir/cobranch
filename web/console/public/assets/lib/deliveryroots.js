@@ -2,6 +2,7 @@ import { h } from "./dom.js";
 import { fact, healthBadge, healths, notesLog, releaseBadge, section } from "./facts.js";
 import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
+import { cardNote } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // The card a delivery's page shows above the selected root's log, made for the root's kind (Delivery · Root · Image,
@@ -58,7 +59,6 @@ const table = (cls, columns, rows) => h("table", { class: "table root-table " + 
   h("thead", {}, h("tr", {}, columns.map((c) => h("th", {}, c)))), h("tbody", {}, rows));
 
 const dependsOn = (r) => (r.dependsOn && r.dependsOn.length ? fact("Depends on", r.dependsOn.join(", "), true) : null);
-const note = (text) => h("p", { class: "card-body card-note" }, text);
 
 // rootCard is the card of root r, of a delivery to environment e, or null for one with nothing to show of its kind:
 // reports hold what the delivery's pods reported of its image, bucket and Terraform roots, and the objects its
@@ -94,7 +94,7 @@ function imageCard(r, image, look) {
     section("Destinations", dry ? changeCount + " of " + plural(destinations.length, "tag") + " would change"
       : plural(destinations.length, "tag") + " · " + changeCount + " copied"),
     destinations.length ? table("root-destinations", ["Destination", "State", dry ? "A delivery would" : "Replaced"], destinations.map(row))
-      : note("It reported no destinations."));
+      : cardNote("It reported no destinations."));
 }
 
 // countsSentence says a bucket root's objects by state: 12 written · 3 deleted · 233 unchanged.
@@ -116,11 +116,11 @@ function bucketCard(r, bucket) {
       dry ? h("td", { class: "cell-muted" }, st.would || none()) : null);
   };
   const rows = h("tbody", {}, changed.slice(0, shownObjectCount).map(row));
-  const more = changed.length > shownObjectCount ? h("p", { class: "card-body card-note root-more" },
+  const more = changed.length > shownObjectCount ? cardNote([
     h("span", {}, "Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
       + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : "")),
     h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => { rows.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } },
-      "Show all " + changed.length)) : null;
+      "Show all " + changed.length)], "root-more") : null;
   return card("Bucket", badge(bucketStates, bucket.state), bucket.reportedAt,
     h("div", { class: "facts" }, fact("Source", bucket.source, true),
       fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, true),
@@ -128,7 +128,7 @@ function bucketCard(r, bucket) {
     section("Objects", changedCount + (dry ? " would change of " : " changed of ") + totalCount),
     changed.length ? [h("table", { class: "table root-table " + (dry ? "root-destinations" : "root-objects-written") },
       h("thead", {}, h("tr", {}, ["Object", "State", dry ? "A delivery would" : null].filter(Boolean).map((c) => h("th", {}, c)))), rows), more]
-      : note(changedCount ? "It reported none of the objects it changed." : "Every object already matched: nothing to write or delete."));
+      : cardNote(changedCount ? "It reported none of the objects it changed." : "Every object already matched: nothing to write or delete."));
 }
 
 // planSentence says a Terraform plan's counts: 2 to add · 1 to change · 1 to destroy, or No changes.
@@ -174,8 +174,8 @@ function terraformCard(r, terraform) {
     section("Resources", meta),
     resources.length ? [table(ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null]
       .filter(Boolean), resources.map(row)),
-    resources.length >= reportedResourceCount ? note("Showing the first " + resources.length + " resources its plan touches; its log has them all.") : null]
-      : note(failed ? "It failed before its plan was reported." : "Its plan touches no resources: what is live matches the commit."),
+    resources.length >= reportedResourceCount ? cardNote("Showing the first " + resources.length + " resources its plan touches; its log has them all.") : null]
+      : cardNote(failed ? "It failed before its plan was reported." : "Its plan touches no resources: what is live matches the commit."),
     outputs.length ? [section("Outputs", plural(outputs.length, "output") + (sensitiveCount ? " · " + sensitiveCount + " sensitive" : "")), outputsTable(outputs)] : null);
 }
 
@@ -239,5 +239,5 @@ function releaseCard(r, objects, ended) {
       changes.length ? fact("Would change", changesSentence(changes)) : null, dependsOn(r)),
     objects.length ? [section("Objects", heldCount ? heldCount + " in the release" : prunedSentence(objects)), objectsTable(objects)] : null,
     rel.notes ? [section("Notes", rel.revision ? "NOTES.txt of revision " + rel.revision : "NOTES.txt as an install would render it"), notesLog(rel.notes)]
-      : noteText ? note(noteText) : null);
+      : noteText ? cardNote(noteText) : null);
 }

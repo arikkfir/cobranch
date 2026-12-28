@@ -1,4 +1,4 @@
-import { agentPage, declaredIn, emptyState, spendReport } from "../../lib/agent.js";
+import { agentPage, declaredIn, spendReport } from "../../lib/agent.js";
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago } from "../../lib/format.js";
@@ -8,6 +8,7 @@ import { popover } from "../../lib/menu.js";
 import { opensCard } from "../../lib/principal.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
+import { emptyState } from "../../lib/ui/containers.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
 // declares.

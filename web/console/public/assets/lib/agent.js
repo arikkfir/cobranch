@@ -16,7 +16,7 @@ import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
-import { banner } from "./ui/containers.js";
+import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -145,9 +145,6 @@ export async function spendReport(org) {
   return api("GET", path + "?" + new URLSearchParams({ zone })).catch((err) => { if (err.status === 400) return api("GET", path); throw err; });
 }
 
-// emptyState is an Empty state: an icon in a sunken circle, a title, what would fill it, and the action that does.
-export const emptyState = (glyph, title, text, action) => h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon(glyph)),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, text), action || "");
 // card is a Card with a header of its title and its meta, holding body.
 export const card = (title, meta, ...body) => h("section", { class: "card" },
   h("header", { class: "card-header" }, h("h2", { class: "card-title" }, title), meta ? h("span", { class: "card-meta" }, meta) : ""), ...body);

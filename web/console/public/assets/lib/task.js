@@ -5,7 +5,7 @@
 
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, card, dollars, emptyState, fact, micros, stateBadge } from "./agent.js";
+import { activeTask, agentPage, card, dollars, fact, micros, stateBadge } from "./agent.js";
 import { messageBody } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
@@ -21,7 +21,7 @@ import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
-import { banner } from "./ui/containers.js";
+import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's

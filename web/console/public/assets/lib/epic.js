@@ -14,6 +14,7 @@ import { closeMenu, popover } from "./menu.js";
 import { base } from "./state.js";
 import { issueStatuses, statusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
+import { cardNote } from "./ui/containers.js";
 
 // everyIssue is the definition of the list of an epic's issues: every one, in the epic's own order.
 const everyIssue = { filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["identifier"] };
@@ -65,7 +66,7 @@ export function epicIssues({ org, can, choices, issue: { number } }, scroller) {
 }
 
 // emptyNote is what the panel says of an epic without issues, to a viewer who may write some of org's or not.
-const emptyNote = (org) => h("p", { class: "card-body card-note" }, holdsIssues(org, "issues.write")
+const emptyNote = (org) => cardNote(holdsIssues(org, "issues.write")
   ? "No issue yet. Add a new one, or one that exists: the epic then takes its status from its issues, and shows how many are delivered." : "No issue yet.");
 
 // addIssueButton is Add issue, which opens a menu: a new issue in the epic of page, or one that exists.

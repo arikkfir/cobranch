@@ -1,5 +1,4 @@
 import { api } from "../../../lib/api.js";
-import { emptyState } from "../../../lib/agent.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { failure, field, selectBox } from "../../../lib/forms.js";
@@ -10,6 +9,7 @@ import { popover } from "../../../lib/menu.js";
 import { dollars, providerLists, providerName, retires } from "../../../lib/modeldata.js";
 import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };

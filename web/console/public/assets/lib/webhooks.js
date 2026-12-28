@@ -6,6 +6,7 @@ import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -82,9 +83,8 @@ export async function webhooksSections(org, path, { actions, description, fail, 
     header,
     list.length ? h("table", { class: "table webhooks-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Receiver"), h("th", {}, "Events"), h("th", {}, "Last delivery"),
       h("th", { "aria-label": "Actions" }))), h("tbody", {}, list.map(row)))
-      : h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("send")), h("h2", { class: "empty-title" }, "No webhooks yet"),
-        h("p", { class: "empty-description" }, "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger."),
-        addButton()),
+      : emptyState("send", "No webhooks yet",
+        "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger.", addButton()),
   ];
 }
 

@@ -1,4 +1,4 @@
-import { agentPage, declaredIn, emptyState, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
+import { agentPage, declaredIn, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
 import { grantableOrgRoles, grantPath, revokePath } from "../../../lib/agentgrants.js";
 import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
@@ -12,7 +12,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { opensCard } from "../../../lib/principal.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
-import { banner } from "../../../lib/ui/containers.js";
+import { banner, emptyState } from "../../../lib/ui/containers.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };

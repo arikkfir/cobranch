@@ -1,8 +1,9 @@
 import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
-import { avatar, icon } from "../lib/icons.js";
+import { avatar } from "../lib/icons.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
+import { emptyState } from "../lib/ui/containers.js";
 
 // A username's address, /@username (docs/cobranch/designs/mentions.mdx, "A username's address"): a person's page
 // (Figma "Person"), or the way to an agent's, in its organization. Whoever the viewer may not see, and a username nobody
@@ -39,6 +40,5 @@ function profile(p) {
 }
 
 // nobody is what the address of a username shows when the viewer may see no one by it.
-const nobody = (username) => h("section", { class: "card" }, h("div", { class: "empty empty-centred" }, h("div", { class: "empty" },
-  h("div", { class: "empty-icon" }, icon("at-sign")), h("h2", { class: "empty-title" }, "No one goes by @" + username + " here"),
-  h("p", { class: "empty-description" }, "A username shows who holds it only to people who share an organization with them."))));
+const nobody = (username) => h("section", { class: "card" }, h("div", { class: "empty empty-centred" }, emptyState("at-sign", "No one goes by @" + username + " here",
+  "A username shows who holds it only to people who share an organization with them.")));

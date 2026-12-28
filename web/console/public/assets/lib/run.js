@@ -18,7 +18,7 @@ import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
-import { banner } from "./ui/containers.js";
+import { banner, cardNote } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
 // stepStates are how a step's state draws in its row and its log's header: its icon, its tone, and, for a step that
@@ -210,7 +210,7 @@ function runBody(org, path, view, select) {
   if (r.definition.kind === "webhook") {
     const url = r.definition.webhook.url;
     return [h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Webhook")),
-      h("p", { class: "card-body card-note" }, (r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
+      cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
   }
   const shownSteps = steps.length ? steps : keptSteps(logs);
   if (!shownSteps.length) return [notStarted(r)];

@@ -1,10 +1,11 @@
 import { apiPage } from "../../../lib/api.js";
-import { dollars, emptyState, eventIcon, eventParts, eventText, events, micros, taskLink, taskTitle, usd } from "../../../lib/agent.js";
+import { dollars, eventIcon, eventParts, eventText, events, micros, taskLink, taskTitle, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { ago, plural, shownTask } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Activity", order: 10 };
 export const view = "organization.agents-activity";

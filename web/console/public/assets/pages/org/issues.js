@@ -19,7 +19,7 @@ import { visiting } from "../../lib/organization.js";
 import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
-import { banner } from "../../lib/ui/containers.js";
+import { banner, emptyState } from "../../lib/ui/containers.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
 // nav puts Issues in the sidebar, counting the open ones. Under it are the views first: All issues, Board, My issues for a
@@ -196,8 +196,8 @@ async function showIssue(org, main, can, identifier, { viewID = "all", notice = 
     [read, choices] = await Promise.all([readIssue(org, number[1], !visiting(org)), issueChoices(org)]);
   } catch (err) {
     if (err.status !== 404) throw err;
-    return main.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("circle-dot")),
-      h("h2", { class: "empty-title" }, "No such issue"), h("p", { class: "empty-description" }, "There is no " + (visiting(org) ? "public issue " : "issue ") + identifier + " in " + org.name + "."),
+    return main.replaceChildren(h("div", { class: "card" }, emptyState("circle-dot", "No such issue",
+      "There is no " + (visiting(org) ? "public issue " : "issue ") + identifier + " in " + org.name + ".",
       visiting(org) ? h("a", { class: "btn", href: base + org.slug, "data-nav": "" }, "Back to its repositories")
         : h("a", { class: "btn", href: base + org.slug + "/issues", "data-nav": "" }, "Back to the issues"))));
   }
@@ -251,8 +251,8 @@ async function showLabels(org, main, can, head) {
   main.replaceChildren(error.el, labels.length
     ? h("table", { class: "table labels-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Label"), h("th", {}, "Description"), h("th", {}, "Issues"), manage ? h("th", {}, "") : null)),
       h("tbody", {}, labels.map(row)))
-    : h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("circle-dot")), h("h2", { class: "empty-title" }, "No labels yet"),
-      h("p", { class: "empty-description" }, manage ? "A label tags issues to find them by. Make the first." : "Nobody has made a label yet."),
+    : h("div", { class: "card" }, emptyState("circle-dot", "No labels yet",
+      manage ? "A label tags issues to find them by. Make the first." : "Nobody has made a label yet.",
       manage ? h("button", { class: "btn btn-primary", type: "button", onclick: () => labelDialog(path, null, refresh) }, icon("plus"), "New label") : null)));
 }
 

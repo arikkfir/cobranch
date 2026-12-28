@@ -1,11 +1,12 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a banner in each tone, with and without a
-// title, a text and actions, and what assistive technology hears of it. Run with `node --test web/console/tests/`.
+// title, a text and actions, and what assistive technology hears of it, and that of an Empty state and a card's note.
+// Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { banner, bannerLedBy, plainBanner } from "../public/assets/lib/ui/containers.js";
+import { banner, bannerLedBy, cardNote, emptyState, plainBanner } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Retry");
@@ -30,6 +31,15 @@ for (const { name, drawn, markup } of [
     markup: `<div class="banner banner-danger" role="alert">${glyph("octagon-alert")}${words}</div>` },
   { name: "a plain banner", drawn: plainBanner("Not saved."), markup: `<p class="banner banner-danger banner-plain">Not saved.</p>` },
   { name: "a plain banner without text yet", drawn: plainBanner(), markup: `<p class="banner banner-danger banner-plain" hidden></p>` },
+  { name: "an Empty state", drawn: emptyState("bot", "No agents yet", "Make one."),
+    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p></div>` },
+  { name: "an Empty state with an action", drawn: emptyState("bot", "No agents yet", "Make one.", retry()),
+    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p>${retry().outerHTML}</div>` },
+  { name: "an Empty state for a whole page", drawn: emptyState("bot", "No such agent", "It is gone.", null, "h1"),
+    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h1 class="empty-title">No such agent</h1><p class="empty-description">It is gone.</p></div>` },
+  { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-body card-note">No file yet.</p>` },
+  { name: "a card's note that a card sets apart", drawn: cardNote(["No agent yet.", h("a", { href: "/agents" }, "Make one")], "activity-none"),
+    markup: `<p class="card-body card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }

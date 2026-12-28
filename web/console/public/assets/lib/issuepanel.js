@@ -23,7 +23,7 @@ import { checkMenu, saving, showSaving } from "./menu.js";
 import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
-import { banner } from "./ui/containers.js";
+import { banner, cardNote } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -142,7 +142,7 @@ async function drawIssue(p, number, signal, notice) {
     p.onName(null);
     converse(p, null);
     place(p, key, [["header", "", () => panelHeader(p, "No such issue")],
-      ["missing", "", () => h("p", { class: "card-body card-note" }, "The issue was deleted, or never was in " + org.name + ".")]]);
+      ["missing", "", () => cardNote("The issue was deleted, or never was in " + org.name + ".")]]);
     return [];
   }
   if (signal.aborted) return [];

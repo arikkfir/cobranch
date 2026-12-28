@@ -7,7 +7,7 @@ import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
-import { banner } from "../lib/ui/containers.js";
+import { banner, emptyState } from "../lib/ui/containers.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -118,7 +118,7 @@ function tokensCard(tokens, refresh, fail) {
   return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", button("plus", "New token", () => newToken(refresh)),
     tokens.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Token", "Created", "Last used", "Expires"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, tokens.map(row)))
-      : empty("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
+      : emptyState("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
 }
 
 // appsCard lists the apps the viewer let act as them, each with where it is from, what it may do and where, when they
@@ -134,7 +134,7 @@ function appsCard(apps, refresh, fail) {
   return card("Connected apps", apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null, null,
     apps.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["App", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, apps.map(row)))
-      : h("div", { class: "empty-centred" }, empty("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
+      : h("div", { class: "empty-centred" }, emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
 }
 
 // keysCard lists the viewer's SSH keys, each with its fingerprint, when it was added and a button that deletes it,
@@ -147,7 +147,7 @@ function keysCard(keys, refresh, fail) {
   return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", button("plus", "Add key", () => addKey(refresh)),
     keys.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Key", "Fingerprint", "Added"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, keys.map(row)))
-      : empty("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
+      : emptyState("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
 }
 
 // withAgents is grants, each agent grantee's with the organization it is an agent of (org) and its record (record), as
@@ -177,7 +177,7 @@ function accessCard(grants, refresh, fail) {
   return card("Artifact access", grants.length === 1 ? "1 grant" : grants.length + " grants", button("plus", "Share", () => shareArtifacts(refresh, fail)),
     grants.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Who", "Access"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, grants.map(row)))
-      : empty("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
+      : emptyState("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
 }
 
 // shareArtifacts opens the form that lets a member or an agent of the viewer's organizations list or read every
@@ -200,10 +200,6 @@ async function shareArtifacts(refresh, fail) {
     return api("POST", "/me/artifact-access", { principalID: principalSelect.value, role: role.value }).then(() => refresh());
   });
 }
-
-// empty is B's Empty state in a card: what a list with nothing in it would hold.
-const empty = (glyph, title, description) => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, description));
 
 // field is B's Input field: its label, the control, and help under it.
 const field = (label, control, help) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id || null }, label), control, help ? h("p", { class: "field-help" }, help) : null);

@@ -15,7 +15,7 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
-import { banner, plainBanner } from "./ui/containers.js";
+import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -562,7 +562,7 @@ export async function conversation(s, signal) {
   const live = banner("warning", null, "Reconnecting…");
   live.hidden = true;
   const list = h("div", { class: "app-pane-threads" });
-  const empty = gone ? goneState(s) : emptyState(s);
+  const empty = gone ? goneState(s) : noConversation(s);
   const more = h("button", { class: "btn btn-ghost btn-sm", type: "button", hidden: true }, "Older threads");
   const messages = h("div", { class: "app-pane-messages" }, more, empty, list);
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
@@ -636,18 +636,17 @@ export async function conversation(s, signal) {
   return el;
 }
 
-// emptyState is what the pane shows while a subject has no conversation, or its conversation no threads yet: B's Empty
+// noConversation is what the pane shows while a subject has no conversation, or its conversation no threads yet: B's Empty
 // state, naming the subject, with what would start one.
-export const emptyState = (s) => h("div", { class: "empty app-pane-empty" }, h("div", { class: "empty-icon" }, icon("sparkles")),
-  h("h2", { class: "empty-title" }, s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"]
-    : "There's no conversation here yet"),
-  h("p", { class: "empty-description" }, s.chat ? s.none : "The Console's own pages have none; every page of an organization has one."));
+export const noConversation = (s) => emptyState("sparkles",
+  s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
+  s.chat ? s.none : "The Console's own pages have none; every page of an organization has one.");
 
 // goneState is what the pane shows of an archived branch's conversation that had no threads, on the pages that name the
 // branch by its name; goneBanner tops one that had: the branch isn't live, and its conversation shows as it was, to be
 // read. The archived branch's own page carries it on.
-const goneState = (s) => h("div", { class: "empty app-pane-empty" }, h("div", { class: "empty-icon" }, icon("circle-x")),
-  h("h2", { class: "empty-title" }, "This branch was archived"), h("p", { class: "empty-description" }, h("code", {}, s.title), " was archived. Its conversation carries on from its page, under the archived branches."));
+const goneState = (s) => emptyState("circle-x", "This branch was archived",
+  [h("code", {}, s.title), " was archived. Its conversation carries on from its page, under the archived branches."]);
 const goneBanner = (s) => banner("info", null,
   [h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches."]);
 

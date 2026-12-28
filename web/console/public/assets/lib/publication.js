@@ -15,7 +15,7 @@ import { previewButton } from "./preview.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
-import { banner, bannerLedBy } from "./ui/containers.js";
+import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
@@ -102,9 +102,9 @@ export async function publicationReport(scope, { at, fail }) {
     onclick: () => api("POST", checks, {}).then(render).catch(fail) }, "Start check");
   if (!page.data.checks.length) {
     return { lists, elements: [h("div", { class: "publication-report" }, sectionHeader(scope, previews, start(true)),
-      h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("shield-check")), h("h2", { class: "empty-title" }, "No check yet"),
-        h("p", { class: "empty-description" }, repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
-          : "Start one to see what making " + org.name + " public would show of it."))), since)] };
+      h("div", { class: "card empty-centred" }, emptyState("shield-check", "No check yet",
+        repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
+          : "Start one to see what making " + org.name + " public would show of it.")), since)] };
   }
   const item = checks + "/" + page.data.checks[0].id;
   const answer = await readTagged(item);
@@ -160,7 +160,7 @@ function checkCard(c, whoIs) {
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Newest check")),
     h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
     facts.length ? h("div", { class: "facts" }, facts)
-      : h("p", { class: "card-body card-note" }, c.repositoryID
+      : cardNote(c.repositoryID
         ? "It reads the whole history, every file, commit message and annotated tag its refs reach, and everything else a visitor would see. Its findings show once the scan ends."
         : "It reads what the organization says of itself. Its findings show once the scan ends."));
 }
@@ -258,7 +258,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Since it turned public"),
       h("p", { class: "section-header-description" }, "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."))),
     first.data.findings.length ? h("div", { class: "card" }, findingsTable(rows))
-      : h("div", { class: "card" }, h("p", { class: "card-body card-note" }, "Nothing in its runs' logs has looked like a secret since it turned public.")),
+      : h("div", { class: "card" }, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
     older);
 }
 

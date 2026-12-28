@@ -15,7 +15,7 @@
 // says, under the pane's empty state, what would start the subject's conversation; note, for a viewer who may not post,
 // says in the composer's place who may (a visitor's).
 
-import { conversation, emptyState } from "./chat.js";
+import { conversation, noConversation } from "./chat.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { popover } from "./menu.js";
@@ -143,7 +143,7 @@ function draw() {
   pane.replaceChildren(header(s), body);
   if (!s.chat) {
     draft = null;
-    return void body.append(h("div", { class: "app-pane-messages" }, emptyState(s)));
+    return void body.append(h("div", { class: "app-pane-messages" }, noConversation(s)));
   }
   conversation(s, signal.signal).then((el) => { if (!signal.signal.aborted) { body.replaceWith(el); fill(); } },
     (err) => { if (!signal.signal.aborted) body.replaceChildren(plainBanner(err.message)); });

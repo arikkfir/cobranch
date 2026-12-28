@@ -14,6 +14,7 @@ import { author, principal } from "../../lib/principal.js";
 import { commitReviews } from "../../lib/reviews.js";
 import { render } from "../../lib/router.js";
 import { me } from "../../lib/state.js";
+import { emptyState } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
@@ -61,8 +62,7 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
 const foldsKeyPrefix = "cobranch.diff.folded:";
 
 // noCommit is the Empty state a commit's page shows in place of a commit it can't read.
-const noCommit = (glyph, title, text) => h("section", { class: "card empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon(glyph)),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, text)));
+const noCommit = (glyph, title, text) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, text));
 
 // coAuthor is a Co-authored-by trailer: the meta line names its people, so the body leaves it out.
 const coAuthor = /^co-authored-by:\s*(.*?)\s*(<[^>]*>)?\s*$/i;

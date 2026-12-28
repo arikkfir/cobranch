@@ -14,7 +14,7 @@ import { base } from "../lib/state.js";
 import { branchStatusIcon, branchStatusOf, issueStatuses, statusIcon } from "../lib/statusicons.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
-import { banner } from "../lib/ui/containers.js";
+import { banner, emptyState } from "../lib/ui/containers.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of components.css
@@ -244,8 +244,8 @@ function surfaces() {
         h("button", { class: "btn btn-primary", type: "button" }, "Save"), { open: true })),
     h("div", { class: "specimens-row" }, h("button", { class: "btn", type: "button", onclick: () => modal.showModal() }, "Open a dialog over the scrim"), modal),
     h("div", { class: "specimens-stack specimens-banners" }, banners),
-    h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("folder-git-2")), h("h2", { class: "empty-title" }, "Nothing here yet"),
-      h("p", { class: "empty-description" }, "Say what would fill this, and how. One or two sentences, centred."), h("button", { class: "btn btn-primary", type: "button" }, icon("plus"), "Add one")),
+    emptyState("folder-git-2", "Nothing here yet", "Say what would fill this, and how. One or two sentences, centred.",
+      h("button", { class: "btn btn-primary", type: "button" }, icon("plus"), "Add one")),
     h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
       h("button", { class: "icon-btn", type: "button", "aria-label": "Copy the SHA", "data-tooltip": "Copy the SHA" }, icon("copy")), h("span", { class: "specimens-head" }, "Hover or focus the button")),
     h("header", { class: "page-header" }, h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, "Page title"),

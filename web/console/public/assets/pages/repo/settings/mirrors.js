@@ -7,7 +7,7 @@ import { continueOnGitHub, mirrorConnection } from "../../../lib/github.js";
 import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
-import { banner } from "../../../lib/ui/containers.js";
+import { banner, emptyState } from "../../../lib/ui/containers.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Mirrors", order: 30 };
@@ -96,8 +96,8 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
     mirrors.length ? h("div", { class: "card" }, h("table", { class: "table" },
       h("thead", {}, h("tr", {}, h("th", {}, "Remote"), h("th", {}, "Status"), h("th", {}, "Protection"), h("th", {}, "In sync"), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, mirrors.map(row))))
-      : h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("copy")), h("h2", { class: "empty-title" }, "No mirrors yet"),
-        h("p", { class: "empty-description" }, "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository."))))];
+      : h("div", { class: "card empty-centred" }, emptyState("copy", "No mirrors yet",
+        "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository.")))];
 };
 
 // addMirror asks for a mirror's remote, who it signs in as, the secret that holds its token or key, what it does with
