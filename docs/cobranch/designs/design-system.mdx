@@ -92,7 +92,7 @@ Seven rules decide every screen; when a design breaks one, the design changes, n
 
 Colour has two layers: primitives hold raw values, and semantic tokens alias them per mode. Components use semantic tokens only, and Light and Dark are two modes of the one `Color` collection, so a frame changes theme by switching its mode. Both themes are equal: the system's setting decides, and a person may override it. The choice is kept with the person (`/v1/me/preferences`), so every browser they sign in from follows it; each browser keeps a copy to draw its first frame in the right theme.
 
-**Primitives** (`Primitives`): a cool gray in 12 steps, from `gray/0` #ffffff to `gray/950` #0c0d0f; blue in 6 steps, green, amber, red and violet in 5 each (50 to 700); and tints of them, of white and of black with an alpha, for borders, overlays, shadows and the dark theme's status fills.
+**Primitives** (`Primitives`): a cool gray in 13 steps, from `gray/0` #ffffff to `gray/950` #0c0d0f; blue in 6 steps, green, amber, red and violet in 5 each (50 to 700); and tints of them, of white and of black with an alpha, for borders, overlays, shadows and the dark theme's status fills.
 
 <Drawing of={primitives} />
 
@@ -126,7 +126,8 @@ Colour has two layers: primitives hold raw values, and semantic tokens alias the
 | `fg/on-solid`                                     | gray/0                               | gray/950                              | Text and icons on a `status/<tone>/solid`                                                            |
 | `fg/link`                                         | blue/700                             | blue/300                              | Links                                                                                                |
 | `border/default`                                  | ink 9%                               | white 10%                             | Cards, and dividers between rows                                                                     |
-| `border/strong`                                   | ink 20%                              | white 24%                             | Outlined buttons, inputs                                                                             |
+| `border/strong`                                   | ink 20%                              | white 24%                             | Outlined buttons                                                                                     |
+| `border/control`                                  | gray/500                             | gray/500                              | The outline of a tick box, a radio or a switch: 3:1 or more on every ground                          |
 | `border/focus`                                    | blue/600                             | blue/400                              | Focus ring                                                                                           |
 | `action/primary/bg`, `bg-hover`, `fg`             | blue/600, blue/700, gray/0           | blue/500, blue/600, gray/0            | The one primary button                                                                               |
 | `action/danger/bg`, `bg-hover`, `fg`              | red/500, red/700, gray/0             | red/500, red/700, gray/0              | Destructive confirmations                                                                            |
