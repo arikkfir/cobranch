@@ -50,6 +50,10 @@ const noa = () => cellLed(avatar("Noa Levi"), "Noa Levi"), builder = () => cellL
 const tag = (tone, words) => h("span", { class: "tag tone-" + tone }, words);
 const issueKey = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
 
+// repositories is a Table of three rows, the second one pointed at.
+const repositories = (label, attrs = {}) => table(label, ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", noa(), "2 min ago", "27"], ["catalogue", builder(), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]]
+  .map(([name, who, when, count], i) => tableRow([codeCell(name), cell(who), mutedCell(when), numberCell(count)], i === 1 ? { "data-held": "hover" } : {}))), { class: "specimens-wide", ...attrs });
+
 // headCells are the columns of a Table for each state of its header cell, named after it, and heads is the Table.
 const headCells = ["Default", { name: "Number", number: true }, { name: "Sorted", sorted: "descending" }, { name: "Sorted the other way", sorted: "ascending" }, { name: "Movable, pointed at", draggable: "true", resize: () => null, "data-held": "hover" },
   { name: "Focus", sort: () => null }, actionsColumn];
@@ -102,10 +106,10 @@ export const dataSpecimens = (section) => [
       ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
       ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
       .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), h("section", { class: "card specimens-ground specimens-card" }, drawn))))),
-  section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. A group heads the rows that share a value, over a table of its own or as a row that opens and closes them. Narrower than its columns, a table scrolls sideways inside its ground.",
+  section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. A group heads the rows that share a value, over a table of its own or as a row that opens and closes them. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
     [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), menuCell(), actionsCell()"], ["Table group", "groupHead(), groupRow()"]],
-    table("Repositories", ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", noa(), "2 min ago", "27"], ["catalogue", builder(), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]]
-      .map(([name, who, when, count], i) => tableRow([codeCell(name), cell(who), mutedCell(when), numberCell(count)], i === 1 ? { "data-held": "hover" } : {}))), { class: "specimens-wide" }),
+    repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
+    h("section", { class: "card specimens-wide" }, h("header", { class: "card-header" }, h("h3", { class: "card-title" }, "By repository"), h("span", { class: "card-meta" }, "this month")), repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { class: "specimens-wide" }),
     table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" }),
     groupHead(...inReview()), table("Groups", ["Group", "Assignee"], tableBody(groups(2)), { class: "specimens-wide" })),
