@@ -8,6 +8,7 @@ import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
 import { avatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
+import { stateOf } from "./keepstate.js";
 import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
@@ -258,15 +259,23 @@ export function threadBoard(s, o) {
     };
     return { askMentioned, agent: () => picked, clear: () => pick(null) };
   };
+  // put puts el in the place of old, what it draws again, and keeps the focus on the control the viewer has it on.
+  const put = (old, el) => {
+    const focused = document.activeElement && stateOf([old], [el], document.activeElement).focused;
+    old.replaceWith(el);
+    focused?.focus({ preventScroll: true });
+  };
+  // refocus gives the focus to control, which follows the one the viewer used, now gone, unless they moved it since.
+  const refocus = (control) => { if (!document.activeElement || document.activeElement === document.body) control?.focus({ preventScroll: true }); };
   // placeMessage draws one of a thread's messages, or draws it again as it is now, unless its author is editing it.
   const placeMessage = (v, m) => {
     const old = v.messages.get(m.id);
     if (old && old.m.version > m.version) return;
     if (old && old.editing) return void (old.pending = m);
-    const el = messageView(v, m);
-    if (old) old.el.replaceWith(el);
+    const { el, editButton } = messageView(v, m);
+    if (old) put(old.el, el);
     else v.list.append(el);
-    v.messages.set(m.id, { m, el });
+    v.messages.set(m.id, { m, el, editButton });
     settle(v);
   };
   // byAgent says whether an agent posted m.
@@ -338,6 +347,7 @@ export function threadBoard(s, o) {
     askedState.replaceChildren(statusWord(tone, word, t.reason));
     askedState.hidden = false;
   };
+  // messageView is the element of m, one of the messages of v's thread, and the button that edits it, if the viewer may.
   const messageView = (v, m) => {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
@@ -356,6 +366,7 @@ export function threadBoard(s, o) {
         entry.pending = null;
         if (latest) placeMessage(v, latest);
         else form.replaceWith(content);
+        refocus(v.messages.get(m.id).editButton);
       };
       const form = messageForm(markCode(text), [ghostButton("Cancel", { size: "xs", onclick: () => done(entry.pending) }), save], (e) => {
         e.preventDefault();
@@ -378,9 +389,10 @@ export function threadBoard(s, o) {
         setTimeout(() => setIcon(button, glyph, label), 1500);
       }, (err) => fail(err, v));
     };
+    const editButton = mine && post && !m.deletedAt ? act("pencil", "Edit", edit) : null;
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
-      mine && post ? act("pencil", "Edit", edit) : null, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
+      editButton, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
     const gone = "Someone since gone";
     const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: avatar(gone, agent, faceSize), name: gone };
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
@@ -398,7 +410,7 @@ export function threadBoard(s, o) {
     m.askedTaskNumber ? messageAsked(m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone", link("#" + m.askedTaskNumber, taskAt(m.askedAgent, m.askedTaskNumber), { "data-nav": "" }), askedState) : null);
     // The message a link names is marked, wherever it shows.
     markLinked(el, m.id === linkedMessage());
-    return el;
+    return { el, editButton };
   };
   // linesOf is the link to the lines thread t is on, by its file's name, with its whole path and commit under the pointer;
   // null for one on none, and in a diff, which shows them.
@@ -426,7 +438,7 @@ export function threadBoard(s, o) {
   const fold = (v) => {
     const folds = !!v.t.resolvedAt || !!(o.folded && o.folded(v.t)), folded = folds && !v.open;
     const row = folds ? foldedRow(v) : h("span", { hidden: true });
-    v.row.replaceWith(row);
+    put(v.row, row);
     v.row = row;
     v.list.hidden = folded;
     v.status.hidden = folded;
@@ -441,18 +453,20 @@ export function threadBoard(s, o) {
     const toggle = (e) => {
       const button = e.currentTarget;
       showBusy(button);
-      api("PATCH", chat + "/threads/" + t.id, { resolved: !t.resolvedAt }, { "If-Match": `"${t.version}"` }).then((updatedThread) => place(updatedThread))
+      api("PATCH", chat + "/threads/" + t.id, { resolved: !t.resolvedAt }, { "If-Match": `"${t.version}"` })
+        .then((updatedThread) => { place(updatedThread); refocus(v.row.querySelector("button") || v.resolveButton); })
         .catch((err) => { showReady(button); fail(err, v); });
     };
     const more = o.actions ? o.actions(v) : null;
     if (!post && !may && !more) return null;
-    return threadFoot(post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null,
-      may ? ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle }) : null, more);
+    v.replyButton = post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null;
+    v.resolveButton = may ? ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle }) : null;
+    return threadFoot(v.replyButton, v.resolveButton, more);
   };
   // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply.
   const replying = (v) => {
     if (v.reply) return v.reply.text.focus();
-    const close = () => { v.reply.form.remove(); v.reply = null; };
+    const close = () => { v.reply.form.remove(); v.reply = null; refocus(v.replyButton); };
     const drafts = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
     v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: drafts }, (body, asked) => {
       const was = atBottom();
@@ -501,10 +515,10 @@ export function threadBoard(s, o) {
     } else if (t.version >= v.t.version) {
       v.t = t;
       const again = anchorOf(t);
-      v.anchor.replaceWith(again);
+      put(v.anchor, again);
       v.anchor = again;
       const after = foot(v) || h("span", { hidden: true });
-      v.foot.replaceWith(after);
+      put(v.foot, after);
       v.foot = after;
     }
     (t.messages || []).forEach((m) => placeMessage(v, m));

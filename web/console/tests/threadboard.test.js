@@ -1,8 +1,9 @@
-// Tests of what a thread shows of its messages and of the lines it is on (lib/chat.js threadBoard); what its end says is
-// in threadstatus.test.js. Run with `node --test web/console/tests/`.
+// Tests of what a thread shows of its messages and of the lines it is on (lib/chat.js threadBoard), and of where the
+// focus goes as a viewer works in it; what its end says is in threadstatus.test.js. Run with
+// `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { api, asked, boardOf, builder, noa, omer, said, threadOf } from "./support/threads.js";
+import { api, asked, boardOf, builder, noa, omer, said, settled, threadOf } from "./support/threads.js";
 import { orgPages } from "../public/assets/lib/assets.js";
 
 const anchor = { sha: "9f3c2e1d00", path: "graph/worker.go", startLine: 142, endLine: 144 };
@@ -107,4 +108,80 @@ test("a thread's size, in the pane and on a line of a change", async (t) => {
       assert.ok(message.querySelector(".avatar").className.split(" ").includes(c.face), message.querySelector(".avatar").className);
     });
   }
+});
+
+test("Escape closes a reply, which gives the focus back to Reply", async () => {
+  const { view } = await boardOf(threadOf(two)), reply = buttonIn(view.foot, "Reply");
+  reply.click();
+  const text = view.el.querySelector(".composer-text");
+  assert.equal(document.activeElement, text);
+  document.activeElement = document.body; // what a browser does as the text it is on goes
+  text.dispatchEvent({ type: "keydown", key: "Escape" });
+  assert.equal(view.el.querySelector(".composer"), null);
+  assert.equal(document.activeElement, reply);
+});
+
+test("the focus stays with what a viewer works on as its thread is drawn again", async (t) => {
+  const { board, view } = await boardOf(threadOf(two));
+  const message = () => view.list.children[1];
+  await t.test("on what they may do with a message that changed", () => {
+    buttonIn(message(), "Edit").focus();
+    board.apply({ kind: "message.edited", thread: threadOf(), message: { ...two[1], version: 2, body: "Other words." } });
+    assert.equal(document.activeElement, buttonIn(message(), "Edit"));
+    assert.match(message().textContent, /Other words\./);
+  });
+  await t.test("on Reply, as the thread changed", () => {
+    buttonIn(view.foot, "Reply").focus();
+    board.apply({ kind: "thread.changed", thread: threadOf(undefined, { version: 2 }) });
+    assert.equal(document.activeElement, buttonIn(view.foot, "Reply"));
+  });
+  await t.test("anywhere else, untouched", () => {
+    document.activeElement = document.body;
+    board.apply({ kind: "thread.changed", thread: threadOf(undefined, { version: 3 }) });
+    assert.equal(document.activeElement, document.body);
+  });
+});
+
+test("the focus goes to what follows the control that a viewer used, which its use takes away", async (t) => {
+  const { view } = await boardOf(threadOf(two), {}, { moderate: true });
+  // use does act, which takes away the control that has the focus: a browser then gives the focus to the page's body.
+  const use = async (act) => {
+    document.activeElement = document.body;
+    act();
+    await settled();
+  };
+  const press = (button) => use(() => button.click());
+  const submit = (form) => use(() => form.dispatchEvent({ type: "submit", preventDefault() {} }));
+  await t.test("Cancel leaves an edit: Edit", async () => {
+    buttonIn(view.list.children[1], "Edit").click();
+    await press(buttonIn(view.list, "Cancel"));
+    assert.equal(document.activeElement, buttonIn(view.list.children[1], "Edit"));
+  });
+  await t.test("Save ends one: Edit", async () => {
+    buttonIn(view.list.children[1], "Edit").click();
+    api.changed.push({ ...two[1], version: 2, body: "Other words." });
+    await submit(view.list.querySelector(".message-form"));
+    assert.equal(document.activeElement, buttonIn(view.list.children[1], "Edit"));
+    assert.match(view.list.children[1].textContent, /Other words\./);
+  });
+  await t.test("a reply that is sent goes: Reply", async () => {
+    buttonIn(view.foot, "Reply").click();
+    view.el.querySelector(".composer-text").value = "A reply.";
+    api.changed.push(said("m3", noa, { body: "A reply." }));
+    api.thread = threadOf(undefined, { version: 1 });
+    await submit(view.el.querySelector(".composer"));
+    assert.equal(document.activeElement, buttonIn(view.foot, "Reply"));
+    assert.equal(view.list.children.length, 3);
+  });
+  await t.test("Resolve folds the thread: Show", async () => {
+    api.changed.push(threadOf(undefined, { version: 2, ...resolved }));
+    await press(buttonIn(view.foot, "Resolve"));
+    assert.equal(document.activeElement, buttonIn(view.row, "Show"));
+  });
+  await t.test("Reopen takes its row away: Resolve", async () => {
+    buttonIn(view.row, "Show").click();
+    api.changed.push(threadOf(undefined, { version: 3 }));
+    await press(buttonIn(view.foot, "Reopen"));
+    assert.equal(document.activeElement, buttonIn(view.foot, "Resolve"));
+  });
 });
