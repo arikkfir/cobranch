@@ -9,7 +9,7 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
-import { link, primaryButton, secondaryButton } from "./ui/actions.js";
+import { link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -146,7 +146,7 @@ export function runsTable(path, at, fail) {
   let loadCount = 0;
   async function load(from, adding) {
     const generation = ++loadCount;
-    more.disabled = true;
+    showBusy(more);
     try {
       const page = await apiPage(from);
       if (generation !== loadCount) return null;
@@ -159,7 +159,7 @@ export function runsTable(path, at, fail) {
       if (generation === loadCount) fail(err);
       return null;
     } finally {
-      if (generation === loadCount) more.disabled = false;
+      if (generation === loadCount) showReady(more);
     }
   }
   more.addEventListener("click", () => load(next, true));
@@ -256,12 +256,12 @@ async function pushCard(path, at, b, sha, can, fail) {
   const ended = runs.length && runs.every((r) => !["waiting", "queued", "running"].includes(r.state));
   const rerun = head && ended && can("jobs.run") ? secondaryButton("Re-run all", { size: "xs", title: "Run each job again at " + shortSHA(sha) }) : null;
   rerun?.addEventListener("click", async () => {
-    rerun.disabled = true;
+    showBusy(rerun);
     try {
       for (const r of runs) await api("POST", path + "/runs/" + r.number + "/rerun");
       render();
     } catch (err) {
-      rerun.disabled = false;
+      showReady(rerun);
       fail(err);
     }
   });
@@ -297,9 +297,9 @@ function jobRow(at, r, found) {
 function manualRow(path, at, b, job, can, fail) {
   const run = can("jobs.run") ? secondaryButton("Run", { size: "xs", glyph: "play", title: "Run " + job + " at " + shortSHA(b.head) }) : null;
   run?.addEventListener("click", () => {
-    run.disabled = true;
+    showBusy(run);
     api("POST", path + "/branches/" + encodeURIComponent(b.name) + "/jobs/" + encodeURIComponent(job) + "/runs")
-      .then((r) => go(at.run(r.number))).catch((err) => { run.disabled = false; fail(err); });
+      .then((r) => go(at.run(r.number))).catch((err) => { showReady(run); fail(err); });
   });
   return h("li", { class: "annotation-row manual-job" }, h("span", { class: "manual-job-icon" }, icon("play", "Manual")),
     h("span", { class: "row-title" }, job), h("span", { class: "row-description" }, "Manual · runs when a member starts it"), run);
@@ -349,8 +349,8 @@ const causer = (r) => r.causedBy ? principalFace(r.causedBy)
 export function runActions(path, at, r, can, fail) {
   if (!can("jobs.run")) return null;
   const act = (verb, button, then) => {
-    button.disabled = true;
-    api("POST", path + "/runs/" + r.number + "/" + verb).then(then).catch((err) => { button.disabled = false; fail(err); });
+    showBusy(button);
+    api("POST", path + "/runs/" + r.number + "/" + verb).then(then).catch((err) => { showReady(button); fail(err); });
   };
   const name = r.job.displayName + " #" + r.number;
   const active = ["waiting", "queued", "running"].includes(r.state);

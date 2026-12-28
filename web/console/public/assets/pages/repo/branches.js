@@ -27,7 +27,7 @@ import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.j
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
-import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "../../lib/ui/actions.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
@@ -123,9 +123,9 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   if (!reviewers.length || !b.commit) return null;
   const required = requiredReviewers(b);
   const ask = (username, button) => {
-    button.disabled = true;
+    showBusy(button);
     api("POST", path + "/branches/" + encodeURIComponent(b.name) + "/review", { agent: username })
-      .then(render, (err) => { button.disabled = false; fail(err); });
+      .then(render, (err) => { showReady(button); fail(err); });
   };
   const row = (item) => {
     const s = reviewerStanding(item, b.commit.reviews, commitLink(at, b.head));
@@ -195,9 +195,9 @@ function branchHeader(ctx, b, envs) {
 function addToQueue({ path, fail }, b) {
   const button = primaryButton("Queue when ready", { glyph: "list-plus", title: b.status === "ready" ? null : "It joins the queue once it is Ready" });
   button.onclick = () => {
-    button.disabled = true;
+    showBusy(button);
     api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/auto-merge", {}, { "If-None-Match": "*" })
-      .then(render, (err) => { button.disabled = false; fail(err); });
+      .then(render, (err) => { showReady(button); fail(err); });
   };
   return button;
 }
@@ -427,9 +427,9 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
 // turnOffAutoMerge turns b's auto-merge off from button, at the version the page shows: one turned on again since
 // stays on, and the page, drawn again as the branch changes, shows it.
 function turnOffAutoMerge({ path, fail }, b, button) {
-  button.disabled = true;
+  showBusy(button);
   api("DELETE", path + "/branches/" + encodeURIComponent(b.name) + "/auto-merge", undefined, { "If-Match": '"' + b.autoMerge.version + '"' })
-    .then(render, (err) => { button.disabled = false; fail(err); });
+    .then(render, (err) => { showReady(button); fail(err); });
 }
 // reviewTaskLink links an agent's review task.
 const reviewTaskLink = (org, t) => link("task #" + t.taskNumber, base + org.slug + "/tasks/" + t.taskNumber, { inSentence: true, "data-nav": "" });
@@ -564,7 +564,7 @@ function methodChoice(methods) {
 function linkDialog({ org, path, fail }, b) {
   const issuesPath = path + "/branches/" + encodeURIComponent(b.name) + "/issues/";
   const settle = (call) => call.then(() => { el.close(); render(); }, (err) => { el.close(); fail(err); });
-  const unlink = (i) => (e) => { e.currentTarget.disabled = true; settle(api("DELETE", issuesPath + i.number)); };
+  const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
   const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, h("code", { class: "inline-code" }, i.identifier), subjectLine(i.title, "small"),
     issueTag(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
     ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "field-help" }, linkHow(i)));

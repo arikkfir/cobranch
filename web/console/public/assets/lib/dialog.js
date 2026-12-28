@@ -5,7 +5,7 @@
 
 import { h } from "./dom.js";
 import { failure } from "./forms.js";
-import { destructiveButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
+import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 
 let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
 
@@ -23,14 +23,14 @@ export function openDialog({ title, body, action, danger, submit, lead }) {
   const button = action ? (danger ? destructiveButton : primaryButton)(action, { type: "submit", form: id + "-form" }) : null;
   const form = h("form", { id: id + "-form", class: "dialog-body", onsubmit: async (e) => {
     e.preventDefault();
-    button.disabled = true;
+    showBusy(button);
     error.el.hidden = true;
     try {
       await submit();
       close();
     } catch (err) {
       if (!err.shown) error.fail(err);
-      button.disabled = false;
+      showReady(button);
     }
   } }, error.el, body);
   const el = h("dialog", { class: "dialog", "aria-labelledby": id + "-title", onclose: () => el.remove(),

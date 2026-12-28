@@ -11,7 +11,7 @@ import { agentStateBadge } from "./issues.js";
 import { agentStateOf } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
-import { ghostButton, link } from "./ui/actions.js";
+import { ghostButton, link, showBusy, showReady } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 
 // planWords say what became of an issue's newest plan, after its version, on the agent's card.
@@ -37,8 +37,8 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
   const { avatar, name } = principalParts(drive.agent, { agent: true, size: 24 });
   const [act, glyph, word] = waitsForResume(drive) ? ["resume", "play", "Resume"] : ["pause", "pause", "Pause"];
   const button = !directsAgents(can) ? null : ghostButton(word, { size: "xs", glyph, onclick: () => {
-    button.disabled = true;
-    api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { button.disabled = false; fail(err); });
+    showBusy(button);
+    api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { showReady(button); fail(err); });
   } });
   const plan = drive.plans.at(-1);
   return h("section", { class: "card agent-at-work" }, h("header", { class: "card-header" }, avatar, h("h2", { class: "card-title" }, name), button),

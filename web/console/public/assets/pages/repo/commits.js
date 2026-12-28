@@ -7,7 +7,7 @@ import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
-import { secondaryButton, segmentedControl } from "../../lib/ui/actions.js";
+import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 
 export const under = "";
@@ -84,7 +84,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
   // load adds the page at from, unless the history was drawn afresh meanwhile, and follows the first.
   const load = async (from) => {
     const drawing = generation;
-    older.disabled = true;
+    showBusy(older);
     try {
       const page = await apiPage(from);
       if (drawing !== generation) return;
@@ -94,7 +94,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       older.hidden = !next;
       if (page.data.total !== undefined) count.replaceChildren(plural(page.data.total, "commit") + " on ", refShown(), query ? (page.data.total === 1 ? " matches" : " match") : "");
     } finally {
-      older.disabled = false;
+      showReady(older);
     }
   };
   older.onclick = () => {

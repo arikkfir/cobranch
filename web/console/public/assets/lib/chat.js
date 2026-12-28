@@ -15,7 +15,7 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
-import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -362,8 +362,8 @@ export function threadBoard(s, o) {
       };
       const form = h("form", { class: "app-pane-form", onsubmit: (e) => {
         e.preventDefault();
-        save.disabled = true;
-        api("PATCH", target, { body: text.value }, { "If-Match": `"${m.version}"` }).then(done).catch((err) => { save.disabled = false; fail(err, v); });
+        showBusy(save);
+        api("PATCH", target, { body: text.value }, { "If-Match": `"${m.version}"` }).then(done).catch((err) => { showReady(save); fail(err, v); });
       } }, markCode(text), h("div", { class: "app-pane-form-actions" }, ghostButton("Cancel", { size: "xs", onclick: () => done(entry.pending) }), save));
       content.replaceWith(form);
       text.focus();
@@ -450,9 +450,9 @@ export function threadBoard(s, o) {
     const may = moderate || (post && me && ((t.startedBy && t.startedBy.id === me.id) || (t.reviewID && s.headAuthorID === me.id)));
     const toggle = (e) => {
       const button = e.currentTarget;
-      button.disabled = true;
+      showBusy(button);
       api("PATCH", chat + "/threads/" + t.id, { resolved: !t.resolvedAt }, { "If-Match": `"${t.version}"` }).then((updatedThread) => place(updatedThread))
-        .catch((err) => { button.disabled = false; fail(err, v); });
+        .catch((err) => { showReady(button); fail(err, v); });
     };
     const more = o.actions ? o.actions(v) : null;
     if (!post && !may && !more) return null;
@@ -501,8 +501,8 @@ export function threadBoard(s, o) {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       busy = true;
-      if (send) send.disabled = true;
-      submit(text, picker, () => { busy = false; if (send) send.disabled = false; }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
+      if (send) showBusy(send);
+      submit(text, picker, () => { busy = false; if (send) showReady(send); }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
     });
     form.append(...[picker && picker.tag, markCode(text), extra && extra(text), picker ? picker.ask : send].filter(Boolean));
     return form;
@@ -578,7 +578,7 @@ export async function conversation(s, signal) {
     messages.scrollTop += messages.scrollHeight - height;
     next = p.next;
     more.hidden = !next;
-    more.onclick = () => { more.disabled = true; apiPage(next).then(show).catch(fail).finally(() => { more.disabled = false; }); };
+    more.onclick = () => { showBusy(more); apiPage(next).then(show).catch(fail).finally(() => { showReady(more); }); };
   };
   // reveal opens the thread the page's address names, by its ID (#thread-) or one of its messages' (#message-), and
   // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/pane.js
@@ -593,14 +593,14 @@ export async function conversation(s, signal) {
     if (!threadID && !messageID) return void (missing.hidden = true);
     const shown = () => messageID ? [...threadViews.values()].find((v) => v.messages.has(messageID)) : threadViews.get(threadID);
     while (!shown() && next) {
-      more.disabled = true;
+      showBusy(more);
       try {
         show(await apiPage(next));
       } catch (err) {
         fail(err);
         return;
       } finally {
-        more.disabled = false;
+        showReady(more);
       }
     }
     const v = shown();

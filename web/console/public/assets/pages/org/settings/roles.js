@@ -6,7 +6,7 @@ import { plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
-import { ghostButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
+import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 
 export const tab = { label: "Roles", order: 20 };
 export const view = "organization.roles";
@@ -71,13 +71,13 @@ function editor(org, r, labels, editable, error, redraw) {
   const form = h("form", { class: "card", onsubmit: async (e) => {
     e.preventDefault();
     error.el.hidden = true;
-    save.disabled = true;
+    showBusy(save);
     try {
       await api("PATCH", "/orgs/" + org.slug + "/roles/" + r.id, { permissions: boxes.filter((b) => b.checked).map((b) => b.value) });
       await redraw();
     } catch (err) {
       error.fail(err);
-      save.disabled = false;
+      showReady(save);
     }
   } },
   [...groups].map(([group, perms]) => h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, group),

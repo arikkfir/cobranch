@@ -16,8 +16,10 @@ class Element {
   get childNodes() { return this.children; }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.get(k) ?? null; }
+  removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) { this.children = children; }
   remove() {}
   contains() { return false; }

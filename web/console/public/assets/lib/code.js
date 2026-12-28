@@ -16,7 +16,7 @@ import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
-import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -415,13 +415,13 @@ function blameButton(path, at, f, code, source) {
   let blame = null, on = false;
   const set = async (want) => {
     if (want) {
-      button.disabled = true;
+      showBusy(button);
       try {
         blame ||= await api("GET", path + "/blame?" + new URLSearchParams({ ref: f.commitSHA, path: f.path }));
       } catch (err) {
         return fail(err);
       } finally {
-        button.disabled = false;
+        showReady(button);
       }
       banner.hidden = true;
       source();
@@ -639,10 +639,10 @@ async function threadsCard(path, at, branch, f, can, start, end) {
     const button = primaryButton("Start thread", { type: "submit" });
     const startThread = (e) => {
       e.preventDefault();
-      button.disabled = true;
+      showBusy(button);
       api("POST", chat + "/threads", { body: body.value, anchor: { sha: f.commitSHA, path: f.path, startLine: +start.value, endLine: +end.value } })
         .then((t) => go(at.branchPage(branch).slice(base.length - 1) + "#thread-" + t.id))
-        .catch((err) => { button.disabled = false; fail(err); });
+        .catch((err) => { showReady(button); fail(err); });
     };
     form = h("form", { class: "file-thread-form", onsubmit: startThread }, field("From line", start), field("To line", end),
       field("Message", markCode(mentionMenu(body)), "Everyone who can see the branch reads it; @mention an agent to bring it in."), h("div", { class: "file-thread-form-footer" }, button));

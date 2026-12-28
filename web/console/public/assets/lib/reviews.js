@@ -9,7 +9,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
-import { primaryButton } from "./ui/actions.js";
+import { primaryButton, showBusy, showReady } from "./ui/actions.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -92,7 +92,7 @@ function reviewForm(path, c, fail, drafting) {
     const review = { state: new FormData(e.target).get("state"), body: body.value };
     if (drafting && drafting.comments.length) Object.assign(review, { branch: drafting.branch, comments: drafting.comments });
     if (drafting && drafting.replies.length) Object.assign(review, { branch: drafting.branch, replies: drafting.replies });
-    button.disabled = true;
+    showBusy(button);
     api("POST", path + "/commits/" + c.sha + "/reviews", review)
       .then(() => {
         if (drafting) {
@@ -102,7 +102,7 @@ function reviewForm(path, c, fail, drafting) {
         }
         render();
       })
-      .catch((err) => { button.disabled = false; fail(err); });
+      .catch((err) => { showReady(button); fail(err); });
   };
   return h("form", { class: "card-body review-form", onsubmit: submit },
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Your review of " + shortSHA(c.sha)), markCode(mentionMenu(body))),

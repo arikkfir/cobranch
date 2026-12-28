@@ -16,6 +16,7 @@ class Element {
   addEventListener(type, fn) { this.listeners[type] = fn; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  replaceWith() {}
 }
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
 const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));

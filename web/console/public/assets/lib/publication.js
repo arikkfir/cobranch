@@ -15,7 +15,7 @@ import { previewButton } from "./preview.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
-import { ghostButton, link, primaryButton, secondaryButton } from "./ui/actions.js";
+import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -240,7 +240,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
   let next = first.next;
   const older = ghostButton("Older findings", { size: "xs", class: "publication-older", hidden: !next, onclick: async () => {
     follows(null);
-    older.disabled = true;
+    showBusy(older);
     try {
       const page = await apiPage(next);
       rows.append(...page.data.findings.map(row));
@@ -249,7 +249,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     } catch (err) {
       fail(err);
     } finally {
-      older.disabled = false;
+      showReady(older);
     }
   } });
   return h("section", { class: "publication-since" },

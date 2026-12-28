@@ -5,7 +5,7 @@ import { failure, radioOption } from "../lib/forms.js";
 import { avatar } from "../lib/icons.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
-import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
+import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { banner } from "../lib/ui/containers.js";
 import { showSignIn } from "./sign-in.js";
 
@@ -95,13 +95,15 @@ function showConsent(token, request) {
   form.addEventListener("change", update);
   update();
   const send = async (allowed) => {
-    deny.disabled = allow.disabled = true;
+    showBusy(allowed ? allow : deny);
+    (allowed ? deny : allow).disabled = true;
     error.el.hidden = true;
     const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? chosen() : null));
     if (next.redirectURL) return location.assign(next.redirectURL);
     if (next.status === 401) return showSignIn(path(token));
     if (next.status === 404) return showCantAsk("expired");
     error.fail(next);
+    showReady(allowed ? allow : deny);
     deny.disabled = false;
     update();
   };

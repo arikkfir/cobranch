@@ -8,7 +8,7 @@ import { lastOrganization, visibilityTag } from "../lib/organization.js";
 import { publicAccessAllowed } from "../lib/publication.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
-import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
+import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { emptyState } from "../lib/ui/containers.js";
 
 // The Console's home, at its root, for everyone (the homepage design,
@@ -61,7 +61,7 @@ function group(title, parameter, first, key, empty, fail) {
   const tbody = h("tbody", {}, first.repositories.map(row));
   let next = first.next;
   const more = secondaryButton("Show more", { size: "xs", hidden: !next, onclick: async () => {
-    more.disabled = true;
+    showBusy(more);
     try {
       const page = (await api("GET", "/home?" + new URLSearchParams({ [parameter]: next })))[key];
       tbody.append(...page.repositories.map(row));
@@ -70,7 +70,7 @@ function group(title, parameter, first, key, empty, fail) {
     } catch (err) {
       fail(err);
     } finally {
-      more.disabled = false;
+      showReady(more);
     }
   } });
   return h("section", { class: "home-group" }, heading,

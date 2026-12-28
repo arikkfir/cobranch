@@ -25,7 +25,7 @@ import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
-import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon } from "./ui/actions.js";
+import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
@@ -781,10 +781,10 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
   return { body, problem, fullButton };
 }
 
-// readFile reads the text of the file whose expansion is ex, once, with controls disabled meanwhile, and answers
+// readFile reads the text of the file whose expansion is ex, once, with controls busy meanwhile, and answers
 // whether it could; problem says why it couldn't, and hides once it could.
 async function readFile(ex, controls, problem) {
-  controls.forEach((b) => { b.disabled = true; });
+  controls.forEach(showBusy);
   try {
     await ex.read();
     problem.hidden = true;
@@ -794,7 +794,7 @@ async function readFile(ex, controls, problem) {
     problem.hidden = false;
     return false;
   } finally {
-    controls.forEach((b) => { b.disabled = false; });
+    controls.forEach(showReady);
   }
 }
 

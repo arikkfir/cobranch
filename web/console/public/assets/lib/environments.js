@@ -13,7 +13,7 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
-import { ghostButton, iconButton, link, primaryButton, secondaryButton } from "./ui/actions.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -247,8 +247,8 @@ function deliveryRow({ path, at, can, fail }, e, d, live) {
     : [sha(at, d.sha), h("span", { class: "delivery-subject", title: d.subject }, d.subject)];
   const [aside, danger] = deliveryAside(d);
   const start = d.state === "waiting" && can("delivery.run") ? primaryButton("Start", { size: "xs", glyph: "play", title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
-      start.disabled = true;
-      api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { start.disabled = false; fail(err); });
+      showBusy(start);
+      api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(start); fail(err); });
     } }) : null;
   return h("li", { class: "delivery-row" }, mark,
     h("a", { class: "delivery-number", href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), what,
@@ -262,7 +262,7 @@ function deliveriesList(ctx, e, first, live) {
   let next = first.next;
   const older = ghostButton("Older deliveries", { size: "xs", class: "environment-older", hidden: !next, onclick: async () => {
     follows(null);
-    older.disabled = true;
+    showBusy(older);
     try {
       const page = await apiPage(next);
       list.append(...page.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
@@ -271,7 +271,7 @@ function deliveriesList(ctx, e, first, live) {
     } catch (err) {
       ctx.fail(err);
     } finally {
-      older.disabled = false;
+      showReady(older);
     }
   } });
   const none = cardNote(candidateFor(e.candidate, e.branch)
@@ -283,8 +283,8 @@ function deliveriesList(ctx, e, first, live) {
 
 // act asks the API to redeliver (Sync now), pause or resume e, then draws the page again.
 const act = ({ path, fail }, e, verb, button) => {
-  if (button) button.disabled = true;
-  api("POST", path + "/environments/" + e.id + "/" + verb).then(render).catch((err) => { if (button) button.disabled = false; fail(err); });
+  if (button) showBusy(button);
+  api("POST", path + "/environments/" + e.id + "/" + verb).then(render).catch((err) => { if (button) showReady(button); fail(err); });
 };
 
 // actions are e's header buttons: Open where it answers, until a teardown deletes it; Sync now, or Resume while it is paused, for a viewer

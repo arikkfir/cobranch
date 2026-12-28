@@ -26,7 +26,7 @@ import { go } from "./router.js";
 import { readSectionAgain } from "./sidebar.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
-import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
@@ -248,14 +248,14 @@ function editActions(v) {
   if (!me || visiting(v.org)) return [reset];
   const saveNew = secondaryButton("Save as new view", { size: "xs", onclick: () => saveDialog(v) });
   const save = primaryButton("Save", { size: "xs", onclick: async () => {
-    save.disabled = true;
+    showBusy(save);
     try {
       await api("PATCH", "/orgs/" + v.org.slug + "/issue-views/" + encodeURIComponent(v.view.id), { definition: patchOf(v.saved, v.shown) },
         { "Content-Type": "application/merge-patch+json", "If-Match": v.viewTag });
       go(viewAddress(v.path, v.issueKey, new URLSearchParams(v.q ? { q: v.q } : {})), true);
     } catch (err) {
       v.error.fail(err);
-      save.disabled = false;
+      showReady(save);
     }
   } });
   return editsView(v) ? [reset, saveNew, save] : [reset, saveNew];

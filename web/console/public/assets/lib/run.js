@@ -18,7 +18,7 @@ import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
-import { ghostButton, link, secondaryButton } from "./ui/actions.js";
+import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -455,7 +455,7 @@ function definition(r) {
 function downloadButton(runPath, r, fail) {
   const button = secondaryButton("Download logs", { glyph: "file-code", title: "Download every step's log in one file" });
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    showBusy(button);
     try {
       const { logs } = await api("GET", runPath + "/logs");
       const text = logs.map((l) => "==> " + l.container + " <==\n" + l.text + (l.text.endsWith("\n") || !l.text ? "" : "\n")).join("\n");
@@ -465,7 +465,7 @@ function downloadButton(runPath, r, fail) {
     } catch (err) {
       fail(err);
     } finally {
-      button.disabled = false;
+      showReady(button);
     }
   });
   return button;

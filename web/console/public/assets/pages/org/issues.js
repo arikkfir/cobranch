@@ -19,7 +19,7 @@ import { visiting } from "../../lib/organization.js";
 import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
-import { ghostButton, link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
+import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
@@ -138,7 +138,7 @@ async function showNewIssue(org, main, can) {
   const create = primaryButton("Create " + kind, { type: "submit" });
   main.replaceChildren(error.el, h("form", { class: "card new-issue", onsubmit: async (e) => {
     e.preventDefault();
-    create.disabled = true;
+    showBusy(create);
     try {
       const labelIDs = await labelsNamed(org, labels, labelsInput.value, can("issues.manage"));
       const i = await api("POST", "/orgs/" + org.slug + "/issues", { kind, epicNumber: Number(epic?.value) || undefined, title: title.value, description: description.value,
@@ -146,7 +146,7 @@ async function showNewIssue(org, main, can) {
       go(issuePath(org, i));
     } catch (err) {
       error.fail(err);
-      create.disabled = false;
+      showReady(create);
     }
   } },
   h("div", { class: "card-body" },

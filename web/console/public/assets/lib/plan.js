@@ -10,7 +10,7 @@ import { icon } from "./icons.js";
 import { pause, readTagged, untilShown } from "./live.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
-import { ghostButton, primaryButton, secondaryButton } from "./ui/actions.js";
+import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 
 // planAnswers follows the work of an issue's agent at the API's path until signal stops it, for the messages of the
 // issue's conversation: it answers of(message, thread), the element that goes under one of an agent's messages, which
@@ -41,10 +41,10 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
   const send = (slot, plan, answer, body) => {
     // The first button sends it; the others wait.
     const [sender, ...others] = slot.el.querySelectorAll("button");
-    sender.disabled = true;
+    showBusy(sender);
     others.forEach((b) => { b.disabled = true; });
     return api("POST", path + "/plans/" + plan.number + "/" + answer, body).then(show, (err) => {
-      sender.disabled = false;
+      showReady(sender);
       others.forEach((b) => { b.disabled = false; });
       fail(err, slot.thread);
     });

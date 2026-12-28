@@ -8,7 +8,7 @@ import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
-import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
+import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner } from "../../../lib/ui/containers.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -39,7 +39,7 @@ async function showGeneral(org, main, can) {
   // change sends one card's fields, and draws the tab again with what the API answers; a new slug opens its address.
   const change = async (fields, button) => {
     error.el.hidden = savedBanner.hidden = true;
-    button.disabled = true;
+    showBusy(button);
     try {
       const updatedOrg = await api("PATCH", "/orgs/" + org.slug, fields, { "If-Match": `"${org.version}"` });
       await readOrganizations();
@@ -49,7 +49,7 @@ async function showGeneral(org, main, can) {
       document.querySelector("main .banner-success").hidden = false;
     } catch (err) {
       error.fail(err);
-      button.disabled = false;
+      showReady(button);
     }
   };
   // card is a form whose fields change together, with Save in its footer for a viewer who may.

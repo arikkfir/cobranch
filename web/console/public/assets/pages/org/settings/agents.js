@@ -12,7 +12,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { opensCard } from "../../../lib/principal.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
-import { destructiveButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
+import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState } from "../../../lib/ui/containers.js";
 import { usernameField } from "../../../lib/usernames.js";
 
@@ -168,7 +168,7 @@ function modelPicker(models, a, current, manage) {
 async function saveAgent(org, a, can, c, current, button, error) {
   const path = "/orgs/" + org.slug + "/agents/" + a.id;
   const manage = can("org.principals.manage");
-  button.disabled = true;
+  showBusy(button);
   error.el.hidden = true;
   try {
     const patch = { name: c.name.value, description: c.description.value, instructions: c.instructions.value };
@@ -188,7 +188,7 @@ async function saveAgent(org, a, can, c, current, button, error) {
     if (manage && c.secrets.changed()) now = await api("PUT", path + "/secrets", { secrets: c.secrets.value() }, { "If-Match": `"${now.version}"` });
   } catch (err) {
     error.fail(err);
-    button.disabled = false;
+    showReady(button);
     throw err;
   }
 }

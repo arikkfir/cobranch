@@ -16,6 +16,7 @@ class Element {
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
+  prepend(...children) { this.replaceChildren(...children, ...this.children); }
   replaceChildren(...children) { this.children = []; this.append(...children); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   showModal() { this.open = true; }

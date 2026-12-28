@@ -11,7 +11,7 @@ import { popover } from "./menu.js";
 import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
-import { facet, ghostButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
@@ -118,7 +118,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   more.addEventListener("click", async () => {
     if (!next) return;
     follows(null);
-    more.disabled = true;
+    showBusy(more);
     // A show that started meanwhile drew another list: this page isn't its next.
     const generation = loadCount;
     try {
@@ -130,7 +130,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
     } catch (err) {
       if (generation === loadCount) fail(err);
     } finally {
-      more.disabled = false;
+      showReady(more);
     }
   });
   const params = new URLSearchParams(location.search);
