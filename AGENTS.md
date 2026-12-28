@@ -118,7 +118,8 @@
 
 - The design system is the Figma file `ZJVoycorwQStSjh89hnSrK`, the source of truth for how the Console looks, and code
   follows it, never leads (`docs/cobranch/designs/design-system.mdx`, "Design to code"). A visual change (a colour,
-  size, radius, text style, shadow, component or screen) is made in Figma first; a value that isn't a token is a Figma
+  size, radius, text style, shadow, blur, duration, easing,
+  component or screen) is made in Figma first; a value that isn't a token is a Figma
   change, never a CSS one. `web/console/public/assets/tokens.css` is generated from the file's export
   (`web/console/tools/`): never edit it by hand, and a pull request that changes it names the Figma change it carries.
   Each Figma component maps to one class of the Console's component stylesheet, named after it (`Badge/Quiet` is
