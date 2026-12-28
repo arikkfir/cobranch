@@ -25,6 +25,7 @@ test("where a thread says which lines it is on", async (t) => {
       under: ["worker.go:142–144OutdatedThe lines changed after 9f3c2e1; this thread is about that version.", null], row: null },
     { name: "on lines that only moved", thread: { anchor, outdated: true, position: anchor }, under: ["worker.go:142–144", null], row: null },
     { name: "resolved: in its row", thread: { anchor, ...resolved }, under: [null, null], row: /^Resolved by Omer Katz · .+ · 2 messagesworker\.go:142–144Show$/ },
+    { name: "resolved, from a review", thread: { anchor, reviewID: "r1", ...resolved }, under: [null, null], row: /2 messagesworker\.go:142–144From a reviewShow$/ },
     { name: "resolved, on no lines", thread: resolved, under: [null, null], row: /^Resolved by Omer Katz · .+ · 2 messagesShow$/ },
     { name: "in a diff, which shows them", thread: { anchor, reviewID: "r1", outdated: true }, options: { inline: true }, under: [null, null], row: null },
     { name: "in a diff, resolved: how it starts", thread: { anchor, reviewID: "r1", ...resolved }, options: { inline: true }, under: [null, null], row: /^Resolved by Omer Katz · .+ · 2 messages · Omer Katz: Words\.Show$/ },

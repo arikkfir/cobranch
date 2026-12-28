@@ -70,16 +70,17 @@ export const threadEnd = () => h("div", { class: "thread-end", role: "status" })
 export const threadFoot = (...actions) => h("div", { class: "thread-foot" }, actions);
 
 // threadLines are the lines of a file that a thread is on, as a link to them; threadAnchor holds them under the thread's
-// first message, with whether a review opened it, and whether its branch changed them since, which note explains.
+// first message, or in its row (threadFold), with whether a review opened it, and whether its branch changed them since,
+// which note explains.
 export const threadLines = (words, attrs) => h("a", { class: "thread-lines", ...attrs }, icon("file"), h("code", {}, words));
 export const threadAnchor = ({ lines, inReview, outdated, note }) => h("div", { class: "thread-anchor" }, lines,
   inReview ? h("span", { title: "A comment of a review, which opened this thread." }, "From a review") : null, outdated ? statusWord("warning", "Outdated") : null,
   note ? h("p", { class: "thread-note" }, note) : null);
 
 // threadFold is the row that a resolved thread's messages fold into, or that those of one on lines a diff doesn't show do:
-// why, in words, over the lines it is on, and Show, which calls toggle, as Hide does once they are open.
-export const threadFold = ({ resolved, words, lines = null, open, toggle }) => h("div", { class: "thread-fold" + (resolved ? " thread-fold-resolved" : "") }, icon(resolved ? "circle-check" : "clock"),
-  h("div", { class: "thread-fold-words" }, h("span", {}, words), lines), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
+// why, in words, over its anchor (threadAnchor), and Show, which calls toggle, as Hide does once they are open.
+export const threadFold = ({ resolved, words, anchor = null, open, toggle }) => h("div", { class: "thread-fold" + (resolved ? " thread-fold-resolved" : "") }, icon(resolved ? "circle-check" : "clock"),
+  h("div", { class: "thread-fold-words" }, h("span", {}, words), anchor), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
 
 // composerText is the text of a Composer, a box that label names and that grows with what is written, up to ten lines
 // (fitText, for text that code sets).

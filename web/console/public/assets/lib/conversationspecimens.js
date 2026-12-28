@@ -68,7 +68,7 @@ function talk(messages, actionWords, { row = null, end = null } = {}) {
 }
 const open = () => talk([said(noa, "yesterday", push), done()], ["Reply", "Resolve"]);
 const onLines = (more, options) => talk([said(reviewer, "12 minutes ago", [graph, threadAnchor({ lines: lines(), ...more })])], ["Reply", "Resolve"], options);
-const resolved = (shown) => threadFold({ resolved: true, words: ["Resolved by ", principal(reviewer), " · 2 hours ago · 2 messages"], lines: lines(), open: shown, toggle() {} });
+const resolved = (shown) => threadFold({ resolved: true, words: ["Resolved by ", principal(reviewer), " · 2 hours ago · 2 messages"], anchor: threadAnchor({ lines: lines(), inReview: true }), open: shown, toggle() {} });
 const outdatedNote = ["The lines changed after ", link(h("code", {}, "9f3c2e1"), "#"), "; this thread is about that version."];
 const answeringNoa = () => answering(avatar("Builder", true, 28), "Builder is answering Noa Levi");
 

@@ -423,12 +423,14 @@ export function threadBoard(s, o) {
       note: outdated && a ? ["The lines changed after ", commitLink(s.at, a.sha), "; this thread is about that version."] : null });
   };
   // foldedRow stands for a folded thread's messages, which Show opens: who resolved it and when, or why else it is
-  // folded (o.folded), and how many it has, over the lines it is on; a diff's also says who started it and how it starts.
+  // folded (o.folded), and how many it has, over the lines it is on and whether a review opened it; a diff's also says who
+  // started it and how it starts.
   const foldedRow = (v) => {
     const t = v.t, first = [...v.messages.values()][0];
     const why = [...(t.resolvedAt ? [["Resolved", t.resolvedBy ? [" by ", principal(t.resolvedBy)] : null], ago(t.resolvedAt)] : []), o.folded && o.folded(t)];
     const starts = onLine && first && !first.m.deletedAt ? [first.m.author ? first.m.author.displayName + ": " : null, first.m.body.split("\n")[0]] : null;
-    return threadFold({ resolved: !!t.resolvedAt, words: separated([...why, v.messages.size === 1 ? "1 message" : v.messages.size + " messages", starts].filter(Boolean)), lines: linesOf(t),
+    return threadFold({ resolved: !!t.resolvedAt, words: separated([...why, v.messages.size === 1 ? "1 message" : v.messages.size + " messages", starts].filter(Boolean)),
+      anchor: onLine || (!t.anchor && !t.reviewID) ? null : threadAnchor({ lines: linesOf(t), inReview: !!t.reviewID }),
       open: !!v.open, toggle: () => { v.open = !v.open; fold(v); } });
   };
   // fold shows a resolved thread, and one o.folded names, as its row until the viewer opens it, and any other whole.
