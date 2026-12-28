@@ -82,8 +82,8 @@ async function styleVariables() {
 
 // check opens a page in a browser context of its own, so that none depends on another, and answers whether it drew, its
 // problems and its styles' variables.
-async function check(browser, { user, storageState, path, colorScheme }) {
-  const context = await viewerContext(browser, { storageState, colorScheme });
+async function check(browser, { user, storageState, path, colorScheme, paneOpen }) {
+  const context = await viewerContext(browser, { storageState, colorScheme, paneOpen });
   const problems = [];
   let drawn = false, variables = { definedNames: [], uses: [] };
   try {
@@ -116,7 +116,7 @@ async function check(browser, { user, storageState, path, colorScheme }) {
   return { drawn, problems, variables };
 }
 
-const pages = Object.values(pageSets).flatMap(({ user, paths }) => paths.map((path) => ({ user, path })));
+const pages = Object.values(pageSets).flatMap(({ user, paneOpen, paths }) => paths.map((path) => ({ user, paneOpen, path })));
 pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "owner" && page.path === path)).map((path) => ({ user: "owner", path })));
 
 const started = Date.now();
@@ -137,7 +137,7 @@ try {
       variables.definedNames.forEach((name) => definedNames.add(name));
       variables.uses.forEach(([name, source]) => sourceByUsedName.set(name, source));
       problemCount += problems.length;
-      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}`, ...problems].join("\n  PROBLEM: "));
+      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}${view.paneOpen ? ", its conversation open" : ""}`, ...problems].join("\n  PROBLEM: "));
     }
   }));
   if (openedCount < views.length) {
