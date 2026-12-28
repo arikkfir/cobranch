@@ -132,6 +132,10 @@
   (https://docs.dev.kfirs.com/CONTRIBUTING.md, "Images at full size"). When
   the code needs what the file lacks (a state, an empty or error screen), the file gets it first; a forced divergence
   is said in the pull request and corrected in the file in the same unit of work.
+- `dev/stack.sh up` runs the checkout on the demo data (`README.md`, "The local stack"), and
+  `node web/console/tools/shots/shots.js before|after <set>` takes its pages' pictures, light and dark, and lays them out
+  beside Figma's (`web/console/tools/README.md`, "Pictures of the pages"). They go on the branch's issue as files, open
+  to its readers, and the branch's description shows them. Git holds only those a design page shows.
 - Cobranch's pages are in `docs/cobranch/`, and every merge into `main` publishes them to the docs site. The designs are in
   `designs/`, MDX pages (`<name>.mdx`) whose components are in `designs/components/` (`index.js` lists
   them; `Flow` and `Sequence` draw a diagram from its data, which `diagrams.js` describes), and walk-throughs of the codebase in `walkthroughs/` (HTML pages that share `walkthrough.css` and
