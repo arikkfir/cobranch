@@ -16,7 +16,8 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, optionsField, radio, searchField, select, selectBox, showError, switchControl, textArea, textField } from "../lib/ui/forms.js";
+import { checkbox, copyField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
+  textField, wordPanel } from "../lib/ui/forms.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -68,7 +69,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma file draws them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), fields(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
+    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), fields(), sentences(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
 }
 
 function brand() {
@@ -204,6 +205,37 @@ function fields() {
       optionsField("Who may read it", [["Everyone", true], ["Its members", false]].map(([words, checked]) => option(radio({ name: "form-field-readers", checked }), words)), "What it is for", { role: "radiogroup" }),
       [false, true].map((copied) => groupField("Its secret", copyField("cbk_live_3f9a2c7e1b4d8e60f1a2b3c4d5e6f7a8", { copied }), "What it is for")),
       [false, true].map((copied) => groupField("Its address", copyField("https://git.example.com/acme/website.git", { size: "s", copied })))));
+}
+
+// sentences draws a Sentence whose words can be changed, for as long as the page is open: its name is kept, and its
+// address and its readers are refused.
+function sentences() {
+  const kept = () => new Promise((resolve) => setTimeout(resolve, 1000));
+  const refused = (why) => () => kept().then(() => { throw new Error(why); });
+  const typed = (label, help) => (value) => formField(label, textField({ size: "l", value, required: true, maxlength: 100 }), help);
+  const states = [{}, { "data-held": "hover" }, { "data-held": "pressed" }, { "data-held": "focus" }, { state: "saving" }, { state: "saved" }, { save: null }];
+  const word = (code) => ({ "data-held": held, ...state }) => {
+    const el = editableWord("Name", code ? "acme" : "Acme", { code, field: typed("Name"), save: kept, ...state });
+    if (held) el.dataset.held = held;
+    return el;
+  };
+  const panel = (error, busy) => {
+    const field = formField("What it holds", textField({ size: "l", value: "Its value" }), "What it is for");
+    const el = wordPanel(field, kept, () => {});
+    if (error) showError(field, error);
+    if (busy) showBusy(el.querySelector(".button-primary"));
+    return el;
+  };
+  const address = editableWord("Address", "acme", { code: true, field: typed("Address"), save: kept });
+  const refusedSentence = sentence("The organization is at cobranch.example/", address, ".");
+  showRefusal(address, "The address stays acme: orchard is taken.");
+  return section("Sentences", "A setting that reads as a sentence: its Editable words are what it is set to, and a press on one opens what changes it, a menu where it is one of a few and a Word panel where it is typed. While it saves it shows what it will be; then a check, for a moment. What is refused goes back to what it was, and says why: in the panel while it is open, and under the sentence once it isn't. A word that its reader can't change is plain.",
+    [["Editable word", "editableWord()"], ["Sentence", "sentence() showRefusal()"], ["Word panel", "wordPanel()"]],
+    grid(["Editable word", "Default", "Hover", "Pressed", "Focus", "Saving", "Saved", "Read-only"], [["Words", ...states.map(word(false))], ["Code", ...states.map(word(true))]]),
+    sentence("The organization is ", editableWord("Name", "Acme", { field: typed("Name", "How the organization appears across Cobranch."), save: kept }), ", at cobranch.example/",
+      editableWord("Address", "acme", { code: true, field: typed("Address", "The old one keeps redirecting here."), save: refused("The address stays acme: that one is taken.") }), ", and ",
+      editableWord("Readers", "only its members", { choices: [["private", "only its members"], ["public", "everyone"]], save: refused("Its readers stay its members: only an Owner opens it to everyone.") }), " may read it."), refusedSentence,
+    h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do")));
 }
 
 function tabs() {

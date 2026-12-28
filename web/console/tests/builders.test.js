@@ -29,11 +29,18 @@ const drawn = [
 // owner says so (docs/cobranch/designs/flow/functions.mdx, S83).
 const waiting = { "lib/icons.js": ["pill"] };
 
+const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
+
 test("only a builder writes the classes it draws", () => {
-  const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
   for (const module of modules) {
     const strings = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, "").match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g) || [];
     const byHand = drawn.filter(([, classes]) => strings.some((written) => classes.test(written))).map(([builder]) => builder);
     assert.deepEqual(byHand, waiting[module] || [], module + " writes by hand what these draw");
   }
+});
+
+test("only a builder writes a control", () => {
+  // The conversation's composer and a label's colours wait for their own slices, and nobody sees the file picker.
+  const byHand = modules.filter((module) => /h\("(input|select|textarea)"/.test(readFileSync(new URL(module, assets), "utf8"))).sort();
+  assert.deepEqual(byHand, ["lib/chat.js", "lib/issuefiles.js", "pages/org/issues.js"]);
 });

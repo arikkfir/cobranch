@@ -1,12 +1,14 @@
 // What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text or a choice, and a
 // Text area; a Form field, which names one, says what it is for and what is wrong with it; a Search field; a Checkbox,
-// a Radio, a Switch, and the Option that says what one of them picks; and a Copy field, for a value to take away. Every
-// page draws them here, so a change to their markup is one change. The attributes a builder takes are its control's
-// own, such as name, checked or onchange, and class for what its page's layout says of it.
+// a Radio, a Switch, and the Option that says what one of them picks; a Copy field, for a value to take away; and a
+// Sentence, a setting read as words, whose Editable words open what changes them. Every page draws them here, so a
+// change to their markup is one change. The attributes a builder takes are its control's own, such as name, checked or
+// onchange, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { iconButton, secondaryButton, setIcon } from "./actions.js";
+import { closeMenu, popover } from "../menu.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./actions.js";
 
 // classes are the names that hold, those a condition leaves out aside.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -176,4 +178,78 @@ export function showHelp(el, help = helps.get(el).help) {
   el.querySelectorAll("input, select, textarea").forEach((control) => control.removeAttribute("aria-invalid"));
   line.className = "form-field-help";
   line.replaceChildren(...[help].flat(Infinity).filter(Boolean));
+}
+
+// sentence is a Sentence: a setting read as words, of strings and Editable words, over a line that says why a change to
+// one of them was refused, until the next.
+export const sentence = (...content) => h("div", { class: "sentence" }, h("p", { class: "sentence-words" }, content), h("p", { class: "sentence-refusal", role: "alert" }));
+
+// showRefusal has the Sentence that holds el, an Editable word, say why a change to it was refused, or nothing.
+export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector(".sentence-refusal").replaceChildren(...(why ? [icon("circle-alert"), h("span", {}, why)] : []));
+
+// editableWord is an Editable word: words, a value in a Sentence, which a press opens to change. name says which
+// setting it is, for assistive technology. One of a few choices, each its value and its words, opens a menu of them;
+// one that is typed opens a Word panel of the Form field that field builds, given the words. save takes the value
+// picked or typed, and answers once it is kept. The word shows what it will be meanwhile, and then a check for two
+// seconds, or goes back to what it was. Without save, for who may not change it, it is plain. code sets it as code,
+// and state, saving or saved, is what it starts in, if anything.
+export function editableWord(name, words, { choices, field, save, code, state, class: layoutClass } = {}) {
+  const look = { class: classes("editable-word", code && "editable-word-code", layoutClass) };
+  if (!save) return h("span", look, words);
+  const saving = () => el.getAttribute("aria-busy") === "true";
+  const show = (said, shown) => {
+    el.setAttribute("aria-label", name + ": " + said + (shown ? ", " + shown : ""));
+    el.setAttribute("aria-busy", String(shown === "saving"));
+    el.replaceChildren(h("span", {}, said), ...(shown ? [icon(shown === "saving" ? "loader-circle" : "check")] : []));
+  };
+  const change = async (value, said) => {
+    showRefusal(el);
+    show(said, "saving");
+    try {
+      await save(value);
+    } catch (err) {
+      show(words);
+      throw err;
+    }
+    words = said;
+    show(words, "saved");
+    setTimeout(() => { if (!saving()) show(words); }, 2000);
+  };
+  const close = () => { closeMenu(); el.focus(); };
+  const pick = (value, said) => {
+    close();
+    if (said !== words) change(value, said).catch((err) => showRefusal(el, err.message));
+  };
+  const items = () => choices.map(([value, said]) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(said === words), onclick: () => pick(value, said) }, said));
+  // A panel that was closed before its change was refused can't say why, so the Sentence does.
+  const panel = () => {
+    const form = wordPanel(field(words), (value) => change(value, value).catch((err) => { if (!form.isConnected) showRefusal(el, err.message); throw err; }), close);
+    return [form];
+  };
+  const el = h("button", { ...look, type: "button", "aria-haspopup": choices ? "menu" : "dialog",
+    onclick: () => saving() || popover(el, "start", choices ? items : panel, choices ? "" : null)?.setAttribute("aria-label", name) });
+  show(words, state);
+  return el;
+}
+
+// wordPanel is a Word panel, what an Editable word opens whose value is typed: field, a Form field, over Cancel and
+// Save. save takes the value, and answers once it is kept; close closes the panel then. Until then it stays open, and
+// field says why the value is refused.
+export function wordPanel(field, save, close) {
+  const button = primaryButton("Save", { size: "m", type: "submit" });
+  const submit = async (e) => {
+    e.preventDefault();
+    const control = controlIn(field);
+    showBusy(button);
+    try {
+      await save(control.value.trim());
+      if (el.isConnected) close();
+    } catch (err) {
+      showReady(button);
+      showError(field, err.message);
+      control.focus();
+    }
+  };
+  const el = h("form", { class: "word-panel", onsubmit: submit }, field, h("div", { class: "word-panel-actions" }, ghostButton("Cancel", { size: "m", onclick: close }), button));
+  return el;
 }

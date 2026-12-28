@@ -7,7 +7,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { checkbox, copyField, formField, option, optionsField, radio, searchField, select, selectBox, showError, switchControl, textArea, textField } from "../public/assets/lib/ui/forms.js";
+import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
+  wordPanel } from "../public/assets/lib/ui/forms.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -139,6 +140,7 @@ function drawnForms() {
   const refused = formField("Name", checkbox(), "What it is for");
   showError(refused, "What to do about it");
   return [refused, ...["l", "s"].flatMap((size) => [textField({ size, code: true }), textArea({ size, code: true }), selectBox(select([["a", "A"]], { size })), copyField("cbk_1", { size })]),
+    sentence(editableWord("Address", "acme", { code: true })), wordPanel(formField("Address", textField()), () => {}, () => {}),
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })),
     optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }

@@ -1,6 +1,7 @@
 /* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
-   Field, Text area, Form field, Search field, Copy field, Checkbox, Radio, Switch and Option. The builders of
-   lib/ui/forms.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+   Field, Text area, Form field, Search field, Copy field, Checkbox, Radio, Switch, Option, Sentence, Editable word and
+   Word panel. The builders of lib/ui/forms.js write these classes, and no page does. Heights, paddings and icons are
+   each component's own measures, from Figma. */
 
 /* Field and Text area: a text or a choice, filled rather than outlined, so its outline is free to say its state. In a
    mode that forces colours, the transparent one is drawn. A select stands under its chevron, which takes no press. */
@@ -96,3 +97,30 @@
 .option { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-10); width: fit-content; max-width: 100%; color: var(--color-fg-default); font: var(--text-body-regular); cursor: pointer; }
 .option:has(> :disabled) { color: var(--color-fg-disabled); cursor: default; }
 .option-help { grid-column: 2; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+/* Sentence: a setting read as words, and under them why a change to one was refused. */
+.sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
+.sentence-refusal { display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
+.sentence-refusal:empty { display: none; }
+.sentence-refusal > .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Editable word: a value in a Sentence, its button dotted under. It reaches past its words for its states' ground, and
+   not into the space around them. */
+.editable-word {
+  display: inline-flex; align-items: center; gap: var(--space-6); max-width: calc(100% + 2 * var(--space-4)); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0;
+  border-radius: var(--radius-sm); background: none; color: var(--color-fg-default); font: var(--text-lead-semibold); text-align: left; overflow-wrap: break-word;
+}
+.editable-word-code { font: var(--text-code-large-bold); }
+.editable-word:enabled { cursor: pointer; }
+.editable-word:enabled > span:first-child { min-width: 0; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.editable-word:enabled:hover:not([aria-busy="true"]) { background-color: var(--fill-bg, var(--color-bg-sunken)); }
+.editable-word:enabled:active:not([aria-busy="true"]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+.editable-word > .icon { color: var(--color-status-success-fg); }
+.editable-word > .icon svg { width: var(--space-14); height: var(--space-14); }
+.editable-word[aria-busy="true"], .editable-word[aria-busy="true"] > .icon { color: var(--color-fg-subtle); cursor: default; }
+.editable-word[aria-busy="true"] > span:first-child { text-decoration: none; }
+
+/* Word panel: what an Editable word opens under it when its value is typed: a Form field over Cancel and Save. */
+.word-panel { display: grid; gap: var(--space-16); width: min(320px, calc(100vw - var(--space-32))); padding: var(--space-16); border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.word-panel-actions { display: flex; justify-content: flex-end; gap: var(--space-8); }

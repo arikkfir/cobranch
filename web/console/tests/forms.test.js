@@ -1,11 +1,12 @@
-// Tests of what a person fills in (lib/ui/forms.js): the markup of a Form field, a Checkbox, a Radio, a Switch and an
-// Option, and the name and the description that each gives to assistive technology; and what a Form field says of a
-// control that is refused. Run with `node --test web/console/tests/`.
+// Tests of what a person fills in (lib/ui/forms.js): the markup of each component, and the name and the description that
+// it gives to assistive technology; what a Form field says of a control that is refused; and how an Editable word
+// changes, and what it says until then. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, clearSearch, copyField, formField, groupField, option, optionsField, radio, searchField, select, selectBox, showChoices, showError, showHelp, switchControl, textArea, textField } from "../public/assets/lib/ui/forms.js";
+import { checkbox, clearSearch, copyField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, switchControl, textArea,
+  textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
 function markupOf(el) {
@@ -28,6 +29,18 @@ for (const { name, drawn, markup } of [
     markup: `<div class="copy-field copy-field-s clone-way" role="group" aria-label="HTTPS"><code title="/acme.git">/acme.git</code><button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Copy" title="Copy"><span class="icon" aria-hidden="true">…</span></button></div>` },
   { name: "a Copy field that was copied", drawn: copyField("/acme.git", { size: "s", copied: true }),
     markup: `<div class="copy-field copy-field-s"><code title="/acme.git">/acme.git</code><button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Copied" title="Copied"><span class="icon" aria-hidden="true">…</span></button></div>` },
+  { name: "an Editable word", drawn: editableWord("Name", "Acme", { field: () => null, save() {} }),
+    markup: `<button class="editable-word" type="button" aria-haspopup="dialog" aria-label="Name: Acme" aria-busy="false"><span>Acme</span></button>` },
+  { name: "an Editable word that is code, one of a few choices, while it saves", drawn: editableWord("Address", "acme", { code: true, choices: [], save() {}, state: "saving", class: "org-slug" }),
+    markup: `<button class="editable-word editable-word-code org-slug" type="button" aria-haspopup="menu" aria-label="Address: acme, saving" aria-busy="true"><span>acme</span><span class="icon icon-spin" aria-hidden="true">…</span></button>` },
+  { name: "an Editable word just saved", drawn: editableWord("Name", "Acme", { field: () => null, save() {}, state: "saved" }),
+    markup: `<button class="editable-word" type="button" aria-haspopup="dialog" aria-label="Name: Acme, saved" aria-busy="false"><span>Acme</span><span class="icon" aria-hidden="true">…</span></button>` },
+  { name: "an Editable word that its reader can't change", drawn: editableWord("Address", "acme", { code: true }), markup: `<span class="editable-word editable-word-code">acme</span>` },
+  { name: "a Sentence", drawn: sentence("At cobranch.example/", editableWord("Address", "acme"), "."),
+    markup: `<div class="sentence"><p class="sentence-words">At cobranch.example/<span class="editable-word">acme</span>.</p><p class="sentence-refusal" role="alert"></p></div>` },
+  { name: "a Word panel", drawn: wordPanel(formField("Name", textField({ size: "l" })), () => {}, () => {}),
+    markup: `<form class="word-panel"><div class="form-field"><label class="form-field-label" for="form-1">Name</label><input class="field field-l" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>`
+      + `<div class="word-panel-actions"><button class="button button-ghost button-m" type="button">Cancel</button><button class="button button-primary button-m" type="submit">Save</button></div></form>` },
   { name: "a Form field, whose label and help are its control's", drawn: formField("Name", input({ name: "name" }), "Unique here."),
     markup: `<div class="form-field"><label class="form-field-label" for="form-1">Name</label><input name="name" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2">Unique here.</div></div>` },
   { name: "a Form field without help, of a control in a box that has an ID, which its page lays out", drawn: formField("Title", h("span", {}, input({ id: "title" })), null, { class: "issue-title" }),
@@ -85,6 +98,83 @@ test("a Copy field copies its value and says so for two seconds, or selects it w
   clipboard.writeText = async () => { throw new Error("denied"); };
   await press(copyField("cbk_2"));
   assert.equal(selected, "cbk_2");
+});
+
+// A Sentence whose words change, one picked and one typed: their saves wait in saves, for the test to keep or refuse.
+function changedSentence(t) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.window = { innerHeight: 900 };
+  const saves = [];
+  const save = (value) => new Promise((resolve, reject) => saves.push({ value, keep: resolve, refuse: (why) => reject(new Error(why)) }));
+  const readers = editableWord("Readers", "its members", { choices: [["private", "its members"], ["public", "everyone"]], save });
+  const name = editableWord("Name", "Acme", { field: (value) => formField("Name", textField({ size: "l", value })), save });
+  const el = sentence(name, " is read by ", readers);
+  document.body.replaceChildren(el);
+  const settled = () => new Promise(setImmediate);
+  return { readers, name, saves, settled, says: (word) => word.getAttribute("aria-label"), why: () => el.querySelector(".sentence-refusal").textContent,
+    pick: (words) => { readers.click(); document.body.querySelectorAll(".menu-item").find((item) => item.textContent === words).click(); },
+    panel: () => document.body.querySelector(".word-panel"), type: (value) => {
+      name.click();
+      const form = document.body.querySelector(".word-panel");
+      form.querySelector("input").value = value;
+      form.dispatchEvent({ type: "submit", preventDefault() {} });
+    } };
+}
+
+test("an Editable word that is picked shows what it will be while it saves, then a check for two seconds", async (t) => {
+  const s = changedSentence(t);
+  s.pick("its members");
+  assert.equal(s.saves.length, 0, "picking what it is changes nothing");
+  s.pick("everyone");
+  assert.deepEqual([s.says(s.readers), s.saves[0].value, document.activeElement], ["Readers: everyone, saving", "public", s.readers]);
+  s.readers.click();
+  assert.equal(document.body.querySelector(".menu"), null, "it opens nothing while it saves");
+  s.saves[0].keep();
+  await s.settled();
+  assert.equal(s.says(s.readers), "Readers: everyone, saved");
+  t.mock.timers.tick(2000);
+  assert.equal(s.says(s.readers), "Readers: everyone");
+});
+
+test("a change that is refused goes back to what the word was, and the Sentence says why until the next", async (t) => {
+  const s = changedSentence(t);
+  s.pick("everyone");
+  s.saves[0].refuse("Only an Owner opens it.");
+  await s.settled();
+  assert.deepEqual([s.says(s.readers), s.why()], ["Readers: its members", "Only an Owner opens it."]);
+  s.type("Orchard");
+  assert.equal(s.why(), "");
+});
+
+test("a Word panel stays open until what was typed is kept, and says why it is refused", async (t) => {
+  const s = changedSentence(t);
+  s.type(" Orchard ");
+  assert.deepEqual([s.says(s.name), s.saves[0].value, s.panel().querySelector(".button-primary").disabled], ["Name: Orchard, saving", "Orchard", true]);
+  s.saves[0].refuse("Orchard is taken.");
+  await s.settled();
+  assert.deepEqual([s.says(s.name), said(s.panel()).words, s.panel().querySelector(".button-primary").disabled, s.why()], ["Name: Acme", "Orchard is taken.", false, ""]);
+  s.panel().dispatchEvent({ type: "submit", preventDefault() {} });
+  s.saves[1].keep();
+  await s.settled();
+  assert.deepEqual([s.says(s.name), s.panel(), document.activeElement], ["Name: Orchard, saved", null, s.name]);
+});
+
+test("a Sentence says why a change to one of its words was refused, until it is told nothing", () => {
+  const word = editableWord("Address", "acme", { code: true });
+  const refusal = sentence("At ", word, ".").querySelector(".sentence-refusal");
+  showRefusal(word, "It stays acme: orchard is taken.");
+  assert.deepEqual([refusal.children.length, refusal.textContent], [2, "It stays acme: orchard is taken."]);
+  showRefusal(word);
+  assert.equal(refusal.children.length, 0);
+});
+
+test("the Sentence says why a change is refused whose Word panel was closed meanwhile", async (t) => {
+  const s = changedSentence(t);
+  s.type("Orchard");
+  s.panel().querySelector(".button-ghost").click();
+  s.saves[0].refuse("Orchard is taken.");
+  await s.settled();
+  assert.deepEqual([s.says(s.name), s.why()], ["Name: Acme", "Orchard is taken."]);
 });
 
 test("a Text area starts as its value, which is its default until its viewer types", () => {

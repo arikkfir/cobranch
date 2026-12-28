@@ -16,14 +16,15 @@ export function closeMenu() {
 
 // popover opens a menu (B's .menu) under anchor, its start or end edge aligned with the anchor's (align "start" or
 // "end"), or above it, aligned with its start (align "above"), holding what build(close) returns, with the shell's
-// class for it, if any, and answers it; the anchor's button opens it again once closed, and a second click on it
+// class for it, if any, or without the menu's own look where kind is null, for a panel that has its own (Word panel),
+// and answers it; the anchor's button opens it again once closed, and a second click on it
 // closes it (answering null). It reports itself to assistive technology through the anchor's aria-expanded. closed,
 // when given, runs once the menu closes, however it does, told whether Escape closed it.
 export function popover(anchor, align, build, kind = "", onClose = null) {
   const again = open && open.anchor === anchor;
   closeMenu();
   if (again) return null;
-  const el = h("div", { class: ("menu app-popover " + kind).trim(), role: "menu" });
+  const el = h("div", kind === null ? { class: "app-popover", role: "dialog" } : { class: ("menu app-popover " + kind).trim(), role: "menu" });
   const close = (escaped = false) => {
     if (!open || open.el !== el) return;
     open = null;
@@ -62,7 +63,7 @@ export function popover(anchor, align, build, kind = "", onClose = null) {
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("keydown", keys, true);
   // A panel focuses its first field, a menu its first item.
-  (el.classList.contains("menu-panel") ? el.querySelector("select, input, button") : items()[0])?.focus();
+  (kind === null || el.classList.contains("menu-panel") ? el.querySelector("select, input, button") : items()[0])?.focus();
   return el;
 }
 

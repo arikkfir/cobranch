@@ -53,9 +53,13 @@ class Element {
   closest(selector) { return this.matches(selector) ? this : this.parentElement && this.parentElement.closest(selector); }
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  get classList() { return { contains: (name) => this.className.split(" ").includes(name) }; }
+  get isConnected() { return document.body.contains(this); }
+  focus() { document.activeElement = this; }
+  getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
 
 globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), createElement: (tagName) => new Element(tagName),
-  getElementById: () => null, querySelector: () => null, addEventListener() {} };
+  getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null };
