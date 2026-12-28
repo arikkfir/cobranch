@@ -3,12 +3,13 @@
 // (lib/run.js), a task its tools' calls (lib/task.js), and a message the ground of its diagrams (lib/chat.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 new ScrolledPage();
-Object.assign(document, { createTextNode: (text) => text });
+Object.assign(document, { createTextNode: (text) => text, createElementNS: (namespace, tag) => document.createElement(tag) });
 globalThis.window = globalThis;
 globalThis.location = { href: "https://console.test/acme/web/blob/main/a.go", pathname: "/acme/web/blob/main/a.go", origin: "https://console.test", search: "", hash: "" };
 let anchor = ""; // what the page's address was last given
@@ -35,6 +36,7 @@ const { diffView } = await import("../public/assets/lib/diff.js");
 const { addLines } = await import("../public/assets/lib/run.js");
 const { transcriptCard } = await import("../public/assets/lib/task.js");
 const { threadBoard } = await import("../public/assets/lib/chat.js");
+const { codeSpecimens } = await import("../public/assets/lib/codespecimens.js");
 
 // settled lets what the page asked its API arrive.
 const settled = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
@@ -169,4 +171,15 @@ test("a task's transcript", async (t) => {
     parsing(mermaidBlock());
     assert.equal(isOnCanvas(await drawnOf({ kind: "turn", body: { text: "See" }, html: "<pre>" })), true);
   });
+});
+
+// classesOf are the classes that a stylesheet of assets/ui/ styles.
+const classesOf = (name) => new Set([...readFileSync(new URL(`../public/assets/ui/${name}.css`, import.meta.url), "utf8").replace(/\/\*.*?\*\//gs, "").matchAll(/\.([a-z][a-z0-9-]*)/g)].map((found) => found[1]));
+
+test("the catalogue draws every component of the family in every state that has a class", () => {
+  parsing([]);
+  const catalogue = h("div", {}, codeSpecimens((title, says, names, ...specimens) => h("section", {}, specimens)));
+  const drawn = new Set([...catalogue.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" ")));
+  // A thread's error is a banner, which the family Containers draws.
+  assert.deepEqual([...classesOf("code")].filter((name) => !drawn.has(name)), ["banner"]);
 });

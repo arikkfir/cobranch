@@ -1,16 +1,17 @@
 // The family Code on /help/components (pages/help.js): each builder of lib/ui/code.js and lib/ui/document.js in each
 // state that the section Code of Figma's Components page draws, under Figma's names and with its words, so that the two
-// are held side by side.
+// are held side by side. A state that a page needs and Figma lacks is drawn there first, then here.
 
 import { mark } from "./brand.js";
 import { threadBoard } from "./chat.js";
+import { looseLabel } from "./diffthreads.js";
 import { h } from "./dom.js";
 import { checkbox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
-import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSplitLine, diffStat, diffThread,
-  fileCard, fileDocument, fileLink, filePicture, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent,
-  terminalThought, threadCount, threadDraft, threadForm, tree, treeRow } from "./ui/code.js";
+import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
+  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 
 // states are a component's states: each a name, then what the component's builder draws in it.
@@ -51,10 +52,11 @@ const comment = { label: "Comment on this line", press() {} };
 const lineBefore = removed(33, "\tif hash(secret) == k.hash {"), lineAfter = added(33, "\tif subtle.ConstantTimeCompare(hash(secret), k.hash) == 1 {");
 const returnedBefore = removed(36, "\treturn false"), returnedAfter = added(36, "\treturn now.Before(k.graceEnd)");
 
-// gapRow is the row of a gap whose buttons show what each of shown says.
-function gapRow(text, shown, split) {
-  const gap = diffGap(text, split);
-  gap.buttons.append(...shown.map((shows) => diffGapButton(shows, "Show more lines", "rotate.go", () => {})));
+// gapRow is the row of a gap whose buttons show what each of shown says, which wait while the lines are read.
+function gapRow(text, shown, { split = false, reading = false } = {}) {
+  const gap = diffGap(text, split), buttons = shown.map((shows) => diffGapButton(shows, "Show more lines", "rotate.go", () => {}));
+  buttons.forEach((button) => { button.disabled = reading; });
+  gap.buttons.append(...buttons);
   return gap.el;
 }
 
@@ -68,8 +70,8 @@ function changedFileRows() {
   const row = (path, rest) => changedFile({ href: "#", path, additions: 74, deletions: 12, ...rest });
   const viewed = row("docs/cobranch/designs/api-key-rotation.mdx");
   viewed.view(true);
-  return changedFiles([row("internal/services/apikeys/rotate.go").el, row("api/openapi.yaml", { threads: counted(1, 2) }).el, viewed.el,
-    row("docs/cobranch/designs/api-key-rotation/after.webp", { binary: true }).el]);
+  return changedFiles([row("internal/services/apikeys/rotate.go").el, row("internal/services/apikeys/rotate.go", { copy: iconButton("Copy path", "copy") }).el, row("api/openapi.yaml", { threads: counted(1, 2) }).el,
+    row("api/openapi.yaml", { threads: counted(0, 3) }).el, viewed.el, row("docs/cobranch/designs/api-key-rotation/after.webp", { binary: true }).el]);
 }
 
 const changeRows = () => [gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), diffLine(context(32, linesOfCode[0])), diffLine(lineBefore, words(lineBefore, "hash(secret) == k.hash")),
@@ -85,17 +87,32 @@ function changeCard(name, { folded = false, viewed = false } = {}, ...body) {
   return card.el;
 }
 
-// thread is a thread on a line as a branch's conversation draws it, resolved or not, which nothing on this page sends.
-function thread(resolved) {
+// thread is a thread on a line as a branch's conversation draws it, which nothing on this page sends: resolved, away
+// from its lines, or with a reply that waits for its writer's review.
+function thread({ resolved = false, away = false, reply = "" } = {}) {
   const reviewer = { id: "reviewer", kind: "agent", displayName: "Reviewer", slug: "reviewer" }, builder = { id: "builder", kind: "agent", displayName: "Builder", slug: "builder" };
   const said = (id, author, body, createdAt) => ({ id, author, agent: true, body, createdAt, version: 1 });
-  const at = new Date(Date.now() - 3600e3).toISOString();
-  let el;
-  threadBoard({ chat: "", at: {} }, { post: true, moderate: true, inline: true, signal: new AbortController().signal, fail() {}, attach: (view) => { el = diffThread(view.t.id, view.el); },
-    actions: () => ghost("Open in conversation") })
-    .place({ id: resolved ? "specimen-resolved" : "specimen-open", version: 1, createdAt: at, ...(resolved ? { resolvedAt: at, resolvedBy: reviewer } : {}),
+  const at = new Date(Date.now() - 3600e3).toISOString(), page = { commit: () => "#" };
+  let view;
+  threadBoard({ chat: "", at: page }, { post: true, moderate: true, inline: true, signal: new AbortController().signal, fail() {}, attach: (v) => { view = v; },
+    folded: (t) => away ? looseLabel(page, t) : null, actions: () => ghost("Open in conversation") })
+    .place({ id: "specimen-" + (resolved ? "resolved" : away ? "away" : reply ? "drafted" : "open"), version: 1, createdAt: at, ...(resolved ? { resolvedAt: at, resolvedBy: reviewer } : {}),
+      ...(away ? { anchor: { sha: "41d0b6e2c9a75f3e8b1d64a0c7f95e23d81b06fa", path: "rotate.go", startLine: 33, endLine: 33 } } : {}),
       messages: [said("m1", reviewer, "A plain == on the hashes leaks how many bytes match, through timing. Compare them in constant time.", at), said("m2", builder, "On it, with a test that fails without it.", at)] });
-  return el;
+  if (reply) {
+    const drafts = threadDrafts();
+    drafts.append(draft(reply));
+    view.status.after(drafts);
+  }
+  return diffThread(view.t.id, view.el);
+}
+
+const draft = (text) => threadDraft(avatar("You", false, 24), text, [ghost("Edit"), ghost("Remove")]);
+
+function awayThreads() {
+  const threads = diffThreads();
+  threads.append(thread({ away: true }));
+  return threads;
 }
 
 function writtenThread() {
@@ -127,6 +144,7 @@ function agentSteps() {
     thought(at("0:55"), "No table is shared, so annotations get their own: one row for each commit and context.", more("Show 164 more words")),
     terminalSaid(at("1:02"), { glyph: "sparkles", tone: "ai", label: "Builder" }, null, "The hashes now compare in constant time, and a test fails without it."),
     terminalSaid(at("1:08"), { glyph: "message-square", tone: "neutral" }, { name: "Its thread", note: "answered" }, "Then rotate the old keys too."),
+    terminalSaid(at("1:30"), { glyph: "circle-check", tone: "success" }, null, "Finished: the hashes compare in constant time."),
     terminalCall(at("1:10"), tool, answer), terminalCall(at("1:12"), tool, { ...answer, open: true }), terminalCall(at("1:15"), { ...tool, asked: "number: 420", went: "failed", failed: true }),
     terminalSubagent(at("1:20"), "Find who writes a status"), printed(at("1:21", true), "grep -rn RecordStatus internal", terminalNote("No answer")));
   return list;
@@ -150,6 +168,7 @@ const writtenDocument = `<h1>API key rotation</h1>
 <blockquote><p>Nothing that names the key has to change.</p></blockquote>
 <hr>
 <p>The blocks stand 14 pixels apart, and a heading 16 further.</p>`;
+const plainText = "Cobranch\n\nDevelopment for people and agents, on your own cluster.\n";
 const codeOnCanvas = "<pre><code>helm install cobranch oci://registry.example/charts/cobranch</code></pre>";
 
 // changedDocument is a document with each mark that the API gives a change (internal/adapters/markdown/diff.go).
@@ -165,6 +184,11 @@ const changedDocument = `<p class="md-added">Both secrets are stored as hashes.<
 <details class="md-fold"><summary>4 unchanged blocks</summary><p>Nothing that names the key has to change.</p></details>
 <details class="md-fold" open><summary>1 unchanged block</summary><p>Nothing that names the key has to change.</p></details>`;
 
+// sideOf is the old or the new side of a document that a change left on both sides, or of one it added.
+const sideOf = (side, html = `<p>Rotating a key gives it a successor.</p>
+<p class="md-removed">The old secret stops at once.</p><p class="md-added">Both work for an hour.</p>`) => renderedFrame(html, { change: true, side });
+const addedDocument = '<p class="md-added">Rotating a key gives it a successor.</p>\n<p class="md-added">Both work for an hour.</p>';
+
 // diagramOf is a document of one diagram, drawn from source.
 const diagramOf = (source) => {
   const code = h("code", { class: "language-mermaid" }, source);
@@ -178,13 +202,15 @@ export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
     [["File card", "fileCard()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "treeRow()"]],
     states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("Copy", "copy")], pickedLines().el)],
+      ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
       ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("Copy", "copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
-      ["Not shown", fileCard("file-code", "after.webp", "2.4 MB · binary", [ghost("Download")], emptyState("file", "Not shown", "Download it, or clone the repository."))],
+      ["Not shown", fileCard("file-code", "backup.tar", "2.4 MB · binary", [ghost("Download"), ghost("History", "history")], h("div", { class: "empty-centred" },
+        emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", h("button", { class: "btn btn-primary", type: "button" }, "Download 2.4 MB"))))],
       ["Blame", ground(blamedLines())], ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
     [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFile() threadCount()"], ["Diff card", "diffCard() diffNote()"],
-      ["Diff thread", "diffThread() threadForm() threadDraft()"]],
+      ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() threadForm() threadDraft() threadDrafts()"]],
     states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
       .map((line) => Array.isArray(line) ? diffLine(line[0], words(...line), comment) : diffLine(line, [], comment))))],
       ["Diff split line", ground(diffLines([diffSplitLine({ line: context(34, linesOfCode[2]), comment }, { line: context(34, linesOfCode[2]), comment }),
@@ -192,16 +218,20 @@ export const codeSpecimens = (section) => [
         diffSplitLine(null, { line: added(37, "\t\t&& k.live") }), diffSplitLine({ line: removed(37, "\t\t// never") }, null),
         diffSplitLine({ line: removed(41, "// matches reports whether secret is the key's own.") }, { line: added(41, "// matches reports whether secret is the key's own, or its predecessor's before graceEnd.") })], true))],
       ["Diff gap", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), gapRow("@@ -58,3 +58,4 @@ func (s *Service) Rotate", ["all"]), gapRow("", ["below"])]))],
-      ["Diff gap, split", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], true)], true))],
-      ["Diff stat", diffStat(74, 12)], ["Changed file", ground(changedFileRows())], ["Its threads", counted(1, 2), " ", counted(0, 3)],
+      ["Reading them", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], { reading: true })]))],
+      ["In two columns", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], { split: true })], true))],
+      ["Diff stat", diffStat(74, 12)], ["Changed file", ground(changedFileRows())],
       ["Diff card", changeCard("rotate.go", {}, diffLines(changeRows()))], ["Folded", changeCard("rotate_test.go", { folded: true }, diffLines(changeRows()))],
       ["Viewed", changeCard("openapi.yaml", { viewed: true }, diffLines(changeRows()))], ["Without lines", changeCard("after.webp", {}, diffNote("A binary file: its lines don’t show."))],
-      ["Diff thread", h("div", { class: "diff-parts" }, ground(diffLines([thread(false)])))], ["Resolved", h("div", { class: "diff-parts" }, ground(diffLines([thread(true)])))], ["Being written", ground(diffLines([writtenThread()]))],
-      ["Draft", ground(diffLines([diffDraft(threadDraft(avatar("You", false, 24), "Say why an hour, where the grace is set.", [ghost("Edit"), ghost("Remove")]))]))])),
+      ["Diff sides", ground(diffSides([sideOf("old"), sideOf("new")]))], ["After only", ground(diffSides([null, sideOf("new", addedDocument)]))],
+      ["Diff thread", h("div", { class: "diff-parts" }, ground(diffLines([thread()])))], ["Resolved", h("div", { class: "diff-parts" }, ground(diffLines([thread({ resolved: true })])))],
+      ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
+      ["Being written", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
     [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
     states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
+      logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),
       logLine("1:32", [{ text: "--- FAIL: TestAcknowledgeAfterStatus (0.42s)", style: { tone: "danger", bold: true } }]),
       logLine("1:32", [{ text: "    worker_test.go:88: the push was acknowledged 214 ms before its status was recorded, want after: the client saw a branch that had not moved yet" }])))],
       ["Numbered", ground(logBlock(logLine(128, [{ text: "google_cloud_run_v2_service.web: Modifying... [id=projects/acme/web]" }])))],
@@ -211,7 +241,6 @@ export const codeSpecimens = (section) => [
     [["Document", "documentFrame()"], ["Document mark", "documentFrame(html, { change: true })"], ["Diagram", "diagram() diagramError() diagramDialog()"]],
     states(["Document", ground(fileDocument(renderedFrame(writtenDocument)))], ["On the canvas", renderedFrame(codeOnCanvas, { onCanvas: true })],
       ["Document mark", ground(renderedFrame(changedDocument, { change: true }))],
-      ["Before the change", ground(renderedFrame(changedDocument, { change: true, side: "old" }))], ["After the change", ground(renderedFrame(changedDocument, { change: true, side: "new" }))],
       ["Diagram", ground(fileDocument(diagramOf("flowchart LR\n  A[Key secret A] --> R[Rotate] --> B[Successor secret B]")))],
       ["With a note", ground(fileDocument(diagramOf("sequenceDiagram\n  participant C as Caller\n  participant K as Keys\n  C->>K: Rotate\n  Note over C,K: A works for an hour\n  K-->>C: Secret B")))],
       ["Shrunk", ground(fileDocument(diagramOf(wideDiagram)))], ["Can't be drawn", ground(fileDocument(diagramOf("flowchart LR\n  A[Key secret A] --> B{Rotate")))])),
