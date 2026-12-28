@@ -7,7 +7,7 @@ import { branchStatuses } from "./branchdata.js";
 import { h } from "./dom.js";
 import { reviewStates } from "./reviews.js";
 import { branchStatusIcon, branchStatusOf, issueStatuses, issueStatusIcon } from "./statusicons.js";
-import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, unclaimedAvatar } from "./ui/people.js";
+import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "./ui/people.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
 
 // tones are the tones of the status language, by the names Figma gives them.
@@ -42,8 +42,11 @@ const status = (section, grid) => section("Status", "A status is an icon, a word
 
 // faces are an avatar's specimens at each of its sizes, as build draws one.
 const faces = (name, build) => [name, ...[20, 24, 28, 32, 36, 40].map((size) => build({ size, alone: true }))];
-// stack is a stack of two people and two agents, each of whom says who they are.
-const stack = (size) => avatarStack("Who works on it", [[personAvatar, "Arik Kfir"], [personAvatar, "Noa Levi"], [agentAvatar, "Builder"], [agentAvatar, "Reviewer"]].map(([face, name]) => face(name, { size, alone: true })), { size });
+// stack is a stack of two people and two agents, each of whom draw draws, saying who they are, as an avatar alone or as
+// a link to their page.
+const stack = (size, draw) => avatarStack("Who works on it", [[personAvatar, "Arik Kfir"], [personAvatar, "Noa Levi"], [agentAvatar, "Builder"], [agentAvatar, "Reviewer"]].map(([avatar, name]) => draw(avatar, name, size)), { size });
+const alone = (avatar, name, size) => avatar(name, { size, alone: true });
+const linked = (avatar, name, size) => principalFace(avatar(name, { size }), { href: "#", "aria-label": name });
 
 const people = (section, grid) => section("People and agents", "A person is a circle with their initials, or with a person's icon when their name holds no letter, and an agent a rounded square, always violet: one at work right now has a ring that pulses, and one that is free, with nothing to do or asleep, is pale. A machine is a rounded square in grey, with the icon of what it is. Nobody with an account is a dashed circle: a commit's author whose email no user has claimed, or the nobody that an issue still waits for. A Principal is a person or an agent wherever a page names one: it leads to its page, and opens its Principal card under the pointer or with the focus. A machine, and an author no account holds, do neither.",
   [["Person", "personAvatar()"], ["Agent", "agentAvatar()"], ["Machine", "machineAvatar()"], ["Unclaimed", "unclaimedAvatar()"], ["Avatar stack", "avatarStack()"],
@@ -52,7 +55,7 @@ const people = (section, grid) => section("People and agents", "A person is a ci
     ...["Present", "Working", "Free"].map((state) => faces("Agent, " + state.toLowerCase(), (opts) => agentAvatar("Builder", { state: state.toLowerCase(), ...opts }))),
     ...[["job", "Machine, a job"], ["api_key", "Machine, an API key"], ["app", "Machine, an app"]].map(([kind, name]) => faces(name, (opts) => machineAvatar(name, { kind, ...opts }))),
     faces("Unclaimed, an author", (opts) => unclaimedAvatar("Arik Kfir", opts)), faces("Unclaimed, nobody", (opts) => unclaimedAvatar(null, opts))]),
-  grid(["Avatar stack", ""], [["24", stack(24)], ["28", stack(28)]]),
+  grid(["Avatar stack", "Avatars", "Links"], [["24", stack(24, alone), stack(24, linked)], ["28", stack(28, alone), stack(28, linked)]]),
   grid(["Principal", "Default", "Hover", "Focus"], [["Person", () => personAvatar("Noa Levi"), "Noa Levi"], ["Agent", () => agentAvatar("Builder"), "Builder"]].map(([kind, face, name]) =>
     [kind, ...[null, "hover", "focus"].map((state) => principal(face(), name, opened(state)))])
     .concat([["Machine", principal(machineAvatar("ci/test"), "ci/test"), null, null], ["Unclaimed", principal(unclaimedAvatar("Dana Mor"), "Dana Mor"), null, null]])),
