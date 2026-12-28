@@ -316,7 +316,7 @@ test("a change waits for a menu of the page, and for none of the shell's", async
       const [leaf] = layout.leaves.values();
       setInSight(leaf.box, true);
       await until(() => server.held.size === 2, "the layout follows its counts and its group");
-      showPopover({}, { closest: (selector) => (selector.split(", ").includes(c.part) ? {} : null) }, { append: (el) => popovers.push(el) });
+      showPopover({}, { isConnected: true, closest: (selector) => (selector.split(", ").includes(c.part) ? {} : null) }, { append: (el) => popovers.push(el) });
       server.change([issue(2)]);
       await wait(600);
       assert.deepEqual(shownNumbers(layout.root), c.wantWaits ? ["1", "2"] : ["2"]);

@@ -24,7 +24,6 @@ class Element {
   replaceChildren(...children) { this.children = []; this.append(...children); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   contains(el) { return all(this).includes(el); }
-  closest() { return null; }
   querySelectorAll() { return []; }
   querySelector(tag) { return all(this).find((x) => x !== this && x.tagName === tag.toUpperCase()) || null; }
   getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0 }; }

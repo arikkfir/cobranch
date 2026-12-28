@@ -61,9 +61,9 @@ export async function followLists(lists, still, onChange, options = {}) {
 // typed are the kinds of the page's fields that take text, its filter aside.
 const typed = (el) => el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["search", "checkbox", "radio", "button", "submit", "reset", "hidden"].includes(el.type));
 
-// writing reports whether the viewer is in the middle of something a draw would lose: a dialog or a menu of the page
-// open, the focus in one of the page's fields that takes text other than its filter, or such a field holding what the viewer
-// typed and hasn't saved, which differs from the value the page drew it with (its defaultValue).
+// writing reports whether the viewer is in the middle of something a draw would lose: any dialog, or a menu of the page,
+// open; the focus in one of the page's fields that takes text other than its filter; or such a field holding what the
+// viewer typed and hasn't saved, which differs from the value the page drew it with (its defaultValue).
 function writing() {
   if (pageCovered()) return true;
   const el = document.activeElement;

@@ -102,8 +102,9 @@ export async function settled(t, signal) {
   await idle(t, signal);
 }
 
-// idle waits while the viewer has a menu of the page or a dialog open, since what it opened from may redraw, and while the
-// layout is busy. What a read answered waits too, since the viewer may have opened one, or begun a drag, while it was read.
+// idle waits while the viewer has any dialog open, or a menu of the page, since what it opened from may redraw, and
+// while the layout is busy. What a read answered waits too, since the viewer may have opened one, or begun a drag,
+// while it was read.
 async function idle(t, signal) {
   while (!signal.aborted && (t.busyCount || pageCovered())) await new Promise((resolve) => setTimeout(resolve, 200));
 }

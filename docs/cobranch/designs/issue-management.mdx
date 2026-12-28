@@ -577,7 +577,7 @@ flowchart LR
 - **The panel and the page share their parts,** in `lib/issue.js`, so the two always show and edit an issue the same way. The panel's identifier links to the page.
 - **The address names the one issue selected,** as `?issue=ACME-42`. A link with it opens the panel, even for an issue that the view's filter hides. Reset and Save keep it. A selection of several isn't in the address.
 - **Holding an arrow key reads only the issue it stops at.** The panel waits a fifth of a second before it reads the next selection.
-- **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while a menu of the page or a dialog is open. An issue that leaves the view stays in the panel until the selection changes.
+- **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while any dialog, or a menu of the page, is open. An issue that leaves the view stays in the panel until the selection changes.
 - **Mixed isn't a value.** Picking one in its menu sets it on every issue. An issue that has it already isn't changed.
 - **Labels add up.** A label that only some of the issues carry shows a dash. Left alone, each issue keeps what it has. Checked, every issue gets it. Unchecked after that, none has it.
 - **An agent is offered** only when it works in the repository of every issue selected.

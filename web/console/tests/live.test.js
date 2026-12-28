@@ -1,5 +1,5 @@
 // Tests of how a page that follows its lists draws itself again (lib/live.js): at once while the viewer has a menu of
-// the shell open or writes in the shell, and only once they are done with a menu, a dialog or a field of the page
+// the shell open or writes in the shell, and only once they are done with any dialog, or a menu or a field of the page
 // (lib/popovers.js); keeping the page's filter. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
@@ -76,11 +76,11 @@ async function passes(millis) {
   }
 }
 
-// menuOf opens a menu from a button in part, and answers what closes it.
-function menuOf(part) {
+// menuOf opens a menu from a button in part, which calls onClose once it closes, and answers what closes it.
+function menuOf(part, onClose) {
   const button = h("button");
   part.append(button);
-  popover(button, "start", () => [h("button", { class: "menu-item" })]);
+  popover(button, "start", () => [h("button", { class: "menu-item" })], "", onClose);
   return closeMenu;
 }
 // writes types text in a text box in part, with the @ menu every Markdown text box has, and answers what clears it.
@@ -114,6 +114,8 @@ test("a page whose list changes draws itself again", async (t) => {
     { name: "after a menu of its own closes", open: () => menuOf(main), popoverCount: 1, wantWaits: true },
     { name: "after a menu of its heading closes", open: () => menuOf(heading), popoverCount: 1, wantWaits: true },
     { name: "after a menu closes whose button was drawn anew meanwhile", open: () => { const close = menuOf(main); main.replaceChildren(h("button")); return close; }, popoverCount: 1, wantWaits: true },
+    { name: "after a menu closes whose button the menu before it drew anew as it closed", open: () => { menuOf(main, () => main.replaceChildren(h("button"))); return menuOf(main); }, popoverCount: 1, wantWaits: true },
+    { name: "after a popover closes that didn't say where it opened from", open: () => { const list = h("div", { class: "app-popover" }); body.append(list); return () => list.remove(); }, popoverCount: 1, wantWaits: true },
     { name: "after the @ menu of one of its text boxes closes", open: () => writes(main, "ask @bui"), popoverCount: 1, wantWaits: true },
     { name: "after the card of one of its principals closes", open: () => { const el = principal(alice); main.append(el); return hovers(el); }, popoverCount: 1, wantWaits: true },
     { name: "after the card of a principal in one of its documents closes", open: () => {

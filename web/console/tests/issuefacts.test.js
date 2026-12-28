@@ -21,7 +21,6 @@ class Element {
   replaceChildren(...children) { this.children = children; }
   remove() {}
   contains() { return false; }
-  closest() { return null; }
   querySelectorAll() { return []; }
   showModal() {}
   close() {}
