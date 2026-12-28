@@ -465,7 +465,7 @@ async function branchCommits({ path, at }, b) {
   const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
     b.ahead === undefined ? null : h("span", { class: "card-meta" }, b.ahead + " ahead of " + b.base + (b.behind ? " · " + b.behind + " behind" : ""))));
   if (!b.ahead) {
-    card.append(h("div", { class: "card-body" }, h("p", { class: "muted" }, b.ahead === 0 ? "None to merge."
+    card.append(h("div", { class: "card-body" }, h("p", { class: "caption" }, b.ahead === 0 ? "None to merge."
       : "Cobranch counts them once it has processed the push that last moved the branch.")));
     return card;
   }

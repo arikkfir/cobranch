@@ -298,7 +298,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
     h("a", { class: "file-entry-name file-entry-dir", href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), "data-nav": "", "aria-label": "Up a directory" }, "..")) : null;
   return [latestCommit(at, ref, dir, tree.commitSHA, last, commits),
     h("section", { class: "card" }, entries.length || up ? h("ul", { class: "file-entries" }, up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name))))
-      : h("div", { class: "card-body" }, h("p", { class: "muted" }, "This directory is empty."))),
+      : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This directory is empty."))),
     tree.readme ? readme(at, ref, tree.readme) : null].filter(Boolean);
 }
 
@@ -398,7 +398,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
-  const code = count ? fileLines(f.text, lines) : h("div", { class: "card-body" }, h("p", { class: "muted" }, "This file is empty."));
+  const code = count ? fileLines(f.text, lines) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This file is empty."));
   const fileFacts = [plural(count, "line"), size(f.size), language(f.name), f.mode === "100755" ? "executable" : null];
   const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
@@ -504,7 +504,7 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
 // says Rendering… until the page shows, and why it can't be shown when it can't. Drawn again, it answers once the page
 // is rendered, so the one shown stays until then.
 async function mdxFile(path, at, ref, f, code, lines, again) {
-  const preview = h("div", { class: "file-markdown" }, h("p", { class: "muted" }, "Rendering…"));
+  const preview = h("div", { class: "file-markdown" }, h("p", { class: "caption" }, "Rendering…"));
   const rendered = mdxPage(path, at, ref, f).then(mdxFrame).then((page) => preview.replaceChildren(page));
   if (again) await rendered;
   return renderedFile(preview, code, lines, again);
@@ -653,5 +653,5 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   }
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Threads on this file"),
     h("span", { class: "card-meta" }, threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range")), error,
-  threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : h("div", { class: "card-body" }, h("p", { class: "muted" }, "None yet.")), form);
+  threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet.")), form);
 }

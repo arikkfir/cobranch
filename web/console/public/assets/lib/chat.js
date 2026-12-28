@@ -344,7 +344,7 @@ export function threadBoard(s, o) {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
     const target = chat + "/threads/" + v.t.id + "/messages/" + m.id;
-    const content = m.deletedAt ? h("p", { class: "muted" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
+    const content = m.deletedAt ? h("p", { class: "caption" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
       : m.html ? h("div", { class: "chat-message-body" }, messageBody(m.html)) : h("p", { class: "chat-message-body chat-message-text" }, m.body);
     const edit = () => {
       const entry = v.messages.get(m.id);
@@ -558,7 +558,7 @@ export async function conversation(s, signal) {
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return h("p", { class: "app-pane-none" }, "This conversation is gone.");
   const post = s.post && !gone, moderate = s.moderate && !gone;
-  const error = h("p", { class: "alert", hidden: true });
+  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const live = h("div", { class: "banner banner-warning app-pane-live", role: "status", hidden: true }, icon("triangle-alert"), h("div", { class: "banner-text" }, h("p", {})));
   const list = h("div", { class: "app-pane-threads" });

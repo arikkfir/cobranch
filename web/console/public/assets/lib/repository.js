@@ -97,7 +97,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
   const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: repo.slug, href: root }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
-  const error = h("p", { class: "alert", hidden: true });
+  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   if (carried) {
     fail(carried);

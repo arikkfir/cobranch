@@ -26,17 +26,17 @@ export async function showSignIn(back) {
   const params = new URLSearchParams(location.search);
   back = back || returnPath(params);
   const code = params.get("error");
-  if (code) card.push(h("p", { class: "alert" }, signInErrors[code] || signInErrors.internal));
+  if (code) card.push(h("p", { class: "banner banner-danger banner-plain" }, signInErrors[code] || signInErrors.internal));
   if (!config.authURL) {
     return showCard(h("h2", {}, "Sign in"), ...card, h("p", {}, "Sign-in isn't set up yet: this installation lists no identity provider. Its operator adds one to the chart's ", h("code", {}, "auth.providers"), "."));
   }
   try {
     const { providers, seeded } = await (await fetch(config.authURL + "/providers", { headers: { Accept: "application/json" } })).json();
     if (providers.length === 0 && seeded.length === 0) card.push(h("p", {}, "Sign-in isn't set up yet: this installation lists no identity provider."));
-    card.push(h("div", { class: "buttons" }, providers.map((p) => h("a", { class: "button primary", href: config.authURL + "/sign-in?" + new URLSearchParams({ provider: p.id, return: back }) }, "Sign in with " + p.name))));
+    card.push(h("div", { class: "buttons" }, providers.map((p) => h("a", { class: "btn btn-primary", href: config.authURL + "/sign-in?" + new URLSearchParams({ provider: p.id, return: back }) }, "Sign in with " + p.name))));
     if (seeded.length) {
       card.push(h("div", { class: "demo" }, h("p", {}, "Demo data is on: sign in as one of its users."),
-        h("div", { class: "buttons" }, seeded.map((u) => h("a", { class: "button", href: config.authURL + "/sign-in?" + new URLSearchParams({ user: u.subject, return: back }) }, u.displayName + " (" + u.subject + ")")))));
+        h("div", { class: "buttons" }, seeded.map((u) => h("a", { class: "btn", href: config.authURL + "/sign-in?" + new URLSearchParams({ user: u.subject, return: back }) }, u.displayName + " (" + u.subject + ")")))));
     }
   } catch {
     card.push(h("p", {}, "Sign-in isn't answering. Try again in a moment."));

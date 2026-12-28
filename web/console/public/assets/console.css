@@ -11,6 +11,8 @@ body {
   letter-spacing: var(--text-body-medium-tracking);
 }
 body.centered { display: grid; place-items: center; }
+/* A muted line in Caption, outside the components. */
+.caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); }
 h1 { margin: 0; font: var(--text-display); letter-spacing: var(--text-display-tracking); }
 h2 { margin: 0; font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
 h3 { margin: 0; font: var(--text-label-small); letter-spacing: var(--text-label-small-tracking); color: var(--color-fg-muted); text-transform: uppercase; }
@@ -46,33 +48,14 @@ h1.brand { display: flex; }
   color: var(--color-status-success-fg);
 }
 .buttons { display: grid; gap: var(--space-8); }
-.button {
-  display: inline-block;
-  padding: var(--space-6) var(--space-12);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-action-secondary-border);
-  background: var(--color-action-secondary-bg);
-  color: var(--color-action-secondary-fg);
-  font: var(--text-body-medium-strong);
-  text-align: center;
-  text-decoration: none;
-  cursor: pointer;
-}
-.button:hover { background: var(--color-action-secondary-bg-hover); }
-.buttons .button { display: block; width: 100%; }
-.button.primary { background: var(--color-action-primary-bg); border-color: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
-.button.primary:hover { background: var(--color-action-primary-bg-hover); border-color: var(--color-action-primary-bg-hover); }
-.button.danger { color: var(--color-status-danger-fg); border-color: var(--color-status-danger-border); }
-.button.small { padding: var(--space-2) var(--space-8); font: var(--text-body-small-strong); }
-.button > .icon { margin-right: var(--space-6); }
-.button:disabled { color: var(--color-fg-disabled); background: var(--color-action-secondary-bg); border-color: var(--color-border-default); cursor: default; }
-.alert {
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-status-danger-border);
-  background: var(--color-status-danger-bg);
-  color: var(--color-status-danger-fg);
-}
+/* On a card outside the app shell a button is in Body/Medium Strong, or Body/Small Strong when Small, and as tall as its
+   words, which wrap: these screens' own look, until they are drawn as Figma draws them. */
+main.card .btn { height: auto; padding-block: var(--space-6); font: var(--text-body-medium-strong); text-align: center; white-space: normal; }
+main.card .btn-sm { padding-block: var(--space-2); font: var(--text-body-small-strong); }
+main.card .btn-primary { border: 1px solid var(--color-action-primary-bg); }
+main.card .btn-primary:hover { border-color: var(--color-action-primary-bg-hover); }
+/* A Banner of words alone, without its icon, in its tone. */
+.banner.banner-plain { display: block; margin: 0; border-radius: var(--radius-lg); color: var(--tone-fg); }
 .notice {
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-lg);
@@ -103,7 +86,6 @@ input::placeholder, textarea::placeholder { color: var(--color-fg-subtle); }
 .heading { display: grid; gap: var(--space-8); }
 .heading .row { justify-content: flex-start; }
 main.page { width: min(880px, 100%); margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
-section.panel { display: grid; gap: var(--space-12); padding: var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-bg-surface); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: var(--space-8) var(--space-4); border-bottom: 1px solid var(--color-border-subtle); vertical-align: middle; }
 th { color: var(--color-fg-muted); font: var(--text-label-small); }
@@ -121,8 +103,6 @@ th.number, td.number { text-align: right; white-space: nowrap; }
 .picks label { display: flex; gap: var(--space-6); align-items: center; font: var(--text-body-small); }
 .picks label code { font: var(--text-code-small); }
 .picks input { width: auto; }
-.muted { color: var(--color-fg-muted); font: var(--text-caption); }
-section.panel.notice code { word-break: break-all; }
 .scroll { overflow-x: auto; }
 pre.message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-code-medium); color: var(--color-fg-default); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-6) var(--space-16); margin: 0; }
