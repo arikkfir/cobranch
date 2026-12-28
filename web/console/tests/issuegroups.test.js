@@ -317,12 +317,16 @@ test("a change waits for a menu of the page, and for none of the shell's", async
       setInSight(leaf.box, true);
       await until(() => server.held.size === 2, "the layout follows its counts and its group");
       showPopover({}, { isConnected: true, closest: (selector) => (selector.split(", ").includes(c.part) ? {} : null) }, { append: (el) => popovers.push(el) });
-      server.change([issue(2)]);
-      await wait(600);
-      assert.deepEqual(shownNumbers(layout.root), c.wantWaits ? ["1", "2"] : ["2"]);
-      popovers.length = 0;
-      await until(() => shownNumbers(layout.root).join() === "2", "the change shows once no menu is open");
-      layout.stop.abort();
+      try {
+        server.change([issue(2)]);
+        await wait(600);
+        assert.deepEqual(shownNumbers(layout.root), c.wantWaits ? ["1", "2"] : ["2"]);
+        popovers.length = 0;
+        await until(() => shownNumbers(layout.root).join() === "2", "the change shows once no menu is open");
+      } finally {
+        popovers.length = 0;
+        layout.stop.abort();
+      }
     });
   }
 });
