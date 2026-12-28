@@ -8,6 +8,7 @@ import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
 import { visibilityTag } from "./organization.js";
 import { base, me } from "./state.js";
+import { secondaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -102,7 +103,7 @@ export function filterMenu(name, glyph, label, options, go) {
   const query = new URLSearchParams(location.search);
   const current = query.get(name) || "";
   const chosen = options.find((o) => o.value === current);
-  const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, glyph ? icon(glyph) : null, h("span", {}, chosen && current ? chosen.word : label), icon("chevron-down"));
+  const button = secondaryButton(chosen && current ? chosen.word : label, { glyph, menu: true });
   button.addEventListener("click", () => popover(button, "start", (close) => options.map((o) => o.divider ? h("hr", { class: "menu-divider" })
     : choice(o.word, o.value === current, () => {
       close();

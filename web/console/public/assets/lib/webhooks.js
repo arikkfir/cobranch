@@ -6,6 +6,7 @@ import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
@@ -60,20 +61,19 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   const list = answer.data.webhooks;
   const newest = (w) => item(w) + "/deliveries?limit=1";
   const lasts = await Promise.all(list.map((w) => newestDelivery(newest(w))));
-  const addButton = () => h("button", { class: "btn btn-primary", type: "button", onclick: () => addWebhook(path, list, inRepository) }, icon("plus"), "Add webhook");
+  const addButton = () => primaryButton("Add webhook", { glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
   if (actions) actions.replaceChildren(addButton());
-  const ghost = (label, onclick) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick }, label);
   const ifMatch = (w) => ({ "If-Match": '"' + w.version + '"' });
   const row = (w, i) => h("tr", {},
     h("td", { class: "cell-two-lines" }, h("code", { title: w.url }, w.url), h("span", {}, formatOf(w))),
     h("td", {}, h("div", { class: "webhook-events" }, eventTags(w.events)),
       w.branches.length || w.issues.length ? h("div", { class: "webhook-watch" }, h("span", { class: "cell-muted" }, "Only"), watchTags(w)) : null),
     lasts[i] ? lastDelivery(lasts[i].data.deliveries[0]) : h("td", {}),
-    h("td", { class: "cell-actions" }, lasts[i] ? ghost("Deliveries", () => showDeliveries(item(w), w).catch(fail)) : null,
-      ghost("Change", () => changeWebhook(item(w), w, ifMatch(w), list, inRepository)),
-      ghost("Delete", () => openDialog({ title: "Delete the webhook to " + hostOf(w.url) + "?", action: "Delete", danger: true,
+    h("td", { class: "cell-actions" }, lasts[i] ? ghostButton("Deliveries", { size: "xs", onclick: () => showDeliveries(item(w), w).catch(fail) }) : null,
+      ghostButton("Change", { size: "xs", onclick: () => changeWebhook(item(w), w, ifMatch(w), list, inRepository) }),
+      ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete the webhook to " + hostOf(w.url) + "?", action: "Delete", danger: true,
         body: h("p", {}, "Cobranch stops posting to it, and its deliveries go with it."),
-        submit: () => api("DELETE", item(w), undefined, ifMatch(w)).then(render) }))));
+        submit: () => api("DELETE", item(w), undefined, ifMatch(w)).then(render) }) })));
   const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Webhooks"),
     h("p", { class: "section-header-description" }, description)), actions ? null : addButton());
   if (follow) [[path, answer.tag], ...list.flatMap((w, i) => (lasts[i] ? [[newest(w), lasts[i].tag]] : []))].forEach(([p, tag]) => follow(p, tag));
@@ -91,8 +91,7 @@ export async function webhooksSections(org, path, { actions, description, fail, 
 // reveal shows a signing secret the API just answered in a Card (Tone=Success), with Copy, as the API never shows it
 // again; I copied it forgets it.
 function reveal(shown) {
-  const copy = h("button", { class: "btn btn-sm", type: "button",
-    onclick: () => navigator.clipboard.writeText(shown.secret).then(() => { copy.textContent = "Copied"; }).catch(() => getSelection().selectAllChildren(text)) }, "Copy");
+  const copy = secondaryButton("Copy", { size: "xs", onclick: () => navigator.clipboard.writeText(shown.secret).then(() => { copy.textContent = "Copied"; }).catch(() => getSelection().selectAllChildren(text)) });
   const text = h("code", {}, shown.secret);
   return h("section", { class: "card card-success" },
     h("div", { class: "card-body" },
@@ -100,7 +99,7 @@ function reveal(shown) {
         (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now: it is shown this once."),
       h("div", { class: "copy-field" }, text, copy),
       h("p", { class: "webhook-secret-note" }, "Each post carries X-Cobranch-Signature: sha256= and the HMAC-SHA256 of its body with this secret. A lost secret can’t be recovered; make a new one with Change.")),
-    h("footer", { class: "card-footer" }, h("button", { class: "btn btn-primary", type: "button", onclick: () => { signedSecret = null; render(); } }, "I copied it")));
+    h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } })));
 }
 
 // webhookForm is the fields of a webhook, as w holds them when it is changed: its receiver's URL, the events it wants,
@@ -114,19 +113,16 @@ function webhookForm(w, listed, inRepository) {
   const branches = input({ name: "branches", maxlength: 4096, placeholder: "live-3, release/2.4", value: w ? branchField(w.branches) : "" });
   const issues = input({ name: "issues", maxlength: 1024, placeholder: "12, 31", value: w ? w.issues.join(", ") : "" });
   let bodyFormat = w ? w.bodyFormat : "event";
-  const formats = [["event", "Event as JSON"], ["text", "Wrapped as text"]].map(([format, label]) => h("button", { type: "button", "aria-pressed": String(format === bodyFormat),
-    onclick: () => { bodyFormat = format; formats.forEach((b, i) => b.setAttribute("aria-pressed", String(i === (format === "event" ? 0 : 1)))); } }, label));
+  const formats = segmentedControl("Body", [{ value: "event", words: "Event as JSON" }, { value: "text", words: "Wrapped as text" }], bodyFormat, (format) => { bodyFormat = format; });
   const rows = h("div", { class: "webhook-headers" });
   const sources = copySources(listed, w ? w.id : null);
-  const addHeader = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => headerRow("", false) }, icon("plus"), "Add header");
-  const copyHeader = h("button", { class: "btn btn-ghost btn-sm", type: "button", title: sources.length ? null : "No other webhook here has a header to copy.",
-    onclick: () => copyRow() }, icon("copy"), "Copy a header");
+  const addHeader = ghostButton("Add header", { size: "xs", glyph: "plus", onclick: () => headerRow("", false) });
+  const copyHeader = ghostButton("Copy a header", { size: "xs", glyph: "copy", title: sources.length ? null : "No other webhook here has a header to copy.", onclick: () => copyRow() });
   const counted = () => {
     addHeader.disabled = rows.children.length >= maxHeaders;
     copyHeader.disabled = !sources.length || rows.children.length >= maxHeaders;
   };
-  const removeButton = () => h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Remove header", title: "Remove header",
-    onclick: (e) => { e.currentTarget.closest(".webhook-header").remove(); counted(); } }, icon("x"));
+  const removeButton = () => iconButton("x", "Remove header", { onclick: (e) => { e.currentTarget.closest(".webhook-header").remove(); counted(); } });
   const headerRow = (name, sealed) => {
     const nameInput = input({ "aria-label": "Header name", required: true, maxlength: 100, value: name, placeholder: "Authorization" });
     const valueInput = input({ "aria-label": "Header value", type: "password", autocomplete: "off", required: sealed ? null : true, placeholder: sealed ? "Sealed · type to replace" : "Value" });
@@ -155,7 +151,7 @@ function webhookForm(w, listed, inRepository) {
       h("span", { class: "field-help" }, "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API.")),
     h("div", { class: "field" }, h("div", { class: "webhook-watches" }, field("Branches", branches), field("Issues", issues)),
       h("span", { class: "field-help" }, watchHelp(inRepository))),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Body"), h("div", { class: "segmented webhook-format" }, formats),
+    h("div", { class: "field" }, h("span", { class: "field-label" }, "Body"), formats,
       h("span", { class: "field-help" }, "Wrapped as text posts {\"text\": \"…\"} with the event inside, as a Claude routine’s API trigger takes it.")),
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Headers"), rows, h("div", { class: "webhook-header-buttons" }, addHeader, copyHeader),
       h("span", { class: "field-help" }, (w ? "Up to four. A sealed value stays as it is unless you type a new one; remove a header to stop sending it."
@@ -193,7 +189,7 @@ function addWebhook(path, listed, inRepository) {
 function changeWebhook(item, w, ifMatch, listed, inRepository) {
   const form = webhookForm(w, listed, inRepository);
   const dialog = openDialog({ title: "Change webhook", action: "Save", body: form.body,
-    lead: h("button", { class: "btn", type: "button", onclick: () => {
+    lead: secondaryButton("New signing secret", { onclick: () => {
       dialog.close();
       openDialog({ title: "Make a new signing secret?", action: "Make a new secret", danger: true,
         body: h("p", {}, "The secret it has stops signing at once: its receiver must take the new one to check the posts after it."),
@@ -202,7 +198,7 @@ function changeWebhook(item, w, ifMatch, listed, inRepository) {
           signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced: true };
           await render();
         } });
-    } }, "New signing secret"),
+    } }),
     submit: () => api("PUT", item, form.value(), ifMatch).then(render) });
   dialog.classList.add("webhook-dialog");
 }

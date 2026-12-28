@@ -1,8 +1,8 @@
 /* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
    organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane with its Chat
    messages, and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
-   components inside them (buttons, icon buttons, menus, avatars, tags, tabs, the segmented control) are
-   components.css's. */
+   components inside them are components.css's (menus, avatars, tags, tabs) and ui/'s (buttons, icon buttons, the
+   segmented control). */
 
 /* The frame: the sidebar, then the top bar over the content, which alone scrolls, and the pane beside it. */
 body.app-body-shell { height: 100vh; overflow: hidden; }
@@ -146,7 +146,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-close { display: none; }
 .app-pane-none { margin: 0; padding: var(--space-16); color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .app-pane-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-12); }
-.app-pane-messages > .btn { align-self: center; }
+.app-pane-messages > button { align-self: center; }
 .app-pane-messages > .app-pane-none { padding: var(--space-4); }
 .app-pane-messages > .empty { margin: auto 0; padding-inline: 0; }
 .app-pane-threads { display: flex; flex-direction: column; gap: var(--space-12); }

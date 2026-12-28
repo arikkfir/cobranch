@@ -38,46 +38,9 @@
    icon/git-branch with the tone of the branch's status, as a Branch link draws it. */
 .status-icon svg { stroke: var(--tone-solid, var(--color-fg-muted)); }
 
-/* Button: Secondary unless a style says otherwise (Primary, Ghost, Danger); Medium unless Small. One Primary per view.
-   Secondary is .btn alone, so .btn-secondary, which says so, changes nothing. */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6);
-  height: var(--size-control-sm); padding: 0 var(--space-12);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
-  background: transparent; color: var(--color-fg-default);
-  font: var(--text-small-medium); white-space: nowrap; text-decoration: none; cursor: pointer;
-}
-.btn:hover { background: var(--fill-bg, var(--color-bg-sunken)); }
-/* A hovered button is a tinted ground for the avatar or the tags in it, which set --fill-bg since it fills the button. */
-.btn:hover > * { --fill-bg: var(--color-bg-surface); }
-.btn-primary { border: 0; background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
-.btn-primary:hover { background: var(--color-action-primary-bg-hover); }
-.btn-ghost { border: 0; background: none; color: var(--color-fg-default); }
-.btn-ghost:hover { background: var(--fill-bg, var(--color-bg-sunken)); }
-/* A Ghost button that deletes, in a row (a label's Delete), reads in the danger tone. */
-.btn-ghost.tone-danger { color: var(--tone-fg); }
-.btn-danger { border: 0; background: var(--color-action-danger-bg); color: var(--color-action-danger-fg); }
-.btn-danger:hover { background: var(--color-action-danger-bg-hover); }
-.btn-sm { height: var(--size-control-xs); padding: 0 var(--space-8); }
-.btn .icon { color: inherit; }
-
-/* Icon button: one icon in a square; Secondary unless Ghost, Medium unless Small. It always has an accessible name and
-   a tooltip (aria-label and title). */
-.icon-btn {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: var(--size-control-sm); height: var(--size-control-sm); padding: 0;
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
-  background: transparent; color: var(--color-fg-default); cursor: pointer;
-}
-.icon-btn:hover { background: var(--fill-bg, var(--color-bg-sunken)); }
-.icon-btn-ghost { border: 0; background: none; color: var(--color-fg-muted); }
-.icon-btn-ghost:hover { background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-default); }
-.icon-btn-sm { width: var(--size-control-xs); height: var(--size-control-xs); }
-.icon-btn .icon { color: inherit; }
-
 /* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
-:is(.btn, .icon-btn, .menu-item, .tab, .segmented > button):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
-:is(.btn, .icon-btn, .menu-item, .tab, .segmented > button, .checkbox > input, .radio > input):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+:is(.menu-item, .tab):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
+:is(.menu-item, .tab, .checkbox > input, .radio > input):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Badge/Branch status, Badge/Annotation, Badge/Review: a status as a tinted pill, its icon, its word and its tone
    (lib/ui/status.js pill). Merged is the inverse tone. */
@@ -348,22 +311,6 @@ a.tag:hover { text-decoration: underline; }
 .menu.menu-panel { gap: var(--space-12); padding: var(--space-12); }
 .menu-panel > .menu-note { padding: 0; }
 
-/* Segmented control: two to four exclusive options side by side (the theme in the user menu) on a sunken track; the
-   chosen one is pressed, a raised surface segment. The borders are drawn inside, as Figma's strokes are. */
-.segmented {
-  display: flex; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-full);
-  background: var(--color-bg-sunken); box-shadow: inset 0 0 0 1px var(--color-border-default);
-}
-.segmented > button {
-  flex: 1; min-width: 0; padding: var(--space-4) var(--space-12); border: 0; border-radius: var(--radius-full);
-  background: none; color: var(--color-fg-muted); font: var(--text-small-medium); white-space: nowrap; cursor: pointer;
-}
-.segmented > button:hover { color: var(--color-fg-default); }
-/* Show counts: each option's count after its label, muted on either segment. */
-.segmented-count { margin-left: var(--space-6); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.segmented > button[aria-pressed="true"] { background: var(--color-bg-surface); color: var(--color-fg-default); }
-.segmented > button[aria-pressed="true"]:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--color-border-default), var(--shadow-raised); }
-
 /* Table/Header cell and Table/Cell: objects of one kind, in a table that is its own card. Header cells are 36px on the
    sunken background in Caption/Medium; body cells are at least 36px above their divider, a second line grows them; body
    rows are divided by border/default and hovered; a cell holds text, Muted metadata, Mono names (SHAs, paths, branches),
@@ -395,9 +342,9 @@ a.tag:hover { text-decoration: underline; }
 .table td.cell-actions { width: 1%; text-align: right; white-space: nowrap; }
 .table td.cell-actions > * + * { margin-left: var(--space-8); }
 .table td.cell-two-lines { padding-block: var(--space-12); }
-.table td a { color: inherit; text-decoration: none; }
-.table td.cell-number a { color: var(--color-fg-link); }
-.table td a:hover { text-decoration: underline; }
+/* A link in a cell is ink, unless it is a Link or a Button of its own. */
+.table td a:where(:not(.link, .button)) { color: inherit; text-decoration: none; }
+.table td a:where(:not(.link, .button)):hover { text-decoration: underline; }
 .cell-two-lines > * { display: block; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .cell-two-lines > :is(:first-child, .icon + *) { margin-top: 0; color: var(--color-fg-default); font: var(--text-body-regular); }
 .cell-two-lines > * + * { margin-top: var(--space-2); }
@@ -437,11 +384,11 @@ a.tag:hover { text-decoration: underline; }
    4px from the row's divider and 8px in, so its label lines up with its column's header. A reader's button is
    disabled, and reads as the plain value rather than faded. Kind=Tags (.cell-tags): labels as Tags, 4px apart. */
 .table td.cell-menu { padding: var(--space-4) var(--space-8); }
-.table td.cell-menu > .btn { max-width: 100%; color: var(--color-fg-default); }
-.table td.cell-menu > .btn:disabled { opacity: 1; }
+.table td.cell-menu > button { max-width: 100%; }
+.table td.cell-menu > button:is(:enabled, :disabled) { color: var(--color-fg-default); }
 /* Its row is hovered with it, so the button is on bg/surface. */
-.table td.cell-menu > .btn:hover > * { --fill-bg: initial; }
-.table td.cell-menu > .btn > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
+.table td.cell-menu > button:hover > * { --fill-bg: initial; }
+.table td.cell-menu > button > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 /* Table/Cell Kind=Progress (.cell-progress): an epic's Meter, which fills the cell, then how many of its issues are delivered. */
 .cell-progress { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -527,8 +474,7 @@ form.card { gap: var(--space-8); }
 .card-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .card-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
 .card-meta { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-.card-header > a { color: var(--color-fg-link); font: var(--text-small-regular); text-decoration: none; white-space: nowrap; }
-.card-header > a:hover { text-decoration: underline; }
+.card-header > .link { font: var(--text-small-regular); white-space: nowrap; }
 .card-body { display: grid; gap: var(--space-12); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
 .card > :is(.table, .list) { border: 0; border-radius: 0; }
 /* A card's note: the muted Small/Regular line a card shows in place of what it lists while it has none. */
@@ -603,11 +549,9 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .fact-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16); }
 .fact-label { flex: none; width: 104px; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
-:is(.fact-value, .fact-value > span) > a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
-:is(.fact-value, .fact-value > span) > a:not(.principal):hover { text-decoration: underline; }
-.fact-value > .btn-ghost { flex-wrap: wrap; justify-content: flex-start; height: auto; min-height: var(--size-control-xs); text-align: left; }
+.fact-value > button { flex-wrap: wrap; justify-content: flex-start; height: auto; min-height: var(--size-control-xs); color: var(--color-fg-default); text-align: left; }
 /* A subject line as the value (an issue's epic) wraps beside its icon. */
-.fact-value > .btn-ghost:has(> .subject-line) { flex-wrap: nowrap; white-space: normal; }
+.fact-value > button:has(> .subject-line) { flex-wrap: nowrap; white-space: normal; }
 /* The value of a property on which several objects differ, Mixed, is muted. */
 .fact-mixed { color: var(--color-fg-muted); }
 /* Kind=Person (.fact-row-person) is a person as the value: their 32px avatar, then their name in Body/Medium

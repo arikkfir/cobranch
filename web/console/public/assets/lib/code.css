@@ -45,7 +45,6 @@
 .file-header > .icon { color: var(--color-fg-muted); }
 .file-name { flex: none; max-width: 40%; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); letter-spacing: var(--text-body-large-semibold-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .file-facts { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
-.file-views { width: 240px; }
 .file-lines { padding: var(--space-8) 0; overflow-x: auto; }
 .file-lines-rows { display: grid; width: max-content; min-width: 100%; }
 .file-line { display: flex; align-items: center; gap: var(--space-16); height: 22px; padding: 0 var(--space-16); font: var(--text-code-small-regular); }

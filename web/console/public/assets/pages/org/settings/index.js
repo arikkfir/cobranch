@@ -8,6 +8,7 @@ import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
+import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { banner } from "../../../lib/ui/containers.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -53,7 +54,7 @@ async function showGeneral(org, main, can) {
   };
   // card is a form whose fields change together, with Save in its footer for a viewer who may.
   const card = (body, fields) => {
-    const save = h("button", { class: "btn btn-primary", type: "submit" }, "Save");
+    const save = primaryButton("Save", { type: "submit" });
     return h("form", { class: "card", onsubmit: (e) => { e.preventDefault(); change(fields(), save); } },
       h("div", { class: "card-body" }, body), manage ? h("footer", { class: "card-footer" }, save) : null);
   };
@@ -144,8 +145,7 @@ function providerRows(org, providers, manage, change) {
   };
   return h("section", { class: "card" }, providers.map((p) => {
     const enabled = allowed(p);
-    const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", disabled: enabled && on.length === 1,
-      title: enabled && on.length === 1 ? "At least one provider stays enabled." : null, onclick: () => toggle(p, button) }, enabled ? "Disable" : "Enable");
+    const button = ghostButton(enabled ? "Disable" : "Enable", { size: "xs", disabled: enabled && on.length === 1, title: enabled && on.length === 1 ? "At least one provider stays enabled." : null, onclick: () => toggle(p, button) });
     return h("div", { class: "card-row" }, icon("globe"),
       h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, p.name || p.id),
         h("span", { class: "card-row-meta" }, enabled ? "Members may sign in with it" : "Members can't sign in with it")),

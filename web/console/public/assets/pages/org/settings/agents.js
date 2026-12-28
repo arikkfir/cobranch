@@ -12,6 +12,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { opensCard } from "../../../lib/principal.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
+import { destructiveButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
 import { banner, emptyState } from "../../../lib/ui/containers.js";
 import { usernameField } from "../../../lib/usernames.js";
 
@@ -57,7 +58,7 @@ async function showAgents(org, main, can, editing, saved = false) {
     : h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent."));
   main.replaceChildren(error.el, saved ? banner("success", null, "Saved.") : "",
     sectionHeader("Agents", "Each agent runs on one model with its own instructions, the secrets it may use, an optional cap, and the grants that say what it may touch.",
-      can("agents.create") ? h("button", { class: "btn btn-primary", type: "button", onclick: () => newAgent(org, can).catch(error.fail) }, icon("plus"), "New agent") : ""),
+      can("agents.create") ? primaryButton("New agent", { glyph: "plus", onclick: () => newAgent(org, can).catch(error.fail) }) : ""),
     table, ...(declared.length ? repositoryAgents(org, declared, models, report, monthly) : []), open ? await editor(org, open, can, models, redraw) : "");
   if (!open) followLists([[path, list.tag], ...(modelList ? [[modelsPath, modelList.tag]] : [])], () => error.el.isConnected, () => redraw(editing, saved));
 }
@@ -93,7 +94,7 @@ function rowMenu(org, a, can) {
     a.repositoryID ? ["Open its lines", "file", () => go(declaredIn(org, a).slice(base.length - 1))] : null,
     can("org.principals.manage") && !a.builtIn && !a.repositoryID ? ["Delete " + a.name, "trash-2", () => remove(org, a), true] : null,
   ].filter(Boolean);
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More for " + a.name, title: "More for " + a.name }, icon("ellipsis"));
+  const button = iconButton("ellipsis", "More for " + a.name, { "aria-haspopup": "menu" });
   button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run, danger]) =>
     h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
   return button;
@@ -124,11 +125,11 @@ async function editor(org, a, can, models, redraw) {
   const instructions = textarea({ maxlength: 20000, rows: 5 });
   instructions.value = a.instructions;
   const secrets = secretLines(a, ownSecrets, manage);
-  const save = h("button", { class: "btn btn-primary", type: "submit" }, "Save");
+  const save = primaryButton("Save", { type: "submit" });
   const changes = { name, username, description, image, instructions, cap, model, readKey, secrets };
   return h("form", { class: "card settings-agent", onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, a.name), h("span", { class: "card-meta" }, "editing"),
-      manage && !a.builtIn ? h("button", { class: "btn btn-danger btn-sm", type: "button", onclick: () => remove(org, a) }, "Delete agent") : ""),
+      manage && !a.builtIn ? destructiveButton("Delete agent", { size: "xs", onclick: () => remove(org, a) }) : ""),
     h("div", { class: "card-body" }, error.el,
       h("div", { class: "settings-agent-fields" }, field("Name", name), username.el,
         field("Model", selectBox(model), manage ? [modelHelp, can("org.grants.manage") ? checkbox(readKey, "Let it read the new model's provider key") : ""] : "Changed by whoever manages the organization's principals."),
@@ -137,7 +138,7 @@ async function editor(org, a, can, models, redraw) {
       field("Image", image, manage ? "Optional. The container image its tasks run in, with sh, git and the tools they need, such as ghcr.io/acme/tools:1.4." : "Changed by whoever manages the organization's principals."),
       field("Instructions", markCode(instructions), "What the agent is told before every task."),
       secrets.el, grantsField(org, a, can, () => redraw(a.id))),
-    h("footer", { class: "card-footer" }, h("button", { class: "btn", type: "button", onclick: () => go(tabPath(org)) }, "Cancel"), save));
+    h("footer", { class: "card-footer" }, secondaryButton("Cancel", { onclick: () => go(tabPath(org)) }), save));
 }
 
 // modelPicker is the picker of agent a's model (current, a modelKey) for a viewer who may change it when manage says
@@ -211,14 +212,14 @@ function secretLines(a, ownSecrets, manage) {
     const pick = h("select", { required: true, "aria-label": "Secret", disabled: !manage }, ownSecrets.map((s) => h("option", { value: s.id, selected: s.id === id }, s.label)),
       id && !ownSecrets.some((s) => s.id === id) ? h("option", { value: id, selected: true }, "A secret you don't manage") : "");
     const el = h("div", { class: "settings-agent-secret" }, name, selectBox(pick),
-      manage ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Remove", title: "Remove", onclick: () => el.remove() }, icon("x")) : "");
+      manage ? iconButton("x", "Remove", { onclick: () => el.remove() }) : "");
     el.named = () => [name.value.trim(), pick.value];
     return el;
   };
   lines.append(...Object.entries(a.secrets).map(([env, id]) => line(env, id)));
   const value = () => Object.fromEntries([...lines.children].map((el) => el.named()));
   const el = h("div", { class: "field" }, h("span", { class: "field-label" }, "Secrets"), lines,
-    manage && ownSecrets.length ? h("div", {}, h("button", { class: "btn btn-sm", type: "button", onclick: () => lines.append(line()) }, icon("plus"), "Add secret")) : "",
+    manage && ownSecrets.length ? h("div", {}, secondaryButton("Add secret", { size: "xs", glyph: "plus", onclick: () => lines.append(line()) })) : "",
     h("span", { class: "field-help" }, "From Settings · Secrets. Each goes in a task's environment under its name, if the agent may read it: grant it Secret reader on the secret."));
   return { el, value, changed: () => JSON.stringify(Object.entries(value()).sort()) !== JSON.stringify(Object.entries(a.secrets).sort()) };
 }
@@ -230,12 +231,11 @@ function grantsField(org, a, can, done) {
   const revoke = (g) => api("DELETE", revokePath(org.slug, a.id, g)).then(done);
   const where = (g) => g.repositorySlug || "the organization";
   const row = (g) => h("tr", {}, h("td", {}, g.repositorySlug || "The organization"), h("td", {}, g.roleName),
-    h("td", { class: "cell-actions" }, manage ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Revoke " + grantName(g), title: "Revoke",
-      onclick: () => ask("Revoke " + g.roleName + " on " + where(g) + "?", a.name + "'s tasks lose what the role gives them there.", "Revoke", () => revoke(g)) }, icon("trash-2")) : ""));
+    h("td", { class: "cell-actions" }, manage ? iconButton("trash-2", "Revoke " + grantName(g), { title: "Revoke", onclick: () => ask("Revoke " + g.roleName + " on " + where(g) + "?", a.name + "'s tasks lose what the role gives them there.", "Revoke", () => revoke(g)) }) : ""));
   return h("div", { class: "field" }, h("span", { class: "field-label" }, "Grants"),
     a.grants.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Scope"), h("th", {}, "Role"), h("th", { "aria-label": "Actions" }))), h("tbody", {}, a.grants.map(row)))
       : h("p", { class: "field-help" }, "None: its tasks may touch nothing."),
-    manage ? h("div", {}, h("button", { class: "btn btn-sm", type: "button", onclick: () => addGrant(org, a, done) }, icon("plus"), "Add grant")) : "");
+    manage ? h("div", {}, secondaryButton("Add grant", { size: "xs", glyph: "plus", onclick: () => addGrant(org, a, done) })) : "");
 }
 
 // addGrant asks for a role at the organization or on one of its repositories and gives it to agent a there. At the

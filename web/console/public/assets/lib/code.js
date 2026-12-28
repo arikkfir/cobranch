@@ -16,6 +16,7 @@ import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
+import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -65,8 +66,7 @@ function splitRef(parts, names) {
 export function refPicker(branches, tags, ref, link) {
   const isTag = !branches.some((b) => b.name === ref) && tags.some((t) => t.name === ref);
   const sha = !isTag && !branches.some((b) => b.name === ref) && /^[0-9a-f]{40,64}$/.test(ref);
-  const button = h("button", { class: "btn ref-picker", type: "button", "aria-haspopup": "menu", "aria-expanded": "false", title: ref },
-    icon(isTag ? "tag" : sha ? "git-commit-horizontal" : "git-branch"), h("span", { class: "ref-picker-name" }, sha ? shortSHA(ref) : ref), icon("chevron-down"));
+  const button = secondaryButton(h("span", { class: "ref-picker-name" }, sha ? shortSHA(ref) : ref), { glyph: isTag ? "tag" : sha ? "git-commit-horizontal" : "git-branch", menu: true, class: "ref-picker", "aria-expanded": "false", title: ref });
   button.addEventListener("click", () => popover(button, "start", (close) => {
     const item = (glyph, name) => h("a", { class: "menu-item", role: "menuitemradio", "aria-checked": String(name === ref), href: link(name), "data-nav": "",
       onclick: close }, icon(glyph), h("span", { class: "ref-menu-name" }, name));
@@ -207,7 +207,7 @@ function marked(path, at) {
 // it has nothing to clone yet.
 export function cloneMenu(anchor, org, repo, push) {
   const path = "/" + org.slug + "/" + repo.slug + ".git";
-  const settings = (text) => h("a", { class: "link", href: base + "settings", "data-nav": "" }, text);
+  const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
   const way = (label, url) => h("div", { class: "field" }, h("span", { class: "field-label" }, label),
     h("div", { class: "clone-url" }, h("code", { title: url }, url), copyButton(url)));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
@@ -231,7 +231,7 @@ function noFiles(org, repo) {
 
 // copyButton copies text, and says Copied for two seconds once it has.
 export function copyButton(text, label = "Copy") {
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", title: label }, "Copy");
+  const button = ghostButton("Copy", { size: "xs", title: label });
   button.onclick = () => navigator.clipboard.writeText(text).then(() => {
     button.textContent = "Copied";
     setTimeout(() => { button.textContent = "Copy"; }, 2000);
@@ -241,7 +241,7 @@ export function copyButton(text, label = "Copy") {
 
 // copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.
 export function copyIcon(text, label) {
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": label, title: label }, icon("copy"));
+  const button = iconButton("copy", label);
   button.onclick = () => navigator.clipboard.writeText(text).then(() => {
     button.replaceChildren(icon("check"));
     setTimeout(() => button.replaceChildren(icon("copy")), 2000);
@@ -267,8 +267,7 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
   if (what) return emptyState(...what);
-  const again = h("button", { class: "btn btn-primary", type: "button", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) },
-    icon("refresh-cw"), "Try again");
+  const again = primaryButton("Try again", { glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
   return isFile ? emptyState("circle-x", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again)
     : emptyState("circle-x", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again);
 }
@@ -310,7 +309,7 @@ function latestCommit(at, ref, dir, commit, last, commits) {
   const who = c ? authorParts(c.author, { size: 24 }) : null;
   const text = c ? h("div", { class: "last-commit-text" }, h("a", { class: "last-commit-title", href: at.commit(c.sha), "data-nav": "" }, subject(c.message)),
     h("span", { class: "last-commit-meta" }, who.name, h("span", { title: whenExactly(c.author.at) }, " committed " + fromNow(c.author.at))))
-    : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", h("a", { class: "link", href: at.commit(commit), "data-nav": "" }, shortSHA(commit))));
+    : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", link(shortSHA(commit), at.commit(commit), { inSentence: true, "data-nav": "" })));
   return h("section", { class: "card last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
     c ? h("a", { class: "last-commit-sha", href: at.commit(c.sha), "data-nav": "" }, shortSHA(c.sha)) : null, historyLink));
 }
@@ -360,7 +359,7 @@ const language = (name) => {
 // the view its reader picked, and brings no line into view.
 async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   const name = file.split("/").pop();
-  const historyLink = h("a", { class: "btn btn-ghost btn-sm", href: at.history(ref, false, file), "data-nav": "" }, icon("clock"), "History");
+  const historyLink = ghostButton("History", { size: "xs", glyph: "clock", href: at.history(ref, false, file), "data-nav": "" });
   const facts = h("span", { class: "file-facts" });
   const card = (glyph, factList, actions, ...body) => {
     facts.textContent = factList.filter(Boolean).join(" · ");
@@ -371,10 +370,10 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
     f = await api("GET", path + "/blob?" + new URLSearchParams({ ref, path: file }));
   } catch (err) {
     if (err.code === "path.directory") return go(at.tree(ref, file).slice(base.length - 1), true), [];
-    const raw = h("a", { class: "btn btn-ghost btn-sm", href: at.raw(ref, file), target: "_blank", rel: "noopener" }, "Raw");
+    const raw = ghostButton("Raw", { size: "xs", href: at.raw(ref, file), target: "_blank", rel: "noopener" });
     return [card("file-code", [language(name)], [raw, historyLink], h("div", { class: "empty-centred" }, unreadable(err, repo, ref, file, true)))];
   }
-  const download = (cls, label) => h("a", { class: cls, href: at.raw(f.commitSHA, f.path, true) }, label);
+  const fileAddress = at.raw(f.commitSHA, f.path, true);
   const type = f.name.includes(".") ? f.name.split(".").pop().toUpperCase() : null;
   if (f.kind === "symlink") {
     const target = f.path.split("/").slice(0, -1).concat(f.text.split("/")).reduce((p, n) => (n === ".." ? p.slice(0, -1) : n === "." || !n ? p : [...p, n]), []).join("/");
@@ -387,12 +386,12 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
     img.addEventListener("load", () => {
       if (img.naturalWidth) facts.textContent = [img.naturalWidth + " × " + img.naturalHeight, size(f.size), type].join(" · ");
     });
-    return [card("file-code", [size(f.size), type], [download("btn btn-sm", "Download"), historyLink], h("div", { class: "file-image" }, img))];
+    return [card("file-code", [size(f.size), type], [secondaryButton("Download", { size: "xs", href: fileAddress }), historyLink], h("div", { class: "file-image" }, img))];
   }
   if (f.binary || f.truncated) {
-    return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [download("btn btn-sm", "Download"), historyLink],
+    return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [secondaryButton("Download", { size: "xs", href: fileAddress }), historyLink],
       h("div", { class: "empty-centred" }, emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
-        download("btn btn-primary", "Download " + size(f.size)))))];
+        primaryButton("Download " + size(f.size), { href: fileAddress }))))];
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
@@ -401,18 +400,18 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
   const blame = count ? blameButton(path, at, f, code, fileView.source) : null;
-  const actions = [h("a", { class: "btn btn-ghost btn-sm", href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" }, "Raw"),
+  const actions = [ghostButton("Raw", { size: "xs", href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" }),
     blame && blame.button, historyLink, copyIcon(f.text, "Copy the file's text")];
   return [card("file-code", fileFacts, [fileView.views, actions], blame && blame.banner, fileView.body), await lines.panel()].filter(Boolean);
 }
 
 // blameButton is a text file's Blame button, which shows beside each of its lines, as File · Blame draws them, the
 // commit that last changed it: once per run of lines from one commit, its author, its title and when, over a strip
-// whose strength says how recent it is among the file's commits; the button, Secondary then, hides them again. The
+// whose strength says how recent it is among the file's commits; the button, pressed then, hides them again. The
 // page's ?blame keeps it on, so a link shows it too. A Markdown file shows its source to show its blame.
 function blameButton(path, at, f, code, source) {
   const { el: banner, fail } = failure();
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-pressed": "false", title: "Show who last changed each line" }, "Blame");
+  const button = ghostButton("Blame", { size: "xs", "aria-pressed": "false", title: "Show who last changed each line" });
   let blame = null, on = false;
   const set = async (want) => {
     if (want) {
@@ -429,7 +428,6 @@ function blameButton(path, at, f, code, source) {
       annotate(code, blame, at);
     } else unannotate(code);
     on = want;
-    button.className = want ? "btn btn-sm" : "btn btn-ghost btn-sm";
     button.setAttribute("aria-pressed", String(want));
     button.title = want ? "Hide who last changed each line" : "Show who last changed each line";
     button.replaceChildren(...(want ? ["Blame", icon("x")] : ["Blame"]));
@@ -541,15 +539,14 @@ export async function mdxFrame(page) {
 // names lines, and the segmented control that picks between them. Drawn again, it shows the view that shows now.
 function renderedFile(preview, code, lines, again) {
   const pressed = again ? document.querySelector('.file-views [aria-pressed="true"]') : null;
-  const atLines = pressed ? pressed.textContent === "Source" : lines.picked() !== null;
+  const atLines = pressed ? pressed.getAttribute("value") === "source" : lines.picked() !== null;
   (atLines ? preview : code).hidden = true;
-  const view = (label, shown) => h("button", { type: "button", "aria-pressed": String(shown), onclick: (e) => {
-    preview.hidden = label !== "Preview";
-    code.hidden = label === "Preview";
-    e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
-  } }, label);
-  const views = h("div", { class: "segmented file-views", role: "group", "aria-label": "View" }, view("Preview", !atLines), view("Source", atLines));
-  return { views, body: [preview, code], source: () => views.lastChild.click() };
+  const show = (view) => {
+    preview.hidden = view !== "preview";
+    code.hidden = view === "preview";
+  };
+  const views = segmentedControl("View", [{ value: "preview", words: "Preview" }, { value: "source", words: "Source" }], atLines ? "source" : "preview", show, { size: "s", class: "file-views" });
+  return { views, body: [preview, code], source: () => { chooseSegment(views, "source"); show("source"); } };
 }
 
 // fileLines is a text's lines, each numbered: a click on a line's number picks that line and a shift-click the lines
@@ -639,7 +636,7 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   let form = null;
   if (can("messages.post")) {
     const body = textarea({ name: "body", required: true, maxlength: 20000, rows: 4 });
-    const button = h("button", { class: "btn btn-primary", type: "submit" }, "Start thread");
+    const button = primaryButton("Start thread", { type: "submit" });
     const startThread = (e) => {
       e.preventDefault();
       button.disabled = true;

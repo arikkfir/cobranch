@@ -19,8 +19,12 @@ class Element {
   replaceChildren(...children) { this.children = []; this.append(...children); }
   replaceWith(el) { el.parent = this.parent; this.parent.children.splice(this.parent.children.indexOf(this), 1, el); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
-  // querySelector finds the last class its selector names, which is all this page's selectors need.
-  querySelector(selector) { return find(this, hasClass(selector.split(".").pop())); }
+  prepend(child) { this.children.unshift(child); child.parent = this; }
+  // querySelector finds a type, or the last class its selector names, which is all this page's selectors need.
+  querySelector(selector) {
+    const type = /^\[type="(\w+)"\]$/.exec(selector);
+    return find(this, type ? (el) => el.getAttribute("type") === type[1] : hasClass(selector.split(".").pop()));
+  }
   showModal() { this.open = true; }
   close() { this.open = false; this.listeners.close?.(); }
   focus() { focused = this; }
@@ -88,7 +92,7 @@ test("only who manages a repository is offered its deletion", async (t) => {
     await t.test(c.name, async () => {
       const main = await shown(c.permissions, c.organization);
       assert.equal(textOf(main).includes("Danger zone"), c.want);
-      assert.equal(!!find(main, hasClass("btn-danger")), c.want);
+      assert.equal(!!find(main, hasClass("button-destructive")), c.want);
     });
   }
 });
@@ -107,8 +111,8 @@ test("the dialog says how many issues go with the repository", async (t) => {
     await t.test(c.name, async () => {
       [countedFilters, countAnswer] = [[], c.answer];
       document.body.replaceChildren();
-      const button = find(await shown(c.permissions ?? ["repo.manage", "issues.read"]), hasClass("btn-danger"));
-      const opened = button.listeners.click();
+      const button = find(await shown(c.permissions ?? ["repo.manage", "issues.read"]), hasClass("button-destructive"));
+      const opened = button.listeners.click({ currentTarget: button });
       assert.equal(button.disabled, true, "a second click opens no second dialog");
       await opened;
       assert.equal(button.disabled, false);
@@ -132,9 +136,10 @@ test("the dialog deletes the repository once its URL name is typed, or says why 
     await t.test(c.name, async () => {
       [moves, deletions, deletionAnswer] = [[], [], c.answer];
       document.body.replaceChildren();
-      await find(await shown(["repo.manage"]), hasClass("btn-danger")).listeners.click();
+      const opener = find(await shown(["repo.manage"]), hasClass("button-destructive"));
+      await opener.listeners.click({ currentTarget: opener });
       const dialog = find(document.body, hasClass("dialog"));
-      const button = find(dialog, hasClass("btn-danger"));
+      const button = find(dialog, hasClass("button-destructive"));
       const typed = find(dialog, (el) => el.tagName === "INPUT");
       const banner = find(dialog, hasClass("banner"));
       assert.match(textOf(dialog), /Delete web\?.*other mirrors keep what they hold\. This can’t be undone\..*Type web to confirm/);

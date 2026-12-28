@@ -7,6 +7,7 @@ import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
+import { ghostButton, iconButton, secondaryButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
@@ -23,8 +24,6 @@ const day = 24 * 60 * 60 * 1000;
 const card = (title, meta, action, ...body) => h("section", { class: "card" },
   h("header", { class: "card-header" }, h("h2", { class: "card-title" }, title), meta ? h("span", { class: "card-meta" }, meta) : null, action || null), ...body);
 
-// button is B's small Button, with its icon before its label.
-const button = (glyph, label, onclick) => h("button", { class: "btn btn-sm", type: "button", onclick }, icon(glyph), h("span", {}, label));
 
 // ago is how long ago a moment was, as a table of the viewer's things says it: 2 minutes ago, 3 days ago, 2 weeks
 // ago, 4 months ago.
@@ -46,7 +45,7 @@ function ago(at) {
 // drawn here, and choosing again retries it.
 function showPreferences(main) {
   const error = banner("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
-    h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Dismiss", title: "Dismiss", onclick: () => { error.hidden = true; } }, icon("x")));
+    iconButton("x", "Dismiss", { onclick: () => { error.hidden = true; } }));
   error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
   main.replaceChildren(pageHeader({ title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
@@ -75,11 +74,10 @@ function profile(refresh) {
   const email = me.emails && me.emails.length ? me.emails[0].email : "";
   const fact = (name, kind, ...value) => h("div", { class: "fact-row" + (kind ? " fact-row-" + kind : "") }, h("span", { class: "fact-label" }, name), h("div", { class: "fact-value" }, value));
   const member = orgs.length ? orgs.map((o) => o.name).join(", ") : "No organization yet";
-  return card("Profile", null, button("log-out", "Log out", signOut),
+  return card("Profile", null, secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }),
     fact("Name", "person", avatar(me.displayName, false, 32),
       h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, me.displayName), email ? h("span", { class: "fact-person-email" }, email) : null)),
-    fact("Username", null, h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-label": "Username " + me.username + ": change it",
-      onclick: () => changeUsername(refresh) }, me.username, icon("pencil"))),
+    fact("Username", null, ghostButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
     fact("Member of", null, member));
 }
 
@@ -113,9 +111,9 @@ function tokensCard(tokens, refresh, fail) {
   const row = (t) => h("tr", {}, h("td", {}, h("div", { class: "row-text" }, h("code", { class: "cell-mono" }, t.name), h("span", { class: "row-meta", title: t.permissions.join(", ") }, scope(t)))),
     h("td", {}, ago(t.createdAt)), h("td", {}, t.lastUsedAt ? ago(t.lastUsedAt) : "never"), h("td", {}, ends(t)),
     h("td", { class: "cell-actions" },
-      h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Edit permissions of " + t.name, title: "Edit permissions", onclick: () => editToken(t, refresh) }, icon("pencil")),
-      h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Revoke " + t.name, title: "Revoke", onclick: () => revoke(t).catch(fail) }, icon("x"))));
-  return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", button("plus", "New token", () => newToken(refresh)),
+      iconButton("pencil", "Edit permissions of " + t.name, { title: "Edit permissions", onclick: () => editToken(t, refresh) }),
+      iconButton("x", "Revoke " + t.name, { title: "Revoke", onclick: () => revoke(t).catch(fail) })));
+  return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", secondaryButton("New token", { size: "xs", glyph: "plus", onclick: () => newToken(refresh) }),
     tokens.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Token", "Created", "Last used", "Expires"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, tokens.map(row)))
       : emptyState("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
@@ -130,7 +128,7 @@ function appsCard(apps, refresh, fail) {
   const twoLines = (first, second) => h("div", { class: "row-text" }, h("span", {}, first), h("span", { class: "row-meta" }, second));
   const row = (a) => h("tr", {}, h("td", {}, twoLines(a.app.name, appFrom(a))), h("td", {}, twoLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
     h("td", {}, ago(a.createdAt)), h("td", {}, a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
-    h("td", { class: "cell-actions" }, h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => end(a).catch(fail) }, "End access")));
+    h("td", { class: "cell-actions" }, ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) })));
   return card("Connected apps", apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null, null,
     apps.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["App", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, apps.map(row)))
@@ -143,8 +141,8 @@ function keysCard(keys, refresh, fail) {
   const remove = (k) => ask("Delete " + k.name + "?", "Git over SSH no longer signs in with it. This can't be undone.", "Delete",
     () => api("DELETE", "/me/ssh-keys/" + k.id).then(() => refresh()));
   const row = (k) => h("tr", {}, h("td", {}, k.name), h("td", { class: "cell-mono cell-muted" }, k.fingerprint), h("td", {}, ago(k.createdAt)),
-    h("td", {}, h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Delete " + k.name, title: "Delete", onclick: () => remove(k).catch(fail) }, icon("x"))));
-  return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", button("plus", "Add key", () => addKey(refresh)),
+    h("td", {}, iconButton("x", "Delete " + k.name, { title: "Delete", onclick: () => remove(k).catch(fail) })));
+  return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }),
     keys.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Key", "Fingerprint", "Added"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, keys.map(row)))
       : emptyState("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
@@ -172,9 +170,8 @@ function accessCard(grants, refresh, fail) {
     () => api("DELETE", "/me/artifact-access/" + g.principalID).then(() => refresh()));
   const row = (g) => h("tr", {}, h("td", {}, principal(g, { org: g.org, record: g.record })),
     h("td", {}, accessRoles[g.role] || g.role),
-    h("td", {}, h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Stop sharing with " + g.displayName, title: "Stop sharing",
-      onclick: () => unshare(g).catch(fail) }, icon("x"))));
-  return card("Artifact access", grants.length === 1 ? "1 grant" : grants.length + " grants", button("plus", "Share", () => shareArtifacts(refresh, fail)),
+    h("td", {}, iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g).catch(fail) })));
+  return card("Artifact access", grants.length === 1 ? "1 grant" : grants.length + " grants", secondaryButton("Share", { size: "xs", glyph: "plus", onclick: () => shareArtifacts(refresh, fail) }),
     grants.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Who", "Access"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, grants.map(row)))
       : emptyState("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
@@ -195,7 +192,7 @@ async function shareArtifacts(refresh, fail) {
     h("p", {}, "They reach every artifact you own in each organization you share with them, those agents write for you later included."),
     field("With", h("div", { class: "select" }, principalSelect)),
     field("Access", h("div", { class: "select" }, role), "Listing shows their titles; reading opens them."),
-  ], "Share", "btn-primary", () => {
+  ], "Share", () => {
     if (!principalSelect.value) throw new Error("Pick a member or an agent to share with.");
     return api("POST", "/me/artifact-access", { principalID: principalSelect.value, role: role.value }).then(() => refresh());
   });
@@ -223,7 +220,7 @@ export function editToken(t, refresh) {
   dialog("Edit permissions", [
     h("p", {}, "What " + t.name + " may do, as far as your roles give it too. Its secret and its expiry stay the same, and its next request follows the change."),
     picks.el,
-  ], "Save", "btn-primary", () => api("PATCH", "/me/tokens/" + t.id, { permissions: picks.chosen() },
+  ], "Save", () => api("PATCH", "/me/tokens/" + t.id, { permissions: picks.chosen() },
     { "Content-Type": "application/merge-patch+json", "If-Match": `"${t.version}"` }).then(() => refresh()));
 }
 
@@ -238,7 +235,7 @@ function newToken(refresh) {
     field("Name", name, "What it's for, so you know which to revoke."),
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Permissions"), picks.el, h("p", { class: "field-help" }, "Reading and pushing to repositories is what Git needs.")),
     lifetime.el,
-  ], "Make the token", "btn-primary", () => {
+  ], "Make the token", () => {
     if (!name.value.trim()) throw new Error("Name the token, so you know which to revoke.");
     return api("POST", "/me/tokens", { name: name.value.trim(), permissions: picks.chosen(), ...lifetime.value() }).then(refresh);
   });
@@ -252,7 +249,7 @@ function addKey(refresh) {
   dialog("Add an SSH key", [
     field("Public key", publicKey, "The line of your .pub file: Ed25519, ECDSA, or RSA of 2048 bits or more."),
     field("Name", name, "What it's for; the key's comment when empty."),
-  ], "Add the key", "btn-primary", () => {
+  ], "Add the key", () => {
     if (!publicKey.value.trim()) throw new Error("Paste the public key: the line of your .pub file.");
     return api("POST", "/me/ssh-keys", { name: name.value.trim(), publicKey: publicKey.value.trim() }).then(() => refresh());
   });
@@ -262,9 +259,9 @@ function addKey(refresh) {
 // revealToken shows a personal token just made, which the API never shows again.
 function revealToken(createdToken) {
   const code = h("code", {}, createdToken.secret);
-  const copy = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => {
+  const copy = ghostButton("Copy", { size: "xs", onclick: () => {
     navigator.clipboard.writeText(createdToken.secret).then(() => { copy.textContent = "Copied"; }).catch(() => { getSelection().selectAllChildren(code); });
-  } }, "Copy");
+  } });
   return banner("success", "Copy " + createdToken.token.name + " now",
     ["It is shown here and never again. Give it to Git as your password, with any user name: ", code], copy);
 }

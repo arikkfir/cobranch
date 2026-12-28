@@ -16,6 +16,7 @@ import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
+import { ghostButton, link, primaryButton, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
@@ -76,6 +77,11 @@ export const hiddenTask = (t) => t.private && !t.title;
 // private conversation, which opens no page.
 export const taskLink = (org, t, cls, ...children) => hiddenTask(t) ? h("span", { class: cls }, ...children)
   : h("a", { class: cls, href: taskPage(org, t), "data-nav": "" }, ...children);
+// taskTitleLink is a Link to t's page by its number and title, or these alone where the task opens no page (taskLink).
+export function taskTitleLink(org, t, cls) {
+  const words = "#" + t.number + " " + taskTitle(t);
+  return hiddenTask(t) ? h("span", { class: cls }, words) : link(words, taskPage(org, t), { class: cls, "data-nav": "" });
+}
 // place is where a task works: its repository and branch, or anywhere.
 const place = (t) => t.repositorySlug ? [t.repositorySlug, t.branch].filter(Boolean).join(" · ") : "Anywhere";
 
@@ -182,7 +188,7 @@ export async function showAgent(org, main, can, id) {
     a.retiredAt ? banner("warning", "Retired", "Main's /cobranch.yaml no longer declares " + a.name + ", so it takes no new task and holds nothing on " +
       a.repositorySlug + ". Declared there again under its name, it comes back.") : "",
     a.model || a.retiredAt ? "" : banner("warning", "No model yet", "Pick a model in Settings · Agents. Until then " + a.name + " can't take a task.",
-      mayEdit(a, can) ? h("a", { class: "btn btn-ghost btn-sm", href: editorPage(org, a), "data-nav": "" }, "Open Settings · Agents") : ""),
+      mayEdit(a, can) ? ghostButton("Open Settings · Agents", { size: "xs", href: editorPage(org, a), "data-nav": "" }) : ""),
     h("div", { class: "agent-columns" },
       h("div", { class: "agent-column" }, ...taskCards(org, a, can, tasks, working, refresh)),
       h("div", { class: "agent-column" }, factsCard(a, providers, report), activityCard(a, tasks))));
@@ -210,16 +216,15 @@ function agentHeader(org, a, can, tasks, refresh) {
   const meta = h("p", { class: "page-header-description agent-header-meta" }, separated([a.provider ? providerName(a.provider) : "", a.model || (a.retiredAt ? "" : "no model yet"), origin,
     a.description || (tasks.length ? "" : "no tasks")]));
   meta.title = meta.textContent;
-  const assign = can("agents.assign") && !a.retiredAt ? h("button", { class: "btn btn-primary", type: "button", disabled: !a.model,
-    title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }, icon("plus"), "Assign a task") : "";
+  const assign = can("agents.assign") && !a.retiredAt ? primaryButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   return h("header", { class: "page-header agent-header" }, avatar(a.name, true, 40),
     h("div", { class: "page-header-text" },
       h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent"),
         retiredBadge(a) || statusBadge(tasks.some(workingTask))),
       meta),
     h("div", { class: "page-header-actions" },
-      a.repositoryID ? h("a", { class: "btn", href: declaredIn(org, a), "data-nav": "" }, icon("file"), "Open /cobranch.yaml")
-        : mayEdit(a, can) ? h("a", { class: "btn", href: editorPage(org, a), "data-nav": "" }, icon("pencil"), "Edit") : "", assign));
+      a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })
+        : mayEdit(a, can) ? secondaryButton("Edit", { glyph: "pencil", href: editorPage(org, a), "data-nav": "" }) : "", assign));
 }
 
 // taskCards are an agent's tasks by where they stand: what it works on now, its queue, oldest first as it takes them,
@@ -231,7 +236,7 @@ function taskCards(org, a, can, tasks, working, refresh) {
   const history = card("History", endedTasks.length ? "latest " + endedTasks.length : "",
     endedTasks.length ? rows(endedTasks) : emptyState("circle-check", "Nothing ended yet", "The tasks " + a.name + " finished, failed or had cancelled show here."));
   if (a.retiredAt) return [history];
-  const give = can("agents.assign") && a.model ? h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => assignTask(org, [a], a, refresh) }, "Give it work") : "";
+  const give = can("agents.assign") && a.model ? primaryButton("Give it work", { size: "xs", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   return [
     card("Working on", working.length && working[0].startedAt ? "started " + ago(working[0].startedAt) : "",
       working.length ? rows(working) : emptyState("sparkles", "Nothing right now", "Give " + a.name + " a task, and it shows here while " + a.name + " works on it.", give)),

@@ -8,17 +8,16 @@
 .environment-card, .targets-card { container-type: inline-size; }
 .environment-card .card-title { display: flex; align-items: center; gap: var(--space-8); }
 .environment-card .card-title > .icon { color: var(--color-fg-muted); }
-.environment-branch { color: var(--color-fg-link); font: var(--text-code-small-regular); text-decoration: none; }
-.environment-branch:hover, .environment-name:hover, a.environment-sha:hover { text-decoration: underline; }
+.environment-branch { font: var(--text-code-small-regular); }
+.environment-name:hover { text-decoration: underline; }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .environment-line { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .environment-line > .badge-quiet { margin-top: 1px; }
 .environment-line > .icon { margin-top: var(--space-2); vertical-align: 0; }
-.environment-line > a:not(.environment-sha) { color: var(--color-fg-link); text-decoration: none; overflow-wrap: anywhere; }
-.environment-line > a:hover { text-decoration: underline; }
+.environment-url { overflow-wrap: anywhere; }
 .environment-text { flex: 1; min-width: 0; }
 .environment-text.tone-danger, .environment-message.tone-danger, .delivery-aside.tone-danger, .environment-meta .tone-danger { color: var(--tone-fg); }
-.environment-sha { flex: none; padding-top: 1px; color: var(--color-fg-link); font: var(--text-code-small-regular); text-decoration: none; }
+.environment-sha { flex: none; padding-top: 1px; font: var(--text-code-small-regular); }
 .environment-sha-plain { color: var(--color-fg-muted); }
 .environment-facts { padding: 0; }
 .environment-code { font: var(--text-code-small-regular); }
@@ -66,8 +65,6 @@ a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underlin
 .environment-row .card-row-title > .icon { color: var(--color-fg-muted); }
 .environment-meta { display: flex; align-items: center; gap: var(--space-6); }
 .environment-meta > .environment-sha { padding-top: 0; }
-.environment-delivery { color: var(--color-fg-link); text-decoration: none; }
-.environment-delivery:hover { text-decoration: underline; }
 .targets-table { table-layout: fixed; }
 .targets-table th:nth-child(1) { width: 162px; }
 .targets-table th:nth-child(2) { width: 232px; }

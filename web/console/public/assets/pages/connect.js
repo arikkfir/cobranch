@@ -5,6 +5,7 @@ import { icon } from "../lib/icons.js";
 import { pageHeader } from "../lib/layout.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
+import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { banner } from "../lib/ui/containers.js";
 
 // GitHub's return: /connect/github, the installation's GitHub App's callback URL, where GitHub sends whoever installed
@@ -78,6 +79,6 @@ function showRefused(main, pending, reason, retry) {
     pageHeader({ title: "The mirror wasn't added", description: "GitHub sent you back, but " + remoteName(pending) + " can't become the mirror of " + org.slug + "/" + slug + " yet." }),
     banner("danger", null, reason),
     h("div", { class: "connect-actions" },
-      h("button", { class: "btn", type: "button", onclick: () => go(mirrorsPath(pending)) }, "Back to mirrors"),
-      retry ? h("button", { class: "btn btn-primary", type: "button", onclick: again }, "Try again on GitHub", icon("external-link")) : null));
+      secondaryButton("Back to mirrors", { onclick: () => go(mirrorsPath(pending)) }),
+      retry ? primaryButton(["Try again on GitHub", icon("external-link")], { onclick: again }) : null));
 }

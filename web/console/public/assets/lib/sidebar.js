@@ -19,6 +19,7 @@ import { base, me, orgs } from "./state.js";
 import { statusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { revealedRange, shownRange } from "./subwindow.js";
+import { iconButton } from "./ui/actions.js";
 
 // subItemCount is how many sub items a section shows.
 const subItemCount = 5;
@@ -241,10 +242,8 @@ export function logoRow(aside) {
     // The button that undoes it takes the focus, so the keyboard stays where it was.
     focus().focus();
   };
-  const collapse = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm app-sidebar-collapse", type: "button", "aria-label": "Collapse sidebar", title: "Collapse sidebar",
-    onclick: set(true, () => expand) }, icon("panel-left-close"));
-  const expand = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm app-sidebar-expand", type: "button", "aria-label": "Expand sidebar", title: "Expand sidebar",
-    onclick: set(false, () => collapse) }, icon("panel-left-open"));
+  const collapse = iconButton("panel-left-close", "Collapse sidebar", { class: "app-sidebar-collapse", onclick: set(true, () => expand) });
+  const expand = iconButton("panel-left-open", "Expand sidebar", { class: "app-sidebar-expand", onclick: set(false, () => collapse) });
   return h("div", { class: "app-sidebar-logo-row" },
     h("a", { class: "app-sidebar-logo", href: base, "data-nav": "", "aria-label": "Cobranch: home" },
       h("span", { class: "app-sidebar-logo-full" }, logo()), h("span", { class: "app-sidebar-logo-mark" }, mark())),

@@ -16,6 +16,7 @@ import { candidateParts, duration, ratesLine } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
+import { ghostButton, link } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -138,7 +139,7 @@ export function metaLine(at, d, e) {
     parts.push(d.endedAt ? deliveryWaitedThenRan(d) : deliveryLeft(d));
   } else parts.push(h("span", { title: whenExactly(d.startedAt) }, "started " + fromNow(d.startedAt)), deliveryWaitedThenRan(d));
   const ref = d.tag ? [icon("tag"), tagLink(at, d.tag)] : candidate ? [candidate.branch ? null : icon("git-branch"), candidateParts(at, candidate)]
-    : d.branch ? [at.branchIcon({ name: d.branch }), h("a", { href: at.branchPage(d.branch), "data-nav": "", title: "Branch " + d.branch }, d.branch), copyBranchName(d.branch)] : null;
+    : d.branch ? [at.branchIcon({ name: d.branch }), link(d.branch, at.branchPage(d.branch), { class: "run-meta-code", "data-nav": "", title: "Branch " + d.branch }), copyBranchName(d.branch)] : null;
   return h("p", { class: "run-meta" }, ref, d.sha ? sha(at, d.sha) : null,
     h("span", { class: "run-meta-text" }, parts.filter(Boolean).map((p) => ["· ", p, " "])));
 }
@@ -178,8 +179,8 @@ async function waitsOn(path, d) {
 // waits is the banner of a queued delivery that says why it hasn't started (waitParts), its runs and the delivery
 // before it linked; none when it waits for nothing the Console knows.
 export function waits(at, d, { runs, busy }) {
-  const parts = waitParts(d, runs, busy).map((p) => (p.run ? h("a", { class: "link", href: at.run(p.run.number), "data-nav": "", title: "Open run #" + p.run.number }, p.run.job.displayName)
-    : p.delivery ? h("a", { class: "link", href: at.delivery(d.environmentID, p.delivery.number), "data-nav": "" }, "#" + p.delivery.number) : p));
+  const parts = waitParts(d, runs, busy).map((p) => (p.run ? link(p.run.job.displayName, at.run(p.run.number), { inSentence: true, "data-nav": "", title: "Open run #" + p.run.number })
+    : p.delivery ? link("#" + p.delivery.number, at.delivery(d.environmentID, p.delivery.number), { inSentence: true, "data-nav": "" }) : p));
   return parts.length ? banner("info", null, parts) : null;
 }
 
@@ -292,7 +293,7 @@ function rootLogHeader(path, d, r, log, streamed) {
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, rootName(r)),
     meta ? h("span", { class: "card-meta" }, meta) : null,
     live ? statusWord("info", "Live") : null,
-    hasText ? h("a", { class: "btn btn-ghost btn-sm", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }, "Raw") : null);
+    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }) : null);
 }
 
 // logLines are a log's lines, numbered, each as its ANSI codes style it.

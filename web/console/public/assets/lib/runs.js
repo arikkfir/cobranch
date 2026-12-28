@@ -9,6 +9,7 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
+import { link, primaryButton, secondaryButton } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -140,7 +141,7 @@ export function runsTable(path, at, fail) {
   const rows = h("tbody");
   const table = h("table", { class: "table runs-table" },
     h("thead", {}, h("tr", {}, ["Job", "Branch", "Commit", "Status", "Started", "Waited", "Duration", "By"].map((t) => h("th", {}, t)))), rows);
-  const more = h("button", { class: "btn btn-sm", type: "button", hidden: true }, "Older runs");
+  const more = secondaryButton("Older runs", { size: "xs", hidden: true });
   let next = null;
   let loadCount = 0;
   async function load(from, adding) {
@@ -225,7 +226,7 @@ function pushesIn(runs, seen) {
 
 // earlierLine is the link under a branch's push cards that opens more of them: what load answers takes its place.
 function earlierLine(label, load, fail) {
-  const open = h("a", { class: "earlier-pushes", href: "#", role: "button" }, label);
+  const open = link(label, "#", { class: "earlier-pushes", role: "button" });
   const line = h("p", { class: "muted-paragraph" }, open);
   open.addEventListener("click", async (e) => {
     e.preventDefault();
@@ -253,7 +254,7 @@ async function pushCard(path, at, b, sha, can, fail) {
   runs.sort((x, y) => x.job.displayName.localeCompare(y.job.displayName));
   const manual = head ? (b.manualJobs || []).filter((job) => !runs.some((r) => r.job.displayName === job)) : [];
   const ended = runs.length && runs.every((r) => !["waiting", "queued", "running"].includes(r.state));
-  const rerun = head && ended && can("jobs.run") ? h("button", { class: "btn btn-sm", type: "button", title: "Run each job again at " + shortSHA(sha) }, "Re-run all") : null;
+  const rerun = head && ended && can("jobs.run") ? secondaryButton("Re-run all", { size: "xs", title: "Run each job again at " + shortSHA(sha) }) : null;
   rerun?.addEventListener("click", async () => {
     rerun.disabled = true;
     try {
@@ -294,7 +295,7 @@ function jobRow(at, r, found) {
 // manualRow is a job b's head starts by hand, in its card: its name, and, for a viewer holding jobs.run, Run, which
 // starts it at the head and opens its run.
 function manualRow(path, at, b, job, can, fail) {
-  const run = can("jobs.run") ? h("button", { class: "btn btn-sm", type: "button", title: "Run " + job + " at " + shortSHA(b.head) }, icon("play"), "Run") : null;
+  const run = can("jobs.run") ? secondaryButton("Run", { size: "xs", glyph: "play", title: "Run " + job + " at " + shortSHA(b.head) }) : null;
   run?.addEventListener("click", () => {
     run.disabled = true;
     api("POST", path + "/branches/" + encodeURIComponent(b.name) + "/jobs/" + encodeURIComponent(job) + "/runs")
@@ -332,7 +333,7 @@ const runRow = (at, r) => {
 // branch name.
 // A visitor's candidate has no queued branch, so its parts name the merge queue instead, with no link.
 export const candidateParts = (at, candidate) => [candidate.branch
-  ? [at.branchIcon({ name: candidate.branch }), h("a", { href: at.branchPage(candidate.branch), "data-nav": "" }, candidate.branch)] : h("span", {}, "merge queue"),
+  ? [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch), { class: "run-meta-code", "data-nav": "" })] : h("span", {}, "merge queue"),
   h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
 // candidateBranch is the branch cell of a candidate's run in the Jobs table.
 const candidateBranch = (at, candidate) => h("span", { class: "cell-branch" }, candidateParts(at, candidate));
@@ -353,11 +354,8 @@ export function runActions(path, at, r, can, fail) {
   };
   const name = r.job.displayName + " #" + r.number;
   const active = ["waiting", "queued", "running"].includes(r.state);
-  const start = r.state === "waiting" ? h("button", { class: "btn btn-primary", type: "button", title: "Start " + name,
-    onclick: (e) => act("start", e.currentTarget, render) }, icon("play"), "Start") : null;
-  const cancel = active ? h("button", { class: "btn", type: "button", title: "Cancel " + name,
-    onclick: (e) => confirm("Cancel " + name + "?") && act("cancel", e.currentTarget, render) }, "Cancel") : null;
-  const rerun = active ? null : h("button", { class: "btn", type: "button", title: "Run " + name + "'s definition again at its commit",
-    onclick: (e) => act("rerun", e.currentTarget, (n) => go(at.run(n.number))) }, "Re-run");
+  const start = r.state === "waiting" ? primaryButton("Start", { glyph: "play", title: "Start " + name, onclick: (e) => act("start", e.currentTarget, render) }) : null;
+  const cancel = active ? secondaryButton("Cancel", { title: "Cancel " + name, onclick: (e) => confirm("Cancel " + name + "?") && act("cancel", e.currentTarget, render) }) : null;
+  const rerun = active ? null : secondaryButton("Re-run", { title: "Run " + name + "'s definition again at its commit", onclick: (e) => act("rerun", e.currentTarget, (n) => go(at.run(n.number))) });
   return [start, cancel, rerun];
 }

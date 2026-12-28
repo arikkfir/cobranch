@@ -2,7 +2,6 @@ import { api } from "../../lib/api.js";
 import { agentPage, newAgent, showAgent, workingTask } from "../../lib/agent.js";
 import { tabPages } from "../../lib/assets.js";
 import { agentSubject } from "../../lib/chat.js";
-import { h } from "../../lib/dom.js";
 import { shownTask } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
@@ -11,6 +10,7 @@ import { go } from "../../lib/router.js";
 import { setAgents } from "../../lib/state.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 import { showTask } from "../../lib/task.js";
+import { primaryButton } from "../../lib/ui/actions.js";
 
 // Agents: one page with tabs, each a module of pages/org/agents/ (lib/tabs.js): the agents (its index.js) at
 // /<organization>/agents, what they did at agents/activity and what they spent at agents/quotas; one agent's page
@@ -46,7 +46,7 @@ export const heading = ({ org, can, sub, root }) => {
   if (agentID(sub)) return null;
   const head = pageHeading({ title: "Agents",
     description: "The agents " + org.name + " runs: what each one is for, the model it runs on, and what it is doing now. Give one a task and it works on it.",
-    actions: can("agents.create") ? [h("button", { class: "btn btn-primary", type: "button", onclick: () => newAgent(org, can) }, icon("plus"), "New agent")] : [] });
+    actions: can("agents.create") ? [primaryButton("New agent", { glyph: "plus", onclick: () => newAgent(org, can) })] : [] });
   head.append(tabBar(tabsOf("org/agents", can), sub || "", (p) => root + "/agents" + (p ? "/" + p : ""), { org, can }, "Agents"));
   return head;
 };

@@ -10,6 +10,7 @@ import { changeRoles, roleSelect, rolesMenu } from "../../../lib/organization.js
 import { principalParts } from "../../../lib/principal.js";
 import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
 import { bannerLedBy } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Members", order: 10 };
@@ -43,7 +44,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   const members = answers[0].data.members;
   const [invitations, requests] = manage ? [answers[1].data.invitations, answers[2].data.joinRequests] : [[], []];
   recount("members", members.length);
-  actions.replaceChildren(manage ? h("button", { class: "btn btn-primary", type: "button", onclick: () => invite(org, refresh) }, icon("plus"), "Invite people") : "");
+  actions.replaceChildren(manage ? primaryButton("Invite people", { glyph: "plus", onclick: () => invite(org, refresh) }) : "");
   const membership = roles.find((r) => r.id === org.membershipRoleID);
 
   // rolesButton is a member's roles, a ghost button that opens them as a menu to grant and revoke for a viewer with
@@ -57,7 +58,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   // more is a row's menu of what else the viewer may do with it, or nothing when there is none.
   const more = (label, items) => {
     if (!items.length) return null;
-    const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": label, title: label }, icon("ellipsis"));
+    const button = iconButton("ellipsis", label, { "aria-haspopup": "menu" });
     button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run, danger]) =>
       h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: (e) => { close(); run(e); } }, icon(glyph), h("span", {}, word)))));
     return button;
@@ -80,9 +81,8 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
       ["Cancel the invitation", "x", () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)), true]]));
   const requestBanner = (r) => bannerLedBy(avatar(r.userName, false, 32), "info", r.userName + " asked to join " + org.name,
     [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · "),
-    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }, "Decline"),
-    h("button", { class: "btn btn-sm", type: "button", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/approve", { roleID: org.membershipRoleID })) },
-      "Approve as " + (membership ? membership.name : "a member")));
+    ghostButton("Decline", { size: "xs", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }),
+    secondaryButton("Approve as " + (membership ? membership.name : "a member"), { size: "xs", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/approve", { roleID: org.membershipRoleID })) }));
 
   const rows = [...members.map(memberRow), ...invitations.map(invitationRow)];
   const countLabel = h("span", { class: "filters-count" });

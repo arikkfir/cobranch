@@ -1,6 +1,6 @@
 /* Settings · Webhooks, an organization's and a repository's: the table's columns at the widths the screen draws them,
    Receiver taking the rest, the line of what a webhook watches, the signing secret shown once, the Add and Change
-   dialog's fields, and the lines of the Deliveries dialog. Layout only: the table, tags, badges, card, segmented control and dialog are components.css's. */
+   dialog's fields, and the lines of the Deliveries dialog. Layout only: the components are components.css's and ui/'s. */
 .webhooks-table { table-layout: fixed; }
 .webhooks-table th:nth-child(2) { width: 296px; }
 .webhooks-table th:nth-child(3) { width: 176px; }
@@ -20,7 +20,6 @@
 .webhook-dialog { --dialog-width: 560px; }
 .webhook-kinds { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: var(--space-12) var(--space-24); }
 .webhook-watches { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-16); }
-.webhook-format { justify-self: start; }
 .webhook-headers { display: grid; gap: var(--space-8); }
 .webhook-headers:empty { display: none; }
 .webhook-header { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); }

@@ -26,6 +26,7 @@ import { go } from "./router.js";
 import { readSectionAgain } from "./sidebar.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
+import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
@@ -119,7 +120,7 @@ const maxSearch = 200;
 // barButton is a Small Ghost button of the view bar: its icon, its label and a chevron.
 const barButton = (glyph, label) => {
   const text = h("span", {}, label);
-  return { el: h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu" }, icon(glyph), text, icon("chevron-down")), text };
+  return { el: ghostButton(text, { size: "xs", glyph, menu: true }), text };
 };
 
 // viewBar is the view bar: the views menu, whether the view shows as a table or a board, Group, Sort and Properties, then the count and, while the address
@@ -134,7 +135,7 @@ function viewBar(v) {
   const actions = h("div", { class: "issues-view-actions" });
   const layout = h("div", { class: "issues-layout" });
   const refresh = () => {
-    layout.replaceChildren(segmented([["table", "Table"], ["board", "Board"]], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked)), "Layout"));
+    layout.replaceChildren(segmentedControl("Layout", [{ value: "table", words: "Table" }, { value: "board", words: "Board" }], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked))));
     group.text.textContent = "Group: " + groupWords(v.shown.groupBy);
     sort.text.textContent = "Sort: " + sortWords(v.shown.sort, Boolean(v.epic));
     actions.replaceChildren(...(changedParts(v.saved, v.shown).length ? editActions(v) : [moreButton(v)]));
@@ -146,7 +147,7 @@ function viewBar(v) {
 
 // viewsButton is the button that names the view shown and opens the views menu.
 export function viewsButton(v) {
-  const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, h("span", {}, "View: " + v.view.name), icon("chevron-down"));
+  const button = secondaryButton("View: " + v.view.name, { menu: true });
   button.addEventListener("click", () => popover(button, "start", () => viewItems(v), "issues-views-menu"));
   return button;
 }
@@ -162,16 +163,6 @@ function viewItems(v) {
   return [section("Built in", views.filter((view) => view.builtIn)), section("Shared with " + v.org.name, views.filter((view) => !view.builtIn && view.shared)),
     section("Yours", views.filter((view) => !view.builtIn && !view.shared)),
     h("hr", { class: "menu-divider" }), h("p", { class: "menu-note" }, "A view sets which issues show and how they are laid out.")];
-}
-
-// segmented is a Segmented control of choices, each a value and its word, the one at value pressed; pick hears the one
-// pressed. label names it where nothing beside it does.
-function segmented(choices, value, pick, label = null) {
-  const el = h("div", { class: "segmented", role: "group", "aria-label": label });
-  const draw = (now) => el.replaceChildren(...choices.map(([choice, word]) => h("button", { type: "button", "aria-pressed": String(choice === now),
-    onclick: () => { draw(choice); pick(choice); } }, word)));
-  draw(value);
-  return el;
 }
 
 // offeredProperties are those of properties that a menu offers: without those every issue of the list has alike, unless the
@@ -201,7 +192,7 @@ function groupPanel(v) {
   const empty = h("input", { type: "checkbox", checked: v.shown.emptyGroupsShown, onchange: () => change(v, { ...v.shown, emptyGroupsShown: empty.checked }) });
   return [field("Group by", selectBox(first)), field("Then by", selectBox(second)),
     h("div", { class: "field" }, h("span", { class: "field-label" }, "Draw groups as"),
-      segmented([["grids", "Separate grids"], ["tree", "One tree"]], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }))),
+      segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
     checkbox(empty, "Show empty groups")];
 }
 
@@ -227,12 +218,10 @@ function sortPanel(v) {
         .map((p) => h("option", { value: p, selected: p === property }, propertyWords[p])));
       select.addEventListener("change", () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + select.value : k))));
       return h("div", { class: "issues-sort-row" }, selectBox(select),
-        segmented([["-", "Descending"], ["", "Ascending"]], key.startsWith("-") ? "-" : "", (way) => set(sort.map((k, m) => (m === n ? way + property : k)))),
-        h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Remove this sort", title: "Remove this sort",
-          onclick: () => set(sort.filter((k, m) => m !== n)) }, icon("x")));
-    }), h("button", { class: "btn btn-ghost btn-sm", type: "button", disabled: sort.length >= 3,
-      onclick: () => set([...sort, "-" + ["priority", "updated", "created", "status", "estimate"].concat(offered).find((p) => !used.includes(p))]) },
-    icon("plus"), "Add sort"));
+        segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], key.startsWith("-") ? "-" : "",
+          (way) => set(sort.map((k, m) => (m === n ? way + property : k))), { size: "s" }),
+        iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n)) }));
+    }), ghostButton("Add sort", { size: "xs", glyph: "plus", disabled: sort.length >= 3, onclick: () => set([...sort, "-" + ["priority", "updated", "created", "status", "estimate"].concat(offered).find((p) => !used.includes(p))]) }));
   };
   draw();
   return [rows, note];
@@ -255,10 +244,10 @@ function propertyItems(v) {
 // editActions are the view bar's buttons while the address changes the view: Reset, which shows it as saved, Save as
 // new view, and Save for a viewer who may change it. A visitor saves nothing.
 function editActions(v) {
-  const reset = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => go(viewAddress(v.path, v.issueKey)) }, "Reset");
+  const reset = ghostButton("Reset", { size: "xs", onclick: () => go(viewAddress(v.path, v.issueKey)) });
   if (!me || visiting(v.org)) return [reset];
-  const saveNew = h("button", { class: "btn btn-sm", type: "button", onclick: () => saveDialog(v) }, "Save as new view");
-  const save = h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: async () => {
+  const saveNew = secondaryButton("Save as new view", { size: "xs", onclick: () => saveDialog(v) });
+  const save = primaryButton("Save", { size: "xs", onclick: async () => {
     save.disabled = true;
     try {
       await api("PATCH", "/orgs/" + v.org.slug + "/issue-views/" + encodeURIComponent(v.view.id), { definition: patchOf(v.saved, v.shown) },
@@ -268,7 +257,7 @@ function editActions(v) {
       v.error.fail(err);
       save.disabled = false;
     }
-  } }, "Save");
+  } });
   return editsView(v) ? [reset, saveNew, save] : [reset, saveNew];
 }
 
@@ -291,7 +280,7 @@ function saveDialog(v) {
 // moreButton is More, the view's actions: rename, pin or unpin, share or make personal, copy its link, and delete, each
 // as the viewer may; a built-in view's link alone.
 function moreButton(v) {
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More", title: "More" }, icon("ellipsis"));
+  const button = iconButton("ellipsis", "More", { "aria-haspopup": "menu" });
   button.addEventListener("click", () => popover(button, "end", (close) => viewActions(v, close), "issues-view-actions-menu"));
   return button;
 }
@@ -347,7 +336,7 @@ function filterRow(v) {
     }, 250);
   } });
   const chips = h("div", { class: "issues-conditions" });
-  const add = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu" }, icon("list-filter"), "Filter");
+  const add = ghostButton("Filter", { size: "xs", glyph: "list-filter", "aria-haspopup": "menu" });
   add.addEventListener("click", () => popover(add, "start", (close) => offeredProperties(v, filterProperties).map((p) =>
     h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); conditionPanel(v, add, -1, p); } }, h("span", {}, propertyWords[p]))),
   "issues-add-filter-menu"));
@@ -355,7 +344,7 @@ function filterRow(v) {
   const refresh = () => {
     const { conditions } = v.shown.filter;
     chips.replaceChildren(...conditions.map((c, n) => chip(v, c, n)));
-    match.replaceChildren(conditions.length + (v.q ? 1 : 0) > 1 ? segmented([["all", "All of"], ["any", "Any of"]], v.shown.filter.match,
+    match.replaceChildren(conditions.length + (v.q ? 1 : 0) > 1 ? segmentedControl("Match", [{ value: "all", words: "All of" }, { value: "any", words: "Any of" }], v.shown.filter.match,
       (m) => change(v, { ...v.shown, filter: { ...v.shown.filter, match: m } })) : "");
   };
   refresh();
@@ -366,17 +355,10 @@ function filterRow(v) {
 // withConditions is the definition shown with the filter's conditions in place of its own.
 const withConditions = (v, conditions) => ({ ...v.shown, filter: { ...v.shown.filter, conditions } });
 
-// chip is a condition as a Small button that opens its editor; its x, or Delete, takes it away.
-function chip(v, c, n) {
-  const remove = () => change(v, withConditions(v, v.shown.filter.conditions.filter((x, m) => m !== n)));
-  const x = icon("x", "Remove this filter");
-  x.addEventListener("click", (e) => { e.stopPropagation(); remove(); });
-  const edited = editedCondition(c);
-  const button = h("button", { class: "btn btn-sm", type: "button", "aria-haspopup": edited ? "dialog" : null }, h("span", {}, conditionWords(c, v.choices, me?.id)), x);
-  if (edited) button.addEventListener("click", () => conditionPanel(v, button, n, c.property));
-  button.addEventListener("keydown", (e) => { if (e.key === "Delete" || e.key === "Backspace") remove(); });
-  return button;
-}
+// chip is a condition as a Filter chip, which opens its editor where it has one. Agents that need you wait for a person.
+const chip = (v, c, n) => filterChip(conditionWords(c, v.choices, me?.id), { tone: c.property === "agent" && c.values?.includes("needs_you") ? "warning" : "neutral",
+  open: editedCondition(c) ? (words) => conditionPanel(v, words, n, c.property) : null,
+  remove: () => change(v, withConditions(v, v.shown.filter.conditions.filter((x, m) => m !== n))) });
 
 // conditionPanel is a condition's editor under anchor, for the condition at n of the filter, or a new one on property
 // (n -1): its property and operator, then its values, each change shown at once. A condition whose operator takes
@@ -477,13 +459,12 @@ function noIssues(v) {
   const filtered = v.q || v.shown.filter.conditions.length > kept.length;
   const params = new URLSearchParams({ ...(kind === "epic" ? { kind } : {}), ...(v.repository ? { repository: v.repository.id } : {}) });
   const write = v.repository ? v.can("issues.write", { repository: v.repository }) : holdsIssues(v.org, "issues.write");
-  const newIssue = write ? h("a", { class: "btn btn-primary", href: base + v.org.slug + "/issues/new" + (params.size ? "?" + params : ""), "data-nav": "" },
-    "New " + kind) : null;
-  const clear = h("button", { class: "btn", type: "button", onclick: () => {
+  const newIssue = write ? primaryButton("New " + kind, { href: base + v.org.slug + "/issues/new" + (params.size ? "?" + params : ""), "data-nav": "" }) : null;
+  const clear = secondaryButton("Clear filters", { onclick: () => {
     v.q = "";
     v.filters.clear();
     change(v, withConditions(v, kept));
-  } }, "Clear filters");
+  } });
   const [glyph, title, text, action] = filtered
     ? [issueKinds[kind].icon, "No " + kind + " matches", "No " + kind + " in this view matches " + (v.q ? "“" + v.q + "”" : "its filter") + ". Change the search or the filter, or clear them.", clear]
     : v.epic ? ["circle-dot", "No issue yet", holdsIssues(v.org, "issues.write")
@@ -497,4 +478,4 @@ function noIssues(v) {
 // noSuchView is what a view's address shows once no view the viewer reads has its ID.
 const noSuchView = (org, about, id) => h("div", { class: "card empty-centred" }, emptyState("layers", "No such view",
   "No view " + id + " of " + org.name + "'s issues is yours to read.",
-  h("a", { class: "btn", href: base + viewHref(org, about, "all").slice(1), "data-nav": "" }, "All issues")));
+  secondaryButton("All issues", { href: base + viewHref(org, about, "all").slice(1), "data-nav": "" })));

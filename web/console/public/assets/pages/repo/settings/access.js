@@ -3,11 +3,11 @@ import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { field, selectBox } from "../../../lib/forms.js";
 import { since } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
+import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 
 export const tab = { label: "Access", order: 10 };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
@@ -31,15 +31,14 @@ async function showAccess(org, repo, path, manage, listsKeys, fail, follow) {
   const access = answer.data.access;
   follow(path + "/access", answer.tag);
   const through = (g) => g.through === "repository" ? "Direct" : org.name + " · " + (g.role.id === org.membershipRoleID ? "default role" : g.role.name);
-  const revoke = (a, g) => h("button", { class: "btn btn-ghost btn-sm", type: "button",
-    onclick: () => api("DELETE", path + "/access/" + a.principalID + "/roles/" + g.role.id).then(render).catch(fail) }, "Revoke");
+  const revoke = (a, g) => ghostButton("Revoke", { size: "xs", onclick: () => api("DELETE", path + "/access/" + a.principalID + "/roles/" + g.role.id).then(render).catch(fail) });
   const row = (a, g) => h("tr", {},
     h("td", {}, principal(a, { org })),
     h("td", {}, g.role.name),
     h("td", { class: g.through === "repository" ? null : "cell-muted" }, through(g)),
     h("td", { class: "cell-muted", title: g.since ? new Date(g.since).toLocaleString() : null }, g.since ? since(g.since) : ""),
     h("td", { class: "cell-actions" }, manage && g.through === "repository" && a.principalID !== me.id ? revoke(a, g) : null));
-  const grant = manage ? h("button", { class: "btn btn-primary", type: "button", onclick: () => grantRole(org, path, listsKeys) }, icon("plus"), "Grant role") : null;
+  const grant = manage ? primaryButton("Grant role", { glyph: "plus", onclick: () => grantRole(org, path, listsKeys) }) : null;
   return [
     sectionHeader("Access", "Who holds this repository's roles: granted here, or through a role at " + org.name + ", which changes on its Members page.", grant),
     h("div", { class: "card" }, h("table", { class: "table access-table" },

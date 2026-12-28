@@ -20,6 +20,7 @@ import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { popover } from "./menu.js";
 import { paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
+import { iconButton } from "./ui/actions.js";
 import { plainBanner } from "./ui/containers.js";
 
 const openKey = "cobranch.pane";
@@ -32,8 +33,7 @@ let pinned = false; // whether it stays on its subject while the viewer moves to
 let drawn = null; // { key, stop } of the conversation drawn, while the pane is open
 let draft = null; // the text compose leaves for the composer of the page's conversation, until the pane draws it
 const pane = h("aside", { class: "app-pane", "aria-label": "Conversation", hidden: !opened() });
-const toggle = h("button", { class: "icon-btn app-pane-toggle", type: "button", "aria-label": "Conversation", title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()),
-  onclick: () => setOpen(pane.hidden) }, icon("message-square"));
+const toggle = iconButton("message-square", "Conversation", { type: "outlined", size: 32, class: "app-pane-toggle", title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()), onclick: () => setOpen(pane.hidden) });
 
 // The pane's shortcut opens and closes it from anywhere on a page that has one, its own composer included.
 addEventListener("keydown", (e) => togglePane(e, toggle, pane, setOpen));
@@ -127,7 +127,7 @@ function header(s) {
   return h("header", { class: "app-pane-header" },
     h("div", { class: "app-pane-title" }, h("strong", {}, s.asks ? s.title : "Conversation"),
       s.title && !s.asks ? h(s.code ? "code" : "span", { class: "app-pane-subject" }, s.title) : null, s.pin === false ? null : mode,
-      h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm app-pane-close", type: "button", "aria-label": "Close the conversation", title: "Close", onclick: () => setOpen(false) }, icon("x"))),
+      iconButton("x", "Close the conversation", { class: "app-pane-close", title: "Close", onclick: () => setOpen(false) })),
     h("p", { class: "app-pane-scope" }, s.scope || ""));
 }
 

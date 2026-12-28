@@ -9,6 +9,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
+import { primaryButton } from "./ui/actions.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -80,7 +81,7 @@ function reviewItem(at, c, r, older) {
 function reviewForm(path, c, fail, drafting) {
   const states = [["approved", "Approve"], ["changes_requested", "Request changes"], ["neutral", "Comment"]];
   const body = h("textarea", { class: "textarea", name: "body", maxlength: "65536", placeholder: "What you found, in Markdown" });
-  const button = h("button", { class: "btn btn-primary", type: "submit" }, "Submit review");
+  const button = primaryButton("Submit review", { type: "submit" });
   const drafted = h("span", { class: "field-help" });
   if (drafting) {
     drafting.shown = () => { drafted.textContent = draftedNote(drafting); };

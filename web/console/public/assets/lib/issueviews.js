@@ -290,14 +290,15 @@ export function valueWord(property, value, choices, meID = null) {
   return value;
 }
 
-// conditionWords is a condition as its chip says it, such as "Status is not Delivered, Canceled": three values at
-// most, then how many more. A condition on branches or relations names how many it lists.
+// conditionWords is a condition as its chip says it: its property, its operator and, where it takes one, its value, such
+// as ["Status", "is not", "Delivered, Canceled"]. A value names three at most, then how many more; one of branches or
+// relations names how many it lists.
 export function conditionWords(c, choices, meID = null) {
-  const head = propertyWords[c.property] + " " + operatorWords[operatorOf(c)];
-  if (!c.values?.length) return head;
-  if (c.property === "branches" || c.property === "relations") return head + " one of " + c.values.length;
-  const words = c.values.map((v) => valueWord(c.property, v, choices, meID));
-  return head + " " + (words.length > 3 ? words.slice(0, 2).join(", ") + " and " + (words.length - 2) + " more" : words.join(", "));
+  const words = [propertyWords[c.property], operatorWords[operatorOf(c)]];
+  if (!c.values?.length) return words;
+  if (c.property === "branches" || c.property === "relations") return [...words, "one of " + c.values.length];
+  const values = c.values.map((v) => valueWord(c.property, v, choices, meID));
+  return [...words, values.length > 3 ? values.slice(0, 2).join(", ") + " and " + (values.length - 2) + " more" : values.join(", ")];
 }
 
 // sortWords says what a sort sorts by, as the Sort button names it: when it names nothing, newest first, or in an epic the

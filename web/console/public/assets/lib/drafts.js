@@ -5,6 +5,7 @@ import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { mentionMenu } from "./mentionmenu.js";
+import { ghostButton, primaryButton, secondaryButton } from "./ui/actions.js";
 
 // reviewDrafts holds the comments and replies a reviewer drafted on a branch's changes, by repository, branch and
 // head, until they submit their review, so that a review arrives whole: a head that moved on starts afresh. The tab's
@@ -56,8 +57,8 @@ export function draftForm(body, placeholder, label, done, cancel) {
     if (text.value.trim()) done(text.value);
   };
   const form = h("form", { class: "draft-form", onsubmit: submit }, markCode(mentionMenu(text)),
-    h("div", { class: "draft-form-actions" }, h("button", { class: "btn btn-sm", type: "button", onclick: cancel }, "Cancel"),
-      h("button", { class: "btn btn-sm btn-primary", type: "submit" }, label)));
+    h("div", { class: "draft-form-actions" }, secondaryButton("Cancel", { size: "xs", onclick: cancel }),
+      primaryButton(label, { size: "xs", type: "submit" })));
   text.value = body; // once its code is marked, which draws what it is set to
   return form;
 }
@@ -68,8 +69,8 @@ export function draftCard(list, d, changed, removed) {
   const card = h("div", {});
   const shown = () => card.replaceChildren(h("div", { class: "draft-comment" },
     h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "caption" }, "Sent with your review"),
-      h("span", { class: "spacer" }), h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: edit }, "Edit"),
-      h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: remove }, "Remove")),
+      h("span", { class: "spacer" }), ghostButton("Edit", { size: "xs", onclick: edit }),
+      ghostButton("Remove", { size: "xs", onclick: remove })),
     h("p", { class: "draft-comment-text" }, d.body)));
   const edit = () => {
     const form = draftForm(d.body, "", "Save", (body) => { d.body = body; shown(); changed(); }, shown);

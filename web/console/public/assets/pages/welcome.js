@@ -6,6 +6,7 @@ import { showCard, signOut } from "../lib/layout.js";
 import { readOrganizations } from "../lib/orgs.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
+import { link, primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { plainBanner } from "../lib/ui/containers.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -16,21 +17,21 @@ export async function showWelcome() {
   const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const sections = [h("div", { class: "row" }, h("h2", { class: "section-header-title" }, "Welcome, " + me.displayName),
-    h("div", {}, h("a", { class: "btn btn-sm", href: base + "settings", "data-nav": "" }, "Your settings"), " ", h("button", { class: "btn btn-sm", type: "button", onclick: signOut }, "Sign out"))), error];
-  if (orgs.length) sections.push(h("p", { class: "muted-paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", h("a", { class: "link", href: base + o.slug, "data-nav": "" }, o.name)]), "."));
+    h("div", {}, secondaryButton("Your settings", { size: "xs", href: base + "settings", "data-nav": "" }), " ", secondaryButton("Sign out", { size: "xs", onclick: signOut }))), error];
+  if (orgs.length) sections.push(h("p", { class: "muted-paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", link(o.name, base + o.slug, { inSentence: true, "data-nav": "" })]), "."));
   else sections.push(usernameSection(fail));
   if (invitations.length) {
     sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Invitations"), ...invitations.map((inv) => h("div", { class: "row" },
       h("div", {}, h("strong", {}, inv.orgName), h("p", { class: "muted-paragraph" }, "as " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + when(inv.expiresAt))),
-      h("div", {}, h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => api("POST", "/me/invitations/" + inv.id + "/accept").then(reloadTo).catch(fail) }, "Accept"), " ",
-        h("button", { class: "btn btn-sm", type: "button", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }, "Decline"))))));
+      h("div", {}, primaryButton("Accept", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/accept").then(reloadTo).catch(fail) }), " ",
+        secondaryButton("Decline", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }))))));
   }
   if (me.permissions.includes("orgs.create")) sections.push(await createOrganization(fail));
   const joinSlug = input({ name: "slug", required: true, placeholder: "acme" });
   const note = input({ name: "note", placeholder: "A word for its managers (optional)", maxlength: 500 });
   sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Ask to join"),
     h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
-      h("label", { class: "field" }, "Organization slug", joinSlug), h("label", { class: "field" }, "Note", note), h("div", {}, h("button", { class: "btn", type: "submit" }, "Ask to join"))),
+      h("label", { class: "field" }, "Organization slug", joinSlug), h("label", { class: "field" }, "Note", note), h("div", {}, secondaryButton("Ask to join", { size: "m", type: "submit" }))),
     requests.length ? h("p", { class: "muted-paragraph" }, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
   showCard(...sections);
 }
@@ -47,7 +48,7 @@ function usernameSection(fail) {
   };
   return h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Choose your username"),
     h("p", { class: "muted-paragraph" }, "People and agents name you by it, as a required reviewer for one. We made one from your email: keep it or pick another."),
-    h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, username.el, h("div", {}, h("button", { class: "btn btn-primary", type: "submit" }, "Save username"))));
+    h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, username.el, h("div", {}, primaryButton("Save username", { size: "m", type: "submit" }))));
 }
 
 // createOrganization is the form that creates an organization, with how many the viewer created against the most a
@@ -60,7 +61,7 @@ async function createOrganization(fail) {
   const name = input({ name: "name", required: true, placeholder: "Acme", disabled: reached });
   const submit = reached
     ? h("p", { class: "caption" }, "You created " + count(orgUsage.amount) + ", and a user may create at most " + orgUsage.limit + " here. An administrator can create more for you.")
-    : h("div", {}, h("button", { class: "btn btn-primary", type: "submit" }, "Create"));
+    : h("div", {}, primaryButton("Create", { size: "m", type: "submit" }));
   return h("section", { class: "card card-body" }, h("div", { class: "row" }, h("h3", { class: "overline" }, "Create an organization"),
     orgUsage.limit > 0 && !reached ? h("span", { class: "caption" }, "You created " + orgUsage.amount + " of " + count(orgUsage.limit)) : null),
     h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); if (!reached) api("POST", "/orgs", { slug: slug.value, name: name.value }).then(reloadTo).catch(fail); } },

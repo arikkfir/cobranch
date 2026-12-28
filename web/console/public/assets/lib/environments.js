@@ -13,6 +13,7 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -81,7 +82,7 @@ export const deliveryWaitedThenRan = (d) =>
 
 // sha links a commit, in Code small/Regular; with no at.commit, for a viewer who can't read the commits it would link, it shows
 // the SHA alone.
-export const sha = (at, commit) => at.commit ? h("a", { class: "environment-sha", href: at.commit(commit), "data-nav": "" }, shortSHA(commit))
+export const sha = (at, commit) => at.commit ? link(shortSHA(commit), at.commit(commit), { class: "environment-sha", "data-nav": "" })
   : h("span", { class: "environment-sha environment-sha-plain" }, shortSHA(commit));
 
 // standing says how a delivery stands, as an environment's status line says it after its number, in parts: its
@@ -143,7 +144,7 @@ function statusText(at, e, list, head) {
 // counts none as remaining.
 function statusLines(at, e, list, head) {
   const teardown = list[0] && list[0].kind === "teardown" && !ended(list[0]) ? list[0] : null;
-  const url = e.url ? h("p", { class: "environment-line" }, icon("globe"), h("a", { href: e.url, target: "_blank", rel: "noopener" }, e.url)) : null;
+  const url = e.url ? h("p", { class: "environment-line" }, icon("globe"), link(e.url, e.url, { class: "environment-url", target: "_blank", rel: "noopener" })) : null;
   if (teardown) {
     return [h("p", { class: "environment-line" }, statusWord("info", "Deleting"), h("span", { class: "environment-text" }, "Teardown #" + teardown.number +
       " deletes what the environment holds · " + (teardown.startedAt ? "started " + fromNow(teardown.startedAt) : "queued " + fromNow(teardown.queuedAt))))];
@@ -219,8 +220,7 @@ function releasesTable(releases) {
     h("td", { class: "cell-muted" }, chartOf(r) || ""),
     h("td", {}, String(r.revision)),
     h("td", {}, r.status ? releaseBadge(r.status) : ""),
-    h("td", { class: "environment-release-notes" }, r.notes ? h("button", { class: "btn btn-ghost btn-sm", type: "button", title: "Read the notes of " + r.name + "'s chart",
-      onclick: () => openNotes(r) }, "Notes") : null));
+    h("td", { class: "environment-release-notes" }, r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null));
   return [section("Releases", plural(releases.length, "release")),
     h("table", { class: "table environment-releases" }, h("thead", {}, h("tr", {}, ["Release", "Namespace", "Chart", "Revision", "Status", ""].map((c) => h("th", {}, c)))),
       h("tbody", {}, releases.map(row)))];
@@ -246,11 +246,10 @@ function deliveryRow({ path, at, can, fail }, e, d, live) {
   const what = d.kind === "teardown" ? h("span", { class: "delivery-subject" }, "Teardown: " + why(e, live))
     : [sha(at, d.sha), h("span", { class: "delivery-subject", title: d.subject }, d.subject)];
   const [aside, danger] = deliveryAside(d);
-  const start = d.state === "waiting" && can("delivery.run") ? h("button", { class: "btn btn-primary btn-sm", type: "button",
-    title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
+  const start = d.state === "waiting" && can("delivery.run") ? primaryButton("Start", { size: "xs", glyph: "play", title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
       start.disabled = true;
       api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { start.disabled = false; fail(err); });
-    } }, icon("play"), "Start") : null;
+    } }) : null;
   return h("li", { class: "delivery-row" }, mark,
     h("a", { class: "delivery-number", href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), what,
     d.dryRun ? dryBadge() : null, h("span", { class: "delivery-aside" + (danger ? " tone-danger" : ""), title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }, aside), start);
@@ -261,7 +260,7 @@ function deliveryRow({ path, at, can, fail }, e, d, live) {
 function deliveriesList(ctx, e, first, live) {
   const list = h("ul", { class: "environment-deliveries" }, first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
   let next = first.next;
-  const older = h("button", { class: "btn btn-ghost btn-sm environment-older", type: "button", hidden: !next, onclick: async () => {
+  const older = ghostButton("Older deliveries", { size: "xs", class: "environment-older", hidden: !next, onclick: async () => {
     follows(null);
     older.disabled = true;
     try {
@@ -274,7 +273,7 @@ function deliveriesList(ctx, e, first, live) {
     } finally {
       older.disabled = false;
     }
-  } }, "Older deliveries");
+  } });
   const none = cardNote(candidateFor(e.candidate, e.branch)
     ? h("span", {}, "No deliveries yet. The merge queue delivers the candidate's commit here.")
     : h("span", {}, "No deliveries yet. A push to ", h("code", {}, e.branch), " delivers it."), "environment-note");
@@ -296,14 +295,12 @@ function actions(ctx, e, list, page) {
   const tearing = list[0] && list[0].kind === "teardown" && !ended(list[0]);
   const name = environmentName(e);
   const head = candidateFor(e.candidate, e.branch) ? "the candidate's commit" : e.branch ? "the head of " + e.branch : e.tag ? "tag " + e.tag : "its last tag";
-  const open = e.url && !tearing ? h("a", { class: "btn btn-sm", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }, icon("globe"), "Open") : null;
-  const main = !may ? null : e.paused ? h("button", { class: "btn btn-primary btn-sm", type: "button", disabled: tearing, title: "Resume " + name + " and deliver " + head,
-    onclick: (ev) => act(ctx, e, "resume", ev.currentTarget) }, icon("play"), "Resume")
-    : h("button", { class: "btn btn-sm", type: "button", disabled: tearing, title: "Deliver " + head + " to " + name + " again",
-      onclick: (ev) => act(ctx, e, "redeliver", ev.currentTarget) }, icon("refresh-cw"), "Sync now");
+  const open = e.url && !tearing ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null;
+  const main = !may ? null : e.paused ? primaryButton("Resume", { size: "xs", glyph: "play", disabled: tearing, title: "Resume " + name + " and deliver " + head, onclick: (ev) => act(ctx, e, "resume", ev.currentTarget) })
+    : secondaryButton("Sync now", { size: "xs", glyph: "refresh-cw", disabled: tearing, title: "Deliver " + head + " to " + name + " again", onclick: (ev) => act(ctx, e, "redeliver", ev.currentTarget) });
   // On its own page, the menu holds only Pause or Resume, which a teardown takes away.
   if (page && (!may || tearing)) return [open, main];
-  const more = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More", title: "More" }, icon("ellipsis"));
+  const more = iconButton("ellipsis", "More", { "aria-haspopup": "menu" });
   more.onclick = () => popover(more, "end", (close) => [
     page ? null : h("a", { class: "menu-item", role: "menuitem", href: at.environment(e.id), "data-nav": "", onclick: close }, icon("globe"), h("span", {}, "Open its page")),
     may && !tearing ? h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); act(ctx, e, e.paused ? "resume" : "pause"); } },
@@ -344,7 +341,7 @@ function shortStanding(at, e) {
   const d = e.latestDelivery;
   let text = d ? [" ", standing(at, d)[0]] : ["nothing delivered yet"];
   if (e.paused && e.sync === "out_of_sync" && (!d || ended(d))) text = [text, " · a push since waits until resumed"];
-  return [d ? h("a", { class: "environment-delivery", href: at.delivery(e.id, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number) : null, text];
+  return [d ? link("#" + d.number, at.delivery(e.id, d.number), { "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }) : null, text];
 }
 
 // environmentName is an environment's target and the branch it delivers, as text, or the tag an environment of tags
@@ -361,7 +358,7 @@ function environmentName(e) {
 const refIcon = (e) => (!e.branch && e.tag ? icon("tag") : null);
 
 // tagLink is the tag an environment or a delivery runs, linking to its history, then Copy tag name.
-export const tagLink = (at, tag) => [h("a", { class: "environment-branch", href: at.history(tag), "data-nav": "", title: "Tag " + tag }, tag), copyTagName(tag)];
+export const tagLink = (at, tag) => [link(tag, at.history(tag), { class: "environment-branch", "data-nav": "", title: "Tag " + tag }), copyTagName(tag)];
 
 // environmentBranch is the branch an environment delivers, after its live status icon, linking to its page on tab,
 // then Copy branch name. A merge queue candidate's environment shows the queued branch and the candidate instead. It
@@ -371,9 +368,9 @@ export const tagLink = (at, tag) => [h("a", { class: "environment-branch", href:
 function environmentBranch(at, e, tab) {
   if (!e.branch) return e.tag ? tagLink(at, e.tag) : null;
   const candidate = candidateFor(e.candidate, e.branch);
-  if (!candidate) return [at.branchIcon({ name: e.branch }), h("a", { class: "environment-branch", href: at.branchPage(e.branch, tab), "data-nav": "" }, e.branch), copyBranchName(e.branch)];
+  if (!candidate) return [at.branchIcon({ name: e.branch }), link(e.branch, at.branchPage(e.branch, tab), { class: "environment-branch", "data-nav": "" }), copyBranchName(e.branch)];
   if (!candidate.branch) return [icon("git-branch"), h("span", { class: "candidate-tag" }, "merge queue · " + candidateWords(candidate))];
-  return [at.branchIcon({ name: candidate.branch }), h("a", { class: "environment-branch", href: at.branchPage(candidate.branch, tab), "data-nav": "" }, candidate.branch),
+  return [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch, tab), { class: "environment-branch", "data-nav": "" }),
     h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
 }
 
@@ -388,7 +385,7 @@ const environmentRow = (at, e) => h("li", { class: "card-row environment-row" },
     h("div", { class: "card-row-meta environment-meta" }, e.url ? [h("span", {}, e.url), "·"] : null, e.revision ? sha(at, e.revision) : null,
       h("span", { class: e.latestDelivery && e.latestDelivery.state === "failed" ? "tone-danger" : null }, shortStanding(at, e)))),
   h("div", { class: "card-row-actions" }, e.url && !(e.latestDelivery && e.latestDelivery.kind === "teardown" && !ended(e.latestDelivery))
-    ? h("a", { class: "btn btn-sm", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }, icon("globe"), "Open") : null));
+    ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null));
 
 // environmentsCard lists the repository's environments, by target and then branch.
 export function environmentsCard(at, envs) {
@@ -409,8 +406,7 @@ export function targetsCard(at, targets, visitor) {
   return h("section", { class: "card targets-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Targets")),
     h("table", { class: "table targets-table" + (visitor ? " targets-table-public" : "") }, h("thead", {}, h("tr", {}, ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"].filter(Boolean).map((c) => h("th", {}, c)))),
       h("tbody", {}, targets.map(row))),
-    cardNote(h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", h("a", { class: "link", href: at.blob("main", "cobranch.yaml"), "data-nav": "" },
-      h("code", {}, "/cobranch.yaml")), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));
+    cardNote(h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));
 }
 
 // emptyCentred is an Empty state, centred on the page: an icon in a sunken circle, a title and what would fill it.

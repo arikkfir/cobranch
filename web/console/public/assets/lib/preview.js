@@ -6,9 +6,9 @@
 // Cobranch-Preview), which the API answers as a visitor's with the scope read as public. A page outside the scope, or
 // Exit preview, leaves it, and the tab reads as the person again.
 
-import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { base } from "./state.js";
+import { ghostButton } from "./ui/actions.js";
 import { bannerLedBy } from "./ui/containers.js";
 
 // The key of the tab's preview in sessionStorage, which each tab keeps for itself.
@@ -59,8 +59,7 @@ export const previewHref = ({ org, repo }) => base + org.slug + (repo ? "/" + re
   new URLSearchParams({ preview: org.slug + (repo ? "/" + repo.slug : "") });
 
 // previewButton is Preview as a visitor, a ghost button with an eye, which opens scope's preview in a tab of its own.
-export const previewButton = (scope) => h("a", { class: "btn btn-ghost", href: previewHref(scope), target: "_blank", rel: "noopener" },
-  icon("eye"), "Preview as a visitor");
+export const previewButton = (scope) => ghostButton("Preview as a visitor", { glyph: "eye", href: previewHref(scope), target: "_blank", rel: "noopener" });
 
 // previewBanner is the Info banner over a previewed page of org: what it previews, the repository by its slug or the
 // organization by its name, that nothing there is public yet, and Exit preview.
@@ -68,5 +67,5 @@ export function previewBanner(org) {
   const name = scope.split("/")[1] || org.name;
   return bannerLedBy(icon("eye"), "info", "Previewing " + name + " as a visitor",
     "Nothing here is public yet. This is what anyone will read once " + name + " is public, and nothing more.",
-    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: leavePreview }, "Exit preview"));
+    ghostButton("Exit preview", { size: "xs", onclick: leavePreview }));
 }

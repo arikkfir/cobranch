@@ -14,6 +14,7 @@ import { visiting } from "../../lib/organization.js";
 import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
+import { facet, iconButton, link } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
@@ -89,19 +90,15 @@ function branchFilters(rows, none, states) {
     }
     none.hidden = visibleCount > 0 || !rows.length;
   };
-  const buttons = groups.map((g) => h("button", { class: "btn btn-sm" + (g === group ? "" : " btn-ghost"), type: "button", "aria-pressed": String(g === group),
-    onclick: () => {
-      group = g;
-      buttons.forEach((button, i) => {
-        button.className = "btn btn-sm" + (groups[i] === g ? "" : " btn-ghost");
-        button.setAttribute("aria-pressed", String(groups[i] === g));
-      });
-      apply();
-    } }, g[0] + " " + rows.filter(([b]) => g[1](b)).length));
+  const facets = groups.map((g) => facet(g[0], { count: rows.filter(([b]) => g[1](b)).length, chosen: g === group, onclick: () => {
+    group = g;
+    facets.forEach((el, i) => el.setAttribute("aria-pressed", String(groups[i] === g)));
+    apply();
+  } }));
   return h("div", { class: "branch-filters" }, states,
     h("label", { class: "input branch-filter" }, icon("search"), h("input", { type: "search", placeholder: "Filter branches", "aria-label": "Filter branches",
       oninput: (e) => { text = e.target.value.trim().toLowerCase(); apply(); } })),
-    h("div", { class: "branch-groups", role: "group", "aria-label": "Show branches" }, buttons));
+    h("div", { class: "branch-groups", role: "group", "aria-label": "Show branches" }, facets));
 }
 
 // branchRow is a branch as a Branch row: its name, over its number, what it would merge, when it moved and by whose head, and
@@ -119,8 +116,7 @@ function branchRow({ org, path, at, can }, b) {
       copyBranchName(b.name)), meta),
     autoMergeBadge(b),
     b.status ? branchBadge(shownStatus(b)) : null, author ? authorFace(author) : null,
-    mayArchive(b, can) ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": label, title: label,
-      onclick: () => archiveDialog({ org, path }, b, render) }, icon("archive")) : null);
+    mayArchive(b, can) ? iconButton("archive", label, { onclick: () => archiveDialog({ org, path }, b, render) }) : null);
 }
 
 // autoMergeBadge is the badge a branch's row shows while its auto-merge is on: the branch's place in the merge queue,
@@ -200,7 +196,7 @@ const factRow = (label, value) => h("div", { class: "fact-row" }, h("dt", {}, la
 export function environmentsCard(at, root, environments) {
   const targets = new Set(environments.map((e) => e.target.id)).size;
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Environments"),
-    h("a", { class: "card-meta card-link", href: root + "/environments", "data-nav": "" }, "Delivery")),
+    link("Delivery", root + "/environments", { "data-nav": "" })),
   environments.length ? h("ul", { class: "list" }, environments.map((e) => {
     const candidate = candidateFor(e.candidate, e.branch);
     const ref = candidate ? candidateName(candidate) : e.branch || e.tag;

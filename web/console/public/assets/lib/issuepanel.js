@@ -23,6 +23,7 @@ import { checkMenu, saving, showSaving } from "./menu.js";
 import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
+import { ghostButton, iconButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
@@ -121,7 +122,7 @@ function place(p, key, parts) {
 }
 
 // closeButton closes the panel, which drops the selection.
-const closeButton = (p) => h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Close the side panel", title: "Close", onclick: () => p.onClose() }, icon("x"));
+const closeButton = (p) => iconButton("x", "Close the side panel", { title: "Close", onclick: () => p.onClose() });
 // panelHeader is the panel's header where it shows no single issue.
 const panelHeader = (p, title) => h("header", { class: "card-header issue-panel-header" }, h("h2", { class: "card-title" }, title), closeButton(p));
 // note is a Banner at the top of the panel.
@@ -208,10 +209,10 @@ async function drawIssues(p, numbers, signal) {
 // it, changes the issues again or selects others.
 function failuresBanner(p) {
   const { count, failures } = p.failures;
-  const dismiss = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Dismiss", title: "Dismiss", onclick: (e) => {
+  const dismiss = iconButton("x", "Dismiss", { onclick: (e) => {
     p.failures = null;
     e.currentTarget.closest(".issue-panel-note").remove();
-  } }, icon("x"));
+  } });
   return banner("danger", failures.length + " of " + (count === 1 ? "1 issue" : count + " issues") + (failures.length === 1 ? " wasn’t changed" : " weren’t changed"),
     failures.map(([identifier, reason]) => h("span", { class: "issue-panel-failure" }, identifier + ": " + reason)), dismiss);
 }
@@ -255,7 +256,7 @@ function labelsRow(p, issues) {
   const shared = issues.every((i) => labelIDs(i).every((id) => carried(id) === issues.length));
   const value = shared ? [issues[0].labels.map((l) => l.name).join(", ") || "None"] : mixed();
   if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return factRow("Labels", value);
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "Labels: change them" }, value, icon("chevron-down"));
+  const button = ghostButton(value, { size: "xs", menu: true, "aria-label": "Labels: change them" });
   button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
     labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
     (added, removed) => showSaving(button, value, changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added.map((l) => l.id), removed.map((l) => l.id))))));

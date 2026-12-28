@@ -9,6 +9,7 @@ import { popover } from "../../../lib/menu.js";
 import { dollars, providerLists, providerName, retires } from "../../../lib/modeldata.js";
 import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
+import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
@@ -25,7 +26,7 @@ const providerPath = (org, name) => "/orgs/" + org.slug + "/model-providers/" + 
 const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.name);
 // more is a row's menu of what the viewer may do with it.
 function more(label, items) {
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": label, title: label }, icon("ellipsis"));
+  const button = iconButton("ellipsis", label, { "aria-haspopup": "menu" });
   button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run, danger]) =>
     h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
   return button;
@@ -49,7 +50,7 @@ async function showModels(org, main, can) {
   const providerRows = all.map(({ name, provider }) => provider ? providerRow(org, provider, models, keys, refresh) : unconnectedRow(name, connect));
   main.replaceChildren(error.el,
     sectionHeader("Providers", "A provider is reached with one of the organization's secrets. Connecting it brings its models from the installation's catalog, with their prices.",
-      unconnected.length ? h("button", { class: "btn", type: "button", onclick: () => connect(unconnected[0]) }, icon("plus"), "Add provider") : ""),
+      unconnected.length ? secondaryButton("Add provider", { glyph: "plus", onclick: () => connect(unconnected[0]) }) : ""),
     providerRows.length ? h("div", { class: "card" }, ...providerRows)
       : h("div", { class: "card" }, emptyState("key-round", "No providers", "This installation knows no model providers, so its agents run on none.")),
     sectionHeader("Models", "Agents run only on these: the installation's catalog lists them for the providers above, with LiteLLM's prices per million tokens. The default is the model each new agent starts on."),
@@ -69,7 +70,7 @@ function providerRow(org, p, models, keys, refresh) {
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(p.name)),
       h("span", { class: "card-row-meta" }, "Secret ", secret, " · " + plural(count, "model"))),
     p.broken ? statusWord("danger", "Its key is gone") : statusWord("success", "Connected"),
-    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }, "Manage"));
+    ghostButton("Manage", { size: "xs", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }));
 }
 
 // unconnectedRow is a provider the installation knows that the organization hasn't connected, with Connect, which
@@ -77,7 +78,7 @@ function providerRow(org, p, models, keys, refresh) {
 function unconnectedRow(name, connect) {
   return h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(name)),
     h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "Not configured"),
-    h("button", { class: "btn btn-sm", type: "button", onclick: () => connect(name) }, "Connect"));
+    secondaryButton("Connect", { size: "xs", onclick: () => connect(name) }));
 }
 
 // connectProvider asks for the secret that holds a provider's key: connecting one of left, the providers not yet
@@ -87,9 +88,8 @@ function connectProvider(org, keys, unconnected, name, p, refresh) {
   const key = h("select", { required: true }, keys.map((s) => h("option", { value: s.id, selected: p && s.id === p.secretID }, s.name)));
   const body = [field("Provider", selectBox(provider)),
     keys.length ? field("Secret", selectBox(key), "One of the organization's secrets, which holds the provider's API key. An agent's tasks run only while the agent may read it.")
-      : h("p", {}, "The key goes in one of the organization's secrets first: add it in ", h("a", { class: "link", href: base + org.slug + "/settings/secrets", "data-nav": "" }, "Settings · Secrets"), ".")];
-  if (p) body.push(h("p", { class: "field-help" }, h("button", { class: "btn btn-ghost btn-sm settings-models-remove", type: "button", onclick: () => removeProvider(org, p, refresh) },
-    icon("trash-2"), "Remove " + providerName(p.name))));
+      : h("p", {}, "The key goes in one of the organization's secrets first: add it in ", link("Settings · Secrets", base + org.slug + "/settings/secrets", { inSentence: true, "data-nav": "" }), ".")];
+  if (p) body.push(h("p", { class: "field-help" }, ghostButton("Remove " + providerName(p.name), { size: "xs", glyph: "trash-2", class: "settings-models-remove", onclick: () => removeProvider(org, p, refresh) })));
   openDialog({ title: p ? providerName(p.name) : "Connect a provider", action: p ? "Save" : "Connect", body,
     submit: () => keys.length ? api("PUT", providerPath(org, provider.value), { secretID: key.value }, p ? { "If-Match": `"${p.version}"` } : { "If-None-Match": "*" }).then(refresh)
       : Promise.reject(new Error("Add the provider's key as one of the organization's secrets first.")) });

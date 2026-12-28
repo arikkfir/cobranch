@@ -26,6 +26,7 @@ import { go } from "./router.js";
 import { base, me } from "./state.js";
 import { branchIcon, issueStatuses, statusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
+import { ghostButton } from "./ui/actions.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its cells' menus: show(shown, q) draws it for a definition shown (lib/issueviews.js) and the search text q, and
@@ -267,8 +268,7 @@ export function cellOf(t, i, p) {
 // viewer with issues.write on the issue, and saves the one picked, showing it saving (showSaving); for anyone else, the value alone.
 function menuCell(t, i, label, value, build) {
   const write = t.can("issues.write", i);
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": label + " of " + i.identifier + ": change it",
-    disabled: !write }, value);
+  const button = ghostButton(value, { size: "xs", "aria-haspopup": "menu", "aria-label": label + " of " + i.identifier + ": change it", disabled: !write });
   if (write) {
     button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((word, patch) => {
       close();
@@ -287,8 +287,7 @@ const agentsFor = (t, i) => t.choices.agents.filter((a) => (t.can("agents.assign
 function labelsCell(t, i) {
   const tags = (labels) => (labels.length ? h("span", { class: "cell-tags" }, labels.map(labelTag)) : nothing());
   const write = t.can("issues.write", i) && t.choices.labels.length > 0;
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them",
-    disabled: !write }, tags(i.labels));
+  const button = ghostButton(tags(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
   if (write) {
     const labelIDs = i.labels.map((l) => l.id);
     button.addEventListener("click", () => saving(button) || checkMenu(button, "start",

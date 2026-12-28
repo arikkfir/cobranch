@@ -16,15 +16,11 @@ body {
 }
 body.centered { display: grid; place-items: center; }
 /* Text outside the components: a title in the Title large text style, the small uppercase heading of a card's part, a muted
-   paragraph, a muted line in Caption, and a link. */
+   paragraph and a muted line in Caption. */
 .display-title { margin: 0; font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
 .overline { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-medium); letter-spacing: var(--text-caption-medium-tracking); text-transform: uppercase; }
 .muted-paragraph { margin: 0; color: var(--color-fg-muted); }
 .caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.link, .commit-link { color: var(--color-fg-link); }
-/* A commit's short SHA in running text links its page (commitLink in lib/format.js), underlined on hover. */
-a.commit-link { text-decoration: none; }
-a.commit-link:hover { text-decoration: underline; }
 code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }
 [hidden] { display: none !important; }
 main.card {
@@ -51,12 +47,6 @@ main.card {
   color: var(--color-status-success-fg);
 }
 .buttons { display: grid; gap: var(--space-8); }
-/* On a card outside the app shell a button is in Body/Medium, or Small/Medium when Small, and as tall as its
-   words, which wrap: these screens' own look, until they are drawn as Figma draws them. */
-main.card .btn { height: auto; padding-block: var(--space-6); font: var(--text-body-medium); text-align: center; white-space: normal; }
-main.card .btn-sm { padding-block: var(--space-2); font: var(--text-small-medium); }
-main.card .btn-primary { border: 1px solid var(--color-action-primary-bg); }
-main.card .btn-primary:hover { border-color: var(--color-action-primary-bg-hover); }
 .notice {
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-2xl);
