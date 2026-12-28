@@ -10,7 +10,7 @@ import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
-import { banner, field, input, selectBox, textarea } from "./forms.js";
+import { field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon, principalAvatar } from "./icons.js";
 import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusTag, item, labelTag, linkEventWords,
   linkOrigins, linkVerbs, mayMove, moveDialog, needsYouTag, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
@@ -26,6 +26,8 @@ import { principal, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
+import { banner, cardNote } from "./ui/containers.js";
+import { statusWord } from "./ui/status.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
 // and its files, for withGrants whom it is shared with (grants), and its agent's work on it (drive), null when no agent
@@ -125,7 +127,7 @@ export function issueFacts(page) {
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", h("a", { class: "issue-task", href: taskPage(org, issue.task, issue.assignee.id), "data-nav": "" }, "#" + issue.task.number),
-      h("span", { class: "badge-quiet tone-" + taskAtWork[issue.task.state].tone }, taskAtWork[issue.task.state].word)) : null,
+      statusWord(taskAtWork[issue.task.state].tone, taskAtWork[issue.task.state].word)) : null,
     write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
       empty: "None", "aria-label": "Labels: change them" }))
@@ -289,7 +291,7 @@ export function relationsCard(page, relations) {
     h("span", { class: "card-meta" }, relations.length === 1 ? "1 issue" : relations.length + " issues"),
     write ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => relateDialog(page) }, icon("plus"), "Add relation") : null),
     relations.length ? relations.map(row)
-      : h("p", { class: "card-body card-note" }, "No relation yet. A relation links another issue: one this one blocks, one that blocks it, one it duplicates, or one about the same thing."));
+      : cardNote("No relation yet. A relation links another issue: one this one blocks, one that blocks it, one it duplicates, or one about the same thing."));
 }
 
 // relateDialog relates the issue to another of the organization's issues, in a dialog: how it relates, then the other
@@ -317,7 +319,7 @@ export function branchesCard(org, issue, branches) {
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Fixed by"),
     h("span", { class: "card-meta" }, branches.length === 1 ? "1 branch" : branches.length + " branches")),
   branches.length ? h("ul", { class: "list" }, branches.map(row))
-    : h("p", { class: "card-body card-note" }, "No branch works on it yet" + (visiting(org) ? "." : ": push one whose name holds " + key.toLowerCase() +
+    : cardNote("No branch works on it yet" + (visiting(org) ? "." : ": push one whose name holds " + key.toLowerCase() +
       ", write “Part of " + key + "” in a branch’s description, or link one from its page.")));
 }
 
@@ -340,7 +342,7 @@ export function sharedCard(page, grants) {
   };
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Shared with"),
     manage ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => shareDialog(page) }, icon("users"), "Share") : null),
-  grants.length ? grants.map(row) : h("p", { class: "card-body card-note" }, "Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
+  grants.length ? grants.map(row) : cardNote("Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
 }
 
 // shareDialog gives a member or an agent of the organization a role on the issue alone, in place of any they held on it.

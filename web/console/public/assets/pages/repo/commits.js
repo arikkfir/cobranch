@@ -1,13 +1,13 @@
 import { api, apiPage } from "../../lib/api.js";
 import { branchSubject } from "../../lib/chat.js";
-import { empty, refPicker } from "../../lib/code.js";
+import { refPicker } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
-import { banner } from "../../lib/forms.js";
 import { commitLink, plural, shortSHA } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
+import { banner, emptyState } from "../../lib/ui/containers.js";
 
 export const under = "";
 export const crumbs = () => [{ label: "Commits" }];
@@ -28,7 +28,7 @@ export default ({ path, at, rest, fail, follow }) => repositoryHistory(path, at,
 // a page drawn again would drop.
 async function repositoryHistory(path, at, ref, fail, follow) {
   const [branches, tags] = await Promise.all([api("GET", path + "/branches").then((d) => d.branches), api("GET", path + "/tags").then((d) => d.tags)]);
-  if (!branches.length) return [h("section", { class: "card empty-centred" }, empty("git-commit-horizontal", "No commits yet", ["Push ", h("code", {}, "main"), " to start its history."]))];
+  if (!branches.length) return [h("section", { class: "card empty-centred" }, emptyState("git-commit-horizontal", "No commits yet", ["Push ", h("code", {}, "main"), " to start its history."]))];
   const params = new URLSearchParams(location.search);
   const file = params.get("path") || "";
   let first = !file && params.get("parents") === "first";
@@ -156,7 +156,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
 }
 
 // none is a card holding the Empty state of a history that shows no commits, with its action, if any.
-const none = (glyph, title, description, action) => h("section", { class: "card empty-centred" }, empty(glyph, title, description, action));
+const none = (glyph, title, description, action) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, description, action));
 
 // dayOf is the day, in the viewer's time zone, of a moment; dayName names it as a day's card does: Today, Yesterday,
 // or its date, with its year when that isn't this one.

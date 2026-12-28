@@ -9,7 +9,6 @@ import { confirmByName, dangerCard } from "../../lib/danger.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { archivedDeliveries } from "../../lib/environments.js";
-import { banner } from "../../lib/forms.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { branchIssueLinks } from "../../lib/issues.js";
@@ -22,6 +21,7 @@ import { go } from "../../lib/router.js";
 import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { countTabs } from "../../lib/tabs.js";
+import { banner, emptyState } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 
@@ -64,9 +64,8 @@ async function archivedBranch(ctx, id) {
     ctx.follow(ctx.path + "/archived-branches/" + encodeURIComponent(id), answer.tag);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("archive")), h("h1", { class: "empty-title" }, "No such archived branch"),
-      h("p", { class: "empty-description" }, "This repository has no archived branch at this address."),
-      h("a", { class: "btn", href: ctx.root + "?state=archived", "data-nav": "" }, "Archived branches"))];
+    return [emptyState("archive", "No such archived branch", "This repository has no archived branch at this address.",
+      h("a", { class: "btn", href: ctx.root + "?state=archived", "data-nav": "" }, "Archived branches"), "h1")];
   }
   nameCrumb(b.name, copyBranchName(b.name));
   // A branch archived unmerged while the repository had no main has no changes to show.
@@ -97,9 +96,8 @@ async function tabContent(ctx, b, tab) {
 
 // codeNotPublic is what a visitor's Files changed tab shows of an archived branch whose head no live branch reaches,
 // whose code the API keeps from them.
-const codeNotPublic = () => h("section", { class: "card empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("lock")),
-  h("h2", { class: "empty-title" }, "Its changes aren’t public"),
-  h("p", { class: "empty-description" }, "Visitors read the code a live branch reaches, and no live branch reaches this branch’s head any more.")));
+const codeNotPublic = () => h("section", { class: "card empty-centred" }, emptyState("lock", "Its changes aren’t public",
+  "Visitors read the code a live branch reaches, and no live branch reaches this branch’s head any more."));
 
 // codeShown is whether the viewer reads b's code: a member does, and a visitor only the code a live branch reaches,
 // as main does b's head once b merged or held nothing main lacked.

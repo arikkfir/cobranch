@@ -2,10 +2,13 @@ import { api } from "../lib/api.js";
 import { accessWords, appFrom, appReach } from "../lib/apps.js";
 import { ask, dialog, openDialog } from "../lib/dialog.js";
 import { h } from "../lib/dom.js";
+import { failure } from "../lib/forms.js";
 import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
+import { banner, emptyState } from "../lib/ui/containers.js";
+import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
 // The viewer's own pages, which the avatar menu opens: Account at /settings, and Preferences at
@@ -42,10 +45,9 @@ function ago(at) {
 // as the avatar menu's switch does; a save that fails is said above it (Preferences · Save failed), the choice still
 // drawn here, and choosing again retries it.
 function showPreferences(main) {
-  const error = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"),
-    h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Your theme wasn't saved"),
-      h("p", {}, "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.")),
+  const error = banner("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
     h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Dismiss", title: "Dismiss", onclick: () => { error.hidden = true; } }, icon("x")));
+  error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
   main.replaceChildren(pageHeader({ title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
     card("Appearance", null, null, h("div", { class: "preference" },
@@ -58,13 +60,12 @@ function showPreferences(main) {
 // or a bearer token goes, the apps they let act as them, their SSH keys, which act as them over SSH, and who lists or
 // reads all their artifacts. made is a token just made, whose secret it shows once.
 async function showAccount(main, createdToken = null) {
-  const error = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"), h("div", { class: "banner-text" }, h("p", {})));
-  const fail = (err) => { error.querySelector("p").textContent = err.message; error.hidden = false; };
+  const error = failure(), fail = error.fail;
   const refresh = (freshToken) => showAccount(main, freshToken || null).catch(fail);
   const [tokens, apps, keys, access] = await Promise.all([api("GET", "/me/tokens").then((d) => d.tokens), api("GET", "/me/connected-apps").then((d) => d.connectedApps),
     api("GET", "/me/ssh-keys").then((d) => d.sshKeys), api("GET", "/me/artifact-access").then((d) => d.grants).then(withAgents)]);
   main.replaceChildren(pageHeader({ title: "Account", description: "Who you are to Cobranch, the tokens and apps that act as you, the keys that push as you, and who sees all your artifacts. Your name and email come from sign-in; your username is yours to change." }),
-    ...[error, createdToken ? revealToken(createdToken) : null, profile(refresh), tokensCard(tokens, refresh, fail), appsCard(apps, refresh, fail),
+    ...[error.el, createdToken ? revealToken(createdToken) : null, profile(refresh), tokensCard(tokens, refresh, fail), appsCard(apps, refresh, fail),
       keysCard(keys, refresh, fail), accessCard(access, refresh, fail)].filter(Boolean));
 }
 
@@ -105,7 +106,7 @@ function tokensCard(tokens, refresh, fail) {
   const scope = (t) => permissions.length && permissions.every((p) => t.permissions.includes(p)) ? "full access" : t.permissions.join(", ");
   const ends = (t) => {
     const remainingMillis = new Date(t.expiresAt).getTime() - Date.now();
-    return remainingMillis <= 0 ? h("span", { class: "badge-quiet tone-danger" }, "Expired") : remainingMillis < day ? "within a day" : "in " + Math.floor(remainingMillis / day) + " days";
+    return remainingMillis <= 0 ? statusWord("danger", "Expired") : remainingMillis < day ? "within a day" : "in " + Math.floor(remainingMillis / day) + " days";
   };
   const revoke = (t) => ask("Revoke " + t.name + "?", "Whatever uses it stops working at once. This can't be undone.", "Revoke",
     () => api("DELETE", "/me/tokens/" + t.id).then(() => refresh()));
@@ -117,7 +118,7 @@ function tokensCard(tokens, refresh, fail) {
   return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", button("plus", "New token", () => newToken(refresh)),
     tokens.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Token", "Created", "Last used", "Expires"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, tokens.map(row)))
-      : empty("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
+      : emptyState("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
 }
 
 // appsCard lists the apps the viewer let act as them, each with where it is from, what it may do and where, when they
@@ -133,7 +134,7 @@ function appsCard(apps, refresh, fail) {
   return card("Connected apps", apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null, null,
     apps.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["App", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, apps.map(row)))
-      : h("div", { class: "empty-centred" }, empty("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
+      : h("div", { class: "empty-centred" }, emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
 }
 
 // keysCard lists the viewer's SSH keys, each with its fingerprint, when it was added and a button that deletes it,
@@ -146,7 +147,7 @@ function keysCard(keys, refresh, fail) {
   return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", button("plus", "Add key", () => addKey(refresh)),
     keys.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Key", "Fingerprint", "Added"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, keys.map(row)))
-      : empty("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
+      : emptyState("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
 }
 
 // withAgents is grants, each agent grantee's with the organization it is an agent of (org) and its record (record), as
@@ -176,7 +177,7 @@ function accessCard(grants, refresh, fail) {
   return card("Artifact access", grants.length === 1 ? "1 grant" : grants.length + " grants", button("plus", "Share", () => shareArtifacts(refresh, fail)),
     grants.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Who", "Access"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
       h("tbody", {}, grants.map(row)))
-      : empty("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
+      : emptyState("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
 }
 
 // shareArtifacts opens the form that lets a member or an agent of the viewer's organizations list or read every
@@ -199,10 +200,6 @@ async function shareArtifacts(refresh, fail) {
     return api("POST", "/me/artifact-access", { principalID: principalSelect.value, role: role.value }).then(() => refresh());
   });
 }
-
-// empty is B's Empty state in a card: what a list with nothing in it would hold.
-const empty = (glyph, title, description) => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, description));
 
 // field is B's Input field: its label, the control, and help under it.
 const field = (label, control, help) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id || null }, label), control, help ? h("p", { class: "field-help" }, help) : null);
@@ -268,9 +265,8 @@ function revealToken(createdToken) {
   const copy = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => {
     navigator.clipboard.writeText(createdToken.secret).then(() => { copy.textContent = "Copied"; }).catch(() => { getSelection().selectAllChildren(code); });
   } }, "Copy");
-  return h("div", { class: "banner banner-success", role: "status" }, icon("circle-check"),
-    h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Copy " + createdToken.token.name + " now"),
-      h("p", {}, "It is shown here and never again. Give it to Git as your password, with any user name: ", code)), copy);
+  return banner("success", "Copy " + createdToken.token.name + " now",
+    ["It is shown here and never again. Give it to Git as your password, with any user name: ", code], copy);
 }
 
 // tokenLifetime chooses when a personal token ends: in 30 days (the default), 7 or 90 days, a year, or on a date

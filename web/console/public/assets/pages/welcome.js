@@ -6,13 +6,14 @@ import { showCard, signOut } from "../lib/layout.js";
 import { readOrganizations } from "../lib/orgs.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
+import { plainBanner } from "../lib/ui/containers.js";
 import { usernameField } from "../lib/usernames.js";
 
 // The welcome page: a user who belongs nowhere keeps or changes the username sign-up gave them, and creates, asks to
 // join, or accepts an invitation. It is also /new.
 export async function showWelcome() {
   const [invitations, requests] = await Promise.all([api("GET", "/me/invitations").then((d) => d.invitations), api("GET", "/me/join-requests").then((d) => d.joinRequests)]);
-  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
+  const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const sections = [h("div", { class: "row" }, h("h2", { class: "section-header-title" }, "Welcome, " + me.displayName),
     h("div", {}, h("a", { class: "btn btn-sm", href: base + "settings", "data-nav": "" }, "Your settings"), " ", h("button", { class: "btn btn-sm", type: "button", onclick: signOut }, "Sign out"))), error];

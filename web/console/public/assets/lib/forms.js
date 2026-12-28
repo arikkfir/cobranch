@@ -1,8 +1,9 @@
-// The pieces of a form and its notices, as B's components draw them (components.css): a field's label, control and
-// help (Input, Select, Textarea, Copy field), a checkbox beside its label, and a banner that says what happened.
+// The pieces of a form, as B's components draw them (components.css): a field's label, control and help (Input, Select,
+// Textarea, Copy field), a checkbox beside its label, and the banner that says why it failed.
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
+import { banner } from "./ui/containers.js";
 
 // field is a control with its label above it and its help under it.
 export const field = (label, control, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), control,
@@ -33,25 +34,16 @@ export const radioOption = (name, value, label, checked, helper, ...more) => h("
   h("label", { class: "radio" }, h("input", { type: "radio", name, value, checked }), label),
   helper ? h("p", { class: "option-helper" }, helper) : null, ...more);
 
-// The icon each banner's tone shows.
-const glyphs = { info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x" };
-
-// banner is a Banner in tone (info, success, warning or danger): its icon, an optional title over the text, and
-// actions at its end.
-export const banner = (tone, title, text, ...actions) => h("div", { class: "banner banner-" + tone, role: tone === "danger" ? "alert" : "status" },
-  icon(glyphs[tone]), h("div", { class: "banner-text" }, title ? h("span", { class: "banner-title" }, title) : null, text ? h("p", {}, text) : null), actions);
-
 // failure is a danger banner, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
 // a warning instead for an error whose tone says so, such as a refusal that asks to confirm.
 export function failure() {
-  const text = h("p", {});
-  const el = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"), h("div", { class: "banner-text" }, text));
+  const el = banner("danger");
+  el.hidden = true;
   return { el, fail: (err) => {
-    const tone = err.tone === "warning" ? "warning" : "danger";
-    el.className = "banner banner-" + tone;
-    el.setAttribute("role", tone === "danger" ? "alert" : "status");
-    el.firstChild.replaceWith(icon(glyphs[tone]));
-    text.textContent = err.message;
+    const shown = banner(err.tone === "warning" ? "warning" : "danger", null, err.message);
+    el.className = shown.className;
+    el.setAttribute("role", shown.getAttribute("role"));
+    el.replaceChildren(...shown.children);
     el.hidden = false;
   } };
 }

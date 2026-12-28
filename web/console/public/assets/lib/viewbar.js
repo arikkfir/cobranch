@@ -26,6 +26,7 @@ import { go } from "./router.js";
 import { readSectionAgain } from "./sidebar.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
+import { emptyState } from "./ui/containers.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -490,11 +491,10 @@ function noIssues(v) {
     : kind === "epic" ? ["boxes", "No epics yet", "An epic holds the issues of one large piece of work, says why they exist, and shows how far the whole is.", newIssue]
     : v.repository ? ["circle-dot", "No issues yet", "An issue says what should change in this repository and why. Assign one to an agent and it plans the work, then opens a branch here once someone approves the plan.", newIssue]
       : ["circle-dot", "No issues yet", "An issue says what should change and why. Assign one to an agent and it plans the work first.", newIssue];
-  return h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)), h("h2", { class: "empty-title" }, title),
-    h("p", { class: "empty-description" }, text), action || null));
+  return h("div", { class: "card empty-centred" }, emptyState(glyph, title, text, action));
 }
 
 // noSuchView is what a view's address shows once no view the viewer reads has its ID.
-const noSuchView = (org, about, id) => h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("layers")),
-  h("h2", { class: "empty-title" }, "No such view"), h("p", { class: "empty-description" }, "No view " + id + " of " + org.name + "'s issues is yours to read."),
+const noSuchView = (org, about, id) => h("div", { class: "card empty-centred" }, emptyState("layers", "No such view",
+  "No view " + id + " of " + org.name + "'s issues is yours to read.",
   h("a", { class: "btn", href: base + viewHref(org, about, "all").slice(1), "data-nav": "" }, "All issues")));

@@ -11,7 +11,7 @@ import { issueSubject } from "./chat.js";
 import { h } from "./dom.js";
 import { epicIssues, issueCardRow } from "./epic.js";
 import { plural } from "./format.js";
-import { banner, failure } from "./forms.js";
+import { failure } from "./forms.js";
 import { icon } from "./icons.js";
 import { assigneeItems, assignToAgent, branchesCard, choiceItems, descriptionView, factMenu, factRow, issueActivity, issueContext, issueFacts, issuePanelHeader, labelChoices,
   noDescription, propertyChoices, propertyValue, readIssue, relationsCard } from "./issue.js";
@@ -23,6 +23,7 @@ import { checkMenu, saving, showSaving } from "./menu.js";
 import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
+import { banner, cardNote } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -141,7 +142,7 @@ async function drawIssue(p, number, signal, notice) {
     p.onName(null);
     converse(p, null);
     place(p, key, [["header", "", () => panelHeader(p, "No such issue")],
-      ["missing", "", () => h("p", { class: "card-body card-note" }, "The issue was deleted, or never was in " + org.name + ".")]]);
+      ["missing", "", () => cardNote("The issue was deleted, or never was in " + org.name + ".")]]);
     return [];
   }
   if (signal.aborted) return [];

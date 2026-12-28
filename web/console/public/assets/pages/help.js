@@ -14,6 +14,8 @@ import { base } from "../lib/state.js";
 import { branchStatusIcon, branchStatusOf, issueStatuses, statusIcon } from "../lib/statusicons.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
+import { banner, emptyState } from "../lib/ui/containers.js";
+import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of components.css
 // and the brand's marks, in the Figma file's order and under its names, each with the class that draws it, so a
@@ -37,7 +39,7 @@ const section = (title, says, names, ...specimens) => h("section", { class: "spe
 // grid lays specimens out under column headings, a row of them per line, as the Figma page does.
 const grid = (heads, rows) => h("div", { class: "specimens-grid", style: "--columns: " + heads.length }, heads.map((t) => h("span", { class: "specimens-head" }, t)),
   rows.flat().map((cell) => h("div", {}, cell)));
-const badge = (s, cls = "badge") => h("span", { class: cls + " tone-" + s.tone }, cls === "badge" ? icon(s.icon) : null, s.word);
+const statusPill = (s) => pill(s.tone, s.icon, s.word);
 const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
 const toneName = (t) => t === "ai" ? "AI" : t[0].toUpperCase() + t.slice(1);
 
@@ -72,12 +74,12 @@ function iconButtons() {
 }
 
 function statusBadges() {
-  const set = (name, table) => [name, h("div", { class: "specimens-row" }, Object.values(table).map((s) => badge(s)))];
+  const set = (name, table) => [name, h("div", { class: "specimens-row" }, Object.values(table).map((s) => statusPill(s)))];
   return section("Status badges", "Status is always icon + word + colour, never colour alone. Merged is solid ink: the branch is done and no longer asks for attention. Badge/Quiet is the same word with a dot instead of a pill, for lists and rows where a pill would shout. Badge/Threads counts a diff file's review threads, open / resolved: amber while any is open. Status icon comes before each link to an issue or a branch: an issue's status as its icon alone, in its tone, or a branch's as the colour of its branch icon. Its word shows on hover.",
     [["Badge/Branch status, Badge/Annotation, Badge/Review", ".badge .tone-*"], ["Badge/Quiet", ".badge-quiet .tone-*"], ["Badge/Threads", ".badge-threads .tone-warning .tone-neutral"],
       ["Status icon", ".status-icon .tone-*, .icon .tone-*"]],
     grid(["Set", "Statuses"], [set("Badge/Branch status", branchStatuses), set("Badge/Annotation", annotationStatuses), set("Badge/Review", reviewStates),
-      ["Badge/Quiet", h("div", { class: "specimens-row" }, tones.map((t) => badge({ tone: t, word: toneName(t) }, "badge-quiet")))],
+      ["Badge/Quiet", h("div", { class: "specimens-row" }, tones.map((t) => statusWord(t, toneName(t))))],
       ["Badge/Threads", h("div", { class: "specimens-row" }, [["warning", "2 / 1", "2 open threads, 1 resolved thread"], ["neutral", "0 / 3", "0 open threads, 3 resolved threads"]]
         .map(([tone, counts, words]) => h("span", { class: "badge-threads tone-" + tone, role: "img", "aria-label": words, title: words }, icon("message-square"), h("span", {}, counts))))],
       ["Status icon, Kind=Issue", h("div", { class: "specimens-row" }, Object.values(issueStatuses).map(statusIcon))],
@@ -214,7 +216,7 @@ function tables() {
   return section("Tables", "Tables list objects of one kind: branches, commits, members. Header cells sit on bg/sunken; body rows are divided by border/subtle and hovered. SHAs, paths and branch names are mono. A cell may hold a badge, an avatar or a button instead of text.",
     [["Table/Header cell, Table/Cell", ".table"], ["Kind=Muted", ".cell-muted"], ["Kind=Mono", ".cell-mono"]],
     h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Branch", "Status", "Author", "Updated"].map((t) => h("th", {}, t)))),
-      h("tbody", {}, rows.map(([branch, status, avatar, who, when]) => h("tr", {}, h("td", { class: "cell-mono" }, branch), h("td", {}, badge(status)),
+      h("tbody", {}, rows.map(([branch, status, avatar, who, when]) => h("tr", {}, h("td", { class: "cell-mono" }, branch), h("td", {}, statusPill(status)),
         h("td", {}, h("span", { class: "cell-person" }, avatar, who)), h("td", { class: "cell-muted" }, when))))));
 }
 
@@ -227,10 +229,8 @@ function surfaces() {
     h("button", { class: "btn btn-danger", type: "button" }, "Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  const banners = [["info", "info"], ["success", "circle-check"], ["warning", "triangle-alert"], ["danger", "circle-x"]].map(([tone, glyph]) =>
-    h("div", { class: "banner banner-" + tone, role: tone === "danger" ? "alert" : "status" }, icon(glyph),
-      h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Banner title"), h("p", {}, "What happened and what to do about it, in a sentence.")),
-      tone === "warning" ? h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Action") : null, close()));
+  const banners = ["info", "success", "warning", "danger"].map((tone) => banner(tone, "Banner title", "What happened and what to do about it, in a sentence.",
+    tone === "warning" ? h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Action") : null, close()));
   return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, banners for inline messages, the empty state, the tooltip and the page header. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
     [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Banner", ".banner .banner-info .banner-success .banner-warning .banner-danger"],
       ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"], ["Page header", ".page-header .page-header-title .page-header-description .page-header-actions"]],
@@ -244,8 +244,8 @@ function surfaces() {
         h("button", { class: "btn btn-primary", type: "button" }, "Save"), { open: true })),
     h("div", { class: "specimens-row" }, h("button", { class: "btn", type: "button", onclick: () => modal.showModal() }, "Open a dialog over the scrim"), modal),
     h("div", { class: "specimens-stack specimens-banners" }, banners),
-    h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("folder-git-2")), h("h2", { class: "empty-title" }, "Nothing here yet"),
-      h("p", { class: "empty-description" }, "Say what would fill this, and how. One or two sentences, centred."), h("button", { class: "btn btn-primary", type: "button" }, icon("plus"), "Add one")),
+    emptyState("folder-git-2", "Nothing here yet", "Say what would fill this, and how. One or two sentences, centred.",
+      h("button", { class: "btn btn-primary", type: "button" }, icon("plus"), "Add one")),
     h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
       h("button", { class: "icon-btn", type: "button", "aria-label": "Copy the SHA", "data-tooltip": "Copy the SHA" }, icon("copy")), h("span", { class: "specimens-head" }, "Hover or focus the button")),
     h("header", { class: "page-header" }, h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, "Page title"),
@@ -280,7 +280,7 @@ function figures() {
 const agentAtWork = () => h("section", { class: "card agent-at-work" },
   h("header", { class: "card-header" }, h("span", { class: "avatar avatar-agent avatar-24" }, icon("bot")), h("h2", { class: "card-title" }, "Builder"),
     h("button", { class: "btn btn-ghost btn-sm", type: "button" }, icon("pause"), "Pause")),
-  h("div", { class: "facts" }, [["State", h("span", { class: "badge-quiet tone-warning" }, "Needs you")], ["Plan", h("span", {}, h("a", { href: "#" }, "Version 1"), ", waits for a yes")],
+  h("div", { class: "facts" }, [["State", statusWord("warning", "Needs you")], ["Plan", h("span", {}, h("a", { href: "#" }, "Version 1"), ", waits for a yes")],
     ["Task", h("a", { href: "#" }, "#41")], ["Assigned", "12 minutes ago by Arik Kfir"]].map(([label, value]) =>
     h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value)))));
 
@@ -330,7 +330,7 @@ function patterns() {
         .map(([glyph, tone, name, time, selected]) => h("a", { class: "step-row" + (tone ? "" : " step-row-quiet"), href: "#", "aria-current": String(Boolean(selected)) },
           tone ? toned(icon(glyph), tone) : icon(glyph), h("span", { class: "step-row-name" }, name), time ? h("span", { class: "step-row-time" }, time) : null))),
     h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "test"), h("span", { class: "card-meta" }, "2m 40s · exited 1"),
-      h("span", { class: "badge-quiet tone-info" }, "Live"), h("a", { class: "btn btn-ghost btn-sm", href: "#" }, "Raw")),
+      statusWord("info", "Live"), h("a", { class: "btn btn-ghost btn-sm", href: "#" }, "Raw")),
       h("div", { class: "log" }, [["0:14", "go test -race ./..."], ["0:27", [h("span", { class: "tone-success" }, "ok"), "   cobranch.dev/internal/services/auth  1.204s"]],
         ["1:32", h("span", { class: "tone-danger log-bold" }, "--- FAIL: TestAcknowledgeAfterStatus (0.42s)")]]
         .map(([time, text]) => h("div", { class: "log-line" }, h("span", { class: "log-time" }, time), h("span", { class: "log-text" }, text))))),
@@ -353,9 +353,9 @@ function patterns() {
       h("span", { class: "spacer" }), h("button", { class: "btn btn-sm btn-ghost", type: "button" }, "Edit"), h("button", { class: "btn btn-sm btn-ghost", type: "button" }, "Remove")),
       h("p", { class: "draft-comment-text" }, "Agreed: the ack stays last. The next push writes the graph, recomputes, then acknowledges.")),
     h("ul", { class: "list" },
-      h("li", { class: "branch-row" }, icon("git-branch"), named("feature/push-worker", "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi"), badge(branchStatuses.processing),
+      h("li", { class: "branch-row" }, icon("git-branch"), named("feature/push-worker", "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi"), statusPill(branchStatuses.processing),
         h("span", { class: "avatar" }, icon("user")), h("span", { class: "row-aside" }, icon("message-square", "Messages"), " 8")),
-      h("li", { class: "archived-branch-row" }, icon("archive"), named("feature/push-worker", "#412 · Archived by Arik Kfir 2 days ago · merged by Noa Levi"), badge(branchStatuses.merged),
+      h("li", { class: "archived-branch-row" }, icon("archive"), named("feature/push-worker", "#412 · Archived by Arik Kfir 2 days ago · merged by Noa Levi"), statusPill(branchStatuses.merged),
         h("span", { class: "avatar" }, icon("user")), h("button", { class: "btn btn-ghost btn-sm", type: "button" }, icon("archive-restore"), "Restore"))),
     h("ul", { class: "list" },
       h("li", { class: "repository-row" }, icon("folder-git-2"), h("div", { class: "row-text" }, h("span", { class: "row-title" }, "website"),

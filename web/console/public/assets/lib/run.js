@@ -5,7 +5,6 @@ import { api } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
 import { icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { newLines } from "./livelog.js";
@@ -19,6 +18,8 @@ import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
+import { banner, cardNote } from "./ui/containers.js";
+import { pill, statusWord } from "./ui/status.js";
 
 // stepStates are how a step's state draws in its row and its log's header: its icon, its tone, and, for a step that
 // hasn't started, quiet.
@@ -123,7 +124,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
 function statusBadge(r) {
   const status = Object.entries(runStatuses).find(([, v]) => v.states.includes(r.state))[0];
   const s = annotationStatuses[status];
-  return h("span", { class: "badge tone-" + s.tone, title: runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : "") }, icon(s.icon), s.word);
+  return pill(s.tone, s.icon, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
 }
 
 // metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
@@ -209,7 +210,7 @@ function runBody(org, path, view, select) {
   if (r.definition.kind === "webhook") {
     const url = r.definition.webhook.url;
     return [h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Webhook")),
-      h("p", { class: "card-body card-note" }, (r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
+      cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
   }
   const shownSteps = steps.length ? steps : keptSteps(logs);
   if (!shownSteps.length) return [notStarted(r)];
@@ -366,7 +367,7 @@ function stepLogHeader(path, r, s, log, streamed) {
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
     s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
-    streamed || (log && log.live) ? h("span", { class: "badge-quiet tone-info" }, "Live") : null,
+    streamed || (log && log.live) ? statusWord("info", "Live") : null,
     hasText ? h("a", { class: "btn btn-ghost btn-sm", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }, "Raw") : null);
 }
 

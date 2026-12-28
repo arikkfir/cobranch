@@ -72,7 +72,7 @@
 :is(.btn, .icon-btn, .menu-item, .tab, .segmented > button, .checkbox > input, .radio > input):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Badge/Branch status, Badge/Annotation, Badge/Review: a status as a tinted pill, its icon, its word and its tone
-   (lib/icons.js badgeOf). Merged is the inverse tone. */
+   (lib/ui/status.js pill). Merged is the inverse tone. */
 .badge {
   display: inline-flex; align-items: center; gap: var(--space-4); flex: none;
   padding: var(--space-2) var(--space-6); border-radius: var(--radius-full);
@@ -90,7 +90,7 @@
 .badge-threads .icon { vertical-align: 0; }
 .badge-threads .icon svg { width: var(--space-12); height: var(--space-12); }
 
-/* Badge/Quiet: the same status as a dot and a word, for rows where a pill would shout. */
+/* Badge/Quiet: the same status as a dot and a word, for rows where a pill would shout (lib/ui/status.js statusWord). */
 .badge-quiet { display: inline-flex; align-items: center; gap: var(--space-6); flex: none; padding: 0 var(--space-2); color: var(--tone-fg); font: var(--text-label-small); white-space: nowrap; }
 .badge-quiet::before { content: ""; width: var(--space-8); height: var(--space-8); border-radius: var(--radius-full); background: var(--tone-solid); }
 

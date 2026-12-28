@@ -1,12 +1,13 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { banner, failure, field, input, textarea } from "../../../lib/forms.js";
+import { failure, field, input, textarea } from "../../../lib/forms.js";
 import { groupsPath } from "../../../lib/issueviews.js";
 import { readTagged } from "../../../lib/live.js";
 import { visibilityTag } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
+import { banner } from "../../../lib/ui/containers.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };

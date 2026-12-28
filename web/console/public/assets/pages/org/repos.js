@@ -3,9 +3,10 @@ import { plural, since } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { banner } from "../../lib/forms.js";
 import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
+import { banner, emptyState } from "../../lib/ui/containers.js";
+import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
 // the word and the tone; one without pipelines has no dot.
@@ -62,15 +63,12 @@ export default async function show({ org, main, can }) {
 }
 
 // noRepositories is the card a viewer who reads no repository sees, with New repository for one who may make one.
-const noRepositories = (org, can) => h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("folder-git-2")),
-  h("h2", { class: "empty-title" }, "No repositories yet"),
-  h("p", { class: "empty-description" }, can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet."),
+const noRepositories = (org, can) => h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet",
+  can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
   can("repos.create") ? h("a", { class: "btn btn-primary", href: base + org.slug + "/new", "data-nav": "" }, icon("plus"), "New repository") : null));
 
 // nothingPublic is the card a visitor sees of an organization that makes no repository public yet.
-const nothingPublic = (org) => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("globe")),
-  h("h2", { class: "empty-title" }, "Nothing public yet"),
-  h("p", { class: "empty-description" }, org.name + " hasn't made a repository public. Its members see the rest once they sign in."));
+const nothingPublic = (org) => emptyState("globe", "Nothing public yet", org.name + " hasn't made a repository public. Its members see the rest once they sign in.");
 
 // lastPush is when a repository's last push was recorded, as the table sorts it: never pushed last.
 const lastPush = (r) => (r.summary?.lastPushAt ? Date.parse(r.summary.lastPushAt) : 0);
@@ -117,6 +115,6 @@ function repositoryRow(org, r, withVisibility) {
     withVisibility ? h("td", {}, visibilityTag(r.visibility)) : null,
     h("td", { class: "cell-mono" }, "main"),
     h("td", {}, s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
-    h("td", {}, h("span", { class: "badge-quiet tone-" + main.tone }, main.word)),
+    h("td", {}, statusWord(main.tone, main.word)),
     h("td", { class: "cell-muted" }, s.lastPushAt ? since(s.lastPushAt) : "never"));
 }

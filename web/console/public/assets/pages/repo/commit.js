@@ -14,6 +14,8 @@ import { author, principal } from "../../lib/principal.js";
 import { commitReviews } from "../../lib/reviews.js";
 import { render } from "../../lib/router.js";
 import { me } from "../../lib/state.js";
+import { emptyState } from "../../lib/ui/containers.js";
+import { statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
 export const accepts = (rest) => rest.length === 1;
@@ -60,8 +62,7 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
 const foldsKeyPrefix = "cobranch.diff.folded:";
 
 // noCommit is the Empty state a commit's page shows in place of a commit it can't read.
-const noCommit = (glyph, title, text) => h("section", { class: "card empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon(glyph)),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, text)));
+const noCommit = (glyph, title, text) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, text));
 
 // coAuthor is a Co-authored-by trailer: the meta line names its people, so the body leaves it out.
 const coAuthor = /^co-authored-by:\s*(.*?)\s*(<[^>]*>)?\s*$/i;
@@ -108,7 +109,7 @@ const broughtBy = (at, b) => b.archived ? [at.branchIcon(b), h("a", { href: at.a
 // annotationWords are what a commit's Jobs line says of each annotation's status, after its name.
 const annotationWords = { pending: "pending", in_progress: "running", failed: "failed", successful: "passed" };
 
-// commitJobs is the line of a commit's annotations, each a badge whose menu opens its details and deletes it for a
+// commitJobs is the line of a commit's annotations, each a status word whose menu opens its details and deletes it for a
 // viewer who may (its principal with annotations.write, anyone with annotations.delete_any), then the jobs that ran
 // on it, once counted; with neither, it hides. It answers the line and the promise of its count, which never rejects.
 function commitJobs(path, at, c, can, fail) {
@@ -120,8 +121,8 @@ function commitJobs(path, at, c, can, fail) {
     const s = annotationStatuses[a.status];
     const label = a.name + " " + annotationWords[a.status];
     const title = (a.summary ? plainText(a.summary) + " · " : "") + (a.principal ? "Set by " + a.principal.displayName : "Set by a principal since gone");
-    if (!a.link && !deletable(a)) return h("span", { class: "badge-quiet tone-" + s.tone, title }, label);
-    const button = h("button", { class: "badge-quiet commit-annotation tone-" + s.tone, type: "button", title, "aria-haspopup": "menu" }, label);
+    if (!a.link && !deletable(a)) return statusWord(s.tone, label, title);
+    const button = h("button", { class: "commit-annotation", type: "button", title, "aria-haspopup": "menu" }, statusWord(s.tone, label));
     button.onclick = () => popover(button, "start", (close) => [
       a.link ? h("a", { class: "menu-item", href: a.link, target: "_blank", rel: "noopener noreferrer", role: "menuitem", onclick: close }, icon("link"), h("span", {}, "Open " + a.name)) : null,
       deletable(a) ? h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem",

@@ -4,7 +4,7 @@ import { linesAnchor } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { commitLink, fromNow, plural, shortSHA, size, subject, whenExactly } from "./format.js";
-import { banner, failure, field, input, textarea } from "./forms.js";
+import { failure, field, input, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
@@ -16,6 +16,8 @@ import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
+import { banner, emptyState } from "./ui/containers.js";
+import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
 // and the path, a directory's latest commit, its entries beside the commits that last changed them, and its README;
@@ -220,10 +222,9 @@ export function cloneMenu(anchor, org, repo, push) {
 // command that clones it over HTTPS, when the installation's Git server has an address.
 function noFiles(org, repo) {
   const command = config.gitURL ? "git clone " + config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return h("div", { class: "empty-centred files-empty" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("folder-git-2")),
-    h("h2", { class: "empty-title" }, "No files yet"),
-    h("p", { class: "empty-description" }, command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
-      : "Push a branch and its files show here; main becomes the default branch with the first push.")),
+  return h("div", { class: "empty-centred files-empty" }, emptyState("folder-git-2", "No files yet",
+    command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
+      : "Push a branch and its files show here; main becomes the default branch with the first push."),
     command ? h("div", { class: "field files-clone" }, h("span", { class: "field-label" }, "Clone"),
       h("div", { class: "clone-url" }, h("code", { title: command }, command), copyIcon(command, "Copy the clone command"))) : null);
 }
@@ -257,10 +258,6 @@ export const copyTagName = (name) => copyIcon(name, "Copy tag name " + name);
 // copyIssueKey is Copy issue key: the same button beside an issue's key.
 export const copyIssueKey = (key) => copyIcon(key, "Copy issue key " + key);
 
-// empty is B's Empty state: an icon, a title, what it means, and an action, if any.
-export const empty = (glyph, title, description, action) => h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon(glyph)),
-  h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, description), action);
-
 // unreadable is the Empty state a page shows when the API couldn't read a directory or a file: what a ref or a path
 // found nothing at, an installation without a Git server, or, for any other failure, the Unreadable screens' "Can't
 // read", which tries again; repo names the repository its text shows the path in.
@@ -269,11 +266,11 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.not_found": ["file", "Nothing here", ["There is nothing at ", h("code", {}, path), " in ", h("code", {}, ref), "."]],
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
-  if (what) return empty(...what);
+  if (what) return emptyState(...what);
   const again = h("button", { class: "btn btn-primary", type: "button", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) },
     icon("refresh-cw"), "Try again");
-  return isFile ? empty("circle-x", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again)
-    : empty("circle-x", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again);
+  return isFile ? emptyState("circle-x", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again)
+    : emptyState("circle-x", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again);
 }
 
 // repositoryTree lists the directory at dir of ref: the latest commit that changed it, with how many did, which
@@ -394,7 +391,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   if (f.binary || f.truncated) {
     return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [download("btn btn-sm", "Download"), historyLink],
-      h("div", { class: "empty-centred" }, empty("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
+      h("div", { class: "empty-centred" }, emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
         download("btn btn-primary", "Download " + size(f.size)))))];
   }
   const lines = linePicker(path, at, branch, f, can, again);
@@ -635,8 +632,8 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   const row = (t) => h("li", { class: "file-thread" },
     h("a", { class: "file-thread-lines", href: at.branchPage(branch) + "#thread-" + t.id, "data-nav": "" }, lines(t.anchor)),
     h("span", { class: "file-thread-title" }, firstWords(t)),
-    t.anchor.sha !== f.commitSHA ? h("span", { class: "badge-quiet tone-neutral" }, "at ", commitLink(at, t.anchor.sha)) : null,
-    t.resolvedAt ? h("span", { class: "badge-quiet tone-success" }, "Resolved") : null,
+    t.anchor.sha !== f.commitSHA ? statusWord("neutral", ["at ", commitLink(at, t.anchor.sha)]) : null,
+    t.resolvedAt ? statusWord("success", "Resolved") : null,
     t.startedBy ? principal(t.startedBy) : null,
     h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
   let form = null;

@@ -2,19 +2,9 @@
 // it shows, what it watches, which webhooks a header may copy from, and how its deliveries read. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
-// Element is as much of a DOM element as lib/dom.js's h uses.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName, className: "", children: [], attributes: new Map() });
-  }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  addEventListener() {}
-  append(...children) { this.children.push(...children); }
-}
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag) };
-const { answered, branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, standingOf, wantedEvents, watchedIssues, watchHelp, watchTags, webhookBody } =
-  await import("../public/assets/lib/webhookdata.js");
+import "./support/dom.js";
+import { answered, branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, standingOf, wantedEvents, watchedIssues, watchHelp, watchTags, webhookBody }
+  from "../public/assets/lib/webhookdata.js";
 
 test("webhookBody", async (t) => {
   const cases = [
@@ -67,7 +57,7 @@ test("webhookBody", async (t) => {
 
 test("eventTags", async (t) => {
   // shown is what the tags read, and whether they read as one that says every event.
-  const shown = (tags) => [tags].flat().map((tag) => [tag.className, tag.children.join("")]);
+  const shown = (tags) => [tags].flat().map((tag) => [tag.className, tag.childNodes.join("")]);
   const cases = [
     { name: "every event is one tag", events: eventKinds.map(([kind]) => kind), want: [["tag tone-info", "Every event"]] },
     { name: "some events are a tag each, in the Events field's order", events: ["run.ended", "push"], want: [["tag", "Push"], ["tag", "Run ended"]] },
@@ -137,7 +127,7 @@ test("watchedIssues", async (t) => {
 
 test("watchTags", async (t) => {
   // shown is what the tags read, and which icon each carries.
-  const shown = (tags) => tags.map((tag) => [tag.children[0].className, tag.children[1]]);
+  const shown = (tags) => tags.map((tag) => [tag.childNodes[0].className, tag.childNodes[1]]);
   const cases = [
     { name: "a webhook that watches nothing has no tags", w: { branches: [], issues: [] }, want: [] },
     {
@@ -197,10 +187,10 @@ test("wantedEvents", async (t) => {
 
 test("standingOf", async (t) => {
   const cases = [
-    { name: "delivered", d: { state: "delivered", attemptCount: 1 }, want: ["Delivered", "success"] },
-    { name: "failed", d: { state: "failed", attemptCount: 12 }, want: ["Failed", "danger"] },
-    { name: "pending and tried is retrying", d: { state: "pending", attemptCount: 2 }, want: ["Retrying", "warning"] },
-    { name: "pending and untried is pending", d: { state: "pending", attemptCount: 0 }, want: ["Pending", "info"] },
+    { name: "delivered", d: { state: "delivered", attemptCount: 1 }, want: ["success", "Delivered"] },
+    { name: "failed", d: { state: "failed", attemptCount: 12 }, want: ["danger", "Failed"] },
+    { name: "pending and tried is retrying", d: { state: "pending", attemptCount: 2 }, want: ["warning", "Retrying"] },
+    { name: "pending and untried is pending", d: { state: "pending", attemptCount: 0 }, want: ["info", "Pending"] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => assert.deepEqual(standingOf(c.d), c.want));

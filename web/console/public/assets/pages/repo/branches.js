@@ -9,7 +9,7 @@ import { copyBranchName } from "../../lib/code.js";
 import { dialog } from "../../lib/dialog.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
-import { banner, checkbox, field, input } from "../../lib/forms.js";
+import { checkbox, field, input } from "../../lib/forms.js";
 import { environmentsOf } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
@@ -27,6 +27,7 @@ import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.j
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
+import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 
@@ -224,9 +225,9 @@ function branchMeta({ org, at }, b) {
 // null when it parses.
 function settingsError(at, b) {
   if (!b.settingsError) return null;
-  return h("div", { class: "banner banner-danger", role: "alert" }, icon("octagon-alert"), h("div", { class: "banner-text" },
-    h("strong", { class: "banner-title" }, "/cobranch.yaml doesn't parse at ", commitLink(at, b.head)), h("p", {}, "Its jobs run nothing at this head until it does:"),
-    h("pre", { class: "settings-error" }, b.settingsError)));
+  const el = bannerLedBy(icon("octagon-alert"), "danger", ["/cobranch.yaml doesn't parse at ", commitLink(at, b.head)], "Its jobs run nothing at this head until it does:");
+  el.querySelector(".banner-text").append(h("pre", { class: "settings-error" }, b.settingsError));
+  return el;
 }
 
 // The tone of each branch status's merge card: Merged and Empty have nothing left to hold them back.
@@ -493,8 +494,8 @@ export async function noLiveBranch({ path, at, root }, name) {
     go(at.archived(archived.id, tabShown()).slice(base.length - 1) + location.hash, true);
     return [];
   }
-  return [h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("git-branch")), h("h1", { class: "empty-title" }, "No branch " + name),
-    h("p", { class: "empty-description" }, "No branch of this repository has had that name."), h("a", { class: "btn", href: root, "data-nav": "" }, "Branches"))];
+  return [emptyState("git-branch", "No branch " + name, "No branch of this repository has had that name.",
+    h("a", { class: "btn", href: root, "data-nav": "" }, "Branches"), "h1")];
 }
 
 // mayMerge reports whether the viewer may merge b, Ready, into its base: with repo.merge, while it has commits to merge.

@@ -1,0 +1,44 @@
+// The stand-in for the page's elements that the tests share: as much of the DOM as lib/dom.js, the builders of lib/ui/
+// and a dialog use. It puts its document in globalThis as it loads, so a test imports it before the Console's modules.
+
+const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+
+class Element {
+  constructor(tagName) {
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [] });
+    this.style = { setProperty() {} };
+  }
+  get children() { return this.childNodes.filter((node) => node instanceof Element); }
+  get firstChild() { return this.childNodes[0] ?? null; }
+  get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
+  set textContent(text) { this.replaceChildren(...(text === "" ? [] : [text])); }
+  // Markup set as text stays text, read back before the nodes appended after it.
+  get innerHTML() { return this.innerMarkup + this.childNodes.map((node) => (node instanceof Element ? node.outerHTML : escaped(node))).join(""); }
+  set innerHTML(markup) { this.replaceChildren(); this.innerMarkup = markup; }
+  // outerHTML is the element as the browser writes it, but for its style: its class first, then its other attributes in
+  // the order they were set, so that a test compares the whole of what a builder drew.
+  get outerHTML() {
+    const tag = this.tagName.toLowerCase();
+    const attributes = [...(this.className ? [["class", this.className]] : []), ...this.attributes].map(([name, value]) => ` ${name}="${escaped(value)}"`);
+    return `<${tag}${attributes.join("")}${this.hidden ? " hidden" : ""}>${this.innerHTML}</${tag}>`;
+  }
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
+  addEventListener(type, listener) { this.listeners.push([type, listener]); }
+  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(event); }
+  append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
+  replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
+  remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
+  // querySelectorAll finds elements by a tag, by classes, or by a tag and its classes: "form", ".dialog", "p.card-note".
+  querySelectorAll(selector) {
+    const [tag, ...classes] = selector.split(".");
+    const matches = (el) => (!tag || el.tagName === tag.toUpperCase()) && classes.every((name) => el.className.split(" ").includes(name));
+    return this.children.flatMap((el) => [...(matches(el) ? [el] : []), ...el.querySelectorAll(selector)]);
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  showModal() { this.open = true; }
+  close() { this.open = false; this.dispatchEvent({ type: "close" }); }
+}
+
+globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), createElement: (tagName) => new Element(tagName),
+  getElementById: () => null, querySelector: () => null, addEventListener() {} };

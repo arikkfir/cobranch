@@ -1,8 +1,9 @@
-import { agentPage, card, emptyState, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
+import { agentPage, card, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural } from "../../../lib/format.js";
 import { avatar } from "../../../lib/icons.js";
 import { opensCard } from "../../../lib/principal.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Quotas", order: 20 };
 export const view = "organization.agents-quotas";

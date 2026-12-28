@@ -3,6 +3,7 @@ import { size } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Usage", order: 70 };
 export const view = "organization.usage";
@@ -55,8 +56,7 @@ async function showUsage(org, main) {
       gauge("Run artifacts", usage.runArtifacts, bytes), gauge("Artifact storage", usage.artifacts, bytes)),
     sectionHeader("Git data per repository", "Each repository's packs as the object store keeps them, and its share of the organization's."),
     list.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), h("th", { class: "cell-number" }, "Total"), h("th", {}, "Share"))), h("tbody", {}, list.map(row)))
-      : h("div", { class: "card" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("folder-git-2")), h("h2", { class: "empty-title" }, "No repositories yet"),
-        h("p", { class: "empty-description" }, "Their Git data shows here once there are some."))),
+      : h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet", "Their Git data shows here once there are some.")),
     unread > 0 ? h("p", { class: "usage-unread" }, (unread === 1 ? "1 repository you can't read counts" : unread + " repositories you can't read count") + " toward these too.") : "");
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;

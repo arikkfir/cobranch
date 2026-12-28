@@ -9,6 +9,7 @@
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { base } from "./state.js";
+import { bannerLedBy } from "./ui/containers.js";
 
 // The key of the tab's preview in sessionStorage, which each tab keeps for itself.
 const storageKey = "cobranch.preview";
@@ -65,8 +66,7 @@ export const previewButton = (scope) => h("a", { class: "btn btn-ghost", href: p
 // organization by its name, that nothing there is public yet, and Exit preview.
 export function previewBanner(org) {
   const name = scope.split("/")[1] || org.name;
-  return h("div", { class: "banner", role: "status" }, icon("eye"),
-    h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Previewing " + name + " as a visitor"),
-      h("p", {}, "Nothing here is public yet. This is what anyone will read once " + name + " is public, and nothing more.")),
+  return bannerLedBy(icon("eye"), "info", "Previewing " + name + " as a visitor",
+    "Nothing here is public yet. This is what anyone will read once " + name + " is public, and nothing more.",
     h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: leavePreview }, "Exit preview"));
 }

@@ -1,10 +1,10 @@
 import { h } from "../../../lib/dom.js";
-import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine } from "../../../lib/reviewerdata.js";
 import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
 import { base } from "../../../lib/state.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Reviewers", order: 37 };
 
@@ -19,9 +19,9 @@ export default async ({ org, repo, path, follow }) => {
   const header = sectionHeader("Reviewers", "Every reviewer of this repository’s pushes: the organization’s, from its Settings, and the repository’s own, " +
     "from main’s /cobranch.yaml. Change each where it is defined.");
   if (!list.length) {
-    return [header, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("badge-check")), h("h2", { class: "empty-title" }, "No reviewers"),
-      h("p", { class: "empty-description" }, "Nothing reviews this repository’s pushes. The organization adds reviewers in its Settings › Reviewers, " +
-        "and the repository adds its own under reviewers in main’s /cobranch.yaml."))];
+    return [header, emptyState("badge-check", "No reviewers",
+      "Nothing reviews this repository’s pushes. The organization adds reviewers in its Settings › Reviewers, " +
+        "and the repository adds its own under reviewers in main’s /cobranch.yaml.")];
   }
   const defined = (r) => r.level === "organization"
     ? h("a", { class: "reviewer-defined", href: base + org.slug + "/settings/reviewers", "data-nav": "" }, "Organization · Settings › Reviewers")

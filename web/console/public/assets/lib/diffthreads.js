@@ -15,6 +15,7 @@ import { h } from "./dom.js";
 import { draftCard } from "./drafts.js";
 import { commitLink } from "./format.js";
 import { openThread } from "./pane.js";
+import { plainBanner } from "./ui/containers.js";
 
 // pages bounds how many pages of a conversation's threads a diff reads: 1,000 threads.
 const pages = 10;
@@ -85,7 +86,7 @@ export async function lineThreads(c, drafting) {
     // A thread that starts while the diff shows goes under its line, or to the top of its file.
     attach: (v) => {
       if (!v.t.anchor) return;
-      const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
+      const error = plainBanner();
       const w = { v, error, loose: true, el: h("div", { class: "diff-thread", "data-thread": v.t.id }, h("div", { class: "diff-thread-comment" }, v.el), error) };
       held.set(v.t.id, w);
       // A thread without a position is on no line the diff shows.

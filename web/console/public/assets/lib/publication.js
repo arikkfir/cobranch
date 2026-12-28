@@ -8,13 +8,15 @@ import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, capitalized, plural, shortSHA, whenExactly } from "./format.js";
-import { banner, field, textarea } from "./forms.js";
+import { field, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { previewButton } from "./preview.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
+import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
+import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
 // content ({ org }).
@@ -34,9 +36,9 @@ const scopeName = ({ org, repo }) => repo ? repo.slug : org.name;
 const unfinished = (c) => c.state === "pending" || c.state === "scanning";
 
 // states is how an unfinished or failed check's Status reads, and in which tone; a done one reads by its findings.
-const states = { pending: ["Waiting to scan", "info"], scanning: ["Scanning", "info"], failed: ["Failed", "danger"] };
+const states = { pending: ["info", "Waiting to scan"], scanning: ["info", "Scanning"], failed: ["danger", "Failed"] };
 // decisions is how a finding's Decision reads, and in which tone: none yet reads To decide.
-const decisions = { open: ["To decide", "warning"], fixed: ["Fixed", "success"], dismissed: ["Dismissed", "neutral"] };
+const decisions = { open: ["warning", "To decide"], fixed: ["success", "Fixed"], dismissed: ["neutral", "Dismissed"] };
 // rules names the credential patterns a check matches, as people call what each finds.
 const rules = {
   "cobranch-token": "Cobranch token", "private-key": "Private key", "aws-access-key-id": "AWS access key", "github-token": "GitHub token",
@@ -46,7 +48,6 @@ const rules = {
   "hashicorp-vault-token": "Vault token", "azure-storage-key": "Azure storage key",
 };
 
-const quiet = ([word, tone], title) => h("span", { class: "badge-quiet tone-" + tone, title: title || null }, word);
 const count = (n) => n.toLocaleString();
 // many is a count of things in words, "1,204 files", as plural says it with the count grouped, or with words for a
 // word whose plural isn't its own with an s.
@@ -57,9 +58,9 @@ const remoteName = (m) => m.url.replace(/^[a-z]+:\/\/([^@/]*@)?/, "");
 // standing is where a check stands, as its Status badge says it: unfinished or failed as its state says, and done as
 // its findings say, too many to be clean, some still to decide, changed since it read what it read, or clean.
 const standing = (c) => c.state !== "done" ? states[c.state]
-  : c.truncated ? ["Too many findings", "danger"]
-    : c.openFindingCount ? [count(c.openFindingCount) + " to decide", "warning"]
-      : c.stale ? ["Changed since", "warning"] : ["Clean", "success"];
+  : c.truncated ? ["danger", "Too many findings"]
+    : c.openFindingCount ? ["warning", count(c.openFindingCount) + " to decide"]
+      : c.stale ? ["warning", "Changed since"] : ["success", "Clean"];
 
 // sectionHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
 // visitor, when previewable, and action.
@@ -101,9 +102,9 @@ export async function publicationReport(scope, { at, fail }) {
     onclick: () => api("POST", checks, {}).then(render).catch(fail) }, "Start check");
   if (!page.data.checks.length) {
     return { lists, elements: [h("div", { class: "publication-report" }, sectionHeader(scope, previews, start(true)),
-      h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("shield-check")), h("h2", { class: "empty-title" }, "No check yet"),
-        h("p", { class: "empty-description" }, repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
-          : "Start one to see what making " + org.name + " public would show of it."))), since)] };
+      h("div", { class: "card empty-centred" }, emptyState("shield-check", "No check yet",
+        repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
+          : "Start one to see what making " + org.name + " public would show of it.")), since)] };
   }
   const item = checks + "/" + page.data.checks[0].id;
   const answer = await readTagged(item);
@@ -131,16 +132,14 @@ function waitingBanner(waiting, running, failed) {
     : waiting.length === 1 ? "A public mirror waits for this check" : plural(waiting.length, "public mirror") + " wait for this check";
   const message = failed ? remotes + verb + " once a newer check is clean."
     : remotes + verb + (running ? " once the scan ends and every finding is fixed or dismissed." : " once every finding is fixed or dismissed.");
-  return h("div", { class: "banner banner-" + (failed ? "danger" : "warning"), role: "status" }, icon(failed ? "circle-x" : "triangle-alert"),
-    h("div", { class: "banner-text" }, h("p", { class: "banner-title" }, title), h("p", {}, message)));
+  return banner(failed ? "danger" : "warning", title, message);
 }
 
 // staleBanner says that what the newest check read changed since, so it no longer lets scope be made public, though a
 // repository's public mirrors, which a clean check lets sync, keep syncing.
-const staleBanner = (scope) => h("div", { class: "banner banner-warning", role: "status" }, icon("triangle-alert"),
-  h("div", { class: "banner-text" }, h("p", { class: "banner-title" }, scopeName(scope) + " changed since this check"),
-    h("p", {}, "What it read changed since, so it no longer vouches for making " + scopeName(scope) + " public. Start a check to read it as it is now." +
-      (scope.repo ? " Public mirrors keep syncing while it is clean." : ""))));
+const staleBanner = (scope) => banner("warning", scopeName(scope) + " changed since this check",
+  "What it read changed since, so it no longer vouches for making " + scopeName(scope) + " public. Start a check to read it as it is now." +
+    (scope.repo ? " Public mirrors keep syncing while it is clean." : ""));
 
 // checkCard is the newest check: where it stands, when, and what it read, or why it failed.
 function checkCard(c, whoIs) {
@@ -159,9 +158,9 @@ function checkCard(c, whoIs) {
       : c.state === "failed" ? [fact("Started", started)] : [];
   return h("section", { class: "card publication-check" },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Newest check")),
-    h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, quiet(standing(c)), h("span", {}, status)),
+    h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
     facts.length ? h("div", { class: "facts" }, facts)
-      : h("p", { class: "card-body card-note" }, c.repositoryID
+      : cardNote(c.repositoryID
         ? "It reads the whole history, every file, commit message and annotated tag its refs reach, and everything else a visitor would see. Its findings show once the scan ends."
         : "It reads what the organization says of itself. Its findings show once the scan ends."));
 }
@@ -220,7 +219,7 @@ const found = (f) => [h("span", {}, foundName(f)), h("span", {}, foundBy(f))];
 // decisionBadge is f's Decision, with who decided it and when in its tooltip.
 function decisionBadge(f, whoIs) {
   const decidedBy = f.decidedByID && whoIs(f.decidedByID);
-  return quiet(decisions[f.decision || "open"], f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null);
+  return statusWord(...decisions[f.decision || "open"], f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null);
 }
 
 // logFindingsPath is where the API keeps what a repository's runs' logs held that looks like a secret.
@@ -259,7 +258,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Since it turned public"),
       h("p", { class: "section-header-description" }, "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."))),
     first.data.findings.length ? h("div", { class: "card" }, findingsTable(rows))
-      : h("div", { class: "card" }, h("p", { class: "card-body card-note" }, "Nothing in its runs' logs has looked like a secret since it turned public.")),
+      : h("div", { class: "card" }, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
     older);
 }
 
@@ -411,22 +410,18 @@ function gateBanner(scope, c, start) {
   const name = scopeName(scope);
   const button = (label) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: start }, label);
   const report = h("a", { class: "btn btn-ghost btn-sm", href: reportHref(scope), "data-nav": "", onclick: (e) => e.currentTarget.closest("dialog")?.close() }, "Open report");
-  if (!c) return gateBannerOf("info", "shield-check", "No publication check yet", "Cobranch first reads everything " + name + " would publish for what looks like a secret.", button("Start check"));
-  if (unfinished(c)) return gateBannerOf("info", "loader-circle", "The publication check is running", "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean.");
-  if (c.state === "failed") return gateBannerOf("danger", "circle-x", "The newest publication check failed", c.reason || "Check again.", button("Check again"));
+  if (!c) return bannerLedBy(icon("shield-check"), "info", "No publication check yet", "Cobranch first reads everything " + name + " would publish for what looks like a secret.", button("Start check"));
+  if (unfinished(c)) return bannerLedBy(icon("loader-circle"), "info", "The publication check is running", "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean.");
+  if (c.state === "failed") return banner("danger", "The newest publication check failed", c.reason || "Check again.", button("Check again"));
   if (c.truncated) {
-    return gateBannerOf("danger", "circle-x", "Too many findings to be clean", "It recorded the first " + count(c.findingCount) + " findings. Take them out of what " + name + " would publish, then check again.", report);
+    return banner("danger", "Too many findings to be clean", "It recorded the first " + count(c.findingCount) + " findings. Take them out of what " + name + " would publish, then check again.", report);
   }
-  if (c.openFindingCount) return gateBannerOf("warning", "triangle-alert", many(c.openFindingCount, "finding") + " to decide", "Mark each fixed or dismiss it, then make " + name + " public.", report);
-  if (c.stale) return gateBannerOf("warning", "triangle-alert", name + " changed since its check", "The newest check was clean, but what it read changed since.", button("Check again"));
-  if (!c.cleared) return gateBannerOf("warning", "triangle-alert", "The newest check read only part of " + name, "It's from before checks read everything " + name + " would publish.", button("Check again"));
-  return gateBannerOf("success", "circle-check", "The newest publication check is clean", "Done " + fromNow(c.finishedAt) + " · " +
+  if (c.openFindingCount) return banner("warning", many(c.openFindingCount, "finding") + " to decide", "Mark each fixed or dismiss it, then make " + name + " public.", report);
+  if (c.stale) return banner("warning", name + " changed since its check", "The newest check was clean, but what it read changed since.", button("Check again"));
+  if (!c.cleared) return banner("warning", "The newest check read only part of " + name, "It's from before checks read everything " + name + " would publish.", button("Check again"));
+  return banner("success", "The newest publication check is clean", "Done " + fromNow(c.finishedAt) + " · " +
     (!c.findingCount ? "nothing found." : many(c.findingCount, "finding") + ", each fixed or dismissed."));
 }
 
-// gateBannerOf is a Banner in tone with glyph, a title over text, and an optional action at its end.
-const gateBannerOf = (tone, glyph, title, text, action) => h("div", { class: "banner banner-" + tone, role: tone === "danger" ? "alert" : "status" },
-  icon(glyph), h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, title), h("p", {}, text)), action || null);
-
 // gateFailure is the gate's banner when it can't tell: what it couldn't do, and why.
-const gateFailure = (title, err) => gateBannerOf("danger", "circle-x", title, err.message || String(err));
+const gateFailure = (title, err) => banner("danger", title, err.message || String(err));
