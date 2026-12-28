@@ -7,20 +7,7 @@ x-server: &server
   image: docker.io/library/golang:1.27.1
   volumes:
     - ../bin/stack/cobranch:/usr/local/bin/cobranch:ro
-  environment:
-    COBRANCH_DATABASE_URL: postgres://postgres@postgres:5432/postgres?sslmode=disable
-    # Not a secret: it seals nothing but demo data on the machine the stack runs on.
-    COBRANCH_SECRETS_KEY: demo-data-demo-data-demo-data-demo-data
-    COBRANCH_SEED: "true"
-    COBRANCH_CONSOLE_URL: &console-url https://localhost:${STACK_PORT}
-    COBRANCH_REST_URL: &rest-url https://localhost:${STACK_PORT}/api
-    COBRANCH_GRAPHQL_URL: https://localhost:${STACK_PORT}/graphql
-    COBRANCH_AUTH_URL: &auth-url https://localhost:${STACK_PORT}/auth
-    COBRANCH_GIT_URL: &git-url https://localhost:${STACK_PORT}/git
-    COBRANCH_GIT_INTERNAL_URL: http://git-server:8081
-    # No limits: signed-out pictures of many pages, one after another, would reach them.
-    COBRANCH_VISITORS_REQUESTS_PER_MINUTE: "0"
-    COBRANCH_VISITORS_COSTLY_READS_PER_MINUTE: "0"
+  env_file: stack.env
   depends_on:
     migrate: {condition: service_completed_successfully}
   healthcheck: &readiness
@@ -63,11 +50,11 @@ services:
   # Adds organization Orchard, then pushes the demo repository's history, which the seeds can't hold.
   seed:
     <<: *server
-    command: [bash, /dev-scripts/seed.sh]
+    command: [bash, /cobranch/dev/seed.sh]
     volumes:
       - ../bin/stack/cobranch:/usr/local/bin/cobranch:ro
-      - ./seed.sh:/dev-scripts/seed.sh:ro
-      - ../chart/cobranch/files/push-website.sh:/dev-scripts/push-website.sh:ro
+      - ./seed.sh:/cobranch/dev/seed.sh:ro
+      - ../chart/cobranch/files/push-website.sh:/cobranch/chart/cobranch/files/push-website.sh:ro
     depends_on:
       rest-server: {condition: service_healthy}
       auth-server: {condition: service_healthy}
@@ -78,11 +65,7 @@ services:
   # shows an edit.
   console:
     image: &caddy docker.io/library/caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
-    environment:
-      COBRANCH_CONSOLE_URL: *console-url
-      COBRANCH_REST_URL: *rest-url
-      COBRANCH_AUTH_URL: *auth-url
-      COBRANCH_GIT_URL: *git-url
+    env_file: stack.env
     volumes:
       - ../web/console/Caddyfile:/etc/caddy/Caddyfile:ro
       - ../web/console/public:/srv:ro
@@ -92,8 +75,10 @@ services:
       test: [CMD, wget, -qO, /dev/null, "http://localhost:8080/healthz"]
   front:
     image: *caddy
+    environment:
+      STACK_PORT:
     ports:
-      - 127.0.0.1:${STACK_PORT}:443
+      - 127.0.0.1:${STACK_PORT}:${STACK_PORT}
     volumes:
       - ./front.Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
@@ -102,7 +87,7 @@ services:
       seed: {condition: service_completed_successfully}
     healthcheck:
       <<: *readiness
-      test: [CMD, wget, --no-check-certificate, -qO, /dev/null, "https://localhost/healthz"]
+      test: [CMD, wget, --no-check-certificate, -qO, /dev/null, "https://localhost:${STACK_PORT}/healthz"]
 
 volumes:
   postgres:

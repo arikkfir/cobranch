@@ -6,6 +6,7 @@ import { ago, plural } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { emptyState } from "./ui/containers.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
 // changed, with Add secret, in actions when the page gives its heading's actions, otherwise beside the section's
@@ -57,8 +58,8 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   return [
     header,
     ...(list.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), h("span", { class: "filters-count" }, plural(list.length, "secret"))), table, none]
-      : [h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("key-round")), h("h2", { class: "empty-title" }, "No secrets here yet"),
-        h("p", { class: "empty-description" }, "Add a token or a password that jobs and agents need, and grant it to them.")))])];
+      : [h("div", { class: "card empty-centred" }, emptyState("key-round", "No secrets here yet",
+        "Add a token or a password that jobs and agents need, and grant it to them."))])];
 }
 
 // addSecret asks for a secret's name and value, and adds it at path.

@@ -7,10 +7,11 @@ import { artifactHref, isPublic, kinds, listedOnly, search, updatedLabel } from 
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
-import { banner, failure, field, radioOption } from "./forms.js";
+import { failure, field, radioOption } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
+import { banner, cardNote } from "./ui/containers.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
 // download is set.
@@ -40,7 +41,7 @@ export function filesCard(page, files) {
   const card = h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Files"),
     h("span", { class: "card-meta" }, plural(files.length, "file")), write ? addButton(page, files, add) : null),
   files.length ? files.map((a) => fileRow(page, a, write))
-    : h("p", { class: "card-body card-note" }, "No file yet. Add a screenshot, a log or anything else, and say who may open it."));
+    : cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."));
   if (write) takeDrops(card, add);
   return card;
 }

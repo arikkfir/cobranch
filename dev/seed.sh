@@ -8,4 +8,4 @@ cookie="$(curl -fsS -o /dev/null -D - "$auth/sign-in?user=owner" | tr -d '\r' \
   | sed -n 's/^Set-Cookie: \(__[A-Za-z-]*cobranch-session=[^;]*\);.*/\1/p')"
 [ -n "$cookie" ] || { echo "The Auth server signed no demo owner in" >&2; exit 1; }
 # shellcheck source-path=SCRIPTDIR source=../chart/cobranch/files/push-website.sh
-. "$(dirname "$0")/push-website.sh"
+. "$(dirname "$0")/../chart/cobranch/files/push-website.sh"

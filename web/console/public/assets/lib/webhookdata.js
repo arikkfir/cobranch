@@ -27,8 +27,8 @@ export const answered = (d) => {
 };
 
 // standingOf is how a delivery's state reads and in which tone; a pending one tried already is retrying.
-export const standingOf = (d) => d.state === "delivered" ? ["Delivered", "success"] : d.state === "failed" ? ["Failed", "danger"]
-  : d.attemptCount ? ["Retrying", "warning"] : ["Pending", "info"];
+export const standingOf = (d) => d.state === "delivered" ? ["success", "Delivered"] : d.state === "failed" ? ["danger", "Failed"]
+  : d.attemptCount ? ["warning", "Retrying"] : ["info", "Pending"];
 
 // eventTags are the events a webhook wants as tags, in the order of eventKinds, or one that says it wants every event;
 // a kind the Console doesn't list yet follows by its API name.

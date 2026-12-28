@@ -6,7 +6,6 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
 import { avatar, icon, machineAvatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
 import { renderedFrame } from "./markdown.js";
@@ -16,6 +15,8 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
+import { banner, emptyState, plainBanner } from "./ui/containers.js";
+import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
 export const lineLabel = (a) => a.path + ":" + a.startLine + (a.endLine > a.startLine ? "–" + a.endLine : "");
@@ -171,7 +172,7 @@ export function threadBoard(s, o) {
   const agentsToAsk = () => roster || (roster = api("GET", "/orgs/" + org + "/agents").then((d) => (agentRoster = d.agents.filter(worksHere)),
     (err) => { roster = null; throw err; }));
 
-  // The tasks the conversation's messages asked for, by number: each task as last read, the badges on its asked rows
+  // The tasks the conversation's messages asked for, by number: each task as last read, the states on its asked rows
   // that show its state, and the threads whose status follows it. A task that has yet to end is read again every few
   // seconds while its row shows, until it ends or the conversation stops.
   const askedTasks = new Map();
@@ -181,14 +182,14 @@ export function threadBoard(s, o) {
     const changed = !e.task || e.task.version !== t.version || e.task.state !== t.state;
     e.task = t;
     if (!changed) return;
-    e.badges.forEach((b) => taskState(b, t));
+    e.askedStates.forEach((asked) => taskState(asked, t));
     e.threads.forEach(settle);
   }, () => {});
   const follow = (n, v) => {
     let e = askedTasks.get(n);
     if (!e) {
       if (!askedTasks.size) readTasks();
-      askedTasks.set(n, e = { task: null, badges: new Set(), threads: new Set() });
+      askedTasks.set(n, e = { task: null, askedStates: new Set(), threads: new Set() });
       readTask(n);
     }
     e.threads.add(v);
@@ -199,8 +200,8 @@ export function threadBoard(s, o) {
     while (!signal.aborted) {
       await new Promise((resolve) => setTimeout(resolve, 5000));
       for (const [n, e] of askedTasks) {
-        e.badges.forEach((b) => { if (!b.isConnected) e.badges.delete(b); });
-        if (e.task && !ended(e.task) && e.badges.size && !document.hidden) readTask(n);
+        e.askedStates.forEach((asked) => { if (!asked.isConnected) e.askedStates.delete(asked); });
+        if (e.task && !ended(e.task) && e.askedStates.size && !document.hidden) readTask(n);
       }
     }
   };
@@ -330,13 +331,11 @@ export function threadBoard(s, o) {
     const row = statusOf(v);
     v.status.replaceChildren(...(row ? [row] : []));
   };
-  // taskState shows task t's state in badge, on the row of a message that asked for it.
-  const taskState = (badge, t) => {
+  // taskState shows task t's state in askedState, on the row of a message that asked for it.
+  const taskState = (askedState, t) => {
     const [tone, word] = taskStates[t.state] || ["neutral", t.state];
-    badge.className = "badge-quiet tone-" + tone;
-    badge.textContent = word;
-    badge.title = t.reason || "";
-    badge.parentElement.hidden = false;
+    askedState.replaceChildren("·", statusWord(tone, word, t.reason));
+    askedState.hidden = false;
   };
   // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
   // finds its agent.
@@ -389,14 +388,13 @@ export function threadBoard(s, o) {
     const tag = !agent ? null : m.taskNumber ? h("a", { class: "tag tone-ai", href: taskAt(m.author, m.taskNumber), "data-nav": "",
       title: "An agent posted it, working task #" + m.taskNumber + "." }, icon("sparkles"), "Agent") : h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent");
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
-    const state = h("span", { class: "badge-quiet tone-neutral" });
+    const askedState = h("span", { class: "chat-message-asked-state", hidden: true });
     const askedNote = m.askedTaskNumber ? h("p", { class: "chat-message-asked" }, icon("sparkles"), h("span", {}, "Asked ", m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone"),
-      "·", h("a", { href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber),
-      h("span", { class: "chat-message-asked-state", hidden: true }, "·", state)) : null;
+      "·", h("a", { href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber), askedState) : null;
     if (askedNote && !m.deletedAt) {
       const e = follow(m.askedTaskNumber, v);
-      e.badges.add(state);
-      if (e.task) taskState(state, e.task);
+      e.askedStates.add(askedState);
+      if (e.task) taskState(askedState, e.task);
     }
     // The message a link names is marked, wherever it shows.
     return h("div", { class: m.id === linkedMessage() ? "chat-message chat-message-linked" : "chat-message", id: idOf("message-" + m.id) }, who.avatar,
@@ -415,7 +413,7 @@ export function threadBoard(s, o) {
     const a = t.anchor;
     const outdated = t.outdated && (!t.position || t.position.changed);
     if (o.inline || (!a && !t.reviewID && !outdated && !t.resolvedAt)) return null;
-    const state = t.resolvedAt ? h("span", { class: "badge-quiet tone-success" }, "Resolved") : outdated ? h("span", { class: "badge-quiet tone-warning" }, "Outdated") : null;
+    const state = t.resolvedAt ? statusWord("success", "Resolved") : outdated ? statusWord("warning", "Outdated") : null;
     return h("div", { class: "app-thread-head" },
       h("div", { class: "app-thread-anchor" },
         a ? h("a", { class: "app-thread-lines", href: s.at.blob(a.sha, a.path) + linesAnchor(a.startLine, a.endLine), "data-nav": "", title: "At " + shortSHA(a.sha) },
@@ -559,11 +557,12 @@ export async function conversation(s, signal) {
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return h("p", { class: "app-pane-none" }, "This conversation is gone.");
   const post = s.post && !gone, moderate = s.moderate && !gone;
-  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
+  const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
-  const live = h("div", { class: "banner banner-warning app-pane-live", role: "status", hidden: true }, icon("triangle-alert"), h("div", { class: "banner-text" }, h("p", {})));
+  const live = banner("warning", null, "Reconnecting…");
+  live.hidden = true;
   const list = h("div", { class: "app-pane-threads" });
-  const empty = gone ? goneState(s) : emptyState(s);
+  const empty = gone ? goneState(s) : noConversation(s);
   const more = h("button", { class: "btn btn-ghost btn-sm", type: "button", hidden: true }, "Older threads");
   const messages = h("div", { class: "app-pane-messages" }, more, empty, list);
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
@@ -637,20 +636,19 @@ export async function conversation(s, signal) {
   return el;
 }
 
-// emptyState is what the pane shows while a subject has no conversation, or its conversation no threads yet: B's Empty
+// noConversation is what the pane shows while a subject has no conversation, or its conversation no threads yet: B's Empty
 // state, naming the subject, with what would start one.
-export const emptyState = (s) => h("div", { class: "empty app-pane-empty" }, h("div", { class: "empty-icon" }, icon("sparkles")),
-  h("h2", { class: "empty-title" }, s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"]
-    : "There's no conversation here yet"),
-  h("p", { class: "empty-description" }, s.chat ? s.none : "The Console's own pages have none; every page of an organization has one."));
+export const noConversation = (s) => emptyState("sparkles",
+  s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
+  s.chat ? s.none : "The Console's own pages have none; every page of an organization has one.");
 
 // goneState is what the pane shows of an archived branch's conversation that had no threads, on the pages that name the
 // branch by its name; goneBanner tops one that had: the branch isn't live, and its conversation shows as it was, to be
 // read. The archived branch's own page carries it on.
-const goneState = (s) => h("div", { class: "empty app-pane-empty" }, h("div", { class: "empty-icon" }, icon("circle-x")),
-  h("h2", { class: "empty-title" }, "This branch was archived"), h("p", { class: "empty-description" }, h("code", {}, s.title), " was archived. Its conversation carries on from its page, under the archived branches."));
-const goneBanner = (s) => h("div", { class: "banner app-pane-live", role: "status" }, icon("info"),
-  h("div", { class: "banner-text" }, h("p", {}, h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches.")));
+const goneState = (s) => emptyState("circle-x", "This branch was archived",
+  [h("code", {}, s.title), " was archived. Its conversation carries on from its page, under the archived branches."]);
+const goneBanner = (s) => banner("info", null,
+  [h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches."]);
 
 // followChat applies a chat's updates after cursor after as they come, until signal stops it (the pane stops it when it
 // closes, shows another conversation or a card replaces the shell) or the chat is gone; its banner, live, says when it doesn't follow, and it tries again,

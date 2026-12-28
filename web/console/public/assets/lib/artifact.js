@@ -12,7 +12,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
-import { banner, failure, field, input, selectBox, textarea } from "./forms.js";
+import { failure, field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
@@ -21,6 +21,8 @@ import { go } from "./router.js";
 import { visibilityTag, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config, me } from "./state.js";
+import { banner } from "./ui/containers.js";
+import { statusWord } from "./ui/status.js";
 
 // titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
 // its artifact again.
@@ -68,9 +70,9 @@ const roles = { owner: "Owner", editor: "Editor", viewer: "Viewer", lister: "Lis
 // reachBadge is an artifact's widest audience as a quiet badge: its organization's, its repository's, or nobody past
 // those it is shared with.
 function reachBadge(a) {
-  if (a.organizationAccess && a.organizationAccess !== "none") return h("span", { class: "badge-quiet tone-success" }, "Organization " + reaches[a.organizationAccess]);
-  if (a.repositoryAccess && a.repositoryAccess !== "none") return h("span", { class: "badge-quiet tone-info" }, "Repository " + reaches[a.repositoryAccess]);
-  return h("span", { class: "badge-quiet tone-neutral" }, a.audience === "private" && me && a.owner && a.owner.id === me.id ? "Only you" : "Shared with you");
+  if (a.organizationAccess && a.organizationAccess !== "none") return statusWord("success", "Organization " + reaches[a.organizationAccess]);
+  if (a.repositoryAccess && a.repositoryAccess !== "none") return statusWord("info", "Repository " + reaches[a.repositoryAccess]);
+  return statusWord("neutral", a.audience === "private" && me && a.owner && a.owner.id === me.id ? "Only you" : "Shared with you");
 }
 
 // origin is the line under an artifact's title: who wrote it and from where (to a visitor, its branch alone), the

@@ -1,5 +1,4 @@
 import { api } from "../../../lib/api.js";
-import { emptyState } from "../../../lib/agent.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { failure, field, selectBox } from "../../../lib/forms.js";
@@ -10,6 +9,8 @@ import { popover } from "../../../lib/menu.js";
 import { dollars, providerLists, providerName, retires } from "../../../lib/modeldata.js";
 import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
+import { emptyState } from "../../../lib/ui/containers.js";
+import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
 export const allowed = (can) => can("org.manage");
@@ -67,7 +68,7 @@ function providerRow(org, p, models, keys, refresh) {
   return h("div", { class: "card-row" },
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(p.name)),
       h("span", { class: "card-row-meta" }, "Secret ", secret, " · " + plural(count, "model"))),
-    p.broken ? h("span", { class: "badge-quiet tone-danger" }, "Its key is gone") : h("span", { class: "badge-quiet tone-success" }, "Connected"),
+    p.broken ? statusWord("danger", "Its key is gone") : statusWord("success", "Connected"),
     h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }, "Manage"));
 }
 
@@ -75,7 +76,7 @@ function providerRow(org, p, models, keys, refresh) {
 // connects it.
 function unconnectedRow(name, connect) {
   return h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(name)),
-    h("span", { class: "card-row-meta" }, "Secret — · not configured")), h("span", { class: "badge-quiet tone-neutral" }, "Not configured"),
+    h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "Not configured"),
     h("button", { class: "btn btn-sm", type: "button", onclick: () => connect(name) }, "Connect"));
 }
 

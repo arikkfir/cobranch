@@ -158,12 +158,15 @@ test("an MDX draft renders in the browser, as the issue's page renders it", asyn
       click(e.preview);
       await settled();
       assert.equal(textOf(e.shown), "Rendering…");
+      const description = byClass(e.shown, "issue-description").find((x) => x !== e.shown);
+      assert.equal(description.getAttribute("aria-busy"), "true");
       posted = [];
       fromFrame(rendererFrame(), { ready: true });
       assert.deepEqual(posted.map(({ id, description }) => ({ id, description })), [{ id: "description", description: draft }]);
       fromFrame(rendererFrame(), c.answer);
       await settled();
       await settled();
+      assert.equal(description.getAttribute("aria-busy"), null);
       c.check(e.shown);
     });
   }

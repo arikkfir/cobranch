@@ -8,6 +8,7 @@ import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
 import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
 import { render } from "../../../lib/router.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";
@@ -43,8 +44,8 @@ async function showReviewers(org, main, can, actions) {
     list.length ? h("table", { class: "table reviewers-table reviewers-table-org" },
       h("thead", {}, h("tr", {}, h("th", {}, "Reviewer"), h("th", {}, "Reviews"), h("th", {}, "Takes today"), manage ? h("th", { "aria-label": "Actions" }) : null)),
       h("tbody", {}, list.map(row)))
-      : h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("badge-check")), h("h2", { class: "empty-title" }, "No reviewers yet"),
-        h("p", { class: "empty-description" }, "Nothing reviews the organization’s pushes until you add a reviewer here, or a repository adds one under reviewers in its main /cobranch.yaml."),
+      : emptyState("badge-check", "No reviewers yet",
+        "Nothing reviews the organization’s pushes until you add a reviewer here, or a repository adds one under reviewers in its main /cobranch.yaml.",
         manage ? add() : null));
   const still = () => error.el.isConnected;
   followLists([[path, tag]], still, () => drawAgain(render, still));

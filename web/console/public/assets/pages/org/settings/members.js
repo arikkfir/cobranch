@@ -10,6 +10,7 @@ import { changeRoles, roleSelect, rolesMenu } from "../../../lib/organization.js
 import { principalParts } from "../../../lib/principal.js";
 import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
+import { bannerLedBy } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Members", order: 10 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.length);
@@ -77,9 +78,8 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
     more("More for the invitation of " + inv.email, [
       ["Copy the invitation's link", "link", () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail)],
       ["Cancel the invitation", "x", () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)), true]]));
-  const requestBanner = (r) => h("div", { class: "banner banner-info" }, avatar(r.userName, false, 32),
-    h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, r.userName + " asked to join " + org.name),
-      h("p", {}, [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · "))),
+  const requestBanner = (r) => bannerLedBy(avatar(r.userName, false, 32), "info", r.userName + " asked to join " + org.name,
+    [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · "),
     h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }, "Decline"),
     h("button", { class: "btn btn-sm", type: "button", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/approve", { roleID: org.membershipRoleID })) },
       "Approve as " + (membership ? membership.name : "a member")));

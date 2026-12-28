@@ -11,6 +11,7 @@ import { popover } from "./menu.js";
 import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
+import { emptyState } from "./ui/containers.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
 // that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
@@ -274,12 +275,10 @@ async function openRestored(path, at, b, err) {
 // filters params name keep, of the archivedCount the repository has, with the way to clear them.
 function noneShown(params, archivedCount) {
   if (!filterNames.some((n) => params.get(n))) {
-    return h("div", { class: "empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("archive")),
-      h("h2", { class: "empty-title" }, "No archived branches"),
-      h("p", { class: "empty-description" }, "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries.")));
+    return h("div", { class: "empty-centred" }, emptyState("archive", "No archived branches",
+      "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries."));
   }
   const of = archivedCount === undefined ? "." : " of the " + archivedCount.toLocaleString() + " archived " + (archivedCount === 1 ? "branch." : "branches.");
-  return h("div", { class: "empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("search")),
-    h("h2", { class: "empty-title" }, "No archived branch matches"), h("p", { class: "empty-description" }, "Change or clear the filters to see more" + of),
+  return h("div", { class: "empty-centred" }, emptyState("search", "No archived branch matches", "Change or clear the filters to see more" + of,
     h("button", { class: "btn", type: "button", onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) }, "Clear filters")));
 }

@@ -1,6 +1,6 @@
-import { emptyState } from "../../lib/agent.js";
 import { api } from "../../lib/api.js";
 import { go } from "../../lib/router.js";
+import { emptyState } from "../../lib/ui/containers.js";
 
 // Tasks: the addresses tasks had before each moved under its agent (lib/task.js), kept for the links that name them,
 // agents' reviews of branches among them. /<organization>/tasks/<number> opens the task under its agent,

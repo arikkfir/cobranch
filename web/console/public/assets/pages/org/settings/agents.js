@@ -1,10 +1,10 @@
-import { agentPage, declaredIn, emptyState, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
+import { agentPage, declaredIn, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
 import { grantableOrgRoles, grantPath, revokePath } from "../../../lib/agentgrants.js";
 import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { banner, checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
@@ -12,6 +12,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { opensCard } from "../../../lib/principal.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
+import { banner, emptyState } from "../../../lib/ui/containers.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };

@@ -9,6 +9,8 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
+import { cardNote, emptyState } from "./ui/containers.js";
+import { statusWord } from "./ui/status.js";
 
 // The run states, drawn as the annotation statuses are.
 export const runStates = {
@@ -30,9 +32,9 @@ export const runStatuses = {
 // runStatus is a run's status as Badge/Quiet draws it in a table, its state and why in its tooltip; Can't start, as a
 // warning, for a run that can't.
 export function runStatus(r) {
-  if (cantStart(r)) return h("span", { class: "badge-quiet tone-warning", title: runStates[r.state].word + ": " + r.startProblem.reason }, "Can't start");
+  if (cantStart(r)) return statusWord("warning", "Can't start", runStates[r.state].word + ": " + r.startProblem.reason);
   const s = Object.values(runStatuses).find((v) => v.states.includes(r.state));
-  return h("span", { class: "badge-quiet tone-" + s.tone, title: runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : "") }, s.word);
+  return statusWord(s.tone, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
 }
 
 // clock is how long from one moment to another, or to now, as the Jobs table says it: 38s, 4m 12s, 1h 05m.
@@ -271,7 +273,7 @@ async function pushCard(path, at, b, sha, can, fail) {
     h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "On ", commitLink(at, sha)),
       h("span", { class: "card-meta", title: whenExactly(when) }, meta.flatMap((part, i) => (i ? [" · ", part] : [part]))), rerun),
     rows.length ? h("ul", { class: "list" }, rows)
-      : h("p", { class: "card-body card-note" }, h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it.")));
+      : cardNote(h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it.")));
 }
 
 // jobRow is a run in a push's card (Annotation row, Details off): its status, as its job's annotation says it; its job,
@@ -303,8 +305,7 @@ function manualRow(path, at, b, job, can, fail) {
 }
 
 // noRuns is the card a list of runs shows when it has none: an Empty state saying why, and action under it, if any.
-export const noRuns = (glyph, title, text, action = null) => h("section", { class: "card empty-centred" }, h("div", { class: "empty" },
-  h("div", { class: "empty-icon" }, icon(glyph)), h("h2", { class: "empty-title" }, title), h("p", { class: "empty-description" }, text), action));
+export const noRuns = (glyph, title, text, action = null) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, text, action));
 
 // runRow is a run's row in the Jobs table: its job and number, linking to its page; its branch, linking to its page,
 // or tag; its commit; its status; when it started, or was queued while it waits; how long it waited, then ran, and

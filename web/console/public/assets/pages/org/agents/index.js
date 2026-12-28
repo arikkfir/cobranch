@@ -1,11 +1,12 @@
 import { api } from "../../../lib/api.js";
-import { agentPage, emptyState, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
+import { agentPage, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural, shownTask } from "../../../lib/format.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { opensCard } from "../../../lib/principal.js";
 import { recount } from "../../../lib/tabs.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Agents", order: 0 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt).length);

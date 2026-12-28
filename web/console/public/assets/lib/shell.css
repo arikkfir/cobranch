@@ -148,7 +148,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-12); }
 .app-pane-messages > .btn { align-self: center; }
 .app-pane-messages > .app-pane-none { padding: var(--space-4); }
-.app-pane-messages > .app-pane-empty { margin: auto 0; padding-inline: 0; }
+.app-pane-messages > .empty { margin: auto 0; padding-inline: 0; }
 .app-pane-threads { display: flex; flex-direction: column; gap: var(--space-12); }
 
 /* A thread of the conversation: the lines it is on and its state, its messages, and what the viewer may do. Its

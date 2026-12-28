@@ -1,6 +1,6 @@
 # The Console's tools
 
-The generator of the Console's [design tokens](#design-tokens), and the tool that takes [pictures of its pages](#pictures-of-the-pages).
+The generator of the Console's [design tokens](#design-tokens), the tool that takes [pictures of its pages](#pictures-of-the-pages), and the one that [checks every page](#the-check-of-every-page).
 
 ## Design tokens
 
@@ -98,3 +98,19 @@ node web/console/tools/shots/shots.js after issues --width 390 --height 844    #
 `<page>` is the path with a hyphen for whatever isn't a letter or a digit, `acme-issues-ACME-2`, and `root` for `/`.
 
 Git ignores `pictures/`: every branch would add megabytes that every clone then keeps. A branch's sheets are files on its issue, open to whoever reads the issue, and its description shows each one, linked to itself so that it opens at full size: `[![Issues, Figma beside before and after](<address>)](<address>)`. Only a picture that a design page shows is committed, beside that page.
+
+## The check of every page
+
+`shots/check.js` opens every page of the Console on the local stack, light and dark, in a browser that has seen no other page, and fails when one isn't right. Job `test-console` runs it ([the design](../../../docs/cobranch/designs/repository.mdx#the-console-in-a-browser)), and so may you, on the packages the pictures need:
+
+```bash
+dev/stack.sh up
+node web/console/tools/shots/check.js
+```
+
+It names each page as it is done, with what is wrong with it: an error the page threw or logged, a landmark it lacks, a document or a linked message it doesn't draw as it should. After the last page it names each `var(--…)` without a fallback that nothing defines, with the stylesheet that uses it. It stops early once eight pages didn't draw.
+
+- **A page under `pages/org/` or `pages/repo/` is opened at its module's own address,** with no line to add, and fails when another shows there. Any other goes in `shots/pages.json`: one of something, such as a commit or an issue, a view of a page (`?tab=changes`) or one a visitor sees.
+- **A module whose own address leads to another page** says so in `movedPaths` of `check.js`: one that moved, or one of something, whose address without it shows the page above.
+- **A page is checked once it is drawn:** its main part holds something, nothing on it is busy or hidden until a read answers, its documents and their diagrams are whole, and no read that would draw more of it is in flight.
+- **A document's styles** are the elements `styledElements` of `check.js` names, each with a property that is the browser's own when the Console's rules don't reach the element.

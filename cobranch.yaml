@@ -2,7 +2,8 @@
 # (docs/cobranch/designs/repository.mdx). GitHub's arikkfir-org/cobranch is a read-only mirror of this repository.
 #
 # What a merge into main needs: the nine jobs passing on the branch's head, and one approval of it by a person or an
-# agent other than whoever pushed or authored it. The branch is linked to an issue, too.
+# agent other than whoever pushed or authored it. The branch is linked to an issue, too. In the merge queue, every job
+# of a push runs on its candidate, and one that fails there takes the branch out, required or not.
 branches:
   main:
     requires:
@@ -334,6 +335,69 @@ jobs:
             requests: {cpu: "1", memory: 2Gi}
             limits: {memory: 4Gi}
     timeout: 30m
+  # Opens every page of the Console in Chromium, light and dark, on the demo data and the images of the same push, and
+  # fails when one logs an error or draws without its styles (ci/test-console.sh).
+  test-console:
+    on:
+      # Not required yet: a week of pushes first shows that it fails only when the Console is wrong
+      # (docs/cobranch/designs/repository.mdx).
+      push:
+        branches: ["**", "!main"]
+    artifacts:
+      - {artifactName: cobranch, target: /images/cobranch}
+      - {artifactName: cobranch-console, target: /images/cobranch-console}
+      - source: /stack-logs
+        saveOnFailures: true
+    pod:
+      # The names the local stack's services have in Docker Compose (dev/compose.yaml), each an address of the pod's own,
+      # so that every server listens on port 8080.
+      hostAliases:
+        - {ip: 127.0.0.1, hostnames: [postgres]}
+        - {ip: 127.0.0.2, hostnames: [rest-server]}
+        - {ip: 127.0.0.3, hostnames: [graphql-server]}
+        - {ip: 127.0.0.4, hostnames: [auth-server]}
+        - {ip: 127.0.0.5, hostnames: [git-server]}
+        - {ip: 127.0.0.6, hostnames: [push-worker]}
+        - {ip: 127.0.0.7, hostnames: [console]}
+      volumes:
+        - name: postgres-data
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+        - name: image-files
+          emptyDir: {}
+      initContainers:
+        - <<: *postgres
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 1Gi}
+        - name: images
+          # Holds the Chromium of the Playwright version in web/console/tools/shots/package.json: move them together.
+          image: &playwright mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+          command: [node, ci/unpack-images.mjs, /images, /image-files]
+          securityContext: *root
+          volumeMounts:
+            - &image-files {name: image-files, mountPath: /image-files}
+          resources: &test-console-setup-resources
+            requests: {cpu: 500m, memory: 256Mi}
+            limits: {memory: 512Mi}
+        - name: playwright
+          image: *playwright
+          command: [npm, ci, --prefix, web/console/tools/shots, --ignore-scripts, --no-audit, --no-fund]
+          env: &home
+            - {name: HOME, value: /tmp}
+          resources: *test-console-setup-resources
+      containers:
+        - name: test
+          image: *playwright
+          command: [bash, ci/test-console.sh]
+          env: *home
+          volumeMounts:
+            - *image-files
+            # Where the Console's image keeps its files, and its server's configuration finds them.
+            - {name: image-files, mountPath: /srv, subPath: cobranch-console/srv}
+          resources:
+            requests: {cpu: "2", memory: 1Gi}
+            limits: {memory: 2Gi}
+    timeout: 15m
   # Checks the links of the pages under docs/ against the site as it would be with them: the checkout's pages and every
   # other repository's published ones. The docs-site image's entry point is the check. Google trusts the job of this
   # name, from this repository, to list the docs bucket's names.

@@ -14,6 +14,8 @@ import { visiting } from "../../lib/organization.js";
 import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
+import { emptyState } from "../../lib/ui/containers.js";
+import { statusWord } from "../../lib/ui/status.js";
 
 export const nav = { label: "Branches", order: 0 };
 export const view = "repository.branches";
@@ -52,10 +54,9 @@ export async function repositoryBranches(ctx) {
   if (archived.tag) follow(path + "/archived-branches?limit=1", archived.tag);
   // A repository with no live branch may still have archived ones: the switch keeps them in reach.
   if (!branches.length) return [archived.archivedCount ? h("div", { class: "branch-filters" }, stateSwitch(root, false, 0, archived.archivedCount)) : null,
-    h("section", { class: "card empty-centred" }, h("div", { class: "empty" }, h("span", { class: "empty-icon" }, icon("git-branch")),
-      h("h2", { class: "empty-title" }, archived.archivedCount ? "No active branches" : "No branches yet"),
-      h("p", { class: "empty-description" }, archived.archivedCount ? "Every branch of this repository is archived. Push main: every other branch is then a request to merge into it."
-        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it.")))];
+    h("section", { class: "card empty-centred" }, emptyState("git-branch", archived.archivedCount ? "No active branches" : "No branches yet",
+      archived.archivedCount ? "Every branch of this repository is archived. Push main: every other branch is then a request to merge into it."
+        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it."))];
   const main = branches.find((b) => !b.status);
   const others = branches.filter((b) => b.status);
   // A queue that fails to arrive leaves its card out, and so does a visitor's: the API shows them no queued branch.
@@ -127,7 +128,7 @@ function branchRow({ org, path, at, can }, b) {
 function autoMergeBadge(b) {
   const a = b.autoMerge;
   if (!a) return null;
-  const badge = (title, label) => h("span", { class: "badge-quiet tone-info", title: title + ", for " + a.holder.displayName }, label);
+  const badge = (title, label) => statusWord("info", label, title + ", for " + a.holder.displayName);
   if (a.queue) return badge("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
   return badge("Joins the merge queue once Ready", "Queues once Ready");
 }

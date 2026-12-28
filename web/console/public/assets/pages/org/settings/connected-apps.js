@@ -4,6 +4,7 @@ import { failure } from "../../../lib/forms.js";
 import { fromNow, when } from "../../../lib/format.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Connected apps", order: 35 };
 export const allowed = (can) => can("org.principals.manage");
@@ -40,8 +41,8 @@ async function showConnectedApps(org, main) {
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Connected apps"),
       h("p", { class: "section-header-description" }, "Apps that members let act as them. An app acts as its person, within what they allowed, in the organizations they chose. A member ends an app's access from their account."))),
     ...(apps.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), h("span", { class: "filters-count" }, appsCount(apps))), table, none]
-      : [h("div", { class: "card empty-centred" }, h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("link")), h("h2", { class: "empty-title" }, "No connected apps"),
-        h("p", { class: "empty-description" }, "Apps that members let act as them show here, with who let them and what they may do.")))]));
+      : [h("div", { class: "card empty-centred" }, emptyState("link", "No connected apps",
+        "Apps that members let act as them show here, with who let them and what they may do."))]));
   const still = () => error.el.isConnected;
   followLists([[path, list.tag]], still, () => drawAgain(() => showConnectedApps(org, main), still));
 }

@@ -1,6 +1,6 @@
 {
   "name": "cobranch-console-shots",
-  "description": "What the Console's pictures tool (shots.js) takes from npm: Playwright, whose every version drives one version of Chromium.",
+  "description": "What the Console's pictures tool (shots.js) and the check of its pages (check.js) take from npm: Playwright, whose every version drives one version of Chromium. Job test-console's image is of the same version (cobranch.yaml).",
   "private": true,
   "license": "MIT",
   "type": "module",

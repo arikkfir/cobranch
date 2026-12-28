@@ -7,6 +7,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
+import { cardNote, emptyState } from "../../lib/ui/containers.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
 // allowed keeps the Overview, its spend among it, to members: a visitor's home is the repositories (lib/organization.js).
@@ -71,9 +72,8 @@ export default async function show({ org, main, can, head }) {
 
 // nothingYet is the Card an organization shows until a repository, an issue or a task gives it something to count,
 // with New repository for a viewer who may make one.
-const nothingYet = (org, can) => h("section", { class: "card empty-centred overview-empty" }, h("div", { class: "empty" },
-  h("span", { class: "empty-icon" }, icon("folder-git-2")), h("h2", { class: "empty-title" }, "Nothing to count yet"),
-  h("p", { class: "empty-description" }, "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will."),
+const nothingYet = (org, can) => h("section", { class: "card empty-centred overview-empty" }, emptyState("folder-git-2", "Nothing to count yet",
+  "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will.",
   can("repos.create") ? h("a", { class: "btn btn-primary", href: base + org.slug + "/new", "data-nav": "" }, "New repository") : null));
 
 // stats are the Overview's counters: open issues, for a viewer who reads them, with those opened in the period; the
@@ -103,5 +103,5 @@ function byRepository(org, o, p) {
     o.byRepository.length ? h("table", { class: "table overview-repositories" },
       h("thead", {}, h("tr", {}, h("th", {}, "Repository"), columns.map((c) => h("th", { class: "cell-number" }, c)))),
       h("tbody", {}, o.byRepository.map(row)))
-      : h("p", { class: "card-body card-note" }, "Nothing happened in the repositories you read " + p.phrase + "."));
+      : cardNote("Nothing happened in the repositories you read " + p.phrase + "."));
 }
