@@ -1,7 +1,7 @@
 import { apiPage } from "../../../lib/api.js";
 import { dollars, emptyState, eventIcon, eventParts, eventText, events, micros, taskLink, taskTitle, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
-import { ago, plural } from "../../../lib/format.js";
+import { ago, plural, shownTask } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
@@ -36,7 +36,7 @@ async function recentTasks(org) {
 // it follows the newest tasks while it shows.
 async function showActivity(org, main) {
   const { tasks, tag } = await recentTasks(org);
-  const all = events(tasks).filter((e) => Date.now() - new Date(e.at).getTime() < day);
+  const all = events(tasks.map((t) => shownTask(t))).filter((e) => Date.now() - new Date(e.at).getTime() < day);
   const follow = () => {
     const drawn = main.firstElementChild;
     const still = () => drawn.isConnected;
