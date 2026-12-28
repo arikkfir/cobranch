@@ -1,0 +1,119 @@
+// What a person presses, as Figma's Components page draws it (ui/actions.css): a Button of each type, an Icon button, a
+// Link, a Segmented control, a Facet, a Tile and a Filter chip. Every page draws them here, so a change to their
+// markup is one change. The attributes a builder takes are its element's own, such as onclick, title or disabled, and
+// class for what its page's layout says of it.
+
+import { h } from "../dom.js";
+import { icon } from "../icons.js";
+
+// pressable is an element of classes that is pressed: a link where its attributes hold an href, and otherwise a button,
+// which submits no form unless its type says so.
+const pressable = (classes, { class: layoutClass, ...attrs }, ...children) => h(attrs.href ? "a" : "button",
+  { class: layoutClass ? classes + " " + layoutClass : classes, ...(attrs.href ? {} : { type: "button" }), ...attrs }, ...children);
+
+// button builds a Button of one type: its content, words or elements, after the icon glyph names, if any. size is l,
+// m, s or xs. With menu it opens one: it shows a chevron, and says so to assistive technology.
+const button = (type) => (content, { size = "s", glyph, menu = false, ...attrs } = {}) => pressable(`button button-${type} button-${size}`,
+  { ...(menu ? { "aria-haspopup": "menu" } : {}), ...attrs }, glyph ? icon(glyph) : null, content, menu ? icon("chevron-down") : null);
+
+// The Buttons, by type: primary is the one blue action of a view, ai asks an agent for work, danger ends what runs, such
+// as a task, and destructive takes away what can't be had back.
+export const primaryButton = button("primary");
+export const aiButton = button("ai");
+export const inverseButton = button("inverse");
+export const secondaryButton = button("secondary");
+export const softButton = button("soft");
+export const ghostButton = button("ghost");
+export const dangerButton = button("danger");
+export const destructiveButton = button("destructive");
+
+// iconButton is an Icon button: the icon glyph names alone, so name is both its tooltip and its accessible name. type is
+// ghost, soft, outlined, inverse or primary, and size its height, 40, 36, 32, 28 or 24.
+export const iconButton = (glyph, name, { type = "ghost", size = 28, ...attrs } = {}) =>
+  pressable(`icon-button icon-button-${type} icon-button-${size}`, { "aria-label": name, title: name, ...attrs }, icon(glyph));
+
+// setIcon gives an Icon button another icon and name, such as Collapse's once it collapsed; tooltip is its title where
+// that says less than its name.
+export function setIcon(el, glyph, name, tooltip = name) {
+  el.setAttribute("aria-label", name);
+  el.setAttribute("title", tooltip);
+  el.replaceChildren(icon(glyph));
+}
+
+// loaders are, for each busy button, the loader it shows and the icon that the loader stands in for, if any.
+const loaders = new WeakMap();
+
+// showBusy shows el, a Button or an Icon button, busy with what its press began, until showReady: it takes no press,
+// and a loader stands in for its icon, or before its words.
+export function showBusy(el) {
+  if (loaders.has(el)) return;
+  const glyph = [...el.children].find((child) => child.className === "icon");
+  const loader = icon("loader-circle");
+  if (glyph) glyph.replaceWith(loader);
+  else el.prepend(loader);
+  loaders.set(el, { loader, glyph });
+  el.disabled = true;
+  el.setAttribute("aria-busy", "true");
+}
+
+// showReady shows el, busy until now, ready for a press again. The words it was given meanwhile stay.
+export function showReady(el) {
+  if (!loaders.has(el)) return;
+  const { loader, glyph } = loaders.get(el);
+  loaders.delete(el);
+  if (glyph) loader.replaceWith(glyph);
+  else loader.remove();
+  el.disabled = false;
+  el.removeAttribute("aria-busy");
+}
+
+// link is a Link to href, for one that stands alone, such as a value or an action; with inSentence, for one that its
+// sentence's words surround, it is underlined at rest.
+export const link = (content, href, { inSentence = false, class: layoutClass, ...attrs } = {}) =>
+  h("a", { class: ["link", inSentence ? "link-in-sentence" : "", layoutClass].filter(Boolean).join(" "), href, ...attrs }, content);
+
+// counted is how many a choice holds, after its words; a count that isn't known stays out.
+const counted = (className, count) => (count === undefined || count === null ? null : h("span", { class: className }, count.toLocaleString()));
+
+// segmentedControl is a Segmented control that name says the purpose of: a Segment for each of choices, { value, words,
+// glyph, count } and its button's own attributes, the one at value chosen. Pressing another chooses it and tells pick
+// its value. size is m, or s in a menu, a panel or a card's header.
+export function segmentedControl(name, choices, value, pick, { size = "m", class: layoutClass } = {}) {
+  const segment = ({ value: own, words, glyph, count, ...attrs }) => {
+    const el = h("button", { class: "segment segment-" + size, type: "button", value: String(own), "aria-pressed": String(own === value), ...attrs, onclick: () => {
+      if (el.getAttribute("aria-pressed") === "true") return;
+      chooseSegment(control, own);
+      pick(own);
+    } }, glyph ? icon(glyph) : null, words, counted("segment-count", count));
+    return el;
+  };
+  const control = h("div", { class: "segmented-control" + (layoutClass ? " " + layoutClass : ""), role: "group", "aria-label": name }, choices.map(segment));
+  return control;
+}
+
+// chooseSegment shows the Segment at value chosen in control, a Segmented control, for a choice made elsewhere.
+export function chooseSegment(control, value) {
+  for (const segment of control.children) segment.setAttribute("aria-pressed", String(segment.getAttribute("value") === String(value)));
+}
+
+// chosenIn is how a Facet or a Tile says that it is chosen: a link that its place is shown, a button that it is pressed.
+const chosenIn = (attrs, chosen, current) => (attrs.href ? { "aria-current": chosen ? current : null } : { "aria-pressed": String(chosen) });
+
+// facet is a Facet, a filter over a line or a list: its words, then count, how many it keeps, if known.
+export const facet = (words, { chosen = false, count, glyph, ...attrs } = {}) => pressable("facet", { ...chosenIn(attrs, chosen, "true"), ...attrs },
+  glyph ? icon(glyph) : null, words, counted("facet-count", count));
+
+// tile is a Tile, a Facet that opens a part of its page and says how the part stands in note.
+export const tile = (words, note, { chosen = false, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
+  h("span", {}, words), h("span", { class: "tile-note" }, note));
+
+// filterChip is a Filter chip, a condition of a filter: its property, its operator and its value, if it takes one. Its x,
+// or Delete, calls remove. Its words, when the condition can change, call open with their button, to open an editor
+// under it. tone is neutral, or warning on what waits for a person.
+export function filterChip([property, operator, value], { tone = "neutral", open, remove }) {
+  const words = [h("span", {}, property), " ", h("span", {}, operator), value ? [" ", h("span", { class: "filter-chip-value" }, value)] : null];
+  return h("span", { class: "filter-chip" + (tone === "neutral" ? "" : " filter-chip-" + tone), role: "group", "aria-label": [property, operator, value].filter(Boolean).join(" "),
+    onkeydown: (e) => { if (e.key === "Delete" || e.key === "Backspace") remove(); } },
+  open ? h("button", { class: "filter-chip-words", type: "button", "aria-haspopup": "dialog", onclick: (e) => open(e.currentTarget) }, words) : h("span", { class: "filter-chip-words" }, words),
+  iconButton("x", "Remove this filter", { size: 24, onclick: () => remove() }));
+}

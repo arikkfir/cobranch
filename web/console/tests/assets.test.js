@@ -33,6 +33,7 @@ test("load links every stylesheet under assets/, the shared ones first", async (
   for (const link of links) link.dispatchEvent({ type: "load" });
   await loading;
   const linked = links.map((link) => link.getAttribute("href").slice(new URL("assets/", publicDir).href.length));
-  assert.deepEqual(linked.slice(0, 4), ["fonts.css", "tokens.css", "console.css", "components.css"]);
+  const components = sheetsByDir["ui/"].map((f) => "ui/" + f).sort();
+  assert.deepEqual(linked.slice(0, 4 + components.length), ["fonts.css", "tokens.css", "console.css", "components.css", ...components]);
   assert.deepEqual([...linked].sort(), Object.entries(sheetsByDir).flatMap(([dir, files]) => files.map((f) => dir + f)).sort());
 });
