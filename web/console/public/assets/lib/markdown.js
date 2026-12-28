@@ -178,15 +178,15 @@ const anchoredPages = new WeakSet();
 // once for each page, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
 // opens at its top, so one scrolled down as the document loads is being read already, and stays. Typefaces and diagrams
 // can move the anchor until the document is drawn whole, when drawnWhole resolves. The page goes to it again then,
-// unless its reader has scrolled, which moves the frame in the window.
+// unless its reader has scrolled, which moves the page, or the frame in the window when a part around it scrolls.
 function openAtAnchor(frame, drawnWhole) {
   const page = frame.closest("main"), target = anchorTarget(frame, location.hash.slice(1));
   if (!page || !target || anchoredPages.has(page)) return;
   anchoredPages.add(page);
   if (scrollTop() > 0) return;
   reveal(target, "start");
-  const { top } = frame.getBoundingClientRect();
-  drawnWhole.then(() => { if (frame.getBoundingClientRect().top === top) reveal(target, "start"); });
+  const { top } = frame.getBoundingClientRect(), pageTop = scrollTop();
+  drawnWhole.then(() => { if (frame.getBoundingClientRect().top === top && scrollTop() === pageTop) reveal(target, "start"); });
 }
 
 // anchorTarget is the element of a rendered document's frame whose id is the anchor, or null when it has none.

@@ -85,15 +85,17 @@ test("a page that opened at an anchor goes back to it once its document is drawn
   const cases = [
     { name: "left where it opened", scrolledBy: 0, want: 2 },
     { name: "scrolled meanwhile", scrolledBy: 40, want: 1 },
+    { name: "scrolled meanwhile under a part that sticks, whose frame stays put", scrolledBy: 0, pageScrolledTo: 40, want: 1 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
       location.hash = "#usage";
-      new ScrolledPage();
+      const page = new ScrolledPage();
       const opened = documentIn({});
       opened.frame.listeners.load();
       assert.equal(opened.asked.length, 1);
       opened.top -= c.scrolledBy;
+      page.scrollTo({ top: c.pageScrolledTo || 0 });
       await opened.whole();
       assert.equal(opened.asked.length, c.want);
     });
