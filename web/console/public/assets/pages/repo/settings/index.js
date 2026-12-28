@@ -1,14 +1,14 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { failure, field, input, textarea } from "../../../lib/forms.js";
 import { groupsPath } from "../../../lib/issueviews.js";
 import { readTagged } from "../../../lib/live.js";
 import { visibilityTag } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner } from "../../../lib/ui/containers.js";
+import { banner, failure } from "../../../lib/ui/containers.js";
+import { formField, textArea, textField } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };
@@ -45,10 +45,9 @@ function showGeneral(org, repo, path, manage, paused, publishable) {
   const error = failure();
   const savedBanner = banner("success", null, "Saved.");
   savedBanner.hidden = true;
-  const name = input({ name: "name", required: true, maxlength: 100, value: repo.name, disabled: !manage });
-  const slug = input({ name: "slug", required: true, value: repo.slug, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", maxlength: 100, disabled: !manage });
-  const description = textarea({ name: "description", maxlength: 500, rows: 4, disabled: !manage });
-  description.defaultValue = repo.description || "";
+  const name = textField({ name: "name", required: true, maxlength: 100, value: repo.name, disabled: !manage });
+  const slug = textField({ name: "slug", required: true, value: repo.slug, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", title: "Lower case letters, digits, dots, underscores and hyphens, starting with a letter or a digit.", maxlength: 100, disabled: !manage });
+  const description = textArea({ name: "description", value: repo.description, maxlength: 500, rows: 4, disabled: !manage });
   const save = primaryButton("Save", { type: "submit" });
   const submit = async (e) => {
     e.preventDefault();
@@ -69,10 +68,10 @@ function showGeneral(org, repo, path, manage, paused, publishable) {
     sectionHeader("General", "Name, URL name and description. Visibility follows who holds the repository's roles, under Access."),
     h("form", { class: "card repo-general", onsubmit: submit },
       h("div", { class: "card-body" },
-        field("Name", name, "How the repository is named in lists and titles."),
-        field("URL name", slug, org.slug + "/" + repo.slug + " · the URL and clone path. The old one keeps redirecting here until another repository takes it."),
-        field("Description", description),
-        field("Visibility", input({ value: visibilityOf(org, repo, paused), disabled: true, "aria-readonly": "true" }),
+        formField("Name", name, "How the repository is named in lists and titles."),
+        formField("URL name", slug, org.slug + "/" + repo.slug + " · the URL and clone path. The old one keeps redirecting here until another repository takes it."),
+        formField("Description", description),
+        formField("Visibility", textField({ value: visibilityOf(org, repo, paused), readonly: true }),
           "Decided by grants: Internal once others of " + org.name + " read it, under Access" + (publishable ? "; Public once made public below." : "."))),
       manage ? h("footer", { class: "card-footer" }, save) : null)];
 }

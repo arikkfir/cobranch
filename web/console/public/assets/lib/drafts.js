@@ -9,6 +9,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { me } from "./state.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { threadDraft, threadForm } from "./ui/code.js";
+import { textArea } from "./ui/forms.js";
 
 // reviewDrafts holds the comments and replies a reviewer drafted on a branch's changes, by repository, branch and
 // head, until they submit their review, so that a review arrives whole: a head that moved on starts afresh. The tab's
@@ -54,14 +55,12 @@ export function draftedNote(drafting) {
 // draftForm writes a draft: its text, starting at body, then Cancel, which calls cancel, and the button label names,
 // which hands done what was written.
 export function draftForm(body, placeholder, label, done, cancel) {
-  const text = h("textarea", { class: "textarea", required: true, maxlength: 20000, placeholder, "aria-label": "Draft" });
+  const text = textArea({ value: body, required: true, maxlength: 20000, placeholder, "aria-label": "Draft" });
   const submit = (e) => {
     e.preventDefault();
     if (text.value.trim()) done(text.value);
   };
-  const form = threadForm(markCode(mentionMenu(text)), [ghostButton("Cancel", { size: "xs", onclick: cancel }), primaryButton(label, { size: "xs", type: "submit" })], submit);
-  text.value = body; // once its code is marked, which draws what it is set to
-  return form;
+  return threadForm(markCode(mentionMenu(text)), [ghostButton("Cancel", { size: "xs", onclick: cancel }), primaryButton(label, { size: "xs", type: "submit" })], submit);
 }
 
 // draftCard is draft d of the drafts in list, as it waits for the review: Edit writes it again in place, and Remove

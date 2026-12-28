@@ -11,6 +11,7 @@ import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
 import { messageBody } from "./ui/conversation.js";
+import { formField, option, radio, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -81,9 +82,9 @@ function reviewItem(at, c, r, older) {
 // review is never changed: submitting another replaces the viewer's verdict on c.
 function reviewForm(path, c, fail, drafting) {
   const states = [["approved", "Approve"], ["changes_requested", "Request changes"], ["neutral", "Comment"]];
-  const body = h("textarea", { class: "textarea", name: "body", maxlength: "65536", placeholder: "What you found, in Markdown" });
+  const body = textArea({ name: "body", maxlength: 65536, placeholder: "What you found, in Markdown" });
   const button = primaryButton("Submit review", { type: "submit" });
-  const drafted = h("span", { class: "field-help" });
+  const drafted = h("span", { class: "caption" });
   if (drafting) {
     drafting.shown = () => { drafted.textContent = draftedNote(drafting); };
     drafting.shown();
@@ -106,8 +107,8 @@ function reviewForm(path, c, fail, drafting) {
       .catch((err) => { showReady(button); fail(err); });
   };
   return h("form", { class: "card-body review-form", onsubmit: submit },
-    h("label", { class: "field" }, h("span", { class: "field-label" }, "Your review of " + shortSHA(c.sha)), markCode(mentionMenu(body))),
+    formField("Your review of " + shortSHA(c.sha), markCode(mentionMenu(body))),
     h("div", { class: "review-form-actions" }, h("div", { class: "review-states", role: "radiogroup", "aria-label": "Verdict" },
-      states.map(([value, label], i) => h("label", { class: "radio" }, h("input", { type: "radio", name: "state", value, checked: i === 2, required: true }), label))),
+      states.map(([value, label], i) => option(radio({ name: "state", value, checked: i === 2, required: true }), label))),
     drafted, button));
 }

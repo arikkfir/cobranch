@@ -1,12 +1,12 @@
 import { logo } from "../lib/brand.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { app, h } from "../lib/dom.js";
-import { failure, radioOption } from "../lib/forms.js";
 import { avatar } from "../lib/icons.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { banner } from "../lib/ui/containers.js";
+import { banner, failure } from "../lib/ui/containers.js";
+import { checkbox, option, radio } from "../lib/ui/forms.js";
 import { showSignIn } from "./sign-in.js";
 
 // The consent page (Authorize): where the Auth server sends a person whom an app, such as Claude, asks to act as,
@@ -68,19 +68,19 @@ const whoFact = () => h("div", { class: "fact-row fact-row-person" }, h("span", 
 function showConsent(token, request) {
   const name = request.client.name;
   const error = failure();
-  const picks = orgs.map((o) => h("label", { class: "checkbox" }, h("input", { type: "checkbox", value: o.id }), o.name));
+  const picks = orgs.map((o) => option(checkbox({ value: o.id }), o.name));
   const picked = h("div", { class: "consent-picked", hidden: true }, picks);
   const deny = secondaryButton("Deny", { size: "l" });
   const allow = primaryButton("Allow", { size: "l" });
   const form = h("form", { class: "consent-form", onsubmit: (e) => e.preventDefault() },
     h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, h("h2", { class: "section-header-title", id: "consent-access" }, "What it may do"),
-      radioOption("access", "read", "Read only", true, "Reads what you may read: code, branches, issues, conversation and runs."),
-      radioOption("access", "write", "Read and write", false, "Does what you may do, in the organizations below. Never manages your tokens, keys or apps."),
-      managesInstallation(me) ? radioOption("access", "administer", "Read, write and run the installation", false,
+      option(radio({ name: "access", value: "read", checked: true }), "Read only", "Reads what you may read: code, branches, issues, conversation and runs."),
+      option(radio({ name: "access", value: "write" }), "Read and write", "Does what you may do, in the organizations below. Never manages your tokens, keys or apps."),
+      managesInstallation(me) ? option(radio({ name: "access", value: "administer" }), "Read, write and run the installation",
         "Also runs the installation through the Back-office's tools, as you may: its organizations, users, settings and sign-in. Always in all your organizations.") : null),
     h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-where" }, h("h2", { class: "section-header-title", id: "consent-where" }, "Where"),
-      radioOption("where", "all", "All your organizations", true, "Including those you join later."),
-      radioOption("where", "picked", "Only the ones I pick", false, null, picked)));
+      option(radio({ name: "where", value: "all", checked: true }), "All your organizations", "Including those you join later."),
+      option(radio({ name: "where", value: "picked" }), "Only the ones I pick"), picked));
   const value = (field) => form.querySelector("input[name=" + field + "]:checked").value;
   const chosen = () => picks.map((p) => p.firstChild).filter((input) => input.checked).map((input) => input.value);
   // An app that may act only in organizations the viewer picks waits for one; an app that runs the installation acts in

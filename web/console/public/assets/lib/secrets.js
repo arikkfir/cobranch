@@ -1,14 +1,14 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input, selectBox, textarea } from "./forms.js";
 import { ago, plural } from "./format.js";
-import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
+import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
 // changed, with Add secret, in actions when the page gives its heading's actions, otherwise beside the section's
@@ -44,29 +44,23 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const rows = list.map(row);
   const listing = table("Secrets", ["Name", readers ? "Readable by" : null, "Changed", actionsColumn], tableBody(rows), { fixed: !readers, class: "secrets-table" });
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No secret matches.");
-  const filter = h("input", { type: "search", placeholder: "Filter secrets", "aria-label": "Filter secrets", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    listing.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
   const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Secrets"),
     h("p", { class: "section-header-description" }, description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."])),
   actions ? null : add);
   if (follow) [[path, answer.tag], ...list.map((s, i) => [item(s) + "/access", readsOf[i].tag])].forEach(([p, tag]) => follow(p, tag));
   return [
     header,
-    ...(list.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), h("span", { class: "filters-count" }, plural(list.length, "secret"))), listing, none]
+    ...(list.length ? [h("div", { class: "filters" }, rowSearch("Filter secrets", rows, listing, none), h("span", { class: "filters-count" }, plural(list.length, "secret"))), listing, none]
       : [h("div", { class: "card empty-centred" }, emptyState("key-round", "No secrets here yet",
         "Add a token or a password that jobs and agents need, and grant it to them."))])];
 }
 
 // addSecret asks for a secret's name and value, and adds it at path.
 function addSecret(path) {
-  const name = input({ name: "name", required: true, maxlength: 100, placeholder: "NPM_TOKEN" });
-  const value = textarea({ name: "value", required: true, rows: 3 });
+  const name = textField({ name: "name", required: true, maxlength: 100, placeholder: "NPM_TOKEN" });
+  const value = textArea({ name: "value", required: true, rows: 3 });
   openDialog({ title: "Add secret", action: "Add",
-    body: [field("Name", name, "Unique here; jobs name the secret by its ID, so renaming it breaks nothing."), field("Value", value, "At most 64 KiB. Never shown again.")],
+    body: [formField("Name", name, "Unique here; jobs name the secret by its ID, so renaming it breaks nothing."), formField("Value", value, "At most 64 KiB. Never shown again.")],
     submit: () => api("POST", path, { name: name.value, value: value.value }).then(render) });
   name.focus();
 }
@@ -74,24 +68,21 @@ function addSecret(path) {
 // changeSecret renames a secret and replaces its value when one is given, from the version shown; for a viewer who
 // manages grants (who), it also lists who reads it alone, each with Revoke, and grants it to one more.
 function changeSecret(item, s, ifMatch, who, fail) {
-  const name = input({ name: "name", required: true, maxlength: 100, value: s.name });
-  const value = textarea({ name: "value", rows: 3, placeholder: "Leave empty to keep the value it has" });
+  const name = textField({ name: "name", required: true, maxlength: 100, value: s.name });
+  const value = textArea({ name: "value", rows: 3, placeholder: "Leave empty to keep the value it has" });
   let principal = null;
   const readers = [];
   if (who) {
     const { access, members, keys, agents, jobs } = who;
-    principal = h("select", { name: "principalID" }, h("option", { value: "" }, "Nobody more"),
-      jobs.length ? h("optgroup", { label: "Jobs" }, jobs.map((j) => h("option", { value: j.principalID }, j.repo.slug + " / " + j.displayName))) : null,
-      h("optgroup", { label: "Members" }, members.map((m) => h("option", { value: m.userID }, m.displayName))),
-      keys.length ? h("optgroup", { label: "API keys" }, keys.map((k) => h("option", { value: k.id }, k.name))) : null,
-      agents.length ? h("optgroup", { label: "Agents" }, agents.map((a) => h("option", { value: a.id }, a.name))) : null);
-    readers.push(h("div", { class: "field" }, h("span", { class: "field-label" }, "Readable by"),
-      access.length ? access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
-        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) }))))
-        : h("span", { class: "field-help" }, "Nobody on this secret alone; those who read every secret here, by a role, read it too.")),
-    field("Grant to", selectBox(principal), "Secret reader on this secret alone. Only a secret you may read yourself."));
+    principal = select([["", "Nobody more"], { label: "Jobs", choices: jobs.map((j) => [j.principalID, j.repo.slug + " / " + j.displayName]) },
+      { label: "Members", choices: members.map((m) => [m.userID, m.displayName]) }, { label: "API keys", choices: keys.map((k) => [k.id, k.name]) },
+      { label: "Agents", choices: agents.map((a) => [a.id, a.name]) }], { name: "principalID" });
+    readers.push(groupField("Readable by", access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
+        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) })))),
+      access.length ? null : "Nobody on this secret alone; those who read every secret here, by a role, read it too."),
+    formField("Grant to", principal, "Secret reader on this secret alone. Only a secret you may read yourself."));
   }
-  openDialog({ title: "Change " + s.name, action: "Save", body: [field("Name", name), field("New value", value), ...readers],
+  openDialog({ title: "Change " + s.name, action: "Save", body: [formField("Name", name), formField("New value", value), ...readers],
     submit: async () => {
       await api("PUT", item, { name: name.value, value: value.value || undefined }, ifMatch);
       if (principal && principal.value) await api("POST", item + "/access", { principalID: principal.value });

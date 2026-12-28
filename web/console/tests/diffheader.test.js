@@ -72,7 +72,7 @@ function name(el, previous) {
   const full = previous && previous.className.includes("diff-view") ? "Preview's Full file" : "Full file";
   if (label.startsWith("Show full file") || label.startsWith("Show changes only")) return el.disabled ? full + ", disabled" : full;
   if (label.startsWith("No more of ")) return el.disabled ? full + ", disabled" : full + ", enabled with nothing to show";
-  if (el.tagName === "LABEL" || el.className.includes("checkbox")) return "Viewed";
+  if (el.className === "option") return "Viewed";
   return el.tagName + "." + el.className;
 }
 

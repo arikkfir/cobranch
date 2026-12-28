@@ -4,8 +4,8 @@
 // open to try again.
 
 import { h } from "./dom.js";
-import { failure } from "./forms.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { failure } from "./ui/containers.js";
 
 let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
 

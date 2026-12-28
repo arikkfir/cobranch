@@ -54,11 +54,18 @@ test("each of them is a builder that a page can call", async () => {
 // owner says so (docs/cobranch/designs/flow/functions.mdx, S83).
 const waiting = { "lib/icons.js": ["pill"] };
 
+const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
+
 test("only a builder writes the classes it draws", () => {
-  const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
   for (const module of modules) {
     const source = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, ""), strings = source.match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g) || [];
     const byHand = drawn.filter(({ classes, whole }) => whole?.test(source) || strings.some((written) => classes.test(written))).map(({ builder }) => builder);
     assert.deepEqual(byHand, waiting[module] || [], module + " writes by hand what these draw");
   }
+});
+
+test("only a builder writes a control", () => {
+  // A label's colours wait for their own slice, and nobody sees the file picker.
+  const byHand = modules.filter((module) => /h\("(input|select|textarea)"/.test(readFileSync(new URL(module, assets), "utf8"))).sort();
+  assert.deepEqual(byHand, ["lib/issuefiles.js", "pages/org/issues.js"]);
 });

@@ -6,10 +6,10 @@ const copied = ["boxSizing", "paddingTop", "paddingRight", "paddingBottom", "pad
   "borderBottomWidth", "borderLeftWidth", "borderStyle", "borderRadius", "fontFamily", "fontSize", "fontWeight", "fontStyle",
   "fontVariantLigatures", "letterSpacing", "lineHeight", "textIndent", "tabSize", "wordSpacing", "textTransform"];
 
-// markCode puts inline code on Figma's Inline code background (bg/sunken) in a Markdown text box as it is typed, and
+// markCode puts inline code on Figma's Inline code background (bg/sunken, or bg/surface where the box is itself filled with bg/sunken) in a Markdown text box as it is typed, and
 // answers the element to place where the textarea would go, with the textarea in it. A textarea draws its value in one
 // style, so the marks are a backdrop beneath it: the same text, in the same box, transparent but for each span's
-// background, under the textarea, whose own background moves to the backdrop. The backdrop follows what is typed and
+// background, under the textarea, whose own background moves to the box of both (components.css). The backdrop follows what is typed and
 // where the textarea scrolls, and leaves out the width of the textarea's scrollbar, so lines wrap where the textarea's
 // do. Every Markdown text box uses it: the chat's composer, replies and edits, comments on lines, reviews and issues.
 export function markCode(text) {
@@ -21,11 +21,11 @@ export function markCode(text) {
     const style = getComputedStyle(text);
     if (!styled) {
       for (const k of copied) marks.style[k] = style[k];
-      marks.style.background = style.backgroundColor;
       text.classList.add("code-marks-text");
       styled = true;
     }
-    marks.style.width = text.clientWidth + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) + "px";
+    // The scrollbar's width alone, since the text's own may hold a fraction of a pixel, which these round.
+    marks.style.right = text.offsetWidth - text.clientWidth - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth) + "px";
     marks.style.height = text.offsetHeight + "px";
     const value = text.value, nodes = [];
     let at = 0;

@@ -27,6 +27,7 @@ class Element {
   replaceChildren(...children) { this.children = []; this.append(...children); }
   remove() { if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((c) => c !== this); }
   querySelectorAll(tag) { return all(this).filter((x) => x !== this && x.tagName === tag.toUpperCase()); }
+  querySelector(tag) { return this.querySelectorAll(tag)[0] ?? null; }
   get lastChild() { return this.children.at(-1); }
   closest() { return null; }
 }

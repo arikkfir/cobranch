@@ -29,6 +29,10 @@ class Element {
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   hasAttribute(k) { return this.attributes.has(k); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+  // Its value lives where HTMLTextAreaElement below keeps it, which lib/codemarks.js reads a textarea's value through.
+  get value() { return this.text || ""; }
+  set value(v) { this.text = v; }
+  set defaultValue(v) { this.text = v; }
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners.push([type, fn]); }
   // dispatch runs what the element does on an event of type, as its viewer's click.
@@ -56,7 +60,7 @@ class Element {
     this.remove();
   }
   get nextElementSibling() { return this.parent ? this.parent.children[this.parent.children.indexOf(this) + 1] || null : null; }
-  querySelector(tag) { return find(this, (el) => el !== this && el.tagName === tag); }
+  querySelector(tags) { return find(this, (el) => el !== this && tags.split(", ").includes(el.tagName)); }
   focus() {}
   getBoundingClientRect() { return { top: 0 }; }
   requestSubmit() { this.dispatch("submit"); }
@@ -466,7 +470,7 @@ test("submitting a review sends its drafted replies with its comments", async ()
   d.replies.push({ threadID: "t1", body: "Fixed." }, { threadID: "t2", body: "Agreed." });
   const card = commitReviews("/orgs/acme/repos/web", { sha: "h1", reviews: [] }, () => true, () => {}, d);
   const form = find(card, hasClass("review-form"));
-  assert.equal(textOf(find(form, hasClass("field-help"))), "With 1 comment and 2 replies on the changes.");
+  assert.equal(textOf(find(form, hasClass("caption"))), "With 1 comment and 2 replies on the changes.");
   globalThis.FormData = class { get() { return "approved"; } };
   submitted.length = 0;
   form.dispatch("submit");

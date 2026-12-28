@@ -4,7 +4,6 @@ import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
@@ -12,8 +11,9 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, emptyState } from "../../../lib/ui/containers.js";
+import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };
@@ -113,51 +113,45 @@ async function editor(org, a, can, models, redraw) {
   const ownSecrets = manage ? await ownedSecrets(org) : [];
   const error = failure();
   const current = a.provider ? modelKey(a.provider, a.model) : "";
-  const name = input({ required: true, maxlength: 100, value: a.name });
+  const name = textField({ required: true, maxlength: 100, value: a.name });
   const username = usernameField({ value: a.username, own: a.username, ownHelp: "Unique among people and agents." });
-  const { model, help: modelHelp } = modelPicker(models, a, current, manage);
-  const readKey = h("input", { type: "checkbox", checked: true });
-  const cap = input({ value: a.cap || "", placeholder: "None", inputmode: "decimal", pattern: "\\d{1,7}(\\.\\d{1,6})?", disabled: !manage });
-  const description = input({ maxlength: 1000, value: a.description });
-  const image = input({ maxlength: 512, value: a.image || "", placeholder: "The installation's image", disabled: !manage });
-  const instructions = textarea({ maxlength: 20000, rows: 5 });
-  instructions.value = a.instructions;
+  const model = modelPicker(models, a, current, manage);
+  const readKey = checkbox({ checked: true });
+  const cap = textField({ value: a.cap || "", placeholder: "None", inputmode: "decimal", pattern: "\\d{1,7}(\\.\\d{1,6})?", title: "An amount in dollars, such as 2.50.", disabled: !manage });
+  const description = textField({ maxlength: 1000, value: a.description });
+  const image = textField({ maxlength: 512, value: a.image || "", placeholder: "The installation's image", disabled: !manage });
+  const instructions = textArea({ value: a.instructions, maxlength: 20000, rows: 5 });
   const secrets = secretLines(a, ownSecrets, manage);
   const save = primaryButton("Save", { type: "submit" });
-  const changes = { name, username, description, image, instructions, cap, model, readKey, secrets };
-  return h("form", { class: "card settings-agent", onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
+  const changes = { name, username, description, image, instructions, cap, model: model.input, readKey, secrets };
+  return h("form", { class: "card", onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, a.name), h("span", { class: "card-meta" }, "editing"),
       manage && !a.builtIn ? destructiveButton("Delete agent", { size: "xs", onclick: () => remove(org, a) }) : ""),
     h("div", { class: "card-body" }, error.el,
-      h("div", { class: "settings-agent-fields" }, field("Name", name), username.el,
-        field("Model", selectBox(model), manage ? [modelHelp, can("org.grants.manage") ? checkbox(readKey, "Let it read the new model's provider key") : ""] : "Changed by whoever manages the organization's principals."),
-        field("Cap per task", cap, "Optional. A task fails once it spends this much, in US dollars.")),
-      field("Description", description, "One line, shown on the Agents page and in menus."),
-      field("Image", image, manage ? "Optional. The container image its tasks run in, with sh, git and the tools they need, such as ghcr.io/acme/tools:1.4." : "Changed by whoever manages the organization's principals."),
-      field("Instructions", markCode(instructions), "What the agent is told before every task."),
+      h("div", { class: "settings-agent-fields" }, formField("Name", name), username.el,
+        h("div", { class: "settings-agent-model" }, model.el, manage && can("org.grants.manage") ? option(readKey, "Let it read the new model's provider key") : null),
+        formField("Cap per task", cap, "Optional. A task fails once it spends this much, in US dollars.")),
+      formField("Description", description, "One line, shown on the Agents page and in menus."),
+      formField("Image", image, manage ? "Optional. The container image its tasks run in, with sh, git and the tools they need, such as ghcr.io/acme/tools:1.4." : "Changed by whoever manages the organization's principals."),
+      formField("Instructions", markCode(instructions), "What the agent is told before every task."),
       secrets.el, grantsField(org, a, can, () => redraw(a.id))),
     h("footer", { class: "card-footer" }, secondaryButton("Cancel", { onclick: () => go(tabPath(org)) }), save));
 }
 
 // modelPicker is the picker of agent a's model (current, a modelKey) for a viewer who may change it when manage says
 // so: Not set, then the models the catalog lists, by provider, with what a million input and output tokens cost, and the
-// one a runs on, by name alone where models don't have it. One they lack stays picked, in error, with help saying so,
-// until another is.
+// one a runs on, by name alone where models don't have it. One they lack stays picked, in error, until another is.
 function modelPicker(models, a, current, manage) {
   const known = inCatalog(models, a);
-  const usual = "From the catalog in Settings · Models; input · output prices per million tokens.";
-  // A text of the field's help: the help turns the danger colour with the picker.
-  const help = document.createTextNode(known ? usual : "Not in the catalog. Pick another.");
   const groups = modelGroups(models || [], current);
   const offered = current && groups.some((g) => g.choices.some((c) => c.value === current));
-  const model = h("select", { disabled: !manage, "aria-invalid": known ? null : "true", onchange: () => {
-    const kept = !known && model.value === current;
-    model.setAttribute("aria-invalid", String(kept));
-    help.data = kept ? "Not in the catalog. Pick another." : usual;
-  } }, h("option", { value: "" }, "Not set"),
-  groups.map((g) => h("optgroup", { label: g.label }, g.choices.map((c) => h("option", { value: c.value, selected: c.value === current }, c.text)))),
-  current && !offered ? h("option", { value: current, selected: true }, a.model) : "");
-  return { model, help };
+  const input = select([["", "Not set"], ...groups.map((g) => ({ label: g.label, choices: g.choices.map((c) => [c.value, c.text]) })), current && !offered ? [current, a.model] : null],
+    { disabled: !manage, value: current });
+  const el = formField("Model", input, manage ? "From the catalog in Settings · Models; input · output prices per million tokens." : "Changed by whoever manages the organization's principals.");
+  const mark = () => (!known && input.value === current ? showError(el, "Not in the catalog. Pick another.") : showHelp(el));
+  input.addEventListener("change", mark);
+  mark();
+  return { el, input };
 }
 
 // saveAgent saves what changed in agent a's editor, each step on the version the last one answered: its words, username
@@ -206,19 +200,19 @@ async function ownedSecrets(org) {
 function secretLines(a, ownSecrets, manage) {
   const lines = h("div", { class: "settings-agent-secrets" });
   const line = (env = "", id = "") => {
-    const name = input({ required: true, maxlength: 100, pattern: "[A-Za-z_][A-Za-z0-9_]*", value: env, placeholder: "NPM_TOKEN", "aria-label": "Environment variable", disabled: !manage });
-    const pick = h("select", { required: true, "aria-label": "Secret", disabled: !manage }, ownSecrets.map((s) => h("option", { value: s.id, selected: s.id === id }, s.label)),
-      id && !ownSecrets.some((s) => s.id === id) ? h("option", { value: id, selected: true }, "A secret you don't manage") : "");
+    const name = textField({ code: true, required: true, maxlength: 100, pattern: "[A-Za-z_][A-Za-z0-9_]*", title: "Letters, digits and underscores, starting with no digit.", value: env, placeholder: "NPM_TOKEN", "aria-label": "Environment variable", disabled: !manage });
+    const pick = select([...ownSecrets.map((s) => [s.id, s.label]), id && !ownSecrets.some((s) => s.id === id) ? [id, "A secret you don't manage"] : null],
+      { required: true, "aria-label": "Secret", disabled: !manage, value: id });
+    // The Form field hears of a line that goes as of any other change, since its error may be about that one.
     const el = h("div", { class: "settings-agent-secret" }, name, selectBox(pick),
-      manage ? iconButton("x", "Remove", { onclick: () => el.remove() }) : "");
+      manage ? iconButton("x", "Remove", { onclick: () => { el.remove(); lines.dispatchEvent(new Event("change", { bubbles: true })); } }) : "");
     el.named = () => [name.value.trim(), pick.value];
     return el;
   };
   lines.append(...Object.entries(a.secrets).map(([env, id]) => line(env, id)));
   const value = () => Object.fromEntries([...lines.children].map((el) => el.named()));
-  const el = h("div", { class: "field" }, h("span", { class: "field-label" }, "Secrets"), lines,
-    manage && ownSecrets.length ? h("div", {}, secondaryButton("Add secret", { size: "xs", glyph: "plus", onclick: () => lines.append(line()) })) : "",
-    h("span", { class: "field-help" }, "From Settings · Secrets. Each goes in a task's environment under its name, if the agent may read it: grant it Secret reader on the secret."));
+  const el = groupField("Secrets", [lines, manage && ownSecrets.length ? h("div", {}, secondaryButton("Add secret", { size: "xs", glyph: "plus", onclick: () => lines.append(line()) })) : null],
+    "From Settings · Secrets. Each goes in a task's environment under its name, if the agent may read it: grant it Secret reader on the secret.");
   return { el, value, changed: () => JSON.stringify(Object.entries(value()).sort()) !== JSON.stringify(Object.entries(a.secrets).sort()) };
 }
 
@@ -230,27 +224,26 @@ function grantsField(org, a, can, done) {
   const where = (g) => g.repositorySlug || "the organization";
   const row = (g) => tableRow([cell(g.repositorySlug || "The organization"), cell(g.roleName),
     actionsCell(manage ? iconButton("trash-2", "Revoke " + grantName(g), { title: "Revoke", onclick: () => ask("Revoke " + g.roleName + " on " + where(g) + "?", a.name + "'s tasks lose what the role gives them there.", "Revoke", () => revoke(g)) }) : null)]);
-  return h("div", { class: "field" }, h("span", { class: "field-label" }, "Grants"),
-    a.grants.length ? table("Grants", ["Scope", "Role", actionsColumn], tableBody(a.grants.map(row)))
-      : h("p", { class: "field-help" }, "None: its tasks may touch nothing."),
-    manage ? h("div", {}, secondaryButton("Add grant", { size: "xs", glyph: "plus", onclick: () => addGrant(org, a, done) })) : "");
+  return groupField("Grants", [a.grants.length ? table("Grants", ["Scope", "Role", actionsColumn], tableBody(a.grants.map(row)))
+      : h("p", { class: "caption" }, "None: its tasks may touch nothing."),
+    manage ? h("div", {}, secondaryButton("Add grant", { size: "xs", glyph: "plus", onclick: () => addGrant(org, a, done) })) : null]);
 }
 
 // addGrant asks for a role at the organization or on one of its repositories and gives it to agent a there. At the
 // organization, it offers the roles the viewer holds every permission of that the agent doesn't hold yet.
 async function addGrant(org, a, done) {
   const repos = await api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
-  const scope = h("select", {}, h("option", { value: "" }, "The organization"), repos.map((r) => h("option", { value: r.slug }, r.name)));
-  const role = h("select", { required: true });
-  const option = (r) => h("option", { value: r.id }, r.name);
+  const scope = select([["", "The organization"], ...repos.map((r) => [r.slug, r.name])]);
+  const role = select([], { required: true });
+  const offer = (offered) => showChoices(role, offered.map((r) => [r.id, r.name]));
   const fill = () => scope.value
-    ? api("GET", "/orgs/" + org.slug + "/repos/" + scope.value + "/roles").then((d) => role.replaceChildren(...d.roles.map(option)), () => role.replaceChildren())
-    : role.replaceChildren(...grantableOrgRoles(roles, a.grants, org.viewerPermissions).map(option));
+    ? api("GET", "/orgs/" + org.slug + "/repos/" + scope.value + "/roles").then((d) => offer(d.roles), () => offer([]))
+    : offer(grantableOrgRoles(roles, a.grants, org.viewerPermissions));
   scope.addEventListener("change", fill);
   fill();
   openDialog({ title: "Give " + a.name + " a role", action: "Grant",
     body: [h("p", {}, "A role at the organization reaches every repository of it; one on a repository, that repository alone."),
-      field("Scope", selectBox(scope), "The organization, or one of its repositories"),
-      field("Role", selectBox(role), "Only roles whose every permission you hold there.")],
+      formField("Scope", scope, "The organization, or one of its repositories"),
+      formField("Role", role, "Only roles whose every permission you hold there.")],
     submit: () => api("POST", grantPath(org.slug, a.id, scope.value), { roleID: role.value }).then(done) });
 }

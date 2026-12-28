@@ -8,6 +8,7 @@ import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
+import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
@@ -90,6 +91,7 @@ export function repositoriesTable(org, list, withVisibility = true) {
   const body = tableBody();
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No repository matches.");
   let order = 0;
+  let words = "";
   const columns = () => ["Repository", withVisibility ? "Visibility" : null, "Default branch", "Open branches", "Status", "Last push"]
     .map((name) => (name === orders[order].column ? { name, sorted: orders[order].sorted } : name));
   const listing = table("Repositories", columns(), body, { class: "repositories-table" });
@@ -98,17 +100,16 @@ export function repositoriesTable(org, list, withVisibility = true) {
     listing.querySelector("thead").replaceWith(tableHead(columns()));
     draw();
   } });
-  const filter = h("input", { type: "search", placeholder: "Filter repositories", "aria-label": "Filter repositories", oninput: () => draw() });
+  const filter = searchField("Filter repositories", (typed) => { words = typed.toLowerCase(); draw(); }, { class: "filters-search" });
   const draw = () => {
-    const q = filter.value.trim().toLowerCase();
-    const shownRepos = [...rows.keys()].filter((r) => !q || [r.slug, r.name, r.description].some((t) => t.toLowerCase().includes(q))).sort(orders[order].compare);
+    const shownRepos = [...rows.keys()].filter((r) => [r.slug, r.name, r.description].some((t) => t.toLowerCase().includes(words))).sort(orders[order].compare);
     body.replaceChildren(...shownRepos.map((r) => rows.get(r)));
     sort.replaceChildren(icon("arrow-up-down"), orders[order].label);
     listing.hidden = !shownRepos.length;
     none.hidden = !!shownRepos.length;
   };
   draw();
-  return [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), sort, h("span", { class: "filters-count" }, plural(list.length, "repository").replace(/ys$/, "ies"))),
+  return [h("div", { class: "filters" }, filter, sort, h("span", { class: "filters-count" }, plural(list.length, "repository").replace(/ys$/, "ies"))),
     listing, none];
 }
 

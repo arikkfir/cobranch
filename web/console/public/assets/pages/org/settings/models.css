@@ -1,7 +1,6 @@
 /* Settings · Models: the remove button in a provider's dialog, and the models' table: a model's name beside its tag,
    the agents on it, the columns' widths, the rows' height and the note under it. */
 .settings-models-agents { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); }
-.settings-models-remove { margin-top: var(--space-4); }
 .settings-models-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
 .settings-models-name > code { overflow-wrap: anywhere; }
 .settings-models td { height: calc(var(--size-control-lg) + var(--space-12) + 1px); padding-block: var(--space-8); }

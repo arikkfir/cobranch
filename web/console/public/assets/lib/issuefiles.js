@@ -3,16 +3,16 @@
 // from the card, or by a paste or a drop into the text of a description or a comment.
 
 import { api } from "./api.js";
-import { artifactHref, isPublic, kinds, listedOnly, search, updatedLabel } from "./artifacts.js";
+import { artifactHref, holdsWords, isPublic, kinds, listedOnly, updatedLabel } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
-import { failure, field, radioOption } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
-import { banner, cardNote } from "./ui/containers.js";
+import { banner, cardNote, failure } from "./ui/containers.js";
+import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
 // download is set.
@@ -104,17 +104,15 @@ function openToReaders({ issue, choices, refresh }, a, open) {
 function question(issue, repositories, count, only, already = "", keeper = "") {
   const readers = readersOf(issue, repositories);
   const many = count > 1;
-  const opened = radioOption("openToReaders", "true", "Everyone who can read " + issue.identifier, false, keeper ? keeper + " can open it to more people."
+  const radios = ["true", "false"].map((value) => radio({ name: "openToReaders", value, required: true }));
+  radios[0].disabled = !!keeper;
+  const opened = option(radios[0], "Everyone who can read " + issue.identifier, keeper ? keeper + " can open it to more people."
     : (readers.everyone ? readers.slug + " is public, so this is anyone on the internet, signed in or not." : readersWords(issue, readers) + ".")
       + " They lose " + (many ? "a file" : "it") + " when it leaves " + issue.identifier + ".");
-  const closed = radioOption("openToReaders", "false", only, false, already || (readers.everyone ? "Other members who read " : "Everyone else who reads ") + issue.identifier
+  const closed = option(radios[1], only, already || (readers.everyone ? "Other members who read " : "Everyone else who reads ") + issue.identifier
     + (readers.everyone ? " see " : " sees ") + (many ? "the files’ names" : "its name") + ", and can’t open " + (many ? "them" : "it") + "." + (readers.everyone ? " Visitors see nothing." : ""));
-  const [radio, other] = [opened, closed].map((el) => el.querySelector("input"));
-  radio.required = other.required = true;
-  radio.disabled = !!keeper;
   const heading = "Who may open " + (many ? "them" : "it") + "?";
-  return { el: h("div", { class: "field", role: "radiogroup", "aria-label": heading }, h("span", { class: "field-label" }, heading), h("div", { class: "options" }, opened, closed)),
-    open: () => radio.checked };
+  return { el: optionsField(heading, [opened, closed], null, { role: "radiogroup" }), open: () => radios[0].checked };
 }
 
 // readForQuestion reads the issue of number and org's repositories, so the question names those who read it now.
@@ -159,27 +157,21 @@ const offeredCount = 5;
 // under who owns it and when it last changed. It calls pick with the one chosen, and with none once the search hides it.
 function artifactSearch(artifacts, pick) {
   let picked = null;
-  const list = h("div", { class: "options", role: "radiogroup", "aria-label": "Artifact" });
-  const count = h("span", { class: "field-help", role: "status" });
-  const option = (a) => {
-    const el = radioOption("artifactID", a.id, a.title, a === picked, separated([a.owner?.displayName, updatedLabel(a.updatedAt)]));
-    const radio = el.querySelector("input");
-    radio.required = true;
-    radio.addEventListener("change", () => pick(picked = a));
-    return el;
-  };
-  const filter = search("Search artifacts", () => draw());
+  const list = h("div", { class: "issue-artifact-offers", role: "radiogroup", "aria-label": "Artifact" });
+  const offer = (a) => option(radio({ name: "artifactID", value: a.id, checked: a === picked, required: true, onchange: () => pick(picked = a) }),
+    a.title, separated([a.owner?.displayName, updatedLabel(a.updatedAt)]));
+  const filter = textField({ type: "search", placeholder: "Search artifacts", "aria-label": "Search artifacts", oninput: () => draw() });
+  const el = groupField("Artifact", [filter, list]);
   const draw = () => {
-    const matching = artifacts.filter(filter.matches);
+    const matching = artifacts.filter((a) => holdsWords(a, filter.value.trim()));
     const shown = matching.slice(0, offeredCount);
     if (picked && !shown.includes(picked)) pick(picked = null);
-    list.replaceChildren(...shown.map(option));
-    count.hidden = shown.length === artifacts.length;
-    count.textContent = !shown.length ? "No artifact matches."
-      : shown.length + " of " + plural(artifacts.length, "artifact") + (matching.length > shown.length ? ". Type to find another." : "");
+    list.replaceChildren(...shown.map(offer));
+    showHelp(el, shown.length === artifacts.length ? null : !shown.length ? "No artifact matches."
+      : shown.length + " of " + plural(artifacts.length, "artifact") + (matching.length > shown.length ? ". Type to find another." : ""));
   };
   draw();
-  return h("div", { class: "options" }, field("Artifact", filter.el), list, count);
+  return el;
 }
 
 // openersToday says who of issue's readers may open the artifact a of org already, or nothing when it is only those it

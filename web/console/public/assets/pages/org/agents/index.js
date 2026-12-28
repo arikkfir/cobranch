@@ -2,8 +2,8 @@ import { api } from "../../../lib/api.js";
 import { agentCell, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural, shownTask } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+import { rowSearch } from "../../../lib/rowsearch.js";
 import { recount } from "../../../lib/tabs.js";
 import { emptyState } from "../../../lib/ui/containers.js";
 import { cell, cellNothing, codeCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
@@ -47,13 +47,7 @@ async function showAgents(org, main) {
   const rows = agents.map(row);
   const listing = table("Agents", ["Agent", "Model", "Status", "Working on", { name: "Tasks", number: true }], tableBody(rows), { fixed: true, cut: true, class: "agents-table" });
   const none = h("p", { class: "filters-count", hidden: true }, "No agent matches.");
-  const filter = h("input", { type: "search", "aria-label": "Filter agents", placeholder: "Filter agents", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    listing.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
-  main.replaceChildren(h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter),
+  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter agents", rows, listing, none),
     h("span", { class: "filters-count" }, plural(agents.length, "agent") + " · " + on.size + " working")),
   listing, none);
   follow();

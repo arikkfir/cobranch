@@ -5,9 +5,11 @@
 /* A grid wider than the page scrolls by itself, inside a margin that keeps its specimens' shadows and focus rings whole. */
 .specimens-grid { display: grid; grid-template-columns: repeat(var(--columns), auto); gap: var(--space-12) var(--space-24); align-items: center; max-width: calc(100% + 2 * var(--space-8)); margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
 .specimens-grid + .specimens-grid { margin-top: var(--space-4); }
+.specimens-grid + .specimens-fields { margin-top: var(--space-12); }
 .specimens-head { color: var(--color-fg-muted); font: var(--text-caption-medium); }
 .specimens-row { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; }
 .specimens-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--sidebar-width), 1fr)); gap: var(--space-24); width: 100%; }
+.specimens-copy { flex: 1; }
 .specimens .list, .specimens .page-header, .specimens-wide { width: 100%; }
 /* A component's states as Figma's page lists them: each one's name beside what it draws. */
 .specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }

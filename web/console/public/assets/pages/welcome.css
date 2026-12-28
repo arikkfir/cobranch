@@ -1,7 +1,2 @@
 /* The welcome page's forms: their fields, then their button. */
 .welcome-form { display: grid; gap: var(--space-8); }
-/* The fields of an organization to create or to join are 34px tall, their labels in Body/Medium: this screen's
-   own look, disabled too, until it is drawn as Figma draws it. */
-.welcome-form-tall > .field { gap: var(--space-4); font: var(--text-body-medium); }
-.welcome-form-tall > .field > .input { height: auto; padding: var(--space-6) var(--space-8); background: var(--color-bg-surface); color: var(--color-fg-default); }
-.welcome-form-tall > .field > .input::placeholder { color: var(--color-fg-subtle); }

@@ -12,7 +12,6 @@ pre.review-body { margin: 0; white-space: pre-wrap; font: var(--text-code-small-
 .earlier-reviews > summary { padding: var(--space-8) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption-regular); cursor: pointer; }
 .earlier-reviews > .list { border: 0; border-radius: 0; }
 .review-form { border-top: 1px solid var(--color-border-default); }
-.review-form .textarea { min-height: 96px; }
 .review-form-actions { display: flex; align-items: center; gap: var(--space-16); flex-wrap: wrap; }
 .review-states { display: flex; gap: var(--space-16); flex-wrap: wrap; flex: 1; }
-.review-form-actions .field-help:empty { display: none; }
+.review-form-actions .caption:empty { display: none; }

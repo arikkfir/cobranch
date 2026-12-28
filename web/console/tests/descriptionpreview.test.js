@@ -23,6 +23,7 @@ class Element {
   }
   get value() { return this.text ?? ""; }
   set value(v) { this.text = v; }
+  set defaultValue(v) { this.text = v; }
   get parentElement() { return this.parent; }
   // outerHTML is the element as HTML, without its attributes. The page needs it only for elements of text.
   get outerHTML() {
@@ -36,7 +37,8 @@ class Element {
   append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
   replaceChildren(...children) { this.children = []; this.append(...children); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
-  querySelectorAll(tag) { return all(this).filter((x) => x !== this && x.tagName === tag.toUpperCase()); }
+  querySelectorAll(tags) { return all(this).filter((x) => x !== this && tags.toUpperCase().split(", ").includes(x.tagName)); }
+  querySelector(tags) { return this.querySelectorAll(tags)[0] ?? null; }
   closest() { return null; }
   showModal() {}
   close() { this.listeners.close?.(); }

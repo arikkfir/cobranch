@@ -2,10 +2,9 @@
 // the section Conversation of Figma's Components page draws, under Figma's names and with its words, so that the two are
 // held side by side. A state that a page needs and Figma lacks is drawn there first, then here.
 
-import { conversationGone, noConversation } from "./chat.js";
+import { conversationGone, messageNodes, noConversation } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
-import { textarea } from "./forms.js";
 import { avatar } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { principal } from "./principal.js";
@@ -14,6 +13,7 @@ import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy
 import { diffThread, diffThreads } from "./ui/code.js";
 import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
   markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "./ui/conversation.js";
+import { textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 const noa = { id: "noa", kind: "user", displayName: "Noa Levi" }, builder = { id: "builder", kind: "agent", displayName: "Builder" }, reviewer = { id: "reviewer", kind: "agent", displayName: "Reviewer" };
@@ -36,11 +36,11 @@ const mentioned = (p) => h("p", { class: "specimens-row" }, [null, "hover", "foc
   return el;
 }));
 
-// blocks are the blocks of a Message body, by their names.
+// blocks are the blocks of a Message body, by their names. The API writes a task's box, so no builder draws one.
 const blocks = () => ({ Words: [h("p", {}, asMention(principal(builder), true), " the push should not return until the branch status is recomputed."), h("p", {}, "Done in ", h("code", {}, "9f3c2e1"), ", which is on ", h("a", { href: "#" }, "#412"), ".")],
   Headings: [h("h1", {}, "What it changes"), h("h2", {}, "Why now"), h("p", {}, "A client that returns early shows the old status.")],
   Lists: [h("ul", {}, h("li", {}, "The worker stores the commits."), h("li", {}, "Then it answers the push.")), h("ol", {}, h("li", {}, "Write the graph."), h("li", {}, "Acknowledge the push."))],
-  Tasks: h("ul", {}, h("li", {}, h("input", { type: "checkbox", checked: true, disabled: true }), " A test that crashes between the two"), h("li", {}, h("input", { type: "checkbox", disabled: true }), " The design page")),
+  Tasks: messageNodes('<ul><li><input type="checkbox" checked disabled> A test that crashes between the two</li><li><input type="checkbox" disabled> The design page</li></ul>'),
   Quote: h("blockquote", {}, h("p", {}, "Write the graph first, then acknowledge.")),
   Code: h("pre", {}, h("code", {}, "if err := w.graph.Write(ctx, p); err != nil {\n\treturn err\n}")),
   Table: h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Worker"), h("th", {}, "Pushes a minute"))), h("tbody", {}, h("tr", {}, h("td", {}, "Before"), h("td", {}, "410")), h("tr", {}, h("td", {}, "After"), h("td", {}, "405")))),
@@ -58,8 +58,7 @@ const linked = (el) => { markLinked(el, true); return el; };
 // asked is a Message that asked the agent called name.
 const asked = (name) => said(noa, "2 minutes ago", ["Move the acknowledgement after the graph write.", messageAsked(principal({ ...builder, displayName: name }), link("#212", "#"), statusWord("info", "Working"))]);
 function editedMessage() {
-  const text = textarea({ "aria-label": "Message", "data-held": "focus" });
-  text.value = push;
+  const text = textArea({ value: push, "aria-label": "Message", "data-held": "focus" });
   return said(noa, "yesterday", messageForm(text, [ghost("Cancel"), primaryButton("Save", { size: "xs", type: "submit" })], (e) => e.preventDefault()));
 }
 

@@ -11,8 +11,8 @@ const dana = { id: "p-dana", displayName: "Dana" };
 const noa = { id: "p-noa", displayName: "Noa" };
 
 test("mergeMethods names each method and what it does to the base", () => {
-  assert.deepEqual(mergeMethods("trunk"), [["merge", "Merge commit", "keeps its commits, and records the merge in a commit of its own"],
-    ["fast_forward", "Fast-forward", "moves trunk to its head"]]);
+  assert.deepEqual(mergeMethods("trunk"), [["merge", "Merge commit", "Keeps its commits, and records the merge in a commit of its own."],
+    ["fast_forward", "Fast-forward", "Moves trunk to its head."]]);
 });
 
 test("autoMergeOffParts says why auto-merge went off", () => {

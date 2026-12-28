@@ -5,11 +5,11 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input } from "./forms.js";
 import { icon } from "./icons.js";
 import { previewButton } from "./preview.js";
 import { publicationGate } from "./publication.js";
 import { ghostButton, secondaryButton } from "./ui/actions.js";
+import { formField, textField } from "./ui/forms.js";
 
 // visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), a Tag
 // beside it when there is one, and the action that changes it, when the viewer may take one.
@@ -34,12 +34,12 @@ const paragraphs = (texts) => texts.map((t) => h("p", {}, t));
 // public: its action waits for the publication check to allow it and for slug typed out, then calls publish, and the
 // dialog shows why when the API refuses. Preview as a visitor shows scope as it will read once public, first.
 export function makePublic({ title, texts, scope, slug, publish }) {
-  const typed = input({ name: "confirm", required: true, autocomplete: "off", spellcheck: false, placeholder: slug });
+  const typed = textField({ name: "confirm", required: true, autocomplete: "off", spellcheck: false, placeholder: slug });
   let allowed = false;
   let confirm = null;
   const check = () => { if (confirm) confirm.disabled = !allowed || typed.value.trim() !== slug; };
   const gate = publicationGate(scope, { onChange: (allows) => { allowed = allows; check(); } });
-  const dialog = openDialog({ title, action: "Make public", body: [...paragraphs(texts), gate, field("Type " + slug + " to confirm", typed)], submit: publish,
+  const dialog = openDialog({ title, action: "Make public", body: [...paragraphs(texts), gate, formField("Type " + slug + " to confirm", typed)], submit: publish,
     lead: previewButton(scope) });
   confirm = dialog.querySelector('[type="submit"]');
   typed.addEventListener("input", check);

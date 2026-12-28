@@ -11,6 +11,7 @@ import { pause, readTagged, untilShown } from "./live.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { textArea } from "./ui/forms.js";
 
 // planAnswers follows the work of an issue's agent at the API's path until signal stops it, for the messages of the
 // issue's conversation: it answers of(message, thread), the element that goes under one of an agent's messages, which
@@ -62,7 +63,7 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
     return [answerLine(plan), actions];
   };
   const asking = (slot, plan, cancel) => {
-    const text = mentionMenu(h("textarea", { class: "textarea", required: true, maxlength: 20000, rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }));
+    const text = mentionMenu(textArea({ required: true, maxlength: 20000, rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }));
     takeFiles?.(text, (err) => fail(err, slot.thread));
     return h("form", { class: "plan-answer-form", onsubmit: (e) => {
       e.preventDefault();

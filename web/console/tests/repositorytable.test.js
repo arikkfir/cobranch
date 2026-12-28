@@ -11,7 +11,7 @@ const repository = (slug, lastPushAt) => ({ slug, name: slug, description: "", v
 
 test("the repositories' button changes their order, and the column that is marked with it", () => {
   const [filters, listing] = repositoriesTable({ slug: "acme" }, [repository("docs", "2026-12-20T09:00:00Z"), repository("api", "2026-12-18T09:00:00Z"), repository("web", "2026-12-21T09:00:00Z")]);
-  const sort = filters.querySelector("button");
+  const sort = filters.querySelector(".button-secondary");
   // shown is what the button says, the slugs of the rows in their order, and each sorted column with the way it runs.
   const shown = () => [sort.textContent, listing.querySelectorAll("a").map((link) => link.textContent), listing.querySelectorAll("th").filter((th) => th.getAttribute("aria-sort")).map((th) => th.textContent + " " + th.getAttribute("aria-sort"))];
   const byPush = ["Last push", ["web", "docs", "api"], ["Last push\u2193 descending"]], byName = ["Name", ["api", "docs", "web"], ["Repository\u2191 ascending"]];

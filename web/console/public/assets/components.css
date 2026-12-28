@@ -1,6 +1,6 @@
 /* The Console's components: one class for each component on the Components page of the design system's Figma file, with
    the same variants and states, drawn from the tokens in tokens.css alone, so both themes follow; the few sizes a
-   component keeps as its own in Figma (an avatar's, a textarea's, a dialog's width) are custom properties on it. A page
+   component keeps as its own in Figma (an avatar's, a dialog's width) are custom properties on it. A page
    composes these classes and styles no component of its own; a component changes in Figma first, then here, and the
    change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component; the app
    shell's own components (App/*, Nav item, Nav/Sub item) are the shell's. The page /help/components draws
@@ -40,7 +40,7 @@
 
 /* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
 :is(.menu-item, .tab):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
-:is(.menu-item, .tab, .checkbox > input, .radio > input):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+:is(.menu-item, .tab):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Badge/Branch status, Badge/Annotation, Badge/Review: a status as a tinted pill, its icon, its word and its tone
    (lib/ui/status.js pill). Merged is the inverse tone. */
@@ -114,65 +114,6 @@ a.tag:hover { text-decoration: underline; }
 .principal-card-kind .icon svg { width: 14px; height: 14px; }
 .principal-card-description { margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 
-/* Input: a label above a 32px field, then helper text, or the error in its place. The field is .input, on an input
-   itself or on a box around an icon and an input (Show icon, for search). */
-.field { display: grid; align-content: start; gap: var(--space-6); justify-items: stretch; min-width: 0; }
-.field-label { color: var(--color-fg-default); font: var(--text-caption-medium); }
-.field-help { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.input {
-  display: flex; align-items: center; gap: var(--space-8); width: 100%; min-width: 0;
-  height: var(--size-control-sm); padding: 0 var(--space-12);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular);
-}
-.input > input { all: unset; flex: 1; min-width: 0; height: 100%; font: inherit; color: inherit; }
-.input::placeholder, .input > input::placeholder { color: var(--color-fg-subtle); opacity: 1; }
-.input .icon { color: var(--color-fg-muted); }
-.input:focus-visible, .input:focus-within { outline: none; border-color: var(--color-border-focus); box-shadow: var(--shadow-focus-ring); }
-.input:is([aria-invalid="true"], :has(> input[aria-invalid="true"])) { border-color: var(--color-status-danger-solid); }
-.field:has([aria-invalid="true"]) .field-help { color: var(--color-status-danger-fg); }
-.input:is(:disabled, :has(> input:disabled)) { background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
-.input:is(:disabled, :has(> input:disabled))::placeholder, .input > input:disabled::placeholder { color: var(--color-fg-disabled); }
-.field:has(:disabled):not(:has(.option :enabled)) .field-label { color: var(--color-fg-disabled); }
-
-/* Copy field: a read-only value to copy (a key shown once, a clone URL) in Code/Regular, truncating, on bg/sunken, with a
-   28px Ghost copy Icon button inside; never editable. Label and help as on Input. */
-.copy-field {
-  display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-6) var(--space-12);
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface);
-}
-.copy-field > code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); text-overflow: ellipsis; white-space: nowrap; }
-
-/* Select: a closed choice, an Input with a chevron; .select holds a native select, whose open list is the browser's. */
-.select { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
-.select > select {
-  appearance: none; width: 100%; min-width: 0; height: var(--size-control-sm);
-  padding: 0 calc(var(--space-12) + var(--size-icon-sm) + var(--space-8)) 0 var(--space-12);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; cursor: pointer;
-}
-.select::after {
-  content: ""; position: absolute; right: var(--space-12); width: var(--size-icon-sm); height: var(--size-icon-sm);
-  background: var(--color-fg-muted); pointer-events: none;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.select > select:focus-visible, .textarea:focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: var(--shadow-focus-ring); }
-.select > select[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--color-status-danger-solid); }
-.select > select:disabled, .textarea:disabled { background: var(--color-bg-sunken); color: var(--color-fg-disabled); cursor: default; }
-.select:has(> select:disabled)::after { background: var(--color-fg-disabled); }
-
-/* Textarea: a multi-line Input (instructions, descriptions, comments) that grows with its content from 96px up to
-   320px, then scrolls inside itself, so a long value never pushes what follows it out of reach. */
-.textarea {
-  --textarea-min-height: 96px;
-  --textarea-max-height: 320px;
-  display: block; width: 100%; min-width: 0; min-height: var(--textarea-min-height); max-height: var(--textarea-max-height); field-sizing: content;
-  padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular); resize: vertical;
-}
-.textarea::placeholder { color: var(--color-fg-subtle); }
-.textarea:disabled::placeholder { color: var(--color-fg-disabled); }
-
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. A message's has it from
    ui/conversation.css. */
@@ -195,38 +136,21 @@ a.tag:hover { text-decoration: underline; }
 .subject-line strong { font-weight: bolder; }
 
 /* The same background under inline code as it is typed in a Markdown text box (lib/codemarks.js): a backdrop beneath
-   the textarea with its text, transparent but for each span, backticks included, which keep its text in place. */
+   the textarea with its text, transparent but for each span, backticks included, which keep its text in place. A Text
+   area's own background moves to the box of both, so a span lies on bg/surface there, or on bg/sunken where a tinted
+   ground's --fill-bg is what fills the box: --sunken-over-fill-bg has a value only where --fill-bg has one. */
 .code-marks-box { position: relative; display: flex; min-width: 0; }
 .code-marks-box > textarea { flex: 1; }
-.code-marks-box > textarea.code-marks-text { position: relative; background: transparent; }
+.code-marks-box > textarea.code-marks-text { position: relative; background-color: transparent; }
 .code-marks { position: absolute; top: 0; left: 0; overflow: hidden; border-color: transparent; color: transparent; white-space: pre-wrap;
   overflow-wrap: break-word; pointer-events: none; }
+.code-marks-box:has(> .text-area) { border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); }
+.code-marks:has(+ .text-area) > .code-marks-span { --sunken-over-fill-bg: linear-gradient(var(--color-bg-sunken) 0 0), var(--fill-bg); background: var(--sunken-over-fill-bg, var(--color-bg-surface)); }
 .code-marks-span { border-radius: var(--radius-md); background: var(--color-bg-sunken); color: transparent; }
-
-/* Checkbox and Radio: a 16px box (any number on) or circle (one of a group on), filled with action/primary when on,
-   beside its label; .checkbox and .radio are the label around the native input. */
-.checkbox, .radio { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-regular); cursor: pointer; }
-.checkbox > input, .radio > input {
-  appearance: none; display: grid; place-content: center; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); margin: 0; padding: 0;
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-surface); cursor: inherit;
-}
-.radio > input { border-radius: var(--radius-full); }
-.checkbox > input:checked, .radio > input:checked { border-color: transparent; background: var(--color-action-primary-bg); }
-.checkbox > input:checked::before {
-  content: ""; width: var(--space-12); height: var(--space-12); background: var(--color-action-primary-fg);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.radio > input:checked::before { content: ""; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-full); background: var(--color-action-primary-fg); }
-.checkbox:has(> input:disabled), .radio:has(> input:disabled) { color: var(--color-fg-disabled); cursor: default; }
-.checkbox > input:disabled, .radio > input:disabled { background: var(--color-bg-sunken); }
-.checkbox > input:disabled:checked, .radio > input:disabled:checked { background: var(--color-fg-disabled); }
-
-/* Option: a Radio over a line on what it means, in Small/Regular muted under its label; .options is a group of them, which
-   stands further from its field's label than an input does. */
-.options { display: grid; gap: var(--space-12); }
-.field > .options { margin-top: var(--space-6); }
-.option { display: grid; gap: var(--space-2); }
-.option > .option-helper { margin: 0; padding-left: var(--space-24); color: var(--color-fg-muted); font: var(--text-small-regular); }
+/* In a Diff thread being written, the Text area has no background of its own (ui/code.css), so neither has the box,
+   and a span lies on bg/sunken. */
+.diff-thread-writing > .code-marks-box { background: none; }
+.diff-thread-writing .code-marks > .code-marks-span { background: var(--color-bg-sunken); }
 
 /* Tab: one view of an object, in a .tab-bar over a bottom border; the selected tab is ink with a 2px underline, and a
    count says how many wait behind it. The bar scrolls sideways when its tabs don't fit, and never up or down: the
@@ -461,7 +385,6 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .plan-answer-line > .icon { flex: none; color: var(--tone-fg); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .plan-answer-form { display: grid; gap: var(--space-8); }
-.plan-answer-form textarea { font: var(--text-small-regular); resize: vertical; }
 
 /* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
 .event-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption-regular); }
@@ -550,14 +473,14 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .section-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
 
-/* Filters: the row over a list or table: a 320px search Input on the left, and its controls, then its count in Caption,
+/* Filters: the row over a list or table: a 320px Search field on the left, and its controls, then its count in Caption,
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.filters > .input { flex: 0 1 320px; margin-right: auto; }
+.filters-search { flex: 0 1 320px; margin-right: auto; }
 .filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 @media (max-width: 768px) {
   .filters { flex-wrap: wrap; }
-  .filters > .input { flex-basis: 100%; }
+  .filters-search { flex-basis: 100%; }
 }
 
 /* Rows, the Patterns page's components: lists of rich rows on the surface, in a card with border/default and radius/4xl,

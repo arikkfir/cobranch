@@ -21,7 +21,7 @@ class Element {
     return {
       [Symbol.iterator]: () => names[Symbol.iterator](),
       contains: (name) => names.includes(name),
-      add: (...more) => keep([...new Set([...names, ...more])]),
+      add: (...added) => keep([...new Set([...names, ...added])]),
       remove,
       toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
     };
@@ -44,9 +44,15 @@ class Element {
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
-  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(Object.assign(event, { currentTarget: this })); }
+  // dispatchEvent tells the element's listeners of event, and then those of each element around it if it bubbles.
+  dispatchEvent(event) {
+    if (!event.target) Object.defineProperty(event, "target", { value: this, configurable: true });
+    for (let el = this; el; el = event.bubbles ? el.parentElement : null) {
+      for (const [type, listener] of el.listeners) if (type === event.type) listener(Object.defineProperty(event, "currentTarget", { value: el, configurable: true }));
+    }
+  }
   // click presses the element, which does nothing while it is disabled.
-  click() { if (!this.disabled) this.dispatchEvent({ type: "click" }); }
+  click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
   before(...nodes) { this.replaceWith(...nodes, this); }
   after(...nodes) { this.replaceWith(this, ...nodes); }
@@ -57,26 +63,27 @@ class Element {
   }
   prepend(...nodes) { const after = this.childNodes; this.childNodes = []; this.append(...nodes, ...after); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
+  contains(node) { return node === this || this.children.some((child) => child.contains(node)); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
-  // querySelectorAll finds elements by a tag, by classes, or by a tag and its classes: "form", ".dialog", "p.card-note".
-  // Either may end in an attribute that the element has, "a[href]", and a comma parts selectors of which one is enough.
-  querySelectorAll(selector) {
-    const parts = selector.split(",").map((part) => {
-      const [, names, attribute] = part.trim().match(/^([^[]*)(?:\[([\w-]+)\])?$/);
+  // matches says whether selector finds the element: by a tag, by classes, by a tag and its classes, or by one of
+  // several of those: "form", ".dialog", "p.card-note", "input, select". Each may end in an attribute that the
+  // element has: "a[href]". Any other selector finds nothing.
+  matches(selector) {
+    return selector.split(",").some((one) => {
+      const [, names, attribute] = one.trim().match(/^([^[]*)(?:\[([\w-]+)\])?$/) ?? [null, "none"];
       const [tag, ...classes] = names.split(".");
-      return (el) => (!tag || el.tagName === tag.toUpperCase()) && classes.every((name) => el.className.split(" ").includes(name)) && (!attribute || el.attributes.has(attribute));
+      return (!tag || this.tagName === tag.toUpperCase()) && classes.every((name) => this.className.split(" ").includes(name)) && (!attribute || this.attributes.has(attribute));
     });
-    const matches = (el) => parts.some((part) => part(el));
-    return this.children.flatMap((el) => [...(matches(el) ? [el] : []), ...el.querySelectorAll(selector)]);
   }
+  closest(selector) { return this.matches(selector) ? this : this.parentElement && this.parentElement.closest(selector); }
+  querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
-  focus() {
-    document.activeElement = this;
-    for (let el = this; el; el = el.parentElement) el.dispatchEvent({ type: "focusin", target: this });
-  }
+  get isConnected() { return document.body.contains(this); }
+  focus() { document.activeElement = this; this.dispatchEvent({ type: "focusin", bubbles: true }); }
+  getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
 
 globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
-  getElementById: () => null, querySelector: () => null, addEventListener() {} };
+  getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null };

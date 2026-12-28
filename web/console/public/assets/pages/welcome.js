@@ -1,6 +1,5 @@
 import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
-import { input } from "../lib/forms.js";
 import { when } from "../lib/format.js";
 import { showCard, signOut } from "../lib/layout.js";
 import { readOrganizations } from "../lib/orgs.js";
@@ -8,6 +7,7 @@ import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { plainBanner } from "../lib/ui/containers.js";
+import { formField, textField } from "../lib/ui/forms.js";
 import { usernameField } from "../lib/usernames.js";
 
 // The welcome page: a user who belongs nowhere keeps or changes the username sign-up gave them, and creates, asks to
@@ -27,11 +27,11 @@ export async function showWelcome() {
         secondaryButton("Decline", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }))))));
   }
   if (me.permissions.includes("orgs.create")) sections.push(await createOrganization(fail));
-  const joinSlug = input({ name: "slug", required: true, placeholder: "acme" });
-  const note = input({ name: "note", placeholder: "A word for its managers (optional)", maxlength: 500 });
+  const joinSlug = textField({ name: "slug", required: true, placeholder: "acme" });
+  const note = textField({ name: "note", placeholder: "A word for its managers (optional)", maxlength: 500 });
   sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Ask to join"),
-    h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
-      h("label", { class: "field" }, "Organization slug", joinSlug), h("label", { class: "field" }, "Note", note), h("div", {}, secondaryButton("Ask to join", { size: "m", type: "submit" }))),
+    h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
+      formField("Organization slug", joinSlug), formField("Note", note), h("div", {}, secondaryButton("Ask to join", { size: "m", type: "submit" }))),
     requests.length ? h("p", { class: "muted-paragraph" }, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
   showCard(...sections);
 }
@@ -57,15 +57,15 @@ async function createOrganization(fail) {
   const orgUsage = (await api("GET", "/me/usage")).organizations;
   const count = (n) => n + (n === 1 ? " organization" : " organizations");
   const reached = orgUsage.limit > 0 && orgUsage.amount >= orgUsage.limit;
-  const slug = input({ name: "slug", required: true, placeholder: "acme", pattern: "[a-z0-9]+(-[a-z0-9]+)*", minlength: 2, maxlength: 39, disabled: reached });
-  const name = input({ name: "name", required: true, placeholder: "Acme", disabled: reached });
+  const slug = textField({ name: "slug", required: true, placeholder: "acme", pattern: "[a-z0-9]+(-[a-z0-9]+)*", title: "Lower case letters and digits, joined by single hyphens.", minlength: 2, maxlength: 39, disabled: reached });
+  const name = textField({ name: "name", required: true, placeholder: "Acme", disabled: reached });
   const submit = reached
     ? h("p", { class: "caption" }, "You created " + count(orgUsage.amount) + ", and a user may create at most " + orgUsage.limit + " here. An administrator can create more for you.")
     : h("div", {}, primaryButton("Create", { size: "m", type: "submit" }));
   return h("section", { class: "card card-body" }, h("div", { class: "row" }, h("h3", { class: "overline" }, "Create an organization"),
     orgUsage.limit > 0 && !reached ? h("span", { class: "caption" }, "You created " + orgUsage.amount + " of " + count(orgUsage.limit)) : null),
-    h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); if (!reached) api("POST", "/orgs", { slug: slug.value, name: name.value }).then(reloadTo).catch(fail); } },
-      h("label", { class: "field" }, "Name", name), h("label", { class: "field" }, "Slug", h("span", { class: "field-help" }, "Its URL: 2 to 39 lowercase letters, digits and hyphens."), slug), submit));
+    h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); if (!reached) api("POST", "/orgs", { slug: slug.value, name: name.value }).then(reloadTo).catch(fail); } },
+      formField("Name", name), formField("Slug", slug, "Its URL: 2 to 39 lowercase letters, digits and hyphens."), submit));
 }
 
 // reloadTo reloads the viewer's organizations and opens org.

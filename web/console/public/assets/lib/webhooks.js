@@ -1,7 +1,6 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { checkbox, field, input, selectBox } from "./forms.js";
 import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
@@ -9,6 +8,7 @@ import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
+import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -91,13 +91,11 @@ export async function webhooksSections(org, path, { actions, description, fail, 
 // reveal shows a signing secret the API just answered in a Card (Tone=Success), with Copy, as the API never shows it
 // again; I copied it forgets it.
 function reveal(shown) {
-  const copy = secondaryButton("Copy", { size: "xs", onclick: () => navigator.clipboard.writeText(shown.secret).then(() => { copy.textContent = "Copied"; }).catch(() => getSelection().selectAllChildren(text)) });
-  const text = h("code", {}, shown.secret);
   return h("section", { class: "card card-success" },
     h("div", { class: "card-body" },
       h("p", { class: "webhook-secret-title" }, icon("circle-check"),
         (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now: it is shown this once."),
-      h("div", { class: "copy-field" }, text, copy),
+      copyField(shown.secret, { name: "Signing secret" }),
       h("p", { class: "webhook-secret-note" }, "Each post carries X-Cobranch-Signature: sha256= and the HMAC-SHA256 of its body with this secret. A lost secret can’t be recovered; make a new one with Change.")),
     h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } })));
 }
@@ -108,10 +106,10 @@ function reveal(shown) {
 // webhook of the page, of those listed. inRepository says the webhook is a repository's, whose branch names match in
 // its own repository alone. value answers the request's body.
 function webhookForm(w, listed, inRepository) {
-  const url = input({ name: "url", type: "url", required: true, maxlength: 2048, placeholder: "https://", value: w ? w.url : "" });
-  const boxes = eventKinds.map(([kind]) => h("input", { type: "checkbox", value: kind, checked: !!w && w.events.includes(kind) }));
-  const branches = input({ name: "branches", maxlength: 4096, placeholder: "live-3, release/2.4", value: w ? branchField(w.branches) : "" });
-  const issues = input({ name: "issues", maxlength: 1024, placeholder: "12, 31", value: w ? w.issues.join(", ") : "" });
+  const url = textField({ name: "url", type: "url", required: true, maxlength: 2048, placeholder: "https://", value: w ? w.url : "" });
+  const boxes = eventKinds.map(([kind]) => checkbox({ value: kind, checked: !!w && w.events.includes(kind) }));
+  const branches = textField({ name: "branches", maxlength: 4096, placeholder: "live-3, release/2.4", value: w ? branchField(w.branches) : "" });
+  const issues = textField({ name: "issues", maxlength: 1024, placeholder: "12, 31", value: w ? w.issues.join(", ") : "" });
   let bodyFormat = w ? w.bodyFormat : "event";
   const formats = segmentedControl("Body", [{ value: "event", words: "Event as JSON" }, { value: "text", words: "Wrapped as text" }], bodyFormat, (format) => { bodyFormat = format; });
   const rows = h("div", { class: "webhook-headers" });
@@ -122,10 +120,15 @@ function webhookForm(w, listed, inRepository) {
     addHeader.disabled = rows.children.length >= maxHeaders;
     copyHeader.disabled = !sources.length || rows.children.length >= maxHeaders;
   };
-  const removeButton = () => iconButton("x", "Remove header", { onclick: (e) => { e.currentTarget.closest(".webhook-header").remove(); counted(); } });
+  // The Form field hears of a header that goes as of any other change, since its error may be about that one.
+  const removeButton = () => iconButton("x", "Remove header", { onclick: (e) => {
+    e.currentTarget.closest(".webhook-header").remove();
+    counted();
+    rows.dispatchEvent(new Event("change", { bubbles: true }));
+  } });
   const headerRow = (name, sealed) => {
-    const nameInput = input({ "aria-label": "Header name", required: true, maxlength: 100, value: name, placeholder: "Authorization" });
-    const valueInput = input({ "aria-label": "Header value", type: "password", autocomplete: "off", required: sealed ? null : true, placeholder: sealed ? "Sealed · type to replace" : "Value" });
+    const nameInput = textField({ "aria-label": "Header name", required: true, maxlength: 100, value: name, placeholder: "Authorization" });
+    const valueInput = textField({ "aria-label": "Header value", type: "password", autocomplete: "off", required: sealed ? null : true, placeholder: sealed ? "Sealed · type to replace" : "Value" });
     rows.append(h("div", { class: "webhook-header" }, nameInput, valueInput, removeButton()));
     counted();
     if (!sealed) nameInput.focus();
@@ -133,8 +136,8 @@ function webhookForm(w, listed, inRepository) {
   // copyRow adds a header whose value comes from a webhook of the page, chosen from those with headers. Its name starts
   // as that webhook's first header's, and follows the choice unless it names a header the chosen webhook has.
   const copyRow = () => {
-    const nameInput = input({ "aria-label": "Header name", required: true, maxlength: 100, value: sources[0].headerNames[0], placeholder: "Authorization" });
-    const from = h("select", { "aria-label": "Copy the value from" }, sources.map((s) => h("option", { value: s.id }, "From " + copyLabel(s.url))));
+    const nameInput = textField({ "aria-label": "Header name", required: true, maxlength: 100, value: sources[0].headerNames[0], placeholder: "Authorization" });
+    const from = select(sources.map((s) => [s.id, "From " + copyLabel(s.url)]), { "aria-label": "Copy the value from" });
     from.addEventListener("change", () => {
       const chosen = sources.find((s) => s.id === from.value);
       if (chosen && !chosen.headerNames.includes(nameInput.value.trim())) nameInput.value = chosen.headerNames[0];
@@ -146,17 +149,15 @@ function webhookForm(w, listed, inRepository) {
   (w ? w.headerNames : []).forEach((name) => headerRow(name, true));
   counted();
   const body = [
-    field("Receiver URL", url, "HTTPS only, and never an address inside the cluster Cobranch runs in."),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Events"), h("div", { class: "webhook-kinds" }, boxes.map((box, i) => checkbox(box, eventKinds[i][1]))),
-      h("span", { class: "field-help" }, "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API.")),
-    h("div", { class: "field" }, h("div", { class: "webhook-watches" }, field("Branches", branches), field("Issues", issues)),
-      h("span", { class: "field-help" }, watchHelp(inRepository))),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Body"), formats,
-      h("span", { class: "field-help" }, "Wrapped as text posts {\"text\": \"…\"} with the event inside, as a Claude routine’s API trigger takes it.")),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Headers"), rows, h("div", { class: "webhook-header-buttons" }, addHeader, copyHeader),
-      h("span", { class: "field-help" }, (w ? "Up to four. A sealed value stays as it is unless you type a new one; remove a header to stop sending it."
+    formField("Receiver URL", url, "HTTPS only, and never an address inside the cluster Cobranch runs in."),
+    optionsField("Events", h("div", { class: "webhook-kinds" }, boxes.map((box, i) => option(box, eventKinds[i][1]))),
+      "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API."),
+    h("div", { class: "webhook-watches" }, formField("Branches", branches), formField("Issues", issues), h("div", { class: "caption" }, watchHelp(inRepository))),
+    groupField("Body", formats, "Wrapped as text posts {\"text\": \"…\"} with the event inside, as a Claude routine’s API trigger takes it."),
+    groupField("Headers", [rows, h("div", { class: "webhook-header-buttons" }, addHeader, copyHeader)],
+      (w ? "Up to four. A sealed value stays as it is unless you type a new one; remove a header to stop sending it."
         : "Up to four, such as the receiver’s token. Values are sealed like secrets and never shown again.") +
-        " A copied header takes its value from the same header of the webhook you pick.")),
+        " A copied header takes its value from the same header of the webhook you pick."),
   ];
   const value = () => {
     const events = wantedEvents(boxes.filter((b) => b.checked).map((b) => b.value), w ? w.events : []);

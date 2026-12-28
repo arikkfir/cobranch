@@ -3,7 +3,7 @@
 import "./dom.js";
 
 Object.assign(globalThis, { window: globalThis, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
-  localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0, requestAnimationFrame: () => 0,
+  localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0, requestAnimationFrame: () => 0, getComputedStyle: () => ({}),
   HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
 Object.assign(document, { hidden: false, createTextNode: (text) => text });
 

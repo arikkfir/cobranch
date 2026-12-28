@@ -8,7 +8,6 @@ import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, capitalized, commitLink, plural, shortSHA, whenExactly } from "./format.js";
-import { field, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { previewButton } from "./preview.js";
@@ -18,6 +17,7 @@ import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
+import { formField, textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
@@ -283,11 +283,11 @@ const decideLogFinding = (list, f, decision, reason) => api("PATCH", list + "/" 
 // askWhy asks why f, one of the log findings at list, is fixed or dismissed (decision), and records it with the reason
 // given.
 function askWhy(list, f, decision) {
-  const why = textarea({ name: "reason", required: true, maxlength: 1000, rows: 3 });
+  const why = textArea({ name: "reason", required: true, maxlength: 1000, rows: 3 });
   const place = foundName(f) + " in the log of " + f.container + ", line " + f.line + ", of run #" + f.runNumber + ". ";
   openDialog({ title: decision === "fixed" ? "Mark the finding fixed" : "Dismiss the finding", action: decision === "fixed" ? "Mark fixed" : "Dismiss",
     body: [h("p", {}, place + (decision === "fixed" ? "A visitor may have read it: mark it fixed once it is rotated and works no more." : "Dismiss it when it is no secret, such as a test fixture's value.")),
-      field("Why", why, "Kept with the decision, for whoever reads it next.")],
+      formField("Why", why, "Kept with the decision, for whoever reads it next.")],
     submit: () => decideLogFinding(list, f, decision, why.value).then(render) });
   why.focus();
 }

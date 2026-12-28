@@ -11,8 +11,9 @@ import { go } from "./router.js";
 import { base, me, orgs, roles, setAgents, setRoles } from "./state.js";
 import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
+import { select } from "./ui/forms.js";
 
-export const roleSelect = (selected) => h("select", { name: "roleID" }, roles.map((r) => h("option", { value: r.id, selected: r.id === selected }, r.name)));
+export const roleSelect = (selected) => select(roles.map((r) => [r.id, r.name]), { name: "roleID", value: selected });
 
 // rolesMenu is the roles a principal holds at the organization (a member, an API key), a check button (checkButton)
 // over the organization's roles, each checked when held, whose menu stays open for several picks and, once it closes,

@@ -6,7 +6,6 @@ import { mark } from "./brand.js";
 import { threadBoard } from "./chat.js";
 import { looseLabel } from "./diffthreads.js";
 import { h } from "./dom.js";
-import { checkbox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
@@ -15,6 +14,7 @@ import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, d
   fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
+import { checkbox, option, textArea } from "./ui/forms.js";
 
 // ground is the raised surface that a part of a card stands on.
 const ground = (...parts) => h("section", { class: "card" }, parts);
@@ -82,7 +82,7 @@ function changeCard(name, { folded = false, viewed = false } = {}, ...body) {
   const hidden = folded || viewed, code = !name.endsWith(".webp");
   const card = diffCard("specimen-" + name, name, name, iconButton("copy", "Copy path"), code ? diffStat(74, 12) : null, name === "rotate.go" ? counted(1, 2) : null);
   card.header.prepend(iconButton(hidden ? "chevron-right" : "chevron-down", hidden ? "Expand" : "Collapse"));
-  card.header.append(iconButton("unfold-vertical", "Full file"), iconButton("ellipsis", "More"), checkbox(h("input", { type: "checkbox", checked: viewed }), "Viewed"));
+  card.header.append(iconButton("unfold-vertical", "Full file"), iconButton("ellipsis", "More"), option(checkbox({ checked: viewed }), "Viewed"));
   foldDiffCard(card.el, hidden);
   card.el.append(...body);
   return card.el;
@@ -117,8 +117,7 @@ function awayThreads() {
 }
 
 function writtenThread() {
-  const field = textarea({ "aria-label": "Draft", rows: 1 });
-  field.value = "Say why an hour, where the grace is set.";
+  const field = textArea({ value: "Say why an hour, where the grace is set.", rows: 1, "aria-label": "Draft" });
   return diffDraft(threadForm(field, [ghost("Cancel"), primaryButton("Add comment", { size: "xs", type: "submit" })], (e) => e.preventDefault()));
 }
 

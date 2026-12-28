@@ -6,7 +6,6 @@ import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
-import { copyField, radioOption, textarea } from "../lib/forms.js";
 import { icon } from "../lib/icons.js";
 import { progressMeter } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
@@ -21,6 +20,8 @@ import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filter
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
+import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
+  textField, wordPanel } from "../lib/ui/forms.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -71,8 +72,8 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
+    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), fields(), sentences(), tabs(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -123,6 +124,19 @@ function choices() {
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])));
 }
 
+function options() {
+  const boxes = [["Checkbox", checkbox], ["Radio", radio], ["Switch", switchControl]];
+  // Each is on by itself, so a radio is the one of a name of its own.
+  const own = (name, build) => (attrs) => build({ "aria-label": name, ...attrs });
+  const states = [{}, { "data-held": "hover" }, { "data-held": "focus" }, { disabled: true }];
+  return section("Options", "What a person turns on or off. A Checkbox is one of a list, of which any number may be on, such as a role's permissions or the files one has viewed; a Radio is one of a few, of which one is on; a Switch is one thing, and acts at once. An Option sets one beside what it picks, over what that means: a press on its words presses it. The help of a disabled one stays readable, since it may say why.",
+    [["Checkbox", "checkbox()"], ["Radio", "radio()"], ["Switch", "switchControl()"], ["Option", "option()"]],
+    grid(["Box", "Off", "Hover", "Focus", "Disabled", "On", "On hover", "On focus", "On disabled"],
+      boxes.map(([name, build]) => [name, ...[false, true].flatMap((checked) => states.map((state) => own(name, build)({ checked, ...state })))])),
+    grid(["Option", "Default", "Disabled", "Without help"], boxes.map(([name, build]) => [name,
+      ...[false, true].map((disabled) => option(build({ checked: true, disabled }), "What it picks", "What it means")), option(build({ checked: true }), "What it picks")])));
+}
+
 function statusBadges() {
   const set = (name, table) => [name, h("div", { class: "specimens-row" }, Object.values(table).map((s) => statusPill(s)))];
   return section("Status badges", "Status is always icon + word + colour, never colour alone. Merged is solid ink: the branch is done and no longer asks for attention. Badge/Quiet is the same word with a dot instead of a pill, for lists and rows where a pill would shout. Status icon comes before each link to an issue or a branch: an issue's status as its icon alone, in its tone, or a branch's as the colour of its branch icon. Its word shows on hover.",
@@ -167,35 +181,75 @@ function principals() {
     h("div", { class: "specimens-row" }, card("avatar", "user", noa, "Person"), card("avatar avatar-agent", "bot", builder, "Agent of Kfirs")));
 }
 
-function inputs() {
-  const field = (label, input, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), input, h("span", { class: "field-help" }, help));
-  return section("Inputs", "A text field is a label above a 32px field, with optional helper or error text below. Placeholder text is a hint, never the label. Errors say what to do, in status/danger colour, next to the field.",
-    [["Input", ".field .field-label .input .field-help"]],
-    h("div", { class: "specimens-fields" },
-      field("Label", h("input", { class: "input", placeholder: "Placeholder" }), "Helper text"),
-      field("Focus it", h("input", { class: "input", value: "Value" }), "Click the field to see its focus"),
-      field("Label", h("input", { class: "input", placeholder: "Placeholder", "aria-invalid": "true" }), "Say what to do about the error"),
-      field("Label", h("input", { class: "input", placeholder: "Placeholder", disabled: true }), "Helper text"),
-      field("Search", h("span", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter issues" })), "Show icon, for search")));
+function fields() {
+  const sizes = ["l", "s"];
+  const value = "Its value";
+  const states = [{ placeholder: value }, { value }, { value, "data-held": "hover" }, { value, "data-held": "focus" }, { value, "aria-invalid": "true" }, { value, disabled: true },
+    { value, code: true }, { value, readonly: true }];
+  // A select has no placeholder: one that must be picked and isn't yet is as an empty Field.
+  const choice = ({ placeholder, ...attrs }) => selectBox(select([["", "Pick a value"], [value, value]], { required: true, ...attrs }));
+  const date = ({ placeholder, ...attrs }) => dateField({ ...attrs, value: placeholder ? null : "2026-12-28" });
+  const row = (build, shown = states) => (size) => shown.map((state) => build({ "aria-label": "What it holds", size, ...state }));
+  const readers = (picked) => optionsField("Who may read it", ["Everyone", "Its members"].map((words) => option(radio({ name: "form-field-readers-" + picked, checked: words === picked }), words)),
+    "What it is for", { role: "radiogroup" });
+  const refused = [formField("What it holds", textField({ value }), "What it is for"), readers(null)];
+  for (const el of refused) showError(el, "What is wrong, and what to do");
+  const search = (attrs, held) => {
+    const el = searchField("Find a repository", () => {}, attrs);
+    if (held) el.dataset.held = held;
+    return el;
+  };
+  const secret = "cbk_live_3f9a2c7e1b4d8e60f1a2b3c4d5e6f7a8";
+  const copyStates = (copyable, attrs) => [{}, { held: "hover" }, { copied: true }].map(({ held, copied }) => {
+    const el = copyField(copyable, { ...attrs, copied });
+    if (held) el.querySelector("button").dataset.held = held;
+    return el;
+  });
+  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows, and stands on the page rather than on a card. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
+    [["Field", "textField() dateField() select() showChoices() selectBox() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
+    grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
+    grid(["Select", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(choice, states.slice(0, 6))(size)])),
+    grid(["Date", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(date, states.slice(0, 6))(size)])),
+    grid(["Text area", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only", "Inline code"], sizes.map((size) => [size.toUpperCase(), ...row(textArea)(size),
+      markCode(textArea({ "aria-label": "What it holds", size, value: "Its `value`" }))])),
+    grid(["Search field", "Empty", "Filled", "Hover", "Focus"], ["m", "s"].map((size) => [size.toUpperCase(), search({ size }), search({ size, value: "website" }), search({ size }, "hover"), search({ size, "data-held": "focus" })])),
+    h("div", { class: "specimens-fields" }, formField("What it holds", textField({ value }), "What it is for"), refused[0],
+      formField("What it holds", textField({ value, disabled: true }), "Why it can't be changed"),
+      readers("Everyone"), refused[1],
+      copyStates(secret).map((el) => groupField("Its secret", el, "What it is for")),
+      copyStates("https://git.example.com/acme/website.git", { size: "s" }).map((el) => groupField("Its address", el, "What it is for"))),
+    h("div", { class: "specimens-stack specimens-banners" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => banner("success", "Copy it now", "What it is for", el))));
 }
 
-function forms() {
-  const field = (label, control, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), control, help ? h("span", { class: "field-help" }, help) : null);
-  const select = (attrs = {}) => h("span", { class: "select" }, h("select", attrs, ["Anthropic", "OpenAI", "A local model"].map((m) => h("option", {}, m))));
-  const textarea = (attrs = {}) => h("textarea", { class: "textarea", ...attrs }, "Work the issue or the branch you are given. Open a branch named after the issue, keep commits small, and ask in the chat before changing an API.");
-  const check = (cls, type, label, attrs) => h("label", { class: cls }, h("input", { type, name: cls, ...attrs }), label);
-  return section("Forms", "Select, Checkbox, Radio and Textarea follow Input: label above the control, 32px controls, radius/xl, border/strong at rest, border/focus with the Focus/Ring effect when focused, status/danger when in error.",
-    [["Select", ".select"], ["Textarea", ".textarea"], ["Checkbox", ".checkbox"], ["Radio", ".radio"], ["Option", ".options .option .option-helper"]],
-    h("div", { class: "specimens-fields" },
-      field("Label", select()), field("Focus it", select()), field("Label", select({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", select({ disabled: true }))),
-    h("div", { class: "specimens-fields" },
-      field("Label", textarea()), field("Focus it", textarea()), field("Label", textarea({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", textarea({ disabled: true }))),
-    h("div", { class: "specimens-row" },
-      h("div", { class: "specimens-stack" }, check("checkbox", "checkbox", "Label", {}), check("checkbox", "checkbox", "Label", { disabled: true }),
-        check("checkbox", "checkbox", "Label", { checked: true }), check("checkbox", "checkbox", "Label", { checked: true, disabled: true })),
-      h("div", { class: "specimens-stack" }, check("radio", "radio", "Option", {}), check("radio", "radio", "Option", { disabled: true }),
-        check("radio", "radio", "Option", { checked: true }), h("label", { class: "radio" }, h("input", { type: "radio", name: "radio-disabled", checked: true, disabled: true }), "Option")),
-      h("div", { class: "options" }, radioOption("option", "all", "Option", true, "What it means"), radioOption("option", "one", "Option", false, "What it means"))));
+// sentences draws a Sentence whose words can be changed, for as long as the page is open: its name is kept, and its
+// address and its readers are refused.
+function sentences() {
+  const kept = () => new Promise((resolve) => setTimeout(resolve, 1000));
+  const refused = (why) => () => kept().then(() => { throw new Error(why); });
+  const typed = (label, help) => (value) => formField(label, textField({ size: "l", value, required: true, maxlength: 100 }), help);
+  const states = [{}, { "data-held": "hover" }, { "data-held": "pressed" }, { "data-held": "focus" }, { state: "saving" }, { state: "saved" }, { save: null }];
+  const word = (code) => ({ "data-held": held, ...state }) => {
+    const el = editableWord("Name", code ? "acme" : "Acme", { code, field: typed("Name"), save: kept, ...state });
+    if (held) el.dataset.held = held;
+    return el;
+  };
+  const panel = (error, busy) => {
+    const field = formField("What it holds", textField({ size: "l", value: "Its value" }), "What it is for");
+    const el = wordPanel(field, kept, () => {});
+    if (error) showError(field, error);
+    if (busy) showBusy(el.querySelector(".button-primary"));
+    return el;
+  };
+  const address = editableWord("Address", "acme", { code: true, field: typed("Address"), save: kept });
+  const refusedSentence = sentence("The organization is at cobranch.example/", address, ".");
+  showRefusal(address, "The address stays acme: orchard is taken.");
+  return section("Sentences", "A setting that reads as a sentence: its Editable words are what it is set to, and a press on one opens what changes it, a menu where it is one of a few and a Word panel where it is typed. While it saves it shows what it will be; then a check, for a moment. What is refused goes back to what it was, and says why: in the panel while it is open, and under the sentence once it isn't. A word that its reader can't change is plain.",
+    [["Editable word", "editableWord()"], ["Sentence", "sentence() showRefusal()"], ["Word panel", "wordPanel()"]],
+    grid(["Editable word", "Default", "Hover", "Pressed", "Focus", "Saving", "Saved", "Read-only"], [["Words", ...states.map(word(false))], ["Code", ...states.map(word(true))]]),
+    sentence("The organization is ", editableWord("Name", "Acme", { field: typed("Name", "How the organization appears across Cobranch."), save: kept }), ", at cobranch.example/",
+      editableWord("Address", "acme", { code: true, field: typed("Address", "The old one keeps redirecting here."), save: refused("The address stays acme: that one is taken.") }), ", and ",
+      editableWord("Readers", "only its members", { choices: [["private", "only its members"], ["public", "everyone"]], save: refused("Its readers stay its members: only an Owner opens it to everyone.") }), " may read it."), refusedSentence,
+    h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do")));
 }
 
 function tabs() {
@@ -286,7 +340,7 @@ const planAnswers = () => {
   const answered = { answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
   const actions = (...words) => h("div", { class: "plan-answer-actions" }, words.map(([word, build]) => build(word, { size: "xs" })));
   return [[{ number: 1, state: "waiting" }, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])],
-    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, h("textarea", { class: "textarea", rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
+    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
       actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))],
     [{ number: 1, state: "approved", ...answered }], [{ number: 1, state: "changes_asked", ...answered }], [{ number: 1, state: "replaced" }], [{ number: 1, state: "closed" }]]
     .map(([plan, more]) => h("div", { class: "plan-answer" }, answerLine(plan), more));
@@ -309,7 +363,7 @@ function patterns() {
       ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Resize handle", ".resize-handle .resize-handle-grip"],
       ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
-      ["Drop line", "dropLineClasses"], ["Copy field", ".copy-field"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
+      ["Drop line", "dropLineClasses"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link .tone-merged"], ["Subject line", ".subject-line"]],
     h("ul", { class: "list" },
@@ -318,7 +372,7 @@ function patterns() {
         h("code", { class: "row-mono" }, "9f3c2e1"), iconButton("copy", "Copy the SHA"))),
     h("ul", { class: "list" }, Object.values(annotationStatuses).map(annotation)),
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
-      (() => { const t = textarea({ rows: 2, "aria-label": "Inline code as it is typed" }); t.value = "Is `ask.busy` covered by a test?"; return markCode(t); })()),
+      markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
     h("div", { class: "specimens-row" }, [["merged", "#398"], ["success", "kfirs/website#87"], ["danger", "#412"], ["info", "#415"], ["neutral", "#416"]].map(([tone, reference]) =>
       h("a", { class: "branch-link", href: "#" }, toned(icon("git-branch"), tone), reference))),
     h("div", { class: "specimens-row" }, Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, statusIcon(s), "ACME-" + (42 + n)))),
@@ -340,7 +394,7 @@ function patterns() {
         valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Section title"),
       h("p", { class: "section-header-description" }, "One line on what the section holds.")), secondaryButton("Action", { glyph: "pencil" })),
-    h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter by name", "aria-label": "Filter by name" })),
+    h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("section", { class: "card" },
       h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", h("span", { class: "tag" }, "Built-in")),
@@ -352,7 +406,7 @@ function patterns() {
         h("span", { class: "card-row-meta" }, "Anyone reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public: a wrapped meta takes as many lines as it needs.")),
         h("span", { class: "tag tone-info" }, icon("globe"), "Public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))),
       h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, "Organization"), h("div", { class: "card-row-picks" },
-        h("label", { class: "checkbox" }, h("input", { type: "checkbox", checked: true }), "Read the organization"), h("label", { class: "checkbox" }, h("input", { type: "checkbox" }), "Manage members"))),
+        option(checkbox({ checked: true }), "Read the organization"), option(checkbox(), "Manage members"))),
       h("footer", { class: "card-footer" }, secondaryButton("Discard"), primaryButton("Save"))),
     ["success", "danger"].map((t) => h("section", { class: "card card-" + t }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, t === "success" ? "Key made" : "Danger zone")),
       h("div", { class: "card-body" }, t === "success" ? "A card that announces a thing done, shown once." : "Steps that can't be undone."))),
@@ -375,7 +429,6 @@ function patterns() {
     h("ol", { class: "list" }, h("li", { class: "event-row" }, h("span", {}, "Arik Kfir assigned Builder · moved it to In progress"), h("time", {}, "yesterday"))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
       h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, h("span", { class: "tag tone-" + tone }, icon("check"), h("span", {}, "bug"))))),
-    copyField("Your new key", "cbk_live_3f9a2c7e1b4d8e60f1a2b3c4d5e6f7a8", "Shown once. Copy it now; Cobranch keeps only its hash."),
     h("section", { class: "card" }, [["push-timeout.png", "Picture · 44 KiB · Arik Kfir, yesterday", true, true], ["push-worker.log", "Text · 1.8 MiB · Builder, 12 minutes ago", true],
       ["customer-report.pdf", "File · 640 KiB · Arik Kfir, 2 minutes ago", false]].map(([name, meta, open, picture]) => h("div", { class: "file-row" },
       h("span", { class: "file-row-lead" }, picture ? h("img", { src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#0d1520" d="M0 0h48v32H0z"/></svg>'), alt: "" }) : icon("file")),

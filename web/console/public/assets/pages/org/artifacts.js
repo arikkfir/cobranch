@@ -1,5 +1,5 @@
 import { artifactSubject, knowTitle, showArtifact, titleOf } from "../../lib/artifact.js";
-import { accessCell, artifactHref, emptyCard, filterMenu, formats, kindOptions, kinds, listedOnly, nameCell, producer, search, updatedLabel } from "../../lib/artifacts.js";
+import { accessCell, artifactHref, emptyCard, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeader } from "../../lib/layout.js";
@@ -8,6 +8,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { segmentedControl } from "../../lib/ui/actions.js";
 import { cell, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
+import { searchField } from "../../lib/ui/forms.js";
 
 // nav puts Artifacts in the sidebar after Agents, with the artifacts the viewer may open under it.
 export const nav = { label: "Artifacts", order: 60, icon: "file", items: artifactItems };
@@ -64,15 +65,14 @@ async function showArtifacts(org, main) {
   const refilter = (q) => go(listPath(org, q), true);
   const body = tableBody();
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No artifact matches.");
-  const filter = search("Filter artifacts", () => draw());
   const listing = table("Artifacts", ["Name", "Repository", "Produced by", "Access", "Updated"], body);
   const row = (a) => tableRow([nameCell(org, a, "file", [formats[a.mediaType], kinds[a.kind].word].filter(Boolean).join(" · ")),
     a.repository ? codeCell(h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, a.repository.slug)) : cell(cellNothing(listedOnly(a) ? undefined : "None")),
     cell(producer(org, a)), accessCell(a, a.repository && reposByID.get(a.repository.id), false), mutedCell(a.updatedAt ? updatedLabel(a.updatedAt) : cellNothing())]);
   const rows = new Map(list.map((a) => [a, row(a)]));
   const count = h("span", { class: "filters-count" });
-  const draw = () => {
-    const shownArtifacts = list.filter(filter.matches);
+  const draw = (words = "") => {
+    const shownArtifacts = list.filter((a) => holdsWords(a, words));
     body.replaceChildren(...shownArtifacts.map((a) => rows.get(a)));
     listing.hidden = !shownArtifacts.length;
     none.hidden = !!shownArtifacts.length;
@@ -86,7 +86,7 @@ async function showArtifacts(org, main) {
   });
   const repoOptions = [{ value: "", word: "Any repository" }, ...repos.map((r) => ({ value: r.id, word: r.slug, lead: icon("folder-git-2") }))];
   draw();
-  main.replaceChildren(header, h("div", { class: "filters" }, filter.el, h("span", { class: "artifact-spacer" }),
+  main.replaceChildren(header, h("div", { class: "filters" }, searchField("Filter artifacts", draw, { class: "filters-search" }), h("span", { class: "artifact-spacer" }),
     filterMenu("repository", "folder-git-2", "Any repository", repoOptions, refilter), scope,
     filterMenu("kind", "file", "Any kind", kindOptions("Any kind"), refilter), count), listing, none);
   follow();

@@ -2,7 +2,7 @@
    branch's card of its files beside or above each file's card. The files' rows, the cards, their lines and the threads
    on them are ui/code.css's. */
 .diff-parts { display: contents; }
-.diff-stats .checkbox { flex: none; }
+.diff-whitespace { flex: none; }
 .diff-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 30px; color: var(--color-fg-default); font: var(--text-body-regular); }
 .diff-stats .spacer { flex: 1; }
 /* The row's controls sit at its end. Where they don't fit beside the counts, they take a line of their own. */

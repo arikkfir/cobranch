@@ -22,6 +22,7 @@ import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
   conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
   threadMessages } from "./ui/conversation.js";
+import { textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -354,8 +355,7 @@ export function threadBoard(s, o) {
     const edit = () => {
       const entry = v.messages.get(m.id);
       entry.editing = true;
-      const text = mentionMenu(h("textarea", { class: "textarea", required: true, maxlength: 20000, "aria-label": "Message" }));
-      text.value = m.body;
+      const text = mentionMenu(textArea({ value: m.body, required: true, maxlength: 20000, "aria-label": "Message" }));
       s.takeFiles?.(text, (err) => fail(err, v));
       const save = primaryButton("Save", { size: "xs", type: "submit" });
       const done = (latest) => {

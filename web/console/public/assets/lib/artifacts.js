@@ -116,14 +116,8 @@ export function filterMenu(name, glyph, label, options, go) {
 // kindOptions are the kinds as a filter's options, after any kind.
 export const kindOptions = (any) => [{ value: "", word: any }, ...Object.entries(kinds).map(([value, k]) => ({ value, word: k.word, lead: icon(k.icon) }))];
 
-// search is a list's filter by title and summary, as B's Input with its search icon, which calls draw on each change.
-export function search(placeholder, draw) {
-  const input = h("input", { type: "search", placeholder, "aria-label": placeholder, oninput: () => draw() });
-  return { el: h("div", { class: "input" }, icon("search"), input), matches: (a) => {
-    const q = input.value.trim().toLowerCase();
-    return !q || [a.title, a.summary || ""].some((t) => t.toLowerCase().includes(q));
-  } };
-}
+// holdsWords says whether an artifact's title or summary holds words, in either case, as the search of a list asks.
+export const holdsWords = (a, words) => [a.title, a.summary || ""].some((text) => text.toLowerCase().includes(words.toLowerCase()));
 
 // emptyCard is B's Empty state in a card: a list with nothing in it, what would fill it, and the action that does.
 export const emptyCard = (title, description, action) => h("div", { class: "card" }, emptyState("file", title, description, action));

@@ -6,6 +6,9 @@ const assets = new URL("../../public/assets/", import.meta.url);
 // sourceOf is the text of the stylesheet at path under the Console's assets, without its comments.
 export const sourceOf = (path) => readFileSync(new URL(path, assets), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
+// ruledIn are the classes the selectors of css name.
+export const ruledIn = (css) => new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap(([, selectors]) => [...selectors.replace(/"[^"]*"/g, "").matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name)));
+
 // blocksOf are the blocks at the top of css: a rule, or an at-rule with the rules it holds.
 export function blocksOf(css) {
   const blocks = [];

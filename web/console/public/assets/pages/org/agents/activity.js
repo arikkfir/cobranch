@@ -2,9 +2,9 @@ import { apiPage } from "../../../lib/api.js";
 import { dollars, eventIcon, eventParts, eventText, events, micros, taskTitle, taskTitleLink, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { ago, plural, shownTask } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
+import { rowSearch } from "../../../lib/rowsearch.js";
 import { emptyState } from "../../../lib/ui/containers.js";
 import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
@@ -61,13 +61,7 @@ async function showActivity(org, main) {
   const rows = all.map(row);
   const listing = table("Activity", ["When", "Agent", "Event", "Task", { name: "Spend", number: true }], tableBody(rows), { class: "activity-table" });
   const none = h("p", { class: "filters-count", hidden: true }, "No event matches.");
-  const filter = h("input", { type: "search", "aria-label": "Filter events", placeholder: "Filter events", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    listing.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
-  main.replaceChildren(h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter),
+  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter events", rows, listing, none),
     h("span", { class: "filters-count", title: "What the tasks that ended in the last 24 hours spent in all" },
       "Last 24 hours · " + plural(all.length, "event") + " · " + usd(total))),
   listing, none);

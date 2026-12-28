@@ -10,7 +10,6 @@ import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { checkbox, failure, field, input, selectBox } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
@@ -27,7 +26,8 @@ import { readSectionAgain } from "./sidebar.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { emptyState, failure } from "./ui/containers.js";
+import { checkbox, clearSearch, dateField, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -175,25 +175,23 @@ const offeredProperties = (v, properties, used = []) => properties.filter((p) =>
 function groupPanel(v) {
   const board = v.shown.layout === "board";
   const offered = offeredProperties(v, groupProperties, v.shown.groupBy);
-  const options = (chosen, other) => [board && !other ? null : h("option", { value: "" }, "Nothing"),
-    ...offered.filter((p) => p !== other && !(board && !other && laneProperties.includes(p))).map((p) => h("option", { value: p, selected: p === chosen }, propertyWords[p]))];
-  const first = h("select", {}, options(v.shown.groupBy[0] || "", ""));
-  const second = h("select", {}, options(v.shown.groupBy[1] || "", v.shown.groupBy[0]));
+  const choices = (other) => [board && !other ? null : ["", "Nothing"], ...offered.filter((p) => p !== other && !(board && !other && laneProperties.includes(p))).map((p) => [p, propertyWords[p]])];
+  const first = select(choices(""), { value: v.shown.groupBy[0] || "" });
+  const second = select(choices(v.shown.groupBy[0]), { value: v.shown.groupBy[1] || "" });
   second.disabled = !first.value;
   const regroup = () => {
     const groupBy = [first.value, second.value].filter((p, n, all) => p && all.indexOf(p) === n && (n === 0 || all[0]));
-    second.replaceChildren(...options(groupBy[1] || "", groupBy[0]));
+    showChoices(second, choices(groupBy[0]), groupBy[1] || "");
     second.disabled = !groupBy.length;
     change(v, { ...v.shown, groupBy });
   };
   first.addEventListener("change", regroup);
   second.addEventListener("change", regroup);
-  if (board) return [field("Columns", selectBox(first)), field("Swim-lanes", selectBox(second))];
-  const empty = h("input", { type: "checkbox", checked: v.shown.emptyGroupsShown, onchange: () => change(v, { ...v.shown, emptyGroupsShown: empty.checked }) });
-  return [field("Group by", selectBox(first)), field("Then by", selectBox(second)),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Draw groups as"),
-      segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
-    checkbox(empty, "Show empty groups")];
+  if (board) return [formField("Columns", first), formField("Swim-lanes", second)];
+  const empty = switchControl({ checked: v.shown.emptyGroupsShown, onchange: () => change(v, { ...v.shown, emptyGroupsShown: empty.checked }) });
+  return [formField("Group by", first), formField("Then by", second),
+    groupField("Draw groups as", segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
+    option(empty, "Show empty groups")];
 }
 
 // sortPanel is Sort's panel: a row for each property the issues sort by, three at most, each from the largest
@@ -214,10 +212,9 @@ function sortPanel(v) {
       : "Newest first breaks every tie. Issues without the property come last, either way.";
     rows.replaceChildren(...sort.map((key, n) => {
       const property = used[n];
-      const select = h("select", { "aria-label": "Sort by" }, offered.filter((p) => p === property || !used.includes(p))
-        .map((p) => h("option", { value: p, selected: p === property }, propertyWords[p])));
-      select.addEventListener("change", () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + select.value : k))));
-      return h("div", { class: "issues-sort-row" }, selectBox(select),
+      const picker = select(offered.filter((p) => p === property || !used.includes(p)).map((p) => [p, propertyWords[p]]), { "aria-label": "Sort by", value: property,
+        onchange: () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + picker.value : k))) });
+      return h("div", { class: "issues-sort-row" }, selectBox(picker),
         segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], key.startsWith("-") ? "-" : "",
           (way) => set(sort.map((k, m) => (m === n ? way + property : k))), { size: "s" }),
         iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n)) }));
@@ -264,12 +261,12 @@ function editActions(v) {
 // saveDialog saves the view as the address shows it as a new view, by the name the viewer gives it: shared with the
 // organization, for a viewer with issues.write on any of its repositories who leaves it ticked, or their own.
 function saveDialog(v) {
-  const name = input({ name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
+  const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
   const sharing = holdsIssues(v.org, "issues.write");
-  const shared = h("input", { type: "checkbox", name: "shared", checked: sharing });
+  const shared = checkbox({ name: "shared", checked: sharing });
   openDialog({ title: "Save as new view", action: "Save view",
-    body: [field("Name", name), sharing ? h("div", { class: "field" }, checkbox(shared, "Share it with everyone in " + v.org.name),
-      h("span", { class: "field-help" }, "A shared view belongs to the organization: its members read it and pin it. Leave it unticked to keep the view to yourself.")) : null],
+    body: [formField("Name", name), sharing ? option(shared, "Share it with everyone in " + v.org.name,
+      "A shared view belongs to the organization: its members read it and pin it. Leave it unticked to keep the view to yourself.") : null],
     submit: async () => {
       const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: v.shown });
       go(viewHref(v.org, v, view.id));
@@ -317,8 +314,8 @@ function viewActions(v, close) {
 
 // renameDialog renames v's view.
 function renameDialog(v, patch, again) {
-  const name = input({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
-  openDialog({ title: "Rename view", action: "Rename", body: [field("Name", name)],
+  const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
+  openDialog({ title: "Rename view", action: "Rename", body: [formField("Name", name)],
     submit: () => patch({ name: name.value.trim() }).then(() => { readSectionAgain(v.org, "issues"); again(); }) });
   name.select();
 }
@@ -327,14 +324,14 @@ function renameDialog(v, patch, again) {
 // is typed (a page that draws itself again says its text again, which asks for nothing), the view's conditions as chips, Filter, which adds one, and whether the issues meet all of them or any.
 function filterRow(v) {
   let typing = 0;
-  const search = h("input", { type: "search", placeholder: "Search issues", "aria-label": "Search issues", maxlength: String(maxSearch), value: v.q, oninput: () => {
+  const search = searchField("Search issues", (words) => {
     clearTimeout(typing);
     typing = setTimeout(() => {
-      if (search.value.trim() === v.q) return;
-      v.q = search.value.trim();
+      if (words === v.q) return;
+      v.q = words;
       change(v, v.shown);
     }, 250);
-  } });
+  }, { maxlength: maxSearch, value: v.q, class: "issues-search" });
   const chips = h("div", { class: "issues-conditions" });
   const add = ghostButton("Filter", { size: "xs", glyph: "list-filter", "aria-haspopup": "menu" });
   add.addEventListener("click", () => popover(add, "start", (close) => offeredProperties(v, filterProperties).map((p) =>
@@ -348,8 +345,8 @@ function filterRow(v) {
       (m) => change(v, { ...v.shown, filter: { ...v.shown.filter, match: m } })) : "");
   };
   refresh();
-  return { el: h("div", { class: "issues-filters" }, h("div", { class: "input" }, icon("search"), search), chips, add, h("span", { class: "issues-spacer" }), match),
-    refresh, clear: () => { search.value = ""; } };
+  return { el: h("div", { class: "issues-filters" }, search, chips, add, h("span", { class: "issues-spacer" }), match),
+    refresh, clear: () => clearSearch(search) };
 }
 
 // withConditions is the definition shown with the filter's conditions in place of its own.
@@ -383,9 +380,8 @@ function conditionPanel(v, anchor, n, property) {
 
 // conditionHead is a condition editor's property and operator.
 function conditionHead(v, state, apply, draw) {
-  const property = h("select", { "aria-label": "Property" }, offeredProperties(v, filterProperties, [state.property])
-    .map((p) => h("option", { value: p, selected: p === state.property }, propertyWords[p])));
-  const operator = h("select", { "aria-label": "Operator" }, operatorsOf(state.property).map((o) => h("option", { value: o, selected: o === state.operator }, operatorWords[o])));
+  const property = select(offeredProperties(v, filterProperties, [state.property]).map((p) => [p, propertyWords[p]]), { "aria-label": "Property", value: state.property });
+  const operator = select(operatorsOf(state.property).map((o) => [o, operatorWords[o]]), { "aria-label": "Operator", value: state.operator });
   property.addEventListener("change", () => {
     Object.assign(state, { property: property.value, operator: operatorsOf(property.value)[0], values: [] });
     apply();
@@ -427,12 +423,12 @@ export function valueChoices(v, property) {
 function conditionValues(v, state, apply, draw) {
   if (!takesValues(state.operator)) return [];
   if (state.property === "identifier") {
-    const keys = input({ value: state.values.join(", "), placeholder: "ACME-12, ACME-14", "aria-label": "Identifiers", autocomplete: "off" });
+    const keys = textField({ value: state.values.join(", "), placeholder: "ACME-12, ACME-14", "aria-label": "Identifiers", autocomplete: "off" });
     keys.addEventListener("change", () => { state.values = keys.value.split(/[\s,]+/).filter(Boolean).slice(0, 100); apply(); });
     return [keys];
   }
   if (["before", "after"].includes(state.operator)) {
-    const day = h("input", { class: "input", type: "date", "aria-label": "Day", value: state.values[0] ? localDay(state.values[0]) : "" });
+    const day = dateField({ "aria-label": "Day", value: state.values[0] ? localDay(state.values[0]) : "" });
     day.addEventListener("change", () => { state.values = day.value ? [new Date(day.value + "T00:00").toISOString()] : []; apply(); });
     return [day];
   }

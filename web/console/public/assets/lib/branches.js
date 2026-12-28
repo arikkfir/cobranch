@@ -5,13 +5,13 @@ import { branchStatuses } from "./branchdata.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, textarea } from "./forms.js";
 import { plural, shownTask } from "./format.js";
 import { writtenFrame } from "./markdown.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
 import { ghostButton } from "./ui/actions.js";
+import { formField, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
 // branchNumber starts the line under a branch's name with its running number in the repository, live or archived; empty
@@ -138,10 +138,9 @@ export function descriptionCard(path, b, can, live, onSaved) {
 // editDescription opens Edit description, which replaces b's description with the one it holds, from the version
 // the page shows: a change someone made meanwhile refuses it, with the reason.
 function editDescription(path, b, onSaved) {
-  const description = textarea({ name: "description", rows: 10, maxlength: 65536 });
-  description.value = b.description.description;
+  const description = textArea({ name: "description", value: b.description.description, rows: 10, maxlength: 65536 });
   openDialog({ title: "Edit description", action: "Save",
-    body: [field("Description", markCode(mentionMenu(description)), "Markdown. What this branch changes and why, for whoever reviews it.")],
+    body: [formField("Description", markCode(mentionMenu(description)), "Markdown. What this branch changes and why, for whoever reviews it.")],
     submit: async () => {
       await api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/description", { description: description.value },
         { "If-Match": '"' + b.description.version + '"' });

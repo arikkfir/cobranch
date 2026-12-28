@@ -72,6 +72,7 @@
   --green-400-alpha-26: #34c27a42;
   --red-500-alpha-26: #da394042;
   --red-400-alpha-26: #f8717142;
+  --gray-500: #7a838c;
 
   /* Color, Light */
   --color-bg-canvas: var(--gray-25); /* The page, behind everything. */
@@ -87,7 +88,7 @@
   --color-fg-on-solid: var(--gray-0); /* Text and icons on a solid status colour. */
   --color-fg-link: var(--blue-700); /* Links in prose. */
   --color-border-default: var(--gray-alpha-ink-9); /* Dividers and quiet outlines. */
-  --color-border-strong: var(--gray-alpha-ink-20); /* Outlined buttons, inputs, a line not travelled yet. */
+  --color-border-strong: var(--gray-alpha-ink-20); /* Outlined buttons, a line not travelled yet. */
   --color-border-focus: var(--blue-600); /* The focus ring. */
   --color-action-primary-bg: var(--blue-600); /* The one blue action of a view. */
   --color-action-primary-fg: var(--gray-0); /* Its label and icon. */
@@ -126,6 +127,7 @@
   --color-status-merged-fg: var(--violet-700); /* A merged branch’s icon, the one violet that isn’t an agent’s. */
   --color-bg-veil: var(--gray-alpha-ink-9); /* Over a control’s own ground: under the pointer where no hovered ground is named, and while it’s pressed. */
   --color-bg-veil-inverse: var(--gray-alpha-white-10); /* bg/veil, on bg/inverse. */
+  --color-border-control: var(--gray-500); /* The outline of a control that nothing else draws, such as a tick box: 3:1 or more on every ground. */
 
   /* Space */
   --space-0: 0px;
@@ -342,6 +344,7 @@
     --color-status-merged-fg: var(--violet-300);
     --color-bg-veil: var(--gray-alpha-white-10);
     --color-bg-veil-inverse: var(--gray-alpha-ink-9);
+    --color-border-control: var(--gray-500);
   }
 }
 :root[data-theme="dark"] {
@@ -398,4 +401,5 @@
   --color-status-merged-fg: var(--violet-300);
   --color-bg-veil: var(--gray-alpha-white-10);
   --color-bg-veil-inverse: var(--gray-alpha-ink-9);
+  --color-border-control: var(--gray-500);
 }

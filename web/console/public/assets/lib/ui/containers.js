@@ -20,6 +20,20 @@ export const bannerLedBy = (lead, tone, title, text, ...actions) => h("div", { c
 // card; without text it is hidden, until its page sets some.
 export const plainBanner = (text) => h("p", { class: "banner banner-danger banner-plain", hidden: !text }, text);
 
+// failure is a danger banner, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
+// a warning instead for an error whose tone says so, such as a refusal that asks to confirm.
+export function failure() {
+  const el = banner("danger");
+  el.hidden = true;
+  return { el, fail: (err) => {
+    const shown = banner(err.tone === "warning" ? "warning" : "danger", null, err.message);
+    el.className = shown.className;
+    el.setAttribute("role", shown.getAttribute("role"));
+    el.replaceChildren(...shown.children);
+    el.hidden = false;
+  } };
+}
+
 // emptyState is an Empty state, for a list or a page with nothing to show: its icon in a sunken circle, a title, text on
 // what would fill it, and the action that does, if any. titleTag is h1 where it stands for the whole page.
 export const emptyState = (glyph, title, text, action, titleTag = "h2") => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),

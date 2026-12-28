@@ -7,7 +7,7 @@ import { test } from "node:test";
 // Element is as much of a DOM element as the card, its menus (lib/menu.js) and its dialogs (lib/dialog.js) use.
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", textContent: "", children: [], attributes: new Map(), listeners: {},
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", textContent: "", checked: false, children: [], attributes: new Map(), listeners: {},
       dataset: {}, style: { setProperty() {} } });
     this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
   }
@@ -179,7 +179,7 @@ test("files are added once the viewer says who may open them", async (t) => {
         const dialog = body.children.at(-1);
         for (const words of c.says) assert.ok(textOf(dialog).includes(words), textOf(dialog));
         const radios = all(dialog).filter((x) => x.tagName === "INPUT");
-        assert.deepEqual(radios.map((r) => [!!r.checked, r.required]), [[false, true], [false, true]], "neither answer is picked, and one must be");
+        assert.deepEqual(radios.map((r) => [!!r.checked, r.getAttribute("required")]), [[false, "true"], [false, "true"]], "neither answer is picked, and one must be");
         assert.deepEqual(calls, []);
         pick(dialog, String(open));
         await submit(dialog);

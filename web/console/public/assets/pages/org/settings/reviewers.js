@@ -1,15 +1,15 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
 import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { checkbox, formField, groupField, option, select, textArea, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";
@@ -62,29 +62,24 @@ function deleteReviewer(item, r) {
 // pushes it reviews; its instructions and the files it reads as more; and the most diff lines it reviews.
 async function reviewerDialog(org, path, r) {
   const agents = (await api("GET", "/orgs/" + org.slug + "/agents")).agents.filter((a) => !a.repositoryID && !a.retiredAt);
-  const current = r ? r.agent.username : null;
-  const agent = h("select", { name: "agent", required: true },
-    agents.map((a) => h("option", { value: a.username, selected: a.username === current }, a.name)));
-  const required = h("input", { type: "checkbox", name: "required", checked: !!(r && r.required) });
-  // filled is a Textarea holding text, which a textarea takes as its value rather than as an attribute.
-  const filled = (attrs, text) => Object.assign(textarea({ rows: 4, ...attrs }), { value: text || "" });
-  const list = (name, text) => filled({ name, spellcheck: false }, text);
+  const agent = select(agents.map((a) => [a.username, a.name]), { name: "agent", required: true, value: r && r.agent.username });
+  const required = checkbox({ name: "required", checked: !!(r && r.required) });
+  const list = (name, value) => textArea({ name, value, code: true, rows: 4, spellcheck: false });
   const repositories = list("repositories", patternText(r && r.repositories));
   const branches = list("branches", patternText(r && r.branches));
   const paths = list("paths", patternText(r && r.paths));
-  const instructions = filled({ name: "instructions", maxlength: 20000 }, r && r.instructions);
+  const instructions = textArea({ name: "instructions", value: r && r.instructions, maxlength: 20000, rows: 4 });
   const include = list("include", ((r && r.include) || []).join("\n"));
-  const maxDiffLines = input({ name: "maxDiffLines", type: "number", min: 1, max: 20000, placeholder: "5000", value: r ? r.maxDiffLines : null });
+  const maxDiffLines = textField({ name: "maxDiffLines", type: "number", min: 1, max: 20000, placeholder: "5000", value: r ? r.maxDiffLines : null });
   const body = [
-    field("Agent", selectBox(agent), "One of the organization’s agents. Its model, instructions and secrets are its own."),
-    checkbox(required, "Required: its approval is required on every branch it reviews"),
-    h("div", { class: "reviewer-pushes" }, h("span", { class: "reviewer-pushes-title" }, "Pushes it reviews"),
-      h("div", { class: "reviewer-pushes-lists" }, field("Repositories", repositories), field("Branches", branches), field("Paths", paths)),
-      h("span", { class: "field-help" }, "One pattern a line: * matches within a name, ** across slashes, and a pattern that starts with ! leaves out what it matches. " +
-        "An empty list takes everything.")),
-    field("Instructions", instructions, "Added to the agent’s own instructions for these reviews, in Markdown, up to 20,000 characters."),
-    h("div", { class: "reviewer-include" }, field("Include", include, "Files of each repository’s main it reads as instructions, one a line, up to 20."),
-      field("Max diff lines", maxDiffLines, "A larger change gets a Neutral review that says so.")),
+    formField("Agent", agent, "One of the organization’s agents. Its model, instructions and secrets are its own."),
+    option(required, "Required: its approval is required on every branch it reviews"),
+    groupField("Pushes it reviews", h("div", { class: "reviewer-pushes" }, formField("Repositories", repositories), formField("Branches", branches), formField("Paths", paths)),
+      "One pattern a line: * matches within a name, ** across slashes, and a pattern that starts with ! leaves out what it matches. " +
+        "An empty list takes everything."),
+    formField("Instructions", instructions, "Added to the agent’s own instructions for these reviews, in Markdown, up to 20,000 characters."),
+    h("div", { class: "reviewer-include" }, formField("Include", include, "Files of each repository’s main it reads as instructions, one a line, up to 20."),
+      formField("Max diff lines", maxDiffLines, "A larger change gets a Neutral review that says so.")),
   ];
   const send = () => {
     const sent = reviewerBody({ agent: agent.value, required: required.checked, repositories: repositories.value, branches: branches.value,

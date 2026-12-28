@@ -4,7 +4,6 @@ import { linesAnchor } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { commitLink, fromNow, plural, shortSHA, size, subject, whenExactly } from "./format.js";
-import { failure, field, input, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
@@ -18,7 +17,8 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { banner, emptyState } from "./ui/containers.js";
+import { banner, emptyState, failure } from "./ui/containers.js";
+import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -89,9 +89,8 @@ function filePath(repo, at, ref, path) {
 // equals; the letters that matched are marked. The arrow keys move through them, Enter opens the one picked and
 // Escape closes the list. The ref's paths are read once, when the box is first used.
 function goToFile(path, at, ref, dir) {
-  const box = h("input", { type: "text", placeholder: "Go to file", role: "combobox", "aria-label": "Go to file", "aria-autocomplete": "list",
-    "aria-expanded": "false", autocomplete: "off", spellcheck: "false" });
-  const field = h("div", { class: "input goto" }, icon("search"), box);
+  const field = searchField("Go to file", () => update(), { type: "text", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", autocomplete: "off", spellcheck: "false", class: "goto" });
+  const box = field.querySelector("input");
   let paths = null, list = null, results = [], at0 = 0;
   const readPaths = () => (paths ||= api("GET", path + "/paths?" + new URLSearchParams({ ref })).catch((err) => { paths = null; throw err; }));
   const close = () => {
@@ -144,7 +143,6 @@ function goToFile(path, at, ref, dir) {
       h("span", { class: "goto-path" }, marked(m.path, m.at)))), footer(results.length + " of " + total + " files · ↑↓ move · ↵ open · esc close")]);
     pick(0);
   };
-  box.addEventListener("input", update);
   box.addEventListener("focus", () => { readPaths().catch(() => {}); if (box.value.trim()) update(); });
   box.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -209,12 +207,11 @@ function marked(path, at) {
 export function cloneMenu(anchor, org, repo, push) {
   const path = "/" + org.slug + "/" + repo.slug + ".git";
   const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
-  const way = (label, url) => h("div", { class: "field" }, h("span", { class: "field-label" }, label),
-    h("div", { class: "clone-url" }, h("code", { title: url }, url), copyButton(url)));
+  const way = (label, url) => groupField(label, copyField(url, { size: "s" }));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
   popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", { class: "section-header-title" }, "Clone " + repo.slug),
     ways.length ? ways : h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
-    ways.length ? h("p", { class: "field-help" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
+    ways.length ? h("p", { class: "caption" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
       config.gitSSHURL ? ["SSH uses the ", settings("keys on your account"), ". "] : null, push ? null : "You may read this repository, but not push to it.") : null)])
     ?.setAttribute("role", "dialog");
 }
@@ -226,18 +223,7 @@ function noFiles(org, repo) {
   return h("div", { class: "empty-centred files-empty" }, emptyState("folder-git-2", "No files yet",
     command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
       : "Push a branch and its files show here; main becomes the default branch with the first push."),
-    command ? h("div", { class: "field files-clone" }, h("span", { class: "field-label" }, "Clone"),
-      h("div", { class: "clone-url" }, h("code", { title: command }, command), copyIcon(command, "Copy the clone command"))) : null);
-}
-
-// copyButton copies text, and says Copied for two seconds once it has.
-export function copyButton(text, label = "Copy") {
-  const button = ghostButton("Copy", { size: "xs", title: label });
-  button.onclick = () => navigator.clipboard.writeText(text).then(() => {
-    button.textContent = "Copied";
-    setTimeout(() => { button.textContent = "Copy"; }, 2000);
-  }, () => {});
-  return button;
+    command ? groupField("Clone", copyField(command, { size: "s" }), null, { class: "files-clone" }) : null);
 }
 
 // copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.
@@ -520,13 +506,13 @@ function linePicker(path, at, branch, f, can, again) {
   const lineHash = /^#L(\d+)(?:-L(\d+))?$/.exec(location.hash);
   let range = lineHash ? [Math.min(+lineHash[1], +(lineHash[2] || lineHash[1])), Math.max(+lineHash[1], +(lineHash[2] || lineHash[1]))] : null;
   let drawn = { rows: [] }, from = range ? range[0] : 0;
-  const start = input({ type: "number", name: "startLine", min: 1, required: true, value: range ? range[0] : "" });
-  const end = input({ type: "number", name: "endLine", min: 1, required: true, value: range ? range[1] : "" });
+  const start = textField({ type: "number", name: "startLine", min: 1, required: true, value: range ? range[0] : "" });
+  const end = textField({ type: "number", name: "endLine", min: 1, required: true, value: range ? range[1] : "" });
   // pick picks line n, or with extend the lines from the one picked before to it.
   const pick = (n, extend) => {
     if (!extend || !from) from = n;
     range = [Math.min(from, n), Math.max(from, n)];
-    [start.value, end.value] = range;
+    [start, end].forEach((line, i) => showValue(line, range[i]));
     drawn.mark(range);
     history.replaceState(null, "", linesAnchor(...range));
   };
@@ -574,7 +560,7 @@ async function threadsCard(path, at, branch, f, can, start, end) {
     h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
   let form = null;
   if (can("messages.post")) {
-    const body = textarea({ name: "body", required: true, maxlength: 20000, rows: 4 });
+    const body = textArea({ name: "body", required: true, maxlength: 20000, rows: 4 });
     const button = primaryButton("Start thread", { type: "submit" });
     const startThread = (e) => {
       e.preventDefault();
@@ -583,8 +569,8 @@ async function threadsCard(path, at, branch, f, can, start, end) {
         .then((t) => go(at.branchPage(branch).slice(base.length - 1) + "#thread-" + t.id))
         .catch((err) => { showReady(button); fail(err); });
     };
-    form = h("form", { class: "file-thread-form", onsubmit: startThread }, field("From line", start), field("To line", end),
-      field("Message", markCode(mentionMenu(body)), "Everyone who can see the branch reads it; @mention an agent to bring it in."), h("div", { class: "file-thread-form-footer" }, button));
+    form = h("form", { class: "file-thread-form", onsubmit: startThread }, formField("From line", start), formField("To line", end),
+      formField("Message", markCode(mentionMenu(body)), "Everyone who can see the branch reads it; @mention an agent to bring it in.", { class: "file-thread-message" }), h("div", { class: "file-thread-form-footer" }, button));
   }
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Threads on this file"),
     h("span", { class: "card-meta" }, threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range")), error,

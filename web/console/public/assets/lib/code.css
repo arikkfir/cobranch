@@ -28,8 +28,6 @@
 :is(.last-commit-title, .last-commit-history):hover { text-decoration: underline; }
 
 .files-empty .files-clone { padding: 0 var(--space-32) var(--space-32); }
-.files-clone .clone-url { padding: var(--space-6) var(--space-8) var(--space-6) var(--space-12); border: 1px solid var(--color-border-default); }
-.files-clone .clone-url code { font: var(--text-code-regular); }
 
 .file-threads { margin: 0; padding: 0; list-style: none; }
 .file-thread { display: flex; align-items: center; gap: var(--space-12); min-height: 40px; padding: 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); }
@@ -38,11 +36,9 @@
 .file-thread-lines:hover { text-decoration: underline; }
 .file-thread-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; white-space: nowrap; }
 .file-thread-when { flex: none; min-width: 72px; color: var(--color-fg-muted); font: var(--text-small-regular); text-align: right; white-space: nowrap; }
-.file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: end; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-.file-thread-form > .field:nth-of-type(3), .file-thread-form-footer { grid-column: 1 / -1; }
+.file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: start; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
+.file-thread-message, .file-thread-form-footer { grid-column: 1 / -1; }
 .file-thread-form-footer { display: flex; justify-content: flex-end; }
 
 /* The Clone popover, until components.css draws it. */
 .clone-menu { display: grid; gap: var(--space-12); width: min(400px, calc(100vw - var(--space-32))); padding: var(--space-12); }
-.clone-url { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-12); border-radius: var(--radius-xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.clone-url code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }

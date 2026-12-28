@@ -4,7 +4,6 @@ import { branchBadge, branchNumber } from "./branches.js";
 import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input } from "./forms.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { popover } from "./menu.js";
@@ -13,6 +12,7 @@ import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { formField, searchField, showError, textField } from "./ui/forms.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
 // that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
@@ -136,26 +136,25 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   const params = new URLSearchParams(location.search);
   let typing = 0;
   // typed keeps what a field holds in the address, once its typing pauses, and shows what it keeps.
-  const typed = (name, field) => () => {
+  const typed = (name) => (words) => {
     clearTimeout(typing);
     typing = setTimeout(() => {
-      history.replaceState(history.state, "", base + listPath({ [name]: field.value.trim() }).slice(1));
+      history.replaceState(history.state, "", base + listPath({ [name]: words }).slice(1));
       show();
     }, 250);
   };
-  const text = h("input", { type: "search", placeholder: "Filter archived branches", "aria-label": "Filter archived branches", value: params.get("q") || "" });
-  text.oninput = typed("q", text);
+  const text = searchField("Filter archived branches", typed("q"), { value: params.get("q") || "", class: "branch-filter" });
   const merged = params.get("merged") || "";
   const groups = [["", "All"], ["true", "Merged"], ["false", "Not merged"]].map(([value, label]) => facet(label, { chosen: value === merged, onclick: () => go(listPath({ merged: value }), true) }));
   // A visitor's organization comes without its issue key, so their hint names the number alone.
-  const issue = h("input", { class: "input branch-filter-issue", type: "text", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
+  const issue = textField({ class: "branch-filter-issue", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
     title: "The number of the issue they worked on, such as 42" + (org.issueKey ? " or " + org.issueKey + "-42" : ""), value: params.get("issue") || "" });
-  issue.oninput = typed("issue", issue);
+  issue.oninput = () => typed("issue")(issue.value.trim());
   // A date field says what it is for until it holds a day: an empty one is a text field with a placeholder, which
   // turns into the browser's date field while it has the focus.
   const date = (name, label) => {
     const value = params.get(name) || "";
-    const field = h("input", { class: "input branch-filter-date", type: value ? "date" : "text", placeholder: label, "aria-label": label, title: label, value });
+    const field = textField({ class: "branch-filter-date", type: value ? "date" : "text", placeholder: label, "aria-label": label, title: label, value });
     field.onfocus = () => { field.type = "date"; };
     field.onblur = () => { if (!field.value) field.type = "text"; };
     field.onchange = () => go(listPath({ [name]: field.value }), true);
@@ -163,7 +162,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   };
   const narrowing = h("div", { class: "branch-filters" }, personFilter(org, params.get("person") || ""), issue, date("from", "Archived from"), date("to", "Archived until"));
   await show();
-  return [h("div", { class: "branch-filters" }, switchSlot, h("label", { class: "input branch-filter" }, icon("search"), text),
+  return [h("div", { class: "branch-filters" }, switchSlot, text,
     h("div", { class: "branch-groups", role: "group", "aria-label": "Show archived branches" }, groups)), narrowing, card, none];
 }
 
@@ -223,16 +222,13 @@ export const restoreButton = (path, at, b) => ghostButton("Restore", { size: "xs
 // takes another; b restored meanwhile opens as the live branch it became (openRestored); any other refusal, such as a
 // name the viewer may not push to, shows above it.
 export function restoreDialog(path, at, b) {
-  const own = "The name it was archived with, or another.";
-  const name = input({ type: "text", value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
-  const nameField = field("Name", name, own);
-  const help = nameField.querySelector(".field-help");
-  // taken marks the field for a name a live branch has, or clears it for none.
-  const taken = (named) => {
-    name.setAttribute("aria-invalid", String(!!named));
-    help.textContent = named ? "A live branch is named " + named + ": give this one another name." : own;
+  const name = textField({ value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
+  const nameField = formField("Name", name, "The name it was archived with, or another.");
+  // refuse marks the field for a name that a live branch has, until another is typed.
+  const refuse = (taken) => {
+    showError(nameField, "A live branch is named " + taken + ": give this one another name.");
+    name.select();
   };
-  name.addEventListener("input", () => taken(null));
   openDialog({ title: "Restore " + b.name, action: "Restore branch",
     body: [h("p", {}, "It comes back as the same branch at " + shortSHA(b.head) + ", with its conversation, reviews and linked issue. Its status is worked out again " +
       "against main, its environments are delivered and its jobs run."), nameField],
@@ -244,8 +240,7 @@ export function restoreDialog(path, at, b) {
       } catch (err) {
         if (err.code === "branch.not_found") return openRestored(path, at, b, err);
         if (err.code !== "branch.name_taken") throw err;
-        taken(wanted);
-        name.select();
+        refuse(wanted);
         throw Object.assign(err, { shown: true });
       }
     } });
@@ -254,8 +249,7 @@ export function restoreDialog(path, at, b) {
   // b itself, restored meanwhile, is no other branch: Restore opens it.
   api("GET", path + "/branches/" + encodeURIComponent(b.name)).then((live) => {
     if (live.id === b.id || name.value.trim() !== b.name) return;
-    taken(b.name);
-    name.select();
+    refuse(b.name);
   }, () => {});
 }
 

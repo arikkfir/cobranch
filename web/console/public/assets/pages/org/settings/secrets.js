@@ -1,8 +1,8 @@
 import { api } from "../../../lib/api.js";
-import { failure } from "../../../lib/forms.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { secretsSections } from "../../../lib/secrets.js";
+import { failure } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Secrets", order: 50 };
 export const allowed = (can) => can("secrets.manage");

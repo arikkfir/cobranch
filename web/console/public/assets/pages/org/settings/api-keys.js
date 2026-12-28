@@ -1,15 +1,16 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, copyField, failure, field, input, selectBox } from "../../../lib/forms.js";
 import { ago, plural, when } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, rolesMenu } from "../../../lib/organization.js";
+import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { checkbox, copyField, dateField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -18,11 +19,11 @@ export default ({ org, main, can, actions }) => showAPIKeys(org, main, can, acti
 
 // expiryPicker chooses when a new secret stops working: in a year (the default), never, or on a date.
 function expiryPicker() {
-  const date = input({ type: "date", hidden: true, "aria-label": "Expires on" });
-  const pick = h("select", { onchange: () => { date.hidden = pick.value !== "date"; date.required = !date.hidden; } },
-    h("option", { value: "year" }, "Expires in a year"), h("option", { value: "never" }, "Never expires"), h("option", { value: "date" }, "Expires on a date…"));
+  const date = dateField({ hidden: true, "aria-label": "Expires on" });
+  const pick = select([["year", "Expires in a year"], ["never", "Never expires"], ["date", "Expires on a date…"]],
+    { onchange: () => { date.hidden = pick.value !== "date"; date.required = !date.hidden; } });
   const value = () => pick.value === "never" ? { neverExpires: true } : pick.value === "date" ? { expiresAt: new Date(date.value + "T00:00:00").toISOString() } : {};
-  return { el: field("Expiry", h("div", { class: "field" }, selectBox(pick), date)), value };
+  return { el: formField("Expiry", [pick, date]), value };
 }
 
 // live is whether a key's secret still works: neither revoked nor expired.
@@ -81,16 +82,10 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const countLabel = h("span", { class: "filters-count" }, count);
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No key matches.");
   const listing = table("API keys", ["Name", "Role", "Created", "Last used", actionsColumn], tableBody(rows));
-  const filter = h("input", { type: "search", placeholder: "Filter keys", "aria-label": "Filter keys", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    listing.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
   main.replaceChildren(error.el, newKey ? reveal(newKey, () => refresh()) : "",
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "API keys"),
       h("p", { class: "section-header-description" }, "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."))),
-    ...(keys.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), countLabel), listing, none]
+    ...(keys.length ? [h("div", { class: "filters" }, rowSearch("Filter keys", rows, listing, none), countLabel), listing, none]
       : [h("div", { class: "card" }, emptyState("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself."))]));
   followLists([[path, list.tag]], still, () => drawAgain(() => showAPIKeys(org, main, can, actions, newKey), still));
 }
@@ -101,20 +96,19 @@ function reveal(newKey, done) {
   const roleNames = newKey.apiKey.roles.map((r) => r.name);
   return h("section", { class: "card card-success" },
     h("header", { class: "card-header" }, icon("circle-check"), h("h2", { class: "card-title" }, "Key \"" + newKey.apiKey.name + "\" made. Copy its secret now: it is shown this once.")),
-    h("div", { class: "card-body" }, copyField("Secret", newKey.secret, "Shown once. Copy it now; Cobranch keeps only its hash."),
-      h("p", { class: "card-meta" }, (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") +
+    h("div", { class: "card-body" }, groupField("Secret", copyField(newKey.secret), "Shown once. Copy it now; Cobranch keeps only its hash."),
+      h("p", { class: "caption" }, (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") +
         " · scripts send it as a Bearer token; a lost secret can't be recovered, so rotate the key instead.")),
     h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: done })));
 }
 
 // makeKey asks for a key's name, its roles and when its first secret expires, and makes it.
 function makeKey(path, refresh) {
-  const name = input({ name: "name", required: true, maxlength: 100, placeholder: "deploy-bot" });
-  const picks = roles.map((r) => h("input", { type: "checkbox", value: r.id, "aria-label": r.name }));
+  const name = textField({ name: "name", required: true, maxlength: 100, placeholder: "deploy-bot" });
+  const picks = roles.map((r) => checkbox({ value: r.id }));
   const expiry = expiryPicker();
   openDialog({ title: "Make a key", action: "Make the key",
-    body: [field("Name", name), h("div", { class: "field" }, h("span", { class: "field-label" }, "Roles"), h("span", { class: "field-help" }, "Only roles whose every permission you hold here yourself."),
-      picks.map((box, i) => checkbox(box, roles[i].name))), expiry.el],
+    body: [formField("Name", name), optionsField("Roles", picks.map((box, i) => option(box, roles[i].name)), "Only roles whose every permission you hold here yourself."), expiry.el],
     submit: () => api("POST", path, { name: name.value, roleIDs: picks.filter((c) => c.checked).map((c) => c.value), ...expiry.value() }).then(refresh) });
   name.focus();
 }
