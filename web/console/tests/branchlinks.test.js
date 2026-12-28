@@ -179,10 +179,13 @@ test("a link to an issue shows the issue's status, and any other link shows its 
   const cite = (pathname, textContent) => citationLink(Object.assign(new Element(), { origin: location.origin, pathname, textContent }));
   const issue = cite("/acme/issues/ACME-42", "ACME-42"), hidden = cite("/acme/issues/ACME-7", "ACME-7");
   const branch = cite("/acme/web/412", "#412"), other = cite("/acme/issues/ACME-42", "the bug");
+  const areIconsSmall = () => [issue, hidden, branch].every((a) => a.querySelector(".status-icon").className.includes("status-icon-14"));
+  const wereIconsSmall = areIconsSmall();
   await settled();
   assert.equal(toneOf(issue.querySelector(".status-icon")), "success");
   assert.deepEqual(hidden.querySelector(".status-icon").children, [], "an issue the viewer may not read says nothing");
   assert.equal(toneOf(branch.querySelector(".status-icon")), "danger");
   assert.equal(other.querySelector(".status-icon"), undefined, "a link in its writer's words stays plain");
   for (const a of [issue, hidden]) a.querySelector(".status-icon").isConnected = false;
+  assert.ok(wereIconsSmall && areIconsSmall(), "an icon is as small as the text it stands in, before its status is read and after");
 });

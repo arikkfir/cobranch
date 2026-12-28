@@ -28,6 +28,7 @@ class Element {
   }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
+  get firstElementChild() { return this.children[0] ?? null; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
   set textContent(text) { this.replaceChildren(...(text === "" ? [] : [text])); }
   // Markup set as text stays text, read back before the nodes appended after it.

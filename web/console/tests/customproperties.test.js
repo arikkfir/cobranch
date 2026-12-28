@@ -1,6 +1,6 @@
 // Tests that whatever draws with the design system's tokens names only custom properties that exist: a var() of one
-// that doesn't draws nothing and says nothing, so a token renamed in Figma would lose its colour unseen. Run with
-// `node --test web/console/tests/`.
+// that doesn't draws nothing and says nothing, so a token renamed in Figma would lose its colour unseen. The other way
+// round, one a stylesheet sets for a component to draw with is drawn with. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -64,4 +64,12 @@ test("nothing draws with a custom property that isn't defined", async (t) => {
       for (const path of drawing) await t.test(path, () => assert.deepEqual(undefinedIn(source(path), defined), []));
     });
   }
+});
+
+test("a stylesheet sets no custom property that nothing draws with", () => {
+  const directory = "web/console/public/";
+  const paths = readdirSync(new URL(directory, root), { recursive: true }).filter((path) => /\.(css|js|html)$/.test(path) && !/^assets\/(vendor|frames\/designs)\//.test(path)).map((path) => directory + path);
+  const drawn = new Set(paths.flatMap((path) => uses(source(path))));
+  const sheets = paths.filter((path) => path.endsWith(".css") && path !== tokens);
+  assert.deepEqual(sheets.flatMap((path) => [...definitions(source(path))].filter((name) => !drawn.has(name)).map((name) => path + ": " + name)), []);
 });

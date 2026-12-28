@@ -189,6 +189,17 @@ test("an issue's icon follows its status, and goes once the issue does", async (
   assert.deepEqual([shown(fortyTwo), fortyTwo.children], [["neutral", null], []], "an issue gone, or hidden from the viewer, shows none");
 });
 
+test("an icon within a text keeps the text's size as it is drawn again", async () => {
+  issues = { 8: "todo" };
+  issuesVersion++;
+  branches = [{ name: "main" }, { name: "small", status: "ready" }];
+  branchesVersion++;
+  const icons = [issueIcon("beta", { number: 8 }, { size: 14 }), branchIcon("beta", "web", { name: "small" }, { size: 14 })].map(drawnIcon);
+  await settled();
+  assert.deepEqual(icons.map(shown), [["neutral", "Todo"], ["success", "Ready"]], "drawn again, each with its status");
+  for (const el of icons) assert.ok(el.className.split(" ").includes("status-icon-14"), el.className);
+});
+
 test("a repository the viewer may not read is asked once, and its icons stay as they are", async () => {
   drawnIcon(branchIcon("beta", "secret", { name: "x" }));
   await settled();
