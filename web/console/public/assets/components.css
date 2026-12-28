@@ -359,10 +359,8 @@ a.tag:hover { text-decoration: underline; }
 .segmented > button:hover { color: var(--color-fg-default); }
 /* Show counts: each option's count after its label, muted on either segment. */
 .segmented-count { margin-left: var(--space-6); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.segmented > button[aria-pressed="true"] {
-  background: var(--color-bg-surface); color: var(--color-fg-default);
-  box-shadow: inset 0 0 0 1px var(--color-border-default), var(--shadow-raised);
-}
+.segmented > button[aria-pressed="true"] { background: var(--color-bg-surface); color: var(--color-fg-default); }
+.segmented > button[aria-pressed="true"]:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--color-border-default), var(--shadow-raised); }
 
 /* Table/Header cell and Table/Cell: objects of one kind, in a table that is its own card. Header cells are 36px on the
    sunken background in Caption/Medium; body cells are at least 36px above their divider, a second line grows them; body
