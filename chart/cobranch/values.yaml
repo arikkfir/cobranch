@@ -738,6 +738,13 @@ seed:
   # With the Git server, a Job after each install and upgrade adds organization Orchard, which has something on every
   # screen, unless it is there, and pushes a history to the demo organization's website, unless it has one.
   enabled: false
+  # That Job's, measured while it adds Orchard: it runs the cobranch binary, a Git server within it and git.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
 
 # The bundled PostgreSQL: one replica of the official image, on a persistent volume. Turn it off to bring your own
 # database through externalDatabase.

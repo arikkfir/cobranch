@@ -127,8 +127,8 @@ Every value has a default: `values.yaml` lists them, and `values.schema.json` ch
   of the Console, unless it is there, and pushes a history to the demo organization's website, unless it
   has one; NetworkPolicies that select the servers must admit the Job (pods labelled `app.kubernetes.io/component: seed`)
   to the Auth, REST and Git servers' port `8080`, or it waits for them until its deadline, and to the database. Orchard
-  needs an object store the pods share, so it isn't added while `blob.url` is a `file://` directory on an `emptyDir`. It
-  is off by default; leave it off.
+  needs an object store the pods share, so it isn't added while `blob.url` is a `file://` directory on an `emptyDir`.
+  `seed.resources` sizes the Job, and `migrate` places it. Demo data is off by default; leave it off.
 
 ## Upgrade
 
