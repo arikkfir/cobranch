@@ -131,7 +131,7 @@ export function look(token, dark) {
         plotColorPalette: [info.solid, text, success.solid, danger.solid].join() },
     },
     // What hides a line behind words is the ground the drawing lies on, which its document names (.diagram).
-    css: "*{filter:none!important}.edgeLabel rect,.labelBkg,.shape-ground{fill:var(--diagram-ground)!important;opacity:1!important}" +
+    css: "*{filter:none!important}.edgeLabel rect,.labelBkg,.shape-ground{fill:var(--diagram-ground)!important;opacity:1!important}.shape-ground{stroke:none!important}" +
       `.node rect.basic{rx:${token("--radius-xs")}}.grid .tick line{stroke:${divider}}` + ".node rect,.node polygon,.node path,.node circle,.actor{stroke-width:1px!important}",
   };
 }

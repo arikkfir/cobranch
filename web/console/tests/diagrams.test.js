@@ -123,6 +123,7 @@ test("look", async (t) => {
       assert.equal(drawn.variables.background, "<--color-bg-surface>");
       assert.equal(drawn.variables.primaryTextColor, "<--color-fg-default>");
       assert.equal(drawn.variables.lineColor, "<--color-fg-muted>");
+      assert.match(drawn.css, /\.shape-ground\{fill:var\(--diagram-ground\)!important;opacity:1!important\}\.shape-ground\{stroke:none!important\}/);
       const { useGradient, fontSize, pieOpacity, xyChart, ...colours } = drawn.variables;
       assert.deepEqual({ useGradient, fontSize, pieOpacity }, { useGradient: false, fontSize: "14px", pieOpacity: "1" });
       for (const [name, value] of Object.entries({ ...colours, ...xyChart })) {
