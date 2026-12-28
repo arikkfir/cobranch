@@ -142,6 +142,15 @@ pre :is(ins, del):is(.md-added, .md-removed) { display: block; padding: 0; borde
 :where(.document-tab-panel[hidden]):is(.md-added, .md-removed, .md-changed, :has(.md-added, .md-removed, .md-changed)) { display: block; }
 /* One side of a change laid out Split: the document before it, without what it added, or after it, without what it removed. */
 .document-old .md-added, .document-new .md-removed { display: none; }
+/* There a changed block is blue on both sides, as a line that was replaced is (ui/code.css), and its changed words, a
+   link whose address changed among them, are marked as that line's are. A marked link has the words' own colour, since
+   a link's doesn't pass AA on every mark. */
+:is(.document-old, .document-new) .md-changed { --mark-bg: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
+.document-old .md-changed :is(.md-removed, .md-changed) { --mark-bg: var(--color-status-danger-mark); }
+.document-new .md-changed :is(.md-added, .md-changed) { --mark-bg: var(--color-status-success-mark); }
+:is(.document-old, .document-new) .md-changed :is(a.md-changed, :is(.md-added, .md-removed) a) { color: inherit; }
+:is(.document-old, .document-new) :is(td, th).md-changed { background: var(--mark-bg); }
+:is(.document-old, .document-new) pre.md-changed { background: none; }
 
 /* State=Fold: the blocks between two changes that didn't change, as a row across the frame that says how many. */
 .md-fold > summary {

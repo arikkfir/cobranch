@@ -57,6 +57,9 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
   const number = ["diff", ".diff-number", "color"];
   const text = ["diff", ".diff-line, .diff-half", "color"], written = ["document", ":where(.document)", "color"], link = ["document", ":where(.document) a", "color"];
   const added = ["document", ".md-added", "--mark-bg"], removed = ["document", ".md-removed", "--mark-bg"], changed = ["document", "a.md-changed", "--mark-bg"];
+  // A document in two columns: a changed block, and its words on the side before the change and on the one after it.
+  const block = ["document", ":is(.document-old, .document-new) .md-changed", "--mark-bg"];
+  const wordsBefore = ["document", ".document-old .md-changed :is(.md-removed, .md-changed)", "--mark-bg"], wordsAfter = ["document", ".document-new .md-changed :is(.md-added, .md-changed)", "--mark-bg"];
   const cases = [
     { name: "an added line", text, tints: [line("added")] },
     { name: "an added line's changed words", text, tints: [line("added"), mark("added")] },
@@ -76,6 +79,11 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
     { name: "an added link of a document", text: link, tints: [added] },
     { name: "a link of a document whose address changed", text: link, tints: [changed] },
     { name: "a document's removed words", text: ["document", ".md-removed", "color"], tints: [removed] },
+    { name: "a document's changed block in two columns", text: written, tints: [block] },
+    { name: "a link of a document's changed block in two columns", text: link, tints: [block] },
+    { name: "a changed block's words, before", text: ["document", ".md-removed", "color"], tints: [block, wordsBefore] },
+    { name: "a changed block's words, after", text: written, tints: [block, wordsAfter] },
+    { name: "a changed block's link whose address changed, before", text: written, tints: [block, wordsBefore] },
   ];
   for (const c of cases) {
     for (const [themeName, theme] of Object.entries({ light, dark })) {

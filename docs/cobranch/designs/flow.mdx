@@ -149,7 +149,7 @@ flowchart LR
 - **Code has two modules, each with its stylesheet.** `lib/ui/code.js` and `code.css` draw files, changes, logs and an agent's terminal; `lib/ui/document.js` and `document.css` draw a written document, what a change did to it, and its diagrams. They keep today's layout and give it Flow's look, with these rules of their own:
   - Code shows each character as it is written: no ligatures, and a tab as wide as four.
   - A change is told by a tint of its line, a stronger one of its words, and its sign, so the text passes AA on both, light and dark, over `bg/surface`, `bg/canvas` and `bg/sunken` alike.
-  - In two columns, a line and what replaced it are both on `status/info/bg`, with the words that changed marked red on the left and green on the right. A line removed alone is red, and one added alone green, with nothing beside it.
+  - In two columns, a line and what replaced it are both on `status/info/bg`, with the words that changed marked red on the left and green on the right. A line removed alone is red, and one added alone green, with nothing beside it. A document's changed block follows the same rule.
   - Long lines scroll together in one column, under a header that stays, and wrap in two.
   - A diagram's tints keep their transparency. Where a shape lies over lines, the page's own ground goes under it, so that the lines don't show through.
   - The classes `md-added`, `md-removed`, `md-changed` and `md-fold` are names the API writes into a document, not the Console's to rename.

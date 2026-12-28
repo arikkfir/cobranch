@@ -188,7 +188,8 @@ const changedDocument = `<p class="md-added">Both secrets are stored as hashes.<
 
 // sideOf is the old or the new side of a document that a change left on both sides, or of one it added.
 const sideOf = (side, html = `<p>Rotating a key gives it a successor.</p>
-<p class="md-removed">The old secret stops at once.</p><p class="md-added">Both work for an hour.</p>`) => renderedFrame(html, { change: true, side });
+<p class="md-changed">The grace is <del class="md-removed">a day</del><ins class="md-added">an hour</ins> for <a class="md-changed" href="#">the owner</a></p>
+<p class="md-removed">The old secret stops at once.</p><p class="md-added">Rotating twice ends the first grace.</p>`) => renderedFrame(html, { change: true, side });
 const addedDocument = '<p class="md-added">Rotating a key gives it a successor.</p>\n<p class="md-added">Both work for an hour.</p>';
 
 // diagramOf is a document of one diagram, drawn from source.
