@@ -20,12 +20,12 @@
 :is(.button, .icon-button, .segment, .facet, .filter-chip) .icon { color: inherit; }
 :is(.button, .icon-button, .segment, .facet) > .icon svg { width: var(--action-icon); height: var(--action-icon); stroke-width: calc(var(--action-icon) / 12); }
 
-/* Button. Its border lies inside its measures, as Figma's strokes do. */
+/* Button. Its border lies inside its height and its padding, as Figma's strokes do. */
 .button { border: 1px solid transparent; border-radius: var(--radius-full); }
 .button-l { --action-icon: var(--size-icon-sm); gap: var(--space-8); height: var(--size-control-lg); padding: 0 17px; font: var(--text-body-semibold); }
-.button-m { --action-icon: var(--size-icon-sm); gap: var(--space-8); height: var(--size-control-md); padding: 0 13px; font: var(--text-body-medium); }
-.button-s { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 11px; font: var(--text-small-medium); }
-.button-xs { --action-icon: var(--space-12); gap: var(--space-6); height: var(--size-control-xs); padding: 0 9px; font: var(--text-caption-medium); }
+.button-m { --action-icon: var(--size-icon-sm); gap: var(--space-8); height: var(--size-control-md); padding: 0 calc(var(--space-14) - 1px); font: var(--text-body-medium); }
+.button-s { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 calc(var(--space-12) - 1px); font: var(--text-small-medium); }
+.button-xs { --action-icon: var(--space-12); gap: var(--space-6); height: var(--size-control-xs); padding: 0 calc(var(--space-10) - 1px); font: var(--text-caption-medium); }
 /* A hovered button is a tinted ground for the avatar or the tags in it. */
 .button:hover:not(:disabled, [aria-busy="true"]) > * { --fill-bg: var(--color-bg-surface); }
 
@@ -85,7 +85,10 @@
 .segment:not([aria-pressed="true"], :hover, :disabled) { color: var(--color-fg-muted); }
 .segment[aria-pressed="true"] { --action-ground: var(--color-bg-surface); }
 .segment[aria-pressed="true"]:not(:focus-visible) { box-shadow: var(--shadow-raised); }
-.segment-count { color: var(--color-fg-subtle); font-weight: 400; }
+.segment-count { color: var(--color-fg-subtle); }
+.segment-m > .segment-count { font: var(--text-small-regular); }
+.segment-s > .segment-count { font: var(--text-caption-regular); }
+.segment:disabled > .segment-count { color: inherit; }
 
 /* Facet: a filter over a line or a list, with its count. Tile: a facet that also says how its part stands. The chosen
    one is inked. */
