@@ -41,7 +41,7 @@ A variable, text style or effect that the generator can't write fails it, with a
 - two variables with one CSS name
 - a colour with an opacity of its own beside it
 - a text or boolean variable
-- a spring, or one of Figma's Back curves: draw it as a custom curve
+- a spring, one of Figma's Back curves, or its preset `GENTLE`, `QUICK`, `BOUNCY`, `SLOW` or `HOLD`: draw it as a custom curve
 - a layer blur or a progressive one, a text case, or a typeface the Console doesn't serve
 
 The export doesn't read paint and grid styles, a text style's decoration, or an effect that is hidden.
