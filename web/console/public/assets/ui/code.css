@@ -38,7 +38,8 @@
 }
 button.code-line-number { cursor: pointer; }
 :is(button.code-line-number:hover, .code-line-picked > .code-line-number) { color: var(--color-fg-default); }
-:is(button.code-line-number, .code-line-link):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: var(--radius-sm); }
+/* What is as tall as its line, or stands where the lines scroll, has its ring inside: around it, the ring would be cut. */
+:is(button.code-line-number, .code-line-link, .blame a, .diff-gap-button):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: var(--radius-sm); box-shadow: none; }
 .code-line-text { padding-right: var(--space-20); white-space: pre; tab-size: 4; }
 .code-line-picked { background: var(--color-status-info-bg); }
 .code-line-picked > .code-line-text { padding-right: var(--space-8); }
@@ -162,7 +163,6 @@ button.code-line-number { cursor: pointer; }
 .diff-gap-half .diff-gap-button { width: 31px; }
 .diff-gap-button:hover { background: var(--color-bg-sunken); color: var(--color-fg-default); }
 .diff-gap-button:disabled { background: none; color: var(--color-fg-disabled); cursor: default; }
-.diff-gap-button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: var(--radius-sm); }
 .diff-gap-text { min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-code-small-regular); font-variant-ligatures: none; text-overflow: ellipsis; white-space: pre; }
 
 /* Diff thread: what people and agents say about a line, under it, at the indent of its text: a box that holds the
@@ -222,7 +222,7 @@ button.code-line-number { cursor: pointer; }
 .terminal-note-failed { color: var(--color-status-danger-fg); }
 .terminal-more { padding: 0; border: 0; background: none; color: var(--color-status-info-fg); font: var(--text-code-small-regular); text-align: left; cursor: pointer; }
 .terminal-more:hover { text-decoration: underline; }
-.terminal-more:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: var(--radius-2xs); }
+.terminal-more:focus-visible { border-radius: var(--radius-2xs); }
 /* Kind=Thought and Kind=Subagent. */
 .terminal-thoughts { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .terminal-thoughts-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -241,7 +241,7 @@ button.code-line-number { cursor: pointer; }
 .terminal-call-line { display: flex; align-items: center; gap: var(--space-10); list-style: none; }
 summary.terminal-call-line { cursor: pointer; }
 summary.terminal-call-line::-webkit-details-marker { display: none; }
-summary.terminal-call-line:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: var(--space-4); border-radius: var(--radius-sm); }
+summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
 .terminal-call-line > .icon { color: var(--color-fg-subtle); }
 .terminal-call-line > .icon svg { width: var(--space-14); height: var(--space-14); }
 .terminal-box[open] > .terminal-call-line > .icon { rotate: 90deg; }
