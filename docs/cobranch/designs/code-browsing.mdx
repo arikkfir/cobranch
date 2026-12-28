@@ -337,7 +337,7 @@ Nothing for the operator: the chart wires the internal call whenever it runs the
 | `COBRANCH_GIT_INTERNAL_URL` on the REST and GraphQL servers, that Service's URL                                                                                                                                                         | `urls.git` is set                               |
 | Job `<release>-seed`, after each install and upgrade, where the migrate Job runs: a demo owner's push of a history to the demo organization's website, unless it has one, after the rest of the [demo data](./helm-chart.mdx#demo-data) | `seed.enabled`, with `urls.auth` and `urls.git` |
 
-An operator whose NetworkPolicies select the servers admits the REST and GraphQL servers to the Git server's port `8081`, and, with `seed.enabled`, the seed Job to the Auth, REST and Git servers' port `8080`; otherwise the Job waits for them until its deadline and fails the install.
+An operator whose NetworkPolicies select the servers admits the REST and GraphQL servers to the Git server's port `8081`, and, with `seed.enabled`, the seed Job to the Auth, REST and Git servers' port `8080`; otherwise the Job waits for them until its deadline and fails the install. The Job also writes to the database: the chart's own PostgreSQL admits it, and NetworkPolicies that select an external one must admit it there too.
 
 ## Tests
 
