@@ -320,11 +320,16 @@ export function threadBoard(s, o) {
     const why = nobody();
     return why ? statusReply("unasked", why) : null;
   };
+  // wordsOf is what status, the end of a thread or what goes in it, says, without the time that its words end with.
+  const wordsOf = (status) => {
+    const words = status.textContent, time = status.querySelector("time");
+    return time ? words.slice(0, -time.textContent.length) : words;
+  };
   // settle draws the status at a thread's end again, as its messages and the tasks they asked for now stand. One that
-  // says the same stays, so that assistive technology doesn't read it out again.
+  // says the same stays, though its time has passed, so that assistive technology doesn't read it out again.
   const settle = (v) => {
     const status = statusOf(v);
-    if (status && status.textContent === v.status.textContent) return;
+    if (status && wordsOf(status) === wordsOf(v.status)) return;
     v.status.replaceChildren(...(status ? [status] : []));
   };
   // taskState shows task t's state in askedState, under a message that asked for it.

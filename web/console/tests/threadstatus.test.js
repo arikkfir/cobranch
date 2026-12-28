@@ -3,38 +3,9 @@
 // that a status that says the same stays as its task moves on. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import "./support/dom.js";
+import { api, asked, boardOf, builder, noa, omer, said, threadOf } from "./support/threads.js";
 
-Object.assign(globalThis, { window: globalThis, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
-  localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0 });
-Object.assign(document, { hidden: false, createTextNode: (text) => text });
-
-let task = null; // the task the API answers
-let agents = []; // the organization's agents
-const answer = (body) => Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => body });
-globalThis.fetch = (url) => answer(url.includes("/tasks/") ? task : { agents });
-const { threadBoard } = await import("../public/assets/lib/chat.js");
-const { setMe } = await import("../public/assets/lib/state.js");
-const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-const noa = { id: "p1", displayName: "Noa Levi", username: "noa" }, omer = { id: "p2", displayName: "Omer Katz", username: "omer" };
-const builder = { id: "a1", displayName: "Builder", username: "builder" };
-const said = (id, author, extra = {}) => ({ id, version: 1, body: "Words.", author, createdAt: "2026-12-18T09:00:00Z", ...extra });
-const asked = (author) => said("m1", author, { askedTaskNumber: 7, askedAgent: builder });
 const running = { number: 7, version: 1, state: "running", agent: builder };
-setMe(noa);
-
-const thread = (messages) => ({ id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages });
-
-// placed draws a thread of messages in a conversation whose subject is s, and answers its view, once what it asks for is
-// read, and the board that draws it.
-async function placed(messages, s) {
-  let view;
-  const board = threadBoard({ chat: "/orgs/acme/chat", ...s }, { post: true, moderate: false, signal: AbortSignal.abort(), fail() {}, attach: (v) => { view = v; } });
-  board.place(thread(messages));
-  await tick();
-  return { board, view };
-}
 
 test("a thread's end", async (t) => {
   const cases = [
@@ -53,18 +24,38 @@ test("a thread's end", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      task = c.task;
-      agents = c.agents || [];
-      assert.equal((await placed(c.messages, c.subject)).view.status.textContent, c.want);
+      Object.assign(api, { task: c.task, agents: c.agents || [] });
+      assert.equal((await boardOf(threadOf(c.messages), c.subject)).view.status.textContent, c.want);
     });
   }
 });
 
-test("a status that says the same stays as its thread is drawn again", async () => {
-  task = running;
-  const { board, view } = await placed([asked(omer)]);
-  const before = view.status.firstChild;
-  board.apply({ kind: "message.edited", thread: thread(), message: { ...asked(omer), version: 2, body: "Other words." } });
+test("a status that says the same stays as its thread is drawn again, though time passes", async (t) => {
+  const endedAt = new Date(Date.now() - 60e3).toISOString();
+  const cases = [
+    { name: "an agent's work on an answer", task: running, want: /^Builder is answering Omer Katz$/ },
+    { name: "a task that failed", task: { ...running, state: "failed", reason: "no model", endedAt }, want: /^Builder couldn't answer: task #7 failed: no model\. .+ago$/ },
+    { name: "a task that was cancelled", task: { ...running, state: "cancelled", endedAt }, want: /^Builder won't answer: task #7 was cancelled\. .+ago$/ },
+    { name: "a task that ended without an answer", task: { ...running, state: "succeeded", endedAt }, want: /^Builder ended task #7 without answering here\. .+ago$/ },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async (t) => {
+      api.task = c.task;
+      const { board, view } = await boardOf(threadOf([asked(omer)])), status = view.status.firstChild;
+      const now = Date.now();
+      t.mock.method(Date, "now", () => now + 3600e3);
+      board.apply({ kind: "message.edited", thread: threadOf(), message: { ...asked(omer), version: 2, body: "Other words." } });
+      assert.match(view.status.textContent, c.want);
+      assert.equal(view.status.firstChild, status);
+    });
+  }
+});
+
+test("a status that says something else takes its place", async () => {
+  api.task = running;
+  const { board, view } = await boardOf(threadOf([asked(omer)]));
+  board.apply({ kind: "message.posted", thread: threadOf(), message: said("m2", builder, { taskNumber: 7 }) });
   assert.equal(view.status.textContent, "Builder is answering Omer Katz");
-  assert.equal(view.status.firstChild, before);
+  board.apply({ kind: "message.deleted", thread: threadOf(), message: { ...asked(omer), version: 2, deletedAt: "2026-12-18T10:00:00Z" } });
+  assert.equal(view.status.textContent, "", "the message that asked is gone");
 });
