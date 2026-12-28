@@ -35,7 +35,9 @@ $$
 
 // Backdate moves each time the transaction wrote as its now() to the one SetDemoTime set, so what the product's own
 // queries just recorded reads as if it happened then, once what waits for a commit is done. It takes every table there
-// is, so a new one needs nothing here, but the audit log's, which says when a row really changed.
+// is, so a new one needs nothing here, but the audit log's, which says when a row really changed. Each move is an update
+// like any other: it bumps its row's version, the ETag, and the audit log keeps it, since a trigger that could be told
+// to skip one could skip a real change.
 func (q *Queries) Backdate(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, backdate)
 	return err
