@@ -39,6 +39,10 @@ export function lineOfStops(label, stops, { size = "large", class: layoutClass }
     h("ol", {}, stops.map((stop) => h("li", {}, lineStop(size, stop)))));
 }
 
+// numberedSteps are what to do in order, each a Step: its number beside what it says. An MDX page's Steps are the same
+// markup, built where its document is (frames/starlight.js).
+export const numberedSteps = (steps, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("steps", layoutClass), ...attrs }, h("ol", {}, steps.map((step) => h("li", {}, step))));
+
 // The tone of a branch on a rail, by what it does now, and the icon and the tone of how main's last delivery went.
 const branchTones = { now: "info", "needs-you": "warning", ready: "success", failed: "danger" };
 const mainStates = { live: { glyph: "circle-check", tone: "success" }, delivering: { glyph: "loader-circle", tone: "info" }, failed: { glyph: "circle-x", tone: "danger" } };

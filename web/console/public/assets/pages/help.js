@@ -72,7 +72,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -203,12 +203,6 @@ function tabs() {
   return section("Tabs", "Tabs switch between views of the same object (a branch's Overview, Commits, Files, Chat). The selected tab is ink with a 2px underline; the others are muted. A count says how many items wait behind a tab.",
     [["Tab", ".tab-bar .tab .tab-count"]],
     h("div", { class: "tab-bar", role: "tablist" }, tab("Overview", true), tab("Commits", false, "12"), tab("Files"), tab("Chat", false, "3")));
-}
-
-function steps() {
-  return section("Steps", "Steps number what to do in order, in an MDX page or an issue's description. Each step's number sits in a circle, with a line down to the next step.",
-    [["Steps, Steps/Item", ".steps"]],
-    h("div", { class: "steps" }, h("ol", {}, ["Push the branch.", "Wait for its jobs to pass.", "Turn on auto-merge."].map((step) => h("li", {}, step)))));
 }
 
 function menus() {

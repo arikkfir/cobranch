@@ -37,7 +37,7 @@ const drawn = [
   ["composerNote", "composer-note"], ["askMenuHeading", "ask-menu(?:-heading)?"], ["askMenuRow", "ask-menu-(?:row|words)"], ["askMenuNote", "ask-menu-note"],
   ["conversationFrame", "conversation-(?:notices|foot)", "conversation"], ["conversationMessages", "conversation-messages"], ["conversationThreads", "conversation-threads"], ["conversationEmpty", "conversation-empty"],
   ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
-  ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
+  ["numberedSteps", "(?!)", "steps"], ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
   ["figure", "figure-(?:label|line|value|note)", "figure"], ["bars", "bars-(?:days?|plot|part(?:-[a-z]+)?|axis|legend|key(?:-agent)?|lone(?:-value)?)", "bars"],
   ["table", "table-(?:fixed|sorted|sort|resize)", "table"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
   ["cellNothing", "cell-unassigned"], ["cellLines", "cell-line(?:s|-more)?"], ["cellLed", "cell-led"], ["cellIssue", "cell-issue(?:-subject)?"], ["cellBranch", "cell-branch"], ["cellTags", "cell-tags"],

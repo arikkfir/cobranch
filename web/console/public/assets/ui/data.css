@@ -76,6 +76,23 @@ li:last-child > .line-stop::after { content: none; }
 .rail-branch:is(:hover, :focus-visible) > .rail-card { display: grid; }
 .rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
 
+/* Step: one of the numbered steps of an MDX page or description, an ordered list in .steps. Its number stands in a disc
+   level with its first line, whatever the text style there, and a line leads down to the next one's. */
+.steps { --step-size: 24px; }
+.steps > ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > ol > li { position: relative; margin: 0; padding: calc((var(--step-size) - 1lh) / 2) 0 var(--space-20) calc(var(--step-size) + var(--space-12)); counter-increment: step; }
+.steps > ol > li::before {
+  content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: var(--step-size); height: var(--step-size);
+  border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-default); font: var(--text-caption-semibold);
+}
+.steps > ol > li::after {
+  content: ""; position: absolute; top: calc(var(--step-size) + var(--space-4)); bottom: 0; left: calc(var(--step-size) / 2 - 1px); width: 2px;
+  border-radius: var(--radius-full); background: var(--color-border-strong);
+}
+.steps > ol > li:last-child { padding-bottom: 0; }
+.steps > ol > li:last-child::after { content: none; }
+.steps > ol > li > :last-child { margin-bottom: 0; }
+
 /* Meter: how much of a limit is used, or how much of a set is done. Its label and its amount stand over a 6px track. */
 .meter { display: grid; flex: 1; gap: var(--space-8); min-width: 0; }
 .meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
