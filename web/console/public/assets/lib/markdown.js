@@ -65,15 +65,14 @@ export const writtenFrame = (html, options = {}) => renderedFrame(html, { ...opt
 
 // enlarge opens the shrunk diagram a click or a key press in a rendered document asks for at full size, and says
 // whether it did: over the page, in a frame of its own that runs nothing, as its document's does, which leaves the page's
-// frames with its panel.
+// frames with its panel. The focus then goes back to the diagram, as a browser gives it back only within one document.
 function enlarge(e) {
   const figure = shrunkDiagram(e);
   if (!figure) return false;
   e.preventDefault();
   const svg = figure.querySelector("svg");
   const full = renderedFrame(diagram(svg.cloneNode(true)).outerHTML, { title: "Diagram at full size" });
-  full.style.width = Math.ceil(drawingWidth(svg.getAttribute("viewBox"))) + "px";
-  const el = diagramDialog(full, () => { frames.delete(full); el.remove(); });
+  const el = diagramDialog(full, Math.ceil(drawingWidth(svg.getAttribute("viewBox"))), () => { frames.delete(full); el.remove(); figure.focus({ preventScroll: true }); });
   document.body.append(el);
   el.showModal();
   return true;

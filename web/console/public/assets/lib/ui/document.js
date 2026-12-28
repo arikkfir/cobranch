@@ -54,7 +54,7 @@ export function documentFrame(html, { style = "", onCanvas = false, change = fal
   const css = documentRules() + style, names = [...new Set((css + html).match(/--[a-z0-9-]+/g))];
   const policy = "default-src 'none'; img-src * data:; style-src 'unsafe-inline' " + fonts.origin + "; font-src " + fonts.origin;
   const classes = ["document", onCanvas ? "document-on-canvas" : "", change ? "document-change" : "", side ? "document-" + side : ""].filter(Boolean).join(" ");
-  const frame = h("iframe", { class: "document-frame", sandbox: "allow-same-origin", title,
+  const frame = h("iframe", { class: change ? "document-frame document-frame-change" : "document-frame", sandbox: "allow-same-origin", title,
     srcdoc: '<!doctype html><html data-theme="' + drawnTheme() + '">' +
       '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
       '<link rel="stylesheet" href="' + fonts.href + '"><style id="tokens">' + tokens(names) + "</style><style>" + css + `</style><body class="${classes}">` + html });
@@ -110,10 +110,14 @@ export const diagramError = (reason) => h("p", { class: "diagram-error" }, "This
 // or reaches it.
 export const diagramRenderer = (html) => h("iframe", { class: "diagram-renderer", sandbox: "allow-scripts", "aria-hidden": "true", tabindex: "-1", srcdoc: html });
 
-// diagramDialog is a diagram at full size over the page: frame, which holds the drawing, in a panel that scrolls when it is
-// larger than the window. Escape or a click outside the panel closes it.
-export function diagramDialog(frame, onclose) {
+// diagramDialog is a diagram at full size, width pixels, over the page: frame, which holds the drawing, in a panel that
+// scrolls when it is larger than the window. Escape or a click outside the panel closes it. The panel takes the focus as
+// it opens, since the page hears no key that is pressed in a frame, and the frame hands on Escape once a click moved the
+// focus there.
+export function diagramDialog(frame, width, onclose) {
   const el = h("dialog", { class: "dialog diagram-dialog", "aria-label": frame.getAttribute("title"), onclose,
-    onclick: (e) => { if (e.target === el) el.close(); } }, h("div", { class: "diagram-dialog-body" }, frame));
+    onclick: (e) => { if (e.target === el) el.close(); } }, h("div", { class: "diagram-dialog-body", tabindex: "-1", autofocus: "" }, frame));
+  frame.style.setProperty("--document-width", width + "px");
+  frame.addEventListener("load", () => frame.contentDocument.addEventListener("keydown", (e) => { if (e.key === "Escape") el.close(); }));
   return el;
 }

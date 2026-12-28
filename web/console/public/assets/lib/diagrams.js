@@ -231,12 +231,13 @@ export async function drawDiagrams(frame, fit) {
   if (!doc) return;
   const style = getComputedStyle(document.documentElement);
   const drawn = look((name) => style.getPropertyValue(name).trim(), style.colorScheme === "dark");
+  const { paddingLeft, paddingRight } = getComputedStyle(doc.body);
   const blocks = [...doc.querySelectorAll("pre > code.language-mermaid")].map((code) => code.parentElement).filter((pre) => !pre.dataset.diagram);
   for (const block of [...[...doc.querySelectorAll("figure.diagram")].filter((figure) => sources.has(figure)), ...blocks]) {
     if (!frame.isConnected || frame.contentDocument !== doc) return;
     const source = sources.get(block) ?? block.textContent;
     const answer = source.length > maxSourceLength ? { error: "its source is over 50,000 characters" }
-      : await draw({ source, look: drawn, width: doc.body.clientWidth });
+      : await draw({ source, look: drawn, width: doc.body.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) });
     const svg = answer.svg ? parse(answer.svg, doc) : null;
     if (!block.isConnected) continue;
     if (svg) {

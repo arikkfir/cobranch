@@ -27,7 +27,7 @@ test("documentFrame", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const frame = documentFrame("<p>Hi</p>", c.options), source = frame.getAttribute("srcdoc");
-      assert.deepEqual([frame.tagName, frame.className, frame.getAttribute("title")], ["IFRAME", "document-frame", c.title]);
+      assert.deepEqual([frame.tagName, frame.className, frame.getAttribute("title")], ["IFRAME", c.options.change ? "document-frame document-frame-change" : "document-frame", c.title]);
       assert.ok(source.endsWith(`<body class="${c.body}"><p>Hi</p>`), source.slice(-120));
     });
   }
@@ -99,12 +99,27 @@ test("markShrunk makes a diagram a button while it is narrower than its drawing"
 
 test("diagramDialog is named after its frame, and closes on a click outside its panel alone", () => {
   let closedCount = 0;
-  const frame = documentFrame("", { title: "Diagram at full size" }), dialog = diagramDialog(frame, () => closedCount++);
+  const frame = documentFrame("", { title: "Diagram at full size" }), dialog = diagramDialog(frame, 640, () => closedCount++);
   assert.deepEqual([dialog.tagName, dialog.className, dialog.getAttribute("aria-label")], ["DIALOG", "dialog diagram-dialog", "Diagram at full size"]);
+  assert.equal(frame.style.getPropertyValue("--document-width"), "640px");
   dialog.dispatchEvent({ type: "click", target: dialog.firstChild });
   assert.equal(closedCount, 0);
   dialog.dispatchEvent({ type: "click", target: dialog });
   assert.equal(closedCount, 1);
+});
+
+test("Escape closes a diagram at full size, whether the panel or the drawing in it has the focus", async (t) => {
+  for (const { name, key, closed } of [{ name: "Escape", key: "Escape", closed: true }, { name: "another key", key: "ArrowDown", closed: false }]) {
+    await t.test(name, () => {
+      let onclosed = false;
+      const frame = documentFrame(""), dialog = diagramDialog(frame, 640, () => { onclosed = true; });
+      assert.deepEqual(["tabindex", "autofocus"].map((attribute) => dialog.firstChild.getAttribute(attribute)), ["-1", ""]);
+      frame.contentDocument = new EventTarget();
+      frame.dispatchEvent({ type: "load" });
+      frame.contentDocument.dispatchEvent(Object.assign(new Event("keydown"), { key }));
+      assert.equal(onclosed, closed);
+    });
+  }
 });
 
 test("a side's frame is named after it", () => assert.deepEqual(Object.keys(documentTitles), ["", "old", "new"]));

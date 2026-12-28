@@ -6,7 +6,8 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 class Element {
   constructor(tagName) {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
-    this.style = { setProperty() {} };
+    const properties = new Map();
+    this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }
   // className is text whatever it is set to, as a browser has it: null reads "null".
   get className() { return this.classNames; }

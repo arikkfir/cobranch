@@ -7,11 +7,14 @@
    document with its tag's own weight, so that the class of a component inside one, and a page's own stylesheet, win over
    it. */
 
-/* The frame, as tall as its document. */
-.document-frame { display: block; width: 100%; height: 0; border: 0; background: transparent; }
+/* The frame, as tall as its document. It stands 4px out on each side, and its document as far in (.document), so that
+   the ring of a focused link at the document's edge isn't cut. The marks of a change reach its frame's edges, which stay
+   where they are, and the document leaves the room itself. */
+.document-frame { display: block; width: calc(var(--document-width, 100%) + 2 * var(--space-4)); height: 0; margin: calc(-1 * var(--space-4)); border: 0; background: transparent; }
+.document-frame-change { width: 100%; margin: 0; }
 
 /* Document: blocks 14px apart, a heading 16px further from what it follows. */
-:where(.document) { margin: 0; background: transparent; color: var(--color-fg-default); font: var(--text-reading-regular); letter-spacing: var(--text-reading-regular-tracking); overflow-wrap: break-word; }
+:where(.document) { margin: 0; padding: var(--space-4); background: transparent; color: var(--color-fg-default); font: var(--text-reading-regular); letter-spacing: var(--text-reading-regular-tracking); overflow-wrap: break-word; }
 :where(.document) :is(p, ul, ol, dl, pre, blockquote, details, figure, hr) { margin: 0 0 var(--space-14); }
 :where(.document) :is(h1, h2, h3, h4, h5, h6) { margin: calc(var(--space-14) + var(--space-16)) 0 var(--space-14); }
 :where(.document) h1 { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
@@ -69,7 +72,8 @@
 :where(.document) pre { padding: var(--space-16) var(--space-20); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-canvas); font: var(--text-code-regular); }
 :where(.document) pre code { display: block; width: max-content; min-width: 100%; padding: 0; border-radius: 0; background: none; font: var(--text-code-regular); }
 .document-on-canvas pre { background: var(--color-bg-surface); }
-.document-table { margin: 0 0 var(--space-14); overflow: auto; }
+.document-table { margin: 0 calc(-1 * var(--space-4)) var(--space-14); padding: 0 var(--space-4); overflow: auto; }
+.document-change .document-table { margin-inline: 0; padding-inline: 0; }
 :where(.document) table { width: 100%; border-collapse: collapse; font: var(--text-body-large-regular); }
 :where(.document) :is(th, td) { padding: var(--space-10) var(--space-20) var(--space-10) 0; vertical-align: baseline; }
 :where(.document) th { color: var(--color-fg-subtle); font: var(--text-small-semibold); }
@@ -95,6 +99,8 @@
 .document .card-grid > .card { margin: 0; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-16); }
 .tab-panel { padding-top: var(--space-14); }
+/* A tab's bar scrolls, which would cut a ring around it. */
+.document .tab:focus-visible { outline-offset: -2px; }
 
 /* What holds blocks of its own adds nothing around them. */
 .document > :first-child, .document :is(li, blockquote, td, .component-content, .tab-panel) > :first-child:not(ul, ol) { margin-top: 0; }
@@ -160,4 +166,5 @@ pre :is(ins, del):is(.md-added, .md-removed) { display: block; padding: 0; borde
    around the drawing, which scrolls inside it when it is larger. */
 .diagram-dialog { width: fit-content; max-width: calc(100% - 2 * var(--space-16)); }
 .diagram-dialog-body { min-height: 0; overflow: auto; padding: var(--space-32); }
+.diagram-dialog-body:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: inherit; box-shadow: none; }
 .diagram-dialog-body > .document-frame { max-width: none; }
