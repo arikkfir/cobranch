@@ -65,7 +65,7 @@ export const filterProperties = ["identifier", "kind", "status", "priority", "es
 export const laneProperties = ["agent", "creator"];
 // columnWidths are each column's width in pixels as the design system draws it, until the viewer resizes it. The Issue
 // column takes the width the others leave.
-export const columnWidths = { status: 136, priority: 120, estimate: 92, assignee: 150, agent: 116, creator: 150, labels: 116, epic: 206, progress: 160, repository: 120,
+export const columnWidths = { status: 136, priority: 120, estimate: 92, assignee: 150, agent: 116, creator: 150, labels: 124, epic: 206, progress: 160, repository: 120,
   branches: 220, created: 100, updated: 100, closed: 100 };
 // alikeProperties are the properties that every issue of a list has alike, so the list neither shows nor offers them: the
 // repository on a repository's tab, and on an epic's page the epic, the kind and the progress, which only an epic has.

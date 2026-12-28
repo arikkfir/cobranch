@@ -37,7 +37,8 @@
 .runs-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runs-menu { width: 260px; max-height: 360px; overflow-y: auto; }
 /* Narrower, as beside the conversation pane, the table drops its Commit column and narrows Branch, then drops Branch
-   and Started and narrows Duration, which cuts how long a run has left, so a run's job keeps its room. */
+   and Started and narrows Duration, which cuts how long a run has left, and on a phone drops Waited and Duration, so a
+   run's job keeps its room. */
 @container (max-width: 1000px) {
   .runs-table :is(th, td):nth-child(3) { display: none; }
   .runs-table th:nth-child(2) { width: 180px; }
@@ -46,6 +47,9 @@
   .runs-table :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
   .runs-table th:nth-child(7) { width: 90px; }
   .runs-filters > .filters-count { flex-basis: 100%; }
+}
+@container (max-width: 540px) {
+  .runs-table :is(th, td):is(:nth-child(6), :nth-child(7)) { display: none; }
 }
 
 /* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around an
