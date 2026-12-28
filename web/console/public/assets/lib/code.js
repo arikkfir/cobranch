@@ -375,10 +375,10 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
     img.addEventListener("load", () => {
       if (img.naturalWidth) facts.textContent = joined([img.naturalWidth + " × " + img.naturalHeight, size(f.size), type]);
     });
-    return [fileCard("file-code", name, facts, [secondaryButton("Download", { size: "xs", href: fileAddress }), historyLink], filePicture(img))];
+    return [fileCard("file-code", name, facts, [ghostButton("Download", { size: "xs", href: fileAddress }), historyLink], filePicture(img))];
   }
   if (f.binary || f.truncated) {
-    return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [secondaryButton("Download", { size: "xs", href: fileAddress }), historyLink],
+    return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [ghostButton("Download", { size: "xs", href: fileAddress }), historyLink],
       h("div", { class: "empty-centred" }, emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
         primaryButton("Download " + size(f.size), { href: fileAddress }))))];
   }
