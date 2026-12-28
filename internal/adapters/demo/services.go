@@ -62,7 +62,7 @@ func newServices(cfg Config, clock *clock, objects *gitinternal.Client) services
 	orgStore := postgres.NewOrgStore(cfg.Pool)
 	authorizer := auth.NewAuthorizer(orgStore)
 	renderer := markdown.New(nil, nil).WithReferences(postgres.NewReferenceStore(cfg.Pool))
-	agentStore, chatStore, gitStore := postgres.NewAgentStore(cfg.Pool), postgres.NewChatStore(cfg.Pool), postgres.NewGitStore(cfg.Pool)
+	agentStore, chatStore := postgres.NewAgentStore(cfg.Pool), postgres.NewChatStore(cfg.Pool)
 	s := services{
 		sessions:  auth.NewService(postgres.NewAuthStore(cfg.Pool), nil, auth.Settings{Seed: true}),
 		orgs:      orgs.NewService(orgStore, authorizer),
@@ -74,7 +74,7 @@ func newServices(cfg Config, clock *clock, objects *gitinternal.Client) services
 		reviewers: reviewers.NewService(postgres.NewReviewerStore(cfg.Pool), authorizer),
 		webhooks:  webhooks.NewService(postgres.NewWebhookStore(cfg.Pool), authorizer, cfg.Sealer),
 		mirrors:   mirrors.NewService(postgres.NewMirrorStore(cfg.Pool), authorizer),
-		pushes:    git.NewService(gitStore).WithArchiving(gitStore),
+		pushes:    git.NewService(postgres.NewGitStore(cfg.Pool)),
 	}
 	s.issues = issues.NewService(postgres.NewIssueStore(cfg.Pool), renderer, authorizer).WithAgents(s.agents, agentStore, chatStore).WithFiles(s.artifacts)
 	s.chats = chats.NewService(chatStore, nil, renderer, authorizer).WithLines(s.code).WithAgents(s.agents, agentStore)

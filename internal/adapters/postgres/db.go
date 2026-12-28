@@ -97,7 +97,7 @@ const (
 	maintenance      = "maintenance sweeps every organization"
 	artifactsTotal   = "the installation's limit of run artifacts counts every organization's"
 	sharedUsernames  = "usernames are one namespace across organizations"
-	demoInstallation = "the demo data's people belong to no organization, and the push worker's queue holds every one's pushes"
+	demoInstallation = "the demo data's people belong to no organization, and its work goes through the workers' queues"
 )
 
 // Scope is whose rows a query may reach, with the queries to run there: called on a Scope, a query runs in a

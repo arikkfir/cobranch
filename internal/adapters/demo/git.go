@@ -16,6 +16,7 @@ import (
 
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/repos"
 )
 
@@ -84,8 +85,10 @@ func (s *story) push(ctx context.Context, by actor, repo repos.Repository, refsp
 	if err != nil {
 		return err
 	}
+	pushStore := s.demo.Pushes(repo.ID)
+	worker := git.NewService(pushStore).WithArchiving(pushStore)
 	for {
-		processed, err := s.pushes.Process(ctx)
+		processed, err := worker.Process(ctx)
 		if err != nil {
 			return fmt.Errorf("processing the pushes: %w", err)
 		}

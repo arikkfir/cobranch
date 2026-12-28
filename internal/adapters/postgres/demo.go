@@ -47,6 +47,12 @@ func (s *DemoStore) BackdatePushes(ctx context.Context, repoID uuid.UUID, at tim
 	return wrapIf(s.db.Of(Repositories, repoID).BackdatePushes(ctx, at, repoID), "moving the push of repository "+repoID.String()+" to "+at.String())
 }
 
+// Pushes returns Git hosting's store whose Process claims the pushes of repository repoID alone: the installation's
+// other pushes wait for its push worker, which processes each as it happened.
+func (s *DemoStore) Pushes(repoID uuid.UUID) *GitStore {
+	return &GitStore{db: s.db, pushedRepoID: repoID}
+}
+
 // PlanRoots plans the roots of queued delivery d of a commit, as the controller's claim of it does, and lists them: the
 // claim itself takes whichever delivery of the installation waited longest.
 func (s *DemoStore) PlanRoots(ctx context.Context, d deliverer.Delivery) ([]deliverer.Root, error) {

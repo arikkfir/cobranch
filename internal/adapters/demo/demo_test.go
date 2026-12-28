@@ -1,4 +1,4 @@
-package demo_test
+package demo
 
 import (
 	"context"
@@ -6,16 +6,17 @@ import (
 	"os"
 	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/db/seeds"
 	"cobranch.dev/internal/adapters/blob"
-	"cobranch.dev/internal/adapters/demo"
 	"cobranch.dev/internal/adapters/gitserver"
 	"cobranch.dev/internal/adapters/litellm"
 	"cobranch.dev/internal/adapters/postgres"
@@ -105,24 +106,33 @@ func seed(t *testing.T, pool *pgxpool.Pool) bool {
 		t.Fatal(err)
 	}
 	defer func() { _ = bucket.Close() }()
-	seeded, err := demo.Seed(t.Context(), demo.Config{Pool: pool, Bucket: bucket, Sealer: authtest.Sealer{}, GitHook: []string{"env", hookEnv + "=1", quickExit, self}})
+	seeded, err := Seed(t.Context(), Config{Pool: pool, Bucket: bucket, Sealer: authtest.Sealer{}, GitHook: []string{"env", hookEnv + "=1", quickExit, self}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return seeded
 }
 
-// TestSeed adds the demo data beside the tests' seeds, then looks at what it left.
+// TestSeed adds the demo data beside the tests' seeds, on an installation in use, then looks at what it left.
 func TestSeed(t *testing.T) {
 	t.Parallel()
 	pool := installation(t)
-	wantOrganizations := organizations(t, pool)
+	use(t, pool)
+	wantOrganizations, wantRows := organizations(t, pool), rows(t, pool)
 	startedAt := time.Now()
 	if !seed(t, pool) {
 		t.Fatal("Seed() = false on an installation without the demo data")
 	}
 	endedAt := time.Now()
 
+	t.Run("what was there is as it was", func(t *testing.T) {
+		got := rows(t, pool)
+		for row := range wantRows {
+			if !got[row] {
+				t.Errorf("the seeding changed or deleted %s", row)
+			}
+		}
+	})
 	t.Run("each time lies before the seeding", func(t *testing.T) { noTimeWithin(t, pool, startedAt, endedAt) })
 	t.Run("no worker finds work", func(t *testing.T) { noWork(t, pool) })
 	t.Run("the tests' users are where they were", func(t *testing.T) {
@@ -135,6 +145,54 @@ func TestSeed(t *testing.T) {
 			t.Error("Seed() = true on an installation that has the demo data")
 		}
 	})
+}
+
+// use leaves on pool's installation what people who tried it out may have: a push that waits for the push worker.
+func use(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	owner, err := postgres.NewAuthStore(pool).SeededUser(t.Context(), "owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var websiteID uuid.UUID
+	if err := pool.QueryRow(t.Context(), "SELECT id FROM repositories WHERE slug = 'website'").Scan(&websiteID); err != nil {
+		t.Fatal(err)
+	}
+	sha, at := strings.Repeat("a", 40), time.Now().Add(-time.Hour)
+	author := git.Person{Name: owner.Name, Email: owner.Email, At: at, Zone: "+0000"}
+	answer, err := git.NewService(postgres.NewGitStore(pool)).Record(t.Context(), git.Push{ID: uuid.New(), RepoID: websiteID, PusherID: owner.UserID, Transport: git.TransportHTTPS,
+		Updates: []git.RefUpdate{{Name: "refs/tags/v0.1.0", Old: git.ZeroSHA, New: sha}}, Commits: []git.Commit{{SHA: sha, Tree: sha, Author: author, Committer: author}}, ReceivedAt: at})
+	if err != nil || !answer.Accepted {
+		t.Fatalf("pushing a tag to acme/website = %+v, %v", answer, err)
+	}
+}
+
+// rows lists every row of pool's database, as its table's name and its JSON.
+func rows(t *testing.T, pool *pgxpool.Pool) map[string]bool {
+	t.Helper()
+	tables, err := pool.Query(t.Context(), "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := pgx.CollectRows(tables, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, name := range names {
+		inTable, err := pool.Query(t.Context(), "SELECT to_jsonb(r)::text FROM "+pgx.Identifier{name}.Sanitize()+" r")
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := pgx.CollectRows(inTable, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range encoded {
+			found[name+" "+row] = true
+		}
+	}
+	return found
 }
 
 // organizations lists the slugs of the organizations each of the tests' seeds' users is in, by their subjects.
@@ -181,16 +239,21 @@ func noTimeWithin(t *testing.T, pool *pgxpool.Pool, startedAt, endedAt time.Time
 	}
 }
 
-// noWork fails the test for each worker that finds something to do, as the workers of a demo installation look for it.
+// noWork fails the test for each worker that finds something to do, as the workers of a demo installation look for it,
+// past the push that waited before the seeding.
 func noWork(t *testing.T, pool *pgxpool.Pool) {
 	until := time.Now().Add(time.Minute)
 	codeStore, gitStore := postgres.NewCodeStore(pool), postgres.NewGitStore(pool)
+	pushes := git.NewService(gitStore)
+	if processed, err := pushes.Process(t.Context()); err != nil || !processed {
+		t.Errorf("processing the push that waited before the seeding = %v, %v, want it processed", processed, err)
+	}
 	deliveryStore := postgres.NewDeliveryStore(pool, deliverer.Backoff{Initial: time.Second, Retries: 5})
 	for work, claim := range map[string]func(ctx context.Context) (bool, error){
 		"a run":               claiming(postgres.NewRunStore(pool).Claim, until),
 		"a task":              claiming(postgres.NewTaskPodStore(pool).Claim, until),
 		"a delivery":          claiming(deliveryStore.Claim, until),
-		"a push":              git.NewService(gitStore).Process,
+		"a push":              pushes.Process,
 		"a merge":             claiming(codeStore.ClaimQueueFront, until),
 		"a merge's candidate": claiming(codeStore.ClaimCandidate, until),
 		"a webhook's event":   claiming(postgres.NewWebhookStore(pool).Claim, until),
