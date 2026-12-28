@@ -6,7 +6,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const root = new URL("../../../", import.meta.url);
-const source = (path) => readFileSync(new URL(path, root), "utf8");
+// source is a file's text, without a design page's code spans: prose that names a property there draws nothing with it.
+const source = (path) => {
+  const text = readFileSync(new URL(path, root), "utf8");
+  return path.endsWith(".mdx") ? text.replace(/`[^`\n]*`/g, "") : text;
+};
 const tokens = "web/console/public/assets/tokens.css";
 
 // matches are what pattern's group matches in text.
