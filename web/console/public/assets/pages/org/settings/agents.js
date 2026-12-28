@@ -204,8 +204,9 @@ function secretLines(a, ownSecrets, manage) {
     const name = textField({ code: true, required: true, maxlength: 100, pattern: "[A-Za-z_][A-Za-z0-9_]*", title: "Letters, digits and underscores, starting with no digit.", value: env, placeholder: "NPM_TOKEN", "aria-label": "Environment variable", disabled: !manage });
     const pick = select([...ownSecrets.map((s) => [s.id, s.label]), id && !ownSecrets.some((s) => s.id === id) ? [id, "A secret you don't manage"] : null],
       { required: true, "aria-label": "Secret", disabled: !manage, value: id });
+    // The Form field hears of a line that goes as of any other change, since its error may be about that one.
     const el = h("div", { class: "settings-agent-secret" }, name, selectBox(pick),
-      manage ? iconButton("x", "Remove", { onclick: () => el.remove() }) : "");
+      manage ? iconButton("x", "Remove", { onclick: () => { el.remove(); lines.dispatchEvent(new Event("change", { bubbles: true })); } }) : "");
     el.named = () => [name.value.trim(), pick.value];
     return el;
   };

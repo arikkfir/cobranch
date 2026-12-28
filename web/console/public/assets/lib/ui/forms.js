@@ -240,7 +240,10 @@ export function editableWord(name, words, { choices, field, save, code, state, c
     el.setAttribute("aria-busy", String(shown === "saving"));
     el.replaceChildren(h("span", {}, said), ...(shown ? [icon(shown === "saving" ? "loader-circle" : "check")] : []));
   };
+  // The check of a change ends two seconds after it, unless a later change has drawn the word since.
+  let changeCount = 0;
   const change = async (value, said) => {
+    const count = ++changeCount;
     showRefusal(el);
     show(said, "saving");
     try {
@@ -251,7 +254,7 @@ export function editableWord(name, words, { choices, field, save, code, state, c
     }
     words = said;
     show(words, "saved");
-    setTimeout(() => { if (!saving()) show(words); }, 2000);
+    setTimeout(() => { if (count === changeCount) show(words); }, 2000);
   };
   const close = () => { closeMenu(); el.focus(); };
   const pick = (value, said) => {
