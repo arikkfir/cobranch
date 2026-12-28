@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { bars, figure, limitTone, lineOfStops, meter, rail, shareMeter } from "../public/assets/lib/ui/data.js";
+import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, rail, shareMeter, table, tableBody,
+  tableRow } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
 const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "");
@@ -25,6 +26,9 @@ const barsMarkup = (label, total, body) => `<div class="bars" role="group" aria-
 const dayMarkup = (says, tabindex, height, parts) => `<span class="bars-day" role="img" aria-label="${says}" data-tooltip="${says}" tabindex="${tabindex}" style="--day-height: ${height}%">${parts}</span>`;
 // threeDays are three days with amounts tasks.
 const threeDays = (...amounts) => ["1 Dec", "2 Dec", "Today"].map((name, i) => ({ name, amount: amounts[i], says: amounts[i] + " tasks" }));
+
+// groupMarkup is a Table group's name and its count, which lead, an icon or nothing, comes before.
+const groupMarkup = (name, count, lead = "") => `${lead}<span class="table-group-label">${name}</span> <span class="table-group-count">${count}</span>`;
 
 for (const { name, drawn, markup } of [
   { name: "a Line of stops with a stop in each state, which leads nowhere", drawn: lineOfStops("The line of #412", ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop" }))),
@@ -67,7 +71,51 @@ for (const { name, drawn, markup } of [
       `</div><div class="bars-axis"><span>1 Dec</span><span>Today</span></div><div class="bars-legend"><span class="bars-key tone-inverse">3 by people</span><span class="bars-key bars-key-agent tone-ai">5 by agents</span></div></div>`) },
   ...[["one day alone", threeDays(0, 2, 0), "2 tasks", "2 Dec"], ["no day", threeDays(0, 0, 0), "0 tasks", "1 Dec – Today"], ["no day, of one", threeDays(0).slice(0, 1), "0 tasks", "1 Dec"]].map(([valued, days, says, when]) => ({ name: "Bars where " + valued + " has a value",
     drawn: bars("Tasks per day", "2", "in 3 days", days), markup: barsMarkup("Tasks per day", "2", `<div class="bars-lone"><span class="bars-lone-value">${says}</span> <span>${when}</span></div>`) })),
+  { name: "a Table, whose columns are names, a figure's, a sorted one and that of its rows' actions", drawn: table("Runs", ["Job", null, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Started", sorted: "ascending" }, actionsColumn], tableBody([tableRow([cell("test")])])),
+    markup: `<div class="table"><table aria-label="Runs"><thead><tr><th>Job</th><th class="cell-number">Tasks</th><th class="cell-number" aria-sort="descending">Spend<span class="table-sorted" aria-hidden="true">\u2193</span></th>` +
+      `<th aria-sort="ascending">Started<span class="table-sorted" aria-hidden="true">\u2191</span></th><th aria-label="Actions"></th></tr></thead><tbody><tr><td>test</td></tr></tbody></table></div>` },
+  { name: "a Table whose columns keep their widths, move, resize and sort", drawn: table("Issues", ["Issue", { name: "Status", width: "120px", draggable: "true", resize: () => null }, { name: "Spend", sort: () => null }], [tableBody(), tableBody()], { fixed: true, class: "issues", hidden: true }),
+    markup: `<div class="table table-fixed issues" hidden><table aria-label="Issues"><colgroup><col></col><col style="width: 120px"></col><col></col></colgroup><thead><tr><th>Issue</th>` +
+      `<th draggable="true">Status<span class="table-resize" aria-hidden="true"></span></th><th><button class="table-sort" type="button">Spend</button></th></tr></thead><tbody></tbody><tbody></tbody></table></div>` },
+  { name: "a Table row", drawn: tableRow([cell("test")], { "data-filter": "test" }), markup: `<tr data-filter="test"><td>test</td></tr>` },
+  { name: "the Table row that a pane shows", drawn: tableRow([cell("test")], { selected: true, class: "issues-row" }), markup: `<tr class="row-selected issues-row"><td>test</td></tr>` },
+  { name: "a Table row that no longer counts", drawn: tableRow([cell("test")], { muted: true }), markup: `<tr class="row-muted"><td>test</td></tr>` },
+  ...[["words", cell, ""], ["a time", mutedCell, "cell-muted"], ["a name in code", codeCell, "cell-mono"], ["a figure", numberCell, "cell-number"], ["a value that changes in place", menuCell, "cell-menu"], ["its row's actions", actionsCell, "cell-actions"]]
+    .map(([what, build, kind]) => ({ name: "a Table cell of " + what, drawn: build("35", { title: "Whole" }), markup: `<td${kind && ` class="${kind}"`} title="Whole">35</td>` })),
+  { name: "a Table cell that takes the width there is", drawn: codeCell("api", { wide: true, class: "name" }), markup: `<td class="cell-mono cell-wide name">api</td>` },
+  { name: "a dash for nothing in a cell", drawn: cellNothing(), markup: `<span class="cell-unassigned">\u2013</span>` },
+  { name: "words for nobody in a cell", drawn: cellNothing("Unassigned", { title: "Nobody" }), markup: `<span class="cell-unassigned" title="Nobody">Unassigned</span>` },
+  { name: "two lines in a cell", drawn: cellLines("deploy", "Pushes tags"), markup: `<span class="cell-lines"><span class="cell-line">deploy</span> <span class="cell-line-more">Pushes tags</span></span>` },
+  { name: "a second line that has nothing to say", drawn: cellLines("deploy", ""), markup: `<span class="cell-lines"><span class="cell-line">deploy</span></span>` },
+  { name: "an icon before a cell's words", drawn: cellLed(icon("bot"), "Builder"), markup: `<span class="cell-led">${glyph("bot")}Builder</span>` },
+  { name: "an icon before a cell's words, both a link", drawn: cellLed(icon("bot"), "Builder", { href: "/builder" }), markup: `<a class="cell-led" href="/builder">${glyph("bot")}Builder</a>` },
+  { name: "an issue in a cell", drawn: cellIssue([icon("eye", "In review")], "KF-42", "Show pushes", ["Blocked"]), markup: `<span class="cell-issue">${glyph("eye", "In review")}KF-42<span class="cell-issue-subject">Show pushes</span>Blocked</span>` },
+  { name: "a branch in a cell", drawn: cellBranch(icon("git-branch"), "main"), markup: `<span class="cell-branch">${glyph("git-branch")}main</span>` },
+  { name: "tags in a cell", drawn: cellTags(["bug", "api"]), markup: `<span class="cell-tags">bugapi</span>` },
+  { name: "a Table group over a table of its own", drawn: groupHead(icon("eye"), "In review", 2, { class: "board-head" }), markup: `<div class="table-group-header board-head">${groupMarkup("In review", 2, glyph("eye"))}</div>` },
+  { name: "a Table group as a row, open", drawn: groupRow(null, "In review", 2, 3, { open: true, toggle() {}, "data-key": "in_review" }),
+    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="true" data-key="in_review">${glyph("chevron-down")}${groupMarkup("In review", 2)}</button></td></tr>` },
+  { name: "a Table group inside another, closed", drawn: groupRow(null, "Noa", 1, 3, { level: 2, open: false, toggle() {} }),
+    markup: `<tr class="table-group-row table-group-row-level-2"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false">${glyph("chevron-right")}${groupMarkup("Noa", 1)}</button></td></tr>` },
+  { name: "a Table group without rows, which can't open", drawn: groupRow(null, "Todo", 0, 3, { open: false, toggle() {} }),
+    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false" disabled>${glyph("chevron-right")}${groupMarkup("Todo", 0)}</button></td></tr>` },
 ]) test(name, () => assert.equal(markupOf(drawn), markup));
+
+test("a press anywhere on a group's row opens or closes it, unless it has no rows", () => {
+  for (const { count, want } of [{ count: 2, want: 1 }, { count: 0, want: 0 }]) {
+    let pressCount = 0;
+    groupRow(null, "In review", count, 3, { open: false, toggle: () => pressCount++ }).click();
+    assert.equal(pressCount, want, count + " rows");
+  }
+});
+
+test("a column hears the press that sorts it, and the one on the edge that sizes it", () => {
+  const heard = [];
+  const head = table("Issues", [{ name: "Spend", sort: () => heard.push("sort"), resize: () => heard.push("resize") }], tableBody());
+  head.querySelector(".table-sort").click();
+  head.querySelector(".table-resize").dispatchEvent({ type: "pointerdown" });
+  assert.deepEqual(heard, ["sort", "resize"]);
+});
 
 test("a limit's meter is in its own tone until 80%, amber until 100%, and red from there", () => {
   assert.deepEqual([0, 0.79, 0.8, 0.99, 1, 1.5].map((share) => limitTone(share, "ai")), ["ai", "ai", "warning", "warning", "danger", "danger"]);

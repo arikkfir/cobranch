@@ -39,8 +39,11 @@ const drawn = [
   ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
   ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
   ["figure", "figure-(?:label|line|value|note)", "figure"], ["bars", "bars-(?:days?|plot|part(?:-[a-z]+)?|axis|legend|key(?:-agent)?|lone(?:-value)?)", "bars"],
+  ["table", "table-(?:fixed|sorted|sort|resize)", "table"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
+  ["cellNothing", "cell-unassigned"], ["cellLines", "cell-line(?:s|-more)?"], ["cellLed", "cell-led"], ["cellIssue", "cell-issue(?:-subject)?"], ["cellBranch", "cell-branch"], ["cellTags", "cell-tags"],
+  ["groupHead", "table-group-(?:header|label|count)"], ["groupRow", "table-group-(?:row(?:-level-2)?|toggle)"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error|dialog(?:-body)?))?"],
-].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
+].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s](?:" + classes + ")[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 
 test("each of them is a builder that a page can call", async () => {
   const exported = (await Promise.all(builders.map((module) => import(new URL(module, assets))))).flatMap(Object.keys);

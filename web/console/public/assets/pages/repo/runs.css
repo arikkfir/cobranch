@@ -27,7 +27,6 @@
 /* The Jobs screen: its filters over its table, and the table's columns at the widths the screen draws them; the
    components draw everything else. */
 .runs-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
-.runs-table { table-layout: fixed; }
 .runs-table th:nth-child(2) { width: 240px; }
 .runs-table th:nth-child(3) { width: 90px; }
 .runs-table th:nth-child(4) { width: 120px; }

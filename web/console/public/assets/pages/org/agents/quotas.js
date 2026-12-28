@@ -1,9 +1,8 @@
-import { agentPage, card, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
+import { agentCell, card, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural } from "../../../lib/format.js";
-import { avatar } from "../../../lib/icons.js";
-import { opensCard } from "../../../lib/principal.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { cell, cellNothing, codeCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { figure, limitTone, meter } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Quotas", order: 20 };
@@ -42,7 +41,7 @@ async function showQuotas(org, main) {
 // costliestMeter is an agent's costliest task this month, a link, against its cap (Meter): warning from 80% of it, danger
 // once reached, which fails the task; an uncapped agent's against the month's costliest task.
 function costliestMeter(org, a, highest) {
-  if (!a.costliestTask) return h("span", { class: "cell-muted" }, a.tasks ? "None you see" : "–");
+  if (!a.costliestTask) return cellNothing(a.tasks ? "None you see" : undefined);
   const cost = micros(a.costliestTask.spentUSD);
   const cap = a.cap ? micros(a.cap) : 0;
   const share = cap ? cost / cap : highest ? cost / highest : 0;
@@ -53,24 +52,20 @@ function costliestMeter(org, a, highest) {
 
 // agentTable is each agent's month: its tasks, what they spent in all and each on average, its cap, and its costliest.
 function agentTable(org, report, highest) {
-  const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "quota-agent", href: agentPage(org, a.agent.id), "data-nav": "" }, avatar(a.agent.displayName, true, 24),
-      h("span", { class: "quota-agent-text" }, h("span", { class: "quota-agent-name" }, a.agent.displayName), h("code", {}, a.model || "No model"))), a.agent, { agent: true, org })),
-    h("td", {}, String(a.tasks)),
-    h("td", { class: "cell-mono" }, usd(micros(a.spentUSD))),
-    h("td", { class: "cell-mono" }, a.tasks ? usd(micros(a.spentUSD) / a.tasks) : "–"),
-    h("td", { class: "cell-mono" }, a.cap ? "$" + a.cap : "None"),
-    h("td", {}, costliestMeter(org, a, highest)));
-  return h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Agent"), h("th", {}, "Tasks"), h("th", {}, "Spent"),
-    h("th", {}, "Per task"), h("th", {}, "Cap per task"), h("th", {}, "Highest task against its cap"))), h("tbody", {}, report.agents.map(row)));
+  const row = (a) => tableRow([
+    agentCell(org, a.agent, h("code", {}, a.model || "No model")),
+    cell(String(a.tasks)),
+    codeCell(usd(micros(a.spentUSD))),
+    codeCell(a.tasks ? usd(micros(a.spentUSD) / a.tasks) : cellNothing()),
+    codeCell(a.cap ? "$" + a.cap : "None"),
+    cell(costliestMeter(org, a, highest))]);
+  return table("By agent", ["Agent", "Tasks", "Spent", "Per task", "Cap per task", "Highest task against its cap"], tableBody(report.agents.map(row)));
 }
 
 // modelTable is each model's month: the tasks that called it, the tokens it read, those of them it read from and wrote to
 // its provider's cache, the tokens it wrote, and what its calls cost.
 function modelTable(report) {
-  const counts = (m) => [m.inputTokens, m.cacheReadTokens, m.cacheWriteTokens, m.outputTokens].map((n) => h("td", { class: "cell-mono" }, tokens(n)));
-  const row = (m) => h("tr", {}, h("td", { class: "cell-mono" }, m.model), h("td", {}, providerName(m.provider)), h("td", {}, String(m.tasks)),
-    ...counts(m), h("td", { class: "cell-mono" }, usd(micros(m.spentUSD))));
-  return h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Model", "Provider", "Tasks", "Input tokens", "From the cache", "To the cache", "Output tokens", "Spent"]
-    .map((t) => h("th", {}, t)))), h("tbody", {}, report.models.map(row)));
+  const counts = (m) => [m.inputTokens, m.cacheReadTokens, m.cacheWriteTokens, m.outputTokens].map((n) => codeCell(tokens(n)));
+  const row = (m) => tableRow([codeCell(m.model), cell(providerName(m.provider)), cell(String(m.tasks)), ...counts(m), codeCell(usd(micros(m.spentUSD)))]);
+  return table("By model", ["Model", "Provider", "Tasks", "Input tokens", "From the cache", "To the cache", "Output tokens", "Spent"], tableBody(report.models.map(row)));
 }

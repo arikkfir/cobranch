@@ -301,103 +301,23 @@ a.tag:hover { text-decoration: underline; }
 .menu.menu-panel { gap: var(--space-12); padding: var(--space-12); }
 .menu-panel > .menu-note { padding: 0; }
 
-/* Table/Header cell and Table/Cell: objects of one kind, in a table that is its own card. Header cells are 36px on the
-   sunken background in Caption/Medium; body cells are at least 36px above their divider, a second line grows them; body
-   rows are divided by border/default and hovered; a cell holds text, Muted metadata, Mono names (SHAs, paths, branches),
-   or a badge, an avatar or a button. */
-.table {
-  width: 100%; border-collapse: separate; border-spacing: 0;
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); overflow: hidden;
-}
-.table th {
-  height: var(--row-height); padding: 0 var(--space-16); border-bottom: 1px solid var(--color-border-default);
-  background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-caption-medium); text-align: left; white-space: nowrap;
-}
-.table td { height: calc(var(--row-height) + 1px); padding: 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-default); font: var(--text-small-regular); text-align: left; vertical-align: middle; }
-.table tbody tr:last-child td { height: var(--row-height); border-bottom: 0; }
-.table tbody tr:hover td { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-/* Table/Row: State=Muted for a row that no longer counts (a revoked key, an archived repository), its cells muted;
-   State=Selected for the row a pane or detail shows. */
-.table tr.row-muted td { background: var(--color-bg-canvas); color: var(--color-fg-muted); }
-.table tr.row-muted .cell-two-lines > :first-child { color: var(--color-fg-muted); }
-.table tr.row-selected td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
-/* Table/Row State=Dragging: the row's place while the viewer drags it to another. */
-.table tr.row-dragging { opacity: 0.5; }
-.table .cell-muted { color: var(--color-fg-muted); }
-.table .cell-mono { font: var(--text-code-small-regular); }
-.table .cell-person { display: flex; align-items: center; gap: var(--space-8); }
-/* Table/Cell Kind=Number: a count, size or share, right-aligned in tabular figures; Kind=Actions: the row's XS Ghost
-   buttons, hugging them on the right. */
-.table :is(th, td).cell-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.table td.cell-actions { width: 1%; text-align: right; white-space: nowrap; }
-.table td.cell-actions > * + * { margin-left: var(--space-8); }
-.table td.cell-two-lines { padding-block: var(--space-12); }
-/* A link in a cell is ink, unless it is a Link or a Button of its own. */
-.table td a:where(:not(.link, .button)) { color: inherit; text-decoration: none; }
-.table td a:where(:not(.link, .button)):hover { text-decoration: underline; }
-.cell-two-lines > * { display: block; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.cell-two-lines > :is(:first-child, .icon + *) { margin-top: 0; color: var(--color-fg-default); font: var(--text-body-regular); }
-.cell-two-lines > * + * { margin-top: var(--space-2); }
-.cell-two-lines > code, .cell-two-lines > code:is(:first-child, .icon + *) { font: var(--text-code-regular); }
-/* A two-line cell that leads with a 20px icon (a repository's) fills the row's width the other columns leave, and
-   truncates its lines beside the icon; the cells after it keep to one line. */
-.table td.cell-two-lines:has(> .icon) { width: 100%; max-width: 0; }
-.table td.cell-two-lines:has(> .icon) ~ td { white-space: nowrap; }
-.cell-two-lines > .icon { float: left; margin-right: var(--space-12); }
-.cell-two-lines > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); }
-.cell-two-lines:has(> .icon) > :not(.icon) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Table/Cell Kind=Issue: an issue as the Issues table leads its row with it: its 16px state icon in its tone's solid
-   colour, its key in Code small/Regular muted, which opens the issue (.issue-key-link), its title in Body/Regular, which fills the width the other columns leave and
-   truncates, then its Blocked by mark and its tags; the cells after it keep to one line. Kind=Person (.cell-person) is an avatar beside a
-   name, and Kind=Unassigned what stands for nobody, or nothing (a dash), in fg/subtle. */
-.table td:has(> .cell-issue) { width: 100%; max-width: 0; padding-block: var(--space-8); }
-.table td:has(> .cell-issue) ~ td { white-space: nowrap; }
-.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.cell-issue > .icon { color: var(--tone-solid); }
-/* An epic's icon (.epic-icon), before its key wherever it is listed, is muted as the key is. */
-:is(.cell-issue, .issue-card-head, .issue-marks) > .epic-icon { color: var(--color-fg-muted); }
+/* An issue's links and marks, in a Table cell Kind=Issue (ui/data.css), at the head of its card and beside its title. An
+   epic's icon (.epic-icon), before its key wherever it is listed, is muted as the key is. */
+:is(.issue-card-head, .issue-marks) > .epic-icon { color: var(--color-fg-muted); }
 :is(.cell-issue, .issue-card-head, .issue-marks) > .issue-key-link { flex: none; color: var(--color-fg-muted); text-decoration: none; }
+.cell-issue > .issue-key-link { color: var(--color-fg-subtle); }
 .issue-key-link > code { color: inherit; font: var(--text-code-small-regular); white-space: nowrap; }
 :is(.cell-issue, .issue-card-head, .issue-marks) > .issue-key-link:is(:hover, :focus-visible) { text-decoration: underline; }
 /* In a card or a narrow column, the Blocked by mark's words are cut before the subject line is, and the issue it names never. */
 :is(.cell-issue, .issue-card-head) > .tag { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 :is(.cell-issue, .issue-card-head) > .tag > :not(.tag-words) { flex: none; }
 .tag > .tag-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; white-space: nowrap; }
 @container issue-cell (width < 16rem) {
   .cell-issue > .tag { flex: none; }
   .tag > .tag-words { display: none; }
-  .cell-issue-subject { flex-shrink: 1; }
 }
-.cell-unassigned { color: var(--color-fg-subtle); }
-/* Table/Cell Kind=Menu (.cell-menu): a property that changes in place, as an XS Value button that opens its menu,
-   4px from the row's divider and 8px in, so its label lines up with its column's header. A reader's button is
-   disabled, and reads as the plain value rather than faded. Kind=Tags (.cell-tags): labels as Tags, 4px apart. */
-.table td.cell-menu { padding: var(--space-4) var(--space-8); }
-.table td.cell-menu > button { max-width: 100%; }
-/* Its row is hovered with it, so the button is on bg/surface. */
-.table td.cell-menu > button:hover > * { --fill-bg: initial; }
-.table td.cell-menu > button > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
-.cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
-/* Table/Group header: a group of a table drawn as separate grids, over its grid: what leads the group (a status's
-   icon, an avatar), its name in Small/Medium and its count, muted. Table/Group row: a group of a table drawn as one
-   tree, a row across its columns on bg/sunken, its chevron open or closed before the same; Level=2 sits 24px in. */
-.table-group-header { display: flex; align-items: center; gap: var(--space-8); height: var(--size-control-xs); }
-.table-group-label { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-small-medium); text-overflow: ellipsis; white-space: nowrap; }
-.table-group-count { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.table tr.table-group-row > td { padding: var(--space-8) var(--space-16); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.table tr.table-group-row-level-2 > td { padding-left: var(--space-40); }
-.table tbody tr.table-group-row:hover td { background: var(--color-bg-sunken); }
-/* A table of several bodies, one for each group: only the last row it shows drops its divider. */
-.table tbody:not(:last-child) tr:last-child td { height: calc(var(--row-height) + 1px); border-bottom: 1px solid var(--color-border-default); }
-.table tbody:last-child tr:nth-last-child(1 of :not([hidden])) td { height: var(--row-height); border-bottom: 0; }
-.table-group-toggle { display: flex; align-items: center; gap: var(--space-8); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.table-group-toggle:disabled { cursor: default; }
-.table-group-toggle:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
-.table-group-toggle > .icon:first-child { color: var(--color-fg-muted); }
-/* A table whose columns a person moves and sizes: a header drags to move its column, and its right edge to resize it. */
-.table th[draggable="true"] { position: relative; cursor: grab; }
-.table-resize { position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-6); cursor: col-resize; }
+/* The words of a value that a Table cell Kind=Menu changes in place are cut before its icon, its tags and its avatar. */
+.cell-menu > button > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
 
 /* Board/Cell (.board-cell): where a column of an issues board crosses a swim-lane, its cards 8px apart; .board-cell-over
    while it takes the card dragged over it. */
@@ -409,10 +329,7 @@ a.tag:hover { text-decoration: underline; }
 /* An issue's row or card is picked by a click anywhere on it but its links and controls: the hand says so, and a range
    picked with Shift selects no text. */
 :is(.issues-row, .issue-card) { cursor: pointer; user-select: none; -webkit-user-select: none; }
-/* Drop line (.drop-line-before, .drop-line-after): a 2px line where the issue being dragged would go: on the edge of the row
-   beside its place, or in the middle of the gap beside a card. */
-.table tr.drop-line-before td { box-shadow: inset 0 2px var(--color-border-focus); }
-.table tr.drop-line-after td { box-shadow: inset 0 -2px var(--color-border-focus); }
+/* Drop line (ui/data.css), where a card of a board is dragged: in the middle of the gap beside a card. */
 .issue-card:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; right: -1px; left: -1px; height: 2px; background: var(--color-border-focus); }
 .issue-card.drop-line-before::before { top: -6px; }
 .issue-card.drop-line-after::before { bottom: -6px; }
@@ -442,16 +359,13 @@ a.tag:hover { text-decoration: underline; }
 .issue-card-branch { display: flex; align-items: center; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .issue-card-branch > :is(a, code) { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; text-decoration: none; white-space: nowrap; }
 
-/* Table/Cell Kind=Branch (.cell-branch): a branch's name, then Copy branch name. The button fits in the row's 36px. */
-.cell-branch { display: flex; align-items: center; gap: var(--space-4); }
-.cell-branch > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A merge queue candidate's branch, in a Table/Cell Kind=Branch, a run's page and an environment's row: the queued
+/* A merge queue candidate's branch, in a table's cell of a branch, a run's page and an environment's row: the queued
    branch's name, then which candidate it is, muted, in place of Copy branch name. */
 .candidate-tag { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
 
 /* Card: the bordered surface every in-page list, table and form sits in, with an optional header of a title, a count
    or state, and an action, such as a link (View all). A table or list alone is its own card, so in a card it drops its
-   border. */
+   border, or its shadow. */
 .card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); overflow: hidden; }
 /* The 8px between the parts of a form's card aren't Figma's: these cards' own look, until they are drawn as Figma draws
    them. */
@@ -461,7 +375,7 @@ form.card { gap: var(--space-8); }
 .card-meta { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 .card-header > .link { font: var(--text-small-regular); white-space: nowrap; }
 .card-body { display: grid; gap: var(--space-12); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
-.card > :is(.table, .list) { border: 0; border-radius: 0; }
+.card > :is(.table, .list) { border: 0; border-radius: 0; box-shadow: none; }
 /* A card's note: the muted Small/Regular line a card shows in place of what it lists while it has none. */
 .card-body.card-note { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 /* Card, Tone=Success for a card that announces a thing done and shown once, Tone=Danger for a danger zone: the header

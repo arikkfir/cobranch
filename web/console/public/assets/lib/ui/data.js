@@ -113,3 +113,69 @@ export function bars(label, total, note, days, { tone = "inverse", stack = null,
   return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
     stack ? h("div", { class: "bars-legend" }, stack.map(({ tone, words, agent = false }) => h("span", { class: classes("bars-key", agent && "bars-key-agent", "tone-" + tone) }, words))) : null));
 }
+
+// The classes of a row that a page changes as it goes: of the one that a pane shows or a person picked, and of the one
+// that is dragged. dropLineClasses are those of the row, or of the card on a board, before or after which it would land.
+export const selectedRowClass = "row-selected", draggedRowClass = "row-dragging";
+export const dropLineClasses = { before: "drop-line-before", after: "drop-line-after" };
+
+// actionsColumn is the column of a table that holds its rows' actions, which only assistive technology names.
+export const actionsColumn = { says: "Actions" };
+
+// headCell is a Table header cell: a column's name, or what it says where it shows none. number is for counts, sizes and
+// shares. sorted, ascending or descending, is for the column that the table is sorted by, and sort hears a press that
+// asks for its order. resize hears a press on the edge that sizes it. The other attributes are the cell's own.
+function headCell({ name, says, number = false, sorted, sort, resize, width, ...attrs }) {
+  const words = [name, sorted ? h("span", { class: "table-sorted", "aria-hidden": "true" }, sorted === "ascending" ? "\u2191" : "\u2193") : null];
+  return h("th", { class: number ? "cell-number" : null, "aria-label": says, "aria-sort": sorted, ...attrs }, sort ? h("button", { class: "table-sort", type: "button", onclick: sort }, words) : words,
+    resize ? h("span", { class: "table-resize", "aria-hidden": "true", onpointerdown: resize }) : null);
+}
+
+// table is a Table, which label names, of the columns, each its name or what headCell takes, and body, a tableBody or
+// several, one for each group of its rows. fixed keeps the columns at the widths their page gives them, or at their
+// own, whatever they hold. Narrower than its columns, it scrolls sideways.
+export function table(label, columns, body, { fixed = false, class: layoutClass, ...attrs } = {}) {
+  const shown = columns.filter(Boolean).map((column) => (typeof column === "string" ? { name: column } : column));
+  return h("div", { class: classes("table", fixed && "table-fixed", layoutClass), ...attrs }, h("table", { "aria-label": label },
+    shown.some(({ width }) => width) ? h("colgroup", {}, shown.map(({ width }) => h("col", { style: width ? "width: " + width : null }))) : null,
+    h("thead", {}, h("tr", {}, shown.map(headCell))), body));
+}
+export const tableBody = (rows = []) => h("tbody", {}, rows);
+
+// tableRow is a Table row of cells: selected is for the one that a pane shows, muted for one that no longer counts.
+export const tableRow = (cells, { selected = false, muted = false, class: layoutClass, ...attrs } = {}) =>
+  h("tr", { class: classes(selected && selectedRowClass, muted && "row-muted", layoutClass) || null, ...attrs }, cells);
+
+// The Table cells, by kind: cell holds words or a part below; mutedCell what only says when or where; codeCell a name in
+// code; numberCell a figure, under a column of numbers; menuCell a Value button, whose menu changes the value in place;
+// and actionsCell the row's own actions. A wide one takes the width that the other columns leave, and cuts its words.
+const cellOf = (kind) => (content, { wide = false, class: layoutClass, ...attrs } = {}) => h("td", { class: classes(kind, wide && "cell-wide", layoutClass) || null, ...attrs }, content);
+export const cell = cellOf(null);
+export const mutedCell = cellOf("cell-muted");
+export const codeCell = cellOf("cell-mono");
+export const numberCell = cellOf("cell-number");
+export const menuCell = cellOf("cell-menu");
+export const actionsCell = cellOf("cell-actions");
+
+// What a cell holds besides words. cellNothing stands for nobody, or for nothing: a dash unless words say it better.
+export const cellNothing = (words = "\u2013", attrs = {}) => h("span", { class: "cell-unassigned", ...attrs }, words);
+// cellLines are two lines: what the row is about, words or code, over what else there is to say of it, when there is.
+export const cellLines = (first, second = null) => h("span", { class: "cell-lines" }, h("span", { class: "cell-line" }, first), second ? [" ", h("span", { class: "cell-line-more" }, second)] : null);
+// cellLed is content after an avatar or an icon, a link where it has an href.
+export const cellLed = (lead, content, { class: layoutClass, ...attrs } = {}) => h(attrs.href ? "a" : "span", { class: classes("cell-led", layoutClass), ...attrs }, lead, content);
+// cellIssue is an issue in one line: its icons, the link of its key, its subject, which is cut before the rest, and marks.
+export const cellIssue = (icons, key, subject, marks = []) => h("span", { class: "cell-issue" }, icons, key, h("span", { class: "cell-issue-subject" }, subject), marks);
+// cellBranch is a branch: its icon, the link of its name, which is cut before the rest, and what follows it.
+export const cellBranch = (...parts) => h("span", { class: "cell-branch" }, parts);
+export const cellTags = (tags) => h("span", { class: "cell-tags" }, tags);
+
+// What a Table group shows: its icon or its person, its name, and how many rows it has.
+const groupWords = (lead, name, count) => [lead, h("span", { class: "table-group-label" }, name), " ", h("span", { class: "table-group-count" }, String(count))];
+// groupHead is a Table group, Kind=Loose: what heads a table, or a column of a board, of its own.
+export const groupHead = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("table-group-header", layoutClass), ...attrs }, groupWords(lead, name, count));
+// groupRow is a Table group as a row of the table, across its columnCount columns, over the rows it opens and closes:
+// toggle hears a press anywhere on it. One without rows can't open. attrs are its button's.
+export function groupRow(lead, name, count, columnCount, { level = 1, open, toggle, ...attrs }) {
+  const button = h("button", { class: "table-group-toggle", type: "button", "aria-expanded": String(open), disabled: !count, ...attrs }, icon(open ? "chevron-down" : "chevron-right"), groupWords(lead, name, count));
+  return h("tr", { class: classes("table-group-row", level === 2 && "table-group-row-level-2"), onclick: () => (count ? toggle() : null) }, h("td", { colspan: String(columnCount) }, button));
+}

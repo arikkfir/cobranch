@@ -4,6 +4,7 @@ import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { cell, cellLed, codeCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { meter, shareMeter } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Usage", order: 70 };
@@ -31,17 +32,15 @@ async function showUsage(org, main) {
   const whole = usage.gitData.amount;
   const row = (r) => {
     const share = whole ? r.gitDataBytes / whole : 0;
-    return h("tr", {},
-      h("td", {}, h("a", { class: "cell-person cell-mono", href: base + org.slug + "/" + r.slug, "data-nav": "" }, icon("folder-git-2"), r.slug)),
-      h("td", { class: "cell-number" }, bytes(r.gitDataBytes)),
-      h("td", {}, shareMeter("Share of " + r.slug, share, Math.round(share * 100) + "%")));
+    return tableRow([codeCell(cellLed(icon("folder-git-2"), r.slug, { href: base + org.slug + "/" + r.slug, "data-nav": "" })), numberCell(bytes(r.gitDataBytes)),
+      cell(shareMeter("Share of " + r.slug, share, Math.round(share * 100) + "%"))]);
   };
   main.replaceChildren(
     sectionHeader("Limits", "What the organization uses against the limits this installation sets."),
     h("section", { class: "card" }, limitRow("Repositories", usage.repositories, String), limitRow("Git data", usage.gitData, bytes),
       limitRow("Run artifacts", usage.runArtifacts, bytes), limitRow("Artifact storage", usage.artifacts, bytes)),
     sectionHeader("Git data per repository", "Each repository's packs as the object store keeps them, and its share of the organization's."),
-    list.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), h("th", { class: "cell-number" }, "Total"), h("th", {}, "Share"))), h("tbody", {}, list.map(row)))
+    list.length ? table("Git data per repository", ["Repository", { name: "Total", number: true, sorted: "descending" }, "Share"], tableBody(list.map(row)))
       : h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet", "Their Git data shows here once there are some.")),
     unread > 0 ? h("p", { class: "usage-unread" }, (unread === 1 ? "1 repository you can't read counts" : unread + " repositories you can't read count") + " toward these too.") : "");
   const drawn = main.firstElementChild;

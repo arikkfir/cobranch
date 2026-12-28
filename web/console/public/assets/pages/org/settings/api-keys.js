@@ -9,6 +9,7 @@ import { changeRoles, rolesMenu } from "../../../lib/organization.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -60,37 +61,36 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
     const revokedAt = newest(k, (s) => s.revokedAt);
     const usedAt = newest(k, (s) => s.lastUsedAt);
     const keyGone = !working.length;
-    return h("tr", { class: keyGone ? "row-muted" : "", "data-filter": k.name.toLowerCase() },
-      h("td", { class: "cell-two-lines" }, h("span", {}, k.name), hint ? h("code", {}, "cbk_…" + hint) : null),
-      h("td", {}, keyGone ? h("span", { class: "tag" }, revokedAt ? "Revoked" : "Expired")
+    return tableRow([
+      cell(cellLines(k.name, hint ? h("code", {}, "cbk_…" + hint) : null)),
+      cell(keyGone ? h("span", { class: "tag" }, revokedAt ? "Revoked" : "Expired")
         : grants ? rolesMenu(k.roles, "The roles " + k.name + " holds", (grantedRoles, revokedRoles) =>
           saveRoles(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path + "/" + k.id + "/roles", { roleID: r.id }), (r) => api("DELETE", path + "/" + k.id + "/roles/" + r.id))), true)
-          : k.roles.length ? k.roles.map((r) => h("span", { class: "tag tone-info" }, r.name)) : h("span", { class: "cell-muted" }, "No role")),
-      h("td", { class: "cell-muted" }, when(k.createdAt)),
-      h("td", { class: "cell-muted" }, keyGone ? (revokedAt ? "revoked " + ago(revokedAt) : "expired " + ago(newest(k, (s) => s.expiresAt))) : usedAt ? ago(usedAt) : "never"),
-      h("td", { class: "cell-actions" }, keyGone
+          : k.roles.length ? k.roles.map((r) => h("span", { class: "tag tone-info" }, r.name)) : cellNothing("No role")),
+      mutedCell(when(k.createdAt)),
+      mutedCell(keyGone ? (revokedAt ? "revoked " + ago(revokedAt) : "expired " + ago(newest(k, (s) => s.expiresAt))) : usedAt ? ago(usedAt) : "never"),
+      actionsCell(keyGone
         ? ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete " + k.name + "?", action: "Delete", danger: true, body: h("p", {}, "No secret of it works any more; deleting it takes it off this list for good."),
           submit: () => api("DELETE", path + "/" + k.id).then(() => refresh()) }) })
         : [ghostButton("Rotate", { size: "xs", disabled: working.length >= 2, title: working.length >= 2 ? "Two secrets already work; revoke the old one first." : "A new secret beside the one that works", onclick: () => rotate(path + "/" + k.id, k, refresh) }),
-          ghostButton("Revoke", { size: "xs", onclick: () => revoke(path + "/" + k.id, k, working[0], working.length, refresh) })]));
+          ghostButton("Revoke", { size: "xs", onclick: () => revoke(path + "/" + k.id, k, working[0], working.length, refresh) })])], { muted: keyGone, "data-filter": k.name.toLowerCase() });
   };
   const rows = keys.map(row);
   const goneCount = keys.filter((k) => !k.secrets.some(live)).length;
   const count = plural(keys.length, "key") + (goneCount ? " · " + goneCount + " revoked" : "");
   const countLabel = h("span", { class: "filters-count" }, count);
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No key matches.");
-  const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Role"), h("th", {}, "Created"), h("th", {}, "Last used"), h("th", { "aria-label": "Actions" }))),
-    h("tbody", {}, rows));
+  const listing = table("API keys", ["Name", "Role", "Created", "Last used", actionsColumn], tableBody(rows));
   const filter = h("input", { type: "search", placeholder: "Filter keys", "aria-label": "Filter keys", oninput: () => {
     const q = filter.value.trim().toLowerCase();
     const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    table.hidden = !visibleCount;
+    listing.hidden = !visibleCount;
     none.hidden = !!visibleCount;
   } });
   main.replaceChildren(error.el, newKey ? reveal(newKey, () => refresh()) : "",
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "API keys"),
       h("p", { class: "section-header-description" }, "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."))),
-    ...(keys.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), countLabel), table, none]
+    ...(keys.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), countLabel), listing, none]
       : [h("div", { class: "card" }, emptyState("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself."))]));
   followLists([[path, list.tag]], still, () => drawAgain(() => showAPIKeys(org, main, can, actions, newKey), still));
 }

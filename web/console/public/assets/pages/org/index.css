@@ -6,15 +6,13 @@
 .overview { display: grid; gap: var(--space-24); }
 .overview-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-16); }
 .overview-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16); }
-.overview-repositories th.cell-number { width: 136px; }
-.overview-repository { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.overview-repositories th:not(:first-child) { width: 136px; }
 .overview-empty { padding-block: var(--space-56); }
-.overview-repository > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1199px) {
-  .overview-repositories th.cell-number { width: 96px; }
+  .overview-repositories th:not(:first-child) { width: 96px; }
 }
 @media (max-width: 768px) {
   .overview-charts { grid-template-columns: minmax(0, 1fr); }
   .overview-repositories :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(6)) { display: none; }
-  .overview-repositories th.cell-number { width: 112px; }
+  .overview-repositories th:not(:first-child) { width: 112px; }
 }

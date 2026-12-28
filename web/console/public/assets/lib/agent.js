@@ -12,13 +12,14 @@ import { checkbox, field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
-import { principal, principalFace } from "./principal.js";
+import { opensCard, principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
+import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -66,6 +67,14 @@ export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "Retired"
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
+
+// agentCell is the cell of a table that names agent a of org: its avatar, avatarSize pixels wide, beside its name over
+// line, all a link to its page that opens its card.
+export const agentCell = (org, a, line, { avatarSize = 24, ...attrs } = {}) => cell(opensCard(cellLed(avatar(a.name || a.displayName, true, avatarSize),
+  cellLines(a.name || a.displayName, line), { href: agentPage(org, a.id), "data-nav": "" }), a, { agent: true, org }), attrs);
+// heldCell is the cell beside it for what the agent holds, such as its secrets, in code on one line: nothing, a dash
+// unless it says it better, when it holds none.
+export const heldCell = (held, nothing) => (held ? codeCell(held, { class: "agent-held" }) : cell(cellNothing(nothing)));
 // taskPage is the address of a task's page, under its agent's: t's own agent's, or agent's for a task that doesn't name
 // it (TaskCost).
 export const taskPage = (org, t, agent) => agentPage(org, t.agent ? t.agent.id : agent) + "/tasks/" + t.number;

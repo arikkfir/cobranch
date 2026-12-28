@@ -4,6 +4,7 @@ import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
 import { ghostButton } from "./ui/actions.js";
 import { cardNote } from "./ui/containers.js";
+import { cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
 // The card a delivery's page shows above the selected root's log, made for the root's kind (Delivery · Root · Image,
@@ -46,7 +47,6 @@ const objectActions = { created: ["success", "Created"], configured: ["info", "C
 const worstFirst = ["degraded", "missing", "progressing", "unknown", "healthy"];
 
 const badge = (states, state) => statusWord(...(states[state] || ["neutral", capitalized(state)]));
-const none = () => h("span", { class: "cell-muted" }, "—");
 // shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
 const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
 
@@ -55,9 +55,8 @@ const card = (title, state, reportedAt, ...body) => h("section", { class: "card 
   h("div", { class: "card-header" }, h("h2", { class: "card-title" }, title, state),
     reportedAt ? h("span", { class: "card-meta", title: whenExactly(reportedAt) }, "reported " + fromNow(reportedAt)) : null), body);
 
-// table is a root's table of rows under its columns' names; cls sizes its columns.
-const table = (cls, columns, rows) => h("table", { class: "table root-table " + cls },
-  h("thead", {}, h("tr", {}, columns.map((c) => h("th", {}, c)))), h("tbody", {}, rows));
+// rootTable is a root's Table of body, called label, under its columns' names; cls sizes its columns.
+const rootTable = (label, cls, columns, body) => table(label, columns, body, { fixed: true, class: "root-table " + cls });
 
 const dependsOn = (r) => (r.dependsOn && r.dependsOn.length ? fact("Depends on", r.dependsOn.join(", "), true) : null);
 
@@ -83,10 +82,10 @@ function imageCard(r, image, look) {
   const destinations = image.destinations || [];
   const replacedCount = destinations.filter((d) => d.replacedDigest).length;
   const changeCount = destinations.filter((d) => d.state !== "present").length;
-  const would = (d) => (d.state === "differs" ? "Replace it" : d.state === "missing" ? "Copy it" : none());
-  const row = (d) => h("tr", {}, h("td", { class: "cell-mono", title: d.reference }, d.reference), h("td", {}, badge(destinationStates, d.state)),
-    dry ? h("td", { class: "cell-muted", title: d.state === "differs" ? "It holds " + d.digest : null }, would(d))
-      : h("td", { class: "cell-mono", title: d.replacedDigest || null }, d.replacedDigest ? shortDigest(d.replacedDigest) : "–"));
+  const would = (d) => (d.state === "differs" ? "Replace it" : d.state === "missing" ? "Copy it" : cellNothing());
+  const row = (d) => tableRow([codeCell(d.reference, { title: d.reference }), cell(badge(destinationStates, d.state)),
+    dry ? mutedCell(would(d), { title: d.state === "differs" ? "It holds " + d.digest : null })
+      : d.replacedDigest ? codeCell(shortDigest(d.replacedDigest), { title: d.replacedDigest }) : cell(cellNothing())]);
   return card("Image", badge(imageStates, image.state), image.reportedAt,
     h("div", { class: "facts" }, fact("Source", image.source, true), image.sourceDigest ? fact("Digest", image.sourceDigest, true) : null,
       look && !dry && replacedCount ? fact("Drift", replacedCount + " of " + plural(destinations.length, "tag") + " held another image, and "
@@ -94,7 +93,7 @@ function imageCard(r, image, look) {
       dry ? fact("Dry run", "Nothing was copied") : null, dependsOn(r)),
     section("Destinations", dry ? changeCount + " of " + plural(destinations.length, "tag") + " would change"
       : plural(destinations.length, "tag") + " · " + changeCount + " copied"),
-    destinations.length ? table("root-destinations", ["Destination", "State", dry ? "A delivery would" : "Replaced"], destinations.map(row))
+    destinations.length ? rootTable("Destinations", "root-destinations", ["Destination", "State", dry ? "A delivery would" : "Replaced"], tableBody(destinations.map(row)))
       : cardNote("It reported no destinations."));
 }
 
@@ -113,21 +112,19 @@ function bucketCard(r, bucket) {
   const changed = (bucket.objects || []).filter((o) => o.state !== "unchanged");
   const row = (o) => {
     const st = objectStates[o.state] || { tone: "neutral", word: capitalized(o.state) };
-    return h("tr", {}, h("td", { class: "cell-mono", title: o.key }, o.key), h("td", {}, statusWord(st.tone, st.word)),
-      dry ? h("td", { class: "cell-muted" }, st.would || none()) : null);
+    return tableRow([codeCell(o.key, { title: o.key }), cell(statusWord(st.tone, st.word)), dry ? mutedCell(st.would || cellNothing()) : null]);
   };
-  const rows = h("tbody", {}, changed.slice(0, shownObjectCount).map(row));
+  const body = tableBody(changed.slice(0, shownObjectCount).map(row));
   const more = changed.length > shownObjectCount ? cardNote([
     h("span", {}, "Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
       + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : "")),
-    ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { rows.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })], "root-more") : null;
+    ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { body.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })], "root-more") : null;
   return card("Bucket", badge(bucketStates, bucket.state), bucket.reportedAt,
     h("div", { class: "facts" }, fact("Source", bucket.source, true),
       fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, true),
       fact("Objects", countsSentence(counts)), dry ? fact("Dry run", "Nothing was written or deleted") : null, dependsOn(r)),
     section("Objects", changedCount + (dry ? " would change of " : " changed of ") + totalCount),
-    changed.length ? [h("table", { class: "table root-table " + (dry ? "root-destinations" : "root-objects-written") },
-      h("thead", {}, h("tr", {}, ["Object", "State", dry ? "A delivery would" : null].filter(Boolean).map((c) => h("th", {}, c)))), rows), more]
+    changed.length ? [rootTable("Objects", dry ? "root-destinations" : "root-objects-written", ["Object", "State", dry ? "A delivery would" : null], body), more]
       : cardNote(changedCount ? "It reported none of the objects it changed." : "Every object already matched: nothing to write or delete."));
 }
 
@@ -145,12 +142,11 @@ export const resultsSentence = (resources) => [resources.length + " planned", ..
   .filter(([n]) => n).map(([n, word]) => n + " " + word)].join(" · ");
 
 // resultCell is how the apply ended for a resource, with Terraform's error beneath the badge of one that failed.
-const resultCell = (res) => (res.error ? h("td", { class: "cell-two-lines" }, h("span", {}, badge(resourceResults, res.result)), h("span", {}, res.error))
-  : h("td", {}, res.result ? badge(resourceResults, res.result) : none()));
+const resultCell = (res) => cell(res.error ? cellLines(badge(resourceResults, res.result), res.error) : res.result ? badge(resourceResults, res.result) : cellNothing());
 
 // outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
-const outputsTable = (outputs) => table("root-outputs", ["Output", "Value"], outputs.map((o) => h("tr", {}, h("td", { class: "cell-mono", title: o.name }, o.name),
-  o.sensitive ? h("td", {}, statusWord("neutral", "Sensitive")) : h("td", { class: "cell-mono" }, o.value || none()))));
+const outputsTable = (outputs) => rootTable("Outputs", "root-outputs", ["Output", "Value"], tableBody(outputs.map((o) => tableRow([codeCell(o.name, { title: o.name }),
+  o.sensitive ? cell(statusWord("neutral", "Sensitive")) : codeCell(o.value || cellNothing())]))));
 
 // terraformCard is a Terraform root's card: why it failed, its plan's counts, each resource the plan touches with what
 // it does to it, the names of the attributes it changes and, once its apply ended, how it ended for the resource, and
@@ -161,9 +157,8 @@ function terraformCard(r, terraform) {
   const outputs = terraform.outputs || [];
   const failed = terraform.state === "failed";
   const ended = resources.some((res) => res.result);
-  const row = (res) => h("tr", {}, h("td", { class: "cell-mono", title: res.address }, res.address),
-    h("td", {}, badge(resourceActions, resourceAction(res.actions || []))),
-    h("td", { class: "cell-mono" }, res.attributes && res.attributes.length ? res.attributes.join(", ") : "–"), ended ? resultCell(res) : null);
+  const row = (res) => tableRow([codeCell(res.address, { title: res.address }), cell(badge(resourceActions, resourceAction(res.actions || []))),
+    codeCell(res.attributes && res.attributes.length ? res.attributes.join(", ") : cellNothing()), ended ? resultCell(res) : null]);
   const meta = !resources.length ? "none touched" : failed && ended ? resultsSentence(resources)
     : failed ? resources.length + " planned · which of them were applied is only in the log"
       : resources.length + (terraform.state === "planned" || terraform.state === "applying" ? " planned" : " touched") + " · the plan’s values are never shown";
@@ -172,8 +167,7 @@ function terraformCard(r, terraform) {
   return card("Terraform", badge(terraformStates, terraform.state), terraform.reportedAt,
     h("div", { class: "facts" }, failed && reason ? fact("Reason", reason) : null, fact("Plan", planSentence(terraform)), dependsOn(r)),
     section("Resources", meta),
-    resources.length ? [table(ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null]
-      .filter(Boolean), resources.map(row)),
+    resources.length ? [rootTable("Resources", ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null], tableBody(resources.map(row))),
     resources.length >= reportedResourceCount ? cardNote("Showing the first " + resources.length + " resources its plan touches; its log has them all.") : null]
       : cardNote(failed ? "It failed before its plan was reported." : "Its plan touches no resources: what is live matches the commit."),
     outputs.length ? [section("Outputs", plural(outputs.length, "output") + (sensitiveCount ? " · " + sensitiveCount + " sensitive" : "")), outputsTable(outputs)] : null);
@@ -197,12 +191,11 @@ export const objectsSentence = (objects) => [objects.length + " applied", ...wor
 // objectsTable is the objects a root applied, as its environment holds them now, and those it pruned: each with its
 // kind, what the delivery's apply did to it, its health and how much of it is ready. A pruned one has neither, though
 // a torn-down environment's last inventory still holds what it last read of it.
-const objectsTable = (objects) => table("root-objects", ["Object", "Kind", "Apply", "Health", "Ready"], objects.map((o) => {
+const objectsTable = (objects) => rootTable("Objects", "root-objects", ["Object", "Kind", "Apply", "Health", "Ready"], tableBody(objects.map((o) => {
   const pruned = o.action === "pruned";
-  return h("tr", {}, h("td", { class: "cell-mono", title: (o.namespace ? o.namespace + "/" : "") + o.name }, o.name),
-    h("td", { class: "cell-muted" }, o.kind), h("td", {}, o.action ? badge(objectActions, o.action) : none()),
-    h("td", { title: pruned ? null : o.message || null }, pruned ? none() : healthBadge(o.health)), h("td", {}, pruned ? none() : o.readiness || none()));
-}));
+  return tableRow([codeCell(o.name, { title: (o.namespace ? o.namespace + "/" : "") + o.name }), mutedCell(o.kind), cell(o.action ? badge(objectActions, o.action) : cellNothing()),
+    cell(pruned ? cellNothing() : healthBadge(o.health), { title: pruned ? null : o.message || null }), cell(pruned ? cellNothing() : o.readiness || cellNothing())]);
+})));
 
 // prunedSentence counts the objects of a root that holds none but those its delivery pruned: 3 objects pruned.
 const prunedSentence = (objects) => plural(objects.length, "object") + " pruned";

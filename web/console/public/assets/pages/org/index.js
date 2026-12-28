@@ -8,6 +8,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { cellLed, codeCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { bars, figure } from "../../lib/ui/data.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
@@ -98,14 +99,11 @@ const charts = (o, p) => h("div", { class: "overview-charts" },
 // byRepository is the Card of the repositories the viewer reads that saw anything in the period, costliest first:
 // each one's commits, merges, tasks, spend and job minutes.
 function byRepository(org, o, p) {
-  const columns = ["Commits", "Merged", "Tasks", "Spend", "Job minutes"];
-  const row = (r) => h("tr", {},
-    h("td", {}, h("span", { class: "overview-repository" }, icon("folder-git-2"), h("a", { class: "cell-mono", href: base + org.slug + "/" + r.repository, "data-nav": "" }, r.repository))),
-    [count(r.commits), count(r.merged), count(r.tasks), dollars(r.spentUSD), count(r.jobMinutes)].map((v) => h("td", { class: "cell-number" }, v)));
+  const columns = ["Repository", { name: "Commits", number: true }, { name: "Merged", number: true }, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Job minutes", number: true }];
+  const row = (r) => tableRow([codeCell(cellLed(icon("folder-git-2"), r.repository, { href: base + org.slug + "/" + r.repository, "data-nav": "" })),
+    [count(r.commits), count(r.merged), count(r.tasks), dollars(r.spentUSD), count(r.jobMinutes)].map((v) => numberCell(v))]);
   return h("section", { class: "card" },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "By repository"), h("span", { class: "card-meta" }, p.caption)),
-    o.byRepository.length ? h("table", { class: "table overview-repositories" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Repository"), columns.map((c) => h("th", { class: "cell-number" }, c)))),
-      h("tbody", {}, o.byRepository.map(row)))
+    o.byRepository.length ? table("By repository", columns, tableBody(o.byRepository.map(row)), { class: "overview-repositories" })
       : cardNote("Nothing happened in the repositories you read " + p.phrase + "."));
 }

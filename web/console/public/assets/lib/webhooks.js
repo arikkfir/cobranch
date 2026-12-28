@@ -8,6 +8,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -40,11 +41,11 @@ const formatOf = (w) => (w.bodyFormat === "text" ? "Wrapped as text" : "Event as
 // without it, as the rest of the list still does.
 const newestDelivery = (path) => readTagged(path).catch((err) => ([403, 404].includes(err.status) ? null : Promise.reject(err)));
 
-// lastDelivery is a webhook's Last delivery cell: how its newest delivery stands and when, or that it has none.
+// lastDelivery is what a webhook's Last delivery cell holds: how its newest delivery stands and when, or that it has none.
 function lastDelivery(d) {
-  if (!d) return h("td", { class: "cell-muted" }, "None yet");
+  if (!d) return cellNothing("None yet");
   const at = d.state === "pending" ? (d.attemptCount ? "next at " + clock(d.dueAt) : "queued " + fromNow(d.queuedAt)) : fromNow(d.endedAt || d.queuedAt);
-  return h("td", {}, h("div", { class: "webhook-last" }, statusWord(...standingOf(d)), h("span", { class: "cell-muted" }, at)));
+  return cellLines(statusWord(...standingOf(d)), at);
 }
 
 // webhooksSections lists the webhooks at path, an organization's or a repository's, each with its receiver, how it
@@ -64,16 +65,16 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   const addButton = () => primaryButton("Add webhook", { glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
   if (actions) actions.replaceChildren(addButton());
   const ifMatch = (w) => ({ "If-Match": '"' + w.version + '"' });
-  const row = (w, i) => h("tr", {},
-    h("td", { class: "cell-two-lines" }, h("code", { title: w.url }, w.url), h("span", {}, formatOf(w))),
-    h("td", {}, h("div", { class: "webhook-events" }, eventTags(w.events)),
-      w.branches.length || w.issues.length ? h("div", { class: "webhook-watch" }, h("span", { class: "cell-muted" }, "Only"), watchTags(w)) : null),
-    lasts[i] ? lastDelivery(lasts[i].data.deliveries[0]) : h("td", {}),
-    h("td", { class: "cell-actions" }, lasts[i] ? ghostButton("Deliveries", { size: "xs", onclick: () => showDeliveries(item(w), w).catch(fail) }) : null,
+  const row = (w, i) => tableRow([
+    cell(cellLines(h("code", { title: w.url }, w.url), formatOf(w)), { wide: true }),
+    cell([h("div", { class: "webhook-events" }, eventTags(w.events)),
+      w.branches.length || w.issues.length ? h("div", { class: "webhook-watch" }, h("span", {}, "Only"), watchTags(w)) : null]),
+    cell(lasts[i] ? lastDelivery(lasts[i].data.deliveries[0]) : null),
+    actionsCell([lasts[i] ? ghostButton("Deliveries", { size: "xs", onclick: () => showDeliveries(item(w), w).catch(fail) }) : null,
       ghostButton("Change", { size: "xs", onclick: () => changeWebhook(item(w), w, ifMatch(w), list, inRepository) }),
       ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete the webhook to " + hostOf(w.url) + "?", action: "Delete", danger: true,
         body: h("p", {}, "Cobranch stops posting to it, and its deliveries go with it."),
-        submit: () => api("DELETE", item(w), undefined, ifMatch(w)).then(render) }) })));
+        submit: () => api("DELETE", item(w), undefined, ifMatch(w)).then(render) }) })])]);
   const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Webhooks"),
     h("p", { class: "section-header-description" }, description)), actions ? null : addButton());
   if (follow) [[path, answer.tag], ...list.flatMap((w, i) => (lasts[i] ? [[newest(w), lasts[i].tag]] : []))].forEach(([p, tag]) => follow(p, tag));
@@ -81,8 +82,7 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   return [
     shown ? reveal(shown) : "",
     header,
-    list.length ? h("table", { class: "table webhooks-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Receiver"), h("th", {}, "Events"), h("th", {}, "Last delivery"),
-      h("th", { "aria-label": "Actions" }))), h("tbody", {}, list.map(row)))
+    list.length ? table("Webhooks", ["Receiver", "Events", "Last delivery", actionsColumn], tableBody(list.map(row)), { fixed: true, class: "webhooks-table" })
       : emptyState("send", "No webhooks yet",
         "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger.", addButton()),
   ];

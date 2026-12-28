@@ -20,6 +20,7 @@ class Element {
     return {
       [Symbol.iterator]: () => names[Symbol.iterator](),
       contains: (name) => names.includes(name),
+      add: (...more) => keep([...new Set([...names, ...more])]),
       remove,
       toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
     };

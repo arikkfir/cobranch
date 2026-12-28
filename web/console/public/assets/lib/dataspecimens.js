@@ -3,8 +3,12 @@
 // state that a page needs and Figma lacks is drawn there first, then here.
 
 import { h } from "./dom.js";
+import { avatar, icon } from "./icons.js";
+import { branchStatusIcon, issueStatuses, statusIcon } from "./statusicons.js";
 import { states } from "./specimens.js";
-import { bars, figure, limitTone, lineOfStops, meter, rail, shareMeter } from "./ui/data.js";
+import { ghostButton, iconButton, valueButton } from "./ui/actions.js";
+import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, rail, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
+import { statusWord } from "./ui/status.js";
 
 // ground is the raised surface that a component stands on in Figma's section.
 const ground = (...parts) => h("section", { class: "card specimens-ground" }, parts);
@@ -41,6 +45,34 @@ const commits = daily([0, 2, 5, 3, 4, 3, 6, 1, 0, 4, 6, 3, 7, 4, 0, 0, 4, 5, 6, 
 const pointedAt = (days, index, held) => days.map((day, i) => (i === index ? { ...day, "data-held": held } : day));
 const lone = (amount) => daily(tasks.map((_, i) => (i === tasks.length - 1 ? amount : 0)), "tasks");
 
+const noa = () => cellLed(avatar("Noa Levi"), "Noa Levi"), builder = () => cellLed(avatar("Builder", true), "Builder");
+const tag = (tone, words) => h("span", { class: "tag tone-" + tone }, words);
+const issueKey = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
+
+// headCells are the columns of a Table for each state of its header cell, named after it, and heads is the Table.
+const headCells = ["Default", { name: "Number", number: true }, { name: "Sorted", sorted: "descending" }, { name: "Sorted the other way", sorted: "ascending" }, { name: "Movable, pointed at", draggable: "true", resize: () => null, "data-held": "hover" },
+  { name: "Focus", sort: () => null }, actionsColumn];
+const heads = () => {
+  const drawn = table("Header cells", headCells, tableBody(), { class: "specimens-wide" });
+  drawn.querySelector("button").setAttribute("data-held", "focus");
+  return drawn;
+};
+// cells are the Table cell in each of its kinds, by the kind's name.
+const cells = [["Text", cell("Production")], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
+  ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
+  ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
+  ["Issue", cell(cellIssue([statusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [tag("warning", "Blocked by KF-57")]), { wide: true })],
+  ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))],
+  ["Tags", cell(cellTags([tag("danger", "bug"), tag("info", "api")]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
+  ["Menu", menuCell(valueButton("High", { size: "xs" }))], ["Actions", actionsCell([ghostButton("Rotate", { size: "xs" }), iconButton("ellipsis", "More")])]];
+// rows are the Table row in each of its states, by the state's name.
+const rows = [["Default", {}], ["Hover", { "data-held": "hover" }], ["Selected", { selected: true }], ["Muted", { muted: true }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
+  .map(([name, state]) => tableRow([cell(name), cell("Rotate the signing keys"), cell(noa()), mutedCell("35 min ago"), numberCell("12")], state));
+const inReview = () => [statusIcon(issueStatuses.in_review), "In review", 2];
+// groups are the Table group as a row of a table, in each of its states.
+const groups = (columnCount) => [groupRow(...inReview(), columnCount, { open: true, toggle: () => null }), tableRow([cell("Open"), cell(noa())]), groupRow(avatar("Noa Levi"), "Noa Levi", 1, columnCount, { level: 2, open: true, toggle: () => null }), tableRow([cell("Second level"), cell(noa())]),
+  groupRow(statusIcon(issueStatuses.delivered), "Delivered", 14, columnCount, { open: false, toggle: () => null }), groupRow(...inReview(), columnCount, { open: true, toggle: () => null, "data-held": "focus" }), tableRow([cell("Focus"), cell(noa())])];
+
 // dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const dataSpecimens = (section) => [
   section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. In a row of a list the line is one picture of dots, which says all of its stops.",
@@ -66,4 +98,11 @@ export const dataSpecimens = (section) => [
       ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
       ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
       .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), h("section", { class: "card specimens-ground specimens-card" }, drawn))))),
+  section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. A group heads the rows that share a value, over a table of its own or as a row that opens and closes them. Narrower than its columns, a table scrolls sideways inside its ground.",
+    [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), menuCell(), actionsCell()"], ["Table group", "groupHead(), groupRow()"]],
+    table("Repositories", ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", noa(), "2 min ago", "27"], ["catalogue", builder(), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]]
+      .map(([name, who, when, count], i) => tableRow([codeCell(name), cell(who), mutedCell(when), numberCell(count)], i === 1 ? { "data-held": "hover" } : {}))), { class: "specimens-wide" }),
+    heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { class: "specimens-wide" }),
+    table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" }),
+    groupHead(...inReview()), table("Groups", ["Group", "Assignee"], tableBody(groups(2)), { class: "specimens-wide" })),
 ];

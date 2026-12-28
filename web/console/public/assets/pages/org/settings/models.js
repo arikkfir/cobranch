@@ -11,6 +11,7 @@ import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellNothing, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
@@ -109,27 +110,26 @@ function removeProvider(org, p, refresh) {
 // failed.
 function modelsTable(org, models, providers, refresh, fail) {
   const usedBy = (m) => m.agents.length ? h("span", { class: "settings-models-agents" }, m.agents.map((a) =>
-    principal(a, { agent: true, org }))) : h("span", { class: "cell-muted" }, "No agent");
+    principal(a, { agent: true, org }))) : cellNothing("No agent");
   const tag = (m) => !m.listed ? h("span", { class: "tag tone-warning" }, "Unlisted")
     : m.deprecationDate ? h("span", { class: "tag tone-warning" }, retires(m.deprecationDate)) : "";
-  const row = (m) => h("tr", { "data-filter": m.name.toLowerCase() },
-    h("td", {}, h("span", { class: "settings-models-name" }, h("code", {}, m.name), tag(m))), h("td", {}, providerName(m.provider)),
-    ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => h("td", {}, h("code", {}, dollars(price)))), h("td", {}, usedBy(m)),
-    h("td", {}, m.default ? h("span", { class: "tag tone-info" }, icon("check"), "Default") : ""),
-    h("td", { class: "cell-actions" }, m.default || !m.listed ? "" : more("More for " + m.name, [
-      ["Make default", "check", () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail)]])));
+  const row = (m) => tableRow([
+    cell(h("span", { class: "settings-models-name" }, h("code", {}, m.name), tag(m))), cell(providerName(m.provider)),
+    ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => cell(h("code", {}, dollars(price)))), cell(usedBy(m)),
+    cell(m.default ? h("span", { class: "tag tone-info" }, icon("check"), "Default") : null),
+    actionsCell(m.default || !m.listed ? null : more("More for " + m.name, [
+      ["Make default", "check", () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail)]]))], { "data-filter": m.name.toLowerCase() });
   const rows = models.map(row);
-  const table = h("table", { class: "table settings-models" }, h("thead", {}, h("tr", {}, ["Model", "Provider", "Input", "Cache read", "Output", "Used by", "Default"].map((t) => h("th", {}, t)),
-    h("th", { "aria-label": "Actions" }))), h("tbody", {}, rows));
+  const listing = table("Models", ["Model", "Provider", "Input", "Cache read", "Output", "Used by", "Default", actionsColumn], tableBody(rows), { class: "settings-models" });
   const none = h("p", { class: "filters-count", hidden: true }, "No model matches.");
   const filter = h("input", { type: "search", placeholder: "Filter models", "aria-label": "Filter models", oninput: () => {
     const q = filter.value.trim().toLowerCase();
     const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    table.hidden = !visibleCount;
+    listing.hidden = !visibleCount;
     none.hidden = !!visibleCount;
   } });
   const providerCount = new Set(models.map((m) => m.provider)).size;
   return [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter),
     h("span", { class: "filters-count" }, plural(models.length, "model") + " · " + plural(providerCount || providers.length, "provider"))),
-    table, none, h("p", { class: "settings-models-note" }, "Unlisted: LiteLLM no longer lists it, so no agent newly picks it; it stays, at its last prices, while an agent runs on it.")];
+    listing, none, h("p", { class: "settings-models-note" }, "Unlisted: LiteLLM no longer lists it, so no agent newly picks it; it stays, at its last prices, while an agent runs on it.")];
 }

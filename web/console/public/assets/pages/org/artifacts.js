@@ -7,6 +7,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { segmentedControl } from "../../lib/ui/actions.js";
+import { cell, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 // nav puts Artifacts in the sidebar after Agents, with the artifacts the viewer may open under it.
 export const nav = { label: "Artifacts", order: 60, icon: "file", items: artifactItems };
@@ -61,20 +62,19 @@ async function showArtifacts(org, main) {
     return follow();
   }
   const refilter = (q) => go(listPath(org, q), true);
-  const tbody = h("tbody", {});
+  const body = tableBody();
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No artifact matches.");
   const filter = search("Filter artifacts", () => draw());
-  const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Name", "Repository", "Produced by", "Access", "Updated"].map((t) => h("th", {}, t)))), tbody);
-  const row = (a) => h("tr", {}, nameCell(org, a, "file", [formats[a.mediaType], kinds[a.kind].word].filter(Boolean).join(" · ")),
-    h("td", {}, a.repository ? h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, h("code", { class: "cell-mono" }, a.repository.slug))
-      : h("span", { class: "cell-muted" }, listedOnly(a) ? "" : "None")),
-    h("td", {}, producer(org, a)), accessCell(a, a.repository && reposByID.get(a.repository.id), false), h("td", { class: "cell-muted" }, a.updatedAt ? updatedLabel(a.updatedAt) : ""));
+  const listing = table("Artifacts", ["Name", "Repository", "Produced by", "Access", "Updated"], body);
+  const row = (a) => tableRow([nameCell(org, a, "file", [formats[a.mediaType], kinds[a.kind].word].filter(Boolean).join(" · ")),
+    a.repository ? codeCell(h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, a.repository.slug)) : cell(listedOnly(a) ? null : cellNothing("None")),
+    cell(producer(org, a)), accessCell(a, a.repository && reposByID.get(a.repository.id), false), mutedCell(a.updatedAt ? updatedLabel(a.updatedAt) : "")]);
   const rows = new Map(list.map((a) => [a, row(a)]));
   const count = h("span", { class: "filters-count" });
   const draw = () => {
     const shownArtifacts = list.filter(filter.matches);
-    tbody.replaceChildren(...shownArtifacts.map((a) => rows.get(a)));
-    table.hidden = !shownArtifacts.length;
+    body.replaceChildren(...shownArtifacts.map((a) => rows.get(a)));
+    listing.hidden = !shownArtifacts.length;
     none.hidden = !!shownArtifacts.length;
     count.textContent = shownArtifacts.length === 1 ? "1 artifact" : shownArtifacts.length + " artifacts";
   };
@@ -88,6 +88,6 @@ async function showArtifacts(org, main) {
   draw();
   main.replaceChildren(header, h("div", { class: "filters" }, filter.el, h("span", { class: "artifact-spacer" }),
     filterMenu("repository", "folder-git-2", "Any repository", repoOptions, refilter), scope,
-    filterMenu("kind", "file", "Any kind", kindOptions("Any kind"), refilter), count), table, none);
+    filterMenu("kind", "file", "Any kind", kindOptions("Any kind"), refilter), count), listing, none);
   follow();
 }

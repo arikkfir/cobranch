@@ -9,6 +9,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, codeCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -108,14 +109,12 @@ function tokensCard(tokens, refresh, fail) {
   };
   const revoke = (t) => ask("Revoke " + t.name + "?", "Whatever uses it stops working at once. This can't be undone.", "Revoke",
     () => api("DELETE", "/me/tokens/" + t.id).then(() => refresh()));
-  const row = (t) => h("tr", {}, h("td", {}, h("div", { class: "row-text" }, h("code", { class: "cell-mono" }, t.name), h("span", { class: "row-meta", title: t.permissions.join(", ") }, scope(t)))),
-    h("td", {}, ago(t.createdAt)), h("td", {}, t.lastUsedAt ? ago(t.lastUsedAt) : "never"), h("td", {}, ends(t)),
-    h("td", { class: "cell-actions" },
-      iconButton("pencil", "Edit permissions of " + t.name, { title: "Edit permissions", onclick: () => editToken(t, refresh) }),
-      iconButton("x", "Revoke " + t.name, { title: "Revoke", onclick: () => revoke(t).catch(fail) })));
+  const row = (t) => tableRow([cell(cellLines(h("code", {}, t.name), h("span", { title: t.permissions.join(", ") }, scope(t))), { wide: true }),
+    cell(ago(t.createdAt)), cell(t.lastUsedAt ? ago(t.lastUsedAt) : "never"), cell(ends(t)),
+    actionsCell([iconButton("pencil", "Edit permissions of " + t.name, { title: "Edit permissions", onclick: () => editToken(t, refresh) }),
+      iconButton("x", "Revoke " + t.name, { title: "Revoke", onclick: () => revoke(t).catch(fail) })])]);
   return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", secondaryButton("New token", { size: "xs", glyph: "plus", onclick: () => newToken(refresh) }),
-    tokens.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Token", "Created", "Last used", "Expires"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, tokens.map(row)))
+    tokens.length ? table("Personal tokens", ["Token", "Created", "Last used", "Expires", actionsColumn], tableBody(tokens.map(row)))
       : emptyState("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
 }
 
@@ -125,13 +124,11 @@ function appsCard(apps, refresh, fail) {
   const orgNames = new Map(orgs.map((o) => [o.id, o.name]));
   const end = (a) => ask("End " + a.app.name + "'s access?", a.app.name + " stops acting as you at once, and its tokens stop working. It can ask you again.", "End access",
     () => api("DELETE", "/me/connected-apps/" + a.id).then(() => refresh()));
-  const twoLines = (first, second) => h("div", { class: "row-text" }, h("span", {}, first), h("span", { class: "row-meta" }, second));
-  const row = (a) => h("tr", {}, h("td", {}, twoLines(a.app.name, appFrom(a))), h("td", {}, twoLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
-    h("td", {}, ago(a.createdAt)), h("td", {}, a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
-    h("td", { class: "cell-actions" }, ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) })));
+  const row = (a) => tableRow([cell(cellLines(a.app.name, appFrom(a)), { wide: true }), cell(cellLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
+    cell(ago(a.createdAt)), cell(a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
+    actionsCell(ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) }))]);
   return card("Connected apps", apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null, null,
-    apps.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["App", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, apps.map(row)))
+    apps.length ? table("Connected apps", ["App", "Access", "Approved", "Last acted", actionsColumn], tableBody(apps.map(row)))
       : h("div", { class: "empty-centred" }, emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
 }
 
@@ -140,11 +137,10 @@ function appsCard(apps, refresh, fail) {
 function keysCard(keys, refresh, fail) {
   const remove = (k) => ask("Delete " + k.name + "?", "Git over SSH no longer signs in with it. This can't be undone.", "Delete",
     () => api("DELETE", "/me/ssh-keys/" + k.id).then(() => refresh()));
-  const row = (k) => h("tr", {}, h("td", {}, k.name), h("td", { class: "cell-mono cell-muted" }, k.fingerprint), h("td", {}, ago(k.createdAt)),
-    h("td", {}, iconButton("x", "Delete " + k.name, { title: "Delete", onclick: () => remove(k).catch(fail) })));
+  const row = (k) => tableRow([cell(k.name, { wide: true }), codeCell(k.fingerprint), cell(ago(k.createdAt)),
+    actionsCell(iconButton("x", "Delete " + k.name, { title: "Delete", onclick: () => remove(k).catch(fail) }))]);
   return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }),
-    keys.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Key", "Fingerprint", "Added"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, keys.map(row)))
+    keys.length ? table("SSH keys", ["Key", "Fingerprint", "Added", actionsColumn], tableBody(keys.map(row)))
       : emptyState("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
 }
 
@@ -168,12 +164,11 @@ const accessRoles = { lister: "Lists your artifacts", viewer: "Reads your artifa
 function accessCard(grants, refresh, fail) {
   const unshare = (g) => ask("Stop sharing with " + g.displayName + "?", "They keep what is shared with them one artifact at a time, and what their own roles reach.", "Stop sharing",
     () => api("DELETE", "/me/artifact-access/" + g.principalID).then(() => refresh()));
-  const row = (g) => h("tr", {}, h("td", {}, principal(g, { org: g.org, record: g.record })),
-    h("td", {}, accessRoles[g.role] || g.role),
-    h("td", {}, iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g).catch(fail) })));
+  const row = (g) => tableRow([cell(principal(g, { org: g.org, record: g.record }), { wide: true }),
+    cell(accessRoles[g.role] || g.role),
+    actionsCell(iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g).catch(fail) }))]);
   return card("Artifact access", grants.length === 1 ? "1 grant" : grants.length + " grants", secondaryButton("Share", { size: "xs", glyph: "plus", onclick: () => shareArtifacts(refresh, fail) }),
-    grants.length ? h("table", { class: "table listing" }, h("thead", {}, h("tr", {}, ["Who", "Access"].map((t) => h("th", {}, t)), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, grants.map(row)))
+    grants.length ? table("Artifact access", ["Who", "Access", actionsColumn], tableBody(grants.map(row)))
       : emptyState("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
 }
 

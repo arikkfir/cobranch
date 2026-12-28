@@ -1,16 +1,11 @@
 /* Settings · Webhooks, an organization's and a repository's: the table's columns at the widths the screen draws them,
    Receiver taking the rest, the line of what a webhook watches, the signing secret shown once, the Add and Change
    dialog's fields, and the lines of the Deliveries dialog. Layout only: the components are components.css's and ui/'s. */
-.webhooks-table { table-layout: fixed; }
 .webhooks-table th:nth-child(2) { width: 296px; }
 .webhooks-table th:nth-child(3) { width: 176px; }
 .webhooks-table th:nth-child(4) { width: 244px; }
-.webhooks-table td.cell-actions > * + * { margin-left: var(--space-4); }
-.webhooks-table td.cell-two-lines > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .webhook-events { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.webhook-watch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-6); }
-.webhook-last { display: grid; justify-items: start; gap: var(--space-2); }
-.webhook-last > .cell-muted { font: var(--text-small-regular); }
+.webhook-watch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-6); color: var(--color-fg-muted); }
 
 .webhook-secret-title { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
 .webhook-secret-title > .icon { color: var(--tone-fg); }
