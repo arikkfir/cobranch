@@ -3,7 +3,7 @@
 // group holds first, then each group's issues as it scrolls into sight, a page at a time. It follows those counts, and
 // the pages of the groups in sight, and once one changes it puts the issues of that group in their new order, drawing
 // again only those that changed, so the viewer's selection, scroll and focus stay. A group that comes back into sight
-// asks with the ETags it read, so it shows what changed meanwhile. A change waits while a menu or a dialog is open, or
+// asks with the ETags it read, so it shows what changed meanwhile. A change waits while a dialog or a menu of the page is open, or
 // while the layout is busy, as with a card being dragged.
 //
 // A layout is an object t that createGroups makes. It holds the layout's options, what it shows and its groups
@@ -15,6 +15,7 @@ import { api, apiPage } from "./api.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
 import { burstMillis } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
+import { pageCovered } from "./popovers.js";
 import { config, follows } from "./state.js";
 
 // pageSize is how many issues a layout reads of a group at a time.
@@ -101,10 +102,11 @@ export async function settled(t, signal) {
   await idle(t, signal);
 }
 
-// idle waits while the viewer has a menu or a dialog open, since what it opened from may redraw, and while the layout is
-// busy. What a read answered waits too, since the viewer may have opened one, or begun a drag, while it was read.
+// idle waits while the viewer has any dialog open, or a menu of the page, since what it opened from may redraw, and
+// while the layout is busy. What a read answered waits too, since the viewer may have opened one, or begun a drag,
+// while it was read.
 async function idle(t, signal) {
-  while (!signal.aborted && (t.busyCount || document.querySelector("dialog[open], .app-popover"))) await new Promise((resolve) => setTimeout(resolve, 200));
+  while (!signal.aborted && (t.busyCount || pageCovered())) await new Promise((resolve) => setTimeout(resolve, 200));
 }
 
 // stopGroups stops following a layout's groups, once another layout takes its place.
