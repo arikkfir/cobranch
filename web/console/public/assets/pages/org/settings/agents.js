@@ -146,7 +146,7 @@ async function editor(org, a, can, models, redraw) {
 function modelPicker(models, a, current, manage) {
   const known = inCatalog(models, a);
   const usual = "From the catalog in Settings · Models; input · output prices per million tokens.";
-  // A text of the field's help, not a span, which a label draws muted: the help turns the danger colour with the picker.
+  // A text of the field's help: the help turns the danger colour with the picker.
   const help = document.createTextNode(known ? usual : "Not in the catalog. Pick another.");
   const groups = modelGroups(models || [], current);
   const offered = current && groups.some((g) => g.choices.some((c) => c.value === current));

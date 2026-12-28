@@ -45,7 +45,7 @@ export function commitReviews(path, c, can, fail, drafting, at = null) {
     .map(([n, word]) => plural(n, word)).join(" · ");
   const card = h("section", { class: "card", id: "reviews" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Reviews"),
     tally ? h("span", { class: "card-meta" }, tally) : null));
-  if (!c.reviews.length) card.append(h("div", { class: "card-body" }, h("p", { class: "muted" }, "No reviews of ", commitLink(at, c.sha), " yet.")));
+  if (!c.reviews.length) card.append(h("div", { class: "card-body" }, h("p", { class: "caption" }, "No reviews of ", commitLink(at, c.sha), " yet.")));
   else card.append(h("ul", { class: "list" }, latest.map((r) => reviewItem(at, c, r))));
   if (earlier.length) card.append(h("details", { class: "earlier-reviews" }, h("summary", {}, plural(earlier.length, "earlier review")),
     h("ul", { class: "list" }, earlier.map((r) => reviewItem(at, c, r, true)))));
