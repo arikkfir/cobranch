@@ -77,7 +77,7 @@ The **controller** is a workload the product design did not list: the push worke
 
 ## Deployment
 
-The chart runs ten Deployments, one CronJob, a second with `backup.url` ([backups](./backups.mdx)), a migration Job per upgrade and optionally PostgreSQL. The [Helm chart design](./helm-chart.mdx#what-the-chart-installs) details what its first slice installs.
+The chart runs ten Deployments, one CronJob, a second with `backup.url` ([backups](./backups.mdx)), a migration Job per upgrade, a second with `seed.enabled` ([demo data](./helm-chart.mdx#demo-data)), and optionally PostgreSQL. The [Helm chart design](./helm-chart.mdx#what-the-chart-installs) details what its first slice installs.
 
 <Flow
   id="fig-images"
@@ -124,7 +124,7 @@ The chart runs ten Deployments, one CronJob, a second with `backup.url` ([backup
       { points: [[480, 262], [512, 262], [512, 478], [544, 478]], dashed: true },
     ]}
 >
-  The `cobranch` image runs `cobranch <workload>`: `auth-server`, `graphql-server`, `rest-server`, `admin-server`, `git-server`, `push-worker`, `mirror-worker`, `controller`, `mcp-server`, `maintenance`, `backup` or `migrate`.
+  The `cobranch` image runs `cobranch <workload>`: `auth-server`, `graphql-server`, `rest-server`, `admin-server`, `git-server`, `push-worker`, `mirror-worker`, `controller`, `mcp-server`, `maintenance`, `backup`, `migrate` or `seed`.
 </Flow>
 
 | Workload                    | Kind                      | Replicas                       | Disk                                     | Kubernetes access                                                                          |
@@ -143,6 +143,7 @@ The chart runs ten Deployments, one CronJob, a second with `backup.url` ([backup
 | Maintenance                 | CronJob, hourly           | 1                              | Ephemeral volume, for repacking          | No token                                                                                   |
 | Backup, with `backup.url`   | CronJob, daily by default | 1                              | None, or `backup.volume` for a directory | No token                                                                                   |
 | Migration                   | Job, per upgrade          | 1                              | None                                     | No token                                                                                   |
+| Seed, with `seed.enabled`   | Job, per upgrade          | 1                              | Ephemeral volume, for what it pushes     | No token                                                                                   |
 | PostgreSQL                  | StatefulSet, optional     | 1                              | Persistent volume                        | No token                                                                                   |
 
 No workload elects a leader. Replicas share work by claiming rows in PostgreSQL (`FOR UPDATE SKIP LOCKED`), so a dead replica only delays its claimed rows until their lease expires. Every Deployment gets a disruption budget of one and rolls out by surging; the chart sets no autoscaler.
@@ -311,7 +312,7 @@ The APIs have exceptions too. Their `v1` changes are additive ([pagination, vers
 - **Removals wait a release.** A release adds columns and tables first, and stops reading old ones; a later release drops what neither it nor the release before it reads. So a rollback goes back one release at most.
 - **Long backfills are tasks.** A data migration too long for the Job runs afterwards as a controller task, in batches that resume, and the code reads both shapes until it finishes.
 - **One migrator at a time.** The Job takes an advisory lock, so two upgrades started together migrate in turn.
-- **Seed data for previews.** A second set, `db/seeds/` (Go only, with its own version table), runs in the same Job after the schema's migrations, only when the chart turns seeding on, as preview installations do ([Helm chart](./helm-chart.mdx)).
+- **Seed data for previews.** A second set, `db/seeds/` (Go only, with its own version table), runs in the same Job after the schema's migrations, only when the chart turns seeding on, as preview installations do. What fills the Console's screens is no part of it: `cobranch seed` adds that once the servers answer ([Demo data](./helm-chart.mdx#demo-data)).
 
 ## Data model
 
@@ -1095,7 +1096,7 @@ Metrics are OpenTelemetry's too ([monitoring](./monitoring.mdx)): how long each 
 ```
 go.mod                        one module: cobranch.dev
 cmd/cobranch/                 the binary: auth-server, graphql-server, rest-server, admin-server, git-server,
-                              push-worker, mirror-worker, controller, mcp-server, maintenance, backup, migrate, agent
+                              push-worker, mirror-worker, controller, mcp-server, maintenance, backup, migrate, seed, agent
 internal/services/            domain logic: organizations, repositories, branches, annotations, events
 internal/adapters/            postgres, blob, git, kube, rest, graphql, oidc
 internal/system/              configuration, telemetry, build information
@@ -1103,7 +1104,7 @@ api/openapi.yaml              the REST contract
 api/admin.yaml                the Admin API's contract
 api/graphql/                  the GraphQL schema
 db/migrations/                numbered SQL and Go migrations
-db/seeds/                     seed data for previews, Go, run only when the chart turns seeding on
+db/seeds/                     the demo data the tests assert, Go, run only when the chart turns seeding on
 web/console/  web/back-office/  web/ui/
 sdk/go/  sdk/python/  sdk/typescript/
 chart/cobranch/               the Helm chart

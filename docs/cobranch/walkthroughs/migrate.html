@@ -23,7 +23,7 @@
     <div class="fact"><b>Wiring</b><code>cmd/cobranch/migrate.go</code>, 60 lines</div>
     <div class="fact"><b>Engine</b>goose, wrapped by <code>postgres.Schema</code> (<code>adapters/postgres/postgres.go</code>)</div>
     <div class="fact"><b>Migrations</b><code>db/migrations/</code>: 63 SQL files, embedded in the binary; no Go migrations yet</div>
-    <div class="fact"><b>Seeds</b><code>db/seeds/</code>: demo data, only with <code>COBRANCH_SEED</code></div>
+    <div class="fact"><b>Seeds</b><code>db/seeds/</code>: the demo data the tests assert, only with <code>COBRANCH_SEED</code>; <code>cobranch seed</code> adds the rest (<code>designs/helm-chart.mdx</code>)</div>
     <div class="fact"><b>Acts as</b>Nobody: no principal in the <a href="postgresql.html">audit log</a></div>
   </div>
 </section>

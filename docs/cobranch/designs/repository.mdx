@@ -77,9 +77,9 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 <Flow
   id="fig-local-stack"
   title="One address over HTTP/2, each server under a path, everything but the build in containers"
-  label="The browser, shots.js and check.js reach Caddy at localhost on the stack's port, over HTTP/2. Caddy passes /api, /graphql, /auth and /git to their servers and the rest to the Console, which serves the checkout's own files. The servers and the push worker run the binary built from the checkout, on PostgreSQL, after the migrate step added the schema and the demo data. The seed step then pushes the demo history with the chart's script"
+  label="The browser, shots.js and check.js reach Caddy at localhost on the stack's port, over HTTP/2. Caddy passes /api, /graphql, /auth and /git to their servers and the rest to the Console, which serves the checkout's own files. The servers and the push worker run the binary built from the checkout, on PostgreSQL, after the migrate step added the schema and the seeds. The seed step then does what the chart's seed Job does: cobranch seed adds organization Orchard to PostgreSQL, and the chart's script pushes the website's history to the Git server"
   groups={[
-      { x: 196, y: 8, w: 556, h: 264, label: 'Docker Compose, a project per checkout' },
+      { x: 196, y: 8, w: 556, h: 280, label: 'Docker Compose, a project per checkout' },
     ]}
   nodes={[
       { id: 'browser', x: 8, y: 40, w: 132, h: 60, title: 'Browser', lines: ['or a tool of `shots/`'] },
@@ -87,8 +87,8 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
       { id: 'console', x: 408, y: 40, w: 160, h: 60, title: '`console`', lines: ['the checkout’s files'] },
       { id: 'servers', x: 408, y: 124, w: 160, h: 60, title: 'Servers, push worker', lines: ['the checkout’s binary'] },
       { id: 'postgres', kind: 'store', x: 608, y: 124, w: 132, h: 60, title: '`postgres`' },
-      { id: 'seed', x: 212, y: 204, w: 132, h: 52, title: '`seed`', lines: ['the chart’s script'] },
-      { id: 'migrate', x: 608, y: 204, w: 132, h: 52, title: '`migrate`', lines: ['schema, demo data'] },
+      { id: 'seed', x: 212, y: 204, w: 132, h: 68, title: '`seed`', lines: ['`cobranch seed`, then', 'the chart’s script'] },
+      { id: 'migrate', x: 608, y: 204, w: 132, h: 52, title: '`migrate`', lines: ['schema, seeds'] },
     ]}
   edges={[
       { from: 'browser', to: 'front' },
@@ -96,13 +96,14 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
       { from: 'front', to: 'servers', label: '/api …' },
       { from: 'servers', to: 'postgres' },
       { from: 'seed', to: 'servers', label: 'pushes', from_side: 'right', to_side: 'bottom' },
+      { points: [[344, 260], [588, 260], [588, 168], [608, 168]], label: 'Orchard', label_at: [466, 252] },
       { from: 'migrate', to: 'postgres' },
     ]}
 />
 
 - **HTTP/2, so TLS.** A browser opens six HTTP/1.1 connections to a host at most. The Console's reads that wait for a change hold them all, and its pages then stay empty at random.
 - **The binary and the npm modules are built on the machine,** with Go's and npm's own caches, and mounted. Building the images would start from colder caches, and fails behind a proxy that signs certificates of its own, which containers don't trust.
-- **The demo history has one script,** `chart/cobranch/files/push-website.sh`, which the chart's seed Job and the stack both run.
+- **The demo data is the chart's.** Like the chart's seed Job, step `seed` runs `cobranch seed`, which adds organization [Orchard](./helm-chart.mdx#demo-data) unless it is there, and then `chart/cobranch/files/push-website.sh`, the one script of the website's history.
 - **What configures the servers is in `dev/stack.env`,** which job [`test-console`](#the-console-in-a-browser) starts the same stack with, where there is no Docker.
 - **Nothing sleeps.** Each container's health check says when it serves, and Compose starts what needs it then.
 - **The controller, the mirror worker, the MCP and Admin servers and the Back-office stay out:** the first needs a cluster, and the Console's pages need none of them to draw.

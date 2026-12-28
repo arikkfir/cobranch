@@ -52,7 +52,7 @@ func (q *Queries) ArchiveBranch(ctx context.Context, arg ArchiveBranchParams) (A
 const claimPush = `-- name: ClaimPush :one
 SELECT id, org_id, repo_id, pusher_id, received_at, committed_at, attempts, traceparent, merged_heads, ref_updates, peeled,
     tag_settings_blobs FROM pushes
-WHERE processed_at IS NULL AND retry_at <= now()
+WHERE processed_at IS NULL AND retry_at <= now() AND repo_id = coalesce($1::uuid, repo_id)
 ORDER BY retry_at, committed_at
 LIMIT 1
 FOR UPDATE SKIP LOCKED
@@ -74,9 +74,9 @@ type ClaimPushRow struct {
 }
 
 // ClaimPush locks the push that has waited longest for the push worker and may be tried now, skipping those another
-// push worker holds.
-func (q *Queries) ClaimPush(ctx context.Context) (ClaimPushRow, error) {
-	row := q.db.QueryRow(ctx, claimPush)
+// push worker holds, of the repository @repo_id names, or of any for null.
+func (q *Queries) ClaimPush(ctx context.Context, repoID *uuid.UUID) (ClaimPushRow, error) {
+	row := q.db.QueryRow(ctx, claimPush, repoID)
 	var i ClaimPushRow
 	err := row.Scan(
 		&i.ID,

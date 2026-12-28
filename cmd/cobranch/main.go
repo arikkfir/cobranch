@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,7 +17,7 @@ import (
 	"cobranch.dev/internal/system/config"
 )
 
-const usage = "usage: cobranch version | migrate | auth-server | rest-server | graphql-server | admin-server | git-server | push-worker | mirror-worker | git-hook | controller | checkout | artifacts | artifacts-check | artifacts-restore | cloud | cloud-sign-in | maintenance | backup | agent | model-proxy | mcp-server | render | release | terraform | image | bucket | install"
+const usage = "usage: cobranch version | migrate | seed | auth-server | rest-server | graphql-server | admin-server | git-server | push-worker | mirror-worker | git-hook | controller | checkout | artifacts | artifacts-check | artifacts-restore | cloud | cloud-sign-in | maintenance | backup | agent | model-proxy | mcp-server | render | release | terraform | image | bucket | install"
 
 // telemetryFlushTimeout bounds how long a workload waits, as it exits, for its last spans to be exported.
 const telemetryFlushTimeout = 5 * time.Second
@@ -39,14 +40,37 @@ func run(ctx context.Context, lookup config.Lookup, args []string, stdout, stder
 		_, _ = fmt.Fprintln(stderr, usage) // stderr is gone; nothing to tell
 		return 2
 	}
-	var err error
 	switch args[0] {
 	case "version":
 		// The version the binary was built as, so CI and operators can tell which build runs.
 		_, _ = fmt.Fprintln(stdout, buildinfo.Version()) // stdout is gone; nothing to tell
 		return 0
+	case "git-hook":
+		// Git runs the hook with the client's push on stdin, and shows its stderr to the client.
+		return runGitHook(ctx, lookup, os.Stdin, stderr)
+	}
+	err := runWorkload(ctx, lookup, args[0], stdout, stderr)
+	if errors.Is(err, errUnknownWorkload) {
+		_, _ = fmt.Fprintln(stderr, usage) // stderr is gone; nothing to tell
+		return 2
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cobranch %s: %v\n", args[0], err) // stderr is gone; nothing to tell
+		return 1
+	}
+	return 0
+}
+
+// errUnknownWorkload is a subcommand that names no workload.
+var errUnknownWorkload = errors.New("no workload has this name")
+
+// runWorkload runs the workload that subcommand name names, until it ends or ctx does.
+func runWorkload(ctx context.Context, lookup config.Lookup, name string, stdout, stderr io.Writer) (err error) {
+	switch name {
 	case "migrate":
 		err = runMigrate(ctx, lookup, stdout)
+	case "seed":
+		err = runSeed(ctx, lookup, stdout)
 	case "auth-server":
 		err = runAuthServer(ctx, lookup, stdout)
 	case "maintenance":
@@ -64,7 +88,7 @@ func run(ctx context.Context, lookup config.Lookup, args []string, stdout, stder
 	case "checkout":
 		err = runCheckout(ctx, lookup, stderr)
 	case "artifacts", "artifacts-check", "artifacts-restore", "cloud", "cloud-sign-in":
-		err = runPodCommands[args[0]](ctx, lookup, stdout)
+		err = runPodCommands[name](ctx, lookup, stdout)
 	case "terraform":
 		err = runTerraform(ctx, lookup, stdout, stderr)
 	case "image":
@@ -79,9 +103,6 @@ func run(ctx context.Context, lookup config.Lookup, args []string, stdout, stder
 		err = runModelProxy(ctx, lookup, stdout)
 	case "mcp-server":
 		err = runMCPServer(ctx, lookup, stdout)
-	case "git-hook":
-		// Git runs the hook with the client's push on stdin, and shows its stderr to the client.
-		return runGitHook(ctx, lookup, os.Stdin, stderr)
 	case restServer.workload:
 		err = runServer(ctx, lookup, stdout, restServer)
 	case graphqlServer.workload:
@@ -89,14 +110,9 @@ func run(ctx context.Context, lookup config.Lookup, args []string, stdout, stder
 	case adminServer.workload:
 		err = runServer(ctx, lookup, stdout, adminServer)
 	default:
-		_, _ = fmt.Fprintln(stderr, usage) // stderr is gone; nothing to tell
-		return 2
+		err = errUnknownWorkload
 	}
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "cobranch %s: %v\n", args[0], err) // stderr is gone; nothing to tell
-		return 1
-	}
-	return 0
+	return err
 }
 
 // runWithArguments runs the subcommand args name when it is one of those that take arguments, render, release or

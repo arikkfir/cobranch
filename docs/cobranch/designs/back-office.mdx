@@ -118,7 +118,7 @@ Choices beyond those designs are collected under [Decisions](#decisions), all Pr
 - **The same sign-in.** The Back-office sends people to the Auth server as the Console does. The return may now be a path of the Console's URL, as before, or a URL under the Back-office's; anything else returns to the Console's home.
 - **One cookie.** The session cookie is set for the nearest common parent of every Cobranch URL, the two new ones included, so one sign-in serves the Console and the Back-office; with every workload on one host it stays a `__Host-` cookie ([sessions](./sign-in-and-organizations.mdx#sessions)).
 - **Mutations from the Back-office only.** The Admin server answers CORS for the Back-office's origin alone, and takes a mutation authenticated by the cookie only as JSON from that origin, as the other APIs do for the Console's. An API key's bearer token works there as on the other APIs, with the key's own grants.
-- **Seeded users** sign in to the Back-office on a seeded installation as on the Console. None of them holds an installation grant, so a demo installation that wants one to administer it lists that user's email in `auth.admins`, as any installation names its first administrators ([previews](#previews-and-tests)).
+- **Seeded users** sign in to the Back-office on a seeded installation as on the Console. None of them holds an installation grant but the one every sign-up gets while [self-serve organizations](./sign-in-and-organizations.mdx#sign-up) are on, which Rosa of the [demo data](./helm-chart.mdx#demo-data) founded hers with, so a demo installation that wants one to administer it lists that user's email in `auth.admins`, as any installation names its first administrators ([previews](#previews-and-tests)).
 
 ## Permissions
 
