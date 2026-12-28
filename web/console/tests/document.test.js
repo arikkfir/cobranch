@@ -154,6 +154,26 @@ test("every rule of the documents' sheet can be taken from the page", async (t) 
   });
 });
 
+// The API writes the box, so no builder draws it.
+test("a task's box in a document looks as a Checkbox does", async (t) => {
+  const forms = rulesOf(sourceOf("ui/forms.css"));
+  const declared = (rules, selector, property) => rules.filter((rule) => rule.selectorText === selector && rule.declarations[property]).map((rule) => rule.declarations[property]).at(-1);
+  const box = ':where(.document) li input[type="checkbox"]';
+  const cases = [
+    { name: "its outline", property: "border", selector: box, checkboxSelector: ".checkbox, .radio, .switch" },
+    { name: "its corners", property: "border-radius", selector: box, checkboxSelector: ".checkbox" },
+    { name: "its check", property: "mask", selector: box + ":checked::before", checkboxSelector: ".checkbox:checked::before" },
+    { name: "its check's colour", property: "background", selector: box + ":checked::before", checkboxSelector: ".checkbox:checked::before" },
+  ];
+  for (const { name, property, selector, checkboxSelector } of cases) {
+    await t.test(name, () => {
+      const look = declared(forms, checkboxSelector, property);
+      assert.ok(look);
+      assert.equal(declared(sheet, selector, property), look);
+    });
+  }
+});
+
 test("every mark that the API writes has its look", async (t) => {
   const written = ["diff", "diff_fold"].flatMap((file) => [...readFileSync(new URL(`../../../internal/adapters/markdown/${file}.go`, import.meta.url), "utf8").matchAll(/^\s*(?:const )?class\w+\s*= "(md-[a-z]+)"/gm)].map(([, name]) => name));
   assert.deepEqual(written, ["md-added", "md-removed", "md-changed", "md-fold"]);
