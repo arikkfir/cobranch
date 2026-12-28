@@ -5,11 +5,16 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import "./support/dom.js";
+import * as actions from "../public/assets/lib/ui/actions.js";
 
 const root = new URL("../", import.meta.url);
 
 // ruledIn are the classes the selectors of css name.
 const ruledIn = (css) => new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap(([, selectors]) => [...selectors.replace(/"[^"]*"/g, "").matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name)));
+
+// withoutStates is css without its selectors that hold only in a state, by a pseudo-class or an attribute.
+const withoutStates = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/[^{}]+(?=\{)/g, (selectors) => selectors.replace(/\((?:[^()]|\([^()]*\))*\)/g, "").split(",").filter((selector) => !/[:[]/.test(selector)).join(","));
 
 // withoutComments is a module's source without its comments' lines.
 const withoutComments = (source) => source.replace(/^\s*\/\/.*$/gm, "");
@@ -49,6 +54,11 @@ test("ruledIn", () => {
   assert.deepEqual([...ruledIn(css)], ["card", "menu", "menu-panel", "tab"]);
 });
 
+test("withoutStates", () => {
+  const css = `.card, .card-note:hover { margin: 0; } :is(.menu, .tab):not(.open, :focus) { color: red; } .tab[aria-current] > .icon, .menu > .tab { color: blue; }`;
+  assert.deepEqual([...ruledIn(withoutStates(css))], ["card", "menu", "tab"]);
+});
+
 test("writtenIn", async (t) => {
   const cases = [
     { name: "an attribute", source: `h("p", { class: "card card-note", title: "a title" }, "words")`, want: ["card", "card-note"] },
@@ -75,9 +85,8 @@ const catalogue = "pages/help.js";
 const page = readFileSync(new URL("public/index.html", root), "utf8");
 const tests = [...texts("tests/", ".test.js").values()].map(withoutComments);
 const ruled = sheets.flatMap((sheet) => sheet.ruled);
-// A component's stylesheet may name a class that every page writes too, such as an icon's.
-const sharedClasses = sheets.filter(({ path }) => !path.includes("/")).flatMap((sheet) => sheet.ruled);
-const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => !sharedClasses.includes(name));
+// A component's stylesheet also rules an icon in it, whose class is icon()'s (lib/icons.js) and every page's to name.
+const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => name !== "icon");
 
 test("every class a module writes has a rule, or someone who looks for it", () => {
   const lookedFor = [...modules.filter(({ path }) => path !== catalogue).map(({ source }) => source), ...tests].flatMap(lookedForIn).concat(tests.flatMap(stringsIn));
@@ -106,4 +115,25 @@ test("a component's classes are its builder's to write", () => {
 test("no module's or page's stylesheet names a component's class", () => {
   const styled = sheets.filter(({ path }) => /^(lib|pages)\//.test(path)).flatMap((sheet) => sheet.ruled.filter((name) => componentClasses.includes(name)).map((name) => sheet.path + ": " + name));
   assert.deepEqual(styled, []);
+});
+
+// classesOf are the classes of el and of all it holds.
+const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
+
+// A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
+// is drawn here in every type, size, tone and state that changes its classes.
+test("ui/actions.css rules each class its builders write, at rest too, and no other", () => {
+  const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
+  const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
+  const busy = buttons[0]("Save");
+  showBusy(busy);
+  const drawn = [busy, ...buttons.flatMap((build) => ["l", "m", "s", "xs"].map((size) => build("Save", { size }))),
+    ...["ghost", "soft", "outlined", "inverse", "primary"].flatMap((type) => [40, 36, 32, 28, 24].map((size) => iconButton("x", "Close", { type, size }))),
+    ...[false, true].map((inSentence) => link("See all", "/", { inSentence })),
+    ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
+    facet("Ready", { count: 1 }), tile("Changes", "6 files"),
+    ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
+  const written = [...new Set(drawn.flatMap(classesOf))].filter((name) => name && name !== "icon" && name !== "icon-spin").sort();
+  const css = readFileSync(new URL("public/assets/ui/actions.css", root), "utf8");
+  assert.deepEqual([css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort()), [written, written]);
 });
