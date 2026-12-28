@@ -52,3 +52,23 @@ export const rail = (label, stages, main, { class: layoutClass } = {}) =>
       h("a", { class: classes("rail-branch", agent && "rail-branch-agent", "tone-" + branchTones[state]), "aria-label": branchName + ": " + reason, ...attrs },
         h("span", { class: "rail-card" }, branchName, h("span", { class: "rail-reason" }, reason))))))),
     h("span", { class: "rail-main tone-" + mainStates[main.state].tone }, icon(mainStates[main.state].glyph), main.words));
+
+// limitTone is the tone of a meter that shows a share of a limit: its own, amber from 80% of the limit, and red once the
+// limit is reached.
+export const limitTone = (share, tone = "inverse") => (share >= 1 ? "danger" : share >= 0.8 ? "warning" : tone);
+
+// meterTrack is a Meter's track, which label names to assistive technology, filled as far as share says, in tone.
+const meterTrack = (label, share, tone) => h("span", { class: "meter-track tone-" + tone, role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100",
+  "aria-valuenow": String(Math.round(100 * Math.min(1, share))), "aria-valuetext": Math.round(100 * share) + "%" }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, 100 * share).toFixed(1) + "%" }));
+
+// meter is a Meter, Kind=Labelled: label, a word or a link, and amount with rest, what it is out of, over the track of
+// how much of that share is. Without a share, as nothing limits the amount, it has no track. Its tone is limitTone's
+// unless its page gives one: ai for what agents spend, success for what is done.
+export const meter = (label, amount, rest, share = null, { tone = limitTone(share), class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: classes("meter", layoutClass), ...attrs }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), " ", h("span", { class: "meter-value" }, h("span", { class: "meter-amount" }, amount), rest)),
+    share === null ? null : meterTrack(label.textContent ?? label, share, tone));
+
+// shareMeter is a Meter, Kind=Share: a track, which label names, with words beside it that say its share, unless its page
+// says that already. It is for a table's cell, or a card that says the rest. fill makes the track take the width there is.
+export const shareMeter = (label, share, words, { tone = "inverse", fill = false, class: layoutClass, ...attrs } = {}) =>
+  h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);

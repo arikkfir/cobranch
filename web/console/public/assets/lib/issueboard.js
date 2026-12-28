@@ -15,7 +15,7 @@ import { icon, principalAvatar } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, putChildren, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelTag, mayMove, moveDialog, needsYouTag, progressMeter, progressWords, propertyIcon } from "./issues.js";
+import { agentStateBadge, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelTag, mayMove, moveDialog, needsYouTag, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
 import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { go } from "./router.js";
@@ -97,7 +97,7 @@ export function issueCard(t, i, saving = false) {
   head.length ? h("div", { class: "issue-card-head" }, head) : null,
   h("span", { class: "issue-card-title" }, subjectLine(i.title)),
   shows("epic") && i.epic ? h("div", { class: "issue-card-epic" }, propertyIcon("epic"), subjectLine(i.epic.title)) : null,
-  shows("progress") && i.progress ? h("div", { class: "issue-card-progress" }, progressMeter(i.progress), progressWords(i.progress)) : null,
+  shows("progress") && i.progress ? progressMeter(i.progress) : null,
   properties.length ? h("div", { class: "issue-card-properties" }, properties) : null,
   shows("labels") && i.labels.length ? h("div", { class: "issue-card-labels" }, i.labels.map(labelTag)) : null,
   branches.slice(0, shownBranchCount).map((b) => cardBranch(t, b)),

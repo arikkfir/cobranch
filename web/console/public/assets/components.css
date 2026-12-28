@@ -14,9 +14,9 @@
    colours from the tone class on it or around it. */
 .tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
 .tone-info, .banner-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-border: transparent; --tone-solid: var(--color-status-info-solid); }
-.tone-success, .banner-success, .card-success, .meter-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-border: transparent; --tone-solid: var(--color-status-success-solid); }
-.tone-warning, .banner-warning, .meter-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-border: transparent; --tone-solid: var(--color-status-warning-solid); }
-.tone-danger, .banner-danger, .card-danger, .meter-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-border: transparent; --tone-solid: var(--color-status-danger-solid); }
+.tone-success, .banner-success, .card-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-border: transparent; --tone-solid: var(--color-status-success-solid); }
+.tone-warning, .banner-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-border: transparent; --tone-solid: var(--color-status-warning-solid); }
+.tone-danger, .banner-danger, .card-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-border: transparent; --tone-solid: var(--color-status-danger-solid); }
 .tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-border: transparent; --tone-solid: var(--color-status-ai-solid); }
 .tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-border: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
 .tone-merged { --tone-fg: var(--color-status-merged-fg); }
@@ -379,9 +379,6 @@ a.tag:hover { text-decoration: underline; }
 .table td.cell-menu > button:hover > * { --fill-bg: initial; }
 .table td.cell-menu > button > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
-/* Table/Cell Kind=Progress (.cell-progress): an epic's Meter, which fills the cell, then how many of its issues are delivered. */
-.cell-progress { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
-:is(.cell-progress, .issue-card-progress) > .meter-share { flex: 1; min-width: 0; }
 /* Table/Group header: a group of a table drawn as separate grids, over its grid: what leads the group (a status's
    icon, an avatar), its name in Small/Medium and its count, muted. Table/Group row: a group of a table drawn as one
    tree, a row across its columns on bg/sunken, its chevron open or closed before the same; Level=2 sits 24px in. */
@@ -436,9 +433,8 @@ a.tag:hover { text-decoration: underline; }
 .issue-card-head > .icon { color: var(--color-fg-muted); }
 .issue-card-title { color: var(--color-fg-default); font: var(--text-body-regular); overflow-wrap: anywhere; }
 .issue-card :is(a:hover, a:focus-visible) { text-decoration: underline; }
-.issue-card-epic, .issue-card-progress { display: flex; align-items: center; gap: var(--space-4); min-width: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
+.issue-card-epic { display: flex; align-items: center; gap: var(--space-4); min-width: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 .issue-card-epic > .subject-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.issue-card-progress { gap: var(--space-8); font-variant-numeric: tabular-nums; }
 .issue-card-properties { display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-12); color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .issue-card-properties > span { display: flex; align-items: center; gap: var(--space-4); }
 .issue-card-properties code { color: inherit; font: var(--text-code-small-regular); }
@@ -579,20 +575,6 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .resize-handle-grip { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding) + 50vh); display: block; width: var(--space-4); height: var(--space-32); margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
 :is(.resize-handle:hover, .resize-handle-dragged) > .resize-handle-grip { background: var(--color-border-focus); }
 .resize-handle:focus-visible > .resize-handle-grip { box-shadow: var(--shadow-focus-ring); }
-
-/* Meter: a share of a quota or a cap. Kind=Full is its label and value over a 6px track; Kind=Share (.meter-share) the
-   4px track alone, for a table cell that says the value. The bar's width is the share, set by the page; Tone=Warning
-   from 80%, Tone=Danger at or over the cap, when the value turns the tone's colour too. Tone=Success is progress toward
-   done, such as a diff's files viewed. */
-.meter { display: grid; flex: 1; gap: var(--space-6); min-width: 0; }
-.meter-head { display: flex; align-items: center; gap: var(--space-8); }
-.meter-label { color: var(--color-fg-default); font: var(--text-body-medium); }
-.meter-value { margin-left: auto; color: var(--color-fg-muted); font: var(--text-small-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.meter-danger .meter-value { color: var(--tone-fg); }
-.meter-track, .meter-share { overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
-.meter-share { height: var(--space-4); }
-.meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--color-action-primary-bg); }
-:is(.meter-warning, .meter-danger, .meter-success) .meter-bar { background: var(--tone-solid); }
 
 /* Stat: a counter on the surface: its label in Caption/Medium muted, with its icon at the end, its value in Title/Semibold,
    and under it a Badge/Quiet (.badge-quiet with its tone) that says more. */

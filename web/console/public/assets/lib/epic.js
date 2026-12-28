@@ -33,7 +33,7 @@ export function epicHead(page, kind, words = null) {
   const meta = progress ? progressWords(progress) + " delivered" : words;
   const title = h("h2", { class: kind === "card" ? "card-title" : "section-header-title" }, "Issues");
   return [h("header", { class: kind + "-header" }, title, meta ? h("span", { class: "card-meta" }, meta) : null, holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null),
-    ...(progress ? [h("div", { class: "epic-meter" }, progressMeter(progress))] : [])];
+    ...(progress ? [progressMeter(progress, null, { class: "epic-meter" })] : [])];
 }
 
 // epicIssues is the Issues card of page's issue, an epic (lib/issue.js issueContext), in the side panel, scroller, which

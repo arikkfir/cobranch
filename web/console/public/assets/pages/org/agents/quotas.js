@@ -4,6 +4,7 @@ import { plural } from "../../../lib/format.js";
 import { avatar } from "../../../lib/icons.js";
 import { opensCard } from "../../../lib/principal.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { limitTone, meter } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Quotas", order: 20 };
 export const view = "organization.agents-quotas";
@@ -39,18 +40,16 @@ async function showQuotas(org, main) {
       "The organization's models, and any other its tasks call, show here with what their calls cost.")));
 }
 
-// costliestMeter is an agent's costliest task this month against its cap (Meter): warning from 80% of it, danger once
-// reached, which fails the task; an uncapped agent's against the month's costliest task.
+// costliestMeter is an agent's costliest task this month, a link, against its cap (Meter): warning from 80% of it, danger
+// once reached, which fails the task; an uncapped agent's against the month's costliest task.
 function costliestMeter(org, a, highest) {
   if (!a.costliestTask) return h("span", { class: "cell-muted" }, a.tasks ? "None you see" : "–");
   const cost = micros(a.costliestTask.spentUSD);
   const cap = a.cap ? micros(a.cap) : 0;
   const share = cap ? cost / cap : highest ? cost / highest : 0;
-  const tone = !cap ? "" : share >= 1 ? " meter-danger" : share >= 0.8 ? " meter-warning" : "";
-  const costLabel = !cap ? usd(cost) : share >= 1 ? usd(cost) + " · cap reached, task failed" : usd(cost) + " · " + Math.round(share * 100) + "%";
-  return h("a", { class: "quota" + tone, href: taskPage(org, a.costliestTask, a.agent.id), "data-nav": "", title: "#" + a.costliestTask.number + " " + a.costliestTask.title },
-    h("span", { class: "meter-track" }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, share * 100).toFixed(1) + "%" })),
-    h("span", { class: "quota-said" }, costLabel));
+  const task = h("a", { href: taskPage(org, a.costliestTask, a.agent.id), "data-nav": "", title: a.costliestTask.title }, "#" + a.costliestTask.number);
+  return meter(task, usd(cost), !cap ? "" : share >= 1 ? " · cap reached, task failed" : " · " + Math.round(share * 100) + "%", share,
+    { tone: cap ? limitTone(share, "ai") : "ai", class: "quota" });
 }
 
 // agentTable is each agent's month: its tasks, what they spent in all and each on average, its cap, and its costliest.

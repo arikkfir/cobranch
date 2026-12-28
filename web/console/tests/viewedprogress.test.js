@@ -98,8 +98,8 @@ async function draw(files, kept) {
   const rows = list.children[1].children;
   return {
     count: count ? count.textContent : null,
-    // meter is how far the Viewed meter's bar fills, and pinned whether the stats row stays in view as the page scrolls.
-    meter: () => meter ? meter.children[0].style.width : null,
+    // meter is the share the Viewed meter shows, and pinned whether the stats row stays in view as the page scrolls.
+    meter: () => meter ? meter.children[0].children[0].getAttribute("aria-valuetext") : null,
     pinned: stats.className.split(" ").includes("diff-stats-pinned"),
     // options are the labels of the switcher of the files shown, chosen the one it has pressed, and choose presses another.
     options: switcher.children.map((b) => b.children[0]),
@@ -126,10 +126,10 @@ async function draw(files, kept) {
 test("Viewed X / Y", async (t) => {
   const files = [file("a.go", "a1"), file("b.go", "b1"), file("c.go", "c1")];
   const cases = [
-    { name: "nothing marked", kept: {}, want: "Viewed 0 / 3", meter: "0.0%" },
-    { name: "a file marked at the content it shows counts", kept: { "a.go": { object: "a1" } }, want: "Viewed 1 / 3", meter: "33.3%" },
-    { name: "a file changed since its mark doesn't", kept: { "a.go": { object: "a1" }, "b.go": { object: "old" } }, want: "Viewed 1 / 3", meter: "33.3%" },
-    { name: "every file marked", kept: { "a.go": { object: "a1" }, "b.go": { object: "b1" }, "c.go": { object: "c1" } }, want: "Viewed 3 / 3", meter: "100.0%" },
+    { name: "nothing marked", kept: {}, want: "Viewed 0 / 3", meter: "0%" },
+    { name: "a file marked at the content it shows counts", kept: { "a.go": { object: "a1" } }, want: "Viewed 1 / 3", meter: "33%" },
+    { name: "a file changed since its mark doesn't", kept: { "a.go": { object: "a1" }, "b.go": { object: "old" } }, want: "Viewed 1 / 3", meter: "33%" },
+    { name: "every file marked", kept: { "a.go": { object: "a1" }, "b.go": { object: "b1" }, "c.go": { object: "c1" } }, want: "Viewed 3 / 3", meter: "100%" },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -154,7 +154,7 @@ test("Viewed X / Y", async (t) => {
     const page = await draw(files, {});
     page.view(1);
     await settle();
-    assert.deepEqual({ count: page.stats.children.find((c) => c.className === "diff-stats-viewed").textContent, meter: page.meter() }, { count: "Viewed 1 / 3", meter: "33.3%" });
+    assert.deepEqual({ count: page.stats.children.find((c) => c.className === "diff-stats-viewed").textContent, meter: page.meter() }, { count: "Viewed 1 / 3", meter: "33%" });
   });
 });
 

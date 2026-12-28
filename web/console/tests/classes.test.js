@@ -169,8 +169,9 @@ test("ui/conversation.css rules each class its builders write, at rest too, and 
 });
 
 test("ui/data.css rules each class its builders write, at rest too, and no other", () => {
-  const { lineOfStops, rail } = data;
+  const { lineOfStops, meter, rail, shareMeter } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   rulesWhatItDraws("ui/data.css", [...["large", "medium", "vertical", "mini"].map((size) => lineOfStops("Steps", states, { size })),
-    rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" })], ruledElsewhere);
+    rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }),
+    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true })], ruledElsewhere);
 });

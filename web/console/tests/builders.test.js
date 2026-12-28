@@ -37,6 +37,7 @@ const drawn = [
   ["composerNote", "composer-note"], ["askMenuHeading", "ask-menu(?:-heading)?"], ["askMenuRow", "ask-menu-(?:row|words)"], ["askMenuNote", "ask-menu-note"],
   ["conversationFrame", "conversation-(?:notices|foot)", "conversation"], ["conversationMessages", "conversation-messages"], ["conversationThreads", "conversation-threads"], ["conversationEmpty", "conversation-empty"],
   ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
+  ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error|dialog(?:-body)?))?"],
 ].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 

@@ -75,3 +75,17 @@ li:last-child > .line-stop::after { content: none; }
 .rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: 1; display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); }
 .rail-branch:is(:hover, :focus-visible) > .rail-card { display: grid; }
 .rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
+
+/* Meter: how much of a limit is used, or how much of a set is done. Its label and its amount stand over a 6px track. */
+.meter { display: grid; flex: 1; gap: var(--space-8); min-width: 0; }
+.meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.meter-label { min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.meter-value { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
+.meter-amount { color: var(--color-fg-default); font: var(--text-small-semibold); font-variant-numeric: tabular-nums; }
+.meter-track { display: block; overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
+.meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--tone-solid); }
+/* Meter Kind=Share: a 100px track, or one that fills what its words leave of the width, and the words beside it. */
+.meter-share { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
+.meter-share > .meter-track { flex: none; width: 100px; }
+.meter-share-fill > .meter-track { flex: 1 1 100px; width: auto; }
+.meter-words { color: var(--color-fg-muted); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }

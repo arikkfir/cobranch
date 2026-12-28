@@ -18,7 +18,7 @@ import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelTag, needsYouTag, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
+import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelTag, needsYouTag, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { checkMenu, popover, saving, showSaving } from "./menu.js";
 import { principal } from "./principal.js";
@@ -250,7 +250,7 @@ export function cellOf(t, i, p) {
     case "labels": return labelsCell(t, i);
     case "epic": return i.kind === "epic" ? h("td", {}, nothing()) : menuCell(t, i, "Epic", i.epic ? propertyValue("epic", i) : nothing(),
       (choose) => epicItems(t.choices.epics, i.epic?.number ?? null, choose));
-    case "progress": return h("td", {}, i.progress ? h("span", { class: "cell-progress" }, progressMeter(i.progress), progressWords(i.progress)) : nothing());
+    case "progress": return h("td", {}, i.progress ? progressMeter(i.progress) : nothing());
     case "creator": return h("td", {}, i.createdBy ? principal(i.createdBy, { org: t.org }) : h("span", { class: "cell-unassigned" }, "Someone since gone"));
     case "repository": return i.repository ? h("td", { class: "cell-mono" }, h("a", { href: base + t.org.slug + "/" + i.repository.slug, "data-nav": "" }, i.repository.slug))
       : h("td", {}, nothing());

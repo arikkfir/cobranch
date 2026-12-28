@@ -69,15 +69,14 @@ a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-
   .quotas-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* An agent of By agent, its 24px avatar beside its name over its model; and its costliest task against its cap on a
-   260px Meter track. */
+/* An agent of By agent, its 24px avatar beside its name over its model; and its costliest task against its cap, a
+   Meter 260px wide. */
 .quota-agent { display: flex; align-items: center; gap: var(--space-8); padding-block: var(--space-8); }
 .quota-agent-text { display: grid; min-width: 0; }
 .quota-agent-name { color: var(--color-fg-default); font: var(--text-body-medium); }
 .quota-agent-text code { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
-.table td a.quota-agent:hover, .table td a.quota:hover { text-decoration: none; }
-.quota { display: grid; gap: var(--space-4); width: 260px; }
-.quota-said { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.table td a.quota-agent:hover { text-decoration: none; }
+.quota { width: 260px; padding-block: var(--space-8); }
 
 /* Agents and Activity: names, models and moments stay on one line; what a row says past its column's width ends in an
    ellipsis, whole on hover. */
