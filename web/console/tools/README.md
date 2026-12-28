@@ -12,8 +12,8 @@ flowchart LR
 | File | What it is |
 |---|---|
 | `figma-export.js` | A Figma Plugin API script that reads the file's local variables, text styles and effect styles and returns them as JSON. It only reads. |
-| `tokens.json` | Its output, committed as the record of what the Console was last generated from. |
-| `tokens/` | The generator: `go generate ./web/console/tools/...` writes `public/assets/tokens.css` from `tokens.json`. CI's generated-code check fails when they differ. |
+| `tokens.json` | Its output, committed as the record of what the Console was last generated from. The repository's `.gitattributes` marks it as generated, which JSON can't say itself, so [reviews](../../../docs/cobranch/designs/reviews.mdx) leave it out. |
+| `tokens/` | The generator: `go generate ./web/console/tools/...` writes `public/assets/tokens.css` from `tokens.json`. CI's generated-code check fails when they differ. The first line of `tokens.css` says it is generated, so reviews leave it out too. |
 
 ## Changing a token
 
