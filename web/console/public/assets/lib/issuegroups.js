@@ -15,6 +15,7 @@ import { api, apiPage } from "./api.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
 import { burstMillis } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
+import { pageCovered } from "./popovers.js";
 import { config, follows } from "./state.js";
 
 // pageSize is how many issues a layout reads of a group at a time.
@@ -101,10 +102,10 @@ export async function settled(t, signal) {
   await idle(t, signal);
 }
 
-// idle waits while the viewer has a menu or a dialog open, since what it opened from may redraw, and while the layout is
-// busy. What a read answered waits too, since the viewer may have opened one, or begun a drag, while it was read.
+// idle waits while the viewer has a menu of the page or a dialog open, since what it opened from may redraw, and while the
+// layout is busy. What a read answered waits too, since the viewer may have opened one, or begun a drag, while it was read.
 async function idle(t, signal) {
-  while (!signal.aborted && (t.busyCount || document.querySelector("dialog[open], .app-popover"))) await new Promise((resolve) => setTimeout(resolve, 200));
+  while (!signal.aborted && (t.busyCount || pageCovered())) await new Promise((resolve) => setTimeout(resolve, 200));
 }
 
 // stopGroups stops following a layout's groups, once another layout takes its place.

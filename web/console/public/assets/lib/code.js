@@ -12,6 +12,7 @@ import { pageRules, renderedFrame } from "./markdown.js";
 import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
+import { showPopover } from "./popovers.js";
 import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { base, config } from "./state.js";
@@ -103,7 +104,7 @@ function goToFile(path, at, ref, dir) {
   const show = (rows) => {
     if (!list) {
       list = h("div", { class: "menu app-popover goto-menu", role: "listbox", id: "goto-files" });
-      document.body.append(list);
+      showPopover(list, field);
       box.setAttribute("aria-controls", "goto-files");
       box.setAttribute("aria-expanded", "true");
       document.addEventListener("pointerdown", outside, true);
