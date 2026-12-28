@@ -4,6 +4,7 @@
   "repository": { "user": "owner", "paths": ["/acme/repos", "/acme/website/tree/main/docs", "/acme/website/blob/main/README.md", "/acme/website/blob/main/docs/brand.mdx", "/acme/website/blob/main/css/site.css", "/acme/website/blob/main/images/logo.png", "/acme/website/commits/main", "/acme/website/commit/56a3a75a95a1318ca6f62bb3c5797ddf538e666f"] },
   "branch": { "user": "owner", "paths": ["/acme/website", "/acme/website/branches/feature/search", "/acme/website/branches/feature/search?tab=changes", "/acme/website/branches/feature/search?tab=jobs"] },
   "runs": { "user": "owner", "paths": ["/acme/website/runs", "/acme/website/environments"] },
+  "orchard": { "user": "rosa", "paths": ["/orchard/storefront/runs/24", "/orchard/storefront/branches/orch-6-gift-notes?tab=changes"] },
   "agents": { "user": "owner", "paths": ["/acme/agents", "/acme/artifacts"] },
   "organization-settings": { "user": "owner", "paths": ["/acme/settings", "/acme/settings/members", "/acme/settings/roles", "/acme/settings/api-keys", "/acme/settings/secrets", "/acme/settings/models", "/acme/settings/webhooks"] },
   "repository-settings": { "user": "owner", "paths": ["/acme/website/settings", "/acme/website/settings/access", "/acme/website/settings/secrets"] },
