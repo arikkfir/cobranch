@@ -82,11 +82,6 @@ export default [
   { label: 'Console and operations', designs: [
     ['Console', 'console'],
     ['Flow', 'flow'],
-    ['Flow: addresses', 'flow/routes'],
-    ['Flow: functions', 'flow/functions'],
-    ['Flow: fields', 'flow/fields'],
-    ['Flow: later', 'flow/later'],
-    ['Flow: reversed decisions', 'flow/reversed-decisions'],
     ['Homepage', 'homepage'],
     ['Back-office', 'back-office'],
     ['Monitoring', 'monitoring'],
