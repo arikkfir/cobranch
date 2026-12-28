@@ -14,7 +14,7 @@ import (
 // and writes its notes through the REST API, which its tools call.
 type Drives interface {
 	Drive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
-	ApprovePlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int) (issues.Drive, error)
+	ApprovePlan(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int, body string) (issues.Drive, error)
 	RequestPlanChanges(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number, planNumber int, body string) (issues.Drive, error)
 	PauseDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
 	ResumeDrive(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Drive, error)
@@ -67,9 +67,15 @@ func driveOf(d issues.Drive) *Drive {
 }
 
 func drivePlan(p issues.Plan) *DrivePlan {
-	return &DrivePlan{Number: p.Number, State: DrivePlanState(strings.ToUpper(string(p.State))), MessageID: p.MessageID.String(), ThreadID: p.ThreadID.String(),
+	out := &DrivePlan{Number: p.Number, State: DrivePlanState(strings.ToUpper(string(p.State))), MessageID: p.MessageID.String(), ThreadID: p.ThreadID.String(),
 		Body: p.Body, TaskNumber: unlessZero(int(p.TaskNumber)), PostedAt: p.PostedAt.UTC(), AnsweredBy: issuePrincipal(p.AnsweredBy), AnsweredAt: utc(p.AnsweredAt),
-		ReplyID: unlessNil(p.ReplyID), Request: optional(p.Request)}
+		ReplyID: unlessNil(p.ReplyID)}
+	if p.State == issues.PlanApproved {
+		out.Answers = optional(p.Reply)
+	} else {
+		out.Request = optional(p.Reply)
+	}
+	return out
 }
 
 // driveFail maps the answers of an issue's drive, then issueFail's.

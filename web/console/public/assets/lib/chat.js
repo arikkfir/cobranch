@@ -204,9 +204,10 @@ export function threadBoard(s, o) {
     }
   };
 
-  // planAnswer is what goes under a message of an issue's agent, for the plan it may hold: the viewer answers one when they
-  // may post here and ask the organization's agents.
-  const planAnswer = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown }) : () => null;
+  // plans shows, under a message of an issue's agent, the plan it may hold: the viewer answers one when they may post
+  // here and ask the organization's agents. It is null for a conversation about anything else.
+  const plans = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown,
+    changed: () => threadViews.forEach(settle) }) : null;
 
   const artifacts = new Map(); // the artifacts the thread's cards name, by ID, read once each
 
@@ -303,8 +304,12 @@ export function threadBoard(s, o) {
       orgPages.has("agents") ? h("a", { href: base + org + "/agents", "data-nav": "" }, "Create one") : "An admin creates one", " to ask it here."];
     return ["Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread."];
   };
+  // unread is why a comment on an issue does nothing for the plan its agent waits on, with the way to answer it.
+  const unread = (plan) => [principal(plan.agent, { agent: true }), " still waits: a comment doesn't answer its plan. ",
+    h("a", { href: "#message-" + plan.messageID, onclick: (e) => { if (plans.focus()) e.preventDefault(); } }, "Answer the plan")];
   // statusOf is the status a thread's end shows, if any: why the task its last ask started ended without answering, or,
-  // in a private conversation, why the viewer's last message gets no answer. A task that hasn't ended shows its state on
+  // in a private conversation, why the viewer's last message gets no answer, or, on an issue, that the viewer's comment
+  // answers no plan while one waits for them. A task that hasn't ended shows its state on
   // the asked row instead and reads what follows the ask, replies included; a thread an agent answered last shows nothing.
   const statusOf = (v) => {
     const ms = [...v.messages.values()].map((e) => e.m).filter((m) => !m.deletedAt);
@@ -319,7 +324,10 @@ export function threadBoard(s, o) {
       const why = t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent) ? ending(t) : null;
       if (why) return statusRow(t.endedAt, why);
     }
-    if (byAgent(last) || !s.alone || last.askedTaskNumber || !last.author || last.author.id !== me.id) return null;
+    if (byAgent(last) || last.askedTaskNumber || !last.author || last.author.id !== me?.id) return null;
+    const plan = plans?.waiting();
+    if (plan && last.createdAt > plan.postedAt) return statusRow(last.createdAt, unread(plan));
+    if (!s.alone) return null;
     if (s.ask && !agentRoster) agentsToAsk().then(() => settle(v), () => {});
     const why = nobody();
     return why ? statusRow(last.createdAt, why) : null;
@@ -404,7 +412,7 @@ export function threadBoard(s, o) {
           h("time", { datetime: m.createdAt, title: whenExactly(m.createdAt) }, ago(m.createdAt)),
           m.editedAt ? h("span", { title: "Edited " + whenExactly(m.editedAt) }, "edited") : null,
           actions.length ? h("span", { class: "chat-message-actions" }, actions) : null),
-        content, m.taskNumber ? planAnswer(m, v) : null, askedNote),
+        content, m.taskNumber && plans ? plans.under(m, v) : null, askedNote),
       m.artifact && !m.deletedAt ? artifactCard(m.artifact) : null);
   };
   // head is a thread's anchor, when it has one: the lines it is on, whether a review opened it, and whether it is
@@ -459,8 +467,10 @@ export function threadBoard(s, o) {
       may ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: toggle }, t.resolvedAt ? "Reopen" : "Resolve") : null, more);
   };
   // replying opens a thread's reply under its actions: a box like the composer, where Enter sends and Escape closes it,
-  // with Ask for a viewer who may ask an agent, or a Reply button, and Add to review with o.draftReply.
+  // with Ask for a viewer who may ask an agent, or a Reply button, and Add to review with o.draftReply. In the thread of
+  // a plan that waits for the viewer, the plan's own box is the reply.
   const replying = (v) => {
+    if (plans?.focus(v.t.id)) return;
     if (v.reply) return v.reply.querySelector("textarea").focus();
     const close = () => { v.reply.remove(); v.reply = null; };
     const drafts = o.draftReply && ((text) => h("button", { class: "btn btn-sm", type: "button", title: "Send it with your review, its comments and verdict",

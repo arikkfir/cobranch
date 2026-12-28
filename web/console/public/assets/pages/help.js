@@ -284,14 +284,13 @@ const agentAtWork = () => h("section", { class: "card agent-at-work" },
     ["Task", h("a", { href: "#" }, "#41")], ["Assigned", "12 minutes ago by Arik Kfir"]].map(([label, value]) =>
     h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value)))));
 
-// planAnswers are what became of a plan in each of its states: it waits, with its actions, then with what the viewer asks
-// for, then answered, replaced and closed.
+// planAnswers are what became of a plan in each of its states: it waits, with the viewer's box and its actions, then
+// answered, replaced and closed.
 const planAnswers = () => {
   const answered = { answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
-  const actions = (...words) => h("div", { class: "plan-answer-actions" }, words.map(([word, kind]) => h("button", { class: "btn btn-sm" + kind, type: "button" }, word)));
-  return [[{ number: 1, state: "waiting" }, actions(["Approve", " btn-primary"], ["Ask for changes", ""])],
-    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, h("textarea", { class: "textarea", rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
-      actions(["Ask for changes", " btn-primary"], ["Cancel", " btn-ghost"]))],
+  const box = [h("textarea", { class: "textarea", rows: 2, placeholder: "Answer its questions, or say what should change", "aria-label": "Your answer to the plan" }),
+    h("div", { class: "plan-answer-actions" }, h("button", { class: "btn btn-primary btn-sm", type: "button" }, "Approve"), h("button", { class: "btn btn-sm", type: "button" }, "Ask for changes"))];
+  return [[{ number: 1, state: "waiting" }, box],
     [{ number: 1, state: "approved", ...answered }], [{ number: 1, state: "changes_asked", ...answered }], [{ number: 1, state: "replaced" }], [{ number: 1, state: "closed" }]]
     .map(([plan, more]) => h("div", { class: "plan-answer" }, answerLine(plan), more));
 };
@@ -317,7 +316,7 @@ function patterns() {
       ["Table/Group row", ".table-group-row .table-group-row-level-2 .table-group-toggle"], ["a column's resize edge", ".table-resize"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-progress .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
       ["Table/Row Muted, Selected, Dragging", ".row-muted .row-selected .row-dragging"], ["Drop line", ".drop-line-before .drop-line-after"], ["Copy field", ".copy-field"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
-      ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
+      ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
       ["Run/Step row", ".step-row .step-row-name .step-row-time .step-row-quiet"], ["Log/Line", ".log .log-line .log-time .log-text .log-note"], ["Log/Thought", ".log-thought .log-thought-text .log-thoughts .log-more .log-cut"], ["Log/Subagent", ".log-subagent .log-subagent-name .log-subagent-note"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link .tone-merged"], ["Subject line", ".subject-line"], ["Draft comment", ".draft-comment .draft-comment-header .draft-comment-text"]],
     h("ul", { class: "list" },

@@ -613,13 +613,13 @@ a.file-row-name:hover { text-decoration: underline; }
 .agent-at-work .card-title > .principal { color: inherit; font: inherit; }
 
 /* Pattern/Plan: what became of an agent's plan, under the message that holds it: a line after its icon, then, while it
-   waits, Approve and Ask for changes for whoever may answer it, or what they ask for (lib/plan.js). */
+   waits, a box for what whoever may answer it writes, with Approve and Ask for changes (lib/plan.js). */
 .plan-answer { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-8); }
 .plan-answer[hidden] { display: none; }
 .plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-small); }
 .plan-answer-line > .icon { flex: none; color: var(--tone-fg); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
-.plan-answer-form textarea { font: var(--text-body-small); resize: vertical; }
+.plan-answer textarea { font: var(--text-body-small); resize: vertical; }
 
 /* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
 .event-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption); }

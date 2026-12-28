@@ -102,10 +102,12 @@ type DrivePlan {
   "Who approved it or asked for changes to it; null while nobody has, and once they are gone."
   answeredBy: IssuePrincipal
   answeredAt: Time
-  "The message that asks for changes to it; null for none."
+  "The message whoever answered it wrote with their answer: the changes they ask for, or their answers to its questions; null for none."
   replyID: ID
   "The changes asked for, in Markdown; null for none."
   request: String
+  "The answers to its questions that came with its approval, in Markdown; null for none."
+  answers: String
 }
 
 "What became of an agent's plan."
@@ -132,8 +134,8 @@ type IssueEventDrive {
 }
 
 extend type Mutation {
-  "Approves the plan an issue's agent waits on, and answers the drive. The task that does what the plan says starts at once, or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits is refused (CONFLICT, plan.answered), as are one whose message was deleted (plan.deleted), a drive that ended (drive.ended), one whose assigner may no longer assign the agent (drive.assigner_gone), and one that another change came first to (drive.changed)."
-  approveIssuePlan(organizationID: ID!, number: Int!, plan: Int!): Drive!
+  "Approves the plan an issue's agent waits on, and answers the drive. The task that does what the plan says starts at once, or once a paused drive resumes. body, in Markdown of at most 20000 characters, answers the plan's questions: it is posted as the viewer's reply in its thread, and the task does what it says where it differs from the plan. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits is refused (CONFLICT, plan.answered), as are one whose message was deleted (plan.deleted), a drive that ended (drive.ended), one whose assigner may no longer assign the agent (drive.assigner_gone), and one that another change came first to (drive.changed)."
+  approveIssuePlan(organizationID: ID!, number: Int!, plan: Int!, body: String): Drive!
   "Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, in Markdown of 1 to 20000 characters, and answers the drive. The task that plans again starts at once, or once a paused drive resumes. Takes what approveIssuePlan takes, and is refused as it is, but for plan.deleted."
   requestIssuePlanChanges(organizationID: ID!, number: Int!, plan: Int!, body: String!): Drive!
   "Pauses an issue's drive and answers it: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes what approveIssuePlan takes. A paused drive is refused (CONFLICT, drive.paused), as are one that ended (drive.ended) and one that another change came first to (drive.changed)."

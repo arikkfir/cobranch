@@ -29,7 +29,7 @@ WHERE d.issue_id = @issue_id
 ORDER BY d.created_at DESC, d.id DESC LIMIT 1;
 
 -- DrivePlans lists a drive's plans, the first first, with what each says, empty once its message was deleted, its
--- thread, the number of the task that wrote it, who answered it and what they asked for.
+-- thread, the number of the task that wrote it, who answered it and what they wrote with it.
 -- name: DrivePlans :many
 SELECT p.number, p.state, p.message_id, m.thread_id, m.body, p.posted_at, t.number AS task_number, p.answered_by, a.display_name AS answerer_name,
     a.username AS answerer_username, p.answered_at, p.reply_id, coalesce(r.body, '')::text AS reply

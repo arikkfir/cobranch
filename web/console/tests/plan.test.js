@@ -1,5 +1,5 @@
 // Tests of what became of an agent's plan, under the message that holds it (lib/plan.js): its line in each state, its
-// Approve and Ask for changes for whoever may answer it, what each sends, and how it follows the agent's work. Run with
+// box, Approve and Ask for changes for whoever may answer it, what each sends, and how it follows the agent's work. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -47,8 +47,9 @@ const { answerLine, planAnswers } = await import("../public/assets/lib/plan.js")
 
 const dana = { id: "u1", displayName: "Dana" };
 const answered = { answeredBy: dana, answeredAt: "2026-12-27T10:00:00Z" };
-const plan = (state, more) => ({ number: 1, state, messageID: "m1", ...more });
-const driveOf = (version, ...plans) => ({ id: "d1", version, state: "needs_you", plans });
+const plan = (state, more) => ({ number: 1, state, messageID: "m1", threadID: "t1", ...more });
+const builder = { id: "a1", displayName: "Builder" };
+const driveOf = (version, ...plans) => ({ id: "d1", version, state: "needs_you", agent: builder, plans });
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 // serve answers the reads of an agent's work with drive (404 for null), holds those that wait for a change until change
@@ -76,12 +77,12 @@ function serve(drive, answer = () => ({ status: 200, body: drive })) {
 async function shown(t, drive, { answers = true, message = { id: "m1", taskNumber: 4 }, answer, scroll = { down: false, kept: [] } } = {}) {
   const stop = new AbortController();
   t.after(() => stop.abort());
-  const api = serve(drive, answer), failures = [];
-  const of = planAnswers("/orgs/acme/issues/2/drive", { answers, signal: stop.signal, fail: (err, thread) => failures.push([err.message, thread.id]),
-    atBottom: () => scroll.down, keepDown: (was) => { if (was) scroll.kept.push(textOf(el)); } });
-  const el = of(message, { id: "t1" });
+  const api = serve(drive, answer), failures = [], waited = [];
+  const plans = planAnswers("/orgs/acme/issues/2/drive", { answers, signal: stop.signal, fail: (err, thread) => failures.push([err.message, thread.id]),
+    changed: () => waited.push(plans.waiting()?.number ?? null), atBottom: () => scroll.down, keepDown: (was) => { if (was) scroll.kept.push(textOf(el)); } });
+  const el = plans.under(message, { id: "t1" });
   await settled();
-  return { api, el, of, failures };
+  return { api, el, plans, failures, waited };
 }
 
 test("a plan's line says what became of it", async (t) => {
@@ -128,28 +129,51 @@ test("a list at its newest messages stays there once a plan's answer shows under
   }
 });
 
-test("Approve is one press, and shows who said yes", async (t) => {
-  const { api, el } = await shown(t, driveOf(1, plan("waiting")), { answer: () => ({ status: 200, body: driveOf(2, plan("approved", answered)) }) });
-  press(el, "Approve");
-  assert.ok(el.querySelectorAll("button").every((b) => b.disabled), "no second press meanwhile");
-  await settled();
-  assert.deepEqual(api.posts, [["/v1/orgs/acme/issues/2/drive/plans/1/approve", undefined]]);
-  assert.match(textOf(el), /^Dana approved it /);
-  assert.deepEqual(buttons(el), []);
+test("Approve is one press, and takes what the viewer wrote", async (t) => {
+  for (const [written, want] of [["", undefined], ["  ", undefined], ["Option B.", { body: "Option B." }]]) {
+    await t.test(written || "nothing", async (t) => {
+      const { api, el, waited } = await shown(t, driveOf(1, plan("waiting")), { answer: () => ({ status: 200, body: driveOf(2, plan("approved", answered)) }) });
+      el.querySelector("textarea").value = written;
+      press(el, "Approve");
+      assert.ok(el.querySelectorAll("button").every((b) => b.disabled), "no second press meanwhile");
+      await settled();
+      assert.deepEqual(api.posts, [["/v1/orgs/acme/issues/2/drive/plans/1/approve", want]]);
+      assert.match(textOf(el), /^Dana approved it /);
+      assert.deepEqual([buttons(el), el.querySelector("textarea"), waited], [[], null, [1, null]]);
+    });
+  }
 });
 
-test("Ask for changes takes what should change, and Cancel leaves it", async (t) => {
+test("Ask for changes takes what should change, and asks for it", async (t) => {
   const { api, el } = await shown(t, driveOf(1, plan("waiting")), { answer: () => ({ status: 200, body: driveOf(2, plan("changes_asked", answered)) }) });
   press(el, "Ask for changes");
-  assert.equal(focused, el.querySelector("textarea"));
-  press(el, "Cancel");
-  assert.deepEqual([buttons(el), api.posts], [["Approve", "Ask for changes"], []]);
+  const text = el.querySelector("textarea");
+  assert.deepEqual([focused, text.placeholder, api.posts], [text, "What should change?", []]);
+  text.value = "Keep the old name.";
   press(el, "Ask for changes");
-  el.querySelector("textarea").value = "Keep the old name.";
-  el.querySelector("form").listeners.submit({ preventDefault() {} });
   await settled();
   assert.deepEqual(api.posts, [["/v1/orgs/acme/issues/2/drive/plans/1/request-changes", { body: "Keep the old name." }]]);
   assert.match(textOf(el), /^Dana asked for changes /);
+});
+
+test("the conversation learns which plan waits for the viewer, and puts them in its box", async (t) => {
+  const cases = [
+    { name: "one that waits", drive: driveOf(1, plan("waiting")), waits: 1, inThread: true, anywhere: true },
+    { name: "in another thread", drive: driveOf(1, plan("waiting", { threadID: "t2" })), waits: 1, inThread: false, anywhere: true },
+    { name: "for whoever may not answer it", drive: driveOf(1, plan("waiting")), answers: false },
+    { name: "answered already", drive: driveOf(1, plan("approved", answered)) },
+    { name: "an issue on which no agent works", drive: null },
+  ];
+  for (const { name, drive, answers, waits, inThread = false, anywhere = false } of cases) {
+    await t.test(name, async (t) => {
+      const { el, plans } = await shown(t, drive, { answers });
+      assert.deepEqual([plans.waiting()?.number, plans.waiting()?.agent], [waits, waits && builder]);
+      focused = null;
+      assert.equal(plans.focus("t1"), inThread);
+      assert.equal(focused, inThread ? el.querySelector("textarea") : null);
+      assert.equal(plans.focus(), anywhere);
+    });
+  }
 });
 
 test("an answer the API refuses says why, and may be given again", async (t) => {
@@ -161,24 +185,23 @@ test("an answer the API refuses says why, and may be given again", async (t) => 
 });
 
 test("a plan follows the agent's work, and keeps what the viewer writes meanwhile", async (t) => {
-  const { api, el, of } = await shown(t, driveOf(1, plan("waiting")));
-  press(el, "Ask for changes");
+  const { api, el, plans } = await shown(t, driveOf(1, plan("waiting")));
   el.querySelector("textarea").value = "Half a thought";
   api.waiting.at(-1)(driveOf(2, plan("waiting"))); // someone paused the agent
   await settled();
   assert.equal(el.querySelector("textarea")?.value, "Half a thought");
-  assert.equal(of({ id: "m1", taskNumber: 4 }, { id: "t1" }), el, "the thread drawn again shows the same element");
+  assert.equal(plans.under({ id: "m1", taskNumber: 4 }, { id: "t1" }), el, "the thread drawn again shows the same element");
   api.waiting.at(-1)(driveOf(3, plan("replaced"), plan("waiting", { number: 2, messageID: "m2" })));
   await settled();
   assert.equal(textOf(el), "A newer plan took its place");
-  assert.deepEqual(buttons(of({ id: "m2", taskNumber: 5 }, { id: "t1" })), ["Approve", "Ask for changes"]);
+  assert.deepEqual(buttons(plans.under({ id: "m2", taskNumber: 5 }, { id: "t1" })), ["Approve", "Ask for changes"]);
 });
 
 test("an issue on which no agent works is read again once an agent posts", async (t) => {
-  const { api, el, of } = await shown(t, null);
+  const { api, el, plans } = await shown(t, null);
   assert.equal(api.reads, 1);
   serve(driveOf(1, plan("waiting", { messageID: "m2" })));
-  const next = of({ id: "m2", taskNumber: 5 }, { id: "t1" });
+  const next = plans.under({ id: "m2", taskNumber: 5 }, { id: "t1" });
   await settled();
   assert.deepEqual([el.hidden, buttons(next)], [true, ["Approve", "Ask for changes"]]);
 });

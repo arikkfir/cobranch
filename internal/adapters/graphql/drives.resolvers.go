@@ -14,9 +14,13 @@ import (
 )
 
 // ApproveIssuePlan is the resolver for the approveIssuePlan field.
-func (r *mutationResolver) ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int) (*Drive, error) {
+func (r *mutationResolver) ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int, body *string) (*Drive, error) {
 	return directDrive(ctx, organizationID, "approving the plan", func(v issues.Viewer, orgID uuid.UUID) (issues.Drive, error) {
-		return r.IssueService.ApprovePlan(ctx, v, orgID, number, plan)
+		var answers string
+		if body != nil {
+			answers = *body
+		}
+		return r.IssueService.ApprovePlan(ctx, v, orgID, number, plan, answers)
 	})
 }
 

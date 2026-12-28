@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -100,11 +101,17 @@ func (s *Service) postPlan(ctx context.Context, v Viewer, orgID uuid.UUID, numbe
 
 // ApprovePlan approves the plan of number of the drive of one of the organization's issues, for v, a person, and
 // answers the drive. It takes what directed says. Only the plan that waits can be approved, and only while its message
-// is there. A new task then does what the plan says, once the drive isn't paused.
-func (s *Service) ApprovePlan(ctx context.Context, v Viewer, orgID uuid.UUID, number, planNumber int) (Drive, error) {
+// is there. body, v's answers to the plan's questions, empty for none, is posted as v's reply in the plan's thread. A
+// new task then does what the plan and the answers say, once the drive isn't paused.
+func (s *Service) ApprovePlan(ctx context.Context, v Viewer, orgID uuid.UUID, number, planNumber int, body string) (Drive, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.ApprovePlan", onIssue(orgID, number), trace.WithAttributes(attribute.Int("cobranch.plan.number", planNumber)))
 	defer span.End()
-	d, err := s.answer(ctx, v, orgID, number, planNumber, "")
+	if body = strings.TrimSpace(body); body != "" {
+		if err := chats.ValidateBody(body); err != nil {
+			return Drive{}, recordFailure(span, "approving the plan", err)
+		}
+	}
+	d, err := s.answer(ctx, v, orgID, number, planNumber, PlanApproved, body)
 	return d, recordFailure(span, "approving the plan", err)
 }
 
@@ -117,12 +124,13 @@ func (s *Service) RequestPlanChanges(ctx context.Context, v Viewer, orgID uuid.U
 	if err := chats.ValidateBody(body); err != nil {
 		return Drive{}, recordFailure(span, "asking for changes to the plan", err)
 	}
-	d, err := s.answer(ctx, v, orgID, number, planNumber, body)
+	d, err := s.answer(ctx, v, orgID, number, planNumber, PlanChangesAsked, body)
 	return d, recordFailure(span, "asking for changes to the plan", err)
 }
 
-// answer answers a drive's plan for v: approved without a request, and otherwise with the request for changes.
-func (s *Service) answer(ctx context.Context, v Viewer, orgID uuid.UUID, number, planNumber int, request string) (Drive, error) {
+// answer answers a drive's plan for v, which leaves it in state, PlanApproved or PlanChangesAsked, with what v wrote in
+// reply, empty for nothing.
+func (s *Service) answer(ctx context.Context, v Viewer, orgID uuid.UUID, number, planNumber int, state PlanState, reply string) (Drive, error) {
 	issue, d, err := s.directed(ctx, v, orgID, number)
 	if err != nil {
 		return Drive{}, err
@@ -134,18 +142,17 @@ func (s *Service) answer(ctx context.Context, v Viewer, orgID uuid.UUID, number,
 		return Drive{}, ErrPlanNotFound
 	case plan.State != PlanWaiting:
 		return Drive{}, ErrPlanAnswered
-	case plan.Body == "" && request == "":
+	case plan.Body == "" && state == PlanApproved:
 		return Drive{}, ErrPlanDeleted
 	}
 	change := DriveChange{Plan: plan, Event: EventDriveApproved, StopReason: "Its plan was approved: another task works on it."}
-	plan.State = PlanApproved
-	if request != "" {
-		plan.State, plan.Request = PlanChangesAsked, request
+	plan.State, plan.Reply = state, reply
+	if state == PlanChangesAsked {
 		change.Event, change.StopReason = EventDriveChangesAsked, "Changes to its plan were asked for: another task plans again."
 	}
 	d.State, d.Needs = d.Phase(), ""
 	change.Drive = d
-	next := step{change: change, comment: request}
+	next := step{change: change, comment: reply}
 	if d.PausedAt == nil {
 		if next.task, err = s.nextTask(ctx, issue, d); err != nil {
 			return Drive{}, err
@@ -255,7 +262,7 @@ func (s *Service) nextTask(ctx context.Context, issue Issue, d Drive) (*agents.T
 }
 
 // step is a change of a drive with what commits with it: the auto-merges it ends, the message it posts, which is its
-// plan or the reply that asks for changes to it, empty for none, and the task it starts, nil for none.
+// plan or what whoever answers one writes with it, empty for none, and the task it starts, nil for none.
 type step struct {
 	change          DriveChange
 	autoMergesEnded bool

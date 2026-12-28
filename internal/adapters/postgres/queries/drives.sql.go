@@ -121,7 +121,7 @@ type DrivePlansRow struct {
 }
 
 // DrivePlans lists a drive's plans, the first first, with what each says, empty once its message was deleted, its
-// thread, the number of the task that wrote it, who answered it and what they asked for.
+// thread, the number of the task that wrote it, who answered it and what they wrote with it.
 func (q *Queries) DrivePlans(ctx context.Context, driveID uuid.UUID) ([]DrivePlansRow, error) {
 	rows, err := q.db.Query(ctx, drivePlans, driveID)
 	if err != nil {

@@ -60,7 +60,9 @@ func TestDriveAPI(t *testing.T) {
 		post("nothing to resume", maxim, "/resume", "", 409, "drive.runs"),
 		post("Max pauses Scout", maxim, "/pause", "", 200, "", `"pausedAt":"`, `"pausedBy":{"displayName":"Max"`, `"state":"needs_you"`),
 		post("who is paused", maxim, "/pause", "", 409, "drive.paused"),
-		post("and approves meanwhile, which starts nothing", maxim, "/plans/2/approve", "", 200, "", `"state":"working"`, `"state":"approved"`, `"task":{"number":5,`),
+		post("answers longer than a comment", maxim, "/plans/2/approve", `{"body":"`+strings.Repeat("x", 20001)+`"}`, 400, "body.too_long"),
+		post("and approves meanwhile, which starts nothing", maxim, "/plans/2/approve", `{"body":"Option B."}`, 200, "", `"state":"working"`, `"state":"approved"`,
+			`"answers":"Option B."`, `"task":{"number":5,`),
 		post("until Max resumes", maxim, "/resume", "", 200, "", `"state":"working"`, `"task":{"number":6,"state":"queued"}`),
 		{name: "the activity tells it", viewer: maxim, method: http.MethodGet, path: "/activity", wantStatus: 200, want: []string{
 			`"drive":{"agentName":"Scout","needs":"approval","plan":1}`, `"kind":"issue.drive_needs_you"`, `"kind":"issue.drive_changes_asked"`, `"drive":{"agentName":"Scout","plan":2}`,
