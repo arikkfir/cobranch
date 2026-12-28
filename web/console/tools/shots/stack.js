@@ -1,0 +1,54 @@
+// The Console's pages on the local stack (dev/stack.sh), as the pictures tool (shots.js) and the check of every page
+// (check.js) open them: signed in as a demo user, in Playwright's Chromium, until the page is drawn. STACK_PORT is the
+// stack's port, as for dev/stack.sh.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+// Not an import, so that a machine that has Playwright on its NODE_PATH, as agents' machines may, needs no other.
+export const { chromium } = createRequire(import.meta.url)("playwright");
+
+export const consoleURL = "https://localhost:" + (process.env.STACK_PORT || 8443);
+export const schemes = ["light", "dark"];
+// pageSets are the pages by set: their paths, and the demo user who sees them, or null for a visitor.
+export const pageSets = JSON.parse(readFileSync(join(import.meta.dirname, "pages.json"), "utf8"));
+const drawTimeoutMs = 30000;
+
+// pageDrawn runs in the page: whether the Console has drawn it whole. Its main part holds something, the line of a move
+// to it is gone (lib/progress.js), no part is hidden until its read answers (lib/reads.js), no MDX renders
+// (lib/mdx.js), and each document it shows in a frame is whole, its diagrams drawn (lib/diagrams.js).
+function pageDrawn() {
+  const unfinished = '.app-page-progress, [aria-busy="true"], iframe[hidden], pre:not([data-diagram]) > code.language-mermaid';
+  const whole = (doc) => doc.readyState === "complete" && doc.fonts.status === "loaded" && !doc.querySelector(unfinished)
+    && [...doc.querySelectorAll("iframe.markdown")].every((frame) => whole(frame.contentDocument));
+  return Boolean(document.querySelector("#app main")?.childElementCount) && whole(document);
+}
+
+// open opens the Console's page at path and answers once it is drawn and still two frames later, with no read in
+// flight that would draw more of it. A read that waits for a change (waitSeconds, or a stream) says nothing of that.
+export async function open(page, path) {
+  const reads = new Set();
+  page.on("request", (r) => {
+    if (!new URL(r.url()).searchParams.has("waitSeconds") && r.headers().accept !== "text/event-stream") reads.add(r);
+  });
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => reads.delete(r));
+  await page.goto(consoleURL + path);
+  const deadline = Date.now() + drawTimeoutMs;
+  for (let drawnCount = 0; drawnCount < 2;) {
+    if (Date.now() > deadline) throw new Error("not drawn within " + drawTimeoutMs / 1000 + " s, reading " + ([...reads].map((r) => r.url()).join(" ") || "nothing"));
+    await page.evaluate(() => new Promise((frame) => requestAnimationFrame(frame)));
+    drawnCount = reads.size === 0 && await page.evaluate(pageDrawn) ? drawnCount + 1 : 0;
+  }
+}
+
+// signIn answers the browser state of the demo user signed in, or of a visitor for null.
+export async function signIn(browser, user) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  if (user) {
+    const answer = await context.request.get(consoleURL + "/auth/sign-in?user=" + user);
+    if (!answer.ok()) throw new Error("signing in as " + user + " answered " + answer.status());
+  }
+  const state = await context.storageState();
+  await context.close();
+  return state;
+}

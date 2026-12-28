@@ -1,0 +1,129 @@
+// Opens every page of the Console on the local stack (dev/stack.sh), light and dark, and fails when one logs an error,
+// lacks a landmark, or draws without styles it should have (../README.md, "The check of every page").
+//
+//   node web/console/tools/shots/check.js
+//
+// STACK_PORT is the stack's port, as for dev/stack.sh.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { chromium, consoleURL, open, pageSets, schemes, signIn } from "./stack.js";
+
+const openPagesCount = 4;
+
+// The pages drawn outside the Console's shell, whose main part is their one landmark.
+const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
+
+// For a document the Console draws in a frame: its elements, each with a property that only the Console's styles set. A
+// frame gets the rules of the classes the Console names (lib/markdown.js pageRules), so a class renamed in one place
+// leaves its element with the browser's own look, and logs nothing.
+const styledElements = {
+  "/acme/website/blob/main/README.md": { h1: "font-size", code: "background-color", td: "padding-left", blockquote: "border-left-width" },
+  "/acme/website/blob/main/docs/brand.mdx": { "[role=note]": "background-color", section: "border-top-width", "ol > li": "counter-increment", "[role=tab]": "cursor" },
+};
+
+// modulePaths are the paths of the Console's page modules, which it finds by their files' names (lib/assets.js), so that
+// a new page is checked with no line in pages.json. One whose page is of something, such as a commit, or moved shows
+// another. Those of pages/ itself are in pages.json: the router names most of them (lib/router.js).
+const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website" }).flatMap(([directory, parentPath]) =>
+  readdirSync(join(import.meta.dirname, "../../public/assets/pages", directory), { recursive: true })
+    .filter((file) => file.endsWith(".js")).map((file) => `${parentPath}/${file.slice(0, -".js".length)}`.replace(/\/index$/, "")));
+
+// unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
+// browser itself would have it.
+function unstyledElements(properties) {
+  const doc = document.querySelector("iframe.markdown")?.contentDocument;
+  return Object.entries(properties).filter(([selector, property]) => {
+    const element = doc?.querySelector(selector);
+    if (!element) return true;
+    const value = doc.defaultView.getComputedStyle(element)[property];
+    element.style.setProperty(property, "revert");
+    return doc.defaultView.getComputedStyle(element)[property] === value;
+  }).map(([selector]) => selector);
+}
+
+// styleVariables runs in the page: the custom properties that it and the documents in its frames define, and those they
+// use without a fallback, each with where. One with no value isn't defined: a frame gets every token its style names
+// (lib/markdown.js tokens), empty when the Console has none of that name.
+function styleVariables() {
+  const defined = [], used = [];
+  const read = (doc) => {
+    const styles = [...doc.styleSheets].map((sheet) => [sheet.href ?? "a document's style", [...sheet.cssRules].map((rule) => rule.cssText).join("\n")]);
+    for (const element of doc.querySelectorAll("[style]")) styles.push(["a style attribute", element.getAttribute("style")]);
+    for (const [source, css] of styles) {
+      for (const [, name] of css.matchAll(/(?<![\w-])(--[\w-]+)\s*:\s*[^\s;}]/g)) defined.push(name);
+      for (const [, name] of css.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) used.push([name, source]);
+    }
+    for (const frame of doc.querySelectorAll("iframe.markdown")) read(frame.contentDocument);
+  };
+  read(document);
+  return { defined, used };
+}
+
+// check opens a page in a browser context of its own, so that none depends on another, and answers its problems and its
+// styles' variables.
+async function check(browser, { user, storageState, path, listed, colorScheme }) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, colorScheme });
+  const problems = [];
+  let variables = { defined: [], used: [] };
+  try {
+    // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
+    await context.addInitScript(() => { if (window === top) sessionStorage.setItem("cobranch.console.tries", "3"); });
+    const page = await context.newPage();
+    page.on("pageerror", (err) => problems.push(err.message));
+    page.on("console", (message) => {
+      const { url } = message.location();
+      // The Console asks who a visitor is, and the browser logs that it got no answer.
+      if (message.type() === "error" && !(user === null && url === consoleURL + "/api/v1/me")) problems.push(`${message.text()} ${url}`);
+    });
+    await open(page, path);
+    if (listed && page.url() !== consoleURL + path) problems.push("showed " + page.url());
+    const missingRoles = [];
+    for (const role of pathsOutsideShell.includes(path) ? ["main"] : ["banner", "navigation", "main"]) {
+      if (await page.getByRole(role).count() === 0) missingRoles.push(role);
+    }
+    if (missingRoles.length) problems.push(`no landmark ${missingRoles.join(" or ")}, on a page that reads ${JSON.stringify((await page.innerText("body")).slice(0, 100))}`);
+    const { hash } = new URL(page.url());
+    if (hash.startsWith("#message-") && !await page.locator(hash).isVisible()) problems.push("the linked message doesn't show");
+    if (styledElements[path]) problems.push(...(await page.evaluate(unstyledElements, styledElements[path])).map((selector) => `its document draws no styled ${selector}`));
+    variables = await page.evaluate(styleVariables);
+  } catch (err) {
+    problems.push(err.message);
+  } finally {
+    await context.close();
+  }
+  return { problems, variables };
+}
+
+// The pages pages.json lists, which show at the very address it gives, and then the modules' own.
+const pages = Object.values(pageSets).flatMap(({ user, paths }) => paths.map((path) => ({ user, path, listed: true })));
+pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "owner" && page.path === path)).map((path) => ({ user: "owner", path, listed: false })));
+
+const started = Date.now();
+const definedNames = new Set(), sourceByUsedName = new Map();
+let problemCount = 0;
+const browser = await chromium.launch();
+try {
+  const storageStates = new Map();
+  for (const user of new Set(pages.map((page) => page.user))) storageStates.set(user, await signIn(browser, user));
+  const views = pages.flatMap((page) => schemes.map((colorScheme) => ({ ...page, storageState: storageStates.get(page.user), colorScheme })));
+  const viewsLeft = views.values(); // one iterator, from which each open page takes the next view
+  await Promise.all(Array.from({ length: openPagesCount }, async () => {
+    for (const view of viewsLeft) {
+      const { problems, variables } = await check(browser, view);
+      variables.defined.forEach((name) => definedNames.add(name));
+      variables.used.forEach(([name, source]) => sourceByUsedName.set(name, source));
+      problemCount += problems.length;
+      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}`, ...problems].join("\n  PROBLEM: "));
+    }
+  }));
+  // Over all the pages, since every page has the rules of parts that only another draws, and with them defines.
+  for (const [name, source] of sourceByUsedName) {
+    if (definedNames.has(name)) continue;
+    problemCount++;
+    console.log(`PROBLEM: nothing defines ${name}, which ${source} uses`);
+  }
+  console.log(`Opened ${views.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);
+} finally {
+  await browser.close();
+}
+if (problemCount) process.exitCode = 1;
