@@ -76,7 +76,7 @@ export function replaceKeeping(el, nodes) {
   } else {
     replace.call(el, ...nodes);
   }
-  for (const [now, scrollTop, scrollLeft] of state.scrolled) Object.assign(now, { scrollTop, scrollLeft });
+  for (const [now, partTop, partLeft] of state.scrolled) Object.assign(now, { scrollTop: partTop, scrollLeft: partLeft });
   if (state.focused && state.focused.isConnected) state.focused.focus({ preventScroll: true });
   if (el.isConnected && before.length) setScrollTop(top);
 }

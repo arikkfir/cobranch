@@ -22,7 +22,12 @@ class El {
   getAttribute(name) { return this.attrs[name] ?? null; }
   detach() { if (this.parentNode) this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1); this.parentNode = null; }
   // What leaves the page shortens it, and a browser scrolls a page up that ends above where it shows.
-  remove() { this.detach(); page.removed.push(this); setScrollTop(0); }
+  remove() {
+    const shown = this.isConnected;
+    this.detach();
+    page.removed.push(this);
+    if (shown) setScrollTop(0);
+  }
   append(...nodes) { for (const n of nodes) { n.detach(); n.parentNode = this; this.childNodes.push(n); } }
   replaceChildren(...nodes) { [...this.childNodes].filter((n) => !nodes.includes(n)).forEach((n) => n.remove()); this.append(...nodes); }
   focus() { page.activeElement = this; }
@@ -137,10 +142,22 @@ test("replaceKeeping", async (t) => {
     assert.equal(main.children[2], kept);
     assert.equal(page.removed.includes(frame) || page.removed.includes(kept), false);
   });
-  await t.test("a page's first draw has nothing to keep", () => {
-    const main = el("MAIN");
-    const news = drawn(["a"], "<p>readme");
-    replaceKeeping(main, news);
-    assert.deepEqual(main.children, news);
-  });
+  // A scroll, even to where the page is, would stop one of the viewer's still going on.
+  const unscrolled = [
+    { name: "a page's first draw has nothing to keep", olds: [], connected: true },
+    { name: "a page that has left draws without scrolling the one shown", olds: ["a", "b"], connected: false },
+  ];
+  for (const c of unscrolled) {
+    await t.test(c.name, () => {
+      const shown = new ScrolledPage();
+      shown.scrollTo({ top: 300 });
+      shown.scrollTo = () => assert.fail("the page shown was scrolled");
+      const main = el("MAIN", {}, ...c.olds.map((key) => el("P", { "data-key": key })));
+      Object.defineProperty(main, "isConnected", { value: c.connected });
+      const news = drawn(["a"], "<p>readme");
+      replaceKeeping(main, news);
+      assert.deepEqual(main.children, news);
+      assert.equal(scrollTop(), 300);
+    });
+  }
 });
