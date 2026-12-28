@@ -200,7 +200,7 @@ const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor sec
 // codeSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
-    [["File card", "fileCard()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "treeRow()"]],
+    [["File card", "fileCard() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "tree() treeRow()"]],
     states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("Copy", "copy")], pickedLines().el)],
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
@@ -209,8 +209,8 @@ export const codeSpecimens = (section) => [
         emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", h("button", { class: "btn btn-primary", type: "button" }, "Download 2.4 MB"))))],
       ["Blame", ground(blamedLines())], ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
-    [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFile() threadCount()"], ["Diff card", "diffCard() diffNote()"],
-      ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() threadForm() threadDraft() threadDrafts()"]],
+    [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() diffNote()"],
+      ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],
     states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
       .map((line) => Array.isArray(line) ? diffLine(line[0], words(...line), comment) : diffLine(line, [], comment))))],
       ["Diff split line", ground(diffLines([diffSplitLine({ line: context(34, linesOfCode[2]), comment }, { line: context(34, linesOfCode[2]), comment }),
@@ -226,7 +226,7 @@ export const codeSpecimens = (section) => [
       ["Diff sides", ground(diffSides([sideOf("old"), sideOf("new")]))], ["After only", ground(diffSides([null, sideOf("new", addedDocument)]))],
       ["Diff thread", h("div", { class: "diff-parts" }, ground(diffLines([thread()])))], ["Resolved", h("div", { class: "diff-parts" }, ground(diffLines([thread({ resolved: true })])))],
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
-      ["Being written", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
+      ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
     [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
     states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
