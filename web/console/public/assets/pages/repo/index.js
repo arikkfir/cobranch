@@ -14,7 +14,7 @@ import { visiting } from "../../lib/organization.js";
 import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
-import { facet, iconButton, link } from "../../lib/ui/actions.js";
+import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
@@ -90,9 +90,9 @@ function branchFilters(rows, none, states) {
     }
     none.hidden = visibleCount > 0 || !rows.length;
   };
-  const facets = groups.map((g) => facet(g[0], { count: rows.filter(([b]) => g[1](b)).length, chosen: g === group, onclick: () => {
+  const facets = groups.map((g, i) => facet(g[0], { count: rows.filter(([b]) => g[1](b)).length, chosen: g === group, onclick: () => {
     group = g;
-    facets.forEach((el, i) => el.setAttribute("aria-pressed", String(groups[i] === g)));
+    chooseFacet(facets, facets[i]);
     apply();
   } }));
   return h("div", { class: "branch-filters" }, states,

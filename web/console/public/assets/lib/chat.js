@@ -15,7 +15,7 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
-import { ghostButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -377,9 +377,8 @@ export function threadBoard(s, o) {
     const copy = (text, glyph, label) => (e) => {
       const button = e.currentTarget;
       navigator.clipboard.writeText(text).then(() => {
-        button.replaceChildren(icon("check"));
-        button.title = "Copied";
-        setTimeout(() => { button.replaceChildren(icon(glyph)); button.title = label; }, 1500);
+        setIcon(button, "check", label, "Copied");
+        setTimeout(() => setIcon(button, glyph, label), 1500);
       }, (err) => fail(err, v));
     };
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),

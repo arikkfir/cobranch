@@ -107,6 +107,11 @@ const chosenIn = (attrs, chosen, current) => (attrs.href ? { "aria-current": cho
 export const facet = (words, { chosen = false, count, glyph, ...attrs } = {}) => pressable("facet", { ...chosenIn(attrs, chosen, "true"), ...attrs },
   glyph ? icon(glyph) : null, words, counted("facet-count", count));
 
+// chooseFacet shows one of facets, the buttons that filter one list, as the chosen one.
+export function chooseFacet(facets, chosen) {
+  for (const el of facets) el.setAttribute("aria-pressed", String(el === chosen));
+}
+
 // tile is a Tile, a Facet that opens a part of its page and says how the part stands in note.
 export const tile = (words, note, { chosen = false, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
   h("span", {}, words), h("span", { class: "tile-note" }, note));

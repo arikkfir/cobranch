@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   setIcon, showBusy, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -89,6 +89,12 @@ test("chooseSegment shows a choice made elsewhere, and tells nobody", () => {
   assert.deepEqual(pressed(control), ["false", "false"]);
   chooseSegment(control, "preview");
   assert.deepEqual(pressed(control), ["false", "true"]);
+});
+
+test("chooseFacet shows one of a filter's Facets chosen", () => {
+  const facets = ["All", "Mine", "Agents"].map((words, i) => facet(words, { chosen: i === 0 }));
+  chooseFacet(facets, facets[2]);
+  assert.deepEqual(facets.map((el) => el.getAttribute("aria-pressed")), ["false", "false", "true"]);
 });
 
 test("setIcon gives an Icon button another icon, name and tooltip", () => {

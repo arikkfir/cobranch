@@ -16,7 +16,7 @@ import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
-import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
+import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -243,8 +243,8 @@ export function copyButton(text, label = "Copy") {
 export function copyIcon(text, label) {
   const button = iconButton("copy", label);
   button.onclick = () => navigator.clipboard.writeText(text).then(() => {
-    button.replaceChildren(icon("check"));
-    setTimeout(() => button.replaceChildren(icon("copy")), 2000);
+    setIcon(button, "check", label);
+    setTimeout(() => setIcon(button, "copy", label), 2000);
   }, () => {});
   return button;
 }

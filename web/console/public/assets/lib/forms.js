@@ -2,8 +2,7 @@
 // Textarea, Copy field), a checkbox beside its label, and the banner that says why it failed.
 
 import { h } from "./dom.js";
-import { icon } from "./icons.js";
-import { iconButton } from "./ui/actions.js";
+import { iconButton, setIcon } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 
 // field is a control with its label above it and its help under it.
@@ -19,7 +18,7 @@ export const textarea = (attrs) => h("textarea", { class: "textarea", ...attrs }
 // the clipboard refuses, the button selects the value instead, for the viewer to copy.
 export function copyField(label, value, help) {
   const text = h("code", {}, value);
-  const copy = iconButton("copy", "Copy", { onclick: () => navigator.clipboard.writeText(value).then(() => { copy.replaceChildren(icon("check")); copy.title = "Copied"; })
+  const copy = iconButton("copy", "Copy", { onclick: () => navigator.clipboard.writeText(value).then(() => setIcon(copy, "check", "Copy", "Copied"))
       .catch(() => getSelection().selectAllChildren(text)) });
   return h("div", { class: "field" }, label ? h("span", { class: "field-label" }, label) : null, h("div", { class: "copy-field" }, text, copy),
     help ? h("span", { class: "field-help" }, help) : null);
