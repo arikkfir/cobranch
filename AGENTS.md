@@ -116,11 +116,13 @@
 
 ## Docs
 
-- The design system is the Figma file `ZJVoycorwQStSjh89hnSrK`, the source of truth for how the Console looks, and code
-  follows it, never leads (`docs/cobranch/designs/design-system.mdx`, "Design to code"). A visual change (a colour,
-  size, radius, text style, shadow, component or screen) is made in Figma first; a value that isn't a token is a Figma
-  change, never a CSS one. `web/console/public/assets/tokens.css` is generated from the file's export
-  (`web/console/tools/`): never edit it by hand, and a pull request that changes it names the Figma change it carries.
+- The design system is in Figma, the source of truth for how the Console looks, and code follows it, never leads
+  (`docs/cobranch/designs/design-system.mdx`, "Design to code"). Two files hold it until the tokens move
+  (`docs/cobranch/designs/flow.mdx`): `mKKCglu5PbC9tt6PsjE5Zo` leads the layout, the components and the look to build
+  towards, and `ZJVoycorwQStSjh89hnSrK` still gives every token. The branch that moves the tokens ends this. A visual
+  change (a colour, size, radius, text style, shadow, component or screen) is made in Figma first; a value that isn't a
+  token is a Figma change, never a CSS one. `web/console/public/assets/tokens.css` is generated from the second file's
+  export (`web/console/tools/`): never edit it by hand, and a pull request that changes it names the Figma change it carries.
   Each Figma component maps to one class of the Console's component stylesheet, named after it (`Badge/Quiet` is
   `.badge-quiet`); a page composes those classes and writes no component CSS of its own. A page group is done when
   the Console matches its Figma screen at 1440 wide, light and dark, shown side by side in the pull request. Every
