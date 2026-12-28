@@ -48,7 +48,7 @@ A variable, text style or effect that the generator can't write fails it, with a
 - a spring, one of Figma's Back curves, or its preset `GENTLE`, `QUICK`, `BOUNCY`, `SLOW` or `HOLD`: draw it as a custom curve
 - a layer blur or a progressive one, a text case, or a typeface the Console doesn't serve
 
-The export doesn't read paint and grid styles, a text style's decoration, or an effect that is hidden.
+The export doesn't read paint and grid styles, a text style's decoration, an effect that is hidden, or a style under `Docs/`, which letters the file's own pages and no screen.
 
 The typefaces themselves, Inter and JetBrains Mono, are served with the Console (`public/assets/fonts.css`).
 
