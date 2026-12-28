@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { chromium, consoleURL, open, pageSets, schemes, signIn } from "./stack.js";
 
 const openPagesCount = 4;
+// After this many pages that don't draw, each of which takes as long as open waits, the others would tell nothing new.
+const undrawnPagesLimit = 8;
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
@@ -78,12 +80,12 @@ async function styleVariables() {
   return { definedNames, uses };
 }
 
-// check opens a page in a browser context of its own, so that none depends on another, and answers its problems and its
-// styles' variables.
+// check opens a page in a browser context of its own, so that none depends on another, and answers whether it drew, its
+// problems and its styles' variables.
 async function check(browser, { user, storageState, path, colorScheme }) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, colorScheme });
   const problems = [];
-  let variables = { definedNames: [], uses: [] };
+  let drawn = false, variables = { definedNames: [], uses: [] };
   try {
     // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
     await context.addInitScript(() => { if (window === top) sessionStorage.setItem("cobranch.console.tries", "3"); });
@@ -95,6 +97,7 @@ async function check(browser, { user, storageState, path, colorScheme }) {
       if (message.type() === "error" && !(user === null && url === consoleURL + "/api/v1/me")) problems.push(`${message.text()} ${url}`);
     });
     await open(page, path);
+    drawn = true;
     if (page.url() !== consoleURL + (movedPaths[path] ?? path)) problems.push("showed " + page.url());
     const missingRoles = [];
     for (const role of pathsOutsideShell.includes(path) ? ["main"] : ["banner", "navigation", "main"]) {
@@ -110,7 +113,7 @@ async function check(browser, { user, storageState, path, colorScheme }) {
   } finally {
     await context.close();
   }
-  return { problems, variables };
+  return { drawn, problems, variables };
 }
 
 const pages = Object.values(pageSets).flatMap(({ user, paths }) => paths.map((path) => ({ user, path })));
@@ -118,7 +121,7 @@ pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "
 
 const started = Date.now();
 const definedNames = new Set(), sourceByUsedName = new Map();
-let problemCount = 0;
+let openedCount = 0, undrawnCount = 0, problemCount = 0;
 const browser = await chromium.launch();
 try {
   const storageStates = new Map();
@@ -127,20 +130,27 @@ try {
   const viewsLeft = views.values(); // one iterator, from which each open page takes the next view
   await Promise.all(Array.from({ length: openPagesCount }, async () => {
     for (const view of viewsLeft) {
-      const { problems, variables } = await check(browser, view);
+      if (undrawnCount >= undrawnPagesLimit) break;
+      const { drawn, problems, variables } = await check(browser, view);
+      openedCount++;
+      if (!drawn) undrawnCount++;
       variables.definedNames.forEach((name) => definedNames.add(name));
       variables.uses.forEach(([name, source]) => sourceByUsedName.set(name, source));
       problemCount += problems.length;
       console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}`, ...problems].join("\n  PROBLEM: "));
     }
   }));
-  // Over all the pages, since every page has the rules of parts that only another draws, and with them defines.
-  for (const [name, source] of sourceByUsedName) {
-    if (definedNames.has(name)) continue;
-    problemCount++;
-    console.log(`PROBLEM: nothing defines ${name}, which ${source} uses`);
+  if (openedCount < views.length) {
+    console.log(`Stopped after ${undrawnCount} pages that didn't draw`);
+  } else {
+    // Over all the pages, since every page has the rules of parts that only another draws, and with them defines.
+    for (const [name, source] of sourceByUsedName) {
+      if (definedNames.has(name)) continue;
+      problemCount++;
+      console.log(`PROBLEM: nothing defines ${name}, which ${source} uses`);
+    }
   }
-  console.log(`Opened ${views.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);
+  console.log(`Opened ${openedCount} of ${views.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);
 } finally {
   await browser.close();
 }
