@@ -528,6 +528,9 @@ func (s *Service) Create(ctx context.Context, v Viewer, orgID uuid.UUID, in Inpu
 	if err != nil {
 		return Issue{}, recordFailure(span, "creating the issue", err)
 	}
+	if s.begins(issue) {
+		issue.Status = StatusInProgress
+	}
 	storedIssue, err := s.save(ctx, v, issue, true, func(ctx context.Context) (Issue, error) { return s.store.Create(ctx, v.ID, issue) })
 	if err != nil {
 		return Issue{}, recordFailure(span, "creating the issue", err)

@@ -88,12 +88,12 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
 
 ## Statuses
 
-Nine fixed statuses, in Linear's order, with Blocked after In progress; an organization doesn't define its own. People move an issue between any two, and the branches linked to it move it too ([issue management](./issue-management.mdx#branches-drive-the-status)). An issue becomes a Duplicate only by duplicating another ([relations](./issue-management.mdx#relations)).
+Nine fixed statuses, in Linear's order, with Blocked after In progress; an organization doesn't define its own. People move an issue between any two, and the branches linked to it move it too ([issue management](./issue-management.mdx#branches-drive-the-status)), as does [assigning it to an agent](#agents). An issue becomes a Duplicate only by duplicating another ([relations](./issue-management.mdx#relations)).
 
 <Flow
   id="fig-statuses"
-  title="Nine statuses; people move an issue between any two, and its branches move it along"
-  label="An issue starts in Backlog or Todo; linking a branch moves it to In progress; a review of every branch moves it to In review; the merge of a branch that fixes it moves it to Merged, and its delivery to Delivered, or straight to Delivered where nothing delivers main; Blocked is set by hand while the work waits for something, and a branch that gets further moves the issue on; Canceled is reached by hand from any status, or when every branch is archived unmerged; Duplicate is reached by marking it a duplicate of another issue; people move it between any two statuses"
+  title="Nine statuses; people move an issue between any two, and its branches and its agent move it along"
+  label="An issue starts in Backlog or Todo; linking a branch or assigning it to an agent moves it to In progress; a review of every branch moves it to In review; the merge of a branch that fixes it moves it to Merged, and its delivery to Delivered, or straight to Delivered where nothing delivers main; Blocked is set by hand while the work waits for something, and a branch that gets further moves the issue on; Canceled is reached by hand from any status, or when every branch is archived unmerged; Duplicate is reached by marking it a duplicate of another issue; people move it between any two statuses"
   groups={[
       { x: 8, y: 8, w: 744, h: 132, label: 'Open', tone: 'plain' },
       { x: 8, y: 220, w: 744, h: 72, label: 'Closed', tone: 'plain' },
@@ -111,7 +111,7 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
     ]}
   edges={[
       { from: 'back', to: 'todo' },
-      { from: 'todo', to: 'prog', label: 'a branch is linked', tone: 'accent' },
+      { from: 'todo', to: 'prog', label: ['a branch is linked,', 'or an agent assigned'], tone: 'accent' },
       { from: 'prog', to: 'rev', tone: 'accent' },
       { from: 'prog', to: 'block', from_side: 'bottom', to_side: 'right', from_offset: -40, dashed: true },
       { from: 'rev', to: 'merged', tone: 'success' },
@@ -121,7 +121,7 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
       { from: 'todo', to: 'dup', from_side: 'bottom', to_side: 'top', from_offset: 30, dashed: true, via: [[null, 200], [360]], label: ['a duplicate', 'of another'], label_at: [268, 150], label_anchor: 'start' },
     ]}
   texts={[
-      { x: 16, y: 322, text: 'Solid arrows are the usual path; people move an issue between any two statuses, and the coloured moves come from its branches.' },
+      { x: 16, y: 322, text: 'Solid arrows are the usual path; people move an issue between any two statuses, and the coloured moves come by themselves.' },
     ]}
 >
   The branches never undo Canceled or Duplicate set by a person. Any other status set by hand holds until a branch changes stage, or a link changes.
@@ -370,7 +370,7 @@ stateDiagram-v2
 <Sequence
   id="fig-agent"
   title="Assigning an issue to an agent starts its plan; nothing is pushed before a person’s yes"
-  label="A member assigns ACME-42 to the agent Builder; the API server checks issues.write and agents.assign and, in one transaction, sets the assignee, starts a drive and gives Builder a task that plans; the task reads the issue and the code with a token that can’t push, and posts its plan as a comment, so the issue shows Needs you; the member approves the plan with an action of its own; a second task works, pushes acme-42-task-8, which links by name and moves the issue to In progress, and writes its notes on the issue; the drive then sleeps"
+  label="A member assigns ACME-42 to the agent Builder; the API server checks issues.write and agents.assign and, in one transaction, sets the assignee, moves the issue to In progress, starts a drive and gives Builder a task that plans; the task reads the issue and the code with a token that can’t push, and posts its plan as a comment, so the issue shows Needs you; the member approves the plan with an action of its own; a second task works, pushes acme-42-task-8, which links by name, and writes its notes on the issue; the drive then sleeps"
   number
   actors={[
       { id: 'u', name: 'Member' },
@@ -382,7 +382,7 @@ stateDiagram-v2
   steps={[
       { from: 'u', to: 'api', text: 'assign `ACME-42` to Builder', wrap: 150 },
       { from: 'api', to: 'api', text: '`issues.write` and `agents.assign`', wrap: 160 },
-      { from: 'api', to: 'pg', text: 'one transaction: the assignee, a drive, and a task that plans', wrap: 200 },
+      { from: 'api', to: 'pg', text: 'one transaction: the assignee, In progress, a drive, and a task that plans', wrap: 200 },
       { from: 'pg', to: 'a', text: 'task #7, whose token can’t push', tone: 'ai', wrap: 200 },
       { from: 'a', to: 'api', text: '`post_issue_plan`: a comment, and the issue shows Needs you', tone: 'ai', wrap: 220 },
       { from: 'u', to: 'api', text: 'approve plan 1', wrap: 150 },
@@ -390,13 +390,14 @@ stateDiagram-v2
       { from: 'pg', to: 'a', text: 'task #8, with the plan', tone: 'ai', wrap: 200 },
       { from: 'a', to: 'g', text: 'push `acme-42-task-8`', tone: 'ai' },
       { from: 'a', to: 'api', text: '`write_issue_notes`: what it did, what it decided, what is next', tone: 'ai', wrap: 220 },
-      { note: 'The push worker links the branch by name: ACME-42 turns In progress. Its merge and its delivery take ACME-42 to Delivered, which ends the drive.', over: ['pg', 'g'], w: 320, tone: 'accent' },
+      { note: 'The push worker links the branch by name. Its merge and its delivery take ACME-42 to Delivered, which ends the drive.', over: ['pg', 'g'], w: 320, tone: 'accent' },
     ]}
 >
   Asking for changes gives the agent another task that plans, with what was asked for. The person who assigned the agent stays the assigner of every task.
 </Sequence>
 
 - **Assigning starts a drive,** with its first task, in the same transaction as the assignment, so both happen or neither does. The viewer is the assigner of every task of the drive, so the agent does no more than they can. The agent must read and write the issue: one that can't is refused (`assignee.readonly`), since it could post no plan.
+- **Assigning moves the issue to In progress,** from Backlog or Todo, since the agent starts at once and pushes no branch before its plan is approved. Any other status stays: Blocked and In review say more. The activity says it with the assignment, as the assigner's.
 - **The token holds a planning task back, not the harness.** A task that plans is of kind `plan` and reads the repository at `main`'s head. Its token is [a task's at a commit](./agents.mdx#tasks), which never holds `repo.push`, `repo.merge` or `repo.bypass`.
 - **A plan is a comment and a record.** The agent posts it with `post_issue_plan`, in the drive's thread, and each version has a number. Nobody can edit it, so what was approved stays what was read. Deleting its message closes the way to approve it. Plans are for agents alone: a person assigned an issue writes none, which departs from agents and people being one kind of actor, and the owner agreed to it on 2026-12-27.
 - **Approving is an action, never a comment's words.** So is asking for changes, whose text is posted as a reply under the plan. Both take what assigning takes, `issues.write` and `agents.assign`, and a person: an agent directs no agent's work. An answer names the plan it is about, and is refused once that plan has another answer or a newer version.
@@ -406,7 +407,7 @@ stateDiagram-v2
 - **Its tasks read as the issue does.** They carry the issue's title and description, so the agents service shows a task of kinds `plan` and `issue` only to viewers who read the issue, beside `repo.read` on the repository it names: whoever reads the repository's code but not its issues finds neither the issue nor its tasks. The issue shows the newest task's number and state to viewers who read its repository.
 - **The drive has one workspace, one conversation and one branch.** Its tasks take turns on [one volume](./agents.mdx#the-tasks-volume), so each finds the files the last one left and carries on [its conversation](./agents.mdx#opencode), and between them, asleep or paused, the drive holds no pod. The branch is named after the first task that works. The volume goes two weeks after the drive ends.
 - **It leaves notes on the issue.** Before a task that works ends, the agent rewrites a short page with `write_issue_notes`: what it did, what it decided and what is next. They are a Markdown [artifact](./artifacts.mdx) on the issue, "Builder's notes on ACME-42", which the issue's readers open and whoever assigned the agent owns, with a version for each time they were written. The next task's instructions quote them, so it knows where the work stands even if the volume is lost, and a person who changes them tells it something. A task that works in a drive can't end as done before it wrote them. Only the drive's newest task writes them, of 6,000 characters at most, and when a person deletes them or takes them off the issue, its next writing puts them back.
-- **The agent works like anyone.** It pushes a branch named after the issue, which links by name and moves the issue to In progress, and the branch's merge and delivery move it on to Delivered.
+- **The agent works like anyone.** It pushes a branch named after the issue, which links by name, and the branch's review, merge and delivery move the issue on to Delivered.
 - **Comments reach it as a chat does.** The issue's [comments](#comments) are a chat, so asking an agent there hands it work as a branch chat does. That task belongs to no drive.
 
 ## APIs

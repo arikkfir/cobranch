@@ -83,6 +83,12 @@ func (s *Service) idle(issue Issue) bool {
 	return s.workable(issue) && issue.Drive == nil && (issue.Task == nil || !issue.Task.State.Active())
 }
 
+// begins reports whether handing issue to whom it is assigned to moves it to In progress: an agent starts on it then,
+// long before it pushes a branch that would move the issue. A status that says more than Backlog or Todo stays.
+func (s *Service) begins(issue Issue) bool {
+	return s.workable(issue) && (issue.Status == StatusBacklog || issue.Status == StatusTodo)
+}
+
 // handOver checks that v may hand next to the agent it is assigned to, and answers the agent's drive and its first
 // task, to record.
 func (s *Service) handOver(ctx context.Context, v Viewer, next Issue) (Drive, agents.Task, error) {
