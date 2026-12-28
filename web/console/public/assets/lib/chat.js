@@ -249,10 +249,7 @@ export function threadBoard(s, o) {
       pick(a);
       text.focus();
     } })) : askMenuNote("The organization has no agents yet.")];
-    ask.addEventListener("click", () => agentsToAsk().then((list) => {
-      const el = popover(form, "above", menu(list), askMenuClass);
-      if (el) el.style.width = form.offsetWidth + "px";
-    }).catch(fail));
+    ask.addEventListener("click", () => agentsToAsk().then((list) => { popover(ask, "above", menu(list), askMenuClass, null, form); }).catch(fail));
     // askMentioned asks the agent a choice of the @ menu names, when it works here.
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);

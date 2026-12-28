@@ -1,6 +1,7 @@
-// Tests of writing in a conversation (lib/chat.js, lib/pane.js): the agent a message asks, whom Ask picks, stands over
-// the words until the message is sent or its × clears it, and Send takes Ask's place meanwhile; a message that isn't sent
-// keeps its words; and a page starts one in the pane's composer. Run with `node --test web/console/tests/`.
+// Tests of writing in a conversation (lib/chat.js, lib/pane.js): the agent a message asks, whom Ask's menu or the @ menu
+// picks, stands over the words until the message is sent or its × clears it, and Send takes Ask's place meanwhile; Ask's
+// menu gives the focus back; a message that isn't sent keeps its words; and a page starts one in the pane's composer. Run
+// with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -9,8 +10,10 @@ const { body } = document, Element = body.constructor;
 Object.assign(globalThis, { window: globalThis, innerHeight: 900, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, removeEventListener() {},
   matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0,
   requestAnimationFrame: () => 0, HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
-Object.assign(document, { hidden: false, createTextNode: (text) => text, removeEventListener() {} });
-Object.assign(Element.prototype, { getBoundingClientRect: () => ({ top: 800, bottom: 848, left: 0, right: 300, width: 300 }), contains: () => false, closest: () => null, setSelectionRange(...range) { this.selected = range; },
+let pageListeners = []; // what listens to the whole page, as an open menu does for its keys
+Object.assign(document, { hidden: false, createTextNode: (text) => text, addEventListener: (type, listener) => pageListeners.push([type, listener]),
+  removeEventListener: (type, listener) => { pageListeners = pageListeners.filter((other) => other[1] !== listener); } });
+Object.assign(Element.prototype, { getBoundingClientRect: () => ({ top: 800, bottom: 848, left: 0, right: 300, width: 300 }), contains: () => false, closest: () => null, setSelectionRange(selectionStart, selectionEnd) { Object.assign(this, { selectionStart, selectionEnd }); },
   requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
 
 Object.defineProperty(Element.prototype, "placeholder", { get() { return this.getAttribute("placeholder"); }, set(words) { this.setAttribute("placeholder", words); } });
@@ -26,11 +29,13 @@ globalThis.fetch = (url, { method, body: sent } = {}) => {
     posted.push(JSON.parse(sent));
     return answer({ id: "t" + posted.length, version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [] });
   }
+  if (url.endsWith("/members")) return answer({ members: [{ userID: "p1", displayName: "Noa Levi", username: "noa" }] });
   if (url.endsWith("/agents")) return answer({ agents: [builder, { ...builder, id: "a2", name: "Retired", retiredAt: "2026-12-01T09:00:00Z" }] });
   return url.includes("/updates") ? new Promise(() => {}) : answer({ threads: [], updatesCursor: "c1" });
 };
 const { conversation } = await import("../public/assets/lib/chat.js");
 const { compose, converse, paneElement } = await import("../public/assets/lib/pane.js");
+const { setAgents } = await import("../public/assets/lib/state.js");
 const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
 const subject = { key: "issue:acme/3", chat: "/orgs/acme/issues/3/chat", post: true, ask: true, placeholder: "Comment on the issue" };
@@ -65,6 +70,39 @@ test("the agent a message asks", async () => {
   await settled();
   assert.deepEqual(posted, [{ body: "Fix the limit.", askedAgentID: "a1" }]);
   assert.deepEqual({ ...askedNow(c), words: c.text.value }, { ...nobodyAsked, words: "" }, "the next message asks nobody");
+});
+
+test("Ask says whether its menu, over the composer and as wide, is open, and Escape gives it the focus back", async () => {
+  const { form, ask } = await writing(), key = (name) => pageListeners.filter(([type]) => type === "keydown").forEach(([, listener]) => listener({ key: name }));
+  form.offsetWidth = 296;
+  await agentsAsked(ask);
+  const menu = body.querySelector(".ask-menu");
+  assert.deepEqual([menu.style.width, ask.getAttribute("aria-expanded"), form.getAttribute("aria-expanded")], ["296px", "true", null]);
+  menu.querySelector(".ask-menu-row").focus();
+  key("Escape");
+  assert.deepEqual([body.querySelector(".ask-menu"), ask.getAttribute("aria-expanded"), document.activeElement === ask], [null, "false", true]);
+});
+
+test("an agent picked in the @ menu is asked, and a person isn't", async (t) => {
+  setAgents({ slug: "acme" }, [builder], true);
+  const cases = [
+    { name: "an agent", typed: "Thanks @bu", row: "Builder@builder", want: { words: "Thanks @builder ", asked: "Builder" } },
+    { name: "a person", typed: "Thanks @no", row: "Noa Levi@noa", want: { words: "Thanks @noa ", asked: null } },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const composer = await writing(), { text } = composer;
+      Object.assign(text, { value: c.typed, selectionStart: c.typed.length, selectionEnd: c.typed.length });
+      text.focus();
+      text.dispatchEvent(new Event("input"));
+      await settled();
+      const [row, ...others] = body.querySelectorAll(".ask-menu-row");
+      assert.deepEqual([row.textContent, others.length], [c.row, 0]);
+      row.click();
+      await settled();
+      assert.deepEqual({ words: text.value, asked: askedNow(composer).asked }, c.want);
+    });
+  }
 });
 
 test("sending a message", async (t) => {
@@ -114,6 +152,6 @@ test("a page starts a message in the pane, for its viewer to finish", async () =
   const text = paneElement().querySelector(".composer-text");
   assert.equal(text.value, "Write a report about ");
   assert.equal(document.activeElement, text);
-  assert.deepEqual(text.selected, [21, 21], "the caret after the words");
+  assert.deepEqual([text.selectionStart, text.selectionEnd], [21, 21], "the caret after the words");
   assert.deepEqual(body.querySelectorAll(".ask-menu-row").map((row) => row.textContent), ["BuilderWrites changes"], "the agents to ask open");
 });
