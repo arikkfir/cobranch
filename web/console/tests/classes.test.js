@@ -10,11 +10,9 @@ import * as actions from "../public/assets/lib/ui/actions.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
+import { ruledIn } from "./support/stylesheet.js";
 
 const root = new URL("../", import.meta.url);
-
-// ruledIn are the classes the selectors of css name.
-const ruledIn = (css) => new Set([...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap(([, selectors]) => [...selectors.replace(/"[^"]*"/g, "").matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name)));
 
 // withoutStates is css without its selectors that hold only in a state, by a pseudo-class or an attribute.
 const withoutStates = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/[^{}]+(?=\{)/g, (selectors) => selectors.replace(/\((?:[^()]|\([^()]*\))*\)/g, "").split(",").filter((selector) => !/[:[]/.test(selector)).join(","));
