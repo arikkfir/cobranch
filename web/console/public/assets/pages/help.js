@@ -26,7 +26,7 @@ export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help",
 
 export default function show({ main, rest }) {
   if (rest[0] === "components") return main.append(...components());
-  main.append(h("h1", { class: "display-title" }, "Help"), h("ul", {}, h("li", {}, h("a", { href: base + "help/components", "data-nav": "" }, "Components"),
+  main.append(h("h1", { class: "display-title" }, "Help"), h("ul", {}, h("li", {}, h("a", { class: "link", href: base + "help/components", "data-nav": "" }, "Components"),
     ": the design system's components and marks, as the Console draws them.")));
 }
 

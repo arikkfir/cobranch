@@ -16,7 +16,7 @@ export async function showWelcome() {
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const sections = [h("div", { class: "row" }, h("h2", { class: "section-header-title" }, "Welcome, " + me.displayName),
     h("div", {}, h("a", { class: "btn btn-sm", href: base + "settings", "data-nav": "" }, "Your settings"), " ", h("button", { class: "btn btn-sm", type: "button", onclick: signOut }, "Sign out"))), error];
-  if (orgs.length) sections.push(h("p", { class: "paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", h("a", { href: base + o.slug, "data-nav": "" }, o.name)]), "."));
+  if (orgs.length) sections.push(h("p", { class: "paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", h("a", { class: "link", href: base + o.slug, "data-nav": "" }, o.name)]), "."));
   else sections.push(usernameSection(fail));
   if (invitations.length) {
     sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Invitations"), ...invitations.map((inv) => h("div", { class: "row" },

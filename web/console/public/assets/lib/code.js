@@ -204,7 +204,7 @@ function marked(path, at) {
 // it has nothing to clone yet.
 export function cloneMenu(anchor, org, repo, push) {
   const path = "/" + org.slug + "/" + repo.slug + ".git";
-  const settings = (text) => h("a", { href: base + "settings", "data-nav": "" }, text);
+  const settings = (text) => h("a", { class: "link", href: base + "settings", "data-nav": "" }, text);
   const way = (label, url) => h("div", { class: "field" }, h("span", { class: "field-label" }, label),
     h("div", { class: "clone-url" }, h("code", { title: url }, url), copyButton(url)));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
@@ -312,7 +312,7 @@ function latestCommit(at, ref, dir, commit, last, commits) {
   const who = c ? authorParts(c.author, { size: 24 }) : null;
   const text = c ? h("div", { class: "last-commit-text" }, h("a", { class: "last-commit-title", href: at.commit(c.sha), "data-nav": "" }, subject(c.message)),
     h("span", { class: "last-commit-meta" }, who.name, h("span", { title: whenExactly(c.author.at) }, " committed " + fromNow(c.author.at))))
-    : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", h("a", { href: at.commit(commit), "data-nav": "" }, shortSHA(commit))));
+    : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", h("a", { class: "link", href: at.commit(commit), "data-nav": "" }, shortSHA(commit))));
   return h("section", { class: "card last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
     c ? h("a", { class: "last-commit-sha", href: at.commit(c.sha), "data-nav": "" }, shortSHA(c.sha)) : null, historyLink));
 }
