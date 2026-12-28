@@ -5,6 +5,8 @@
 {
 	admin off
 	skip_install_trust
+	# No redirect from port 80, which only root may take in a job's container.
+	auto_https disable_redirects
 	servers {
 		protocols h1 h2
 	}
@@ -19,7 +21,7 @@
 	}
 }
 
-localhost {
+localhost:{$STACK_PORT} {
 	tls internal
 	import server api rest-server
 	import server graphql graphql-server
