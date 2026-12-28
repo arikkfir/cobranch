@@ -157,7 +157,8 @@ li:last-child > .line-stop::after { content: none; }
 .table-resize { position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-6); cursor: col-resize; }
 .table th:hover > .table-resize::after { content: ""; position: absolute; top: var(--space-12); right: 1px; width: 2px; height: var(--space-16); border-radius: var(--radius-full); background: var(--color-border-strong); }
 
-/* Table row, by its state. --row-fg is what a muted row, which no longer counts, draws all its words in. */
+/* Table row, by its state. --row-fg is what a muted row, which no longer counts, draws all its words in, and a
+   person's avatar. */
 .table td { height: calc(var(--size-control-lg) + 1px); padding: var(--space-2) var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-regular); text-align: left; vertical-align: middle; }
 .table tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
 .table tbody > tr:hover > td { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
@@ -190,8 +191,9 @@ li:last-child > .line-stop::after { content: none; }
 .cell-lines { display: grid; gap: var(--space-2); min-width: 0; }
 .cell-line { color: var(--row-fg, var(--color-fg-default)); font: var(--text-body-medium); }
 .cell-line-more { color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.cell-line code { color: inherit; font: var(--text-code-regular); }
-.cell-line-more code { color: inherit; font: var(--text-code-small-regular); }
+/* A name in code sits on the line of the words around it without growing it. */
+.cell-line code { color: inherit; font: var(--text-code-regular); line-height: 1; }
+.cell-line-more code { color: inherit; font: var(--text-code-small-regular); line-height: 1; }
 /* On a narrow ground, the column that takes what fixed widths leave would vanish: the columns fit what they hold instead,
    but in a table whose columns say their own widths, which scrolls over them. */
 @container (max-width: 960px) {
@@ -202,7 +204,7 @@ li:last-child > .line-stop::after { content: none; }
 .cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .cell-led:has(> .cell-lines) { gap: var(--space-12); }
 .cell-led > .icon { color: var(--color-fg-muted); }
-.cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); }
+.cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
 .table td a.cell-led:has(> .cell-lines):hover { text-decoration: none; }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }

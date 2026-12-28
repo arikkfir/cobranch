@@ -67,9 +67,9 @@ export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "Retired"
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
 
-// agentCell is the cell of a table that names agent a of org: its avatar, avatarSize pixels wide, beside its name over
-// line, all a link to its page that opens its card.
-export const agentCell = (org, a, line, { avatarSize = 24, ...attrs } = {}) => cell(opensCard(cellLed(avatar(a.name || a.displayName, true, avatarSize),
+// agentCell is the cell of a table that names agent a of org: its avatar beside its name over line, all a link to its
+// page that opens its card.
+export const agentCell = (org, a, line, attrs) => cell(opensCard(cellLed(avatar(a.name || a.displayName, true, 32),
   cellLines(a.name || a.displayName, line), { href: agentPage(org, a.id), "data-nav": "" }), a, { agent: true, org }), attrs);
 // heldCell is the cell beside it for what the agent holds, such as its secrets, in code on one line: nothing, a dash
 // unless it says it better, when it holds none.

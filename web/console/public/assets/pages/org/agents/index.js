@@ -33,7 +33,7 @@ async function showAgents(org, main) {
   const row = (a) => {
     const t = on.get(a.id);
     return tableRow([
-      agentCell(org, a, a.description, { avatarSize: 32, wide: true }),
+      agentCell(org, a, a.description, { wide: true }),
       a.model ? codeCell(a.model) : cell(cellNothing("Not set")),
       cell(statusBadge(!!t)),
       cell(t ? taskLink(org, t, "", "#" + t.number + " " + taskTitle(t)) : cellNothing()),

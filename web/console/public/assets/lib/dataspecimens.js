@@ -63,9 +63,11 @@ const heads = () => {
   return drawn;
 };
 // cells are the Table cell in each of its kinds, by the kind's name.
-const cells = [["Text", cell("Production")], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
+const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
+  ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
   ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
+  ["Two lines with agent", cell(cellLed(avatar("Builder", true, 32), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
   ["Issue", cell(cellIssue([statusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [tag("warning", "Blocked by KF-57")]), { wide: true })],
   ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))],
   ["Tags", cell(cellTags([tag("danger", "bug"), tag("info", "api")]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
@@ -76,7 +78,8 @@ const rows = [["Default", {}], ["Hover", { "data-held": "hover" }], ["Selected",
 const inReview = () => [statusIcon(issueStatuses.in_review), "In review", 2];
 // groups are the Table group as a row of a table, in each of its states.
 const groups = (columnCount) => [groupRow(...inReview(), columnCount, { open: true, toggle: () => null }), tableRow([cell("Open"), cell(noa())]), groupRow(avatar("Noa Levi"), "Noa Levi", 1, columnCount, { level: 2, open: true, toggle: () => null }), tableRow([cell("Second level"), cell(noa())]),
-  groupRow(statusIcon(issueStatuses.delivered), "Delivered", 14, columnCount, { open: false, toggle: () => null }), groupRow(...inReview(), columnCount, { open: true, toggle: () => null, "data-held": "focus" }), tableRow([cell("Focus"), cell(noa())])];
+  groupRow(statusIcon(issueStatuses.delivered), "Delivered", 14, columnCount, { open: false, toggle: () => null }), groupRow(...inReview(), columnCount, { open: true, toggle: () => null, "data-held": "focus" }), tableRow([cell("Focus"), cell(noa())]),
+  groupRow(statusIcon(issueStatuses.delivered), "Delivered", 0, columnCount, { open: false, toggle: () => null })];
 
 // dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const dataSpecimens = (section) => [

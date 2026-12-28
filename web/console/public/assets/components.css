@@ -73,7 +73,7 @@ a.tag:hover { text-decoration: underline; }
   --avatar-size: var(--space-20); --avatar-glyph: var(--space-12);
   display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
   width: var(--avatar-size); height: var(--avatar-size); border-radius: var(--radius-full);
-  background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--color-avatar-person-fg); user-select: none;
+  background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--row-fg, var(--color-avatar-person-fg)); user-select: none;
 }
 .avatar-16 { --avatar-size: var(--space-16); }
 .avatar-24 { --avatar-size: var(--space-24); --avatar-glyph: 14px; }
