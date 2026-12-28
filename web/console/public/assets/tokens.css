@@ -77,7 +77,7 @@
   /* Color, Light */
   --color-bg-canvas: var(--gray-25); /* The page, behind everything. */
   --color-bg-surface: var(--gray-0); /* Cards, menus, dialogs, the hovered row. */
-  --color-bg-sunken: var(--gray-100); /* Wells, tags, hover, code chips. */
+  --color-bg-sunken: var(--gray-100); /* Wells, neutral pills, hover, code chips. */
   --color-bg-glass: var(--gray-alpha-white-82); /* The island and the ask bar, over an 18 px blur. */
   --color-bg-inverse: var(--gray-900); /* The chosen facet, a finished stop, the send button. */
   --color-bg-overlay: var(--gray-alpha-scrim-34); /* Behind a dialog or the open ask bar. */
@@ -153,7 +153,7 @@
   --radius-2xs: 2px; /* Bars and lines */
   --radius-xs: 4px; /* Small bars */
   --radius-sm: 6px; /* Agent avatars, keys */
-  --radius-md: 8px; /* Code chips, tags */
+  --radius-md: 8px; /* Code chips, tooltips, agent avatars of 24 and 28 */
   --radius-lg: 10px; /* Menu items, agent avatars of 32 and 36 */
   --radius-xl: 12px; /* Inputs, wells, rows in a card, agent avatars of 40 */
   --radius-2xl: 16px; /* Rows of a list, tiles, cards on a board */
