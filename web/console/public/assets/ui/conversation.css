@@ -5,10 +5,9 @@
 /* Mention: a person or an agent that a text names, its face and its name (lib/principal.js), an agent's name in violet.
    Its name stands on the line that the text's words stand on, in a message as in a rendered document. It is a Principal
    too, whose type and colour these rules replace in whatever order the sheets come, by naming two classes. */
-.mention.mention { font: var(--text-body-medium); vertical-align: baseline; }
-.mention > :last-child { align-self: baseline; }
+.mention.mention { font: var(--text-body-medium); }
 .mention.mention-agent { color: var(--color-status-ai-fg); }
-.mention:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
+.mention:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Message body: the blocks a writer's Markdown makes, in the size of a conversation, or a size smaller on a line of a
    change. A block that is too wide for its message scrolls. A task's box is drawn as a document's (ui/document.css). */
@@ -46,7 +45,7 @@
 .message-words { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
 .message-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .message-author { min-width: 0; color: var(--color-fg-default); font: var(--text-small-semibold); }
-.message-header .message-author > * { font: inherit; vertical-align: top; }
+.message-header .message-author > * { font: inherit; }
 .message-agent { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-status-ai-fg); font: var(--text-caption-medium); text-decoration: none; }
 a.message-agent:hover { text-decoration: underline; }
 .message-agent > .icon svg { width: var(--space-12); height: var(--space-12); }
@@ -93,10 +92,6 @@ a.message-agent:hover { text-decoration: underline; }
 .status-reply-failed > .icon { color: var(--color-status-danger-fg); }
 .status-reply-words { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .status-reply-words time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
-
-/* Who a line of these names stands as a Mention does, so that the line keeps its height. */
-:is(.status-reply-words, .thread-fold-words > span) > * { vertical-align: baseline; }
-:is(.status-reply-words, .thread-fold-words > span) > * > :last-child { align-self: baseline; }
 
 /* Thread: its messages, how it stands at its end, and what the viewer may do, whose words line up with the messages'. */
 .thread { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: var(--space-12); }

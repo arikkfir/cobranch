@@ -50,7 +50,7 @@ test("a document's frame runs nothing, and loads only images and the Console's t
 });
 
 test("a document draws with the rules of the page around it, then with its own", () => {
-  assert.deepEqual(mentionRules.map(({ selectorText }) => selectorText), [".mention.mention", ".mention > :last-child", ".mention.mention-agent", ".mention:focus-visible"]);
+  assert.deepEqual(mentionRules.map(({ selectorText }) => selectorText), [".mention.mention", ".mention.mention-agent", ".mention:focus-visible"]);
   assert.ok(stepRules.length);
   const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
   for (const { cssText } of [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
