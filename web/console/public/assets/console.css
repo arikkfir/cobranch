@@ -1,6 +1,7 @@
-/* What every page of the Console shares: its elements, layout and status language, drawn with the design system's
-   tokens (tokens.css) and typefaces (fonts.css) only. A page's or a module's own styles sit beside it, as a stylesheet
-   of the same name (lib/assets.js). */
+/* What every page of the Console shares: its layout, status language and text outside the components, drawn with the
+   design system's tokens (tokens.css) and typefaces (fonts.css) only. A form control, a heading, a paragraph, a link or
+   a table takes its look from a class, never from its tag (tests/bareelements.test.js). A page's or a module's own
+   styles sit beside it, as a stylesheet of the same name (lib/assets.js). */
 * { box-sizing: border-box; }
 body {
   margin: 0;
