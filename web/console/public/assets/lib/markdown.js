@@ -47,14 +47,14 @@ const spinRules = "@keyframes icon-spin{to{transform:rotate(360deg)}}@media (pre
 const citationLinkStyle = () => citationLinkRules ??=
   pageRules(/^\.(branch-link|icon|icon-spin|status-icon|tone-(neutral|info|success|warning|danger|merged))(?![\w-])/) + spinRules;
 
-// tokensOf are the tokens a style draws with.
-const tokensOf = (style) => [...new Set(style.match(/--[a-z0-9-]+/g))];
+// tokensOf are the tokens a document's style and markup draw with.
+const tokensOf = (source) => [...new Set(source.match(/--[a-z0-9-]+/g))];
 
 // fonts is the Console's typefaces' stylesheet, which a frame loads from where the Console's modules come from.
 const fonts = new URL("../fonts.css", import.meta.url);
 
 // frames are the rendered documents' frames on the page, each with what sizes it to its content (fit) and the tokens
-// its style draws with (names), which draw again in the theme's colours when it changes, their diagrams too. A frame
+// it draws with (names), which draw again in the theme's colours when it changes, their diagrams too. A frame
 // joins them when it loads, which it does each time it enters the page, and each load drops the frames that have left
 // it, a message's or a page's that was replaced, so their documents aren't kept.
 const frames = new Map();
@@ -93,7 +93,7 @@ function drawnTheme() {
 // as a diff's Preview draws a change's marks, and drawn, when given, draws more in it once it loads.
 export function renderedFrame(html, extraStyle = "", drawn = null) {
   const mentions = html.includes('class="mention"');
-  const style = frameStyle + (mentions ? principalStyle() : "") + extraStyle, names = tokensOf(style);
+  const style = frameStyle + (mentions ? principalStyle() : "") + extraStyle, names = tokensOf(style + html);
   const policy = "default-src 'none'; img-src * data:; style-src 'unsafe-inline' " + fonts.origin + "; font-src " + fonts.origin;
   const frame = h("iframe", { class: "markdown", sandbox: "allow-same-origin", title: "Rendered document",
     srcdoc: '<!doctype html><html data-theme="' + drawnTheme() + '">' +
