@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, failure } from "./ui/containers.js";
-import { copyField, formField, groupField, searchField, textArea, textField } from "./ui/forms.js";
+import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -568,7 +568,7 @@ function linePicker(path, at, branch, f, can, again) {
   };
   const pick = (a, b) => {
     range = [Math.min(a, b), Math.max(a, b)];
-    [start.value, end.value] = range;
+    [start, end].forEach((line, i) => showValue(line, range[i]));
     mark();
     history.replaceState(null, "", linesAnchor(...range));
   };

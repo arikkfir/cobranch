@@ -120,7 +120,12 @@ function webhookForm(w, listed, inRepository) {
     addHeader.disabled = rows.children.length >= maxHeaders;
     copyHeader.disabled = !sources.length || rows.children.length >= maxHeaders;
   };
-  const removeButton = () => iconButton("x", "Remove header", { onclick: (e) => { e.currentTarget.closest(".webhook-header").remove(); counted(); } });
+  // The Form field hears of a header that goes as of any other change, since its error may be about that one.
+  const removeButton = () => iconButton("x", "Remove header", { onclick: (e) => {
+    e.currentTarget.closest(".webhook-header").remove();
+    counted();
+    rows.dispatchEvent(new Event("change", { bubbles: true }));
+  } });
   const headerRow = (name, sealed) => {
     const nameInput = textField({ "aria-label": "Header name", required: true, maxlength: 100, value: name, placeholder: "Authorization" });
     const valueInput = textField({ "aria-label": "Header value", type: "password", autocomplete: "off", required: sealed ? null : true, placeholder: sealed ? "Sealed · type to replace" : "Value" });

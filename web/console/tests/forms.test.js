@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, clearSearch, copyField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, switchControl, textArea,
+import { checkbox, clearSearch, copyField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
@@ -205,6 +205,14 @@ test("a Search field searches for its words, trimmed, each time they change, and
   assert.deepEqual([searched, control.value], [["web", "", ""], ""]);
 });
 
+test("showValue has a control hold a value and tells of it, as typing does", () => {
+  const control = textField({ name: "startLine" });
+  const heard = [];
+  h("form", { oninput: (e) => heard.push(e.target.value) }, control);
+  showValue(control, 2);
+  assert.deepEqual(heard, [2]);
+});
+
 // said is what el, a Form field, says under its controls, whether as an error, and which of its controls it marks.
 const said = (el) => {
   const [line] = el.querySelectorAll(".form-field-help");
@@ -217,13 +225,60 @@ test("showError puts an error in place of a Form field's help, until its control
   const help = { words: "Its URL, acme/website", error: false, marked: [] };
   showError(el, "website is taken. Pick another.");
   assert.deepEqual(said(el), { words: "website is taken. Pick another.", error: true, marked: ["slug"] });
-  el.dispatchEvent({ type: "input", target: control });
+  control.dispatchEvent(new Event("change", { bubbles: true }));
+  assert.equal(said(el).error, true, "leaving the control changes nothing");
+  control.dispatchEvent(new Event("input", { bubbles: true }));
   assert.deepEqual(said(el), help);
   showHelp(el, "site is free.");
   assert.deepEqual(said(el), { words: "site is free.", error: false, marked: [] });
   showError(el, "Couldn't check site.");
   showHelp(el);
   assert.deepEqual(said(el), { words: "site is free.", error: false, marked: [] });
+});
+
+// controlOf is a control that its form refuses for why, or takes when that is empty.
+const controlOf = (name, why, attrs) => Object.assign(input({ name, ...attrs }), { validationMessage: why, validity: { valid: !why } });
+const take = (control) => { control.validity = { valid: true }; };
+
+// A change that leaves the form nothing to refuse ends an error, whichever control of the field it comes from.
+for (const { name, change, ends } of [
+  { name: "the refused control holds something else, which may be wrong too", change: ({ refused }) => showValue(refused, "a"), ends: true },
+  { name: "another control is picked, which answers for the refused one", change: ({ refused, other }) => { take(refused); other.dispatchEvent(new Event("input", { bubbles: true })); }, ends: true },
+  { name: "another control's page asks the refused one for nothing as it hears of its change", change: ({ refused, other }) => {
+    other.addEventListener("change", () => take(refused));
+    for (const type of ["input", "change"]) other.dispatchEvent(new Event(type, { bubbles: true }));
+  }, ends: true },
+  { name: "the refused control is taken away, and its page tells of a change", change: ({ refused, el }) => { refused.remove(); el.children[1].dispatchEvent(new Event("change", { bubbles: true })); }, ends: true },
+  { name: "another control changes, and the refused one is still wrong", change: ({ other }) => showValue(other, "b"), ends: false },
+]) {
+  test("a Form field's error " + (ends ? "ends" : "stays") + " once " + name, () => {
+    const [refused, other] = [controlOf("a", "Fill out this field."), controlOf("b", "")];
+    const el = groupField("Header", h("div", {}, refused, other), "Up to four.");
+    showError(el, "Fill out this field.", refused);
+    change({ refused, other, el });
+    assert.equal(said(el).error, !ends);
+    assert.equal(refused.getAttribute("aria-invalid"), ends ? null : "true");
+  });
+}
+
+test("what an error says describes the control it marks, beside what describes it already, until it ends", () => {
+  const [plain, helped] = [controlOf("a", ""), controlOf("b", "", { "aria-describedby": "b-help" })];
+  const el = groupField("Header", [plain, helped], "Up to four.");
+  const lineID = el.querySelector(".form-field-help").getAttribute("id");
+  const described = () => [plain, helped].map((control) => control.getAttribute("aria-describedby"));
+  showError(el, "It is empty.", plain);
+  assert.deepEqual(described(), [lineID, "b-help"]);
+  showError(el, "It is empty.", helped);
+  assert.deepEqual([described(), said(el).marked], [[null, "b-help " + lineID], ["b"]], "one control at a time");
+  showHelp(el);
+  assert.deepEqual(described(), [null, "b-help"]);
+  const single = formField("Name", controlOf("c", ""));
+  const own = () => single.querySelector("input").getAttribute("aria-describedby");
+  const before = own();
+  showError(single, "It is empty.");
+  assert.equal(own(), before, "a control that its label names is described by the line all along");
+  showHelp(single);
+  assert.equal(own(), before);
 });
 
 // refuse has form refuse its controls in turn, as the browser does when it is sent, and answers which of them took the

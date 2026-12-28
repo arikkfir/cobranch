@@ -26,9 +26,15 @@ class Element {
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
-  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(Object.defineProperty(event, "currentTarget", { value: this, configurable: true })); }
+  // dispatchEvent tells the element's listeners of event, and then those of each element around it if it bubbles.
+  dispatchEvent(event) {
+    if (!event.target) Object.defineProperty(event, "target", { value: this, configurable: true });
+    for (let el = this; el; el = event.bubbles ? el.parentElement : null) {
+      for (const [type, listener] of el.listeners) if (type === event.type) listener(Object.defineProperty(event, "currentTarget", { value: el, configurable: true }));
+    }
+  }
   // click presses the element, which does nothing while it is disabled.
-  click() { if (!this.disabled) this.dispatchEvent({ type: "click" }); }
+  click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
   prepend(...nodes) { const after = this.childNodes; this.childNodes = []; this.append(...nodes, ...after); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }

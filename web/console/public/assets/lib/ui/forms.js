@@ -66,10 +66,12 @@ export function searchField(placeholder, search, { size = "s", class: layoutClas
 }
 
 // clearSearch empties el, a Search field, and searches for nothing.
-export function clearSearch(el) {
-  const input = el.querySelector("input");
-  input.value = "";
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+export const clearSearch = (el) => showValue(el.querySelector("input"), "");
+
+// showValue has control hold value, and tells whoever listens to it, as typing it does.
+export function showValue(control, value) {
+  control.value = value;
+  control.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 // copyField is a Copy field: value, which nobody changes here, and a button that copies it and says so for two seconds.
@@ -117,17 +119,20 @@ export function option(control, words, help, { class: layoutClass } = {}) {
 // controlIn is the control that el is or holds: a select stands in a box that draws its chevron.
 const controlIn = (el) => (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? el : el.querySelector("input, select, textarea"));
 
-const helps = new WeakMap(); // what each Form field's help says while no error has its place, and the line that shows it
+// said is what each Form field says: help, line, which shows it, and refused, the control whose error has its place, with
+// describedBy, the IDs of what describes that control besides.
+const said = new WeakMap();
 
 // drawnField is a Form field of role, if any: name over content and over help. Where its form refuses a control that it
 // holds, it says why in place of the browser's bubble: that control's title where the pattern of what it takes is
 // broken, and the browser's own words otherwise. The first control the form refuses takes the focus. Of a field within
-// another, that field alone says it.
+// another, that field alone says it. The error ends once that control holds something else, or once another change
+// leaves nothing to refuse, such as the second radio of a group that is picked, or a control that is taken away.
 function drawnField(name, content, help, { role, class: layoutClass }) {
   const line = h("div", { class: "form-field-help", "aria-live": "polite" }, help);
   const parts = [content].flat(Infinity).filter(Boolean).map((part) => (part.tagName === "SELECT" ? selectBox(part) : part));
   const el = h("div", { class: classes("form-field", layoutClass), role }, name, parts, line);
-  helps.set(el, { help, line });
+  said.set(el, { help, line, refused: null });
   el.addEventListener("invalid", (e) => {
     const { validity, title, validationMessage, form } = e.target;
     if (e.target.closest(".form-field") !== el) return;
@@ -136,7 +141,13 @@ function drawnField(name, content, help, { role, class: layoutClass }) {
     if (e.target === refused.find((control) => el.contains(control))) showError(el, (validity.patternMismatch && title) || validationMessage, e.target);
     if (e.target === refused[0]) e.target.focus();
   }, true);
-  el.addEventListener("input", (e) => { if (e.target.getAttribute("aria-invalid")) showHelp(el); });
+  // The refused control's own change event tells only that its viewer left it, maybe since it was refused.
+  const settle = ({ type, target }) => {
+    const { refused } = said.get(el);
+    if (refused && (target === refused ? type === "input" : !el.contains(refused) || refused.validity.valid)) showHelp(el);
+  };
+  el.addEventListener("input", settle);
+  el.addEventListener("change", settle);
   return el;
 }
 
@@ -145,7 +156,7 @@ function drawnField(name, content, help, { role, class: layoutClass }) {
 export function formField(label, control, help, { class: layoutClass } = {}) {
   const named = identified(controlIn([control].flat()[0]));
   const el = drawnField(h("label", { class: "form-field-label", for: named.getAttribute("id") }, label), control, help, { class: layoutClass });
-  names(named, "aria-describedby", helps.get(el).line);
+  names(named, "aria-describedby", said.get(el).line);
   return el;
 }
 
@@ -155,7 +166,7 @@ export function groupField(label, content, help, { role = "group", class: layout
   const name = h("span", { class: "form-field-label" }, label);
   const el = drawnField(name, content, help, { role, class: layoutClass });
   names(el, "aria-labelledby", name);
-  names(el, "aria-describedby", helps.get(el).line);
+  names(el, "aria-describedby", said.get(el).line);
   return el;
 }
 
@@ -163,21 +174,37 @@ export function groupField(label, content, help, { role = "group", class: layout
 export const optionsField = (label, options, help, { class: layoutClass, ...attrs } = {}) =>
   groupField(label, options, help, { class: classes("form-field-options", layoutClass), ...attrs });
 
-// showError has el, a Form field, say what is wrong with what control holds and what to do, until it changes.
+// showError has el, a Form field, say what is wrong with what control holds and what to do, until it changes. The words
+// describe that control, beside what else does.
 export function showError(el, words, control = controlIn(el)) {
-  const { line } = helps.get(el);
+  const { line } = said.get(el);
+  clearRefusal(el);
+  const describedBy = control.getAttribute("aria-describedby");
+  const lineID = identified(line).getAttribute("id");
+  if (!describedBy?.split(" ").includes(lineID)) control.setAttribute("aria-describedby", describedBy ? describedBy + " " + lineID : lineID);
   control.setAttribute("aria-invalid", "true");
+  Object.assign(said.get(el), { refused: control, describedBy });
   line.className = "form-field-help form-field-error";
   line.replaceChildren(words);
 }
 
 // showHelp has el, a Form field, say that nothing is wrong, and help, or the help it had.
-export function showHelp(el, help = helps.get(el).help) {
-  const { line } = helps.get(el);
-  helps.set(el, { help, line });
-  el.querySelectorAll("input, select, textarea").forEach((control) => control.removeAttribute("aria-invalid"));
+export function showHelp(el, help = said.get(el).help) {
+  const { line } = said.get(el);
+  clearRefusal(el);
+  said.get(el).help = help;
   line.className = "form-field-help";
   line.replaceChildren(...[help].flat(Infinity).filter(Boolean));
+}
+
+// clearRefusal takes from the control that el, a Form field, says an error of, if any, what showError gave it.
+function clearRefusal(el) {
+  const { refused, describedBy } = said.get(el);
+  if (!refused) return;
+  refused.removeAttribute("aria-invalid");
+  if (describedBy) refused.setAttribute("aria-describedby", describedBy);
+  else refused.removeAttribute("aria-describedby");
+  said.get(el).refused = null;
 }
 
 // sentence is a Sentence: a setting read as words, of strings and Editable words, over a line that says why a change to
