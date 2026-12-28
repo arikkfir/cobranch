@@ -17,8 +17,8 @@ import (
 )
 
 // runSeed adds the demo data that fills the Console's screens (package demo) to a demo installation that lacks it, and
-// exits. It needs the schema at this build's version, and refuses an installation that doesn't seed. The chart's seed
-// Job runs it after an install or an upgrade.
+// exits. It needs the schema at this build's version, waits for the model catalog, which the migrate Job fills after the
+// schema, and refuses an installation that doesn't seed. The chart's seed Job runs it after an install or an upgrade.
 func runSeed(ctx context.Context, lookup config.Lookup, logs io.Writer) error {
 	flush, err := telemetry.Setup(ctx, lookup, logs, "seed", buildinfo.Version())
 	if err != nil {

@@ -157,6 +157,51 @@ func TestSeed(t *testing.T) {
 	})
 }
 
+// TestSeedAwaitsModel starts the seeding before the installation's model catalog is filled, as the seed Job may between
+// cobranch migrate's commit of the schema and its commit of the catalog.
+func TestSeedAwaitsModel(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		// listed is the model the catalog is filled with while the seeding waits.
+		listed  string
+		timeout time.Duration
+		wantErr string
+	}{
+		{name: "the catalog comes to list the story's model", listed: model, timeout: time.Minute},
+		{name: "the catalog comes without it", listed: "another-model", timeout: 5 * time.Second, wantErr: "doesn't list model " + model + " of " + modelProvider},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			pool := installation(t)
+			cfg := configOf(t, pool)
+			if _, err := pool.Exec(t.Context(), "DELETE FROM model_catalog"); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), tt.timeout)
+			defer cancel()
+			seedErr := make(chan error, 1)
+			go func() {
+				_, err := Seed(ctx, cfg)
+				seedErr <- err
+			}()
+			select {
+			case err := <-seedErr:
+				t.Fatalf("Seed() = %v before the catalog was filled, want it to wait", err)
+			case <-time.After(2 * time.Second): // time for a story that doesn't wait to need the model
+			}
+			if err := postgres.NewModelCatalogStore(pool).Replace(t.Context(), []modelcatalog.Model{{Provider: modelProvider, Model: tt.listed, Prices: []byte(`{}`)}},
+				modelcatalog.Origin{Source: modelcatalog.SourceBundled, SyncedAt: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-seedErr; (err != nil) != (tt.wantErr != "") || (err != nil && !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Errorf("Seed() = %v, want an error with %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 // use leaves on pool's installation what people who tried it out may have: names the story would take, and a push that
 // waits for the push worker.
 func use(t *testing.T, pool *pgxpool.Pool) {

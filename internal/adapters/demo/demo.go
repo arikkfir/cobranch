@@ -43,8 +43,15 @@ const storyLength = 21 * 24 * time.Hour
 // gitDataSize bounds what the story's Git server caches, and each push it takes: the repositories hold a few files.
 const gitDataSize = 64 << 20
 
+// catalogTimeout is how long the seeding waits for the model catalog, which cobranch migrate fills right after the
+// schema, and catalogInterval how long it waits between two looks at it.
+const (
+	catalogTimeout  = time.Minute
+	catalogInterval = time.Second
+)
+
 // Seed adds the demo data, all of it or none, and answers whether it did: an installation that holds its people has it
-// already, as people have changed it since. The database's schema must be current, and its model catalog filled.
+// already, as people have changed it since. The database's schema must be current; Seed waits for its model catalog.
 func Seed(ctx context.Context, cfg Config) (bool, error) {
 	_, err := postgres.NewAuthStore(cfg.Pool).SeededUser(ctx, rosa)
 	if err == nil {
@@ -52,6 +59,9 @@ func Seed(ctx context.Context, cfg Config) (bool, error) {
 	}
 	if !errors.Is(err, auth.ErrNotFound) {
 		return false, fmt.Errorf("looking for demo user %s: %w", rosa, err)
+	}
+	if err := awaitModel(ctx, cfg.Pool); err != nil {
+		return false, err
 	}
 	dir, err := os.MkdirTemp("", "cobranch-demo-")
 	if err != nil {
@@ -72,6 +82,29 @@ func Seed(ctx context.Context, cfg Config) (bool, error) {
 		return false, fmt.Errorf("telling the demo data's story: %w", err)
 	}
 	return true, nil
+}
+
+// awaitModel waits until the model catalog lists the model the story's agents run on, for at most catalogTimeout. The
+// seed Job runs beside the migrate Job, held back only until the servers have the schema, which cobranch migrate
+// commits before the catalog.
+func awaitModel(ctx context.Context, pool *pgxpool.Pool) error {
+	ctx, cancel := context.WithTimeout(ctx, catalogTimeout)
+	defer cancel()
+	catalog := postgres.NewModelCatalogStore(pool)
+	for {
+		listed, err := catalog.Lists(ctx, modelProvider, model)
+		if err != nil {
+			return fmt.Errorf("waiting for the story's model: %w", err)
+		}
+		if listed {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for cobranch migrate to fill the model catalog, which doesn't list model %s of %s: %w", model, modelProvider, context.Cause(ctx))
+		case <-time.After(catalogInterval):
+		}
+	}
 }
 
 // open prepares a story in ctx's transaction, whose files are in dir and which ends at seededAt, and answers it with
