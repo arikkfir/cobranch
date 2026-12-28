@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
+// light and dark are the tokens' values in each theme: :root's own, and those that the system's preference or the person's
+// choice puts over them.
 const light = {}, dark = {};
-for (const { selectorText, declarations } of rulesOf(sourceOf("tokens.css"))) Object.assign(selectorText.includes("dark") ? dark : light, declarations);
+for (const { selectorText, declarations } of rulesOf(sourceOf("tokens.css"))) Object.assign(selectorText === ":root" ? light : dark, declarations);
 
 // colour is what name, a custom property, is in theme, as red, green, blue and alpha.
 function colour(name, theme) {
@@ -35,6 +37,10 @@ function tokenOf(sheet, selector, property) {
   assert.ok(value, selector + " sets " + property);
   return value.slice(4, -1);
 }
+
+test("light and dark are two themes", () => {
+  for (const name of ["--color-bg-surface", "--color-fg-default", "--color-status-success-bg"]) assert.notDeepEqual(colour(name, light), colour(name, dark), name);
+});
 
 test("contrast", () => {
   assert.equal(contrast([0, 0, 0], [255, 255, 255]), 21);
