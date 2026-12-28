@@ -91,7 +91,10 @@ func (s *story) tell(ctx context.Context) error {
 	if err := s.writeLogs(ctx); err != nil {
 		return err
 	}
-	return s.pass(ctx, 0)
+	if err := s.pass(ctx, 0); err != nil {
+		return err
+	}
+	return wrap("counting the days of performance again", s.demo.RecountPerformance(ctx, s.org.ID))
 }
 
 func days(count int) time.Duration { return time.Duration(count) * 24 * time.Hour }

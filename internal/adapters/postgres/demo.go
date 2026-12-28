@@ -47,6 +47,17 @@ func (s *DemoStore) BackdatePushes(ctx context.Context, repoID uuid.UUID, at tim
 	return wrapIf(s.db.Of(Repositories, repoID).BackdatePushes(ctx, at, repoID), "moving the push of repository "+repoID.String()+" to "+at.String())
 }
 
+// RecountPerformance counts again how an organization's jobs and targets did each day, by the times that Backdate gave
+// their runs and deliveries: the triggers counted each as it ended, which was at the transaction's now().
+func (s *DemoStore) RecountPerformance(ctx context.Context, orgID uuid.UUID) error {
+	return s.db.In(orgID).Transact(ctx, "recounting how the jobs and targets did", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
+		if err := q.ForgetPerformance(ctx, orgID); err != nil {
+			return fmt.Errorf("forgetting the days of organization %s: %w", orgID, err)
+		}
+		return wrapIf(q.CountPerformance(ctx, orgID), "counting the days of organization "+orgID.String())
+	})
+}
+
 // Pushes returns Git hosting's store whose Process claims the pushes of repository repoID alone: the installation's
 // other pushes wait for its push worker, which processes each as it happened.
 func (s *DemoStore) Pushes(repoID uuid.UUID) *GitStore {

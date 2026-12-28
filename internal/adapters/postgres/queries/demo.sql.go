@@ -60,6 +60,38 @@ func (q *Queries) BackdatePushes(ctx context.Context, at time.Time, repoID uuid.
 	return err
 }
 
+const countPerformance = `-- name: CountPerformance :exec
+SELECT add_performance(o.principal_id, o.org_id, o.repo_id, o.state, o.queued_at, o.began_at, o.ended_at)
+FROM (
+    SELECT r.job_id AS principal_id, r.org_id, r.repo_id, r.state, r.queued_at, coalesce(r.steps_started_at, r.started_at) AS began_at, r.ended_at
+    FROM job_runs r
+    WHERE r.org_id = $1
+    UNION ALL
+    SELECT e.target_id, d.org_id, d.repo_id, d.state, d.queued_at, d.started_at, d.ended_at
+    FROM deliveries d JOIN environments e ON e.id = d.environment_id
+    WHERE d.org_id = $1 AND d.kind = 'deliver' AND NOT d.dry_run
+) o
+WHERE o.state IN ('succeeded', 'failed') AND o.ended_at IS NOT NULL
+`
+
+// CountPerformance counts an organization's runs and deliveries that ended into the days they ended in, as triggers
+// keep_performance count each that ends.
+func (q *Queries) CountPerformance(ctx context.Context, orgID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, countPerformance, orgID)
+	return err
+}
+
+const forgetPerformance = `-- name: ForgetPerformance :exec
+DELETE FROM performance_days WHERE org_id = $1
+`
+
+// ForgetPerformance deletes the days the triggers counted an organization's runs and deliveries into. They counted each
+// as it ended, at now(), before Backdate moved its times.
+func (q *Queries) ForgetPerformance(ctx context.Context, orgID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetPerformance, orgID)
+	return err
+}
+
 const setDemoTime = `-- name: SetDemoTime :exec
 SELECT set_config('cobranch.demo_time', $1::text, true)
 `

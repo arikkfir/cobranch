@@ -37,3 +37,23 @@ WITH dated_pushes AS (
     WHERE branches.repo_id = @repo_id AND updated_at > @at
 )
 UPDATE job_runs SET queued_at = @at WHERE job_runs.repo_id = @repo_id AND queued_at > @at;
+
+-- ForgetPerformance deletes the days the triggers counted an organization's runs and deliveries into. They counted each
+-- as it ended, at now(), before Backdate moved its times.
+-- name: ForgetPerformance :exec
+DELETE FROM performance_days WHERE org_id = @org_id;
+
+-- CountPerformance counts an organization's runs and deliveries that ended into the days they ended in, as triggers
+-- keep_performance count each that ends.
+-- name: CountPerformance :exec
+SELECT add_performance(o.principal_id, o.org_id, o.repo_id, o.state, o.queued_at, o.began_at, o.ended_at)
+FROM (
+    SELECT r.job_id AS principal_id, r.org_id, r.repo_id, r.state, r.queued_at, coalesce(r.steps_started_at, r.started_at) AS began_at, r.ended_at
+    FROM job_runs r
+    WHERE r.org_id = @org_id
+    UNION ALL
+    SELECT e.target_id, d.org_id, d.repo_id, d.state, d.queued_at, d.started_at, d.ended_at
+    FROM deliveries d JOIN environments e ON e.id = d.environment_id
+    WHERE d.org_id = @org_id AND d.kind = 'deliver' AND NOT d.dry_run
+) o
+WHERE o.state IN ('succeeded', 'failed') AND o.ended_at IS NOT NULL;

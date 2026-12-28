@@ -150,6 +150,7 @@ func TestSeed(t *testing.T) {
 		}
 	})
 	t.Run("every kind of screen has something on it", func(t *testing.T) { testScreens(t, cfg) })
+	t.Run("each day counts the runs and deliveries that ended in it", func(t *testing.T) { testPerformance(t, cfg) })
 	t.Run("once", func(t *testing.T) {
 		if seed(t, cfg) {
 			t.Error("Seed() = true on an installation that has the demo data")
