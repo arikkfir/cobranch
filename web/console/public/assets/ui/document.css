@@ -128,6 +128,7 @@ a.md-changed { --mark-bg: var(--color-status-info-bg); }
 :is(pre, .document-table, .diagram, :is(.card, .banner, .steps) :not(ins, del, a, tr, td, th, thead, tbody, tfoot, .card, .banner)):is(.md-added, .md-removed, .md-changed) {
   border-image: linear-gradient(to right, var(--mark-fg) 3px, var(--mark-bg) 3px) fill 0 / 0 / var(--mark-reach);
 }
+pre:is(.md-added, .md-removed) { background: none; }
 .document-change { --mark-reach: 0 var(--space-24); }
 .document-change :is(.card, .banner, .steps) { --mark-reach: var(--space-4) var(--space-12); }
 :is(.card, .banner):is(.md-added, .md-removed, .md-changed) { background-image: linear-gradient(var(--mark-bg), var(--mark-bg)); box-shadow: inset 3px 0 0 var(--mark-fg); }
