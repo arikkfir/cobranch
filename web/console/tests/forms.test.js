@@ -137,6 +137,17 @@ test("an Editable word that is picked shows what it will be while it saves, then
   assert.equal(s.says(s.readers), "Readers: everyone");
 });
 
+test("a change within those two seconds keeps its own loader when they end", async (t) => {
+  const s = changedSentence(t);
+  s.pick("everyone");
+  s.saves[0].keep();
+  await s.settled();
+  t.mock.timers.tick(1000);
+  s.pick("its members");
+  t.mock.timers.tick(1000);
+  assert.equal(s.says(s.readers), "Readers: its members, saving");
+});
+
 test("a change that is refused goes back to what the word was, and the Sentence says why until the next", async (t) => {
   const s = changedSentence(t);
   s.pick("everyone");
@@ -147,17 +158,38 @@ test("a change that is refused goes back to what the word was, and the Sentence 
   assert.equal(s.why(), "");
 });
 
+test("an Editable word that is typed opens a dialog without a menu's look, and goes to its field", (t) => {
+  const s = changedSentence(t);
+  s.name.click();
+  const popover = s.panel().parentElement;
+  assert.deepEqual([popover.className, popover.getAttribute("role"), popover.getAttribute("aria-label"), document.activeElement], ["app-popover", "dialog", "Name", s.panel().querySelector("input")]);
+});
+
 test("a Word panel stays open until what was typed is kept, and says why it is refused", async (t) => {
   const s = changedSentence(t);
   s.type(" Orchard ");
-  assert.deepEqual([s.says(s.name), s.saves[0].value, s.panel().querySelector(".button-primary").disabled], ["Name: Orchard, saving", "Orchard", true]);
+  const button = s.panel().querySelector(".button-primary");
+  assert.deepEqual([s.says(s.name), s.saves[0].value, button.disabled], ["Name: Orchard, saving", "Orchard", true]);
+  button.focus();
   s.saves[0].refuse("Orchard is taken.");
   await s.settled();
-  assert.deepEqual([s.says(s.name), said(s.panel()).words, s.panel().querySelector(".button-primary").disabled, s.why()], ["Name: Acme", "Orchard is taken.", false, ""]);
+  assert.deepEqual([s.says(s.name), said(s.panel()).words, button.disabled, s.why(), document.activeElement], ["Name: Acme", "Orchard is taken.", false, "", s.panel().querySelector("input")]);
   s.panel().dispatchEvent({ type: "submit", preventDefault() {} });
   s.saves[1].keep();
   await s.settled();
   assert.deepEqual([s.says(s.name), s.panel(), document.activeElement], ["Name: Orchard, saved", null, s.name]);
+});
+
+test("a value kept once its Word panel is closed leaves alone the menu that is open by then", async (t) => {
+  const s = changedSentence(t);
+  s.type("Orchard");
+  s.panel().querySelector(".button-ghost").click();
+  s.readers.click();
+  const menu = document.body.querySelector(".menu");
+  menu.focus();
+  s.saves[0].keep();
+  await s.settled();
+  assert.deepEqual([s.says(s.name), menu.isConnected, document.activeElement], ["Name: Orchard, saved", true, menu]);
 });
 
 test("a Sentence says why a change to one of its words was refused, until it is told nothing", () => {
