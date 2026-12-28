@@ -2,7 +2,7 @@
 // the section Conversation of Figma's Components page draws, under Figma's names and with its words, so that the two are
 // held side by side. A state that a page needs and Figma lacks is drawn there first, then here.
 
-import { noConversation } from "./chat.js";
+import { conversationGone, noConversation } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { textarea } from "./forms.js";
@@ -11,6 +11,7 @@ import { renderedFrame } from "./markdown.js";
 import { principal } from "./principal.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy } from "./ui/actions.js";
+import { diffThread, diffThreads } from "./ui/code.js";
 import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
   markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "./ui/conversation.js";
 import { statusWord } from "./ui/status.js";
@@ -20,6 +21,12 @@ const noa = { id: "noa", kind: "user", displayName: "Noa Levi" }, builder = { id
 // conversation, which keeps its own distance from it.
 const ground = (...parts) => h("section", { class: "card specimens-pane specimens-pane-inset" }, parts);
 const pane = (conversation) => h("section", { class: "card specimens-pane" }, conversation);
+// onChange is what a Thread on a line of a change holds, in the box that a change stands it in (Diff thread).
+const onChange = (...parts) => {
+  const threads = diffThreads();
+  threads.append(diffThread("", thread({ label: "Thread on worker.go:142", onLine: true }, parts)));
+  return pane(threads);
+};
 const ghost = (words) => ghostButton(words, { size: "xs" });
 
 // mentioned are a Mention of p in a message's text, at rest and in the states that a pointer and the keyboard give it.
@@ -44,13 +51,12 @@ const diagramOf = (source) => renderedFrame(`<pre><code class="language-mermaid"
 const said = (p, when, content, more = {}) => message({ avatar: avatar(p.displayName, p.kind === "agent", more.onLine ? 24 : 28), name: p.displayName, label: p.displayName, when: h("time", {}, when), agent: p.kind === "agent" ? {} : null, ...more },
   ...[content].flat().map((words) => typeof words === "string" ? messageBody(words, { plain: true, small: !!more.onLine }) : words));
 const push = "The push should not return until the branch status is recomputed.", graph = "A crash between acknowledging and writing the graph loses the push. Write the graph first.";
+const leaks = "A plain == on the hashes leaks how many bytes match, through timing.";
 const done = () => said(builder, "14 minutes ago", "Done. The worker recomputes the status, then acknowledges the push.");
 const actions = () => [["copy", "Copy"], ["link", "Copy link"], ["pencil", "Edit"], ["x", "Delete"]].map(([glyph, words]) => iconButton(glyph, words, { size: 24 }));
-function linkedMessage() {
-  const el = said(noa, "yesterday", push);
-  markLinked(el, true);
-  return el;
-}
+const linked = (el) => { markLinked(el, true); return el; };
+// asked is a Message that asked the agent called name.
+const asked = (name) => said(noa, "2 minutes ago", ["Move the acknowledgement after the graph write.", messageAsked(principal({ ...builder, displayName: name }), link("#212", "#"), statusWord("info", "Working"))]);
 function editedMessage() {
   const text = textarea({ "aria-label": "Message", "data-held": "focus" });
   text.value = push;
@@ -59,18 +65,18 @@ function editedMessage() {
 
 // lines are the lines of a file that a Thread is on.
 const lines = () => threadLines("worker.go:142", { href: "#", title: "internal/graph/worker.go:142 at 9f3c2e1" });
-// talk is a Thread of messages, whose foot offers actions, after row, which they fold into, if any.
-function talk(messages, actionWords, { row = null, end = null } = {}) {
-  const list = threadMessages(), status = threadEnd();
-  list.append(...messages);
-  if (end) status.append(end);
-  return thread({ label: "Thread" }, row, list, status, threadFoot(actionWords.map(ghost)));
-}
+// messagesOf and endOf are the parts of a Thread that hold messages, and how it stands.
+const messagesOf = (...messages) => { const list = threadMessages(); list.append(...messages); return list; };
+const endOf = (status) => { const end = threadEnd(); if (status) end.append(status); return end; };
+// talk is a Thread of messages, whose foot offers actions, after row, which they fold into, if any, and over reply, the
+// Composer that answers it.
+const talk = (messages, actionWords, { row = null, end = null, reply = null } = {}) => thread({ label: "Thread" }, row, messagesOf(...messages), endOf(end), threadFoot(actionWords.map(ghost)), reply);
 const open = () => talk([said(noa, "yesterday", push), done()], ["Reply", "Resolve"]);
 const onLines = (more, options) => talk([said(reviewer, "12 minutes ago", [graph, threadAnchor({ lines: lines(), ...more })])], ["Reply", "Resolve"], options);
 const resolved = (shown) => threadFold({ resolved: true, words: ["Resolved by ", principal(reviewer), " · 2 hours ago · 2 messages"], anchor: threadAnchor({ lines: lines(), inReview: true }), open: shown, toggle() {} });
 const outdatedNote = ["The lines changed after ", link(h("code", {}, "9f3c2e1"), "#"), "; this thread is about that version."];
-const answeringNoa = () => answering(avatar("Builder", true, 28), "Builder is answering Noa Levi");
+const answeringNoa = (size = 28) => answering(avatar("Builder", true, size), "Builder is answering Noa Levi");
+const failed = () => statusReply("failed", [principal(builder), " couldn't answer: task ", link("#212", "#", { inSentence: true }), " failed: the model's limit was reached."], h("time", {}, "2 minutes ago"));
 
 // writing is a Composer that holds words, whose buttons are end.
 function writing(words, end, { placeholder = "Message, or @mention an agent", asked = null, held = null, ...attrs } = {}) {
@@ -86,10 +92,11 @@ const send = () => composerSend("Send");
 
 const menuOf = (...rows) => h("div", { class: "menu specimens-pane " + askMenuClass, role: "menu" }, rows);
 const agentRow = (name, note, attrs) => askMenuRow(avatar(name, true, 24), name, note, attrs);
-function talking() {
-  const threads = conversationThreads();
-  threads.append(open(), onLines({ inReview: true }, { end: answeringNoa() }));
-  return conversationFrame([], conversationMessages(threads), writing("", [composerAsk()]));
+// talking is a Conversation of threads, with a button for older ones, if any.
+function talking(threads, older = null) {
+  const list = conversationThreads();
+  list.append(...threads);
+  return conversationFrame([], conversationMessages(older, list), writing("", [composerAsk()]));
 }
 
 // conversationSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one
@@ -100,23 +107,29 @@ export const conversationSpecimens = (section) => [
       ["Status reply", "statusReply()"]],
     states(["Mention", ground(mentioned(builder), mentioned(noa))], ...Object.entries(blocks()).map(([name, block]) => [name, ground(messageBody(block))]),
       ["Diagram", ground(messageBody(diagramOf("flowchart LR\n  A[Graph] --> B[Answer]")))]),
-    states(["Person", ground(said(noa, "yesterday", push))], ["Agent", ground(done())], ["Pointed at", ground(said(noa, "yesterday", push, { actions: actions(), "data-held": "hover" }))], ["Linked", ground(linkedMessage())],
+    states(["Person", ground(said(noa, "yesterday", push))], ["Agent", ground(done())], ["Pointed at", ground(said(noa, "yesterday", push, { actions: actions(), "data-held": "hover" }))], ["Linked", ground(linked(said(noa, "yesterday", push)))],
       ["Edited", ground(said(noa, "yesterday", push, { edited: "Edited 12 December 2026 at 15:40" }))], ["Being edited", ground(editedMessage())],
       ["Deleted", ground(said(noa, "yesterday", messageDeleted("Deleted by Noa Levi, 12 December 2026 at 15:40.")))],
-      ["Asked an agent", ground(said(noa, "2 minutes ago", ["Move the acknowledgement after the graph write.", messageAsked(principal(builder), link("#212", "#"), statusWord("info", "Working"))]))],
-      ["On a line", ground(said(reviewer, "15:31", "A plain == on the hashes leaks how many bytes match, through timing.", { onLine: true }))]),
-    states(["May open it", ground(artifactCard("Two secrets share a limit", "Markdown · only you", "#"))], ["May not", ground(artifactCard("Two secrets share a limit", "Document"))],
+      ["Asked an agent", ground(asked("Builder"))], ["Asked one with a long name", ground(asked("Builder of the storefront's translated pages"))],
+      ["On a line", onChange(messagesOf(said(reviewer, "15:31", leaks, { onLine: true })))],
+      ["On a line, pointed at", onChange(messagesOf(said(reviewer, "15:31", leaks, { onLine: true, actions: actions(), "data-held": "hover" })))],
+      ["On a line, linked", onChange(messagesOf(linked(said(reviewer, "15:31", leaks, { onLine: true }))))]),
+    states(["May open it", ground(artifactCard("Two secrets share a limit", "Markdown · only you", "#"))], ["May not open it", ground(artifactCard("Two secrets share a limit", "Document"))],
       ["Answering", ground(answeringNoa())],
       ["Asks nobody", ground(statusReply("unasked", "Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread."))],
       ["May not ask", ground(statusReply("unasked", "Nobody will answer this: only you read this conversation, and asking an agent takes the Assign tasks permission."))],
       ["No agents", ground(statusReply("unasked", ["Nobody will answer this: the organization has no agents yet. ", link("Create one", "#", { inSentence: true }), " to ask it here."]))],
-      ["Failed", ground(statusReply("failed", [principal(builder), " couldn't answer: task ", link("#212", "#", { inSentence: true }), " failed: the model's limit was reached."], h("time", {}, "2 minutes ago")))],
-      ["Cancelled", ground(statusReply("cancelled", [principal(builder), " won't answer: task ", link("#212", "#", { inSentence: true }), " was cancelled by ", principal(noa), "."], h("time", {}, "2 minutes ago")))])),
+      ["Failed", ground(failed())],
+      ["Cancelled", ground(statusReply("cancelled", [principal(builder), " won't answer: task ", link("#212", "#", { inSentence: true }), " was cancelled by ", principal(noa), "."], h("time", {}, "2 minutes ago")))],
+      ["Ended, no answer", ground(statusReply("succeeded", [principal(builder), " ended task ", link("#212", "#", { inSentence: true }), " without answering here."], h("time", {}, "2 minutes ago")))],
+      ["On a line", onChange(endOf(failed()))])),
   section("Threads and conversations", "A thread holds its messages, how it stands and what its reader may do; a resolved one folds into a row. A conversation holds its threads, the oldest first, over its composer.",
     [["Thread", "thread() threadMessages() threadEnd() threadFoot() threadAnchor() threadLines() threadFold()"], ["Conversation", "conversationFrame() conversationMessages() conversationThreads() conversationEmpty()"]],
-    states(["Open", ground(open())], ["On lines", ground(onLines({ inReview: true }))], ["Outdated", ground(onLines({ outdated: true, note: outdatedNote }))], ["Resolved", ground(thread({ label: "Thread" }, resolved(false)))],
+    states(["Open", ground(open())], ["Being replied to", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Resolve"], { reply: writing("", [composerAsk()], { placeholder: "Reply", held: "focus" }) }))], ["On lines", ground(onLines({ inReview: true }))], ["Outdated", ground(onLines({ outdated: true, note: outdatedNote }))], ["Resolved", ground(thread({ label: "Thread" }, resolved(false)))],
       ["Resolved, shown", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Reopen"], { row: resolved(true) }))],
-      ["Threads", pane(talking())], ["No threads yet", pane(conversationFrame([], conversationMessages(conversationEmpty(noConversation({ chat: "#", title: "orch-6-gift-notes", code: true, none: "Start a thread here, or on lines of a file from its page on this branch." }))), writing("", [composerAsk()])))])),
+      ["On a line", onChange(messagesOf(said(reviewer, "15:31", [leaks, artifactCard("Two secrets share a limit", "Markdown · only you", "#")], { onLine: true })), endOf(answeringNoa(24)), threadFoot(["Reply", "Resolve"].map(ghost)), writing("", [send()], { placeholder: "Reply" }))],
+      ["Threads", pane(talking([open(), onLines({ inReview: true }, { end: answeringNoa() })]))], ["Older threads", pane(talking([open()], ghost("Older threads")))], ["No threads yet", pane(conversationFrame([], conversationMessages(conversationEmpty(noConversation({ chat: "#", title: "orch-6-gift-notes", code: true, none: "Start a thread here, or on lines of a file from its page on this branch." }))), writing("", [composerAsk()])))],
+      ["Gone", pane(conversationGone())])),
   section("Composer", "The box that writes a message, and the menus that pick whom it asks: Ask's, and the one an @ opens. Enter sends it, and Shift+Enter starts a new line.",
     [["Composer", "composer() composerText() composerAsk() composerSend() showAsked() composerNote()"], ["Ask menu", "askMenuClass askMenuHeading() askMenuRow() askMenuNote()"]],
     states(["At rest", ground(writing("", [composerAsk()]))], ["Focus", ground(writing("", [composerAsk()], { held: "focus" }))],
@@ -125,6 +138,7 @@ export const conversationSpecimens = (section) => [
       ["In a review", ground(writing("", [secondaryButton("Add to review", { size: "xs" }), send()], { placeholder: "Reply" }))],
       ["Read-only", ground(writing("", [], { placeholder: "Read-only: the branch was archived", disabled: true }))], ["Not a member", ground(composerNote("Only members of Acme write here."))]),
     states(["Ask", menuOf(askMenuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "hover" }), agentRow("Reviewer", "Reviews every push"))],
+      ["Ask, focus", menuOf(askMenuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "focus" }), agentRow("Reviewer", "Reviews every push"))],
       ["An @", menuOf(askMenuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), askMenuHeading("People"), askMenuRow(avatar("Noa Levi", false, 24), "Noa Levi", "@noa"))],
       ["No agents yet", menuOf(askMenuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])),
 ];
