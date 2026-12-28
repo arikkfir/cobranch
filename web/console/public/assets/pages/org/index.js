@@ -92,9 +92,9 @@ const stats = (o, p) => h("div", { class: "overview-stats" },
 
 // charts are the period's tasks, spend and job minutes by day: agents' work and money in violet, machines' in ink.
 const charts = (o, p) => h("div", { class: "overview-charts" },
-  inCard(bars("Tasks per day", count(o.totals.tasks), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.tasks, says: plural(d.tasks, "task") })), { tone: "ai" })),
-  inCard(bars("Spend per day", dollars(o.totals.spentUSD), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: Number(d.spentUSD), says: dollars(d.spentUSD) })), { tone: "ai" })),
-  inCard(bars("Job minutes per day", count(o.totals.jobMinutes), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.jobMinutes, says: count(d.jobMinutes) + " min" })))));
+  inCard(bars("Tasks per day", count(o.totals.tasks), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.tasks, says: plural(d.tasks, "task") })), { tone: "ai", headingLevel: 2 })),
+  inCard(bars("Spend per day", dollars(o.totals.spentUSD), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: Number(d.spentUSD), says: dollars(d.spentUSD) })), { tone: "ai", headingLevel: 2 })),
+  inCard(bars("Job minutes per day", count(o.totals.jobMinutes), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.jobMinutes, says: count(d.jobMinutes) + " min" })), { headingLevel: 2 })));
 
 // byRepository is the Card of the repositories the viewer reads that saw anything in the period, costliest first:
 // each one's commits, merges, tasks, spend and job minutes.

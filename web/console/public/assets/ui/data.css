@@ -110,7 +110,7 @@ li:last-child > .line-stop::after { content: none; }
 
 /* Figure: one number of a page under the words that say what it counts, and a note on its baseline. */
 .figure { display: grid; gap: var(--space-4); min-width: 0; }
-.figure-label { color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.figure-label { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
 .figure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); }
 .figure-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
 .figure-note { color: var(--tone-fg, var(--color-fg-subtle)); font: var(--text-caption-regular); }

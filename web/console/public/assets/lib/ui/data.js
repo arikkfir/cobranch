@@ -78,22 +78,25 @@ export const shareMeter = (label, share, words, { tone = "inverse", fill = false
   h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);
 
 // figure is a Figure: value, one number of a page, under label, which says what it counts, with note beside it: what it
-// is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it.
-export const figure = (label, value, note = null, { tone, class: layoutClass, ...attrs } = {}) =>
-  h("div", { class: classes("figure", layoutClass), ...attrs }, h("span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
+// is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it. Its label
+// is a heading of headingLevel where it titles a part of its page.
+export const figure = (label, value, note = null, { tone, headingLevel, class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: classes("figure", layoutClass), ...attrs }, h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
     note ? [" ", h("span", { class: classes("figure-note", tone && "tone-" + tone) }, note)] : null));
 
 // Which way a key moves between the days of Bars.
 const daySteps = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
-// moveDay moves the focus from the day that has it, which is the plot's one stop of Tab, to the one that a key asks for.
+// moveDay moves the focus from the day that has it to the one that a key asks for. With Alt, Control or Command the key
+// is the browser's, as Alt and the left arrow go back a page.
 function moveDay(e) {
   const days = [...e.currentTarget.children], step = daySteps[e.key];
-  if (!step) return;
+  if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
   e.preventDefault();
-  const next = days[Math.min(days.length - 1, Math.max(0, days.indexOf(e.target) + step))];
-  e.target.setAttribute("tabindex", "-1");
-  next.setAttribute("tabindex", "0");
-  next.focus();
+  days[Math.min(days.length - 1, Math.max(0, days.indexOf(e.target) + step))].focus();
+}
+// keepDay makes the day that takes the focus, from a key or a press, the plot's one stop of Tab.
+function keepDay(e) {
+  for (const day of e.currentTarget.children) day.setAttribute("tabindex", day === e.target ? "0" : "-1");
 }
 
 // bars is Bars: a value by day, under the Figure of label, its total and its note. Each of days, one at least, has its
@@ -101,11 +104,11 @@ function moveDay(e) {
 // focused. The bars are in tone: ai for agents' work and money, inverse for machines'. While at most one day has an
 // amount, one bar would say nothing that a number doesn't, so that day's words stand in the bars' place.
 // Stacked, a day has amounts, one for each of stack: a tone, and words with its total, which the legend shows after a
-// person's round mark or an agent's square one.
-export function bars(label, total, note, days, { tone = "inverse", stack = null, class: layoutClass, ...attrs } = {}) {
+// person's round mark or an agent's square one. headingLevel is the figure's.
+export function bars(label, total, note, days, { tone = "inverse", stack = null, headingLevel, class: layoutClass, ...attrs } = {}) {
   const all = days.map(({ amount, amounts = [amount], ...day }) => ({ ...day, amounts, sum: amounts.reduce((sum, n) => sum + n, 0) }));
   const valued = all.filter(({ sum }) => sum), most = Math.max(...all.map(({ sum }) => sum)), last = all.length - 1;
-  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note), parts);
+  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note, { headingLevel }), parts);
   if (valued.length < 2) {
     const [{ says, name }] = valued.length ? valued : all;
     return frame(h("div", { class: "bars-lone" }, h("span", { class: "bars-lone-value" }, says), " ", h("span", {}, valued.length || !last ? name : name + " \u2013 " + all[last].name)));
@@ -114,7 +117,7 @@ export function bars(label, total, note, days, { tone = "inverse", stack = null,
   const part = (amount, i, tone) => (amount ? h("span", { class: classes("bars-part", !stack && i < last && "bars-part-past", "tone-" + tone), style: "height: " + height(amount) }) : null);
   const drawn = all.map(({ name, says, amounts, sum, ...more }, i) => h("span", { class: "bars-day", role: "img", "aria-label": name + " \u00b7 " + says, "data-tooltip": name + " \u00b7 " + says,
     tabindex: i === last ? "0" : "-1", style: "--day-height: " + height(sum), ...more }, sum ? amounts.map((amount, k) => part(amount, i, stack ? stack[k].tone : tone)) : h("span", { class: "bars-part bars-part-none" })));
-  return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
+  return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveDay, onfocusin: keepDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
     stack ? h("div", { class: "bars-legend" }, stack.map(({ tone, words, agent = false }) => h("span", { class: classes("bars-key", agent && "bars-key-agent", "tone-" + tone) }, words))) : null));
 }
 

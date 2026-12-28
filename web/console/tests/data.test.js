@@ -21,8 +21,8 @@ const trackMarkup = (tone, label, percent, width) => `<span class="meter-track t
   `<span class="meter-bar" style="width: ${width}%"></span></span>`;
 const headMarkup = (label, amount, rest) => `<div class="meter-head"><span class="meter-label">${label}</span> <span class="meter-value"><span class="meter-amount">${amount}</span>${rest}</span></div>`;
 
-const figureMarkup = (label, value, note) => `<div class="figure"><span class="figure-label">${label}</span> <span class="figure-line"><span class="figure-value">${value}</span>${note}</span></div>`;
-const barsMarkup = (label, total, body) => `<div class="bars" role="group" aria-label="${label}">${figureMarkup(label, total, ` <span class="figure-note">in 3 days</span>`)}${body}</div>`;
+const figureMarkup = (label, value, note, labelTag = "span") => `<div class="figure"><${labelTag} class="figure-label">${label}</${labelTag}> <span class="figure-line"><span class="figure-value">${value}</span>${note}</span></div>`;
+const barsMarkup = (label, total, body, labelTag) => `<div class="bars" role="group" aria-label="${label}">${figureMarkup(label, total, ` <span class="figure-note">in 3 days</span>`, labelTag)}${body}</div>`;
 const dayMarkup = (says, tabindex, height, parts) => `<span class="bars-day" role="img" aria-label="${says}" data-tooltip="${says}" tabindex="${tabindex}" style="--day-height: ${height}%">${parts}</span>`;
 // threeDays are three days with amounts tasks.
 const threeDays = (...amounts) => ["1 Dec", "2 Dec", "Today"].map((name, i) => ({ name, amount: amounts[i], says: amounts[i] + " tasks" }));
@@ -62,10 +62,13 @@ for (const { name, drawn, markup } of [
     markup: `<span class="meter-share meter-share-fill epic-meter">${trackMarkup("success", "Files viewed", 33, "33.3")}</span>` },
   { name: "a Figure", drawn: figure("Open issues", "9"), markup: figureMarkup("Open issues", "9", "") },
   { name: "a Figure whose note says what is wrong", drawn: figure("Branches ready", "3", "2 blocked", { tone: "warning" }), markup: figureMarkup("Branches ready", "3", ` <span class="figure-note tone-warning">2 blocked</span>`) },
+  { name: "a Figure whose label titles a part of its page", drawn: figure("Open issues", "9", null, { headingLevel: 2 }), markup: figureMarkup("Open issues", "9", "", "h2") },
   { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
     markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, "100.0", `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
       `${dayMarkup("2 Dec · 0 tasks", -1, "0.0", `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, "50.0", `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +
       `<div class="bars-axis"><span>1 Dec</span><span>Today</span></div></div>`) },
+  { name: "Bars whose label titles a part of its page", drawn: bars("Tasks per day", "0", "in 3 days", threeDays(0).slice(0, 1), { headingLevel: 2 }),
+    markup: barsMarkup("Tasks per day", "0", `<div class="bars-lone"><span class="bars-lone-value">0 tasks</span> <span>1 Dec</span></div>`, "h2") },
   { name: "Bars of two series that stand on each other", drawn: bars("Commits", "8", "in 3 days", [{ name: "1 Dec", amounts: [3, 1], says: "4" }, { name: "Today", amounts: [0, 4], says: "4" }],
     { stack: [{ tone: "inverse", words: "3 by people" }, { tone: "ai", words: "5 by agents", agent: true }] }),
   markup: barsMarkup("Commits", "8", `<div class="bars-days"><div class="bars-plot">` +
@@ -123,12 +126,17 @@ test("a limit's meter is in its own tone until 80%, amber until 100%, and red fr
   assert.deepEqual([0, 0.79, 0.8, 0.99, 1, 1.5].map((share) => limitTone(share, "ai")), ["ai", "ai", "warning", "warning", "danger", "danger"]);
 });
 
-test("the arrow keys, Home and End move between the days of Bars, which is one stop of Tab", () => {
+test("the arrow keys, Home and End move between the days of Bars, which stays one stop of Tab", async (t) => {
   const plot = bars("Tasks per day", "7", "in 3 days", threeDays(4, 1, 2)).querySelector(".bars-plot"), days = plot.children;
-  days[2].focus();
-  for (const { key, want, kept = true } of [{ key: "ArrowRight", want: 2 }, { key: "ArrowLeft", want: 1 }, { key: "Home", want: 0 }, { key: "ArrowLeft", want: 0 }, { key: "ArrowRight", want: 1 }, { key: "End", want: 2 }, { key: "a", want: 2, kept: false }]) {
-    let prevented = false;
-    plot.dispatchEvent({ type: "keydown", key, target: document.activeElement, preventDefault() { prevented = true; } });
-    assert.deepEqual([days.indexOf(document.activeElement), days.map((day) => day.getAttribute("tabindex")), prevented], [want, days.map((_, i) => (i === want ? "0" : "-1")), kept], key);
+  for (const { name, from, key, held = {}, want, taken = true } of [
+    { name: "right of the last day", from: 2, key: "ArrowRight", want: 2 }, { name: "to the left", from: 2, key: "ArrowLeft", want: 1 }, { name: "to the first day", from: 2, key: "Home", want: 0 },
+    { name: "left of the first day", from: 0, key: "ArrowLeft", want: 0 }, { name: "to the right, from a day that was pressed", from: 0, key: "ArrowRight", want: 1 }, { name: "to the last day", from: 1, key: "End", want: 2 },
+    { name: "another key", from: 1, key: "a", want: 1, taken: false }, ...["altKey", "ctrlKey", "metaKey"].map((modifier) => ({ name: "an arrow of the browser's own, with " + modifier, from: 1, key: "ArrowLeft", held: { [modifier]: true }, want: 1, taken: false }))]) {
+    await t.test(name, () => {
+      days[from].focus();
+      let prevented = false;
+      plot.dispatchEvent({ type: "keydown", key, ...held, target: document.activeElement, preventDefault() { prevented = true; } });
+      assert.deepEqual([days.indexOf(document.activeElement), days.map((day) => day.getAttribute("tabindex")), prevented], [want, days.map((_, i) => (i === want ? "0" : "-1")), taken]);
+    });
   }
 });

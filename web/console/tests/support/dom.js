@@ -64,7 +64,10 @@ class Element {
     return this.children.flatMap((el) => [...(matches(el) ? [el] : []), ...el.querySelectorAll(selector)]);
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
-  focus() { document.activeElement = this; }
+  focus() {
+    document.activeElement = this;
+    for (let el = this; el; el = el.parentElement) el.dispatchEvent({ type: "focusin", target: this });
+  }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
