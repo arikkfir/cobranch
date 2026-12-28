@@ -2,7 +2,6 @@ import { annotationStatuses } from "../lib/annotations.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { branchStatuses } from "../lib/branchdata.js";
 import { h } from "../lib/dom.js";
-import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
@@ -72,7 +71,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -291,29 +290,6 @@ function surfaces() {
     h("header", { class: "page-header" }, h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, "Page title"),
       h("p", { class: "page-header-description" }, "One line on what the page holds or where it stands.")),
       h("div", { class: "page-header-actions" }, secondaryButton("Secondary"), primaryButton("Primary", { glyph: "plus" }))));
-}
-
-// figures are a Stat in each tone a counter takes, and a Chart/Bars of the last fortnight in each of its tones.
-function figures() {
-  const fortnight = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - 13 + i);
-    return { date: day(d), value: [3, 6, 4, 8, 7, 10, 5, 12, 9, 14, 10, 7, 12, 16][i] };
-  });
-  const chart = (title, tone) => {
-    const card = bars(title, tone, fortnight.reduce((n, d) => n + d.value, 0) + " in 14 days", fortnight, (d) => d.value, (d) => d.value + " tasks");
-    card.classList.add("specimens-card");
-    return card;
-  };
-  const today = fortnight.map((d, i) => ({ ...d, value: i === fortnight.length - 1 ? 7 : 0 }));
-  const single = bars("Tasks per day", "ai", "7 in 14 days", today, (d) => d.value, (d) => d.value + " tasks");
-  single.classList.add("specimens-card");
-  return section("Figures", "Counters and charts of what an organization did. A Stat is a counter on the surface: its label with an icon, its value, and a Badge/Quiet that says more, in a tone only when it asks for attention. A Chart/Bars is a card of a value by day, a bar a day in Info, AI or Accent, its total in the header; pointing at a bar or focusing it turns it fg/default and says its day and value. While at most one day has a value, it shows a counter of it over its day instead of a lone bar.",
-    [["Stat", ".stat .stat-label .stat-value"], ["Chart/Bars", ".chart-bars .chart-bars-plot .chart-bars-bar .chart-bars-axis .chart-bars-tooltip .chart-bars-counter .chart-bars-counter-value .tone-ai .tone-accent"]],
-    h("div", { class: "specimens-fields" }, stat("Open issues", "circle-dot", "24", "+3 this month", "neutral"), stat("Branches ready", "git-branch", "3", "2 blocked", "warning"),
-      stat("Agents working", "bot", "2 of 3", "5 tasks queued", "ai")),
-    h("div", { class: "specimens-row" }, chart("Tasks per day", "ai"), chart("Spend per day", "accent"), chart("Job minutes per day", "info")),
-    h("div", { class: "specimens-row" }, single));
 }
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.

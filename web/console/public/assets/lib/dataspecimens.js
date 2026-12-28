@@ -4,7 +4,7 @@
 
 import { h } from "./dom.js";
 import { states } from "./specimens.js";
-import { limitTone, lineOfStops, meter, rail, shareMeter } from "./ui/data.js";
+import { bars, figure, limitTone, lineOfStops, meter, rail, shareMeter } from "./ui/data.js";
 
 // ground is the raised surface that a component stands on in Figma's section.
 const ground = (...parts) => h("section", { class: "card specimens-ground" }, parts);
@@ -29,6 +29,18 @@ const moving = (more = {}) => stages([branch("#424 agent/kf-65-run-cost", "now",
 const meters = [[limitTone(0.42), "Job minutes", "8,412", " of 20,000", 0.42], ["ai", "Agents' spend", "$41.20", " of $120.00", 0.34], ["success", "Viewed", "7", " of 12 files", 7 / 12],
   [limitTone(0.86), "Storage", "43", " of 50 GiB", 0.86], [limitTone(1.04), "Job minutes", "20,800", " of 20,000", 1.04]];
 
+// daily is a day of December for each amount, the last today's: 42 tasks, or 1,220 minutes.
+const daily = (amounts, unit) => amounts.map((amount, i) => ({ name: i === amounts.length - 1 ? "Today" : i + 4 + " Dec", amount, says: amount + " " + unit }));
+const tasks = daily([4, 2, 6, 4, 0, 0, 6, 4, 2, 2, 6, 0, 0, 4, 6, 6, 4, 2, 0, 0, 4, 8, 2, 6, 8], "tasks");
+const minutes = daily([52, 40, 60, 48, 5, 3, 70, 60, 52, 46, 64, 6, 3, 30, 66, 60, 50, 44, 5, 8, 50, 80, 36, 58, 72], "min");
+const commits = daily([0, 2, 5, 3, 4, 3, 6, 1, 0, 4, 6, 3, 7, 4, 0, 0, 4, 5, 6, 4, 3, 1, 0, 6, 4], "").map(({ name, amount }, i) => {
+  const byAgents = [1, 0, 2, 3, 1, 4, 2, 0, 0, 3, 2, 5, 1, 3, 1, 0, 2, 6, 3, 2, 4, 0, 1, 5, 4][i];
+  return { name, amounts: [amount, byAgents], says: amount + " by people, " + byAgents + " by agents" };
+});
+// pointedAt are days, the one at index held in the state that a pointer or the keyboard gives.
+const pointedAt = (days, index, held) => days.map((day, i) => (i === index ? { ...day, "data-held": held } : day));
+const lone = (amount) => daily(tasks.map((_, i) => (i === tasks.length - 1 ? amount : 0)), "tasks");
+
 // dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const dataSpecimens = (section) => [
   section("Lines", "Steps in their order, and how far they are. A stop's disc says its state, by its colour, its icon and a word for assistive technology, and a stop that has a page of its own is a link to it. In a row of a list the line is one picture of dots, which says all of its stops.",
@@ -46,4 +58,12 @@ export const dataSpecimens = (section) => [
     states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
       ["Share", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, , , share]) => shareMeter(label, share, Math.round(100 * share) + "%", { tone }))))],
       ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))])),
+  section("Figures", "One number of a page, under the words that say what it counts. A note beside it says what it is out of or, in a tone, what is wrong.", [["Figure", "figure()"]],
+    states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
+  section("Bars", "A value by day, under the figure of its total. Violet is agents' work and money, ink is machines'. A single series fades every day but the last; a day that is pointed at or focused is solid, under a tooltip of its day and value, and the arrow keys move between the days. While at most one day has a value, that value and its day stand in the bars' place.",
+    [["Bars", "bars()"]], h("div", { class: "specimens-row" }, [["AI", bars("Tasks per day", "42", "in 30 days", tasks, { tone: "ai" })], ["Ink", bars("Job minutes per day", "1,220", "in 30 days", minutes)],
+      ["Pointed at", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 10, "hover"), { tone: "ai" })], ["Focused", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 1, "focus"), { tone: "ai" })],
+      ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
+      ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
+      .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), h("section", { class: "card specimens-ground specimens-card" }, drawn))))),
 ];

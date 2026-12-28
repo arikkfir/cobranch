@@ -89,3 +89,34 @@ li:last-child > .line-stop::after { content: none; }
 .meter-share > .meter-track { flex: none; width: 100px; }
 .meter-share-fill > .meter-track { flex: 1 1 100px; width: auto; }
 .meter-words { color: var(--color-fg-muted); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Figure: one number of a page under the words that say what it counts, and a note on its baseline. */
+.figure { display: grid; gap: var(--space-4); min-width: 0; }
+.figure-label { color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.figure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); }
+.figure-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
+.figure-note { color: var(--tone-fg, var(--color-fg-subtle)); font: var(--text-caption-regular); }
+
+/* Bars: a value by day under the figure of its total. A single series fades every day but the last; a day is as wide as
+   its place, so that the lowest is pointed at as easily as the highest. */
+.bars { display: grid; gap: var(--space-12); min-width: 0; }
+.bars-days { display: grid; gap: var(--space-8); }
+.bars-plot { display: flex; gap: var(--space-2); height: 96px; }
+.bars-day { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
+.bars-part { flex: none; min-height: 3px; border-radius: var(--radius-2xs); background: var(--tone-solid); }
+.bars-part-past { opacity: 0.42; }
+.bars-part-none { background: var(--color-bg-sunken); }
+.bars-day:focus-visible { box-shadow: none; }
+.bars-day:is(:hover, :focus-visible) > .bars-part { opacity: 1; }
+/* A focused day looks as one that is pointed at, its tooltip over its bar, and within the plot where the bar is near its start or its end. */
+.bars-day:is(:hover, :focus-visible)::after { top: auto; bottom: calc(var(--day-height) + var(--space-6)); }
+.bars-day:nth-child(-n + 5):is(:hover, :focus-visible)::after { left: 0; translate: none; }
+.bars-day:nth-last-child(-n + 5):is(:hover, :focus-visible)::after { right: 0; left: auto; translate: none; }
+.bars-axis { display: flex; justify-content: space-between; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.bars-legend { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); }
+.bars-key { --mark-radius: var(--radius-full); display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.bars-key::before { content: ""; width: var(--space-8); height: var(--space-8); border-radius: var(--mark-radius); background: var(--tone-solid); }
+.bars-key-agent { --mark-radius: var(--radius-2xs); }
+/* While at most one day has a value, that day in the place of the plot and its axis. */
+.bars-lone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); height: 122px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: center; }
+.bars-lone-value { color: var(--color-fg-default); font: var(--text-body-semibold); font-variant-numeric: tabular-nums; }

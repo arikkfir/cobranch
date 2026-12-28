@@ -4,15 +4,14 @@ import { plural } from "../../../lib/format.js";
 import { avatar } from "../../../lib/icons.js";
 import { opensCard } from "../../../lib/principal.js";
 import { emptyState } from "../../../lib/ui/containers.js";
-import { limitTone, meter } from "../../../lib/ui/data.js";
+import { figure, limitTone, meter } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Quotas", order: 20 };
 export const view = "organization.agents-quotas";
 export default ({ org, main }) => showQuotas(org, main);
 
-// stat is one of the month's figures: its label, its value, and a line on what makes it up.
-const stat = (label, value, meta) => h("div", { class: "quotas-stat" }, h("span", { class: "quotas-stat-label" }, label), h("span", { class: "quotas-stat-value" }, value),
-  h("span", { class: "quotas-stat-meta", title: meta }, meta));
+// monthFigure is a Card of one of the month's figures: its label, its value, and what makes it up.
+const monthFigure = (label, value, note) => h("section", { class: "card" }, h("div", { class: "card-body" }, figure(label, value, note)));
 
 // showQuotas is what the organization's agents spent this month, in the viewer's time zone (Agents · Quotas): the
 // month's figures, then each agent's tasks and spend with its costliest task against its cap, and each model's tasks,
@@ -30,11 +29,11 @@ async function showQuotas(org, main) {
   const highest = top ? micros(top.costliestTask.spentUSD) : 0;
   main.replaceChildren(
     h("div", { class: "quotas-stats" },
-      stat("Spent this month", usd(spentMicros), month + ", so far · " + plural(report.agents.length, "agent")),
-      stat("Tasks", String(tasks), (tasks - failedOnCapCount - active) + " finished · " + failedOnCapCount + " failed on their cap · " + active + " active"),
-      top ? stat("Highest task", usd(highest), [top.cap ? "of a $" + top.cap + " cap" : "uncapped", "#" + top.costliestTask.number + " " + top.costliestTask.title].join(" · "))
-        : stat("Highest task", "None yet", "No task you see spent anything this month."),
-      stat("Monthly limit", "None", "A task stops only at its agent's cap.")),
+      monthFigure("Spent this month", usd(spentMicros), month + ", so far · " + plural(report.agents.length, "agent")),
+      monthFigure("Tasks", String(tasks), (tasks - failedOnCapCount - active) + " finished · " + failedOnCapCount + " failed on their cap · " + active + " active"),
+      top ? monthFigure("Highest task", usd(highest), [top.cap ? "of a $" + top.cap + " cap" : "uncapped", "#" + top.costliestTask.number + " " + top.costliestTask.title].join(" · "))
+        : monthFigure("Highest task", "None yet", "No task you see spent anything this month."),
+      monthFigure("Monthly limit", "None", "A task stops only at its agent's cap.")),
     card("By agent", "this month", report.agents.length ? agentTable(org, report, highest) : emptyState("bot", "No agents yet", "Each agent's tasks and spend show here.")),
     card("By model", "this month", report.models.length ? modelTable(report) : emptyState("sparkles", "No models yet",
       "The organization's models, and any other its tasks call, show here with what their calls cost.")));

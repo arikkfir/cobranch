@@ -1,6 +1,5 @@
-/* The Overview's layout (Overview, Overview · 1024, Overview · Phone): the Stats in a row that wraps, five across at
-   1440, four at 1024, two on a phone; the three Chart/Bars side by side, their headers' totals under their titles below
-   1200 wide, stacked on a phone, where a header is a row again; then By repository, whose figures take 120px each from
+/* The Overview's layout (Overview, Overview · 1024, Overview · Phone): the Figures in a row that wraps, five across at
+   1440, four at 1024, two on a phone; the three Bars side by side, stacked on a phone; then By repository, whose figures take 120px each from
    1200 up and 80px below (each cell 16px more, its padding beyond Figma's), leaving the rest to the repository; on a
    phone the table keeps the repository and its spend, 96px. Until there is something to count (Overview · Empty), one
    Card holds the Empty state 64px from its edges. Layout only; the components draw everything else. */
@@ -13,9 +12,6 @@
 .overview-repository > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1199px) {
   .overview-repositories th.cell-number { width: 96px; }
-}
-@media (min-width: 769px) and (max-width: 1199px) {
-  .overview-charts .card-header { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 }
 @media (max-width: 768px) {
   .overview-charts { grid-template-columns: minmax(0, 1fr); }

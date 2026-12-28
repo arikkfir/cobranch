@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { limitTone, lineOfStops, meter, rail, shareMeter } from "../public/assets/lib/ui/data.js";
+import { bars, figure, limitTone, lineOfStops, meter, rail, shareMeter } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
 const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "");
@@ -19,6 +19,12 @@ const branch = { name: "#412 feature/push-worker", reason: "Blocked: ci/test fai
 const trackMarkup = (tone, label, percent, width) => `<span class="meter-track tone-${tone}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, percent)}" aria-valuetext="${percent}%">` +
   `<span class="meter-bar" style="width: ${width}%"></span></span>`;
 const headMarkup = (label, amount, rest) => `<div class="meter-head"><span class="meter-label">${label}</span> <span class="meter-value"><span class="meter-amount">${amount}</span>${rest}</span></div>`;
+
+const figureMarkup = (label, value, note) => `<div class="figure"><span class="figure-label">${label}</span> <span class="figure-line"><span class="figure-value">${value}</span>${note}</span></div>`;
+const barsMarkup = (label, total, body) => `<div class="bars" role="group" aria-label="${label}">${figureMarkup(label, total, ` <span class="figure-note">in 3 days</span>`)}${body}</div>`;
+const dayMarkup = (says, tabindex, height, parts) => `<span class="bars-day" role="img" aria-label="${says}" data-tooltip="${says}" tabindex="${tabindex}" style="--day-height: ${height}%">${parts}</span>`;
+// threeDays are three days with amounts tasks.
+const threeDays = (...amounts) => ["1 Dec", "2 Dec", "Today"].map((name, i) => ({ name, amount: amounts[i], says: amounts[i] + " tasks" }));
 
 for (const { name, drawn, markup } of [
   { name: "a Line of stops with a stop in each state, which leads nowhere", drawn: lineOfStops("The line of #412", ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop" }))),
@@ -48,8 +54,31 @@ for (const { name, drawn, markup } of [
   { name: "a Meter's share alone, beside its words", drawn: shareMeter("Share of api", 0.42, "42%"), markup: `<span class="meter-share">${trackMarkup("inverse", "Share of api", 42, "42.0")} <span class="meter-words">42%</span></span>` },
   { name: "a Meter's share that takes the width there is, whose page says it", drawn: shareMeter("Files viewed", 1 / 3, null, { tone: "success", fill: true, class: "epic-meter" }),
     markup: `<span class="meter-share meter-share-fill epic-meter">${trackMarkup("success", "Files viewed", 33, "33.3")}</span>` },
+  { name: "a Figure", drawn: figure("Open issues", "9"), markup: figureMarkup("Open issues", "9", "") },
+  { name: "a Figure whose note says what is wrong", drawn: figure("Branches ready", "3", "2 blocked", { tone: "warning" }), markup: figureMarkup("Branches ready", "3", ` <span class="figure-note tone-warning">2 blocked</span>`) },
+  { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
+    markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, "100.0", `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
+      `${dayMarkup("2 Dec · 0 tasks", -1, "0.0", `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, "50.0", `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +
+      `<div class="bars-axis"><span>1 Dec</span><span>Today</span></div></div>`) },
+  { name: "Bars of two series that stand on each other", drawn: bars("Commits", "8", "in 3 days", [{ name: "1 Dec", amounts: [3, 1], says: "4" }, { name: "Today", amounts: [0, 4], says: "4" }],
+    { stack: [{ tone: "inverse", words: "3 by people" }, { tone: "ai", words: "5 by agents", agent: true }] }),
+  markup: barsMarkup("Commits", "8", `<div class="bars-days"><div class="bars-plot">` +
+      dayMarkup("1 Dec · 4", -1, "100.0", `<span class="bars-part tone-inverse" style="height: 75.0%"></span><span class="bars-part tone-ai" style="height: 25.0%"></span>`) + dayMarkup("Today · 4", 0, "100.0", `<span class="bars-part tone-ai" style="height: 100.0%"></span>`) +
+      `</div><div class="bars-axis"><span>1 Dec</span><span>Today</span></div><div class="bars-legend"><span class="bars-key tone-inverse">3 by people</span><span class="bars-key bars-key-agent tone-ai">5 by agents</span></div></div>`) },
+  ...[["one day alone", threeDays(0, 2, 0), "2 tasks", "2 Dec"], ["no day", threeDays(0, 0, 0), "0 tasks", "1 Dec – Today"], ["no day, of one", threeDays(0).slice(0, 1), "0 tasks", "1 Dec"]].map(([valued, days, says, when]) => ({ name: "Bars where " + valued + " has a value",
+    drawn: bars("Tasks per day", "2", "in 3 days", days), markup: barsMarkup("Tasks per day", "2", `<div class="bars-lone"><span class="bars-lone-value">${says}</span> <span>${when}</span></div>`) })),
 ]) test(name, () => assert.equal(markupOf(drawn), markup));
 
 test("a limit's meter is in its own tone until 80%, amber until 100%, and red from there", () => {
   assert.deepEqual([0, 0.79, 0.8, 0.99, 1, 1.5].map((share) => limitTone(share, "ai")), ["ai", "ai", "warning", "warning", "danger", "danger"]);
+});
+
+test("the arrow keys, Home and End move between the days of Bars, which is one stop of Tab", () => {
+  const plot = bars("Tasks per day", "7", "in 3 days", threeDays(4, 1, 2)).querySelector(".bars-plot"), days = plot.children;
+  days[2].focus();
+  for (const { key, want, kept = true } of [{ key: "ArrowRight", want: 2 }, { key: "ArrowLeft", want: 1 }, { key: "Home", want: 0 }, { key: "ArrowLeft", want: 0 }, { key: "ArrowRight", want: 1 }, { key: "End", want: 2 }, { key: "a", want: 2, kept: false }]) {
+    let prevented = false;
+    plot.dispatchEvent({ type: "keydown", key, target: document.activeElement, preventDefault() { prevented = true; } });
+    assert.deepEqual([days.indexOf(document.activeElement), days.map((day) => day.getAttribute("tabindex")), prevented], [want, days.map((_, i) => (i === want ? "0" : "-1")), kept], key);
+  }
 });
