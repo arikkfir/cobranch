@@ -1,5 +1,5 @@
 /* Help's components page: its specimens laid out as the Figma file's Components page lays them out. Layout only; every
-   component on it is drawn by its family's stylesheet. */
+   component on it is drawn by components.css or by its family's stylesheet under ui/. */
 .specimens { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); justify-items: start; }
 .specimens-names { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 /* A grid wider than the page scrolls by itself, inside a margin that keeps its specimens' shadows and focus rings whole. */
@@ -9,6 +9,9 @@
 .specimens-row { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; }
 .specimens-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--sidebar-width), 1fr)); gap: var(--space-24); width: 100%; }
 .specimens .list, .specimens .table, .specimens .page-header { width: 100%; }
+/* A component's states as Figma's page lists them: each one's name beside what it draws. */
+.specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }
+@media (max-width: 768px) { .specimens-states { grid-template-columns: minmax(0, 1fr); } }
 .specimens-menu { width: var(--sidebar-width); }
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
 .specimens-banners { width: 100%; max-width: calc(2 * var(--sidebar-width)); align-items: stretch; }

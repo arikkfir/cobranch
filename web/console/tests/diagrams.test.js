@@ -2,7 +2,8 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clean, diagramSource, drawer, drawingWidth, look, markShrunk, markShrunkDiagrams, reason, shrunkDiagram } from "../public/assets/lib/diagrams.js";
+import "./support/dom.js";
+import { clean, diagramSource, drawer, drawingWidth, ground, look, markShrunkDiagrams, reason, shrunkDiagram } from "../public/assets/lib/diagrams.js";
 
 // fakeTimers are timers a test fires by hand: fire(ms) runs the pending timeout that waits ms.
 function fakeTimers() {
@@ -122,23 +123,46 @@ test("look", async (t) => {
       assert.equal(drawn.variables.background, "<--color-bg-surface>");
       assert.equal(drawn.variables.primaryTextColor, "<--color-fg-default>");
       assert.equal(drawn.variables.lineColor, "<--color-fg-muted>");
-      for (const [name, value] of Object.entries(drawn.variables)) {
-        assert.ok(value === "14px" || /^<--[a-z-]+>$/.test(value), name + " is a token's value, not a colour of its own: " + value);
+      assert.match(drawn.css, /\.shape-ground\{fill:var\(--diagram-ground\)!important;opacity:1!important\}\.shape-ground\{stroke:none!important\}/);
+      const { useGradient, fontSize, pieOpacity, xyChart, ...colours } = drawn.variables;
+      assert.deepEqual({ useGradient, fontSize, pieOpacity }, { useGradient: false, fontSize: "14px", pieOpacity: "1" });
+      for (const [name, value] of Object.entries({ ...colours, ...xyChart })) {
+        assert.match(value, /^<--color-[a-z-]+>(,<--color-[a-z-]+>)*$/, name + " is a token's value, not a colour of its own");
       }
-      assert.ok(drawn.css.includes("<--color-bg-surface>"));
     });
   }
 });
 
-test("a note's background is opaque", async (t) => {
+test("a tint keeps its transparency", () => {
+  const drawn = look((name) => (name.endsWith("-bg") ? "#db8a0c2e" : "#15171a"), true).variables;
+  for (const name of ["noteBkgColor", "doneTaskBkgColor", "activeTaskBkgColor", "critBkgColor", "pie2", "cScale3"]) assert.equal(drawn[name], "#db8a0c2e", name);
+});
+
+test("every series a drawing can have has a colour, and a text that reads on it", () => {
+  const drawn = look((name) => name, false).variables;
+  const numbered = (name, count, first = 0) => Array.from({ length: count }, (_, i) => drawn[name + (first + i)]);
+  assert.ok([...numbered("pie", 12, 1), ...numbered("cScale", 12), ...numbered("cScaleLabel", 12), ...numbered("git", 8)].every(Boolean));
+  numbered("git", 8).forEach((colour, i) => {
+    assert.equal(drawn["gitBranchLabel" + i], colour === "--color-bg-inverse" ? "--color-fg-inverse" : "--color-fg-on-solid", colour);
+  });
+});
+
+test("ground puts the page's ground under each shape that lies over lines", async (t) => {
   const cases = [
-    { name: "an opaque tint stays as it is", tint: "#fff3dc", surface: "#ffffff", want: "#fff3dc" },
-    { name: "a translucent tint is laid on the surface", tint: "#ff000080", surface: "#0000ff", want: "#80007f" },
-    { name: "a clear tint is the surface", tint: "#ff000000", surface: "#1b1c1f", want: "#1b1c1f" },
+    { name: "a sequence's note", selector: "rect.note" },
+    { name: "a chart's bar", selector: "rect.task" },
+    { name: "a timeline's box", selector: ".timeline-node .node-bkg" },
   ];
   for (const c of cases) {
-    const colours = { "--color-status-warning-bg": c.tint, "--color-bg-surface": c.surface };
-    await t.test(c.name, () => assert.equal(look((name) => colours[name] || "", true).variables.noteBkgColor, c.want));
+    await t.test(c.name, () => {
+      const placed = [], attributes = new Map([["id", "a"], ["class", "tinted"], ["width", "10"]]);
+      const under = { removeAttribute: (name) => attributes.delete(name), setAttribute: (name, value) => attributes.set(name, value) };
+      const shape = { cloneNode: () => under, before: (el) => placed.push(el) };
+      const svg = { querySelectorAll: (selector) => (selector.split(", ").includes(c.selector) ? [shape] : []) };
+      assert.equal(ground(svg), svg);
+      assert.deepEqual(placed, [under]);
+      assert.deepEqual(Object.fromEntries(attributes), { class: "shape-ground", width: "10" });
+    });
   }
 });
 
@@ -220,8 +244,8 @@ test("shrunkDiagram", async (t) => {
   }
 });
 
-// fakeFigure is a diagram's figure as markShrunk reads and marks it: clientWidth wide, holding a drawing whose viewBox
-// is viewBox (none when null), with the classes and attributes it was given.
+// fakeFigure is a diagram's figure as markShrunkDiagrams reads and marks it: clientWidth wide, holding a drawing whose
+// viewBox is viewBox (none when null), with the classes and attributes it was given.
 function fakeFigure(clientWidth, viewBox, shrunkBefore = false) {
   const classes = new Set(shrunkBefore ? ["diagram", "diagram-shrunk"] : ["diagram"]);
   const attributes = new Map(shrunkBefore ? [["tabindex", "0"], ["role", "button"], ["aria-label", "Diagram. Open it at full size"]] : []);
@@ -235,7 +259,7 @@ function fakeFigure(clientWidth, viewBox, shrunkBefore = false) {
   };
 }
 
-test("markShrunk", async (t) => {
+test("markShrunkDiagrams marks a diagram by how wide its drawing is at full size", async (t) => {
   const button = { tabindex: "0", role: "button", "aria-label": "Diagram. Open it at full size" };
   const cases = [
     { name: "a drawing wider than its figure is shrunk", figure: fakeFigure(800, "0 0 1512 200"), shrunk: true },
@@ -249,7 +273,7 @@ test("markShrunk", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      markShrunk(c.figure);
+      markShrunkDiagrams({ contentDocument: { querySelectorAll: () => [c.figure] } });
       assert.equal(c.figure.classes.has("diagram-shrunk"), c.shrunk);
       assert.equal(c.figure.classes.has("diagram"), true);
       assert.deepEqual(Object.fromEntries(c.figure.attributes), c.shrunk ? button : {});

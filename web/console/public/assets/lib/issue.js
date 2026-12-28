@@ -5,7 +5,7 @@
 import { taskPage, worksIn } from "./agent.js";
 import { api } from "./api.js";
 import { branchBadge } from "./branches.js";
-import { copyBranchName, copyIssueKey, designStyle, mdxStyle } from "./code.js";
+import { copyBranchName, copyIssueKey, designStyle } from "./code.js";
 import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
@@ -156,9 +156,10 @@ function branchName(i) {
   return name.length <= 60 ? name : name.slice(0, 61).replace(/-[^-]*$/, "");
 }
 // descriptionView is an issue's description as its page shows it: MDX rendered in the browser, Markdown as the API
-// rendered it, or what nothing says when it has none.
-export const descriptionView = (org, issue, nothing) => issue.descriptionFormat === "mdx" ? mdxDescription(org, issue)
-  : issue.descriptionHTML ? writtenFrame(issue.descriptionHTML) : h("p", { class: "page-header-description" }, nothing);
+// rendered it, or what nothing says when it has none. ground says what it stands on, as documentFrame takes it
+// (lib/ui/document.js).
+export const descriptionView = (org, issue, nothing, ground = {}) => issue.descriptionFormat === "mdx" ? mdxDescription(org, issue, ground)
+  : issue.descriptionHTML ? writtenFrame(issue.descriptionHTML, ground) : h("p", { class: "page-header-description" }, nothing);
 
 // noDescription is what an issue without a description says in its place, to a viewer who may do what can answers.
 export const noDescription = (can) => (can("issues.write") ? "No description yet. Edit adds one." : "No description.");
@@ -190,13 +191,13 @@ export function descriptionField(org, description, identifier, help) {
 // mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,
 // and busy, until it shows, with the design pages' stylesheet when it draws a diagram. When it can't be shown, it says
 // why, over its source, which shows as a document's code block does.
-function mdxDescription(org, issue) {
+function mdxDescription(org, issue, ground) {
   const el = h("div", { class: "issue-description", "aria-busy": "true" }, h("p", { class: "caption" }, "Rendering…"));
   renderDescription(issue.description, org.slug, issue.identifier)
     .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
     .catch((err) => ({ error: String((err && err.message) || err) }))
-    .then((page) => el.replaceChildren(...(page.error === undefined ? [writtenFrame(page.html, mdxStyle() + page.style)]
-      : [banner("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML)])))
+    .then((page) => el.replaceChildren(...(page.error === undefined ? [writtenFrame(page.html, { ...ground, style: page.style })]
+      : [banner("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)])))
     .finally(() => el.removeAttribute("aria-busy"));
   return el;
 }

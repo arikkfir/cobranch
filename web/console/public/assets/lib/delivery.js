@@ -8,7 +8,6 @@ import { awaitedRuns, busyDelivery, rootWaitNote, waitParts, waitReason } from "
 import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryBadge, emptyCentred, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
 import { icon } from "./icons.js";
 import { newLines, shownLog } from "./livelog.js";
-import { logText } from "./logtext.js";
 import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
@@ -17,6 +16,7 @@ import { endShows, showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
+import { logBlock, logLine, logNote } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -265,7 +265,7 @@ function rootRow(r, selected, open) {
   glyph, h("span", { class: "step-row-name" }, rootName(r)), r.startedAt ? h("span", { class: "step-row-time" }, rootKinds[r.kind] + " · " + duration(r)) : null);
 }
 
-// rootLog is the card of a root's log (Log/Line): its header, and each line with its number. It shows the log of the
+// rootLog is the card of a root's log (Log line): its header, and each line with its number. It shows the log of the
 // root's own container, or, when that logged nothing, of the last before it that did, which says why the root never
 // reached its own (shownLog). While the stream fills the logs (view.live), the card holds the log the stream fills,
 // and view.shown keeps it.
@@ -275,11 +275,11 @@ function rootLog(path, view, r) {
     const log = liveRootLog(live, r);
     view.shown = log;
     return h("section", { class: "card" }, rootLogHeader(path, d, r, log, true),
-      log ? log.el : h("div", { class: "log" }, h("p", { class: "log-note" }, noLog(view, r, log))));
+      log ? log.el : logBlock(logNote(noLog(view, r, log))));
   }
   const log = shownLog(Array.isArray(logs) ? logs.filter((l) => l.root === r.name) : [], (l) => Boolean(l.text));
   return h("section", { class: "card" }, rootLogHeader(path, d, r, log, false),
-    h("div", { class: "log" }, log && log.text ? logLines(log.text) : h("p", { class: "log-note" }, noLog(view, r, log))));
+    logBlock(log && log.text ? logLines(log.text) : logNote(noLog(view, r, log))));
 }
 
 // rootLogHeader is the header of a root's log card: the root's name, the container the log is of and how long the
@@ -297,10 +297,7 @@ function rootLogHeader(path, d, r, log, streamed) {
 }
 
 // logLines are a log's lines, numbered, each as its ANSI codes style it.
-const logLines = (text) => ansiLines(text.replace(/\n$/, "")).map((runs, i) => logLine(runs, i + 1));
-
-// logLine is line n of a log (Log/Line): its number, and its text as its ANSI codes style it.
-const logLine = (runs, n) => h("div", { class: "log-line" }, h("span", { class: "log-time" }, String(n)), logText(runs));
+const logLines = (text) => ansiLines(text.replace(/\n$/, "")).map((runs, i) => logLine(i + 1, runs));
 
 // noLog says why a root shows no log.
 function noLog(view, r, log) {
@@ -326,12 +323,12 @@ const liveRootLog = (live, r) => shownLog([...live.values()].filter((l) => l.roo
 // page stays there, and one who scrolled up stays where they are.
 export function addRootLines(live, lines) {
   const name = lines.root + "/" + lines.container;
-  if (!live.has(name)) live.set(name, { root: lines.root, container: lines.container, el: h("div", { class: "log" }), count: 0, read: ansiReader() });
+  if (!live.has(name)) live.set(name, { root: lines.root, container: lines.container, el: logBlock(), count: 0, read: ansiReader() });
   const log = live.get(name);
   const { texts } = newLines(log.count, lines);
   if (!texts.length) return;
   const atEnd = log.el.isConnected && endShows();
-  log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(runs, log.count + i + 1)));
+  log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(log.count + i + 1, runs)));
   log.count += texts.length;
   if (atEnd) showEnd();
 }

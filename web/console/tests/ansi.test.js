@@ -2,7 +2,9 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ansiLines, ansiReader, plainText, spanClass } from "../public/assets/lib/ansi.js";
+import "./support/dom.js";
+import { ansiLines, ansiReader, plainText } from "../public/assets/lib/ansi.js";
+import { spanClass } from "../public/assets/lib/ui/code.js";
 
 const E = "\x1b";
 

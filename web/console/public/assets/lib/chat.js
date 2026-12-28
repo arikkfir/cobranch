@@ -35,23 +35,23 @@ const messageTags = new Set(["P", "BR", "HR", "EM", "STRONG", "DEL", "S", "CODE"
 // diagramFrame is a message's mermaid block as a small rendered document of its own (lib/markdown.js), which draws
 // the block as its diagram where the message had it: a message's elements are the page's, where a drawing, which
 // comes from a document anyone wrote, must not be, so each diagram gets a frame that runs nothing.
-function diagramFrame(source) {
+function diagramFrame(source, onCanvas) {
   const code = document.createElement("code");
   code.className = "language-mermaid";
   code.textContent = source;
-  return renderedFrame("<pre>" + code.outerHTML + "</pre>");
+  return renderedFrame("<pre>" + code.outerHTML + "</pre>", { onCanvas });
 }
 
 // messageBody is a chat message's rendered HTML as the page's elements: links to the Console's pages stay in the
 // Console, other links open in a new tab, each with its title, and a link that cites a branch by its number shows the
 // branch's status (lib/branchlinks.js). Only web addresses are followed or shown. A mention draws as the person or agent it names, and a mermaid block as
-// its diagram, in a frame of its own.
-export function messageBody(html) {
+// its diagram, in a frame of its own. onCanvas says that the message stands on the canvas, not on the surface.
+export function messageBody(html, { onCanvas = false } = {}) {
   const copy = (node) => {
     if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
     const source = diagramSource(node);
-    if (source !== null) return diagramFrame(source);
+    if (source !== null) return diagramFrame(source, onCanvas);
     if (node.tagName === "A" && node.classList.contains("mention")) return mention(node);
     const children = [...node.childNodes].map(copy);
     if (!messageTags.has(node.tagName)) return children;
@@ -155,8 +155,8 @@ export const agentSubject = (org, agent, can) => ({
 // do (post, moderate), what stops it (signal) and where a failure shows (fail(err, v), v the thread's view when one
 // failed); o.attach(v, older) puts a new thread's element (v.el) where it shows, and o.drawn(v) hears of each thread
 // drawn. o.atBottom and o.keepDown keep a list that scrolls at its newest messages. With o.inline, a diff's, a thread
-// has no head, since it shows where its lines are, its row says how it starts, o.folded(t) folds one that isn't
-// resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
+// stands on the canvas and has no head, since it shows where its lines are, its row says how it starts, o.folded(t)
+// folds one that isn't resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
 // which hands o.draftReply(v, body) what was written, to send with the viewer's review, rather than posting it.
 export function threadBoard(s, o) {
   const chat = s.chat, { post, moderate, signal } = o;
@@ -346,7 +346,7 @@ export function threadBoard(s, o) {
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
     const target = chat + "/threads/" + v.t.id + "/messages/" + m.id;
     const content = m.deletedAt ? h("p", { class: "caption" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
-      : m.html ? h("div", { class: "chat-message-body" }, messageBody(m.html)) : h("p", { class: "chat-message-body chat-message-text" }, m.body);
+      : m.html ? h("div", { class: "chat-message-body" }, messageBody(m.html, { onCanvas: o.inline })) : h("p", { class: "chat-message-body chat-message-text" }, m.body);
     const edit = () => {
       const entry = v.messages.get(m.id);
       entry.editing = true;

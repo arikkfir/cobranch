@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { notesLines, releaseTone, releaseWord } from "./releases.js";
+import { logBlock, logLine } from "./ui/code.js";
 import { statusWord } from "./ui/status.js";
 
 // What the cards of an environment and of a delivery's roots share (lib/environments.js, lib/deliveryroots.js): an
@@ -26,6 +27,5 @@ export const section = (title, meta, cls) => h("div", { class: "environment-sect
 // releaseBadge is Helm's status of a release's revision as a Badge/Quiet says it: Deployed, Failed, Pending upgrade.
 export const releaseBadge = (status) => statusWord(releaseTone(status), releaseWord(status));
 
-// notesLog is a chart's notes as Log/Line draws them, numbered.
-export const notesLog = (notes) => h("div", { class: "log" }, notesLines(notes).map((line, i) => h("div", { class: "log-line" },
-  h("span", { class: "log-time" }, String(i + 1)), h("span", { class: "log-text" }, line))));
+// notesLog is a chart's notes, numbered as a log's lines are.
+export const notesLog = (notes) => logBlock(notesLines(notes).map((text, i) => logLine(i + 1, [{ text }])));

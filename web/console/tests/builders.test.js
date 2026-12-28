@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import "./support/dom.js";
 
 const assets = new URL("../public/assets/", import.meta.url);
 const builders = readdirSync(new URL("lib/ui/", assets)).filter((f) => f.endsWith(".js")).map((f) => "lib/ui/" + f);
@@ -19,11 +20,23 @@ test("no builder loads the REST API's client", () => {
   for (const module of builders) assert.ok(!loadedBy(module).has("lib/api.js"), module);
 });
 
-// drawn are the classes that tell what a builder draws, by the builder a page calls instead of writing them. A frame
-// draws with React, in a worker that can't import these (frames/starlight.js).
+// drawn are the classes that tell what a builder draws, by the builder a page calls instead of writing them, then the class
+// of its whole where that is a common word too, which counts only as an element's class. A frame draws with React, in a
+// worker that can't import these (frames/starlight.js).
 const drawn = [
   ["statusWord", "badge-quiet"], ["pill", "badge"], ["banner", "banner"], ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
-].map(([builder, classes]) => [builder, new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]")]);
+  ["fileCard", "file-card(?:-[a-z]+)?"], ["codeLines", "code-line(?:s|-[a-z]+)?"], ["blameCell", "blame-[a-z]+", "blame"], ["treeRow", "tree-row(?:-[a-z]+)?", "tree"],
+  ["diffStat", "diff-stat(?:-[a-z]+)?"], ["changedFile", "changed-files?(?:-(?:path|check|binary|viewed))?"], ["diffCard", "diff-card(?:-(?:header|path|folded))?"], ["diffNote", "diff-note"],
+  ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],
+  ["diffGap", "diff-gap(?:-[a-z]+)?"], ["diffThread", "diff-threads?(?:-[a-z-]+)?"],
+  ["logLine", "log-(?:line|label|text|note|muted|bold|italic|underline)", "log"], ["terminalCommand", "terminal-[a-z-]+", "terminal"],
+  ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error|dialog(?:-body)?))?"],
+].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
+
+test("each of them is a builder that a page can call", async () => {
+  const exported = (await Promise.all(builders.map((module) => import(new URL(module, assets))))).flatMap(Object.keys);
+  assert.deepEqual(drawn.map(({ builder }) => builder).filter((name) => !exported.includes(name)), []);
+});
 
 // waiting are the modules that still write one: lib/icons.js its badgeOf, which nothing calls and which goes once its
 // owner says so (docs/cobranch/designs/flow/functions.mdx, S83).
@@ -32,8 +45,8 @@ const waiting = { "lib/icons.js": ["pill"] };
 test("only a builder writes the classes it draws", () => {
   const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
   for (const module of modules) {
-    const strings = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, "").match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g) || [];
-    const byHand = drawn.filter(([, classes]) => strings.some((written) => classes.test(written))).map(([builder]) => builder);
+    const source = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, ""), strings = source.match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g) || [];
+    const byHand = drawn.filter(({ classes, whole }) => whole?.test(source) || strings.some((written) => classes.test(written))).map(({ builder }) => builder);
     assert.deepEqual(byHand, waiting[module] || [], module + " writes by hand what these draw");
   }
 });

@@ -8,7 +8,6 @@ import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject
 import { icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { newLines } from "./livelog.js";
-import { logText } from "./logtext.js";
 import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
 import { logFindingsBanner, logFindingsPath } from "./publication.js";
@@ -19,6 +18,7 @@ import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
 import { banner, cardNote } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -349,7 +349,7 @@ function notStarted(r) {
   return noRuns("ban", "No steps", "The run ended before it started" + why + ".");
 }
 
-// stepLog is the card of a step's log (Log/Line): its name, how long it ran and how it exited, Live while it's read
+// stepLog is the card of a step's log (Log line): its name, how long it ran and how it exited, Live while it's read
 // from the running pod, and Raw, which opens it as text; each line with its time since the step started. A step its
 // run's end stopped failed without an exit code, which it doesn't say. While the run's stream fills its logs (live),
 // the card holds the log the stream fills.
@@ -357,7 +357,7 @@ function stepLog(path, r, s, logs, live) {
   if (live) return h("section", { class: "card" }, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
   const log = Array.isArray(logs) ? logs.find((l) => l.container === s.name) : null;
   return h("section", { class: "card" }, stepLogHeader(path, r, s, log, false),
-    h("div", { class: "log" }, log && log.text ? logLines(log, s) : h("p", { class: "log-note" }, noLog(r, s, logs, log))));
+    logBlock(log && log.text ? logLines(log, s) : logNote(noLog(r, s, logs, log))));
 }
 
 // stepLogHeader is the header of a step's log card: its name, how long it ran and how it exited, Live while it's read
@@ -390,13 +390,11 @@ function logLines(log, s) {
   const from = new Date(s.startedAt || times[0] || 0).getTime();
   const seconds = times.map((t) => secondsSince(from, t));
   const hours = seconds.some((n) => n >= 3600);
-  return lines.map((runs, i) => logLine(runs, times[i], i < seconds.length ? seconds[i] : null, hours));
+  return lines.map((runs, i) => i < times.length ? timedLine(runs, times[i], seconds[i], hours) : logLine("", runs));
 }
 
-// logLine is a line of a log (Log/Line): how long after its step started it was logged, if it says, and its text as
-// its ANSI codes style it.
-const logLine = (runs, time, seconds, hours) => h("div", { class: "log-line" },
-  h("span", { class: "log-time", title: time ? whenExactly(time) : null }, seconds === null ? "" : clock(seconds, hours)), logText(runs));
+// timedLine is a line of a log that says how many seconds after its step started it was logged, at time.
+const timedLine = (runs, time, seconds, hours) => logLine(clock(seconds, hours), runs, whenExactly(time));
 
 // secondsSince is how many whole seconds after from, in milliseconds, time is: none before it.
 const secondsSince = (from, time) => Math.max(0, Math.floor((new Date(time).getTime() - from) / 1000));
@@ -405,13 +403,13 @@ const secondsSince = (from, time) => Math.max(0, Math.floor((new Date(time).getT
 // its lines, how many it holds, each one's seconds since its step started, whether they read as h:mm:ss, and its
 // colours' state. It makes the log when live holds none yet.
 function liveLog(live, container) {
-  if (!live.has(container)) live.set(container, { el: h("div", { class: "log" }), count: 0, seconds: [], hours: false, from: null, read: ansiReader() });
+  if (!live.has(container)) live.set(container, { el: logBlock(), count: 0, seconds: [], hours: false, from: null, read: ansiReader() });
   return live.get(container);
 }
 
 // liveBody is a log the stream fills, as its card shows it: its lines, or while it has none, why.
 function liveBody(s, log) {
-  if (!log.count) log.el.replaceChildren(h("p", { class: "log-note" }, s.state === "waiting" ? "It hasn't started yet." : "Nothing logged yet."));
+  if (!log.count) log.el.replaceChildren(logNote(s.state === "waiting" ? "It hasn't started yet." : "Nothing logged yet."));
   return log.el;
 }
 
@@ -427,11 +425,11 @@ export function addLines(view, lines) {
   const seconds = times.map((t) => secondsSince(log.from, t));
   if (!log.hours && seconds.some((n) => n >= 3600)) {
     log.hours = true;
-    log.el.querySelectorAll(".log-time").forEach((el, i) => { el.textContent = clock(log.seconds[i], true); });
+    relabelLog(log.el, log.seconds.map((n) => clock(n, true)));
   }
   const atEnd = log.el.isConnected && endShows();
   if (!log.count) log.el.replaceChildren();
-  log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(runs, times[i], seconds[i], log.hours)));
+  log.el.append(...log.read(texts.join("\n")).map((runs, i) => timedLine(runs, times[i], seconds[i], log.hours)));
   log.count += texts.length;
   log.seconds.push(...seconds);
   if (atEnd) showEnd();
@@ -445,10 +443,9 @@ function clock(n, hours) {
 
 // definition is the card of a run's job as /cobranch.yaml declared it when the run was queued, its lines numbered.
 function definition(r) {
-  const lines = jobYAML(r.definition);
   return h("section", { class: "card" },
     h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Definition"), h("span", { class: "card-meta" }, "/cobranch.yaml · " + r.definition.name)),
-    h("div", { class: "log" }, lines.map((text, i) => h("div", { class: "log-line" }, h("span", { class: "log-time" }, String(i + 1)), h("span", { class: "log-text" }, text)))));
+    codeLines(jobYAML(r.definition)).el);
 }
 
 // downloadButton is Download logs: every step's log, read when pressed, in one text file, each under its name.

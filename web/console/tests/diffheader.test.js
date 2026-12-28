@@ -29,7 +29,7 @@ class Element {
 
 // The views the fake storage keeps, by key: a test sets the Markdown view its viewer chose.
 const stored = new Map();
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, documentElement: { dataset: {} } };
+globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, styleSheets: [], documentElement: { dataset: {} } };
 // A rendered document's frame takes the page's tokens. This page has none.
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 // A rendered document's frame fits its content as it resizes. Nothing resizes here.
@@ -78,7 +78,7 @@ function name(el, previous) {
 
 // controls are the controls that show on the right of a file's header, after its spacer, in order.
 function controls(header) {
-  const right = header.children.slice(header.children.findIndex((c) => c.className === "spacer") + 1);
+  const right = header.children.slice(header.children.findIndex((c) => c.className.includes("spacer")) + 1);
   return right.map((c, i) => c.hidden ? null : name(c, right[i - 1])).filter(Boolean);
 }
 

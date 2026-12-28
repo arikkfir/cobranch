@@ -1,0 +1,244 @@
+// Tests of the builders of files, changes, logs and terminals (lib/ui/code.js): the markup of each in each of its states,
+// what assistive technology hears of it, and what its buttons and keys do. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
+import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
+  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
+import { pill } from "../public/assets/lib/ui/status.js";
+
+const glyph = (name, label) => icon(name, label).outerHTML;
+const face = () => h("span", { class: "avatar" }, "NL");
+const branch = () => h("a", { href: "/b" }, "rotate-keys");
+const button = (label = "Raw") => h("button", { type: "button" }, label);
+const age = (opacity) => `<span class="blame-age" style="opacity: ${opacity}"></span>`;
+const change = { message: { href: "/c1", words: "Say where pages live" }, when: { words: "2 weeks ago", exactly: "Dec 14, 09:20" } };
+const changed = `<a class="tree-row-message" href="/c1" data-nav="" title="Say where pages live">Say where pages live</a><span class="tree-row-when" title="Dec 14, 09:20">2 weeks ago</span>`;
+const stat = `<span class="diff-stat" role="img" aria-label="74 lines added, 12 removed"><span class="diff-stat-added">+74</span><span class="diff-stat-removed">−12</span></span>`;
+const file = (viewed) => { const row = changedFile({ href: "#file-1", path: "a/b.go", additions: 74, deletions: 12 }); row.view(viewed); return row.el; };
+const path = `<a class="changed-file-path" href="#file-1" title="a/b.go"><bdi>a/b.go</bdi></a>`, spacer = `<span class="spacer"></span>`, cardSpacer = `<span class="spacer diff-card-spacer"></span>`;
+const viewedCheck = (hidden) => `<span class="changed-file-check" role="img" aria-label="Viewed" title="Viewed"${hidden}>${glyph("check")}</span>`;
+const counted = (...counts) => { const threads = threadCount(); threads.count(...counts); return threads.el; };
+const number = (n) => `<span class="diff-number">${n}</span>`;
+const sign = (kind) => `<span class="diff-sign">${kind}</span>`;
+const words = (text) => `<span class="diff-text">${text}</span>`;
+const comment = { label: "Comment on line 4 of a.go", press() {} };
+const commentButton = `<button class="diff-comment" type="button" title="Comment on this line" aria-label="Comment on line 4 of a.go">${glyph("plus")}</button>`;
+const context = { kind: "context", text: "a := 1", oldLine: 3, newLine: 3 };
+const removed = { kind: "removed", text: "b := 2", oldLine: 4 };
+const added = { kind: "added", text: "b := 3", newLine: 4 };
+const marked = (digit) => words(`b := <span class="diff-change">${digit}</span>`);
+const gapWords = `<span class="diff-gap-text">@@ -31,8 +31,8 @@</span>`;
+const at = { words: "0:14", exactly: "Dec 28, 2026" };
+const row = (parts, came = ` title="Dec 28, 2026"`, when = "0:14") => `<div class="terminal-row"><span class="terminal-time"${came}>${when}</span>${parts}</div>`;
+const step = (kind, parts) => `<li class="terminal-step terminal-${kind}">${row(parts)}</li>`;
+const stepIcon = (name, tone, label) => `<span class="terminal-icon${tone === "neutral" ? "" : " tone-" + tone}">${icon(name, label).outerHTML}</span>`;
+const thoughts = (inner, ...shown) => { const thought = terminalThought({ ...at, inner }); thought.show(...shown); return thought.el; };
+const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
+const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
+// folded is a changed file's card after each of turns, which fold it or unfold it.
+const folded = (...turns) => {
+  const { el } = diffCard("file-1", "b.go", "b.go");
+  for (const on of turns) foldDiffCard(el, on);
+  return el;
+};
+
+for (const { name, drawn, markup } of [
+  { name: "a file's card", drawn: fileCard("file-code", "rotate.go", "2 lines · Go", [button()], h("p", {}, "body")),
+    markup: `<section class="file-card"><div class="file-card-header">${glyph("file-code")}<h2 class="file-card-name">rotate.go</h2><span class="file-card-facts">2 lines · Go</span>` +
+      `<div class="file-card-actions">${button().outerHTML}</div></div><p>body</p></section>` },
+  { name: "a file's card with nothing to do", drawn: fileCard("file-text", h("a", { href: "/f" }, "README.md"), "", null),
+    markup: `<section class="file-card"><div class="file-card-header">${glyph("file-text")}<h2 class="file-card-name"><a href="/f">README.md</a></h2><span class="file-card-facts"></span></div></section>` },
+  { name: "a file's rendered document", drawn: fileDocument(h("p", {}, "A")), markup: `<div class="file-card-document"><p>A</p></div>` },
+  { name: "a file's text", drawn: fileText("a <b>"), markup: `<pre class="file-card-text">a &lt;b></pre>` },
+  { name: "a file's picture", drawn: filePicture(h("img", { alt: "logo.png" })), markup: `<div class="file-card-picture"><img alt="logo.png"></img></div>` },
+  { name: "the file a link leads to", drawn: fileLink("/notes", "notes.md", "In the same commit"),
+    markup: `<div class="file-card-link">${glyph("arrow-right")}<a class="link" href="/notes" data-nav="">notes.md</a>In the same commit</div>` },
+  { name: "lines without a way to pick them", drawn: codeLines(["a", ""]).el,
+    markup: `<div class="code-lines"><div class="code-lines-rows"><div class="code-line"><span class="code-line-number">1</span><span class="code-line-text">a</span></div>` +
+      `<div class="code-line"><span class="code-line-number">2</span><span class="code-line-text"></span></div></div></div>` },
+  { name: "the blame of a run's first line", drawn: blameCell(0.5, { face: face(), title: { href: "/c1", words: "Compare hashes" }, when: { words: "2 hours ago", exactly: "Dec 28, 07:10" } }),
+    markup: `<span class="blame blame-first">${age("0.50")}${face().outerHTML}<a class="blame-title" href="/c1" data-nav="" title="Compare hashes">Compare hashes</a><span class="blame-when" title="Dec 28, 07:10">2 hours ago</span></span>` },
+  { name: "the blame of a run of one line, with its branch", drawn: blameCell(1, { face: face(), title: { href: "/c1", words: "Compare hashes" }, branch: branch(), when: { words: "now" } }),
+    markup: `<span class="blame blame-first">${age("1.00")}${face().outerHTML}<a class="blame-title" href="/c1" data-nav="" title="Compare hashes">Compare hashes</a>${branch().outerHTML}<span class="blame-when">now</span></span>` },
+  { name: "the blame of a run's second line", drawn: blameCell(1, { branch: branch() }), markup: `<span class="blame">${age("1.00")}<span class="blame-branch">${branch().outerHTML}</span></span>` },
+  { name: "the blame of the rest of a run", drawn: blameCell(1), markup: `<span class="blame">${age("1.00")}</span>` },
+  { name: "the blame of a commit known by its name alone", drawn: blameCell(0.15, { title: { href: "/c1", words: "9f3c2e1" } }),
+    markup: `<span class="blame blame-first">${age("0.15")}<a class="blame-title blame-title-sha" href="/c1" data-nav="" title="9f3c2e1">9f3c2e1</a></span>` },
+  { name: "a directory's list", drawn: tree([h("li", {}, "a")]), markup: `<ul class="tree"><li>a</li></ul>` },
+  { name: "the way up", drawn: treeRow("up", { href: "/up", name: ".." }),
+    markup: `<li class="tree-row">${glyph("arrow-left")}<a class="tree-row-name" href="/up" data-nav="" title="Up a directory" aria-label="Up a directory">..</a><span class="tree-row-message"></span><span class="tree-row-when"></span></li>` },
+  { name: "a folder", drawn: treeRow("folder", { href: "/d", name: "docs", ...change }),
+    markup: `<li class="tree-row tree-row-folder">${glyph("folder", "Folder")}<a class="tree-row-name" href="/d" data-nav="" title="docs">docs</a>${changed}</li>` },
+  { name: "a file", drawn: treeRow("file", { href: "/f", name: "README.md", ...change }), markup: `<li class="tree-row">${glyph("file")}<a class="tree-row-name" href="/f" data-nav="" title="README.md">README.md</a>${changed}</li>` },
+  { name: "a submodule, which leads nowhere", drawn: treeRow("submodule", { name: "theme @ 9f3c2e1", title: "theme, a submodule at 9f3c2e1d", ...change }),
+    markup: `<li class="tree-row">${glyph("folder-git-2", "Submodule")}<span class="tree-row-name" title="theme, a submodule at 9f3c2e1d">theme @ 9f3c2e1</span>${changed}</li>` },
+  { name: "how much a change adds and removes", drawn: diffStat(74, 12), markup: stat },
+  { name: "a file without threads", drawn: counted(0, 0), markup: `<span role="img" aria-label="0 open threads, 0 resolved threads" hidden>${pill("neutral", "message-square", "0 / 0", "0 open threads, 0 resolved threads").outerHTML}</span>` },
+  { name: "a file with an open thread", drawn: counted(1, 2), markup: `<span role="img" aria-label="1 open thread, 2 resolved threads">${pill("warning", "message-square", "1 / 2", "1 open thread, 2 resolved threads").outerHTML}</span>` },
+  { name: "a file whose threads are resolved", drawn: counted(0, 1), markup: `<span role="img" aria-label="0 open threads, 1 resolved thread">${pill("neutral", "message-square", "0 / 1", "0 open threads, 1 resolved thread").outerHTML}</span>` },
+  { name: "the list of a change's files", drawn: changedFiles([h("li", {}, "a")], "files"), markup: `<ul class="changed-files" id="files"><li>a</li></ul>` },
+  { name: "a changed file", drawn: file(false), markup: `<li class="changed-file">${glyph("file-code")}${path}${spacer}${stat}${viewedCheck(" hidden")}</li>` },
+  { name: "a changed file its reader viewed", drawn: file(true), markup: `<li class="changed-file changed-file-viewed">${glyph("file-code")}${path}${spacer}${stat}${viewedCheck("")}</li>` },
+  { name: "a changed file with threads, and Copy path", drawn: changedFile({ href: "#file-1", path: "a/b.go", copy: button("Copy path"), threads: h("i", {}, "1 / 2"), additions: 74, deletions: 12 }).el,
+    markup: `<li class="changed-file">${glyph("file-code")}${path}${button("Copy path").outerHTML}${spacer}<i>1 / 2</i>${stat}${viewedCheck(" hidden")}</li>` },
+  { name: "a changed file of bytes", drawn: changedFile({ href: "#file-1", path: "a/b.go", binary: true }).el,
+    markup: `<li class="changed-file">${glyph("file-code")}${path}${spacer}<span class="changed-file-binary">binary</span>${viewedCheck(" hidden")}</li>` },
+  { name: "a changed file's card", drawn: diffCard("file-1", "b.go", "a.go → b.go", button("Copy path"), null).el,
+    markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="a.go → b.go">a.go → b.go</span>${button("Copy path").outerHTML}${cardSpacer}</div></section>` },
+  { name: "a changed file's card, folded", drawn: folded(true), markup: `<section class="diff-card diff-card-folded" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${cardSpacer}</div></section>` },
+  { name: "a changed file's card, unfolded again", drawn: folded(true, false), markup: `<section class="diff-card" id="file-1" aria-label="b.go"><div class="diff-card-header">${glyph("file-code")}<span class="diff-card-path" title="b.go">b.go</span>${cardSpacer}</div></section>` },
+  { name: "a card's note", drawn: diffNote("A binary file."), markup: `<p class="diff-note">A binary file.</p>` },
+  { name: "a card's note with an action", drawn: diffNote("A long change, folded.", button("Show")), markup: `<p class="diff-note"><span>A long change, folded.</span>${button("Show").outerHTML}</p>` },
+  { name: "a card's note without words yet", drawn: diffNote(), markup: `<p class="diff-note" hidden></p>` },
+  { name: "a document before a change beside it after", drawn: diffSides([h("i", {}, "a"), h("i", {}, "b")]), markup: `<div class="diff-sides"><i>a</i><i>b</i></div>` },
+  { name: "a document the change added", drawn: diffSides([null, h("i", {}, "b")]), markup: `<div class="diff-sides"><div class="diff-sides-empty"></div><i>b</i></div>` },
+  { name: "lines in one column", drawn: diffLines([h("i", {}, "a")]), markup: `<div class="diff-lines"><div class="diff-lines-rows"><i>a</i></div></div>` },
+  { name: "lines in two columns", drawn: diffLines([h("i", {}, "a")], true), markup: `<div class="diff-lines diff-lines-split"><i>a</i></div>` },
+  { name: "an unchanged line", drawn: diffLine(context), markup: `<div class="diff-line diff-line-context">${number(3)}${number(3)}${sign(" ")}${words("a := 1")}</div>` },
+  { name: "a removed line, which takes a comment", drawn: diffLine(removed, [], comment),
+    markup: `<div class="diff-line diff-line-removed">${commentButton}${number(4)}${number("")}${sign("−")}${words("b := 2")}</div>` },
+  { name: "an added line with a word that changed", drawn: diffLine(added, [[5, 6]]), markup: `<div class="diff-line diff-line-added">${number("")}${number(4)}${sign("+")}${marked(3)}</div>` },
+  { name: "a last line without a newline", drawn: diffLine({ ...context, noNewline: true }),
+    markup: `<div class="diff-line diff-line-context">${number(3)}${number(3)}${sign(" ")}${words(`a := 1<span class="diff-no-newline">No newline at end of file</span>`)}</div>` },
+  { name: "an unchanged line in two columns", drawn: diffSplitLine({ line: context }, { line: context }),
+    markup: `<div class="diff-split-line">${`<div class="diff-half diff-half-context">${number(3)}${sign(" ")}${words("a := 1")}</div>`.repeat(2)}</div>` },
+  { name: "a replaced line, before beside after", drawn: diffSplitLine({ line: removed, changes: [[5, 6]], comment }, { line: added, changes: [[5, 6]] }),
+    markup: `<div class="diff-split-line diff-split-line-replaced"><div class="diff-half diff-half-removed">${commentButton}${number(4)}${sign("−")}${marked(2)}</div><div class="diff-half diff-half-added">${number(4)}${sign("+")}${marked(3)}</div></div>` },
+  { name: "a replaced line hardly like the one before it", drawn: diffSplitLine({ line: removed }, { line: added }),
+    markup: `<div class="diff-split-line diff-split-line-replaced"><div class="diff-half diff-half-removed">${number(4)}${sign("−")}${words("b := 2")}</div><div class="diff-half diff-half-added">${number(4)}${sign("+")}${words("b := 3")}</div></div>` },
+  { name: "a line removed alone", drawn: diffSplitLine({ line: removed }, null),
+    markup: `<div class="diff-split-line"><div class="diff-half diff-half-removed">${number(4)}${sign("−")}${words("b := 2")}</div><div class="diff-half diff-half-empty"></div></div>` },
+  { name: "a line added alone", drawn: diffSplitLine(null, { line: added }),
+    markup: `<div class="diff-split-line"><div class="diff-half diff-half-empty"></div><div class="diff-half diff-half-added">${number(4)}${sign("+")}${words("b := 3")}</div></div>` },
+  { name: "a gap in one column", drawn: diffGap("@@ -31,8 +31,8 @@").el, markup: `<div class="diff-gap"><span class="diff-gap-buttons"></span>${gapWords}</div>` },
+  { name: "a gap in two columns", drawn: diffGap("@@ -31,8 +31,8 @@", true).el,
+    markup: `<div class="diff-gap-split">${`<div class="diff-gap-half"><span class="diff-gap-buttons"></span>${gapWords}</div>`.repeat(2)}</div>` },
+  ...[["above", "chevron-up"], ["below", "chevron-down"], ["all", "unfold-vertical"]].map(([shows, name]) => ({ name: "a gap's button that shows " + shows, drawn: diffGapButton(shows, "Show more", "a.go", () => {}),
+    markup: `<button class="diff-gap-button" type="button" title="Show more" aria-label="Show more in a.go">${glyph(name)}</button>` })),
+  { name: "the threads at a file's top", drawn: diffThreads(), markup: `<div class="diff-threads"></div>` },
+  { name: "a thread under its line", drawn: diffThread("t1", h("i", {}, "a"), h("p", {}, "why")), markup: `<div class="diff-thread" data-thread="t1"><div class="diff-thread-box"><i>a</i></div><p>why</p></div>` },
+  { name: "what a reviewer writes under a line", drawn: diffDraft(threadForm(h("textarea"), [button("Cancel")], () => {})),
+    markup: `<div class="diff-thread"><form class="diff-thread-box diff-thread-writing"><textarea></textarea><div class="diff-thread-actions">${button("Cancel").outerHTML}</div></form></div>` },
+  { name: "a draft that waits for its review", drawn: threadDraft(face(), "Say why.", [button("Edit")]),
+    markup: `<div class="diff-thread-box diff-thread-draft"><div class="diff-thread-draft-message">${face().outerHTML}<div class="diff-thread-draft-words"><div class="diff-thread-draft-who"><strong>You</strong>Sent with your review</div><p class="diff-thread-draft-text">Say why.</p></div></div>` +
+      `<div class="diff-thread-actions">${button("Edit").outerHTML}</div></div>` },
+  { name: "a log's lines, timed", drawn: logBlock(logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "  auth " }, { text: "(cached)", style: { tone: "muted", italic: true } }], "Dec 28, 2026")),
+    markup: `<div class="log"><div class="log-line"><span class="log-label" title="Dec 28, 2026">0:27</span><span class="log-text"><span class="tone-success">ok</span>  auth <span class="log-muted log-italic">(cached)</span></span></div></div>` },
+  { name: "a log's line, numbered", drawn: logLine(128, [{ text: "FAIL", style: { tone: "danger", bold: true, underline: true } }]),
+    markup: `<div class="log-line"><span class="log-label">128</span><span class="log-text"><span class="tone-danger log-bold log-underline">FAIL</span></span></div>` },
+  { name: "a step without a log", drawn: logBlock(logNote("It logged nothing.")), markup: `<div class="log"><p class="log-note">It logged nothing.</p></div>` },
+  { name: "a terminal", drawn: terminal(), markup: `<ol class="terminal"></ol>` },
+  { name: "a command", drawn: terminalCommand(at, "go vet ./..."), markup: step("command", `<span class="terminal-prompt"><span class="terminal-sign">$ </span>go vet ./...</span>`) },
+  { name: "a command that is running", drawn: terminalCommand(at, "go vet ./...", true),
+    markup: step("command", `<span class="terminal-prompt"><span class="terminal-sign">$ </span>go vet ./...<span class="terminal-cursor" role="img" aria-label="Running"></span></span>`) },
+  { name: "a line under a command", drawn: terminalLine(terminalNote("No answer")), markup: row(`<span class="terminal-note">No answer</span>`, "", "") },
+  { name: "why a command failed", drawn: terminalNote("Exit code 1", true), markup: `<span class="terminal-note terminal-note-failed">Exit code 1</span>` },
+  { name: "what shows more", drawn: terminalMore("Show 86 earlier lines", () => {}), markup: `<button class="terminal-more" type="button">Show 86 earlier lines</button>` },
+  { name: "a thought", drawn: thoughts(false, "Small."), markup: step("thought", `${stepIcon("brain", "ai", "Thought")}<div class="terminal-thoughts"><div class="terminal-thoughts-text">Small.</div></div>`) },
+  { name: "a subagent's thought that goes on", drawn: thoughts(true, "Small.", terminalNote("Cut.")),
+    markup: step("thought", `${stepIcon("brain", "ai", "Thought")}<div class="terminal-thoughts"><div class="terminal-thoughts-text">Small.</div><span class="terminal-note">Cut.</span></div>`).replace("terminal-thought\"", "terminal-thought terminal-inner\"") },
+  { name: "a subagent's name", drawn: terminalSubagent(at, "Look around"), markup: step("subagent", `${stepIcon("bot", "ai")}<span class="terminal-subagent-name">Look around<span>subagent</span></span>`) },
+  { name: "what the agent says", drawn: terminalSaid(at, { glyph: "sparkles", tone: "ai", label: "Builder" }, null, "Done."),
+    markup: step("said", `<div class="terminal-box">${stepIcon("sparkles", "ai", "Builder")}<div class="terminal-said-text">Done.</div></div>`) },
+  { name: "what someone else says", drawn: terminalSaid(at, { glyph: "user", tone: "neutral" }, { name: "Ines", note: "assigned" }, "Fix it."),
+    markup: step("said", `<div class="terminal-box">${stepIcon("user", "neutral")}<div class="terminal-said-text"><div class="terminal-said-who"><strong>Ines</strong>assigned</div>Fix it.</div></div>`) },
+  { name: "a call without an answer", drawn: terminalCall(at, tool), markup: step("call", `<div class="terminal-box"><div class="terminal-call-line">${callLine()}</div></div>`) },
+  { name: "a call that answered", drawn: terminalCall(at, tool, { texts: ["{}"], toggle() {} }),
+    markup: step("call", `<details class="terminal-box"><summary class="terminal-call-line">${callLine()}${glyph("chevron-right")}</summary><pre class="terminal-answer">{}</pre></details>`) },
+  { name: "a call that failed, opened", drawn: terminalCall(at, { ...tool, went: "failed", failed: true }, { open: true, texts: ["number: 419", "none"], note: "Cut.", toggle() {} }),
+    markup: step("call", `<details class="terminal-box" open="true"><summary class="terminal-call-line">${callLine(`<span class="terminal-call-went terminal-call-failed">failed</span>`)}${glyph("chevron-right")}</summary>` +
+      `<pre class="terminal-answer">number: 419</pre><pre class="terminal-answer">none</pre><span class="terminal-note">Cut.</span></details>`) },
+  { name: "a thread's drafted replies", drawn: threadDrafts(), markup: `<div class="diff-thread-drafts"></div>` },
+]) {
+  test(name, () => assert.equal(drawn.outerHTML, markup));
+}
+
+// numberOf is the button of a row's number, and state what it says: whether the line is picked, and whether the Tab key
+// stops at it.
+const numberOf = (row) => row.children[0];
+const state = ({ rows }) => rows.map((row) => (numberOf(row).getAttribute("aria-pressed") === "true" ? "picked" : "") + (numberOf(row).getAttribute("tabindex") === "0" ? " stop" : "")).map((s) => s.trim());
+
+test("a line's number is a button that says its line", () => {
+  const { rows } = codeLines(["a"], { pick() {}, copy() {} });
+  assert.equal(rows[0].outerHTML, `<div class="code-line"><button class="code-line-number" type="button" tabindex="0" aria-label="Line 1" aria-pressed="false">1</button><span class="code-line-text">a</span></div>`);
+});
+
+for (const c of [
+  { name: "no range", ranges: [null], want: ["stop", "", ""], classes: ["code-line", "code-line", "code-line"], linkAt: -1 },
+  { name: "a range", ranges: [[2, 3]], want: ["", "picked stop", "picked"], classes: ["code-line", "code-line code-line-picked", "code-line code-line-picked"], linkAt: 1 },
+  { name: "another range after it", ranges: [[2, 3], [1, 1]], want: ["picked stop", "", ""], classes: ["code-line code-line-picked", "code-line", "code-line"], linkAt: 0 },
+  { name: "a range past the file's end", ranges: [[3, 9]], want: ["", "", "picked stop"], classes: ["code-line", "code-line", "code-line code-line-picked"], linkAt: 2 },
+  { name: "a range the file doesn't have", ranges: [[2, 2], [7, 9]], want: ["", "stop", ""], classes: ["code-line", "code-line", "code-line"], linkAt: -1 },
+  { name: "a range from before the file's first line, then one it has", ranges: [[0, 2], [2, 2]], want: ["", "picked stop", ""], classes: ["code-line", "code-line code-line-picked", "code-line"], linkAt: 1 },
+]) {
+  test("lines marked with " + c.name, () => {
+    const lines = codeLines(["a", "b", "c"], { pick() {}, copy() {} });
+    c.ranges.forEach(lines.mark);
+    assert.deepEqual(state(lines), c.want);
+    assert.deepEqual(lines.rows.map((row) => row.className), c.classes);
+    assert.equal(lines.rows.findIndex((row) => row.querySelector(".code-line-link")), c.linkAt);
+  });
+}
+
+test("a press on a number picks its line, and Shift the lines to it", () => {
+  const picks = [];
+  const lines = codeLines(["a", "b"], { pick: (...pick) => picks.push(pick), copy() {} });
+  const list = lines.el.children[0];
+  for (const [target, shiftKey] of [[numberOf(lines.rows[1]), false], [lines.rows[1].children[1], false], [numberOf(lines.rows[0]), true]]) list.dispatchEvent({ type: "click", target, shiftKey });
+  assert.deepEqual(picks, [[2, false], [1, true]]);
+});
+
+for (const c of [
+  { key: "ArrowDown", from: 1, to: 2 }, { key: "ArrowUp", from: 1, to: 0 }, { key: "Home", from: 2, to: 0 }, { key: "End", from: 0, to: 2 },
+  { key: "ArrowUp", from: 0, to: null }, { key: "ArrowDown", from: 2, to: null }, { key: "a", from: 1, to: null },
+]) {
+  test(`${c.key} on number ${c.from + 1} moves to ${c.to === null ? "no other" : "number " + (c.to + 1)}`, () => {
+    const lines = codeLines(["a", "b", "c"], { pick() {}, copy() {} });
+    let prevented = false;
+    document.activeElement = null;
+    lines.el.children[0].dispatchEvent({ type: "keydown", key: c.key, target: numberOf(lines.rows[c.from]), preventDefault() { prevented = true; } });
+    assert.equal(prevented, c.to !== null);
+    assert.equal(document.activeElement, c.to === null ? null : numberOf(lines.rows[c.to]));
+    if (c.to !== null) assert.deepEqual(state(lines).indexOf("stop"), c.to);
+  });
+}
+
+test("the button at the first line picked copies a link, and says so with a check", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let copied = 0;
+  const lines = codeLines(["a"], { pick() {}, copy: async () => { copied++; } });
+  lines.mark([1, 1]);
+  const link = lines.rows[0].querySelector(".code-line-link");
+  assert.equal(link.getAttribute("aria-label"), "Copy a link to these lines");
+  link.dispatchEvent({ type: "click" });
+  await Promise.resolve();
+  assert.equal(copied, 1);
+  assert.equal(link.innerHTML, glyph("check"));
+  t.mock.timers.tick(2000);
+  assert.equal(link.innerHTML, glyph("link"));
+});
+
+test("a line's comment button hands over the row its box goes under", () => {
+  const pressed = [];
+  const press = (row) => pressed.push(row);
+  const unified = diffLine(added, [], { ...comment, press }), split = diffSplitLine({ line: removed, comment: { ...comment, press } }, { line: added });
+  for (const row of [unified, split]) row.querySelector(".diff-comment").dispatchEvent({ type: "click" });
+  assert.deepEqual(pressed, [unified, split]);
+});
+
+test("a log's lines take new labels, and a call says when it opens", () => {
+  const log = logBlock(logLine("59:59", [{ text: "a" }]), logLine("60:00", [{ text: "b" }]));
+  relabelLog(log, ["0:59:59", "1:00:00"]);
+  assert.deepEqual(log.querySelectorAll(".log-label").map((label) => label.textContent), ["0:59:59", "1:00:00"]);
+  const heard = [];
+  const details = terminalCall(at, tool, { texts: ["{}"], toggle: (open) => heard.push(open) }).querySelector("details");
+  for (const open of [true, false]) {
+    details.open = open;
+    details.dispatchEvent({ type: "toggle" });
+  }
+  assert.deepEqual(heard, [true, false]);
+});

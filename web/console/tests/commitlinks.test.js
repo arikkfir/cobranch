@@ -78,7 +78,7 @@ test("a task's transcript says where it started, linking a job's commit", async 
       const card = transcriptCard({ ...task, ...c.task }, c.org);
       await card.read("/orgs/acme/tasks/7");
       card.redraw({ ...task, ...c.task });
-      const step = all(card.el).find((el) => el.className === "task-step-body");
+      const step = all(card.el).find((el) => el.className === "terminal-said-text");
       assert.equal(textOf(step), c.text);
       assert.deepEqual(commitHrefs(step), c.hrefs);
     });
@@ -89,7 +89,7 @@ test("a task's transcript says where it started, linking a job's commit", async 
     await card.read("/orgs/acme/tasks/7");
     card.redraw({ ...task, sha });
     card.redraw({ ...task, sha: other });
-    const step = all(card.el).find((el) => el.className === "task-step-body");
+    const step = all(card.el).find((el) => el.className === "terminal-said-text");
     assert.equal(textOf(step), "Started on web at 0123456");
     assert.deepEqual(commitHrefs(step), ["/acme/web/commit/" + other]);
   });

@@ -202,11 +202,11 @@ test("opening a message's link on a branch's changes", async (t) => {
       scrolled.length = 0;
       opening(c.id);
       const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
-      assert.deepEqual({ hiding: find(parts, hasClass("diff-cards")).classList.contains("diff-hide-viewed"), viewed: find(parts, hasClass("diff-card")).classList.contains("diff-card-viewed") },
+      assert.deepEqual({ hiding: find(parts, hasClass("diff-cards")).classList.contains("diff-hide-viewed"), viewed: find(parts, hasClass("diff-card")).classList.contains("diff-file-viewed") },
         { hiding: true, viewed: !!c.viewed }, "before the page shows");
       for (let i = 0; i < 3; i++) await tick();
       const { marked, open, inView } = shown(parts);
-      assert.deepEqual({ marked, open, inView, folded: find(parts, hasClass("diff-card")).classList.contains("diff-card-viewed") }, c.want);
+      assert.deepEqual({ marked, open, inView, folded: find(parts, hasClass("diff-card")).classList.contains("diff-file-viewed") }, c.want);
     });
   }
 });
@@ -227,7 +227,7 @@ test("the file a message's link showed stays shown in another layout", async (t)
       for (const label of ["Split", "Unified"]) {
         find(parts, (b) => b.tagName === "button" && textOf(b) === label).click();
         const card = find(parts, hasClass("diff-card"));
-        assert.deepEqual({ linked: card.classList.contains("diff-card-linked"), viewed: card.classList.contains("diff-card-viewed") }, { linked: true, viewed: false }, label);
+        assert.deepEqual({ linked: card.classList.contains("diff-file-linked"), viewed: card.classList.contains("diff-file-viewed") }, { linked: true, viewed: false }, label);
       }
     });
   }

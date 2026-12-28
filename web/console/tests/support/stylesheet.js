@@ -1,0 +1,12 @@
+// The rules of one of the Console's stylesheets, as a browser reads them, for the tests of what the sheet promises.
+import { readFileSync } from "node:fs";
+
+const assets = new URL("../../public/assets/", import.meta.url);
+
+// sourceOf is the text of the stylesheet at path under the Console's assets, without its comments.
+export const sourceOf = (path) => readFileSync(new URL(path, assets), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+// rulesOf are the rules of css that stand by themselves, each with its selectors, its declarations by property, the last
+// of a property alone, and its text.
+export const rulesOf = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([cssText, selectorText, body]) => ({ selectorText: selectorText.trim(), cssText: cssText.trim(),
+  declarations: Object.fromEntries(body.split(/;(?=\s|$)/).filter((part) => part.trim()).map((part) => [part.slice(0, part.indexOf(":")).trim(), part.slice(part.indexOf(":") + 1).trim()])) }));

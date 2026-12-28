@@ -21,15 +21,15 @@ What the design plainly draws has no row, except where a behaviour could get los
 | ------------------------ | ------- | ------- | ---------- | ----- |
 | Shell                    | 83      | 53      | 23         | 7     |
 | Home and repositories    | 58      | 21      | 37         | 0     |
-| Code                     | 43      | 18      | 25         | 0     |
-| Branch and review        | 76      | 22      | 54         | 0     |
-| Runs and delivery        | 71      | 22      | 49         | 0     |
+| Code                     | 43      | 21      | 22         | 0     |
+| Branch and review        | 76      | 23      | 53         | 0     |
+| Runs and delivery        | 71      | 23      | 48         | 0     |
 | Issues                   | 83      | 27      | 56         | 0     |
 | Agents and conversations | 59      | 20      | 39         | 0     |
 | Artifacts                | 23      | 9       | 14         | 0     |
 | Settings                 | 66      | 26      | 40         | 0     |
-| Sign-in and public       | 38      | 17      | 21         | 0     |
-| **All**                  | **600** | **235** | **358**    | **7** |
+| Sign-in and public       | 38      | 18      | 20         | 0     |
+| **All**                  | **600** | **241** | **352**    | **7** |
 
 ## Waiting for the owner's yes
 
@@ -273,8 +273,8 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | C5  | Go to file: no match, the ref's files can't be read                                             | Draw first | Not drawn                                              | Code                  | `lib/code.js`                       |
 | C6  | The latest commit of the directory, by whom, and how many, leading to their history             | Keep       | Code, the line over the entries                        | Code                  | `lib/code.js`                       |
 | C7  | Entries, directories first, each with its last commit and when                                  | Keep       | Code                                                   | Code                  | `lib/code.js`                       |
-| C8  | Up a directory; an empty directory                                                              | Draw first | Crumbs cover the first; the second is not drawn        | Code                  | `lib/code.js`                       |
-| C9  | A symlink; a submodule pinned to another repository's commit                                    | Draw first | Not drawn                                              | Code                  | `lib/code.js`                       |
+| C8  | Up a directory; an empty directory                                                              | Draw first | The way up is drawn (Tree row); the second is not      | Code                  | `lib/code.js`                       |
+| C9  | A symlink; a submodule pinned to another repository's commit                                    | Keep       | Drawn: File card, Link; Tree row, Submodule            | Code                  | `lib/code.js`                       |
 | C10 | README under the entries, rendered or as text                                                   | Keep       | Beside the entries; the repository's home for the root | Code, Repository root | `lib/code.js`, `lib/markdown.js`    |
 | C11 | Only the first 1 MiB of a README shows                                                          | Draw first | Not drawn                                              | Code                  | `lib/code.js`                       |
 | C12 | A repository without files: how to push, with the clone command to copy                         | Keep       | No commits yet                                         | Repository root       | `lib/code.js`                       |
@@ -290,10 +290,10 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | C17 | History of the file                                                                     | Keep       | This file's line, and the history facet      | Code  | `lib/code.js`, `pages/repo/commits.js` |
 | C18 | Raw; copy the file's text                                                               | Draw first | Not drawn                                    | Code  | `lib/code.js`                          |
 | C19 | Blame, with the branch that brought each commit, kept in the address (`?blame`)         | Keep       | Blame                                        | Code  | `lib/code.js`                          |
-| C20 | How recent each blamed line is, as a strip's strength                                   | Draw first | The drawn edge says person or agent, not age | Code  | `lib/code.js`                          |
+| C20 | How recent each blamed line is, as a strip's strength                                   | Keep       | Drawn: the strip of Blame                    | Code  | `lib/code.js`                          |
 | C21 | Preview or Source, for Markdown and MDX                                                 | Draw first | Not drawn                                    | Code  | `lib/code.js`, `lib/mdx.js`            |
 | C22 | An MDX page that is rendering, or can't be shown and why                                | Draw first | Not drawn                                    | Code  | `lib/code.js`, `lib/mdx.js`            |
-| C23 | An image; a symlink's target to open and copy; an empty file                            | Draw first | Not drawn                                    | Code  | `lib/code.js`                          |
+| C23 | An image; a symlink's target to open and copy; an empty file                            | Draw first | Drawn but for the empty file (File card)     | Code  | `lib/code.js`                          |
 | C24 | Not shown: binary, or over 1 MiB, with Download                                         | Draw first | Not drawn                                    | Code  | `lib/code.js`                          |
 | C25 | Pick lines: click, Shift for a range, the address follows (`#L3-L5`), Copy a link       | Keep       | Picked lines; the anchors stay               | Code  | `lib/code.js`                          |
 | C26 | Threads on this file: list, resolved ones, the form that starts one on the lines picked | Draw first | Not drawn; Figma's code has no conversation  | Code  | `lib/code.js`, `lib/chat.js`           |
@@ -322,7 +322,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | C39 | Annotations and jobs, each to its page                              | Keep       | The stop Checked                                              | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
 | C40 | Delete an annotation, once asked, refused if it changed meanwhile   | Draw first | Not drawn; asked in our dialog, not the browser's `confirm()` | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
 | C41 | Reviews of the commit, with Review on its branch                    | Draw first | The stop Reviewed says a word, not the reviews                | Code  | `pages/repo/commit.js`, `lib/reviews.js`              |
-| C42 | Its diff, each file folded or not, remembered for the commit        | Draw first | Folding is not drawn                                          | Code  | `pages/repo/commit.js`, `lib/folds.js`, `lib/diff.js` |
+| C42 | Its diff, each file folded or not, remembered for the commit        | Keep       | Drawn: Diff card, Folded                                      | Code  | `pages/repo/commit.js`, `lib/folds.js`, `lib/diff.js` |
 | C43 | No such commit; for a visitor, no public commit                     | Draw first | Not drawn                                                     | Code  | `pages/repo/commit.js`                                |
 
 ## Branch and review
@@ -416,13 +416,13 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | B53 | Viewed, a file folds and the next comes up; X of Y viewed, with a meter               | Keep       | Read, N of 9 read                                | Review        | `lib/diff.js`, `lib/readon.js`               |
 | B54 | A file changed since it was viewed shows unviewed                                     | Keep       | New to me                                        | Review        | `lib/diff.js`                                |
 | B55 | A file's head stays in view over its lines                                            | Keep       | Sticky under the island                          | Review        | `lib/diff.js`, `lib/diff.css`                |
-| B56 | More unchanged lines: up, down, all; Full file and back                               | Draw first | One fold is drawn                                | Review        | `lib/diff.js`, `lib/context.js`              |
+| B56 | More unchanged lines: up, down, all; Full file and back                               | Draw first | The buttons are drawn (Diff gap); Full file not  | Review        | `lib/diff.js`, `lib/context.js`              |
 | B57 | View file, Copy path                                                                  | Draw first | Not drawn                                        | Review        | `lib/diff.js`                                |
 | B58 | A long change folded; more than 3,000 files                                           | Draw first | Not drawn                                        | Review        | `lib/diff.js`                                |
-| B59 | Renamed, mode, binary, too large, empty, no newline at the end                        | Draw first | Not drawn                                        | Review        | `lib/diff.js`                                |
+| B59 | Renamed, mode, binary, too large, empty, no newline at the end                        | Draw first | Binary and no newline are drawn; the rest is not | Review        | `lib/diff.js`                                |
 | B60 | The words that changed within a line                                                  | Keep       | Drawn                                            | Restyle: code | `lib/diff.js`, `lib/inlinechanges.js`        |
-| B61 | Long lines: scroll or wrap                                                            | Draw first | Cut with an ellipsis, which hides code           | Restyle: code | `lib/diff.js`, `lib/diff.css`                |
-| B62 | Markdown and MDX: Source or Preview with marks, one document or old beside new, folds | Draw first | Not drawn                                        | Review        | `lib/diff.js`, `lib/mdview.js`, `lib/mdx.js` |
+| B61 | Long lines: scroll or wrap                                                            | Keep       | They scroll together in one column, wrap in two  | Restyle: code | `lib/diff.js`, `ui/code.css`                 |
+| B62 | Markdown and MDX: Source or Preview with marks, one document or old beside new, folds | Draw first | The marks and folds are drawn (Document mark)    | Review        | `lib/diff.js`, `lib/mdview.js`, `lib/mdx.js` |
 | B63 | A preview that is rendering, fails, can't be marked, or shows no change               | Draw first | Not drawn                                        | Review        | `lib/diff.js`, `lib/mdview.js`               |
 | B64 | No files changed; no Git server; can't be read, with whitespace hidden or not         | Draw first | Not drawn                                        | Review        | `lib/diff.js`                                |
 
@@ -431,7 +431,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | #   | Function                                                                      | Fate       | In the new design                                                    | Slice  | Where today                                |
 | --- | ----------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------- | ------ | ------------------------------------------ |
 | B65 | A comment on a line, drafted, sent with the review                            | Keep       | A dashed draft                                                       | Review | `lib/diff.js`, `lib/drafts.js`             |
-| B66 | Edit or remove a draft; a comment on a removed line                           | Draw first | Not drawn                                                            | Review | `lib/drafts.js`, `lib/diff.js`             |
+| B66 | Edit or remove a draft; a comment on a removed line                           | Draw first | The draft is drawn (Diff thread); the second is not                  | Review | `lib/drafts.js`, `lib/diff.js`             |
 | B67 | Add to review, on a reply to a thread                                         | Draw first | Not drawn                                                            | Review | `lib/chat.js`, `lib/drafts.js`             |
 | B68 | Drafts last a reload, in this tab                                             | Keep       | Unchanged                                                            | Review | `lib/drafts.js`                            |
 | B69 | A push while reviewing: drafts start afresh                                   | Draw first | Not drawn; today the drafts drop without a word, so say it           | Review | `lib/drafts.js`                            |
@@ -479,7 +479,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | D23 | Many steps on the line; steps whose state was never kept                                | Draw first | No overflow is drawn                                          | Run               | `lib/run.js`                       |
 | D24 | The step's log, coloured, with times                                                    | Keep       | The log                                                       | Run               | `lib/run.js`, `lib/ansi.js`        |
 | D25 | Live, following the end unless scrolled up; Raw                                         | Draw first | Not drawn                                                     | Run               | `lib/run.js`, `lib/livelog.js`     |
-| D26 | Why there is no log: not started, logged nothing, not kept, no log store, can't be read | Draw first | Not drawn                                                     | Run               | `lib/run.js`                       |
+| D26 | Why there is no log: not started, logged nothing, not kept, no log store, can't be read | Keep       | Drawn: Log line, No log                                       | Run               | `lib/run.js`                       |
 | D27 | The job's Definition, as it was queued                                                  | Draw first | Not drawn                                                     | Run               | `lib/run.js`                       |
 | D28 | Artifacts it kept, to download                                                          | Keep       | What it left; each is a tar of a directory                    | Run               | `lib/run.js`                       |
 | D29 | When an artifact expires, or that a delivery keeps it                                   | Draw first | Not drawn                                                     | Run               | `lib/run.js`                       |
@@ -939,9 +939,9 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 | #   | Function                                                                         | Fate       | In the new design                                              | Slice                       | Where today                                              |
 | --- | -------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | --------------------------- | -------------------------------------------------------- |
-| P29 | Markdown in a frame that runs nothing, in the theme's colours, sized to its text | Keep       | Unchanged, restyled; its tokens and classes are copied by name | Tokens                      | `lib/markdown.js`                                        |
+| P29 | Markdown in a frame that runs nothing, in the theme's colours, sized to its text | Keep       | Unchanged, restyled; it draws with the page's own rules        | Tokens                      | `lib/markdown.js`, `lib/ui/document.js`                  |
 | P30 | Mermaid diagrams, in the theme's colours; opened at full size                    | Keep       | Unchanged; draw the full-size panel                            | Tokens, Restyle: overlay    | `lib/diagrams.js`, `lib/markdown.js`                     |
-| P31 | A diagram that can't be drawn, with why and its source                           | Draw first | Not drawn                                                      | Restyle: code               | `lib/diagrams.js`                                        |
+| P31 | A diagram that can't be drawn, with why and its source                           | Keep       | Drawn: Diagram, Failed                                         | Restyle: code               | `lib/diagrams.js`, `lib/ui/document.js`                  |
 | P32 | MDX pages with their own components, tabs, steps, cards and design diagrams      | Keep       | The document components sheet                                  | Tokens, Restyle: containers | `lib/mdx.js`, `frames/starlight.js`, `frames/designs.js` |
 | P33 | Links to branches and issues show their live status                              | Keep       | Unchanged                                                      | Restyle: status and people  | `lib/branchlinks.js`, `lib/statusicons.js`               |
 

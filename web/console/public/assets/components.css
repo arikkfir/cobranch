@@ -51,16 +51,6 @@
 }
 .badge .icon svg, .tag .icon svg { width: var(--space-12); height: var(--space-12); }
 
-/* Badge/Threads: how many review threads a diff file holds, open / resolved, after a speech bubble; warning while any is
-   open, neutral once all are resolved (lib/diff.js threadsBadge). */
-.badge-threads {
-  display: inline-flex; align-items: center; gap: var(--space-4); flex: none; box-sizing: border-box; height: var(--space-20);
-  padding: 0 var(--space-6); border: 1px solid var(--tone-border); border-radius: var(--radius-full);
-  background: var(--tone-bg); color: var(--tone-fg); font: var(--text-caption-regular); white-space: nowrap;
-}
-.badge-threads .icon { vertical-align: 0; }
-.badge-threads .icon svg { width: var(--space-12); height: var(--space-12); }
-
 /* Badge/Quiet: the same status as a dot and a word, for rows where a pill would shout (lib/ui/status.js statusWord). */
 .badge-quiet { display: inline-flex; align-items: center; gap: var(--space-6); flex: none; padding: 0 var(--space-2); color: var(--tone-fg); font: var(--text-caption-medium); white-space: nowrap; }
 .badge-quiet::before { content: ""; width: var(--space-8); height: var(--space-8); border-radius: var(--radius-full); background: var(--tone-solid); }
@@ -598,39 +588,6 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .step-row-name { flex: 1; min-width: 0; overflow: hidden; font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 .step-row-time { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
 
-/* Log/Line: one line of a step's log, 22px, its text wrapping when longer than the card: the time since the step
-   started (m:ss, h:mm:ss in a step past an hour) in Code small/Regular fg/subtle, in a 36px column that widens for the hours,
-   then the text in Code small/Regular fg/default, styled where the log's own ANSI codes style it: red in status/danger/fg,
-   green status/success/fg, yellow status/warning/fg, blue, cyan and magenta status/info/fg (violet means AI), bright
-   black and faint text fg/muted, bold in Code small/Bold, italic and underlined as they say; black, white and
-   backgrounds stay unstyled. Lines stack in a .log block on bg/sunken, 8px above and below; .log-note is the muted
-   Small/Regular line a step with no log shows there instead. */
-.log { display: flex; flex-direction: column; padding: var(--space-8) 0; background: var(--color-bg-sunken); }
-.log-line { display: flex; gap: var(--space-16); padding: var(--space-2) var(--space-16); color: var(--color-fg-default); font: var(--text-code-small-regular); }
-.log-time { flex: none; min-width: 36px; color: var(--color-fg-subtle); font-variant-numeric: tabular-nums; user-select: none; }
-.log-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.log-text .tone-danger, .log-text .tone-success, .log-text .tone-warning, .log-text .tone-info { color: var(--tone-fg); }
-.log-muted { color: var(--color-fg-muted); }
-.log-bold { font: var(--text-code-small-bold); }
-.log-italic { font-style: italic; }
-.log-underline { text-decoration: underline; }
-.log-note { margin: 0; padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
-
-/* Log/Thought: what a model thought, as it was written, in Small/Regular fg/muted, so it reads apart from what a command
-   printed; its icon stands where a command has its prompt. .log-more shows the rest of long thoughts, or a command's
-   earlier lines, and .log-cut says that the transcript keeps no more. Log/Subagent names the subagent whose steps
-   follow. */
-.log-thought, .log-subagent { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-4) var(--space-16); font: var(--text-small-regular); }
-.log-thought .log-time, .log-subagent .log-time { margin-right: var(--space-8); font: var(--text-code-small-regular); line-height: 20px; }
-.log-thought .icon, .log-subagent .icon { margin: var(--space-2) 0; }
-.log-thought-text { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.log-thoughts { color: var(--color-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-.log-more { padding: 0; border: 0; background: none; color: var(--color-fg-link); font: var(--text-code-small-regular); cursor: pointer; }
-.log-more:hover { text-decoration: underline; }
-.log-cut { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.log-subagent-name { min-width: 0; overflow-wrap: anywhere; color: var(--color-fg-default); font: var(--text-small-medium); }
-.log-subagent-note { flex: none; color: var(--color-fg-muted); font: var(--text-caption-regular); line-height: 20px; }
-
 /* Resize handle: the 24px gap between two parts side by side, which its viewer drags to give one more room, as tall as
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
 .resize-handle { width: var(--space-24); cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -824,13 +781,3 @@ a.row-branch:hover { text-decoration: underline; }
 .activity-item { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; }
 .activity-item > :not(.avatar, .principal-avatar, time) { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .activity-item > time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
-/* Draft comment: a draft of the viewer's review on a branch's diff, a comment on a line or a reply to a thread, until
-   the review sends it (lib/drafts.js): Tag Draft (Info), "Sent with your review" muted, Edit and Remove XS Ghost
-   buttons, then its text in Small/Regular, padded 8/12 on bg/surface inside border/default. */
-.draft-comment {
-  display: grid; gap: var(--space-8); max-width: 72ch; padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface);
-}
-.draft-comment-header { display: flex; align-items: center; gap: var(--space-8); font: var(--text-small-regular); }
-.draft-comment-header .spacer { flex: 1; }
-.draft-comment-text { margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
