@@ -16,12 +16,7 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY vendor/ vendor/
-RUN mkdir -p /vendor/mermaid/chunks/mermaid.esm.min \
- && cp node_modules/mermaid/dist/mermaid.esm.min.mjs node_modules/mermaid/LICENSE node_modules/mermaid/THIRD_PARTY_NOTICES /vendor/mermaid/ \
- && cp node_modules/mermaid/dist/chunks/mermaid.esm.min/*.mjs /vendor/mermaid/chunks/mermaid.esm.min/ \
- && node_modules/.bin/esbuild vendor/mdx/*.js --bundle --splitting --format=esm --minify --legal-comments=none \
-      --conditions=worker --define:process.env.NODE_ENV='"production"' --metafile=/build/mdx.json --outdir=/vendor/mdx \
- && node vendor/licenses.js /build/mdx.json /vendor/mdx/LICENSES.txt
+RUN sh vendor/build.sh /vendor
 
 FROM docker.io/library/alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
 RUN apk add --no-cache ca-certificates mailcap
