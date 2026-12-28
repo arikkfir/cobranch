@@ -70,7 +70,7 @@ function reviewItem(at, c, r, older) {
   const kind = agent ? agentPill()
     : r.byPerson ? null : pill("Not a person", { title: notPersonTitles[r.reviewerKind] || notPersonTitles.job });
   return h("li", { class: "review" + (older ? " earlier" : "") },
-    h("div", { class: "review-header" }, reviewer ? principal({ ...reviewer, kind: r.reviewerKind }, { size: 24 })
+    h("div", { class: "review-header" }, reviewer ? principal({ ...reviewer, kind: r.reviewerKind })
       : h("strong", { class: "review-who" }, "A principal since gone"), kind,
       h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewPill(r.state)),
     r.html ? h("div", { class: "review-body chat-message-body" }, messageBody(r.html)) : r.body ? h("pre", { class: "review-body" }, r.body) : null);

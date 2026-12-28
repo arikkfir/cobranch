@@ -13,7 +13,7 @@
 .pill-warning, .status-word-warning, .status-icon-warning, .status-disc-warning { --status-fg: var(--color-status-warning-fg); --status-bg: var(--color-status-warning-bg); --status-solid: var(--color-status-warning-solid); }
 .pill-danger, .status-word-danger, .status-icon-danger, .status-disc-danger { --status-fg: var(--color-status-danger-fg); --status-bg: var(--color-status-danger-bg); --status-solid: var(--color-status-danger-solid); }
 .pill-ai, .status-word-ai, .status-icon-ai, .status-disc-ai { --status-fg: var(--color-status-ai-fg); --status-bg: var(--color-status-ai-bg); --status-solid: var(--color-status-ai-solid); }
-.pill-quiet { --status-fg: var(--color-fg-muted); --status-bg: none; }
+.pill-quiet { --status-fg: var(--color-fg-muted); --status-bg: var(--color-bg-canvas); }
 .pill-merged { --status-fg: var(--color-fg-inverse); --status-bg: var(--color-bg-inverse); }
 .status-word-merged, .status-icon-merged { --status-fg: var(--color-status-merged-fg); --status-solid: var(--color-status-merged-fg); }
 
@@ -55,8 +55,8 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .code-chip { height: 22px; padding: 0 var(--space-8); border-radius: var(--radius-md); font: var(--text-code-small-regular); }
 .key { height: var(--space-20); padding: 0 var(--space-6); border-radius: var(--radius-sm); font: var(--text-caption-regular); }
 
-/* Avatar: a person is a circle with their initials, an agent a violet rounded square, a machine a grey one, and the
-   unclaimed a dashed circle. */
+/* Avatar: a person is a circle with their initials, or a person's icon where their name holds no letter; an agent a
+   violet rounded square, a machine a grey one, and the unclaimed a dashed circle. */
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--avatar-size); height: var(--avatar-size); border-radius: var(--radius-full); user-select: none; }
 .avatar-20 { --avatar-size: var(--space-20); --avatar-glyph: var(--space-12); --avatar-corner: var(--radius-sm); font: var(--text-nano-semibold); }
 .avatar-24 { --avatar-size: var(--space-24); --avatar-glyph: var(--space-14); --avatar-corner: var(--radius-md); font: var(--text-nano-semibold); }
@@ -84,11 +84,11 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .avatar-stack-28 { gap: var(--space-4); }
 
 /* Principal: a person or an agent wherever a page names one, the face, then the name. One that opens a card, a link or
-   one that takes the focus, underlines its name under the pointer. Its face may stand apart from its name. A face of 20 is
-   as high as the name's line, and there the name gives the baseline, for a sentence that names one to read level. */
+   one that takes the focus, underlines its name under the pointer. Its face, of 20, may stand
+   apart from its name. It is as high as the name's line, and the name gives the baseline, for a sentence that names one to
+   read level. */
 .principal { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 100%; border-radius: var(--radius-sm); color: var(--color-fg-default); font: var(--text-small-medium); text-decoration: none; }
-.principal-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.avatar-20 + .principal-name { align-self: baseline; }
+.principal-name { align-self: baseline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(a.principal, .principal[tabindex]):hover .principal-name { text-decoration: underline; }
 .principal-face { display: inline-flex; flex: none; border-radius: var(--radius-sm); text-decoration: none; }
 

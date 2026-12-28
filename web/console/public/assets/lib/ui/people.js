@@ -35,12 +35,12 @@ export const agentAvatar = (name, { state = "present", ...opts } = {}) => avatar
 export const machineAvatar = (name, { kind = "job", ...opts } = {}) => avatar("avatar-machine", name, { glyph: machineGlyphs[kind] || machineGlyphs.app, ...opts });
 export const unclaimedAvatar = (name, opts) => avatar("avatar-unclaimed", name || "Nobody", { glyph: name ? null : "user", ...opts });
 
-// avatarStack is an Avatar stack: faces, one for each of those who work on what name says, people before agents. size is
-// theirs, 24 or 28.
+// avatarStack is an Avatar stack: faces, one for each of those who work on what name says, people before agents. No name
+// stands beside them, so each says whose it is: an avatar alone, or a principalFace. size is theirs, 24 or 28.
 export const avatarStack = (name, faces, { size = 24, class: layoutClass } = {}) =>
   h("span", { class: `avatar-stack avatar-stack-${size}` + (layoutClass ? " " + layoutClass : ""), role: "group", "aria-label": name }, faces);
 
-// principal is a Principal: face, an avatar, then name; or name alone, where its layout sets the face apart
+// principal is a Principal: face, an avatar of 20, then name; or name alone, where its layout sets the face apart
 // (principalFace). It is a link where attrs hold an href, and answers the pointer where it is one or takes the focus.
 export const principal = (face, name, { class: layoutClass, ...attrs } = {}) => h(attrs.href ? "a" : "span", {
   class: "principal" + (layoutClass ? " " + layoutClass : ""), ...attrs }, face, h("span", { class: "principal-name" }, name));

@@ -40,18 +40,19 @@ const reachOf = (s) => s.href ? { href: s.href, "data-nav": "" } : { tabindex: s
 // when the organization's agents list it, and a person's or a machine's otherwise.
 export const principalAvatar = (p, opts) => face(shownOf(p), opts);
 
-// principal is p as the Console names a person or an agent: its avatar at size and its name, a link to its page with
-// its card on hover or focus. opts: size (20, 24, 28, 32, 36 or 40), agent, record and nested as shownOf takes them, and
-// org, the organization whose agent p is. Nested in another link, it opens its card on hover alone.
+// principal is p as the Console names a person or an agent: its avatar and its name, a link to its page with its card on
+// hover or focus. opts: agent, record and nested as shownOf takes them, and org, the organization whose agent p is.
+// Nested in another link, it opens its card on hover alone.
 export function principal(p, opts = {}) {
-  const s = shownOf(p, opts), avatar = face(s, { size: opts.size });
+  const s = shownOf(p, opts), avatar = face(s);
   if (s.shown.kind === "machine") return ui.principal(avatar, s.shown.name, { title: s.shown.name });
   return carded(ui.principal(avatar, s.shown.name, reachOf(s)), s);
 }
 
 // principalParts are p's avatar and name apart, for a layout that sets them apart (a message's author, a member's
 // row): each opens its card, the name links to its page, and the avatar too, out of the tab order. nameClass is the
-// name's own class in that layout. opts are principal's, and an agent's state (lib/ui/people.js agentAvatar).
+// name's own class in that layout. opts are principal's, the avatar's size (20, 24, 28, 32, 36 or 40) and an agent's
+// state (lib/ui/people.js agentAvatar).
 export function principalParts(p, opts = {}, nameClass = "") {
   const s = shownOf(p, opts), avatar = face(s, { size: opts.size, state: opts.state });
   if (s.shown.kind === "machine") return { avatar, name: h("span", { class: nameClass || null }, s.shown.name) };
@@ -59,8 +60,8 @@ export function principalParts(p, opts = {}, nameClass = "") {
   return { avatar: carded(lead, s), name: carded(ui.principal(null, s.shown.name, { class: nameClass, ...reachOf(s) }), s) };
 }
 
-// principalFace is p's avatar alone, where a layout has no room for its name (a line of blame): a link to its page, or
-// a span to focus, named for it, that opens its card.
+// principalFace is p's avatar alone, of opts' size, where a layout has no room for its name (a line of blame): a link to
+// its page, or a span to focus, named for it, that opens its card.
 export function principalFace(p, opts = {}) {
   const s = shownOf(p, opts);
   if (s.shown.kind === "machine") return face(s, { size: opts.size, alone: true });
@@ -76,7 +77,7 @@ const isClaimed = ({ principal: p }) => !!p && (!!p.username || agents.has(p.id)
 // holds, the dashed avatar and the name the commit gives, which open no card. authorParts and authorFace are the same
 // as principalParts and principalFace.
 export const author = (person, opts = {}) => isClaimed(person) ? principal(person.principal, opts)
-  : ui.principal(ui.unclaimedAvatar(person.name, { size: opts.size }), person.name, { title: person.email || null });
+  : ui.principal(ui.unclaimedAvatar(person.name), person.name, { title: person.email || null });
 export const authorParts = (person, opts = {}, nameClass = "") => isClaimed(person) ? principalParts(person.principal, opts, nameClass)
   : { avatar: ui.unclaimedAvatar(person.name, { size: opts.size }), name: h("span", { class: nameClass || null }, person.name) };
 export const authorFace = (person, opts = {}) => isClaimed(person) ? principalFace(person.principal, opts) : ui.unclaimedAvatar(person.name, { size: opts.size, alone: true });

@@ -15,7 +15,7 @@ function spoken(classes, { class: layoutClass, ...attrs }, ...children) {
 }
 
 // pill is a Pill, a status or a label: its content, words or elements, on the tint of tone, after the icon glyph names,
-// if any. tone may also be quiet, for a label without a tint.
+// if any. tone may also be quiet, for a label on the page's own ground.
 export const pill = (content, { tone = "neutral", glyph, ...attrs } = {}) => spoken(`pill pill-${tone}`, attrs, glyph ? icon(glyph) : null, content);
 
 // statusWord is a Status word: how a thing stands in a row or a line of facts, by an icon, a word and a colour. size is

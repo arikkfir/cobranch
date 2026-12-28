@@ -42,13 +42,13 @@ const status = (section, grid) => section("Status", "A status is an icon, a word
 
 // faces are an avatar's specimens at each of its sizes, as build draws one.
 const faces = (name, build) => [name, ...[20, 24, 28, 32, 36, 40].map((size) => build({ size, alone: true }))];
-// stack is a stack of two people and two agents.
-const stack = (size) => avatarStack("Who works on it", [personAvatar("Arik Kfir", { size }), personAvatar("Noa Levi", { size }), agentAvatar("Builder", { size }), agentAvatar("Reviewer", { size })], { size });
+// stack is a stack of two people and two agents, each of whom says who they are.
+const stack = (size) => avatarStack("Who works on it", [[personAvatar, "Arik Kfir"], [personAvatar, "Noa Levi"], [agentAvatar, "Builder"], [agentAvatar, "Reviewer"]].map(([face, name]) => face(name, { size, alone: true })), { size });
 
-const people = (section, grid) => section("People and agents", "A person is a circle with their initials, and an agent a rounded square, always violet: one at work right now has a ring that pulses, and one that is free, with nothing to do or asleep, is pale. A machine is a rounded square in grey, with the icon of what it is. Nobody with an account is a dashed circle: a commit's author whose email no user has claimed, or the nobody that an issue still waits for. A Principal is a person or an agent wherever a page names one: it leads to its page, and opens its Principal card under the pointer or with the focus. A machine, and an author no account holds, do neither.",
+const people = (section, grid) => section("People and agents", "A person is a circle with their initials, or with a person's icon when their name holds no letter, and an agent a rounded square, always violet: one at work right now has a ring that pulses, and one that is free, with nothing to do or asleep, is pale. A machine is a rounded square in grey, with the icon of what it is. Nobody with an account is a dashed circle: a commit's author whose email no user has claimed, or the nobody that an issue still waits for. A Principal is a person or an agent wherever a page names one: it leads to its page, and opens its Principal card under the pointer or with the focus. A machine, and an author no account holds, do neither.",
   [["Person", "personAvatar()"], ["Agent", "agentAvatar()"], ["Machine", "machineAvatar()"], ["Unclaimed", "unclaimedAvatar()"], ["Avatar stack", "avatarStack()"],
     ["Principal", "principal() principalFace()"], ["Principal card", "principalCard()"]],
-  grid(["Avatar", "20", "24", "28", "32", "36", "40"], [faces("Person", (opts) => personAvatar("Arik Kfir", opts)),
+  grid(["Avatar", "20", "24", "28", "32", "36", "40"], [faces("Person", (opts) => personAvatar("Arik Kfir", opts)), faces("Person, without a letter", (opts) => personAvatar("—", opts)),
     ...["Present", "Working", "Free"].map((state) => faces("Agent, " + state.toLowerCase(), (opts) => agentAvatar("Builder", { state: state.toLowerCase(), ...opts }))),
     ...[["job", "Machine, a job"], ["api_key", "Machine, an API key"], ["app", "Machine, an app"]].map(([kind, name]) => faces(name, (opts) => machineAvatar(name, { kind, ...opts }))),
     faces("Unclaimed, an author", (opts) => unclaimedAvatar("Arik Kfir", opts)), faces("Unclaimed, nobody", (opts) => unclaimedAvatar(null, opts))]),
