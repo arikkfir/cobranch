@@ -10,7 +10,8 @@ const variables = await figma.variables.getLocalVariablesAsync();
 const css = new Map(variables.map((v) => [v.id, (v.codeSyntax.WEB || "").replace(/^var\((.*)\)$/, "$1")]));
 const missing = variables.filter((v) => !v.codeSyntax.WEB).map((v) => v.name);
 if (missing.length) throw new Error("Variables without a CSS name in codeSyntax: " + missing.join(", "));
-const value = (v, type) => v && v.type === "VARIABLE_ALIAS" ? { alias: css.get(v.id) } : type === "COLOR" ? hex(v) : v;
+// A colour with an opacity of its own beside it has no r: it stays as Figma gives it, and the generator refuses it.
+const value = (v, type) => v && v.type === "VARIABLE_ALIAS" ? { alias: css.get(v.id) } : type === "COLOR" && "r" in v ? hex(v) : v;
 const collections = [];
 for (const c of await figma.variables.getLocalVariableCollectionsAsync()) {
   const modes = c.modes.map((m) => m.name);

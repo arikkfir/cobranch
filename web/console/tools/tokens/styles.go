@@ -44,7 +44,7 @@ func textTokens(styles []textStyle) (string, error) {
 // effectTokens are the effect styles' custom properties: --shadow-<name> a box-shadow, its colours the variables
 // they're bound to, so a shadow follows the theme, and --blur-<name> a backdrop-filter's blur. A style with both kinds
 // of effect has both.
-func effectTokens(styles []effectStyle) (string, error) {
+func effectTokens(styles []effectStyle, kinds map[string]string) (string, error) {
 	var b strings.Builder
 	b.WriteString("\n  /* Effect styles */\n")
 	for _, s := range styles {
@@ -53,7 +53,7 @@ func effectTokens(styles []effectStyle) (string, error) {
 		}
 		var shadows, blurs []string
 		for _, e := range s.Effects {
-			value, err := effectValue(e)
+			value, err := effectValue(e, kinds)
 			if err != nil {
 				return "", fmt.Errorf("effect style %s: %w", s.Name, err)
 			}
@@ -74,7 +74,7 @@ func effectTokens(styles []effectStyle) (string, error) {
 }
 
 // effectValue is an effect as CSS: one of a box-shadow's shadows, or a filter's blur function.
-func effectValue(e effect) (string, error) {
+func effectValue(e effect, kinds map[string]string) (string, error) {
 	inset := ""
 	switch e.Type {
 	case "DROP_SHADOW":
@@ -89,7 +89,7 @@ func effectValue(e effect) (string, error) {
 	default:
 		return "", fmt.Errorf("a %s is an effect tokens.css doesn't carry", e.Type)
 	}
-	color, err := cssValue(e.Color, "COLOR")
+	color, err := cssValue(e.Color, "COLOR", kinds)
 	if err != nil {
 		return "", fmt.Errorf("its shadow's colour: %w", err)
 	}

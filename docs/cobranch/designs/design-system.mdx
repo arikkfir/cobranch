@@ -930,12 +930,12 @@ An effect style's background blur is a function for `backdrop-filter` (style `Gl
 
 | A number variable                                               | In CSS         | Why                                                                                             |
 | --------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------- |
-| Its scope is Layer opacity                                      | `42` is `0.42` | Figma binds an opacity as a percentage                                                          |
-| Its scope is Font weight                                        | `500` is `500` | A weight has no unit                                                                            |
-| It is in the collection `Number`, such as a line height's ratio | `1.5` is `1.5` | Its scope can't say so: Figma binds a line height as pixels, and other plain numbers to nothing |
+| Its scope is an opacity, a layer's or a colour's                | `42` is `0.42` | Figma binds an opacity as a percentage                                                          |
+| Its scope is a font weight                                      | `500` is `500` | A weight has no unit                                                                            |
+| Else, in the collection `Number`, such as a line height's ratio | `1.5` is `1.5` | Its scope can't say so: Figma binds a line height as pixels, and other plain numbers to nothing |
 | Any other                                                       | `16` is `16px` | Lengths are what nearly every number is                                                         |
 
-What the generator can't write, such as a spring, a text variable or a mode other than Light and Dark, fails it, so that a token is never dropped in silence.
+A number has one unit: scopes that ask for two, or an alias of a number in another unit, fail the generator. So does a variable, text style or effect it can't write, such as a spring or a text variable, and a mode other than Dark beyond a collection's first.
 
 ```css
 .card {

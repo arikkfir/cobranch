@@ -25,16 +25,26 @@ flowchart LR
 
 | Figma | CSS |
 |---|---|
-| A variable | `--<codeSyntax>`: its value by its type, below, or `var(--…)` for an alias, which has the unit of the variable it names. A collection's first mode is the default (light); its `Dark` mode applies under the system's dark preference unless `data-theme="light"` is on `<html>`, and always under `data-theme="dark"`. |
+| A variable | `--<codeSyntax>`: its value by its type, below, or `var(--…)` for an alias, whose number must have the same unit as that of the variable it names. A collection's first mode is the default (light); its `Dark` mode applies under the system's dark preference unless `data-theme="light"` is on `<html>`, and always under `data-theme="dark"`. |
 | A colour variable | A hex colour. |
-| A number variable | A length in `px`, except for a number that has no unit: one whose scope is Layer opacity, which Figma keeps as a percentage, is a ratio (`42` is `0.42`), and one whose scope is Font weight, or that is in the collection `Number`, is the number itself (`1.5`). |
+| A number variable | A length in `px`, except for a number that has no unit: one whose scope is an opacity (`OPACITY`, `COLOR_OPACITY`), which Figma keeps as a percentage, is a ratio (`42` is `0.42`), and one whose scope is a font weight (`FONT_WEIGHT`) is the number itself (`500`), in any collection. In the collection `Number`, every other number is itself too (`1.5`). |
 | A timing variable | A duration in seconds (`0.15s`). |
 | An easing variable | `linear`, `ease-in`, `ease-out`, `ease-in-out` or a `cubic-bezier(…)`. |
 | A text style, such as `Body/Small Strong` | `--text-body-small-strong`, a `font` shorthand (`500 13px/18px var(--font-sans)`), and `--text-body-small-strong-tracking`, its `letter-spacing`. The style's typeface decides its font, whatever its name: JetBrains Mono is `--font-mono`, Inter `--font-sans`. |
 | An effect style's shadows, such as `Focus/Ring`'s | `--shadow-focus-ring`, a `box-shadow` whose colours are the variables they're bound to, so it follows the theme. |
 | An effect style's background blur, such as `Glass`'s | `--blur-glass`, the `blur(…)` of a `backdrop-filter`, half Figma's radius, as CSS measures a blur (`36` is `blur(18px)`). Another filter goes beside it: `backdrop-filter: var(--blur-glass) saturate(1.4)`. |
 
-What CSS can't express, or the Console doesn't carry, fails the generator rather than being dropped: a mode other than `Dark` beyond a collection's first, a text or boolean variable, a spring, a layer blur or a progressive one, a text case, or a typeface the Console doesn't serve.
+A variable, text style or effect that the generator can't write fails it, with an error that names it:
+
+- a mode other than `Dark` beyond a collection's first
+- a number whose scopes ask for different units, such as a width's and an opacity's, or an alias of a number in another unit: a primitive needs the scope of the variables that name it
+- two variables with one CSS name
+- a colour with an opacity of its own beside it
+- a text or boolean variable
+- a spring, or one of Figma's Back curves: draw it as a custom curve
+- a layer blur or a progressive one, a text case, or a typeface the Console doesn't serve
+
+The export doesn't read paint and grid styles, a text style's decoration, or an effect that is hidden.
 
 The typefaces themselves, Inter and JetBrains Mono, are served with the Console (`public/assets/fonts.css`).
 

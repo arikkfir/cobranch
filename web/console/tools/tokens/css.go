@@ -1,9 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
-	"slices"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -26,14 +27,20 @@ var weights = map[string]int{"Thin": 100, "Extra Light": 200, "Light": 300, "Reg
 // from a length.
 const unitlessCollection = "Number"
 
+// scopeKinds are the kinds (valueKind) of the numbers that aren't lengths, by the scope that says so.
+var scopeKinds = map[string]string{"OPACITY": "OPACITY", "COLOR_OPACITY": "OPACITY", "FONT_WEIGHT": "NUMBER"}
+
 // numberFormats are how CSS writes a number of each kind (valueKind): Figma keeps a length in pixels, an opacity as a
 // percentage and a duration in seconds.
 var numberFormats = map[string]func(float64) string{
-	"FLOAT":   px,
+	"LENGTH":  px,
 	"NUMBER":  decimal,
 	"OPACITY": func(n float64) string { return decimal(n / 100) },
 	"TIMING":  func(n float64) string { return decimal(n) + "s" },
 }
+
+// hexColor is a colour as figma-export.js writes it, its opacity last when it isn't opaque.
+var hexColor = regexp.MustCompile(`^#([0-9a-f]{2}){3,4}$`)
 
 // easingNames are the CSS names of the curves Figma names as CSS does.
 var easingNames = map[string]string{"LINEAR": "linear", "EASE_IN": "ease-in", "EASE_OUT": "ease-out",
@@ -42,7 +49,11 @@ var easingNames = map[string]string{"LINEAR": "linear", "EASE_IN": "ease-in", "E
 // stylesheet is tokens.css for the export: :root with the fonts, every collection's first mode, the text and effect
 // styles, then the dark mode twice, for the system's dark theme unless the person chose light, and for their choice.
 func stylesheet(e export) (string, error) {
-	light, dark, err := modes(e.Collections)
+	kinds, err := variableKinds(e.Collections)
+	if err != nil {
+		return "", err
+	}
+	light, dark, err := modes(e.Collections, kinds)
 	if err != nil {
 		return "", err
 	}
@@ -50,7 +61,7 @@ func stylesheet(e export) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	effects, err := effectTokens(e.EffectStyles)
+	effects, err := effectTokens(e.EffectStyles, kinds)
 	if err != nil {
 		return "", err
 	}
@@ -83,11 +94,29 @@ func fontKind(s textStyle) (string, error) {
 	return "", fmt.Errorf("text style %s is in %s, a typeface the Console doesn't serve", s.Name, s.Family)
 }
 
+// variableKinds are the kinds of value (valueKind) of every variable, by its CSS name, which it shares with no other.
+func variableKinds(collections []collection) (map[string]string, error) {
+	kinds := map[string]string{}
+	for _, c := range collections {
+		for _, v := range c.Variables {
+			kind, err := valueKind(c, v)
+			if err != nil {
+				return nil, fmt.Errorf("variable %s: %w", v.Name, err)
+			}
+			if _, ok := kinds[v.CSS]; ok {
+				return nil, fmt.Errorf("variable %s has CSS name %q in codeSyntax, as another variable does", v.Name, v.CSS)
+			}
+			kinds[v.CSS] = kind
+		}
+	}
+	return kinds, nil
+}
+
 // modes are the custom properties of every collection's first mode, and of its dark mode where it has one.
-func modes(collections []collection) (string, string, error) {
+func modes(collections []collection, kinds map[string]string) (string, string, error) {
 	var light, dark strings.Builder
 	for _, c := range collections {
-		if err := collectionModes(&light, &dark, c); err != nil {
+		if err := collectionModes(&light, &dark, c, kinds); err != nil {
 			return "", "", err
 		}
 	}
@@ -96,7 +125,7 @@ func modes(collections []collection) (string, string, error) {
 
 // collectionModes writes a collection's custom properties: its first mode's to light, under a comment naming it, and
 // its dark mode's to dark. A mode tokens.css doesn't carry fails it.
-func collectionModes(light, dark *strings.Builder, c collection) error {
+func collectionModes(light, dark *strings.Builder, c collection, kinds map[string]string) error {
 	if len(c.Modes) == 0 {
 		return fmt.Errorf("collection %s has no modes", c.Name)
 	}
@@ -111,12 +140,11 @@ func collectionModes(light, dark *strings.Builder, c collection) error {
 		}
 	}
 	for _, v := range c.Variables {
-		kind := valueKind(c, v)
-		if err := declare(light, v, kind, c.Modes[0], true); err != nil {
+		if err := declare(light, v, kinds, c.Modes[0], true); err != nil {
 			return err
 		}
 		for _, mode := range c.Modes[1:] {
-			if err := declare(dark, v, kind, mode, false); err != nil {
+			if err := declare(dark, v, kinds, mode, false); err != nil {
 				return err
 			}
 		}
@@ -124,26 +152,34 @@ func collectionModes(light, dark *strings.Builder, c collection) error {
 	return nil
 }
 
-// valueKind is the kind of value cssValue writes for a variable: its Figma type, except for a number that isn't a
-// length. Figma's only number type says no unit, so a variable's scopes and its collection do.
-func valueKind(c collection, v variable) string {
-	switch {
-	case v.Type != "FLOAT":
-		return v.Type
-	case slices.Contains(v.Scopes, "OPACITY"):
-		return "OPACITY"
-	case slices.Contains(v.Scopes, "FONT_WEIGHT") || c.Name == unitlessCollection:
-		return "NUMBER"
+// valueKind is the kind of value cssValue writes for a variable: its Figma type, except for a number. Figma's only
+// number type says no unit, so a number's scopes and, where they don't tell, its collection do. Scopes that ask for
+// different units fail it, since CSS has one value for them all.
+func valueKind(c collection, v variable) (string, error) {
+	if v.Type != "FLOAT" {
+		return v.Type, nil
 	}
-	return "FLOAT"
+	collectionKind := "LENGTH"
+	if c.Name == unitlessCollection {
+		collectionKind = "NUMBER"
+	}
+	kind := ""
+	for _, scope := range v.Scopes {
+		scopeKind := cmp.Or(scopeKinds[scope], collectionKind)
+		if kind != "" && scopeKind != kind {
+			return "", fmt.Errorf("its scopes %s ask for both kinds %s and %s", strings.Join(v.Scopes, ", "), kind, scopeKind)
+		}
+		kind = scopeKind
+	}
+	return cmp.Or(kind, collectionKind), nil
 }
 
-// declare writes the custom property of a variable of a kind in a mode, and its description when described.
-func declare(b *strings.Builder, v variable, kind, mode string, described bool) error {
+// declare writes the custom property of a variable in a mode, and its description when described.
+func declare(b *strings.Builder, v variable, kinds map[string]string, mode string, described bool) error {
 	if !strings.HasPrefix(v.CSS, "--") {
 		return fmt.Errorf("variable %s has CSS name %q in codeSyntax, which isn't a custom property", v.Name, v.CSS)
 	}
-	value, err := cssValue(v.Values[mode], kind)
+	value, err := cssValue(v.Values[mode], kinds[v.CSS], kinds)
 	if err != nil {
 		return fmt.Errorf("variable %s in mode %s: %w", v.Name, mode, err)
 	}
@@ -156,18 +192,21 @@ func declare(b *strings.Builder, v variable, kind, mode string, described bool) 
 }
 
 // cssValue is a value of a kind (valueKind) as CSS: another variable by its name, a colour, an easing curve, or a number
-// in the kind's unit.
-func cssValue(raw json.RawMessage, kind string) (string, error) {
+// in the kind's unit. The other variable must be of the same kind in kinds (variableKinds), since var() takes its unit.
+func cssValue(raw json.RawMessage, kind string, kinds map[string]string) (string, error) {
 	var alias struct {
 		Alias string `json:"alias"`
 	}
 	if json.Unmarshal(raw, &alias) == nil && alias.Alias != "" {
+		if kinds[alias.Alias] != kind {
+			return "", fmt.Errorf("its kind is %s, but it names %s, whose kind is %q", kind, alias.Alias, kinds[alias.Alias])
+		}
 		return "var(" + alias.Alias + ")", nil
 	}
 	switch kind {
 	case "COLOR":
 		var c string
-		if err := json.Unmarshal(raw, &c); err != nil || !strings.HasPrefix(c, "#") {
+		if err := json.Unmarshal(raw, &c); err != nil || !hexColor.MatchString(c) {
 			return "", fmt.Errorf("colour %s isn't a hex colour", raw)
 		}
 		return c, nil
@@ -185,8 +224,8 @@ func cssValue(raw json.RawMessage, kind string) (string, error) {
 	return format(n), nil
 }
 
-// easingFunction is a Figma easing as CSS: a named curve, or the four numbers of a custom one. A spring, and a curve
-// that overshoots by name, have no such function.
+// easingFunction is a Figma easing as CSS: a named curve, or the four numbers of a custom one. A spring has no
+// such function, and Figma's Back curves have no name in CSS nor their numbers in the export.
 func easingFunction(raw json.RawMessage) (string, error) {
 	var easing struct {
 		Type        string                            `json:"type"`
@@ -201,7 +240,7 @@ func easingFunction(raw json.RawMessage) (string, error) {
 	if name, ok := easingNames[easing.Type]; ok {
 		return name, nil
 	}
-	return "", fmt.Errorf("easing %s has no CSS curve", raw)
+	return "", fmt.Errorf("easing %s is neither a custom curve nor one CSS names: draw it as a custom curve", raw)
 }
 
 // px is a length in pixels, to the hundredth.
