@@ -6,6 +6,7 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 class Element {
   constructor(tagName) {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    if (tagName === "input") this.value = "";
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }
@@ -76,7 +77,7 @@ class Element {
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   get isConnected() { return document.body.contains(this); }
-  focus() { document.activeElement = this; }
+  focus() { document.activeElement = this; this.dispatchEvent({ type: "focusin", bubbles: true }); }
   getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }

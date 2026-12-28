@@ -1,6 +1,5 @@
 import { h } from "../../lib/dom.js";
-import { bars, day, stat } from "../../lib/figures.js";
-import { plural } from "../../lib/format.js";
+import { calendarDay, dayLabel, plural } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
@@ -9,6 +8,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
 // allowed keeps the Overview, its spend among it, to members: a visitor's home is the repositories (lib/organization.js).
@@ -22,9 +22,9 @@ export const view = "organization";
 const periods = [
   { key: "", label: "This month", phrase: "this month", short: "this month", caption: "this month", days: () => ({}) },
   { key: "last-month", label: "Last month", phrase: "last month", short: "last month", caption: "last month",
-    days: (now) => ({ from: day(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: day(new Date(now.getFullYear(), now.getMonth(), 0)) }) },
+    days: (now) => ({ from: calendarDay(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: calendarDay(new Date(now.getFullYear(), now.getMonth(), 0)) }) },
   { key: "last-30-days", label: "Last 30 days", phrase: "in the last 30 days", short: "in 30 days", caption: "last 30 days",
-    days: (now) => ({ from: day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), to: day(now) }) },
+    days: (now) => ({ from: calendarDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), to: calendarDay(now) }) },
 ];
 const periodOf = () => periods.find((p) => p.key === new URLSearchParams(location.search).get("period")) || periods[0];
 
@@ -48,8 +48,8 @@ function periodButton(org, period) {
   return button;
 }
 
-// An organization's Overview over a period, in the browser's time zone: how its work stands as Stats, its tasks, spend
-// and job minutes by day as Chart/Bars, and the repositories the viewer reads that saw anything, costliest first; or
+// An organization's Overview over a period, in the browser's time zone: how its work stands as Figures, its tasks, spend
+// and job minutes by day as Bars, and the repositories the viewer reads that saw anything, costliest first; or
 // an Empty state while it has nothing to count. It follows the figures while it shows.
 export default async function show({ org, main, can, head }) {
   const p = periodOf();
@@ -77,32 +77,32 @@ const nothingYet = (org, can) => h("section", { class: "card empty-centred overv
   "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will.",
   can("repos.create") ? primaryButton("New repository", { href: base + org.slug + "/new", "data-nav": "" }) : null));
 
-// stats are the Overview's counters: open issues, for a viewer who reads them, with those opened in the period; the
+// inCard is a Card of content alone.
+const inCard = (content) => h("section", { class: "card" }, h("div", { class: "card-body" }, content));
+
+// stats are the Overview's figures: open issues, for a viewer who reads them, with those opened in the period; the
 // branches Ready and Blocked; the agents at work and the tasks queued; and the period's spend and job minutes.
 const stats = (o, p) => h("div", { class: "overview-stats" },
-  o.issues ? stat("Open issues", "circle-dot", count(o.issues.openCount), "+" + count(o.issues.openedCount) + " " + p.short, "neutral") : null,
-  stat("Branches ready", "git-branch", count(o.readyBranches), count(o.blockedBranches) + " blocked", o.blockedBranches ? "warning" : "neutral"),
-  stat("Agents working", "bot", count(o.workingAgents) + " of " + count(o.agents), plural(o.queuedTasks, "task") + " queued", o.queuedTasks ? "ai" : "neutral"),
-  stat("Agent spend", "sparkles", dollars(o.totals.spentUSD), "across " + plural(o.totals.tasks, "task"), "neutral"),
-  stat("Job minutes", "clock", count(o.totals.jobMinutes), "across " + plural(o.totals.jobs, "job"), "neutral"));
+  o.issues ? inCard(figure("Open issues", count(o.issues.openCount), "+" + count(o.issues.openedCount) + " " + p.short)) : null,
+  inCard(figure("Branches ready", count(o.readyBranches), count(o.blockedBranches) + " blocked", { tone: o.blockedBranches ? "warning" : null })),
+  inCard(figure("Agents working", count(o.workingAgents) + " of " + count(o.agents), plural(o.queuedTasks, "task") + " queued", { tone: o.queuedTasks ? "ai" : null })),
+  inCard(figure("Agent spend", dollars(o.totals.spentUSD), "across " + plural(o.totals.tasks, "task"))),
+  inCard(figure("Job minutes", count(o.totals.jobMinutes), "across " + plural(o.totals.jobs, "job"))));
 
-// charts are the period's tasks, spend and job minutes by day.
+// charts are the period's tasks, spend and job minutes by day: agents' work and money in violet, machines' in ink.
 const charts = (o, p) => h("div", { class: "overview-charts" },
-  bars("Tasks per day", "ai", count(o.totals.tasks) + " " + p.short, o.days, (d) => d.tasks, (d) => plural(d.tasks, "task")),
-  bars("Spend per day", "accent", dollars(o.totals.spentUSD) + " " + p.short, o.days, (d) => Number(d.spentUSD), (d) => dollars(d.spentUSD)),
-  bars("Job minutes per day", "info", count(o.totals.jobMinutes) + " " + p.short, o.days, (d) => d.jobMinutes, (d) => count(d.jobMinutes) + " min"));
+  inCard(bars("Tasks per day", count(o.totals.tasks), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.tasks, says: plural(d.tasks, "task") })), { tone: "ai", headingLevel: 2 })),
+  inCard(bars("Spend per day", dollars(o.totals.spentUSD), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: Number(d.spentUSD), says: dollars(d.spentUSD) })), { tone: "ai", headingLevel: 2 })),
+  inCard(bars("Job minutes per day", count(o.totals.jobMinutes), p.short, o.days.map((d) => ({ name: dayLabel(d.date), amount: d.jobMinutes, says: count(d.jobMinutes) + " min" })), { headingLevel: 2 })));
 
 // byRepository is the Card of the repositories the viewer reads that saw anything in the period, costliest first:
 // each one's commits, merges, tasks, spend and job minutes.
 function byRepository(org, o, p) {
-  const columns = ["Commits", "Merged", "Tasks", "Spend", "Job minutes"];
-  const row = (r) => h("tr", {},
-    h("td", {}, h("span", { class: "overview-repository" }, icon("folder-git-2"), h("a", { class: "cell-mono", href: base + org.slug + "/" + r.repository, "data-nav": "" }, r.repository))),
-    [count(r.commits), count(r.merged), count(r.tasks), dollars(r.spentUSD), count(r.jobMinutes)].map((v) => h("td", { class: "cell-number" }, v)));
+  const columns = ["Repository", { name: "Commits", number: true }, { name: "Merged", number: true }, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Job minutes", number: true }];
+  const row = (r) => tableRow([codeCell(cellLed(icon("folder-git-2"), r.repository, { href: base + org.slug + "/" + r.repository, "data-nav": "" })),
+    [count(r.commits), count(r.merged), count(r.tasks), dollars(r.spentUSD), count(r.jobMinutes)].map((v) => numberCell(v))]);
   return h("section", { class: "card" },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "By repository"), h("span", { class: "card-meta" }, p.caption)),
-    o.byRepository.length ? h("table", { class: "table overview-repositories" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Repository"), columns.map((c) => h("th", { class: "cell-number" }, c)))),
-      h("tbody", {}, o.byRepository.map(row)))
+    o.byRepository.length ? table("By repository", columns, tableBody(o.byRepository.map(row)), { class: "overview-repositories" })
       : cardNote("Nothing happened in the repositories you read " + p.phrase + "."));
 }

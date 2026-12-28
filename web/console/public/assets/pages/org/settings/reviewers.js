@@ -8,6 +8,7 @@ import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, textArea, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Reviewers", order: 45 };
@@ -29,19 +30,17 @@ async function showReviewers(org, main, can, actions) {
   const item = (r) => path + "/" + r.id;
   const row = (r) => {
     const [count, slugs] = takesWords(r);
-    return h("tr", {},
+    return tableRow([
       reviewerCell(principal(r.agent, { agent: true, org }), r.required ? h("span", { class: "tag" }, "Required") : null, instructionsLine(r)),
       reviewsCell(r),
-      h("td", { class: "cell-two-lines" }, h("span", {}, count), slugs ? h("span", { class: "cell-mono", title: r.takes.join(", ") }, slugs) : null),
-      manage ? h("td", { class: "cell-actions" }, ghostButton("Change", { size: "xs", onclick: () => reviewerDialog(org, item(r), r).catch(error.fail) }),
-        ghostButton("Delete", { size: "xs", onclick: () => deleteReviewer(item(r), r) })) : null);
+      cell(cellLines(count, slugs ? h("code", { title: r.takes.join(", ") }, slugs) : null)),
+      manage ? actionsCell([ghostButton("Change", { size: "xs", onclick: () => reviewerDialog(org, item(r), r).catch(error.fail) }),
+        ghostButton("Delete", { size: "xs", onclick: () => deleteReviewer(item(r), r) })]) : null]);
   };
   main.replaceChildren(error.el,
     sectionHeader("Reviewers", "Each reviewer has one of the organization’s agents review the pushes its patterns take in, and its approval counts toward merging. " +
       "A repository adds its own in main’s /cobranch.yaml, and can’t turn these off."),
-    list.length ? h("table", { class: "table reviewers-table reviewers-table-org" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Reviewer"), h("th", {}, "Reviews"), h("th", {}, "Takes today"), manage ? h("th", { "aria-label": "Actions" }) : null)),
-      h("tbody", {}, list.map(row)))
+    list.length ? table("Reviewers", ["Reviewer", "Reviews", "Takes today", manage ? actionsColumn : null], tableBody(list.map(row)), { fixed: true, class: "reviewers-table reviewers-table-org" })
       : emptyState("badge-check", "No reviewers yet",
         "Nothing reviews the organization’s pushes until you add a reviewer here, or a repository adds one under reviewers in its main /cobranch.yaml.",
         manage ? add() : null));

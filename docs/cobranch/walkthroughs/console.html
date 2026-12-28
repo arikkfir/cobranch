@@ -20,7 +20,7 @@
 <section>
   <div class="facts">
     <div class="fact"><b>Runs as</b>Deployment, 2 replicas, image <code>cobranch-console</code> (Caddy)</div>
-    <div class="fact"><b>Size</b>25.4k lines of JavaScript, 3.3k of CSS, a 99-line shell</div>
+    <div class="fact"><b>Size</b>25.5k lines of JavaScript, 3.3k of CSS, a 99-line shell</div>
     <div class="fact"><b>Calls</b><a href="rest-server.html">REST</a> for data, the <a href="auth-server.html">auth-server</a> to sign in. No GraphQL</div>
     <div class="fact"><b>Look</b>Tokens generated from the Figma file; a class per Figma component</div>
     <div class="fact"><b>Adding a page</b>A new file. No list in code names it</div>
@@ -61,10 +61,10 @@
   <div class="fig"><svg class="dg" id="d3"></svg></div>
   <div class="tw"><table>
     <tr><th>Layer</th><th>Modules</th><th>Rule</th></tr>
-    <tr><td class="p">Primitives</td><td><code>api</code> (fetch, problems, paging), <code>dom</code> (<code>h</code>), <code>state</code> (config, me, orgs, permissions), <code>router</code>, <code>assets</code>, <code>format</code>, <code>icons</code>, <code>dialog</code>, <code>menu</code>, <code>tabs</code>, <code>theme</code>, <code>brand</code>, <code>figures</code></td><td>Know nothing of any feature</td></tr>
+    <tr><td class="p">Primitives</td><td><code>api</code> (fetch, problems, paging), <code>dom</code> (<code>h</code>), <code>state</code> (config, me, orgs, permissions), <code>router</code>, <code>assets</code>, <code>format</code>, <code>icons</code>, <code>dialog</code>, <code>menu</code>, <code>tabs</code>, <code>theme</code>, <code>brand</code></td><td>Know nothing of any feature</td></tr>
     <tr><td class="p">Shell</td><td><code>layout</code>, <code>sidebar</code>, <code>pane</code> (the conversation pane on every page), <code>organization</code>, <code>repository</code></td><td>Load the organization or repository once, then hand the page its part</td></tr>
     <tr><td class="p">Features</td><td><code>code</code> (578), <code>chat</code> (674), <code>run</code>, <code>agent</code>, <code>task</code>, <code>environments</code>, <code>diff</code>, <code>artifact</code>, <code>runs</code>, <code>issues</code>, <code>reviews</code>, <code>diffthreads</code>, <code>artifacts</code>, <code>secrets</code>, <code>markdown</code>, <code>branches</code>, <code>annotations</code>, <code>history</code></td><td>What several pages draw the same way</td></tr>
-    <tr><td class="p">Builders</td><td><code>lib/ui/*</code>, a module per family of components, or two: <code>actions</code>, <code>forms</code>, <code>code</code>, <code>document</code> and <code>conversation</code> have moved to Flow so far</td><td>One builder per Figma component, with its class, name, role and keys; only a builder writes its class</td></tr>
+    <tr><td class="p">Builders</td><td><code>lib/ui/*</code>, a module per family of components, or two: <code>actions</code>, <code>forms</code>, <code>code</code>, <code>document</code>, <code>conversation</code> and <code>data</code> have moved to Flow so far</td><td>One builder per Figma component, with its class, name, role and keys; only a builder writes its class</td></tr>
     <tr><td class="p">Pages</td><td><code>pages/**</code></td><td>Compose features, builders and the classes of components that have no builder yet; write no component CSS</td></tr>
   </table></div>
 </section>
@@ -75,8 +75,8 @@
   <div class="tw"><table>
     <tr><th>File</th><th>Lines</th><th>Holds</th><th>Changes how</th></tr>
     <tr><td class="p">tokens.css</td><td class="n">405</td><td>Every colour, size, radius, text style and shadow, light and dark</td><td>Generated from the Figma export by <code>web/console/tools</code>. Never by hand</td></tr>
-    <tr><td class="p">components.css</td><td class="n">706</td><td>One class per Figma component: <code>Badge/Quiet</code> is <code>.badge-quiet</code>, for the families that have not moved to Flow yet</td><td>With the component in Figma, first</td></tr>
-    <tr><td class="p">ui/*.css</td><td class="n">891</td><td>A moved family's classes, a sheet beside each of its modules: <code>ui/actions.css</code>, <code>ui/forms.css</code>, Code's <code>ui/code.css</code> and <code>ui/document.css</code>, and <code>ui/conversation.css</code>, so far. Its builders in <code>lib/ui/</code> draw them</td><td>With the component in Figma, first</td></tr>
+    <tr><td class="p">components.css</td><td class="n">543</td><td>One class per Figma component: <code>Badge/Quiet</code> is <code>.badge-quiet</code>, for the families that have not moved to Flow yet</td><td>With the component in Figma, first</td></tr>
+    <tr><td class="p">ui/*.css</td><td class="n">1,122</td><td>A moved family's classes, a sheet beside each of its modules: <code>ui/actions.css</code>, <code>ui/forms.css</code>, Code's <code>ui/code.css</code> and <code>ui/document.css</code>, <code>ui/conversation.css</code> and <code>ui/data.css</code>, so far. Its builders in <code>lib/ui/</code> draw them</td><td>With the component in Figma, first</td></tr>
     <tr><td class="p">console.css · lib/shell.css</td><td class="n">264</td><td>The base and the app shell</td><td></td></tr>
     <tr><td class="p">lib/*.css · pages/**/*.css</td><td class="n">about 900</td><td>Layout of one feature or page, beside its module</td><td>Found by file name, linked after the four above</td></tr>
   </table></div>
@@ -99,7 +99,7 @@
   <span class="eyebrow">Review leads</span>
   <h2>Worth a closer look</h2>
   <div class="leads">
-    <div class="lead"><h3><code>lib/</code> is two things</h3><p>Thirteen small primitives share a flat directory with page-sized feature modules. Splitting them would make the layering above visible in the tree, and show which features import each other.</p></div>
+    <div class="lead"><h3><code>lib/</code> is two things</h3><p>Twelve small primitives share a flat directory with page-sized feature modules. Splitting them would make the layering above visible in the tree, and show which features import each other.</p></div>
     <div class="lead"><h3>Reserved words in two languages</h3><p><code>router.js</code> lists the Console's own paths; <code>orgs.ReservedSlugs</code> and <code>repos.ReservedSlugs</code> list them in Go, held together by a test and a comment. The shell could receive them from the API.</p></div>
     <div class="lead"><h3><code>api</code> and <code>apiPage</code></h3><p>Two functions in <code>lib/api.js</code> repeat the fetch, the read count and the problem-to-error mapping. One could build on the other.</p></div>
     <div class="lead"><h3>List pages look alike</h3><p>Issues, runs, tasks, artifacts, commits and activity each draw a filtered, paged list. Check whether they share one list helper or each wires <code>apiPage</code> and "load more" again.</p></div>

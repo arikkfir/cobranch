@@ -8,6 +8,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
+import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import { ruledIn } from "./support/stylesheet.js";
@@ -126,8 +127,8 @@ test("no module's or page's stylesheet names a component's class", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions, drawnForms and drawnConversation are what the builders of a family draw, in every type, size, tone and
-// state that changes a class.
+// drawnActions, drawnForms, drawnConversation and drawnData are what the builders of a family draw, in every type, size,
+// tone and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
@@ -163,15 +164,28 @@ function drawnConversation() {
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
     asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)];
 }
+function drawnData() {
+  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table,
+    tableBody, tableRow } = data;
+  const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
+  return [...["large", "medium", "vertical", "mini"].map((size) => lineOfStops("Steps", states, { size })),
+    rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]),
+    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), figure("Open issues", "9", "2 blocked"),
+    ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
+    bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
+    table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
+    ...[actionsCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
+    groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, open: true, toggle() {} })];
+}
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
-// names.
+// names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]],
-  ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css"]]]) {
+  ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
-    const own = [css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());
+    const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());
     const elsewhere = ["icon", "icon-spin", ...sheets.filter((sheet) => others.includes(sheet.path)).flatMap((sheet) => sheet.ruled)];
     const written = [...new Set(drawn().flatMap(classesOf))].filter((name) => name && (own[0].includes(name) || !elsewhere.includes(name))).sort();
     assert.deepEqual(own, [written, written]);

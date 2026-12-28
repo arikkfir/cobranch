@@ -7,6 +7,7 @@ import { render } from "./router.js";
 import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
@@ -33,17 +34,15 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...agents.map((a) => [a.id, a.name + " (agent)"]), ...keys.map((k) => [k.id, k.name + " (API key)"])]);
   const add = primaryButton("Add secret", { glyph: "plus", onclick: () => addSecret(path) });
   if (actions) actions.replaceChildren(add);
-  const row = (s, i) => h("tr", { "data-filter": s.name.toLowerCase() },
-    h("td", { class: "cell-two-lines" }, h("code", {}, s.name), h("span", {}, "Value set")),
-    readers ? h("td", {}, access[i].length ? access[i].map((a) => h("span", { class: "tag", title: kinds[a.kind] || "Member" }, a.displayName))
+  const row = (s, i) => tableRow([cell(cellLines(h("code", {}, s.name), "Value set")),
+    readers ? cell(access[i].length ? access[i].map((a) => h("span", { class: "tag", title: kinds[a.kind] || "Member" }, a.displayName))
       : h("span", { class: "tag tone-warning", title: "Only those who read every secret here, by a role, read it" }, "Nobody yet")) : null,
-    h("td", { class: "cell-muted" }, ago(s.updatedAt) + (names.has(s.updatedBy) ? " by " + names.get(s.updatedBy) : "")),
-    h("td", { class: "cell-actions" }, ghostButton("Change", { size: "xs", onclick: () => changeSecret(item(s), s, ifMatch(s), grants ? { access: access[i], members, keys, agents, jobs } : null, fail) }),
+    mutedCell(ago(s.updatedAt) + (names.has(s.updatedBy) ? " by " + names.get(s.updatedBy) : "")),
+    actionsCell([ghostButton("Change", { size: "xs", onclick: () => changeSecret(item(s), s, ifMatch(s), grants ? { access: access[i], members, keys, agents, jobs } : null, fail) }),
       ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete " + s.name + "?", action: "Delete", danger: true, body: h("p", {}, "Jobs and agents that name it get no value from their next run on."),
-        submit: () => api("DELETE", item(s), undefined, ifMatch(s)).then(render) }) })));
+        submit: () => api("DELETE", item(s), undefined, ifMatch(s)).then(render) }) })])], { "data-filter": s.name.toLowerCase() });
   const rows = list.map(row);
-  const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), readers ? h("th", {}, "Readable by") : null, h("th", {}, "Changed"), h("th", { "aria-label": "Actions" }))),
-    h("tbody", {}, rows));
+  const listing = table("Secrets", ["Name", readers ? "Readable by" : null, "Changed", actionsColumn], tableBody(rows), { fixed: !readers, class: "secrets-table" });
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No secret matches.");
   const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Secrets"),
     h("p", { class: "section-header-description" }, description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."])),
@@ -51,7 +50,7 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   if (follow) [[path, answer.tag], ...list.map((s, i) => [item(s) + "/access", readsOf[i].tag])].forEach(([p, tag]) => follow(p, tag));
   return [
     header,
-    ...(list.length ? [h("div", { class: "filters" }, rowSearch("Filter secrets", rows, table, none), h("span", { class: "filters-count" }, plural(list.length, "secret"))), table, none]
+    ...(list.length ? [h("div", { class: "filters" }, rowSearch("Filter secrets", rows, listing, none), h("span", { class: "filters-count" }, plural(list.length, "secret"))), listing, none]
       : [h("div", { class: "card empty-centred" }, emptyState("key-round", "No secrets here yet",
         "Add a token or a password that jobs and agents need, and grant it to them."))])];
 }

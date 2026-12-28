@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
-import { rulesOf, sourceOf } from "./support/stylesheet.js";
+import { blocksOf, rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const sheet = rulesOf(sourceOf("ui/document.css"));
 // The page has the documents' sheet, rules of other components' and a sheet of another origin, which gives none.
@@ -16,9 +16,10 @@ const spinning = styleRule(".icon-spin svg", "animation: none"), button = styleR
 const listed = [styleRule(".menu-item, .tab:hover", "color: inherit"), styleRule(":is(.menu-item, .tab, .checkbox > input):focus-visible", "outline: none")];
 const inside = [styleRule(".menu .tab", "margin: 0"), styleRule(".menu-item:is(.tab, .card)", "margin: 0"), styleRule(".menu-item .icon, .field .tag", "margin: 0")];
 const mentionRules = rulesOf(sourceOf("ui/conversation.css")).filter(({ selectorText }) => selectorText.startsWith(".mention"));
+const stepRules = rulesOf(sourceOf("ui/data.css")).filter(({ selectorText }) => selectorText.startsWith(".steps"));
 const lessMotion = media("(prefers-reduced-motion: reduce)", spinning);
 const otherRules = [button, ...inside, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
-document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, card, ...listed, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
+document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
 const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -50,8 +51,9 @@ test("a document's frame runs nothing, and loads only images and the Console's t
 
 test("a document draws with the rules of the page around it, then with its own", () => {
   assert.deepEqual(mentionRules.map(({ selectorText }) => selectorText), [".mention", ".mention > :last-child", ".mention-agent", ".mention:focus-visible"]);
+  assert.ok(stepRules.length);
   const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
-  for (const { cssText } of [...sheet, ...mentionRules, card, ...listed, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
+  for (const { cssText } of [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
   for (const { cssText } of otherRules) assert.ok(!source.includes(cssText), cssText);
   assert.ok(source.indexOf(style) > source.indexOf(sheet.at(-1).cssText));
 });
@@ -137,15 +139,15 @@ test("a side's frame is named after it", () => assert.deepEqual(Object.keys(docu
 // partsOf are the properties that set a part of what property, a shorthand, sets.
 const partsOf = { font: /^(font-|line-height$)/, background: /^background-/, margin: /^margin-/, padding: /^padding-/, "border-radius": /^border-.*-radius$/, outline: /^outline-(color|style|width)$/ };
 
-test("every rule of the documents' sheet can be taken from the page", async (t) => {
-  const css = sourceOf("ui/document.css");
+test("every rule a document draws with can be taken from the page", async (t) => {
+  // A frame takes the rules at the top of a sheet, so one inside an at-rule or another rule would stay behind.
   await t.test("each stands by itself", () => {
-    assert.doesNotMatch(css, /@/);
-    assert.equal(css.replace(/[^{}]+\{[^{}]*\}/g, "").trim(), "");
+    const blocks = [...blocksOf(sourceOf("ui/document.css")), ...blocksOf(sourceOf("ui/conversation.css")).filter((block) => block.includes(".mention")), ...blocksOf(sourceOf("ui/data.css")).filter((block) => block.includes(".steps"))];
+    for (const block of blocks) assert.match(block, /^[^@{}]+\{[^{}]*\}$/);
   });
   // A browser writes a rule without a shorthand's var() when the rule sets a part of the shorthand again.
   await t.test("none sets a shorthand from a token and a part of it again", () => {
-    for (const { selectorText, declarations } of sheet) {
+    for (const { selectorText, declarations } of [...sheet, ...mentionRules, ...stepRules]) {
       for (const [property, part] of Object.entries(partsOf)) {
         if (declarations[property]?.includes("var(")) assert.deepEqual(Object.keys(declarations).filter((name) => part.test(name)), [], selectorText);
       }

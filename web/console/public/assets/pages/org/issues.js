@@ -20,6 +20,7 @@ import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, mutedCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
@@ -238,13 +239,12 @@ async function showLabels(org, main, can, head) {
     () => api("DELETE", path + "/" + l.id, undefined, { "If-Match": '"' + l.version + '"' }).then(refresh));
   const actions = head?.querySelector(".page-header-actions");
   if (actions) actions.replaceChildren(manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
-  const row = (l) => h("tr", {}, h("td", {}, labelTag(l)), h("td", { class: "cell-muted" }, l.description),
-    h("td", { class: "cell-number" }, link(String(l.issues), base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), { "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" })),
-    manage ? h("td", { class: "cell-actions" }, ghostButton("Edit", { size: "xs", onclick: () => labelDialog(path, l, refresh) }),
-      ghostButton("Delete", { size: "xs", onclick: () => remove(l) })) : null);
+  const row = (l) => tableRow([cell(labelTag(l)), mutedCell(l.description),
+    numberCell(link(String(l.issues), base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), { "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" })),
+    manage ? actionsCell([ghostButton("Edit", { size: "xs", onclick: () => labelDialog(path, l, refresh) }),
+      ghostButton("Delete", { size: "xs", onclick: () => remove(l) })]) : null]);
   main.replaceChildren(error.el, labels.length
-    ? h("table", { class: "table labels-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Label"), h("th", {}, "Description"), h("th", {}, "Issues"), manage ? h("th", {}, "") : null)),
-      h("tbody", {}, labels.map(row)))
+    ? table("Labels", ["Label", "Description", { name: "Issues", number: true }, manage ? actionsColumn : null], tableBody(labels.map(row)), { fixed: true, class: "labels-table" })
     : h("div", { class: "card" }, emptyState("circle-dot", "No labels yet",
       manage ? "A label tags issues to find them by. Make the first." : "Nobody has made a label yet.",
       manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : null)));

@@ -1,18 +1,18 @@
-import { agentPage, declaredIn, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
+import { agentCell, declaredIn, heldCell, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
 import { grantableOrgRoles, grantPath, revokePath } from "../../../lib/agentgrants.js";
 import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { avatar, icon } from "../../../lib/icons.js";
+import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
 import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
-import { opensCard } from "../../../lib/principal.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
 import { usernameField } from "../../../lib/usernames.js";
 
@@ -44,45 +44,43 @@ async function showAgents(org, main, can, editing, saved = false) {
   const error = failure();
   const redraw = (id, ok) => showAgents(org, main, can, id, ok).catch(error.fail);
   const open = agents.find((a) => a.id === editing && mayEdit(a, can));
-  const row = (a) => h("tr", { class: a === open ? "row-selected" : "" },
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
-      h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
+  const row = (a) => tableRow([
+    agentCell(org, a, a.description),
     modelCell(models, a),
-    h("td", { class: a.cap ? "cell-mono" : "cell-muted" }, a.cap ? "$" + a.cap : "—"),
-    h("td", { class: Object.keys(a.secrets).length ? "cell-mono" : "cell-muted" }, Object.keys(a.secrets).join(", ") || "—"),
-    h("td", { class: a.grants.length ? "" : "cell-muted" }, a.grants.map(grantName).join(", ") || "None"),
-    h("td", {}, report ? String(monthly.get(a.id) || 0) : "–"),
-    h("td", { class: "cell-actions" }, rowMenu(org, a, can)));
-  const table = agents.length ? h("table", { class: "table settings-agents" }, h("thead", {}, h("tr", {}, ["Agent", "Model", "Cap per task", "Secrets", "Grants", "Tasks"].map((t) => h("th", {}, t)),
-    h("th", { "aria-label": "Actions" }))), h("tbody", {}, agents.map(row)))
+    numberCell(a.cap ? "$" + a.cap : cellNothing()),
+    heldCell(Object.keys(a.secrets).join(", ")),
+    cell(a.grants.map(grantName).join(", ") || cellNothing("None")),
+    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
+    actionsCell(rowMenu(org, a, can))], { selected: a === open });
+  const listing = agents.length ? table("Agents", ["Agent", "Model", { name: "Cap per task", number: true }, "Secrets", "Grants", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)))
     : h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent."));
   main.replaceChildren(error.el, saved ? banner("success", null, "Saved.") : "",
     sectionHeader("Agents", "Each agent runs on one model with its own instructions, the secrets it may use, an optional cap, and the grants that say what it may touch.",
       can("agents.create") ? primaryButton("New agent", { glyph: "plus", onclick: () => newAgent(org, can).catch(error.fail) }) : ""),
-    table, ...(declared.length ? repositoryAgents(org, declared, models, report, monthly) : []), open ? await editor(org, open, can, models, redraw) : "");
+    listing, ...(declared.length ? repositoryAgents(org, declared, models, report, monthly) : []), open ? await editor(org, open, can, models, redraw) : "");
   if (!open) followLists([[path, list.tag], ...(modelList ? [[modelsPath, modelList.tag]] : [])], () => error.el.isConnected, () => redraw(editing, saved));
 }
 
 // modelCell is the model agent a runs on, as a list of agents shows it: Not set without one, and over a tag when the
 // organization's models, which the installation's catalog brings, lack it, as its tasks fail until it gets another.
-const modelCell = (models, a) => !a.model ? h("td", { class: "settings-agents-unset" }, "Not set")
-  : inCatalog(models, a) ? h("td", { class: "cell-mono" }, a.model)
-    : h("td", { class: "cell-mono" }, h("span", { class: "settings-agents-model" }, h("span", {}, a.model), h("span", { class: "tag tone-warning" }, "Not in the catalog")));
+const modelCell = (models, a) => !a.model ? cell(h("span", { class: "settings-agents-unset" }, "Not set"))
+  : inCatalog(models, a) ? heldCell(a.model)
+    : heldCell(h("span", { class: "settings-agents-model" }, h("span", {}, a.model), h("span", { class: "tag tone-warning" }, "Not in the catalog")));
 
 // repositoryAgents lists the agents the organization's repositories declare (Settings · Agents, Repository agents),
 // read-only: the repository of each, linking to it, the model it runs on, marked when models lack it, its image, the
 // permissions it declares and its tasks this month, each with a menu.
 function repositoryAgents(org, declared, models, report, monthly) {
-  const mono = (text, none) => h("td", { class: text ? "cell-mono" : "cell-muted" }, text || none);
-  const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
-      h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
-    h("td", {}, h("a", { href: base + org.slug + "/" + a.repositorySlug, "data-nav": "" }, a.repositorySlug)), a.model ? modelCell(models, a) : mono("", "Not set"), mono(a.image, "The installation's"), mono(a.permissions.join(", "), "None"),
-    h("td", {}, report ? String(monthly.get(a.id) || 0) : "–"),
-    h("td", { class: "cell-actions" }, rowMenu(org, a, () => false)));
+  const row = (a) => tableRow([
+    agentCell(org, a, a.description),
+    cell(h("a", { href: base + org.slug + "/" + a.repositorySlug, "data-nav": "" }, a.repositorySlug)),
+    a.model ? modelCell(models, a) : heldCell("", "Not set"),
+    heldCell(a.image, "The installation's"),
+    heldCell(a.permissions.join(", "), "None"),
+    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
+    actionsCell(rowMenu(org, a, () => false))]);
   return [sectionHeader("Repository agents", "Declared in each repository's main /cobranch.yaml, and changed only by a push to its main. Each works in its repository alone."),
-    h("table", { class: "table settings-agents" }, h("thead", {}, h("tr", {}, ["Agent", "Repository", "Model", "Image", "Permissions", "Tasks"].map((t) => h("th", {}, t)),
-      h("th", { "aria-label": "Actions" }))), h("tbody", {}, declared.map(row)))];
+    table("Repository agents", ["Agent", "Repository", "Model", "Image", "Permissions", { name: "Tasks", number: true }, actionsColumn], tableBody(declared.map(row)))];
 }
 
 // rowMenu is an agent's menu: edit it and open its page, and delete it for a viewer who manages the organization's
@@ -223,9 +221,9 @@ function grantsField(org, a, can, done) {
   const manage = can("org.grants.manage");
   const revoke = (g) => api("DELETE", revokePath(org.slug, a.id, g)).then(done);
   const where = (g) => g.repositorySlug || "the organization";
-  const row = (g) => h("tr", {}, h("td", {}, g.repositorySlug || "The organization"), h("td", {}, g.roleName),
-    h("td", { class: "cell-actions" }, manage ? iconButton("trash-2", "Revoke " + grantName(g), { title: "Revoke", onclick: () => ask("Revoke " + g.roleName + " on " + where(g) + "?", a.name + "'s tasks lose what the role gives them there.", "Revoke", () => revoke(g)) }) : ""));
-  return groupField("Grants", [a.grants.length ? h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Scope"), h("th", {}, "Role"), h("th", { "aria-label": "Actions" }))), h("tbody", {}, a.grants.map(row)))
+  const row = (g) => tableRow([cell(g.repositorySlug || "The organization"), cell(g.roleName),
+    actionsCell(manage ? iconButton("trash-2", "Revoke " + grantName(g), { title: "Revoke", onclick: () => ask("Revoke " + g.roleName + " on " + where(g) + "?", a.name + "'s tasks lose what the role gives them there.", "Revoke", () => revoke(g)) }) : null)]);
+  return groupField("Grants", [a.grants.length ? table("Grants", ["Scope", "Role", actionsColumn], tableBody(a.grants.map(row)))
       : h("p", { class: "caption" }, "None: its tasks may touch nothing."),
     manage ? h("div", {}, secondaryButton("Add grant", { size: "xs", glyph: "plus", onclick: () => addGrant(org, a, done) })) : null]);
 }

@@ -1,0 +1,231 @@
+/* Data: what a page counts, and what goes through it stop by stop, one class for each component of the section Data on
+   the Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/data.js
+   draw. Each block names its Figma component. */
+
+/* Line stop, by its state: what fills its disc, what its icon and its word are drawn in, and the line that leads on from
+   it, in ink once it is done. */
+.line-stop { --stop-ground: transparent; --stop-glyph: var(--color-fg-on-solid); --stop-word: var(--color-fg-default); --stop-line: var(--color-border-strong); }
+.line-stop-done { --stop-ground: var(--color-bg-inverse); --stop-glyph: var(--color-fg-inverse); --stop-line: var(--color-bg-inverse); }
+.line-stop-live { --stop-ground: var(--color-status-success-solid); --stop-line: var(--color-bg-inverse); }
+.line-stop-now { --stop-ground: var(--color-status-info-solid); --stop-word: var(--color-status-info-fg); }
+.line-stop-agent { --stop-ground: var(--color-status-ai-solid); --stop-word: var(--color-status-ai-fg); }
+.line-stop-needs-you { --stop-ground: var(--color-status-warning-solid); --stop-word: var(--color-status-warning-fg); }
+.line-stop-failed { --stop-ground: var(--color-status-danger-solid); --stop-word: var(--color-status-danger-fg); }
+.line-stop-next { --stop-glyph: var(--color-fg-subtle); --stop-word: var(--color-fg-subtle); }
+/* Its disc, its word and its note, under each other in a line that runs across. */
+.line-stop { position: relative; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; min-width: 0; height: 100%; color: var(--color-fg-default); text-decoration: none; }
+.line-stop:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.line-stop-disc { display: grid; flex: none; place-items: center; box-sizing: border-box; width: var(--stop-size); height: var(--stop-size); border-radius: var(--radius-full); background: var(--stop-ground); color: var(--stop-glyph); }
+.line-stop-next > .line-stop-disc { border: 1px dashed var(--color-border-strong); }
+.line-stop-disc > .icon { color: inherit; }
+.line-stop-disc > .icon svg { width: calc(var(--stop-size) / 2); height: calc(var(--stop-size) / 2); stroke-width: calc(var(--stop-size) / 24); }
+.line-stop-word, .line-stop-note { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-stop-word { color: var(--stop-word); }
+.line-stop-note { margin-top: var(--space-2); color: var(--color-fg-subtle); }
+a.line-stop:hover > .line-stop-word { text-decoration: underline; }
+.line-stop::after { content: ""; position: absolute; border-radius: var(--radius-full); background: var(--stop-line); }
+li:last-child > .line-stop::after { content: none; }
+/* Large, a page's own line, whose shown stop's word is in ink; Medium and Vertical, in a card. */
+.line-stop-large { --stop-size: 36px; border-radius: var(--radius-lg); }
+.line-stop-large > .line-stop-disc { margin-left: var(--space-10); }
+.line-stop-large > .line-stop-word { margin-top: var(--space-8); padding: var(--space-2) var(--space-10); border-radius: var(--radius-full); font: var(--text-body-semibold); }
+.line-stop-large[aria-current="true"] > .line-stop-word { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
+.line-stop-large > .line-stop-note { padding: 0 var(--space-12) 0 var(--space-10); font: var(--text-small-regular); }
+.line-stop-large.line-stop-failed > .line-stop-note { color: var(--color-status-danger-fg); }
+.line-stop-large::after { top: 17px; right: 0; left: 56px; height: 2px; }
+.line-stop-medium { --stop-size: 32px; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-2xl); }
+.line-stop-medium > :is(.line-stop-word, .line-stop-note) { padding-right: var(--space-12); }
+.line-stop-medium > .line-stop-word { margin-top: var(--space-8); }
+.line-stop-medium::after { top: 25px; right: 0; left: 52px; height: 2px; }
+.line-stop-vertical { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-12); padding: var(--space-6) var(--space-8); border-radius: var(--radius-2xl); }
+.line-stop-vertical:has(> .line-stop-note) > .line-stop-disc { grid-row: span 2; }
+.line-stop-vertical > .line-stop-word { padding-top: var(--space-6); }
+.line-stop-vertical > :last-child { padding-bottom: var(--space-6); }
+.line-stop-vertical::after { top: 42px; bottom: calc(-1 * var(--space-10)); left: 23px; width: 2px; }
+:is(.line-stop-medium, .line-stop-vertical) > .line-stop-word { font: var(--text-code-bold); }
+:is(.line-stop-medium, .line-stop-vertical) > .line-stop-note { font: var(--text-caption-regular); }
+:is(.line-stop-medium, .line-stop-vertical)[aria-current="true"] { background: var(--color-bg-canvas); }
+/* Mini, in a row of a list: a dot for each stop, larger where the line stands, and nothing to press. */
+.line-stop-mini { flex-direction: row; align-items: center; gap: var(--space-2); height: auto; }
+.line-stop-mini::before { content: ""; box-sizing: border-box; width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--stop-ground); }
+:is(.line-stop-mini.line-stop-done, .line-stop-mini.line-stop-next)::before { width: 7px; height: 7px; }
+.line-stop-mini.line-stop-next::before { border: 1px solid var(--color-border-strong); }
+.line-stop-mini::after { position: static; width: var(--space-8); height: 2px; margin-right: var(--space-2); }
+.line-stop-mini:last-child::after { content: none; }
+
+/* Line of stops. */
+.line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
+.line-of-stops > ol > li { min-width: 0; }
+.line-of-stops-large > ol > li, .line-of-stops-medium > ol > li { flex: 1 1 0; }
+.line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
+.line-of-stops-mini { display: inline-flex; align-items: center; vertical-align: middle; }
+
+/* Rail: a repository's open branches, each in the column of its stage, on a line that ends at main. What stands on the
+   line breaks it with a gap of the ground around it, the page's canvas. */
+.rail { position: relative; display: grid; grid-template-columns: repeat(var(--rail-column-count), minmax(0, 1fr)); align-items: center; height: var(--size-control-xs); }
+.rail::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; border-radius: var(--radius-full); background: var(--color-border-default); }
+.rail-stage { display: flex; margin: 0; padding: 0; list-style: none; }
+.rail-branch { position: relative; display: block; padding: var(--space-2); border-radius: var(--radius-full); background: var(--color-bg-canvas); }
+.rail-branch::before { content: ""; display: block; width: var(--space-14); height: var(--space-14); border-radius: var(--radius-full); background: var(--tone-solid); }
+.rail-branch-agent { border-radius: var(--radius-sm); }
+.rail-branch-agent::before { border-radius: var(--radius-xs); }
+.rail-branch:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.rail-main { position: relative; display: inline-flex; align-items: center; grid-column: -2 / -1; gap: var(--space-6); justify-self: end; padding: var(--space-4) 0 var(--space-4) var(--space-6); background: var(--color-bg-canvas); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
+.rail-main > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
+/* The card of the branch that is pointed at or focused, over it: its name, and why it stands there in its tone. */
+.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: 1; display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); }
+.rail-branch:is(:hover, :focus-visible) > .rail-card { display: grid; }
+.rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
+
+/* Step: one of the numbered steps of an MDX page or description, an ordered list in .steps. Its number stands in a disc
+   level with its first line, whatever the text style there, and a line leads down to the next one's. */
+.steps { --step-size: 24px; }
+.steps > ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > ol > li { position: relative; margin: 0; padding: calc((var(--step-size) - 1lh) / 2) 0 var(--space-20) calc(var(--step-size) + var(--space-12)); counter-increment: step; }
+.steps > ol > li::before {
+  content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: var(--step-size); height: var(--step-size);
+  border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-default); font: var(--text-caption-semibold);
+}
+.steps > ol > li::after {
+  content: ""; position: absolute; top: calc(var(--step-size) + var(--space-4)); bottom: 0; left: calc(var(--step-size) / 2 - 1px); width: 2px;
+  border-radius: var(--radius-full); background: var(--color-border-strong);
+}
+.steps > ol > li:last-child { padding-bottom: 0; }
+.steps > ol > li:last-child::after { content: none; }
+.steps > ol > li > :last-child { margin-bottom: 0; }
+
+/* Meter: how much of a limit is used, or how much of a set is done. Its label and its amount stand over a 6px track. */
+.meter { display: grid; flex: 1; gap: var(--space-8); min-width: 0; }
+a.meter { border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+a.meter:hover .meter-label { text-decoration: underline; }
+.meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.meter-label { min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.meter-value { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
+.meter-amount { color: var(--color-fg-default); font: var(--text-small-semibold); font-variant-numeric: tabular-nums; }
+.meter-track { display: block; overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
+.meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--tone-solid); }
+/* Meter Kind=Share: a 100px track, or one that fills what its words leave of the width, and the words beside it. */
+.meter-share { display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
+.meter-share > .meter-track { flex: none; width: 100px; }
+.meter-share-fill > .meter-track { flex: 1 1 100px; width: auto; }
+.meter-words { color: var(--color-fg-muted); font: var(--text-small-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Figure: one number of a page under the words that say what it counts, and a note on its baseline. */
+.figure { display: grid; gap: var(--space-4); min-width: 0; }
+.figure-label { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.figure-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-6); }
+.figure-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; }
+.figure-note { color: var(--tone-fg, var(--color-fg-subtle)); font: var(--text-caption-regular); }
+
+/* Bars: a value by day under the figure of its total. A single series fades every day but the last; a day is as wide as
+   its place, so that the lowest is pointed at as easily as the highest. */
+.bars { display: grid; gap: var(--space-12); min-width: 0; }
+.bars-days { display: grid; gap: var(--space-8); }
+.bars-plot { display: flex; gap: var(--space-2); height: 96px; }
+.bars-day { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
+.bars-part { flex: none; min-height: 3px; border-radius: var(--radius-2xs); background: var(--tone-solid); }
+.bars-part-past { opacity: 0.42; }
+.bars-part-none { background: var(--color-bg-sunken); }
+.bars-day:focus-visible { box-shadow: none; }
+.bars-day:is(:hover, :focus-visible) > .bars-part { opacity: 1; }
+/* A focused day looks as one that is pointed at, its tooltip over its bar, and within the plot where the bar is near its start or its end. */
+.bars-day:is(:hover, :focus-visible)::after { top: auto; bottom: calc(var(--day-height) + var(--space-6)); }
+.bars-day:nth-child(-n + 5):is(:hover, :focus-visible)::after { left: 0; translate: none; }
+.bars-day:nth-last-child(-n + 5):is(:hover, :focus-visible)::after { right: 0; left: auto; translate: none; }
+.bars-axis { display: flex; justify-content: space-between; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.bars-legend { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); }
+.bars-key { --mark-radius: var(--radius-full); display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.bars-key::before { content: ""; width: var(--space-8); height: var(--space-8); border-radius: var(--mark-radius); background: var(--tone-solid); }
+.bars-key-agent { --mark-radius: var(--radius-2xs); }
+/* While at most one day has a value, that day in the place of the plot and its axis. */
+.bars-lone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); height: 122px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: center; }
+.bars-lone-value { color: var(--color-fg-default); font: var(--text-body-semibold); font-variant-numeric: tabular-nums; }
+
+/* Table: objects of one kind on a ground of their own, which scrolls sideways once it is narrower than its columns. One
+   that scrolls and holds nothing to focus takes the focus itself, with its ring inside its edge, where no card cuts it. */
+.table { container-type: inline-size; overflow-x: auto; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.table > table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table-fixed > table { table-layout: fixed; }
+.table:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+
+/* Table header cell. The arrow of the column that the table is sorted by points the way its values run. */
+.table th { position: relative; height: calc(var(--size-control-lg) + 1px); padding: 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-caption-semibold); text-align: left; white-space: nowrap; }
+.table th[aria-sort] { color: var(--color-fg-default); }
+.table-sorted { margin-left: var(--space-4); }
+.table-sort { margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.table-sort:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+/* A column that a person moves drags by its head, and one that they size by its edge, which shows while it is pointed at. */
+.table th[draggable="true"] { cursor: grab; }
+.table-resize { position: absolute; top: 0; right: 0; bottom: 0; width: var(--space-6); cursor: col-resize; }
+.table th:hover > .table-resize::after { content: ""; position: absolute; top: var(--space-12); right: 1px; width: 2px; height: var(--space-16); border-radius: var(--radius-full); background: var(--color-border-strong); }
+
+/* Table row, by its state. --row-fg is what a muted row, which no longer counts, draws all its words in, and a
+   person's avatar. */
+.table td { height: calc(var(--size-control-lg) + 1px); padding: var(--space-2) var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-regular); text-align: left; vertical-align: middle; }
+.table tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
+.table tbody > tr:hover > td { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.table .row-selected > td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
+.table .row-muted { --row-fg: var(--color-fg-subtle); }
+.table .row-dragging { opacity: 0.5; }
+.table .drop-line-before > td { box-shadow: inset 0 2px var(--color-border-focus); }
+.table .drop-line-after > td { box-shadow: inset 0 -2px var(--color-border-focus); }
+
+/* Table cell, by its kind. A link in one is ink, unless it is a Link or a Button of its own. */
+.table .cell-muted { color: var(--row-fg, var(--color-fg-muted)); }
+.table .cell-mono { font: var(--text-code-small-regular); }
+.table .cell-number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table .cell-menu { padding: 0 var(--space-8); }
+.table .cell-actions { width: 1%; text-align: right; white-space: nowrap; }
+.table .cell-actions > * { vertical-align: middle; }
+.table .cell-actions > * + * { margin-left: var(--space-8); }
+.table td a:where(:not(.link, .button)) { color: inherit; text-decoration: none; }
+.table td a:where(:not(.link, .button)):hover { text-decoration: underline; }
+.table .cell-cut, .table .cell-wide, .table-cut td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table .cell-wide { width: 100%; min-width: 10rem; max-width: 0; }
+.table .cell-wide ~ td { white-space: nowrap; }
+/* What cuts a line leaves room around it for the ring of a link in it. */
+.table-fixed .cell-line, .cell-wide :is(.cell-line, .cell-line-more) { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A hovered row is on bg/sunken, and the button of a value it holds on bg/surface. */
+.cell-menu > button { max-width: 100%; }
+.cell-menu > button:hover > * { --fill-bg: initial; }
+/* What a cell holds. A second line grows its row. */
+.cell-unassigned { color: var(--row-fg, var(--color-fg-subtle)); }
+.table td:has(.cell-lines) { padding-block: var(--space-10); }
+.cell-lines { display: grid; gap: var(--space-2); min-width: 0; }
+.cell-line { color: var(--row-fg, var(--color-fg-default)); font: var(--text-body-medium); }
+.cell-line-more { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+/* A name in code sits on the line of the words around it without growing it. */
+.cell-line code { color: inherit; font: var(--text-code-regular); line-height: 1; }
+.cell-line-more code { color: inherit; font: var(--text-code-small-regular); line-height: 1; }
+/* On a narrow ground, the column that takes what fixed widths leave would vanish: the columns fit what they hold instead,
+   but in a table whose columns say their own widths, which scrolls over them. */
+@container (max-width: 960px) {
+  .table-fixed > table:not(:has(> colgroup)) { table-layout: auto; }
+  .cell-lines { min-width: 10rem; }
+  .table .cell-wide:has(.cell-lines) { min-width: 15rem; }
+}
+.cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.cell-led:has(> .cell-lines) { gap: var(--space-12); }
+.cell-led > .icon { color: var(--color-fg-muted); }
+.cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
+.table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
+a.cell-led:hover .cell-line { text-decoration: underline; }
+.cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
+.cell-branch { display: flex; align-items: center; gap: var(--space-4); }
+.cell-branch > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.cell-issue > .icon { color: var(--tone-solid, var(--color-fg-subtle)); }
+.cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
+@container issue-cell (width < 16rem) { .cell-issue-subject { flex-shrink: 1; } }
+
+/* Table group: what a group of rows shares, over a table of its own, or as a row of the table that opens and closes it. */
+.table-group-header, .table-group-toggle { display: flex; align-items: center; gap: var(--space-10); }
+.table-group-header { height: var(--size-control-sm); }
+.table-group-label { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.table-group-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.table .table-group-row > td { padding: 0 var(--space-16); }
+.table .table-group-row-level-2 > td { padding-left: var(--space-40); }
+.table-group-toggle { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.table-group-toggle:disabled { cursor: default; }
+.table-group-toggle:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.table-group-toggle > .icon:first-child { color: var(--color-fg-subtle); }
