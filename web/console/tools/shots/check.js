@@ -43,20 +43,23 @@ function unstyledElements(properties) {
 
 // styleVariables runs in the page: the custom properties that it and the documents in its frames define, and those they
 // use without a fallback, each with where. One with no value isn't defined: a frame gets every token its style names
-// (lib/markdown.js tokens), empty when the Console has none of that name.
-function styleVariables() {
-  const defined = [], used = [];
-  const read = (doc) => {
-    const styles = [...doc.styleSheets].map((sheet) => [sheet.href ?? "a document's style", [...sheet.cssRules].map((rule) => rule.cssText).join("\n")]);
+// (lib/markdown.js tokens), empty when the Console has none of that name. It reads the styles as they are written, since
+// a rule's cssText leaves out the var() of a shorthand that a later property of the rule overrides in part.
+async function styleVariables() {
+  const definedNames = [], uses = [];
+  const read = async (doc) => {
+    const styles = await Promise.all([...doc.styleSheets].map(async ({ href, ownerNode }) => href
+      ? [href, await (await fetch(href, { cache: "force-cache" })).text()] : ["a document's style", ownerNode.textContent]));
     for (const element of doc.querySelectorAll("[style]")) styles.push(["a style attribute", element.getAttribute("style")]);
     for (const [source, css] of styles) {
-      for (const [, name] of css.matchAll(/(?<![\w-])(--[\w-]+)\s*:\s*[^\s;}]/g)) defined.push(name);
-      for (const [, name] of css.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) used.push([name, source]);
+      const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const [, name] of rules.matchAll(/(?<![\w-])(--[\w-]+)\s*:\s*[^\s;}]/g)) definedNames.push(name);
+      for (const [, name] of rules.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) uses.push([name, source]);
     }
-    for (const frame of doc.querySelectorAll("iframe.markdown")) read(frame.contentDocument);
+    for (const frame of doc.querySelectorAll("iframe.markdown")) await read(frame.contentDocument);
   };
-  read(document);
-  return { defined, used };
+  await read(document);
+  return { definedNames, uses };
 }
 
 // check opens a page in a browser context of its own, so that none depends on another, and answers its problems and its
@@ -64,7 +67,7 @@ function styleVariables() {
 async function check(browser, { user, storageState, path, listed, colorScheme }) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, colorScheme });
   const problems = [];
-  let variables = { defined: [], used: [] };
+  let variables = { definedNames: [], uses: [] };
   try {
     // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
     await context.addInitScript(() => { if (window === top) sessionStorage.setItem("cobranch.console.tries", "3"); });
@@ -110,8 +113,8 @@ try {
   await Promise.all(Array.from({ length: openPagesCount }, async () => {
     for (const view of viewsLeft) {
       const { problems, variables } = await check(browser, view);
-      variables.defined.forEach((name) => definedNames.add(name));
-      variables.used.forEach(([name, source]) => sourceByUsedName.set(name, source));
+      variables.definedNames.forEach((name) => definedNames.add(name));
+      variables.uses.forEach(([name, source]) => sourceByUsedName.set(name, source));
       problemCount += problems.length;
       console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}`, ...problems].join("\n  PROBLEM: "));
     }

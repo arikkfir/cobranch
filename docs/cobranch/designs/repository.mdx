@@ -160,7 +160,7 @@ Job `test-console` opens every page of the Console in Chromium, light and dark. 
 | --- | --- |
 | An uncaught error, or an error in the console, a module or stylesheet that fails to load among them | Chromium's own events |
 | A page that isn't there: without its `main`, or, in the shell, without its banner or navigation; another page in its place; or nothing drawn within 30 seconds | The landmarks' roles, the page's address and the [signal](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/README.md#the-check-of-every-page) that it is drawn |
-| `var(--x)` that nothing defines | The rules of every stylesheet and document frame, over all the pages |
+| `var(--x)`, without a fallback, that nothing defines | The source of every stylesheet, document's style and `style` attribute, over all the pages |
 | A README or an MDX page drawn without its styles | An element whose style is the browser's own |
 | A link to a message (`#message-`) that doesn't open its thread | The message is visible, in a resolved thread, which is folded otherwise |
 
