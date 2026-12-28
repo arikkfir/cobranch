@@ -44,9 +44,9 @@ function costliestMeter(org, a, highest) {
   const cost = micros(a.costliestTask.spentUSD);
   const cap = a.cap ? micros(a.cap) : 0;
   const share = cap ? cost / cap : highest ? cost / highest : 0;
-  const task = h("a", { href: taskPage(org, a.costliestTask, a.agent.id), "data-nav": "", title: a.costliestTask.title }, "#" + a.costliestTask.number);
-  return meter(task, usd(cost), !cap ? "" : share >= 1 ? " · cap reached, task failed" : " · " + Math.round(share * 100) + "%", share,
-    { tone: cap ? limitTone(share, "ai") : "ai", class: "quota" });
+  const { number, title } = a.costliestTask;
+  return meter("#" + number, usd(cost), !cap ? "" : share >= 1 ? " · cap reached, task failed" : " · " + Math.round(share * 100) + "%", share,
+    { tone: cap ? limitTone(share, "ai") : "ai", whole: cap ? "its cap" : "the month's highest task", href: taskPage(org, a.costliestTask, a.agent.id), "data-nav": "", title, class: "quota" });
 }
 
 // numberColumn is a column of figures, called name.

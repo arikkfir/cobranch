@@ -61,16 +61,17 @@ export const rail = (label, stages, main, { class: layoutClass } = {}) =>
 // limit is reached.
 export const limitTone = (share, tone = "inverse") => (share >= 1 ? "danger" : share >= 0.8 ? "warning" : tone);
 
-// meterTrack is a Meter's track, which label names to assistive technology, filled as far as share says, in tone.
-const meterTrack = (label, share, tone) => h("span", { class: "meter-track tone-" + tone, role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100",
-  "aria-valuenow": String(Math.round(100 * Math.min(1, share))), "aria-valuetext": Math.round(100 * share) + "%" }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, 100 * share).toFixed(1) + "%" }));
+// meterTrack is a Meter's track, which label names to assistive technology, filled as far as share says, in tone. whole
+// is what it says the share is of, where label doesn't.
+const meterTrack = (label, share, tone, whole) => h("span", { class: "meter-track tone-" + tone, role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100",
+  "aria-valuenow": String(Math.round(100 * Math.min(1, share))), "aria-valuetext": Math.round(100 * share) + "%" + (whole ? " of " + whole : "") }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, 100 * share).toFixed(1) + "%" }));
 
-// meter is a Meter, Kind=Labelled: label, a word or a link, and amount with rest, what it is out of, over the track of
-// how much of that share is. Without a share, as nothing limits the amount, it has no track. Its tone is limitTone's
-// unless its page gives one: ai for what agents spend, success for what is done.
-export const meter = (label, amount, rest, share = null, { tone = limitTone(share), class: layoutClass, ...attrs } = {}) =>
-  h("div", { class: classes("meter", layoutClass), ...attrs }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), " ", h("span", { class: "meter-value" }, h("span", { class: "meter-amount" }, amount), rest)),
-    share === null ? null : meterTrack(label.textContent ?? label, share, tone));
+// meter is a Meter, Kind=Labelled: label, and amount with rest, what it is out of, over the track of how much of that
+// share is, as a link where it has an href. Without a share, as nothing limits the amount, it has no track. Its tone is
+// limitTone's unless its page gives one: ai for what agents spend, success for what is done. whole is meterTrack's.
+export const meter = (label, amount, rest, share = null, { tone = limitTone(share), whole, class: layoutClass, ...attrs } = {}) =>
+  h(attrs.href ? "a" : "div", { class: classes("meter", layoutClass), ...attrs }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), " ", h("span", { class: "meter-value" }, h("span", { class: "meter-amount" }, amount), rest)),
+    share === null ? null : meterTrack(label, share, tone, whole));
 
 // shareMeter is a Meter, Kind=Share: a track, which label names, with words beside it that say its share, unless its page
 // says that already. It is for a table's cell, or a card that says the rest. fill makes the track take the width there is.

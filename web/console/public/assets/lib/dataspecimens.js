@@ -33,6 +33,8 @@ const moving = (more = {}) => stages([branch("#424 agent/kf-65-run-cost", "now",
 // meters are a Meter in each tone: its tone, label, amount, what that is out of, and its share.
 const meters = [[limitTone(0.42), "Job minutes", "8,412", " of 20,000", 0.42], ["ai", "Agents' spend", "$41.20", " of $120.00", 0.34], ["success", "Viewed", "7", " of 12 files", 7 / 12],
   [limitTone(0.86), "Storage", "43", " of 50 GiB", 0.86], [limitTone(1.04), "Job minutes", "20,800", " of 20,000", 1.04]];
+// linkedMeter is a Meter that opens what it measures, held in a state that a pointer or the keyboard gives.
+const linkedMeter = (held) => meter("#424", "$1.20", " · 24%", 0.24, { tone: "ai", whole: "its cap", href: "#", "data-held": held });
 
 // daily is a day of December for each amount, the last today's: 42 tasks, or 1,220 minutes.
 const daily = (amounts, unit) => amounts.map((amount, i) => ({ name: i === amounts.length - 1 ? "Today" : i + 4 + " Dec", amount, says: amount + " " + unit }));
@@ -97,9 +99,10 @@ export const dataSpecimens = (section) => [
   section("Steps", "What to do in order, in an MDX page or an issue's description. Each step's number sits in a disc, with a line down to the next.", [["Step", "numberedSteps()"]],
     ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
       .map(([title, says]) => [h("p", { class: "specimens-title" }, title), h("p", { class: "muted-paragraph" }, says)])))),
-  section("Meters", "How much of a limit is used, or how much of a set is done. Ink measures machines and storage, violet what agents spend, and green what is done. From 80% of a limit the track is amber, and from 100% red. An amount without a limit has no track.",
+  section("Meters", "How much of a limit is used, or how much of a set is done. Ink measures machines and storage, violet what agents spend, and green what is done. From 80% of a limit the track is amber, and from 100% red. An amount without a limit has no track, and one that measures a thing with a page of its own, such as a task, is a link to it.",
     [["Meter Kind=Labelled", "meter()"], ["Meter Kind=Share", "shareMeter()"]],
     states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
+      ["Link, pointed at", ground(h("div", { class: "specimens-fields" }, linkedMeter("hover")))], ["Link, focused", ground(h("div", { class: "specimens-fields" }, linkedMeter("focus")))],
       ["Share", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, , , share]) => shareMeter(label, share, Math.round(100 * share) + "%", { tone }))))],
       ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))])),
   section("Figures", "One number of a page, under the words that say what it counts. A note beside it says what it is out of or, in a tone, what is wrong.", [["Figure", "figure()"]],

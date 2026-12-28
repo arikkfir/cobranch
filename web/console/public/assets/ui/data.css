@@ -96,6 +96,8 @@ li:last-child > .line-stop::after { content: none; }
 
 /* Meter: how much of a limit is used, or how much of a set is done. Its label and its amount stand over a 6px track. */
 .meter { display: grid; flex: 1; gap: var(--space-8); min-width: 0; }
+a.meter { border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+a.meter:hover .meter-label { text-decoration: underline; }
 .meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .meter-label { min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 .meter-value { flex: none; color: var(--color-fg-subtle); font: var(--text-small-regular); font-variant-numeric: tabular-nums; }
@@ -205,7 +207,7 @@ li:last-child > .line-stop::after { content: none; }
 .cell-led:has(> .cell-lines) { gap: var(--space-12); }
 .cell-led > .icon { color: var(--color-fg-muted); }
 .cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
-.table td a.cell-led:has(> .cell-lines):hover { text-decoration: none; }
+.table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 .cell-branch { display: flex; align-items: center; gap: var(--space-4); }

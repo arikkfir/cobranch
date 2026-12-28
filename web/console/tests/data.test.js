@@ -16,8 +16,8 @@ const stopMarkup = (size, state, glyphName, says, word, note = "", attrs = "") =
   `<span class="line-stop-disc">${glyph(glyphName, says)}</span> <span class="line-stop-word">${word}</span>${note && ` <span class="line-stop-note">${note}</span>`}</${attrs.includes("href") ? "a" : "div"}>`;
 const branch = { name: "#412 feature/push-worker", reason: "Blocked: ci/test failed", state: "failed", href: "/412" };
 
-// trackMarkup is a Meter's track in tone, called label, which says percent and is filled as far as width.
-const trackMarkup = (tone, label, percent, width) => `<span class="meter-track tone-${tone}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, percent)}" aria-valuetext="${percent}%">` +
+// trackMarkup is a Meter's track in tone, called label, which says percent, and of what, and is filled as far as width.
+const trackMarkup = (tone, label, percent, width, whole = "") => `<span class="meter-track tone-${tone}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, percent)}" aria-valuetext="${percent}%${whole}">` +
   `<span class="meter-bar" style="width: ${width}%"></span></span>`;
 const headMarkup = (label, amount, rest) => `<div class="meter-head"><span class="meter-label">${label}</span> <span class="meter-value"><span class="meter-amount">${amount}</span>${rest}</span></div>`;
 
@@ -55,8 +55,8 @@ for (const { name, drawn, markup } of [
   ...[["inverse", 0.42, 42, "42.0"], ["warning", 0.8, 80, "80.0"], ["danger", 1.04, 104, "100.0"]].map(([tone, share, percent, width]) => ({ name: `a Meter of a limit at ${percent}%`, drawn: meter("Storage", "43", " of 50 GiB", share),
     markup: `<div class="meter">${headMarkup("Storage", "43", " of 50 GiB")}${trackMarkup(tone, "Storage", percent, width)}</div>` })),
   { name: "a Meter without a limit, which has no track", drawn: meter("Preview hours", "310", ", without a limit"), markup: `<div class="meter">${headMarkup("Preview hours", "310", ", without a limit")}</div>` },
-  { name: "a Meter whose label is a link, in a tone of its own", drawn: meter(Object.assign(document.createElement("a"), { textContent: "#12" }), "$1.20", " · 24%", 0.24, { tone: "ai", class: "quota" }),
-    markup: `<div class="meter quota">${headMarkup("<a>#12</a>", "$1.20", " · 24%")}${trackMarkup("ai", "#12", 24, "24.0")}</div>` },
+  { name: "a Meter that is a link, in a tone of its own, whose track says what it is a share of", drawn: meter("#12", "$1.20", " · 24%", 0.24, { tone: "ai", whole: "its cap", href: "/tasks/12", class: "quota" }),
+    markup: `<a class="meter quota" href="/tasks/12">${headMarkup("#12", "$1.20", " · 24%")}${trackMarkup("ai", "#12", 24, "24.0", " of its cap")}</a>` },
   { name: "a Meter's share alone, beside its words", drawn: shareMeter("Share of api", 0.42, "42%"), markup: `<span class="meter-share">${trackMarkup("inverse", "Share of api", 42, "42.0")} <span class="meter-words">42%</span></span>` },
   { name: "a Meter's share that takes the width there is, whose page says it", drawn: shareMeter("Files viewed", 1 / 3, null, { tone: "success", fill: true, class: "epic-meter" }),
     markup: `<span class="meter-share meter-share-fill epic-meter">${trackMarkup("success", "Files viewed", 33, "33.3")}</span>` },
