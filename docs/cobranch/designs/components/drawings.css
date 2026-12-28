@@ -57,13 +57,17 @@ svg .selfnote { fill: var(--bg); stroke: var(--border); }
 .swg-label { margin: 0 0 var(--space-8); font-size: 12px; font-weight: 500; line-height: 16px; color: var(--color-fg-muted); }
 .sw-u { font-size: 12px; line-height: 16px; color: var(--color-fg-muted); }
 .btn { display: inline-flex; align-items: center; gap: 6px; height: var(--size-control-sm); padding: 0 12px; border-radius: var(--radius-full); border: 1px solid transparent; font: 500 13px/1 var(--font-sans); cursor: default; white-space: nowrap; }
-.btn.sm { height: var(--size-control-xs); padding: 0 10px; font-size: 12px; }
+.btn.xs { height: var(--size-control-xs); padding: 0 10px; font-size: 12px; }
 .btn.primary { background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
 .btn.primary:hover { background: var(--color-action-primary-bg-hover); }
+.btn.ai { background: var(--color-status-ai-solid); color: var(--color-fg-on-solid); }
+.btn.inverse { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
 .btn.secondary { background: transparent; color: var(--color-fg-default); border-color: var(--color-border-strong); }
 .btn.secondary:hover { background: var(--color-bg-sunken); }
-.btn.ghost { background: transparent; color: var(--color-fg-default); } .btn.ghost:hover { background: var(--color-bg-sunken); }
-.btn.danger { background: var(--color-action-danger-bg); color: var(--color-action-danger-fg); } .btn.danger:hover { background: var(--color-action-danger-bg-hover); }
+.btn.soft { background: var(--color-bg-sunken); color: var(--color-fg-default); }
+.btn.ghost { background: transparent; color: var(--color-fg-muted); } .btn.ghost:hover { background: var(--color-bg-sunken); color: var(--color-fg-default); }
+.btn.danger { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.btn.destructive { background: var(--color-action-danger-bg); color: var(--color-action-danger-fg); } .btn.destructive:hover { background: var(--color-action-danger-bg-hover); }
 .btn:disabled { background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
 .btn.icon-only { width: var(--size-control-sm); padding: 0; justify-content: center; }
 .btn:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }

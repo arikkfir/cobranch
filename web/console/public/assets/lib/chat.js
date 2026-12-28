@@ -15,6 +15,7 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -225,7 +226,7 @@ export function threadBoard(s, o) {
     artifacts.get(a.id).then((full) => {
       if (!full) return;
       meta.textContent = [formats[full.mediaType], audienceOf(full)].filter(Boolean).join(" · ");
-      if (orgPages.has("artifacts")) actions.append(h("a", { class: "btn btn-sm", href: base + org + "/artifacts/" + a.id, "data-nav": "" }, "Open"));
+      if (orgPages.has("artifacts")) actions.append(secondaryButton("Open", { size: "xs", href: base + org + "/artifacts/" + a.id, "data-nav": "" }));
     });
     return card;
   };
@@ -247,7 +248,7 @@ export function threadBoard(s, o) {
         onclick: () => { pick(null); text.focus(); } }, icon("x"))] : []));
     };
     const menu = (list) => (close) => [h("div", { class: "app-ask-menu-heading", "aria-hidden": "true" }, "Ask an agent"),
-      list.length ? list.map((a) => h("button", { class: "menu-item app-ask-menu-item", type: "button", role: "menuitem", onclick: () => {
+      list.length ? list.map((a) => h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => {
         close();
         pick(a);
         text.focus();
@@ -352,7 +353,7 @@ export function threadBoard(s, o) {
       const text = mentionMenu(h("textarea", { class: "textarea", required: true, maxlength: 20000, "aria-label": "Message" }));
       text.value = m.body;
       s.takeFiles?.(text, (err) => fail(err, v));
-      const save = h("button", { class: "btn btn-primary btn-sm", type: "submit" }, "Save");
+      const save = primaryButton("Save", { size: "xs", type: "submit" });
       const done = (latest) => {
         entry.editing = false;
         entry.pending = null;
@@ -361,24 +362,23 @@ export function threadBoard(s, o) {
       };
       const form = h("form", { class: "app-pane-form", onsubmit: (e) => {
         e.preventDefault();
-        save.disabled = true;
-        api("PATCH", target, { body: text.value }, { "If-Match": `"${m.version}"` }).then(done).catch((err) => { save.disabled = false; fail(err, v); });
-      } }, markCode(text), h("div", { class: "app-pane-form-actions" }, h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => done(entry.pending) }, "Cancel"), save));
+        showBusy(save);
+        api("PATCH", target, { body: text.value }, { "If-Match": `"${m.version}"` }).then(done).catch((err) => { showReady(save); fail(err, v); });
+      } }, markCode(text), h("div", { class: "app-pane-form-actions" }, ghostButton("Cancel", { size: "xs", onclick: () => done(entry.pending) }), save));
       content.replaceWith(form);
       text.focus();
     };
     const remove = () => ask(mine ? "Delete your message?" : "Delete " + (m.author ? m.author.displayName + "'s" : "this") + " message?",
       "It shows as deleted to everyone in the conversation. This can't be undone.", "Delete",
       () => api("DELETE", target, undefined, { "If-Match": `"${m.version}"` }).then(() => api("GET", target)).then((gone) => message(v, gone)));
-    const act = (glyph, label, onclick) => h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": label, title: label, onclick }, icon(glyph));
+    const act = (glyph, label, onclick) => iconButton(glyph, label, { onclick });
     // copy(text, glyph, label) puts text on the clipboard, and its button says so for a moment: Copy the message's
     // Markdown, Copy link the link that opens it (its url).
     const copy = (text, glyph, label) => (e) => {
       const button = e.currentTarget;
       navigator.clipboard.writeText(text).then(() => {
-        button.replaceChildren(icon("check"));
-        button.title = "Copied";
-        setTimeout(() => { button.replaceChildren(icon(glyph)); button.title = label; }, 1500);
+        setIcon(button, "check", label, "Copied");
+        setTimeout(() => setIcon(button, glyph, label), 1500);
       }, (err) => fail(err, v));
     };
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
@@ -425,7 +425,7 @@ export function threadBoard(s, o) {
   // folded (o.folded), and how many it has; a diff's also says who started it and how it starts.
   const foldedRow = (v) => {
     const t = v.t, first = [...v.messages.values()][0];
-    const show = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-expanded": String(!!v.open), onclick: () => { v.open = !v.open; fold(v); } }, v.open ? "Hide" : "Show");
+    const show = ghostButton(v.open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(!!v.open), onclick: () => { v.open = !v.open; fold(v); } });
     const why = [...(t.resolvedAt ? [["Resolved", t.resolvedBy ? [" by ", principal(t.resolvedBy)] : null], ago(t.resolvedAt)] : []), o.folded && o.folded(t)];
     const starts = o.inline && first && !first.m.deletedAt ? [first.m.author ? first.m.author.displayName + ": " : null, first.m.body.split("\n")[0]] : null;
     return h("div", { class: "app-thread-resolved" + (t.resolvedAt ? "" : " app-thread-folded") }, icon(t.resolvedAt ? "circle-check" : "clock"),
@@ -448,22 +448,22 @@ export function threadBoard(s, o) {
     const t = v.t;
     const may = moderate || (post && me && ((t.startedBy && t.startedBy.id === me.id) || (t.reviewID && s.headAuthorID === me.id)));
     const toggle = (e) => {
-      e.target.disabled = true;
+      const button = e.currentTarget;
+      showBusy(button);
       api("PATCH", chat + "/threads/" + t.id, { resolved: !t.resolvedAt }, { "If-Match": `"${t.version}"` }).then((updatedThread) => place(updatedThread))
-        .catch((err) => { e.target.disabled = false; fail(err, v); });
+        .catch((err) => { showReady(button); fail(err, v); });
     };
     const more = o.actions ? o.actions(v) : null;
     if (!post && !may && !more) return null;
-    return h("div", { class: "app-thread-foot" }, post ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => replying(v) }, "Reply") : null,
-      may ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: toggle }, t.resolvedAt ? "Reopen" : "Resolve") : null, more);
+    return h("div", { class: "app-thread-foot" }, post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null,
+      may ? ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle }) : null, more);
   };
   // replying opens a thread's reply under its actions: a box like the composer, where Enter sends and Escape closes it,
   // with Ask for a viewer who may ask an agent, or a Reply button, and Add to review with o.draftReply.
   const replying = (v) => {
     if (v.reply) return v.reply.querySelector("textarea").focus();
     const close = () => { v.reply.remove(); v.reply = null; };
-    const drafts = o.draftReply && ((text) => h("button", { class: "btn btn-sm", type: "button", title: "Send it with your review, its comments and verdict",
-      onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }, "Add to review"));
+    const drafts = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
     v.reply = composerBox("Reply in Markdown", "Reply", { ask: s.ask, button: "Reply", cancel: close, extra: drafts }, (text, picker, done) => {
       const was = atBottom();
       return api("POST", chat + "/threads/" + v.t.id + "/messages", { body: text.value, ...asking(picker) }).then((m) => {
@@ -488,7 +488,7 @@ export function threadBoard(s, o) {
     const form = h("form", { class: "app-pane-composer" });
     const picker = ask ? asker(form, text) : null;
     mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
-    const send = picker || !button ? null : h("button", { class: "btn btn-primary btn-sm", type: "submit", title: button + " (Enter), in Markdown; Shift+Enter starts a new line" }, button);
+    const send = picker || !button ? null : primaryButton(button, { size: "xs", type: "submit", title: button + " (Enter), in Markdown; Shift+Enter starts a new line" });
     let busy = false;
     text.addEventListener("input", grow);
     s.takeFiles?.(text, failed);
@@ -500,8 +500,8 @@ export function threadBoard(s, o) {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       busy = true;
-      if (send) send.disabled = true;
-      submit(text, picker, () => { busy = false; if (send) send.disabled = false; }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
+      if (send) showBusy(send);
+      submit(text, picker, () => { busy = false; if (send) showReady(send); }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
     });
     form.append(...[picker && picker.tag, markCode(text), extra && extra(text), picker ? picker.ask : send].filter(Boolean));
     return form;
@@ -563,7 +563,7 @@ export async function conversation(s, signal) {
   live.hidden = true;
   const list = h("div", { class: "app-pane-threads" });
   const empty = gone ? goneState(s) : noConversation(s);
-  const more = h("button", { class: "btn btn-ghost btn-sm", type: "button", hidden: true }, "Older threads");
+  const more = ghostButton("Older threads", { size: "xs", hidden: true });
   const messages = h("div", { class: "app-pane-messages" }, more, empty, list);
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
   const atBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24;
@@ -577,7 +577,7 @@ export async function conversation(s, signal) {
     messages.scrollTop += messages.scrollHeight - height;
     next = p.next;
     more.hidden = !next;
-    more.onclick = () => { more.disabled = true; apiPage(next).then(show).catch(fail).finally(() => { more.disabled = false; }); };
+    more.onclick = () => { showBusy(more); apiPage(next).then(show).catch(fail).finally(() => { showReady(more); }); };
   };
   // reveal opens the thread the page's address names, by its ID (#thread-) or one of its messages' (#message-), and
   // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/pane.js
@@ -592,14 +592,14 @@ export async function conversation(s, signal) {
     if (!threadID && !messageID) return void (missing.hidden = true);
     const shown = () => messageID ? [...threadViews.values()].find((v) => v.messages.has(messageID)) : threadViews.get(threadID);
     while (!shown() && next) {
-      more.disabled = true;
+      showBusy(more);
       try {
         show(await apiPage(next));
       } catch (err) {
         fail(err);
         return;
       } finally {
-        more.disabled = false;
+        showReady(more);
       }
     }
     const v = shown();

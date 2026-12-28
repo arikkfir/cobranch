@@ -14,6 +14,7 @@ import { bareSidebar, sidebar } from "./sidebar.js";
 import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
+import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 
 export function showCard(...children) {
   leave();
@@ -26,21 +27,17 @@ export function signOut() {
 }
 
 export function notFound(slug) {
-  showCard(h("h2", { class: "section-header-title" }, "No such organization"), h("p", { class: "muted-paragraph" }, "There is no organization ", h("code", {}, slug), " that you may see."), h("a", { class: "btn", href: base, "data-nav": "" }, "Back"));
+  showCard(h("h2", { class: "section-header-title" }, "No such organization"), h("p", { class: "muted-paragraph" }, "There is no organization ", h("code", {}, slug), " that you may see."), secondaryButton("Back", { size: "m", href: base, "data-nav": "" }));
 }
 
 // themeNames name the themes lib/theme.js knows.
 export const themeNames = { light: "Light", dark: "Dark", system: "System" };
 
-// themeSwitch is the theme as a segmented control (Light, Dark, System), which changes it at once and saves it with
-// the person; saved hears how each save ended, null or its error, which the avatar menu's switch leaves to Preferences
-// to report.
-export function themeSwitch(onSaved = () => {}) {
-  const buttons = themes.map((value) => h("button", { type: "button", "aria-pressed": String(theme() === value), onclick: () => {
-    setTheme(value).then(() => onSaved(null), onSaved);
-    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(themes[i] === value)));
-  } }, themeNames[value]));
-  return h("div", { class: "segmented", role: "group", "aria-label": "Theme" }, buttons);
+// themeSwitch is the theme as a segmented control of size (Light, Dark, System), which changes it at once and saves it
+// with the person; onSaved hears how each save ended, null or its error, which the avatar menu's switch leaves to
+// Preferences to report.
+export function themeSwitch({ size = "m", onSaved = () => {} } = {}) {
+  return segmentedControl("Theme", themes.map((value) => ({ value, words: themeNames[value] })), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved), { size });
 }
 
 // userMenu opens the avatar menu (App/User menu): who is signed in, their Account, the theme, their Preferences and
@@ -50,7 +47,7 @@ function userMenu(anchor) {
   popover(anchor, "end", (close) => [
     h("div", { class: "app-user-menu-who" }, h("strong", {}, me.displayName), email ? h("span", {}, email) : null),
     h("a", { class: "menu-item", href: base + "settings", "data-nav": "", role: "menuitem", onclick: close }, icon("user"), h("span", {}, "Account")),
-    h("div", { class: "app-user-menu-theme" }, h("span", {}, "Theme"), themeSwitch()),
+    h("div", { class: "app-user-menu-theme" }, h("span", {}, "Theme"), themeSwitch({ size: "s" })),
     h("a", { class: "menu-item", href: base + "settings/preferences", "data-nav": "", role: "menuitem", onclick: close }, icon("cog"), h("span", {}, "Preferences")),
     h("hr", { class: "menu-divider" }),
     h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem", onclick: () => { close(); signOut(); } }, icon("log-out"), h("span", {}, "Log out")),
@@ -84,12 +81,11 @@ let shell = null;
 const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: "/" + location.pathname.slice(base.length) + location.search });
 
 function build() {
-  const menu = h("button", { class: "icon-btn icon-btn-ghost app-sidebar-toggle", type: "button", "aria-label": "Menu", title: "Menu",
-    onclick: () => shell.root.classList.toggle("app-sidebar-open") }, icon("menu"));
+  const menu = iconButton("menu", "Menu", { size: 32, class: "app-sidebar-toggle", onclick: () => shell.root.classList.toggle("app-sidebar-open") });
   // A signed-out visitor has no account to open: Sign in takes its place, and comes back to the page they read.
   const viewer = me ? h("button", { class: "app-avatar-button", type: "button", "aria-haspopup": "menu", "aria-label": "Your account, " + me.displayName, title: me.displayName,
     onclick: () => userMenu(viewer) }, avatar(me.displayName, false, 24))
-    : h("a", { class: "btn btn-primary btn-sm", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } }, "Sign in");
+    : primaryButton("Sign in", { size: "xs", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } });
   const crumbs = h("ol");
   const content = h("div", { class: "app-content" });
   setScroller(content);

@@ -13,4 +13,3 @@
 .mirror-line > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mirror-line > code, .mirror-sync > code { font: var(--text-code-regular); }
 .mirror-sync { display: grid; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.mirror-host { width: 240px; }

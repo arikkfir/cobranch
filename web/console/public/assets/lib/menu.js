@@ -5,6 +5,7 @@
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { showPopover } from "./popovers.js";
+import { valueButton } from "./ui/actions.js";
 
 let open = null; // the menu open now: { el, anchor, close }
 
@@ -33,7 +34,7 @@ export function popover(anchor, align, build, kind = "", onClose = null) {
     if (onClose) onClose(escaped === true);
   };
   const outside = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) close(); };
-  const items = () => [...el.querySelectorAll(".menu-item:not([disabled]), .segmented button")];
+  const items = () => [...el.querySelectorAll(".menu-item:not([disabled]), .segment")];
   const keys = (e) => {
     if (e.key === "Escape") {
       close(true);
@@ -117,14 +118,13 @@ export function showSaving(button, content, done) {
 // saving reports whether button shows a change saving (showSaving), when it doesn't open its menu.
 export const saving = (button) => button.ariaBusy === "true";
 
-// checkButton is a value of several choices (each as checkMenu takes it) shown as a small ghost button, the names of
+// checkButton is a value of several choices (each as checkMenu takes it) shown as an XS Value button, the names of
 // those checked or empty when none is, that opens them as a check menu. Once the menu closes with a change, it shows
 // the choices now checked saving (showSaving) until save(added, removed) settles. It is the Console's control for any
 // value that holds several choices and saves by itself: roles, labels.
 export function checkButton({ choices, save, empty, align = "start", keepOne = false, why = "", ...attrs }) {
   const names = (picked) => picked.map((c) => c.name).join(", ") || empty;
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu", ...attrs },
-    names(choices.filter((c) => c.checked)), icon("chevron-down"));
+  const button = valueButton(names(choices.filter((c) => c.checked)), { size: "xs", menu: true, ...attrs });
   button.addEventListener("click", () => saving(button) || checkMenu(button, align, choices,
     (added, removed, picked) => showSaving(button, names(picked), save(added, removed)), { keepOne, why }));
   return button;

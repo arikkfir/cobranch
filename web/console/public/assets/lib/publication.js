@@ -7,7 +7,7 @@ import { api, apiPage } from "./api.js";
 import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fromNow, capitalized, plural, shortSHA, whenExactly } from "./format.js";
+import { fromNow, capitalized, commitLink, plural, shortSHA, whenExactly } from "./format.js";
 import { field, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
@@ -15,6 +15,7 @@ import { previewButton } from "./preview.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
+import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -98,10 +99,9 @@ export async function publicationReport(scope, { at, fail }) {
   // can't tell.
   const whoIs = (id) => names.get(id);
   const since = logs ? logFindingsSection(logList, logs, at, whoIs, fail) : null;
-  const start = (primary) => h("button", { class: "btn" + (primary ? " btn-primary" : ""), type: "button",
-    onclick: () => api("POST", checks, {}).then(render).catch(fail) }, "Start check");
+  const start = (button) => button("Start check", { onclick: () => api("POST", checks, {}).then(render).catch(fail) });
   if (!page.data.checks.length) {
-    return { lists, elements: [h("div", { class: "publication-report" }, sectionHeader(scope, previews, start(true)),
+    return { lists, elements: [h("div", { class: "publication-report" }, sectionHeader(scope, previews, start(primaryButton)),
       h("div", { class: "card empty-centred" }, emptyState("shield-check", "No check yet",
         repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
           : "Start one to see what making " + org.name + " public would show of it.")), since)] };
@@ -115,7 +115,7 @@ export async function publicationReport(scope, { at, fail }) {
   const decide = (f, decision) => api("PATCH", item + "/findings/" + f.id, { decision },
     { "If-Match": '"' + f.version + '"', "Content-Type": "application/merge-patch+json" }).then(render).catch(fail);
   return { lists, elements: [h("div", { class: "publication-report" },
-    sectionHeader(scope, previews, running ? null : start(failed || check.stale)),
+    sectionHeader(scope, previews, running ? null : start(failed || check.stale ? primaryButton : secondaryButton)),
     waitingBanner(mirrors.filter((m) => m.state === "active" && m.visibility === "public" && !m.publicationCleared), running, failed),
     check.stale && !failed && !check.openFindingCount ? staleBanner(scope) : null,
     checkCard(check, whoIs),
@@ -193,9 +193,9 @@ function findingsCard(findings, whereOf, whoIs, decide) {
     h("td", { class: "cell-two-lines" }, ...found(f)),
     h("td", { class: "cell-two-lines" }, ...whereOf(f)),
     h("td", {}, decisionBadge(f, whoIs)),
-    h("td", { class: "cell-actions" }, f.decision ? ghost("Reopen", "Take the decision back", () => decide(f, null))
-      : [ghost("Mark fixed", "It's gone from what would be published, or rotated, so publishing it harms nobody", () => decide(f, "fixed")),
-        ghost("Dismiss", "It's no secret", () => decide(f, "dismissed"))]));
+    h("td", { class: "cell-actions" }, f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
+      : [ghostButton("Mark fixed", { size: "xs", title: "It's gone from what would be published, or rotated, so publishing it harms nobody", onclick: () => decide(f, "fixed") }),
+        ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })]));
   return h("div", { class: "card" }, findingsTable(h("tbody", {}, findings.map(row))));
 }
 
@@ -203,8 +203,6 @@ function findingsCard(findings, whereOf, whoIs, decide) {
 const findingsTable = (body) => h("table", { class: "table publication-findings" },
   h("thead", {}, h("tr", {}, h("th", {}, "Found"), h("th", {}, "Where"), h("th", {}, "Decision"), h("th", { "aria-label": "Actions" }))), body);
 
-// ghost is a small ghost button, labelled label with title for its tooltip, that runs onclick.
-const ghost = (label, title, onclick) => h("button", { class: "btn btn-ghost btn-sm", type: "button", title, onclick }, label);
 
 // foundName names what f found: a stored secret by its name, a file no check reads, or what people call what a pattern
 // finds.
@@ -236,13 +234,13 @@ function logFindingsSection(list, first, at, whoIs, fail) {
       h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
       f.reason ? h("span", {}, "Why: " + f.reason) : null),
     h("td", {}, decisionBadge(f, whoIs)),
-    h("td", { class: "cell-actions" }, f.decision ? ghost("Reopen", "Take the decision back", () => decideLogFinding(list, f, null, null).then(render).catch(fail))
-      : [ghost("Mark fixed", "It's rotated, so it works no more", () => askWhy(list, f, "fixed")), ghost("Dismiss", "It's no secret", () => askWhy(list, f, "dismissed"))]));
+    h("td", { class: "cell-actions" }, f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
+      : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })]));
   const rows = h("tbody", {}, first.data.findings.map(row));
   let next = first.next;
-  const older = h("button", { class: "btn btn-ghost btn-sm publication-older", type: "button", hidden: !next, onclick: async () => {
+  const older = ghostButton("Older findings", { size: "xs", class: "publication-older", hidden: !next, onclick: async () => {
     follows(null);
-    older.disabled = true;
+    showBusy(older);
     try {
       const page = await apiPage(next);
       rows.append(...page.data.findings.map(row));
@@ -251,9 +249,9 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     } catch (err) {
       fail(err);
     } finally {
-      older.disabled = false;
+      showReady(older);
     }
-  } }, "Older findings");
+  } });
   return h("section", { class: "publication-since" },
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Since it turned public"),
       h("p", { class: "section-header-description" }, "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."))),
@@ -272,7 +270,7 @@ export function logFindingsBanner(findings, report) {
   return banner("warning", "Its logs hold what looks like " + (many ? findings.length + " secrets" : "a secret"),
     foundName(f) + " in the log of " + f.container + ", line " + f.line + (many ? ", and " + (findings.length - 1) + " more" : "") +
       ". The repository is public, so a visitor may have read " + (many ? "them: rotate each" : "it: rotate it") + ", then mark it fixed, or dismiss it if it is no secret.",
-    h("a", { class: "btn btn-ghost btn-sm", href: report, "data-nav": "" }, "Open Publication"));
+    ghostButton("Open Publication", { size: "xs", href: report, "data-nav": "" }));
 }
 
 // decideLogFinding records decision (fixed, dismissed, or null to reopen) of f, one of the log findings at list, and
@@ -297,10 +295,9 @@ function askWhy(list, f, decision) {
 // line.
 function where(f, at, org) {
   const line = f.line ? ", line " + f.line : "";
-  const commit = (sha) => h("a", { href: at.commit(sha), "data-nav": "" }, shortSHA(sha));
   if (f.object === "file") {
     return [f.commitSHA ? h("a", { href: at.blob(f.commitSHA, f.path), "data-nav": "" }, h("code", {}, f.path)) : h("code", {}, f.path),
-      h("span", {}, "A file" + line, f.commitSHA ? [" · brought in by ", commit(f.commitSHA)] : null, f.occurrenceCount > 1 ? ", in " + f.occurrenceCount + " versions" : "")];
+      h("span", {}, "A file" + line, f.commitSHA ? [" · brought in by ", commitLink(at, f.commitSHA)] : null, f.occurrenceCount > 1 ? ", in " + f.occurrenceCount + " versions" : "")];
   }
   if (f.object === "commit") {
     const sha = f.commitSHA || f.objectSHA;
@@ -309,12 +306,12 @@ function where(f, at, org) {
   if (f.object === "tag") return [h("code", {}, f.path || shortSHA(f.objectSHA)), h("span", {}, "An annotated tag's message" + line)];
   if (f.object === "ref") {
     // A branch names a commit, which the finding links; a tag alone may name an annotated tag, which has no page.
-    return [f.commitSHA ? commit(f.commitSHA) : h("code", {}, shortSHA(f.objectSHA)),
+    return [f.commitSHA ? link(shortSHA(f.commitSHA), at.commit(f.commitSHA), { "data-nav": "" }) : h("code", {}, shortSHA(f.objectSHA)),
       h("span", {}, "The name of " + (f.occurrenceCount > 1 ? count(f.occurrenceCount) + " refs that point" : "a branch or tag that points") + " at it")];
   }
   const [name, what] = rowPlace(f, at, org);
   const among = f.object === "artifact" ? " of its versions" : " of its job's runs";
-  return [name, h("span", {}, what + line, f.commitSHA && f.object !== "review" ? [" · on ", commit(f.commitSHA)] : null,
+  return [name, h("span", {}, what + line, f.commitSHA && f.object !== "review" ? [" · on ", commitLink(at, f.commitSHA)] : null,
     f.occurrenceCount > 1 ? ", in " + count(f.occurrenceCount) + among : "")];
 }
 
@@ -327,24 +324,24 @@ const fields = { slug: "URL name", name: "name", description: "description", sum
 // after its live status icon, and what of it holds
 // the finding.
 function rowPlace(f, at, org) {
-  const link = (href, label) => h("a", { href, "data-nav": "" }, label);
+  const pageLink = (href, words) => link(words, href, { "data-nav": "" });
   const field = fields[f.field] || f.field;
-  const issue = () => h("span", {}, issueIcon(org.slug, { number: f.objectNumber }), "\u00a0", link(base + org.slug + "/issues/" + f.objectNumber, org.issueKey + "-" + f.objectNumber));
+  const issue = () => h("span", {}, issueIcon(org.slug, { number: f.objectNumber }), "\u00a0", pageLink(base + org.slug + "/issues/" + f.objectNumber, org.issueKey + "-" + f.objectNumber));
   switch (f.object) {
     case "organization": return [h("span", {}, org.name), "Its " + field];
     case "repository": return [h("span", {}, "This repository"), "Its " + field];
     case "annotation": return [h("code", {}, f.path), "An annotation's " + field];
-    case "run": return [link(at.run(f.objectNumber), "Run #" + f.objectNumber), "Its " + field];
-    case "log": return [link(at.run(f.objectNumber), "Run #" + f.objectNumber), "The log of " + f.path];
+    case "run": return [pageLink(at.run(f.objectNumber), "Run #" + f.objectNumber), "Its " + field];
+    case "log": return [pageLink(at.run(f.objectNumber), "Run #" + f.objectNumber), "The log of " + f.path];
     case "issue": return [issue(), "Its " + field];
     case "label": return [h("code", {}, f.path), "A label's " + field];
     case "comment": return f.objectNumber ? [issue(), "A comment in its chat"]
-      : [h("span", {}, at.branchIcon({ name: f.path }), "\u00a0", link(at.branchPage(f.path), h("code", {}, f.path))), "A comment in the branch's chat"];
-    case "review": return [link(at.commit(f.commitSHA), "Review of " + shortSHA(f.commitSHA)), "Its " + field];
+      : [h("span", {}, at.branchIcon({ name: f.path }), "\u00a0", pageLink(at.branchPage(f.path), h("code", {}, f.path))), "A comment in the branch's chat"];
+    case "review": return [pageLink(at.commit(f.commitSHA), "Review of " + shortSHA(f.commitSHA)), "Its " + field];
     case "delivery": return [h("span", {}, "Delivery #" + f.objectNumber), "Its " + field];
-    case "environment": return [link(at.environment(f.objectID), h("code", {}, f.path)), "An environment's " + field];
-    case "branch": return [link(at.archived(f.objectID), "An archived branch"), "Its " + field];
-    case "artifact": return [link(artifactHref(org, { id: f.objectID }, f.objectNumber), f.objectNumber ? "Artifact, version " + f.objectNumber : "Artifact"),
+    case "environment": return [pageLink(at.environment(f.objectID), h("code", {}, f.path)), "An environment's " + field];
+    case "branch": return [pageLink(at.archived(f.objectID), "An archived branch"), "Its " + field];
+    case "artifact": return [pageLink(artifactHref(org, { id: f.objectID }, f.objectNumber), f.objectNumber ? "Artifact, version " + f.objectNumber : "Artifact"),
       "Its " + field];
     default: return [h("span", {}, f.object), field ? "Its " + field : ""];
   }
@@ -355,7 +352,7 @@ function rowPlace(f, at, org) {
 // only a check that is clean and current does. It follows the check while the dialog is open, and starts one, or
 // opens its report, from its banner.
 export function publicationGate(scope, { onChange }) {
-  const el = h("div", { class: "publication-gate" });
+  const el = h("div");
   let allows = null;
   const tell = (now) => {
     if (now !== allows) onChange(allows = now);
@@ -408,8 +405,8 @@ async function followGate(scope, el, tell) {
 // public, and if not, why, with what to do next: start a check, or open the report to decide its findings.
 function gateBanner(scope, c, start) {
   const name = scopeName(scope);
-  const button = (label) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: start }, label);
-  const report = h("a", { class: "btn btn-ghost btn-sm", href: reportHref(scope), "data-nav": "", onclick: (e) => e.currentTarget.closest("dialog")?.close() }, "Open report");
+  const button = (label) => ghostButton(label, { size: "xs", onclick: start });
+  const report = ghostButton("Open report", { size: "xs", href: reportHref(scope), "data-nav": "", onclick: (e) => e.currentTarget.closest("dialog")?.close() });
   if (!c) return bannerLedBy(icon("shield-check"), "info", "No publication check yet", "Cobranch first reads everything " + name + " would publish for what looks like a secret.", button("Start check"));
   if (unfinished(c)) return bannerLedBy(icon("loader-circle"), "info", "The publication check is running", "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean.");
   if (c.state === "failed") return banner("danger", "The newest publication check failed", c.reason || "Check again.", button("Check again"));

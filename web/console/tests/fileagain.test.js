@@ -107,9 +107,7 @@ test("a file drawn again keeps the view its reader picked", async (t) => {
       shown = [];
       shown = await file("a.md", false);
       const button = byClass(shown, "file-views").children.find((b) => textOf(b) === c.picked);
-      button.listeners.click({ currentTarget: button });
-      // The page's view reads a button's text as a browser gives it, its children's.
-      byClass(shown, "file-views").children.forEach((b) => { b.textContent = textOf(b); b.children = []; });
+      button.listeners.click();
       const sections = await file("a.md", c.again);
       assert.equal(textOf(byClass(sections, "file-views").children.find((b) => b.getAttribute("aria-pressed") === "true")), c.want);
       assert.equal(byClass(sections, "file-card-document").hidden, c.want === "Source");

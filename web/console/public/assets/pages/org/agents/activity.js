@@ -1,5 +1,5 @@
 import { apiPage } from "../../../lib/api.js";
-import { dollars, eventIcon, eventParts, eventText, events, micros, taskLink, taskTitle, usd } from "../../../lib/agent.js";
+import { dollars, eventIcon, eventParts, eventText, events, micros, taskTitle, taskTitleLink, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { ago, plural, shownTask } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
@@ -54,7 +54,7 @@ async function showActivity(org, main) {
     h("td", { class: "cell-muted" }, ago(e.at)),
     h("td", {}, principal(e.task.agent, { agent: true, org })),
     h("td", {}, h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, (p) => principal(p, { machine: e.task.kind === "job" }))))),
-    h("td", {}, taskLink(org, e.task, "activity-task", "#" + e.task.number + " " + taskTitle(e.task))),
+    h("td", {}, taskTitleLink(org, e.task, "activity-task")),
     h("td", { class: "cell-number cell-mono" }, ended(e) ? dollars(e.task.spentUSD) : "–"));
   const rows = all.map(row);
   const table = h("table", { class: "table activity-table" }, h("thead", {}, h("tr", {}, h("th", {}, "When"), h("th", {}, "Agent"), h("th", {}, "Event"),

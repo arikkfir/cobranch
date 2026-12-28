@@ -17,8 +17,10 @@ class Element {
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners[type] = fn; }
   append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
+  prepend(...children) { this.replaceChildren(...children, ...this.children); }
   replaceChildren(...children) { this.children = []; this.append(...children); }
   replaceWith(el) { this.parent.children.splice(this.parent.children.indexOf(this), 1, el); el.parent = this.parent; }
+  remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
   querySelector(tag) { return this.querySelectorAll(tag)[0] || null; }
   querySelectorAll(tag) { return all(this).filter((el) => el !== this && el.tagName === tag); }
   focus() { focused = this; }

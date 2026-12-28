@@ -10,6 +10,7 @@ import { icon } from "./icons.js";
 import { pause, readTagged, untilShown } from "./live.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
+import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 
 // planAnswers follows the work of an issue's agent at the API's path until signal stops it, for the messages of the
 // issue's conversation: it answers of(message, thread), the element that goes under one of an agent's messages, which
@@ -38,10 +39,13 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
   };
   // send answers slot's plan, which shows as the API then answers it.
   const send = (slot, plan, answer, body) => {
-    const buttons = slot.el.querySelectorAll("button");
-    buttons.forEach((b) => { b.disabled = true; });
+    // The first button sends it; the others wait.
+    const [sender, ...others] = slot.el.querySelectorAll("button");
+    showBusy(sender);
+    others.forEach((b) => { b.disabled = true; });
     return api("POST", path + "/plans/" + plan.number + "/" + answer, body).then(show, (err) => {
-      buttons.forEach((b) => { b.disabled = false; });
+      showReady(sender);
+      others.forEach((b) => { b.disabled = false; });
       fail(err, slot.thread);
     });
   };
@@ -49,12 +53,12 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
   // can read what they would approve, and Ask for changes, which opens what to ask for.
   const waiting = (slot, plan) => {
     const actions = h("div", { class: "plan-answer-actions" },
-      slot.message.deletedAt ? null : h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => send(slot, plan, "approve") }, "Approve"),
-      h("button", { class: "btn btn-sm", type: "button", onclick: () => {
+      slot.message.deletedAt ? null : primaryButton("Approve", { size: "xs", onclick: () => send(slot, plan, "approve") }),
+      secondaryButton("Ask for changes", { size: "xs", onclick: () => {
         const form = asking(slot, plan, () => form.replaceWith(actions));
         actions.replaceWith(form);
         form.querySelector("textarea").focus();
-      } }, "Ask for changes"));
+      } }));
     return [answerLine(plan), actions];
   };
   const asking = (slot, plan, cancel) => {
@@ -63,8 +67,8 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
     return h("form", { class: "plan-answer-form", onsubmit: (e) => {
       e.preventDefault();
       send(slot, plan, "request-changes", { body: text.value });
-    } }, markCode(text), h("div", { class: "plan-answer-actions" }, h("button", { class: "btn btn-primary btn-sm", type: "submit" }, "Ask for changes"),
-      h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: cancel }, "Cancel")));
+    } }, markCode(text), h("div", { class: "plan-answer-actions" }, primaryButton("Ask for changes", { size: "xs", type: "submit" }),
+      ghostButton("Cancel", { size: "xs", onclick: cancel })));
   };
   // follow reads the work again as it changes. An issue without any stops it, until an agent posts again, and so does a
   // viewer who may not read it.

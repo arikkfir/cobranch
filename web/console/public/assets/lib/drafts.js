@@ -7,6 +7,7 @@ import { plural } from "./format.js";
 import { avatar } from "./icons.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { me } from "./state.js";
+import { ghostButton, primaryButton } from "./ui/actions.js";
 import { threadDraft, threadForm } from "./ui/code.js";
 
 // reviewDrafts holds the comments and replies a reviewer drafted on a branch's changes, by repository, branch and
@@ -58,8 +59,7 @@ export function draftForm(body, placeholder, label, done, cancel) {
     e.preventDefault();
     if (text.value.trim()) done(text.value);
   };
-  const form = threadForm(markCode(mentionMenu(text)), [h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: cancel }, "Cancel"),
-    h("button", { class: "btn btn-sm btn-primary", type: "submit" }, label)], submit);
+  const form = threadForm(markCode(mentionMenu(text)), [ghostButton("Cancel", { size: "xs", onclick: cancel }), primaryButton(label, { size: "xs", type: "submit" })], submit);
   text.value = body; // once its code is marked, which draws what it is set to
   return form;
 }
@@ -69,7 +69,7 @@ export function draftForm(body, placeholder, label, done, cancel) {
 export function draftCard(list, d, changed, removed) {
   const card = h("div", {});
   const shown = () => card.replaceChildren(threadDraft(avatar(me ? me.displayName : "You", false, 24), d.body,
-    [h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: edit }, "Edit"), h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: remove }, "Remove")]));
+    [ghostButton("Edit", { size: "xs", onclick: edit }), ghostButton("Remove", { size: "xs", onclick: remove })]));
   const edit = () => {
     const form = draftForm(d.body, "", "Save", (body) => { d.body = body; shown(); changed(); }, shown);
     card.replaceChildren(form);

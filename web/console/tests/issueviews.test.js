@@ -193,21 +193,22 @@ test("editedCondition", () => {
 
 test("conditionWords, sortWords and groupWords", () => {
   const tt = [
-    { name: "statuses", c: closed, want: "Status is not Delivered, Canceled" },
-    { name: "the viewer and someone since gone", c: { property: "assignee", operator: "any_of", values: ["me", "u9"] }, want: "Assignee is me, someone" },
-    { name: "nobody, by the viewer's own ID too", c: { property: "assignee", operator: "any_of", values: ["none", "u1"] }, meID: "u1", want: "Assignee is nobody, me" },
-    { name: "more than three", c: { property: "priority", operator: "any_of", values: ["urgent", "high", "medium", "low"] }, want: "Priority is Urgent, High and 2 more" },
-    { name: "labels and repositories by name", c: { property: "labels", operator: "is", values: ["l2"] }, want: "Labels is Api" },
-    { name: "a repository", c: { property: "repository", operator: "none_of", values: ["r2", "none"] }, want: "Repository is not api, no repository" },
-    { name: "a kind", c: { property: "kind", operator: "is", values: ["epic"] }, want: "Kind is epic" },
-    { name: "epics by their numbers or their keys, and none", c: { property: "epic", operator: "any_of", values: ["9", "ACME-3", "none"] }, want: "Epic is A public API, Dark mode, no epic" },
-    { name: "epics that aren't read", c: { property: "epic", operator: "any_of", values: ["55", "ACME-56"] }, want: "Epic is an epic, ACME-56" },
-    { name: "where the agent stands, and no agent", c: { property: "agent", operator: "any_of", values: ["needs_you", "asleep", "none"] }, want: "Agent is Needs you, Asleep, no agent" },
-    { name: "no value", c: { property: "branches", operator: "is_not_set" }, want: "Branches is not set" },
-    { name: "issues by their keys", c: { property: "identifier", operator: "any_of", values: ["ACME-1", "ACME-2"] }, want: "Identifier is ACME-1, ACME-2" },
-    { name: "text, which a view saved through the API may hold", c: { property: "text", operator: "contains", values: ["footer"] }, want: "Text contains “footer”" },
+    { name: "statuses", c: closed, want: ["Status", "is not", "Delivered, Canceled"] },
+    { name: "the viewer and someone since gone", c: { property: "assignee", operator: "any_of", values: ["me", "u9"] }, want: ["Assignee", "is", "me, someone"] },
+    { name: "nobody, by the viewer's own ID too", c: { property: "assignee", operator: "any_of", values: ["none", "u1"] }, meID: "u1", want: ["Assignee", "is", "nobody, me"] },
+    { name: "more than three", c: { property: "priority", operator: "any_of", values: ["urgent", "high", "medium", "low"] }, want: ["Priority", "is", "Urgent, High and 2 more"] },
+    { name: "labels and repositories by name", c: { property: "labels", operator: "is", values: ["l2"] }, want: ["Labels", "is", "Api"] },
+    { name: "a repository", c: { property: "repository", operator: "none_of", values: ["r2", "none"] }, want: ["Repository", "is not", "api, no repository"] },
+    { name: "a kind", c: { property: "kind", operator: "is", values: ["epic"] }, want: ["Kind", "is", "epic"] },
+    { name: "epics by their numbers or their keys, and none", c: { property: "epic", operator: "any_of", values: ["9", "ACME-3", "none"] }, want: ["Epic", "is", "A public API, Dark mode, no epic"] },
+    { name: "epics that aren't read", c: { property: "epic", operator: "any_of", values: ["55", "ACME-56"] }, want: ["Epic", "is", "an epic, ACME-56"] },
+    { name: "where the agent stands, and no agent", c: { property: "agent", operator: "any_of", values: ["needs_you", "asleep", "none"] }, want: ["Agent", "is", "Needs you, Asleep, no agent"] },
+    { name: "branches by how many it lists", c: { property: "branches", operator: "any_of", values: ["b1", "b2"] }, want: ["Branches", "is", "one of 2"] },
+    { name: "no value", c: { property: "branches", operator: "is_not_set" }, want: ["Branches", "is not set"] },
+    { name: "issues by their keys", c: { property: "identifier", operator: "any_of", values: ["ACME-1", "ACME-2"] }, want: ["Identifier", "is", "ACME-1, ACME-2"] },
+    { name: "text, which a view saved through the API may hold", c: { property: "text", operator: "contains", values: ["footer"] }, want: ["Text", "contains", "“footer”"] },
   ];
-  for (const { name, c, meID, want } of tt) assert.equal(conditionWords(c, choices, meID), want, name);
+  for (const { name, c, meID, want } of tt) assert.deepEqual(conditionWords(c, choices, meID), want, name);
   assert.deepEqual([sortWords([]), sortWords([], true), sortWords(["-priority", "title"], true), groupWords([]), groupWords(["status", "assignee"])],
     ["Newest first", "Manual", "Priority, Subject line", "None", "Status, Assignee"]);
 });

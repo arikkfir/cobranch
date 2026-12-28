@@ -73,6 +73,7 @@ function all(el, match, out = []) {
 const find = (el, match) => all(el, match)[0] || null;
 const hasClass = (name) => (el) => typeof el.className === "string" && el.className.split(" ").includes(name);
 const isCount = (el) => el.tagName === "span" && / threads?$/.test(el.getAttribute("aria-label"));
+const labelled = (name) => (el) => el.getAttribute("aria-label") === name;
 // textOf is the text el and what it holds show, hidden parts left out.
 const textOf = (el) => typeof el !== "object" || !el ? String(el ?? "") : el.hidden ? "" : [el.children].flat(Infinity).map(textOf).join("") + (el.children.length ? "" : el.textContent);
 const button = (el, label) => find(el, (b) => b.tagName === "button" && textOf(b) === label);
@@ -160,7 +161,7 @@ const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
 async function drawn() {
   const [parts] = await diffView(branch + "/diff", at, null, { chat: branch + "/chat", post: true, moderate: true }, null, null, null);
   const [list, , cards] = parts.children.find((el) => el.className === "diff-body").children;
-  return { rows: list.children[1].children, cards: cards.children, list, body: cards, switcher: find(parts, hasClass("diff-shown")), layout: find(parts, hasClass("diff-layout")), note: find(parts, hasClass("diff-left-out")) };
+  return { rows: list.children[1].children, cards: cards.children, list, body: cards, switcher: find(parts, labelled("Files shown")), layout: find(parts, labelled("Layout")), note: find(parts, hasClass("diff-left-out")) };
 }
 // placed is where a card shows its threads: those at its top and those under its lines, each folded or open.
 const placed = (card) => {

@@ -18,9 +18,11 @@ class Element {
   set value(v) { this.picked = v; }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.get(k) ?? null; }
+  removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
   dispatchEvent(e) { for (const fn of this.listeners[e.type] || []) fn(e); }
   append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
+  prepend(...children) { this.replaceChildren(...children, ...this.children); }
   replaceChildren(...children) { this.children = []; this.append(...children); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   contains(el) { return all(this).includes(el); }

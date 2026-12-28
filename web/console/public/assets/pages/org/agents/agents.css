@@ -1,6 +1,6 @@
 /* The Agents pages (pages/org/agents.js, its tabs, lib/agent.js, lib/task.js): an agent's page with its header, task
    rows and facts, a task's page with its transcript and spend, the month's figures, an agent's costliest task against
-   its cap, and the events of the Activity tab. Tokens and components.css's components only; the task Row, the Turn
+   its cap, and the events of the Activity tab. Tokens and components.css's and ui/'s components only; the task Row, the Turn
    and the Stat are frames of the agent's screens, not components of the design system, and the facts are Fact rows
    with the cards' own label and dividers. */
 
@@ -55,7 +55,6 @@ a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-
 /* Agents · Activity: the agent, the event with its icon, and the task, a link. */
 .activity-event { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .activity-event > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 480px; }
-.table td a.activity-task { color: var(--color-fg-link); }
 
 /* Agents · Quotas: the month's figures (the screen's frames named Stat, not the Stat component), four across. */
 .quotas-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-16); }

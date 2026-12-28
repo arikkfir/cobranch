@@ -28,8 +28,8 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Agents and conversations | 59      | 20      | 39         | 0     |
 | Artifacts                | 23      | 9       | 14         | 0     |
 | Settings                 | 66      | 26      | 40         | 0     |
-| Sign-in and public       | 38      | 17      | 21         | 0     |
-| **All**                  | **600** | **240** | **353**    | **7** |
+| Sign-in and public       | 38      | 18      | 20         | 0     |
+| **All**                  | **600** | **241** | **352**    | **7** |
 
 ## Waiting for the owner's yes
 
@@ -952,5 +952,5 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | P34 | A dialog's failure at its top, kept open to try again; its action busy           | Draw first | Failure and busy are not drawn                         | Restyle: overlay | `lib/dialog.js`                  |
 | P35 | Fields: help, error, disabled, read-only, Copy field                             | Draw first | Disabled, read-only and an error's words are not drawn | Restyle: forms   | `lib/forms.js`                   |
 | P36 | What can't be undone asks for the name typed                                     | Keep       | Drawn                                                  | Restyle: overlay | `lib/danger.js`                  |
-| P37 | Buttons disabled, with why on hover; busy                                        | Draw first | Not drawn                                              | Restyle: actions | `lib/forms.js`, `components.css` |
+| P37 | Buttons disabled, with why on hover; busy                                        | Keep       | Drawn: Button and Icon button, Disabled and Busy       | Restyle: actions | `lib/ui/actions.js`              |
 | P38 | Menus of several choices, saved on closing; the last one locked, with why; Mixed | Draw first | Not drawn                                              | Restyle: overlay | `lib/menu.js`                    |

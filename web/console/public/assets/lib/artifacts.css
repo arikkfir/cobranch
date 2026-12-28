@@ -16,7 +16,5 @@
 @media (max-width: 1024px) {
   .artifact-columns { grid-template-columns: minmax(0, 1fr); }
 }
-.artifact-scope { width: 240px; }
-.artifact-scope > button { flex: 1; }
 .artifact-header { min-width: 0; }
 .artifact-origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -9,6 +9,7 @@ import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
 import { noRuns, runStatuses, runsTable } from "../../lib/runs.js";
 import { base, follows } from "../../lib/state.js";
+import { secondaryButton } from "../../lib/ui/actions.js";
 
 export const nav = { label: "Jobs", order: 20 };
 export const accepts = (rest) => rest.length <= 1;
@@ -96,7 +97,7 @@ function jobFilters(path) {
   const params = new URLSearchParams(location.search);
   const pick = (name, any, glyph, choices, word = (value) => value) => {
     const current = params.get(name) || "";
-    const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, icon(glyph), current ? word(current) : any, icon("chevron-down"));
+    const button = secondaryButton(current ? word(current) : any, { glyph, menu: true });
     let choicesRead = null;
     button.addEventListener("click", async () => {
       choicesRead ||= choices().catch((err) => { choicesRead = null; throw err; });
@@ -133,5 +134,5 @@ function noneShown(params) {
   const run = "No run" + (job ? " of " + job : "") + (branch ? " on " + branch : "");
   const filterPhrase = statusPhrases[status] ? run + " " + statusPhrases[status] + (q ? ", matching “" + q + "”" : "") : q ? run + " matches “" + q + "”" : run + " yet";
   return noRuns("list-filter", "No run matches", filterPhrase + ". Clear the filters to see every run.",
-    h("a", { class: "btn", href: base + listPath({ q: "", job: "", branch: "", status: "" }).slice(1), "data-nav": "" }, "Clear filters"));
+    secondaryButton("Clear filters", { href: base + listPath({ q: "", job: "", branch: "", status: "" }).slice(1), "data-nav": "" }));
 }

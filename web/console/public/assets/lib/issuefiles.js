@@ -11,6 +11,7 @@ import { failure, field, radioOption } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
+import { ghostButton, iconButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
@@ -48,7 +49,7 @@ export function filesCard(page, files) {
 
 // addButton is Add files, which opens a menu: files to upload, which add takes, or an artifact that exists.
 function addButton(page, files, add) {
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu" }, icon("plus"), "Add files");
+  const button = ghostButton("Add files", { size: "xs", glyph: "plus", "aria-haspopup": "menu" });
   const pick = () => {
     const picker = h("input", { type: "file", multiple: true, onchange: () => add([...picker.files]) });
     picker.click();
@@ -74,15 +75,14 @@ function fileRow(page, a, write) {
     a.readable ? h("a", { class: "menu-item", role: "menuitem", href: fileHref(org, a, true), download: "", onclick: () => closeMenu() }, icon("external-link"), h("span", {}, "Download")) : null,
     a.manageable && a.openToReaders ? menuItem("lock", "Close to readers", () => change(setOpen(place, tag, false))) : null,
     write ? menuItem("trash-2", "Remove from issue", () => change(api("DELETE", place, undefined, tag)), true) : null].filter(Boolean);
-  const more = items().length ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More for " + a.title, title: "More",
-    onclick: () => popover(more, "end", items, "issue-more-menu") }, icon("ellipsis")) : null;
+  const more = items().length ? iconButton("ellipsis", "More for " + a.title, { "aria-haspopup": "menu", title: "More", onclick: () => popover(more, "end", items, "issue-more-menu") }) : null;
   return h("div", { class: "file-row" }, h("span", { class: "file-row-lead" }, a.readable && isPicture(a) ? h("img", { src: fileHref(org, a), alt: "", loading: "lazy" }) : icon(kinds[a.kind].icon)),
     h("div", { class: "file-row-text" }, a.readable ? h("a", { class: "file-row-name", href: artifactHref(org, a), "data-nav": "" }, a.title) : h("span", { class: "file-row-name" }, a.title),
       h("span", { class: "file-row-meta", title: "Added " + whenExactly(a.attachedAt) },
         separated([typeOf(a), size(a.size), (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt)]))),
     h("div", { class: "file-row-actions" }, a.openToReaders ? h("span", { class: "tag" }, icon("users"), "Everyone who reads this issue")
       : h("span", { class: "tag", title: "Its owner, and those it is shared with, open it" }, icon("lock"), "Its own access"),
-    a.manageable && !a.openToReaders ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }, "Open to readers") : null, more));
+    a.manageable && !a.openToReaders ? ghostButton("Open to readers", { size: "xs", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }) : null, more));
 }
 
 // setOpen opens the file at place, its API path on the issue, to the issue's readers, or closes it.

@@ -57,8 +57,8 @@ globalThis.fetch = async (url) => {
 const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).join(""));
 // all are an element and every element under it.
 const all = (el) => (typeof el === "string" ? [] : [el, ...el.children.flatMap(all)]);
-// commitHrefs are where the commit links under an element go.
-const commitHrefs = (el) => all(el).filter((x) => x.className === "commit-link").map((x) => x.getAttribute("href"));
+// commitHrefs are where the links to a commit under an element go.
+const commitHrefs = (el) => all(el).map((x) => x.getAttribute("href")).filter((href) => href && href.includes("/commit/"));
 
 const sha = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const other = "0123456789abcdef0123456789abcdef01234567";

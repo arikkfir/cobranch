@@ -21,6 +21,7 @@ import { go } from "../../lib/router.js";
 import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { countTabs } from "../../lib/tabs.js";
+import { secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
@@ -65,7 +66,7 @@ async function archivedBranch(ctx, id) {
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return [emptyState("archive", "No such archived branch", "This repository has no archived branch at this address.",
-      h("a", { class: "btn", href: ctx.root + "?state=archived", "data-nav": "" }, "Archived branches"), "h1")];
+      secondaryButton("Archived branches", { href: ctx.root + "?state=archived", "data-nav": "" }), "h1")];
   }
   nameCrumb(b.name, copyBranchName(b.name));
   // A branch archived unmerged while the repository had no main has no changes to show.

@@ -20,6 +20,7 @@ import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
@@ -106,16 +107,16 @@ function taskHeader(org, t, can, turns, cancel) {
   const where = t.repositorySlug && ["on ", placeParts(repoLinks(org, { slug: t.repositorySlug }), t, " ")];
   const facts = separated([principal(t.agent, { agent: true, org }), originOf(t), where, ...whenOf(t), waitsOf(t), t.startedAt ? turnsOf(t, turns) : ""]);
   const run = runOf(org, t);
-  const branch = run ? h("a", { class: "btn", href: run, "data-nav": "" }, icon("bot"), "Open run")
+  const branch = run ? secondaryButton("Open run", { glyph: "bot", href: run, "data-nav": "" })
     : t.repositorySlug && t.branch
-      ? h("a", { class: "btn", href: repoLinks(org, { slug: t.repositorySlug }).branchPage(t.branch), "data-nav": "" }, icon("git-branch"), "Open branch") : "";
+      ? secondaryButton("Open branch", { glyph: "git-branch", href: repoLinks(org, { slug: t.repositorySlug }).branchPage(t.branch), "data-nav": "" }) : "";
   return h("header", { class: "page-header agent-header" },
     h("div", { class: "page-header-text" },
       h("div", { class: "app-page-heading-title" }, h("span", { class: "task-number" }, "#" + t.number),
         h("h1", { class: "page-header-title" }, t.title), badge(t)),
       h("p", { class: "page-header-description task-meta" }, facts)),
     h("div", { class: "page-header-actions" }, branch,
-      mayCancel(t, can) ? h("button", { class: "btn btn-danger", type: "button", onclick: cancel }, icon("x"), "Cancel task") : ""));
+      mayCancel(t, can) ? dangerButton("Cancel task", { glyph: "x", onclick: cancel }) : ""));
 }
 
 // outcome is how t ended, that its pod can't start, or that it waits for an answer, as a Banner in its tone; nothing
@@ -139,10 +140,10 @@ function factsCard(org, t) {
   const links = t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }) : null;
   const rows = [fact("Agent", principal(t.agent, { agent: true, org })), fact("Kind", kindOf(t))];
   const run = runOf(org, t);
-  if (run) rows.push(fact("Run", h("a", { href: run, "data-nav": "" }, (t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run), true));
-  else if (links && t.branch) rows.push(fact("Branch", [links.branchIcon({ name: t.branch }), h("a", { href: links.branchPage(t.branch), "data-nav": "", title: t.repositorySlug + " " + t.branch }, t.branch),
+  if (run) rows.push(fact("Run", link((t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run, run, { "data-nav": "" }), true));
+  else if (links && t.branch) rows.push(fact("Branch", [links.branchIcon({ name: t.branch }), link(t.branch, links.branchPage(t.branch), { "data-nav": "", title: t.repositorySlug + " " + t.branch }),
     copyBranchName(t.branch)], true));
-  else if (links) rows.push(fact("Repository", h("a", { href: base + org.slug + "/" + t.repositorySlug, "data-nav": "" }, t.repositorySlug), true));
+  else if (links) rows.push(fact("Repository", link(t.repositorySlug, base + org.slug + "/" + t.repositorySlug, { "data-nav": "" }), true));
   rows.push(fact("Assigned by", t.assignedBy ? assigner(t) : "Someone since gone"));
   rows.push(t.startedAt ? fact("Started", moment(t.startedAt)) : fact("Queued", moment(t.createdAt)));
   return card("Task", "", h("div", { class: "agent-facts" }, rows));
@@ -185,14 +186,13 @@ export function transcriptCard(t, org) {
   let stopWatching = null; // stops watchScroll, while it watches
   const list = terminal();
   const meta = h("span", { class: "card-meta" });
-  const toggle = h("button", { class: "btn btn-sm", type: "button", onclick: () => {
+  const toggle = ghostButton([], { size: "xs", onclick: () => {
     setFollowing(!following);
     if (following) newest();
   } });
   const setFollowing = (on) => {
     following = on;
     toggle.setAttribute("aria-pressed", String(on));
-    toggle.className = "btn btn-sm" + (on ? "" : " btn-ghost");
     toggle.replaceChildren(...(on ? [icon("check"), "Following"] : ["Follow"]));
   };
   setFollowing(following);

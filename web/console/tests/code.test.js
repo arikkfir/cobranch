@@ -231,6 +231,9 @@ test("a log's lines take new labels, and a call says when it opens", () => {
   assert.deepEqual(log.querySelectorAll(".log-label").map((label) => label.textContent), ["0:59:59", "1:00:00"]);
   const heard = [];
   const details = terminalCall(at, tool, { texts: ["{}"], toggle: (open) => heard.push(open) }).querySelector("details");
-  for (const open of [true, false]) details.dispatchEvent({ type: "toggle", currentTarget: { open } });
+  for (const open of [true, false]) {
+    details.open = open;
+    details.dispatchEvent({ type: "toggle" });
+  }
   assert.deepEqual(heard, [true, false]);
 });

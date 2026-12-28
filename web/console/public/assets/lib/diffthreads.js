@@ -15,6 +15,7 @@ import { h } from "./dom.js";
 import { draftCard } from "./drafts.js";
 import { commitLink } from "./format.js";
 import { openThread } from "./pane.js";
+import { ghostButton } from "./ui/actions.js";
 import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
 import { plainBanner } from "./ui/containers.js";
 
@@ -83,7 +84,7 @@ export async function lineThreads(c, drafting) {
       if (w) Object.assign(w.error, { textContent: err.message, hidden: false });
     },
     folded: (t) => held.get(t.id)?.loose ? looseLabel(c.at, t) : changedLabel(c.at, t),
-    actions: (v) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => openThread(v.t.id) }, "Open in conversation"),
+    actions: (v) => ghostButton("Open in conversation", { size: "xs", onclick: () => openThread(v.t.id) }),
     // A thread that starts while the diff shows goes under its line, or to the top of its file.
     attach: (v) => {
       if (!v.t.anchor) return;

@@ -7,10 +7,6 @@
 .diff-stats .spacer { flex: 1; }
 /* The row's controls sit at its end. Where they don't fit beside the counts, they take a line of their own. */
 .diff-stats-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); margin-left: auto; }
-.diff-layout { flex: none; width: 240px; }
-/* All, Not viewed or With comments: each option as wide as its label. */
-.diff-shown { flex: none; }
-.diff-shown > button { flex: none; }
 .diff-cards { display: grid; gap: var(--space-24); }
 .diff-left-out { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 /* Viewed X / Y: how many files a branch's viewer marked Viewed, in fg/muted, 8px past what the diff adds and removes.
@@ -59,9 +55,6 @@
   .diff-body .diff-files-folded .card-title { display: none; }
   .diff-body .diff-files-copy { display: none; }
 }
-
-/* View: a Markdown file's Source and Preview, a 160px segmented control before the header's buttons. */
-.diff-view { flex: none; width: 160px; }
 
 /* The conversation's thread (lib/chat.js) as the box it shows in on a diff lays it out. */
 .diff-parts :is(.app-thread, .app-thread-messages) { display: grid; gap: var(--space-12); }

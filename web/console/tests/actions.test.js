@@ -1,0 +1,143 @@
+// Tests of what a person presses (lib/ui/actions.js): the markup of a Button of each type, an Icon button, a Link, a
+// Segmented control, a Facet, a Tile and a Filter chip in each state, their names and roles, what pressing them does,
+// and how a button shows that it is busy. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
+import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+  setIcon, showBusy, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
+
+const glyph = (name) => icon(name).outerHTML;
+const removeButton = `<button class="icon-button icon-button-ghost icon-button-24" type="button" aria-label="Remove this filter" title="Remove this filter">${glyph("x")}</button>`;
+
+for (const { name, drawn, markup } of [
+  { name: "a Primary button, S unless told otherwise", drawn: primaryButton("Save"), markup: `<button class="button button-primary button-s" type="button">Save</button>` },
+  { name: "an AI button", drawn: aiButton("Give work", { glyph: "sparkles" }), markup: `<button class="button button-ai button-s" type="button">${glyph("sparkles")}Give work</button>` },
+  { name: "an Inverse button", drawn: inverseButton("Save"), markup: `<button class="button button-inverse button-s" type="button">Save</button>` },
+  { name: "a Secondary button", drawn: secondaryButton("Save"), markup: `<button class="button button-secondary button-s" type="button">Save</button>` },
+  { name: "a Soft button", drawn: softButton("Save"), markup: `<button class="button button-soft button-s" type="button">Save</button>` },
+  { name: "a Ghost button", drawn: ghostButton("Save"), markup: `<button class="button button-ghost button-s" type="button">Save</button>` },
+  { name: "a Value button", drawn: valueButton("Todo"), markup: `<button class="button button-value button-s" type="button">Todo</button>` },
+  { name: "a Danger button", drawn: dangerButton("Delete"), markup: `<button class="button button-danger button-s" type="button">Delete</button>` },
+  { name: "a Destructive button", drawn: destructiveButton("Delete"), markup: `<button class="button button-destructive button-s" type="button">Delete</button>` },
+  ...["l", "m", "s", "xs"].map((size) => ({ name: "a button of size " + size, drawn: primaryButton("Save", { size }), markup: `<button class="button button-primary button-${size}" type="button">Save</button>` })),
+  { name: "a button that submits its form", drawn: primaryButton("Save", { type: "submit", form: "f" }), markup: `<button class="button button-primary button-s" type="submit" form="f">Save</button>` },
+  { name: "a disabled button, which says why", drawn: primaryButton("Save", { disabled: true, title: "Name it first" }),
+    markup: `<button class="button button-primary button-s" type="button" title="Name it first" disabled>Save</button>` },
+  { name: "a button that opens a menu", drawn: secondaryButton("Sort", { glyph: "arrow-up-down", menu: true }),
+    markup: `<button class="button button-secondary button-s" type="button" aria-haspopup="menu">${glyph("arrow-up-down")}Sort${glyph("chevron-down")}</button>` },
+  { name: "a button that opens a dialog", drawn: secondaryButton("Clone", { menu: true, "aria-haspopup": "dialog" }),
+    markup: `<button class="button button-secondary button-s" type="button" aria-haspopup="dialog">Clone${glyph("chevron-down")}</button>` },
+  { name: "a button that stays on", drawn: ghostButton("Blame", { "aria-pressed": "true" }), markup: `<button class="button button-ghost button-s" type="button" aria-pressed="true">Blame</button>` },
+  { name: "a button that its page lays out", drawn: ghostButton("Older", { class: "issue-assign", hidden: true }), markup: `<button class="button button-ghost button-s issue-assign" type="button" hidden>Older</button>` },
+  { name: "a button that goes to a page is a link", drawn: primaryButton("New issue", { glyph: "plus", href: "/acme/issues/new", "data-nav": "" }),
+    markup: `<a class="button button-primary button-s" href="/acme/issues/new" data-nav="">${glyph("plus")}New issue</a>` },
+  { name: "a button whose content holds elements", drawn: ghostButton(["noa", icon("pencil")], { size: "xs" }), markup: `<button class="button button-ghost button-xs" type="button">noa${glyph("pencil")}</button>` },
+  { name: "an Icon button, Ghost at 28 unless told otherwise", drawn: iconButton("x", "Close"),
+    markup: `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Close" title="Close">${glyph("x")}</button>` },
+  ...["ghost", "soft", "outlined", "inverse", "primary"].map((type) => ({ name: "an Icon button of type " + type, drawn: iconButton("plus", "Add", { type }),
+    markup: `<button class="icon-button icon-button-${type} icon-button-28" type="button" aria-label="Add" title="Add">${glyph("plus")}</button>` })),
+  ...[40, 36, 32, 28, 24].map((size) => ({ name: "an Icon button of " + size, drawn: iconButton("plus", "Add", { size }),
+    markup: `<button class="icon-button icon-button-ghost icon-button-${size}" type="button" aria-label="Add" title="Add">${glyph("plus")}</button>` })),
+  { name: "an Icon button whose tooltip says less than its name", drawn: iconButton("trash-2", "Delete the key laptop", { title: "Delete", disabled: true }),
+    markup: `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Delete the key laptop" title="Delete" disabled>${glyph("trash-2")}</button>` },
+  { name: "an Icon button that goes to a page is a link", drawn: iconButton("settings", "Settings", { href: "/settings" }),
+    markup: `<a class="icon-button icon-button-ghost icon-button-28" aria-label="Settings" title="Settings" href="/settings">${glyph("settings")}</a>` },
+  { name: "a Link", drawn: link("See all", "/acme/repos"), markup: `<a class="link" href="/acme/repos">See all</a>` },
+  { name: "a Link in a sentence", drawn: link(h("code", {}, "main"), "/acme/web", { inSentence: true, "data-nav": "" }), markup: `<a class="link link-in-sentence" href="/acme/web" data-nav=""><code>main</code></a>` },
+  { name: "a Link that its page lays out", drawn: link("#7", "/7", { class: "issue-task" }), markup: `<a class="link issue-task" href="/7">#7</a>` },
+  { name: "a Segmented control, the choice at its value chosen", drawn: segmentedControl("Layout", [{ value: "table", words: "Table" }, { value: "board", words: "Board", glyph: "table" }], "board", () => {}),
+    markup: `<div class="segmented-control" role="group" aria-label="Layout"><button class="segment segment-m" type="button" value="table" aria-pressed="false">Table</button>` +
+      `<button class="segment segment-m" type="button" value="board" aria-pressed="true">${glyph("table")}Board</button></div>` },
+  { name: "a small Segmented control with counts, one not known yet, and a choice that can't be taken",
+    drawn: segmentedControl("State", [{ value: "active", words: "Active", count: 1200 }, { value: "archived", words: "Archived", count: null, disabled: true }], "active", () => {}, { size: "s", class: "file-views" }),
+    markup: `<div class="segmented-control file-views" role="group" aria-label="State"><button class="segment segment-s" type="button" value="active" aria-pressed="true">Active<span class="segment-count">1,200</span></button>` +
+      `<button class="segment segment-s" type="button" value="archived" aria-pressed="false" disabled>Archived</button></div>` },
+  { name: "a Facet", drawn: facet("Ready"), markup: `<button class="facet" type="button" aria-pressed="false">Ready</button>` },
+  { name: "a chosen Facet with its icon and its count, though it is none", drawn: facet("Ready", { chosen: true, count: 0, glyph: "check" }),
+    markup: `<button class="facet" type="button" aria-pressed="true">${glyph("check")}Ready<span class="facet-count">0</span></button>` },
+  { name: "a Facet that goes to an address is a link", drawn: facet("Ready", { href: "?state=ready", count: null }), markup: `<a class="facet" href="?state=ready">Ready</a>` },
+  { name: "a chosen Facet that is a link", drawn: facet("Ready", { href: "?state=ready", chosen: true }), markup: `<a class="facet" aria-current="true" href="?state=ready">Ready</a>` },
+  { name: "a Tile", drawn: tile("Changes", "6 files", { href: "/changes" }), markup: `<a class="tile" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
+  { name: "a chosen Tile", drawn: tile("Changes", "6 files", { href: "/changes", chosen: true }),
+    markup: `<a class="tile" aria-current="page" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
+  { name: "a chosen Tile that is a button", drawn: tile("Changes", "6 files", { chosen: true }),
+    markup: `<button class="tile" type="button" aria-pressed="true"><span>Changes</span><span class="tile-note">6 files</span></button>` },
+  { name: "a Filter chip that opens its editor", drawn: filterChip(["Status", "is not", "Canceled"], { open() {}, remove() {} }),
+    markup: `<span class="filter-chip" role="group" aria-label="Status is not Canceled"><button class="filter-chip-words" type="button" aria-haspopup="dialog"><span>Status</span> <span>is not</span> ` +
+      `<span class="filter-chip-value">Canceled</span></button>${removeButton}</span>` },
+  { name: "a Filter chip in warning whose condition has no value and no editor", drawn: filterChip(["Branches", "is not set"], { tone: "warning", remove() {} }),
+    markup: `<span class="filter-chip filter-chip-warning" role="group" aria-label="Branches is not set"><span class="filter-chip-words"><span>Branches</span> <span>is not set</span></span>${removeButton}</span>` },
+]) {
+  test(name, () => assert.equal(drawn.outerHTML, markup));
+}
+
+const pressed = (control) => control.children.map((segment) => segment.getAttribute("aria-pressed"));
+
+test("pressing a Segment chooses it and tells its value, once", () => {
+  const picked = [];
+  const control = segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], "-", (value) => picked.push(value));
+  control.children[1].click();
+  control.children[1].click();
+  assert.deepEqual([picked, pressed(control)], [[""], ["false", "true"]]);
+});
+
+test("chooseSegment shows a choice made elsewhere, and tells nobody", () => {
+  const control = segmentedControl("View", [{ value: "source", words: "Source" }, { value: "preview", words: "Preview" }], null, assert.fail);
+  assert.deepEqual(pressed(control), ["false", "false"]);
+  chooseSegment(control, "preview");
+  assert.deepEqual(pressed(control), ["false", "true"]);
+});
+
+test("chooseFacet shows one of a filter's Facets chosen", () => {
+  const facets = ["All", "Mine", "Agents"].map((words, i) => facet(words, { chosen: i === 0 }));
+  chooseFacet(facets, facets[2]);
+  assert.deepEqual(facets.map((el) => el.getAttribute("aria-pressed")), ["false", "false", "true"]);
+});
+
+test("setIcon gives an Icon button another icon, name and tooltip", () => {
+  const button = iconButton("chevron-down", "Collapse a.go", { title: "Collapse" });
+  setIcon(button, "chevron-right", "Expand a.go", "Expand");
+  assert.equal(button.outerHTML, `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Expand a.go" title="Expand">${glyph("chevron-right")}</button>`);
+  setIcon(button, "chevron-down", "Collapse");
+  assert.equal(button.getAttribute("title"), "Collapse");
+});
+
+test("a Filter chip's words open its editor, and its x or Delete takes it away", () => {
+  const calls = [];
+  const chip = filterChip(["Status", "is", "Ready"], { open: (button) => calls.push(["open", button.className]), remove: () => calls.push(["remove"]) });
+  const [words, x] = chip.children;
+  words.click();
+  x.click();
+  for (const key of ["Delete", "Backspace", "Enter"]) chip.dispatchEvent({ type: "keydown", key });
+  assert.deepEqual(calls, [["open", "filter-chip-words"], ["remove"], ["remove"], ["remove"]]);
+});
+
+const cases = [
+  { name: "a button's loader takes its icon's place", draw: () => primaryButton("Save", { glyph: "check" }), busy: `${glyph("loader-circle")}Save` },
+  { name: "a button without an icon holds a loader to lie over its words", draw: () => primaryButton("Save"), busy: `${glyph("loader-circle").replace("icon icon-spin", "icon icon-spin button-loader")}Save` },
+  { name: "an Icon button is its loader alone", draw: () => iconButton("trash-2", "Delete"), busy: glyph("loader-circle") },
+];
+for (const { name, draw, busy } of cases) {
+  test("while busy, " + name, () => {
+    const button = draw();
+    const ready = button.outerHTML;
+    showReady(button);
+    assert.equal(button.outerHTML, ready, "a button that isn't busy stays as it is");
+    showBusy(button);
+    showBusy(button);
+    assert.deepEqual([button.innerHTML, button.disabled, button.getAttribute("aria-busy")], [busy, true, "true"]);
+    showReady(button);
+    assert.equal(button.outerHTML, ready);
+  });
+}
+
+test("words that a button is given while busy stay", () => {
+  const button = destructiveButton("Archive");
+  showBusy(button);
+  button.textContent = "Confirm and archive";
+  showReady(button);
+  assert.equal(button.outerHTML, `<button class="button button-destructive button-s" type="button">Confirm and archive</button>`);
+});

@@ -11,6 +11,7 @@ import { popover } from "./menu.js";
 import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
+import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
@@ -33,10 +34,8 @@ export async function archivedNamed(path, name) {
 // stateSwitch is the Branches tab's switch between the repository's active branches and its archived ones (Segmented
 // control, with counts): the one shown is pressed, the other opens it, and a count that isn't known stays out.
 export function stateSwitch(root, archivedShown, activeCount, archivedCount) {
-  const option = (label, count, shown, href) => h("button", { type: "button", "aria-pressed": String(shown), onclick: shown ? null : () => go(href.slice(base.length - 1)) },
-    label, count === undefined ? null : h("span", { class: "segmented-count" }, count.toLocaleString()));
-  return h("div", { class: "segmented branch-states", role: "group", "aria-label": "Branches shown" },
-    option("Active", activeCount, !archivedShown, root), option("Archived", archivedCount, archivedShown, root + "?state=archived"));
+  return segmentedControl("Branches shown", [{ value: root, words: "Active", count: activeCount }, { value: root + "?state=archived", words: "Archived", count: archivedCount }],
+    archivedShown ? root + "?state=archived" : root, (href) => go(href.slice(base.length - 1)));
 }
 
 // filterNames are the archived list's filters, which the address names beside state=archived: a part of a name, merged
@@ -80,7 +79,7 @@ function apiQuery(params) {
 // a page drawn again would drop.
 export async function archivedList({ org, root, path, at, can, fail, follow }, activeCount) {
   const rows = h("ul", { class: "list" });
-  const more = h("button", { class: "btn btn-sm", type: "button", hidden: true }, "Older branches");
+  const more = secondaryButton("Older branches", { size: "xs", hidden: true });
   const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Archived"), h("span", { class: "card-meta" }, "Newest first")),
     rows, h("div", { class: "branch-older" }, more));
   const none = h("section", { class: "card", hidden: true });
@@ -119,7 +118,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   more.addEventListener("click", async () => {
     if (!next) return;
     follows(null);
-    more.disabled = true;
+    showBusy(more);
     // A show that started meanwhile drew another list: this page isn't its next.
     const generation = loadCount;
     try {
@@ -131,7 +130,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
     } catch (err) {
       if (generation === loadCount) fail(err);
     } finally {
-      more.disabled = false;
+      showReady(more);
     }
   });
   const params = new URLSearchParams(location.search);
@@ -147,8 +146,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   const text = h("input", { type: "search", placeholder: "Filter archived branches", "aria-label": "Filter archived branches", value: params.get("q") || "" });
   text.oninput = typed("q", text);
   const merged = params.get("merged") || "";
-  const groups = [["", "All"], ["true", "Merged"], ["false", "Not merged"]].map(([value, label]) => h("button", { class: "btn btn-sm" + (value === merged ? "" : " btn-ghost"),
-    type: "button", "aria-pressed": String(value === merged), onclick: () => go(listPath({ merged: value }), true) }, label));
+  const groups = [["", "All"], ["true", "Merged"], ["false", "Not merged"]].map(([value, label]) => facet(label, { chosen: value === merged, onclick: () => go(listPath({ merged: value }), true) }));
   // A visitor's organization comes without its issue key, so their hint names the number alone.
   const issue = h("input", { class: "input branch-filter-issue", type: "text", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
     title: "The number of the issue they worked on, such as 42" + (org.issueKey ? " or " + org.issueKey + "-42" : ""), value: params.get("issue") || "" });
@@ -174,7 +172,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
 // first opens.
 function personFilter(org, current) {
   const label = h("span", {}, me && current === me.id ? "Me" : current ? "One person" : "Anyone");
-  const button = h("button", { class: "btn btn-sm", type: "button", "aria-haspopup": "menu", title: "Who archived, merged or wrote the head of them" }, label, icon("chevron-down"));
+  const button = secondaryButton(label, { size: "xs", menu: true, title: "Who archived, merged or wrote the head of them" });
   const people = () => Promise.all([api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.map((m) => [m.userID, m.displayName])),
     api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.map((a) => [a.id, a.name]), () => [])])
     .then(([members, agents]) => [...members, ...agents].filter(([id]) => !me || id !== me.id).sort(([, x], [, y]) => x.localeCompare(y)));
@@ -216,9 +214,8 @@ function archivedRow({ path, at, can }, b) {
     can("repo.push") ? restoreButton(path, at, b) : null);
 }
 
-// restoreButton is Restore (a Ghost Small Button, archive-restore), which opens the dialog that restores b.
-export const restoreButton = (path, at, b) => h("button", { class: "btn btn-ghost btn-sm", type: "button", title: "Restore " + b.name,
-  onclick: () => restoreDialog(path, at, b) }, icon("archive-restore"), "Restore");
+// restoreButton is Restore (an XS Ghost Button, archive-restore), which opens the dialog that restores b.
+export const restoreButton = (path, at, b) => ghostButton("Restore", { size: "xs", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
 
 // restoreDialog asks for the name the archived branch b of the repository at path comes back under, the name it was
 // archived with until another is typed, and restores it: the same branch, live again at the head it was archived at,
@@ -280,5 +277,5 @@ function noneShown(params, archivedCount) {
   }
   const of = archivedCount === undefined ? "." : " of the " + archivedCount.toLocaleString() + " archived " + (archivedCount === 1 ? "branch." : "branches.");
   return h("div", { class: "empty-centred" }, emptyState("search", "No archived branch matches", "Change or clear the filters to see more" + of,
-    h("button", { class: "btn", type: "button", onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) }, "Clear filters")));
+    secondaryButton("Clear filters", { onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) })));
 }

@@ -6,6 +6,7 @@ import { pageHeader } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
+import { segmentedControl } from "../../lib/ui/actions.js";
 
 // nav puts Artifacts in the sidebar after Agents, with the artifacts the viewer may open under it.
 export const nav = { label: "Artifacts", order: 60, icon: "file", items: artifactItems };
@@ -77,15 +78,12 @@ async function showArtifacts(org, main) {
     none.hidden = !!shownArtifacts.length;
     count.textContent = shownArtifacts.length === 1 ? "1 artifact" : shownArtifacts.length + " artifacts";
   };
-  const showMine = (on) => {
+  const scope = segmentedControl("Whose", [{ value: "all", words: "All" }, { value: "mine", words: "Mine" }], query.get("mine") ? "mine" : "all", (whose) => {
     const q = new URLSearchParams(location.search);
-    if (on) q.set("mine", "1");
+    if (whose === "mine") q.set("mine", "1");
     else q.delete("mine");
     refilter(q);
-  };
-  const scope = h("div", { class: "segmented artifact-scope", role: "group", "aria-label": "Whose" },
-    h("button", { type: "button", "aria-pressed": String(!query.get("mine")), onclick: () => showMine(false) }, "All"),
-    h("button", { type: "button", "aria-pressed": String(!!query.get("mine")), onclick: () => showMine(true) }, "Mine"));
+  });
   const repoOptions = [{ value: "", word: "Any repository" }, ...repos.map((r) => ({ value: r.id, word: r.slug, lead: icon("folder-git-2") }))];
   draw();
   main.replaceChildren(header, h("div", { class: "filters" }, filter.el, h("span", { class: "artifact-spacer" }),

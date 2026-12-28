@@ -8,6 +8,7 @@ import { popover } from "../../lib/menu.js";
 import { opensCard } from "../../lib/principal.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
+import { iconButton, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
@@ -34,7 +35,7 @@ async function showAgents(org, repo, follow) {
   const [list, report] = await Promise.all([readTagged(path), spendReport(org).catch(() => null)]);
   const repoAgents = list.data.agents.filter((a) => a.repositoryID === repo.id)
     .sort((x, y) => (x.retiredAt ? 1 : 0) - (y.retiredAt ? 1 : 0) || x.name.localeCompare(y.name));
-  const open = h("a", { class: "btn btn-sm", href: base + fileOf(org, repo), "data-nav": "" }, icon("file"), "Open /cobranch.yaml");
+  const open = secondaryButton("Open /cobranch.yaml", { size: "xs", glyph: "file", href: base + fileOf(org, repo), "data-nav": "" });
   follow(path, list.tag);
   return repoAgents.length ? [h("div", { class: "filters" }, h("p", { class: "repo-agents-note" },
     "Declared in main's /cobranch.yaml, and changed only by a push to main. Each works in this repository alone, within its jobs' ceiling."), open),
@@ -64,7 +65,7 @@ function table(org, agents, report) {
 function menu(org, a) {
   const items = [["Open its page", "bot", () => go("/" + org.slug + "/agents/" + a.id)],
     a.retiredAt ? null : ["Open its lines", "file", () => go(declaredIn(org, a).slice(base.length - 1))]].filter(Boolean);
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More for " + a.name, title: "More for " + a.name }, icon("ellipsis"));
+  const button = iconButton("ellipsis", "More for " + a.name, { "aria-haspopup": "menu" });
   button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run]) =>
     h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
   return button;

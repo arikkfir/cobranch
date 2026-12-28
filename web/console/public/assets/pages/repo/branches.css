@@ -11,7 +11,6 @@
 :is(.branch-row, .archived-branch-row, .commit-row) a.row-title:hover { text-decoration: underline; }
 /* The archived branches (lib/archived.js), as Repository · Branches · Archived draws them: the switch leads the
    filters, a second row narrows by person, issue and days, and Older branches ends the card. */
-.branch-states { flex: none; width: 240px; }
 .branch-filter-issue, .branch-filter-date { width: 140px; }
 .branch-older { display: flex; justify-content: center; padding: var(--space-12); border-top: 1px solid var(--color-border-default); }
 .branch-older:has(> [hidden]) { display: none; }
@@ -21,9 +20,7 @@
    them: each task's link, its agent and its state, a row each. */
 .branch-tasks { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
 .branch-task { display: flex; align-items: center; gap: var(--space-12); }
-.branch-task-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-link); text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
-a.branch-task-title:hover { text-decoration: underline; }
-.card-header a.card-meta { color: var(--color-fg-link); font: var(--text-small-regular); text-decoration: none; }
+.branch-task-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fact-rows { margin: 0; padding: var(--space-4) 0; }
 .fact-rows .fact-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); }

@@ -18,7 +18,6 @@
 .reviewer-patterns dt { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .reviewer-patterns dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: pre; }
 .reviewers-table td.cell-two-lines > .cell-mono { color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: normal; }
-.reviewers-table a.reviewer-defined { color: var(--color-fg-link); }
 
 /* The Add and Change dialog is the Dialog component at the width its screens draw it: the three lists of patterns side
    by side under their help, and Include beside Max diff lines. */

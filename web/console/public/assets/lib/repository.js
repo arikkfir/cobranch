@@ -4,7 +4,6 @@ import { privateSubject } from "./chat.js";
 import { cloneMenu } from "./code.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { icon } from "./icons.js";
 import { frame, pageHeading } from "./layout.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { crumbsOf, subjectOf, visibilities, visibilityTag, visiting } from "./organization.js";
@@ -13,6 +12,7 @@ import { go, render } from "./router.js";
 import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
+import { secondaryButton } from "./ui/actions.js";
 import { plainBanner } from "./ui/containers.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
@@ -42,7 +42,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     if (err.status !== 404) throw err;
     const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: slug }], subject: visiting(org) ? null : orgSubject });
     return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "muted-paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
-      h("div", {}, h("a", { class: "btn", href: base + org.slug, "data-nav": "" }, "Back to " + org.name)));
+      h("div", {}, secondaryButton("Back to " + org.name, { href: base + org.slug, "data-nav": "" })));
   }
   if (repo.slug !== slug) return go("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"), true);
   if (/^[1-9]\d*$/.test(sub || "") && !rest.length) {
@@ -67,8 +67,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // A tab's count draws at once as it was read last, none for 0, and a count that fails to arrive leaves it so; a page
   // without the heading reads none.
   const counted = countTabs(tabLinks.filter(([, m]) => m.count).map(([a, m]) => [a, () => Promise.resolve(m.count(ctx)).then((n) => n || null)]));
-  const clone = h("button", { class: "btn", type: "button", "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) },
-    "Clone", icon("chevron-down"));
+  const clone = secondaryButton("Clone", { menu: true, "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) });
   // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
   // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
   // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing

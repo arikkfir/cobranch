@@ -17,6 +17,7 @@ import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
+import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
 import { banner, cardNote } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
@@ -72,7 +73,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   ]);
   const view = { r, commit, first, steps, logs, artifacts, task: await runTask(org, r), live: streamed ? new Map() : null };
   const meta = h("div", { class: "run-meta-slot" });
-  const body = h("div", { class: "run-body" });
+  const body = h("div");
   const drawMeta = () => meta.replaceChildren(...[metaLine(at, view.r, view.steps, commit, first), ratesLine(view.r.performance, ["run", "runs"]), failure(view.r, can),
     logFindingsBanner(found, root + "/settings/publication")].filter(Boolean));
   const draw = () => {
@@ -152,7 +153,7 @@ function metaLine(at, r, steps, commit, first) {
     parts.push([h("span", { title: whenExactly(r.startedAt) }, "started " + fromNow(r.startedAt) + waits), starter], waitedThenRan(r, steps));
   }
   if (r.rerunOf) {
-    parts.push("attempt " + r.attempt, ["re-run of ", h("a", { href: at.run(r.rerunOf), "data-nav": "" }, "#" + r.rerunOf), r.startedBy ? [" by ", principal(r.startedBy)] : null]);
+    parts.push("attempt " + r.attempt, ["re-run of ", link("#" + r.rerunOf, at.run(r.rerunOf), { inSentence: true, "data-nav": "" }), r.startedBy ? [" by ", principal(r.startedBy)] : null]);
   }
   if (r.idTokensIssued) {
     // The audiences are the members' to see: a visitor reads the count alone.
@@ -162,10 +163,10 @@ function metaLine(at, r, steps, commit, first) {
   }
   return h("p", { class: "run-meta" }, tag ? icon("tag") : candidate && !candidate.branch ? icon("git-branch") : null,
     candidate ? candidateParts(at, candidate)
-      : [tag ? null : at.branchIcon({ name: ref }), h("a", { href: tag ? at.tree(ref) : at.branchPage(ref), "data-nav": "", title: (tag ? "Tag " : "Branch ") + ref }, ref),
+      : [tag ? null : at.branchIcon({ name: ref }), link(ref, tag ? at.tree(ref) : at.branchPage(ref), { class: "run-meta-code", "data-nav": "", title: (tag ? "Tag " : "Branch ") + ref }),
         tag ? null : copyBranchName(ref)],
     // A commit that can't be read, as one no live branch reaches is to a visitor, isn't linked.
-    commit ? h("a", { href: at.commit(r.sha), "data-nav": "", title: r.sha }, shortSHA(r.sha)) : h("span", { class: "run-meta-sha", title: r.sha }, shortSHA(r.sha)),
+    commit ? link(shortSHA(r.sha), at.commit(r.sha), { class: "run-meta-code", "data-nav": "", title: r.sha }) : h("span", { class: "run-meta-code", title: r.sha }, shortSHA(r.sha)),
     h("span", { class: "run-meta-text" }, parts.filter(Boolean).map((p) => ["· ", p, " "])));
 }
 
@@ -285,7 +286,7 @@ function agentBody(org, view, select) {
   const head = transcript.el.querySelector(".card-header");
   if (!head.querySelector("[data-open-task]")) {
     // In a span, since a card's header draws a link of its own as the Card's link, and Open task is a Ghost button.
-    head.append(h("span", { "data-open-task": "" }, h("a", { class: "btn btn-ghost btn-sm", href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, "data-nav": "" }, "Open task")));
+    head.append(h("span", { "data-open-task": "" }, ghostButton("Open task", { size: "xs", href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, "data-nav": "" })));
   }
   return [h("div", { class: "run-columns" }, card, transcript.el)];
 }
@@ -368,7 +369,7 @@ function stepLogHeader(path, r, s, log, streamed) {
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
     s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
     streamed || (log && log.live) ? statusWord("info", "Live") : null,
-    hasText ? h("a", { class: "btn btn-ghost btn-sm", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }, "Raw") : null);
+    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null);
 }
 
 // noLog says why a step shows no log.
@@ -449,9 +450,9 @@ function definition(r) {
 
 // downloadButton is Download logs: every step's log, read when pressed, in one text file, each under its name.
 function downloadButton(runPath, r, fail) {
-  const button = h("button", { class: "btn", type: "button", title: "Download every step's log in one file" }, icon("file-code"), "Download logs");
+  const button = secondaryButton("Download logs", { glyph: "file-code", title: "Download every step's log in one file" });
   button.addEventListener("click", async () => {
-    button.disabled = true;
+    showBusy(button);
     try {
       const { logs } = await api("GET", runPath + "/logs");
       const text = logs.map((l) => "==> " + l.container + " <==\n" + l.text + (l.text.endsWith("\n") || !l.text ? "" : "\n")).join("\n");
@@ -461,7 +462,7 @@ function downloadButton(runPath, r, fail) {
     } catch (err) {
       fail(err);
     } finally {
-      button.disabled = false;
+      showReady(button);
     }
   });
   return button;

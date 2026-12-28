@@ -5,7 +5,7 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }
@@ -36,13 +36,15 @@ class Element {
   get outerHTML() {
     const tag = this.tagName.toLowerCase();
     const attributes = [...(this.className ? [["class", this.className]] : []), ...this.attributes].map(([name, value]) => ` ${name}="${escaped(value)}"`);
-    return `<${tag}${attributes.join("")}${this.hidden ? " hidden" : ""}>${this.innerHTML}</${tag}>`;
+    return `<${tag}${attributes.join("")}${this.disabled ? " disabled" : ""}${this.hidden ? " hidden" : ""}>${this.innerHTML}</${tag}>`;
   }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
-  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(event); }
+  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(Object.assign(event, { currentTarget: this })); }
+  // click presses the element, which does nothing while it is disabled.
+  click() { if (!this.disabled) this.dispatchEvent({ type: "click" }); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
   before(...nodes) { this.replaceWith(...nodes, this); }
   after(...nodes) { this.replaceWith(this, ...nodes); }
@@ -51,7 +53,7 @@ class Element {
     this.parentElement = null;
     parentElement?.replaceChildren(...parentElement.childNodes.flatMap((node) => (node === this ? nodes : [node])));
   }
-  prepend(...nodes) { this.replaceChildren(...nodes, ...this.childNodes); }
+  prepend(...nodes) { const after = this.childNodes; this.childNodes = []; this.append(...nodes, ...after); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
   // querySelectorAll finds elements by a tag, by classes, or by a tag and its classes: "form", ".dialog", "p.card-note".

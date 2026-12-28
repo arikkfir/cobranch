@@ -9,6 +9,7 @@ import { field, input } from "./forms.js";
 import { icon } from "./icons.js";
 import { previewButton } from "./preview.js";
 import { publicationGate } from "./publication.js";
+import { ghostButton, secondaryButton } from "./ui/actions.js";
 
 // visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), a Tag
 // beside it when there is one, and the action that changes it, when the viewer may take one.
@@ -23,8 +24,8 @@ export const pausedTag = () => h("span", { class: "tag tone-warning" }, "Paused"
 
 // switchButton is the button that opens a switch's dialog: Make public…, a secondary button, which disabled keeps shut
 // while the switch can't be taken, or Make private…, a ghost one.
-export const switchButton = (toPublic, open, disabled = false) => h("button", { class: "btn btn-sm" + (toPublic ? "" : " btn-ghost"), type: "button",
-  disabled, onclick: open }, toPublic ? "Make public…" : "Make private…");
+export const switchButton = (toPublic, open, disabled = false) => (toPublic ? secondaryButton("Make public…", { size: "xs", disabled, onclick: open })
+  : ghostButton("Make private…", { size: "xs", disabled, onclick: open }));
 
 // paragraphs are a dialog's sentences, a paragraph each.
 const paragraphs = (texts) => texts.map((t) => h("p", {}, t));
@@ -40,7 +41,7 @@ export function makePublic({ title, texts, scope, slug, publish }) {
   const gate = publicationGate(scope, { onChange: (allows) => { allowed = allows; check(); } });
   const dialog = openDialog({ title, action: "Make public", body: [...paragraphs(texts), gate, field("Type " + slug + " to confirm", typed)], submit: publish,
     lead: previewButton(scope) });
-  confirm = dialog.querySelector(".dialog-footer .btn-primary");
+  confirm = dialog.querySelector('[type="submit"]');
   typed.addEventListener("input", check);
   check();
   typed.focus();

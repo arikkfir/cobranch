@@ -25,6 +25,7 @@ import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
+import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, foldDiffCard, threadCount } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
 import { documentTitles } from "./ui/document.js";
@@ -133,16 +134,13 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
     showViewed(cards.children[linked], viewed);
   };
   const drawAgain = () => { draw(); if (shown) shown.paint(); };
-  const choose = (to) => () => {
+  const switcher = segmentedControl("Layout", [{ value: "unified", words: "Unified" }, { value: "split", words: "Split" }], layout, (to) => {
     layout = to;
     try {
       localStorage.setItem(layoutKey, to);
     } catch {}
-    for (const b of switcher.children) b.setAttribute("aria-pressed", String(b.value === to));
     drawAgain();
-  };
-  const switcher = h("div", { class: "segmented diff-layout", role: "group", "aria-label": "Layout" },
-    [["unified", "Unified"], ["split", "Split"]].map(([value, label]) => h("button", { type: "button", value, "aria-pressed": String(layout === value), onclick: choose(value) }, label)));
+  }, { size: "s" });
   const files = d.files.length + d.filesLeftOut;
   const list = chat && d.files.length ? filesCard(d, cards, marks, threads) : null;
   const progress = marks && d.files.length ? viewedProgress(d.files, marks) : null;
@@ -228,15 +226,15 @@ function keepPinnedHeight(stats) {
 // choice leaves out every file; list hides then. paint shows the choice again on cards drawn anew. A file comes and
 // goes as its mark or its threads change.
 function shownFiles(files, marks, threads, cards, list) {
-  const options = [["all", "All"], marks ? ["not-viewed", "Not viewed"] : null, threads ? ["with-comments", "With comments"] : null].filter(Boolean);
+  const options = [{ value: "all", words: "All" }, marks ? { value: "not-viewed", words: "Not viewed" } : null, threads ? { value: "with-comments", words: "With comments" } : null].filter(Boolean);
   const kept = keptText(shownFilesKey);
-  const choice = () => options.some(([value]) => value === kept.value()) ? kept.value() : "all";
+  const choice = () => options.some(({ value }) => value === kept.value()) ? kept.value() : "all";
   const note = h("p", { class: "diff-left-out", hidden: true });
   const paint = () => {
     const chosen = choice();
     const commented = files.map((f) => !!threads && threads.tally(pathsOf(f)).open > 0);
     const leftOut = chosen === "not-viewed" ? files.every((f) => marks.has(f)) : chosen === "with-comments" && !commented.includes(true);
-    options.forEach(([value], i) => switcher.children[i].setAttribute("aria-pressed", String(value === chosen)));
+    chooseSegment(switcher, chosen);
     for (const el of [cards, list]) {
       el.classList.toggle("diff-hide-viewed", chosen === "not-viewed");
       el.classList.toggle("diff-only-commented", chosen === "with-comments");
@@ -249,12 +247,11 @@ function shownFiles(files, marks, threads, cards, list) {
     note.hidden = !leftOut;
     note.replaceChildren(chosen === "not-viewed" ? "You viewed every file. Choose All to see them again." : "No file has unresolved comments. Choose All to see every file.");
   };
-  const switcher = h("div", { class: "segmented diff-shown", role: "group", "aria-label": "Files shown" },
-    options.map(([value, label]) => h("button", { type: "button", value, onclick: () => {
-      kept.set(value);
-      for (const card of cards.children) card.classList.remove("diff-file-linked");
-      paint();
-    } }, label)));
+  const switcher = segmentedControl("Files shown", options, choice(), (value) => {
+    kept.set(value);
+    for (const card of cards.children) card.classList.remove("diff-file-linked");
+    paint();
+  }, { size: "s" });
   if (marks) marks.listen(paint);
   if (threads) threads.listen("shown", paint);
   return { switcher, note, paint };
@@ -368,16 +365,14 @@ function filesCard(d, cards, marks, threads) {
 function filesHeader(card) {
   const choice = keptChoice(filesFoldKey, "collapsed", "expanded");
   const toggle = h("button", { class: "diff-files-toggle", type: "button", "aria-controls": "diff-files-list" });
-  const side = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm diff-files-side", type: "button", "aria-controls": "diff-files-list" });
+  const side = iconButton("panel-left-close", "Collapse files", { class: "diff-files-side", "aria-controls": "diff-files-list" });
   const paint = () => {
     const folded = choice.on();
     card.classList.toggle("diff-files-folded", folded);
     toggle.setAttribute("aria-expanded", String(!folded));
     toggle.replaceChildren(icon(folded ? "chevron-right" : "chevron-down"), "Files");
     side.setAttribute("aria-expanded", String(!folded));
-    side.setAttribute("aria-label", folded ? "Expand files" : "Collapse files");
-    side.title = folded ? "Expand files" : "Collapse files";
-    side.replaceChildren(icon(folded ? "panel-left-open" : "panel-left-close"));
+    setIcon(side, folded ? "panel-left-open" : "panel-left-close", folded ? "Expand files" : "Collapse files");
   };
   paint();
   const flip = () => {
@@ -437,18 +432,16 @@ function viewedBox(f, card, header, marks) {
 // foldButton is a file's Collapse button, first in its card's header: chevron-down while card shows the file's change,
 // chevron-right while it is folded to its header. Pressing it folds card, or expands it, and keeps which in folds.
 function foldButton(f, card, folds) {
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button" });
-  const paint = () => {
-    const folded = folds.has(f.path);
-    foldDiffCard(card, folded);
-    button.setAttribute("aria-expanded", String(!folded));
-    button.setAttribute("aria-label", (folded ? "Expand " : "Collapse ") + f.path);
-    button.title = folded ? "Expand" : "Collapse";
-    button.replaceChildren(icon(folded ? "chevron-right" : "chevron-down"));
-  };
-  button.onclick = () => {
+  const button = iconButton("chevron-down", "Collapse " + f.path, { onclick: () => {
     folds.set(f.path, !folds.has(f.path));
     paint();
+  } });
+  const paint = () => {
+    const folded = folds.has(f.path);
+    const word = folded ? "Expand" : "Collapse";
+    foldDiffCard(card, folded);
+    button.setAttribute("aria-expanded", String(!folded));
+    setIcon(button, folded ? "chevron-right" : "chevron-down", word + " " + f.path, word);
   };
   paint();
   return button;
@@ -471,8 +464,7 @@ function copyPath(f, className) {
 // split, with a Full file of its own, which opens the document's folds.
 function changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
   const file = f.status === "deleted" ? (d.base ? at.blob(d.base, f.path) : null) : at.blob(d.head, f.path);
-  const more = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "More for " + f.path, title: "More", "aria-haspopup": "menu",
-    onclick: () => fileMenu(more, f, file) }, icon("ellipsis"));
+  const more = iconButton("ellipsis", "More for " + f.path, { title: "More", "aria-haspopup": "menu", onclick: () => fileMenu(more, f, file) });
   const { el: card, header } = diffCard("file-" + (i + 1), f.path, pathOf(f), copyPath(f), f.binary ? null : diffStat(f.additions, f.deletions),
     threads ? countOf(f, threads, "card") : null);
   const notes = [];
@@ -565,13 +557,12 @@ function viewSwitch(f, d, preview, card, source, comments, layout) {
   // Why the preview didn't show, once it didn't.
   const failed = diffNote();
   card.append(failed, pane);
-  const button = (value, label) => h("button", { type: "button", value, "aria-pressed": "false", onclick: () => choose(value) }, label);
-  const switcher = h("div", { class: "segmented diff-view", role: "group", "aria-label": "View of " + f.path }, button("source", "Source"), button("preview", "Preview"));
+  const switcher = segmentedControl("View of " + f.path, [{ value: "source", words: "Source" }, { value: "preview", words: "Preview" }], null, (value) => choose(value), { size: "s", class: "diff-view" });
   // folds are the document's folds as the pane shows them, set once it shows a document that has any.
   let folds = null;
-  const fullButton = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", hidden: true, onclick: () => folds.toggle() });
+  const fullButton = iconButton("unfold-vertical", "Full file", { hidden: true, onclick: () => folds.toggle() });
   const paint = (value) => {
-    for (const b of switcher.children) b.setAttribute("aria-pressed", String(b.value === value));
+    chooseSegment(switcher, value);
     for (const el of source) if (el) el.hidden = value === "preview";
     pane.hidden = value !== "preview";
     fullButton.hidden = value !== "preview";
@@ -678,7 +669,7 @@ function previewContent(f, d, documents, comments, toSource) {
   const threadCount = comments.threads ? sides.reduce((n, [sha, path]) => n + comments.threads.countAt(sha, path), 0) : 0;
   const draftCount = comments.drafting ? draftsOn(comments.drafting.comments, sides) : 0;
   const replyCount = comments.threads ? sides.reduce((n, [sha, path]) => n + comments.threads.draftsAt(sha, path), 0) : 0;
-  const sourceLink = () => h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: toSource }, "Show Source");
+  const sourceLink = () => ghostButton("Show Source", { size: "xs", onclick: toSource });
   const note = commentsNote(threadCount, draftCount, replyCount);
   return [...(note ? [diffNote(note, sourceLink())] : []), ...(documents && documents.note ? [diffNote(documents.note)] : []),
     documents ? documents.element : diffNote("No visible changes. See Source.")];
@@ -734,12 +725,12 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
   // allShown tells whether every unchanged line of the file shows, its whole file.
   const allShown = () => !!ex.file && ex.gaps.every((g) => hiddenLines(g) === 0);
   const paintFull = () => { if (fullButton) paintFullButton(fullButton, f, allShown()); };
-  const read = (controls) => readFile(ex, controls, problem);
+  const read = (showReading) => readFile(ex, showReading, problem);
   // showMore shows more of the n-th gap's lines: a step over the change below it (up), under the change above it
   // (down), or all that are left (all), in place, so the rest of the card, and comments being written in it, stay.
   const showMore = async (n, kind) => {
     const head = gapRows[n];
-    if (!await read([...head.buttons.children]) || gapRows[n] !== head) return;
+    if (!await read((on) => { for (const button of head.buttons.children) button.disabled = on; }) || gapRows[n] !== head) return;
     const g = ex.gaps[n];
     if (kind === "up") head.el.after(...rowsOf(showLines(g, ex.file, "bottom", step)));
     else head.el.before(...rowsOf(showLines(g, ex.file, "top", kind === "all" ? hiddenLines(g) : step)));
@@ -751,7 +742,7 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
     if (allShown()) {
       for (const g of ex.gaps) g.top = g.bottom = 0;
       redraw();
-    } else if (await read([fullButton])) {
+    } else if (await read((on) => (on ? showBusy : showReady)(fullButton))) {
       for (let n = 0; n <= count; n++) {
         const g = ex.gaps[n], hidden = hiddenLines(g);
         if (!hidden) continue;
@@ -764,19 +755,18 @@ function hunksView(f, ex, layout, rowsOf, fresh) {
     paintFull();
   };
   const lineCount = f.hunks.reduce((n, hk) => n + hk.lines.length, 0);
-  body = lineCount <= longFile ? rows() : diffNote("A long change, folded.",
-    h("button", { class: "btn btn-sm", type: "button", onclick: redraw }, "Show " + plural(lineCount, "line")));
+  body = lineCount <= longFile ? rows() : diffNote("A long change, folded.", secondaryButton("Show " + plural(lineCount, "line"), { size: "xs", onclick: redraw }));
   if (ex.gaps.some((g) => g.size !== 0)) {
-    fullButton = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", onclick: toggleFull });
+    fullButton = iconButton("unfold-vertical", "Full file", { onclick: toggleFull });
     paintFull();
   }
   return { body, problem, fullButton };
 }
 
-// readFile reads the text of the file whose expansion is ex, once, with controls disabled meanwhile, and answers
-// whether it could; problem says why it couldn't, and hides once it could.
-async function readFile(ex, controls, problem) {
-  controls.forEach((b) => { b.disabled = true; });
+// readFile reads the text of the file whose expansion is ex, once, and answers whether it could; showReading(on) shows
+// on what its viewer pressed that it is being read, and problem says why it couldn't, and hides once it could.
+async function readFile(ex, showReading, problem) {
+  showReading(true);
   try {
     await ex.read();
     problem.hidden = true;
@@ -786,7 +776,7 @@ async function readFile(ex, controls, problem) {
     problem.hidden = false;
     return false;
   } finally {
-    controls.forEach((b) => { b.disabled = false; });
+    showReading(false);
   }
 }
 
@@ -800,24 +790,21 @@ const expandButton = (f, g, kind, press) => kind === "all" ? diffGapButton("all"
 function paintFullButton(button, f, on) {
   button.disabled = false;
   button.setAttribute("aria-pressed", String(on));
-  button.setAttribute("aria-label", (on ? "Show changes only in " : "Show full file of ") + f.path);
-  button.title = on ? "Show changes only" : "Show full file";
-  button.replaceChildren(icon(on ? "fold-vertical" : "unfold-vertical"));
+  if (on) setIcon(button, "fold-vertical", "Show changes only in " + f.path, "Show changes only");
+  else setIcon(button, "unfold-vertical", "Show full file of " + f.path, "Show full file");
 }
 
 // paintNoFullFile draws file f's Full file button disabled and dimmed. There is no more of the file to show.
 function paintNoFullFile(button, f) {
   button.disabled = true;
   button.removeAttribute("aria-pressed");
-  button.setAttribute("aria-label", "No more of " + f.path + " to show");
-  button.title = "No more of the file to show";
-  button.replaceChildren(icon("unfold-vertical"));
+  setIcon(button, "unfold-vertical", "No more of " + f.path + " to show", "No more of the file to show");
 }
 
 // noFullFileButton is file f's Full file button when there is no more of the file to show. It is disabled, and it
 // keeps its place in the header.
 function noFullFileButton(f) {
-  const button = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button" });
+  const button = iconButton("unfold-vertical", "Full file");
   paintNoFullFile(button, f);
   return button;
 }

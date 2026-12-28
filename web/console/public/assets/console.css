@@ -16,15 +16,11 @@ body {
 }
 body.centered { display: grid; place-items: center; }
 /* Text outside the components: a title in the Title large text style, the small uppercase heading of a card's part, a muted
-   paragraph, a muted line in Caption, and a link. */
+   paragraph and a muted line in Caption. */
 .display-title { margin: 0; font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
 .overline { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-medium); letter-spacing: var(--text-caption-medium-tracking); text-transform: uppercase; }
 .muted-paragraph { margin: 0; color: var(--color-fg-muted); }
 .caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.link, .commit-link { color: var(--color-fg-link); }
-/* A commit's short SHA in running text links its page (commitLink in lib/format.js), underlined on hover. */
-a.commit-link { text-decoration: none; }
-a.commit-link:hover { text-decoration: underline; }
 code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }
 [hidden] { display: none !important; }
 main.card {
@@ -51,51 +47,15 @@ main.card {
   color: var(--color-status-success-fg);
 }
 .buttons { display: grid; gap: var(--space-8); }
-/* On a card outside the app shell a button is in Body/Medium, or Small/Medium when Small, and as tall as its
-   words, which wrap: these screens' own look, until they are drawn as Figma draws them. */
-main.card .btn { height: auto; padding-block: var(--space-6); font: var(--text-body-medium); text-align: center; white-space: normal; }
-main.card .btn-sm { padding-block: var(--space-2); font: var(--text-small-medium); }
-main.card .btn-primary { border: 1px solid var(--color-action-primary-bg); }
-main.card .btn-primary:hover { border-color: var(--color-action-primary-bg-hover); }
-.notice {
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-2xl);
-  border: 1px solid transparent;
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success-fg);
-}
+/* A provider's or a person's name may be as long as it likes: its button wraps it, and grows with it. */
+.buttons > a { height: auto; min-height: var(--size-control-md); padding-block: var(--space-6); text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
-.row.start { justify-content: flex-start; }
 .demo { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); display: grid; gap: var(--space-8); }
 :focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-.heading { display: grid; gap: var(--space-8); }
-.heading .row { justify-content: flex-start; }
 main.page { width: min(880px, 100%); margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
-td.actions { text-align: right; white-space: nowrap; }
-@media (max-width: 640px) { td.actions { white-space: normal; } }
-th.number, td.number { text-align: right; white-space: nowrap; }
 .chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption-regular); margin-right: var(--space-4); }
-.perms { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.perms code { font: var(--text-code-small-regular); padding: 0 var(--space-6); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); border: 1px solid var(--color-border-default); }
-.chip button { all: unset; cursor: pointer; margin-left: var(--space-4); color: var(--color-fg-muted); }
-.chip button:hover { color: var(--color-status-danger-fg); }
-.grant { display: inline-flex; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }
-.grant select { padding: var(--space-2) var(--space-6); font: var(--text-small-regular); }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4) var(--space-12); }
 .picks label { display: flex; gap: var(--space-6); align-items: center; font: var(--text-small-regular); }
 .picks label code { font: var(--text-code-small-regular); }
-.scroll { overflow-x: auto; }
-pre.message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-code-regular); color: var(--color-fg-default); }
-dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-6) var(--space-16); margin: 0; }
-dl.facts dt { color: var(--color-fg-muted); }
-dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .icons { display: inline-flex; gap: var(--space-2); margin-right: var(--space-8); }
-.annotations td { vertical-align: top; }
-.annotations td.state, .runs td.state, .environments td.state, .deliveries td.state { width: 1%; white-space: nowrap; }
-.title { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
-.title h2 code { font: var(--text-code-heading-medium); overflow-wrap: anywhere; }
-.why { display: flex; gap: var(--space-8); align-items: flex-start; padding: var(--space-12); border-radius: var(--radius-2xl); border: 1px solid var(--tone-border); background: var(--tone-bg); color: var(--tone-fg); }
-.why strong { font-weight: 600; }
 .spacer { flex: 1; }
-.tabs { display: flex; gap: var(--space-4); }
-.tabs button[aria-pressed="true"] { border-color: var(--color-fg-link); color: var(--color-fg-link); }

@@ -92,7 +92,7 @@ async function draw(files, kept) {
   const cards = shown.find((c) => c.className.split(" ").includes("diff-cards"));
   const list = shown.find((c) => c.className.includes("diff-files"));
   const note = shown.find((c) => c.className === "diff-left-out");
-  const switcher = stats.children.find((c) => c.className === "diff-stats-controls").children.find((c) => c.className.includes("diff-shown"));
+  const switcher = stats.children.find((c) => c.className === "diff-stats-controls").children.find((c) => c.getAttribute("aria-label") === "Files shown");
   const count = stats.children.find((c) => c.className === "diff-stats-viewed");
   const meter = stats.children.find((c) => c && c.className && c.className.includes("diff-stats-meter"));
   const rows = list.children[1].children;

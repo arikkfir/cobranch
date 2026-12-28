@@ -2,6 +2,7 @@ import { h } from "./dom.js";
 import { fact, healthBadge, healths, notesLog, releaseBadge, section } from "./facts.js";
 import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
+import { ghostButton } from "./ui/actions.js";
 import { cardNote } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -119,8 +120,7 @@ function bucketCard(r, bucket) {
   const more = changed.length > shownObjectCount ? cardNote([
     h("span", {}, "Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
       + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : "")),
-    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => { rows.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } },
-      "Show all " + changed.length)], "root-more") : null;
+    ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { rows.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })], "root-more") : null;
   return card("Bucket", badge(bucketStates, bucket.state), bucket.reportedAt,
     h("div", { class: "facts" }, fact("Source", bucket.source, true),
       fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, true),

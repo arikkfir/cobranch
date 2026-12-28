@@ -3,6 +3,7 @@ import { h } from "../lib/dom.js";
 import { avatar } from "../lib/icons.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
+import { link } from "../lib/ui/actions.js";
 import { emptyState } from "../lib/ui/containers.js";
 
 // A username's address, /@username (docs/cobranch/designs/mentions.mdx, "A username's address"): a person's page
@@ -36,7 +37,7 @@ function profile(p) {
   const fact = (name, ...value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, name), h("div", { class: "fact-value" }, value));
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Profile")),
     fact("Username", p.username),
-    p.organizations.length ? fact("Organizations", p.organizations.map((o) => h("a", { href: base + o.slug, "data-nav": "" }, o.name))) : null);
+    p.organizations.length ? fact("Organizations", p.organizations.map((o) => link(o.name, base + o.slug, { "data-nav": "" }))) : null);
 }
 
 // nobody is what the address of a username shows when the viewer may see no one by it.

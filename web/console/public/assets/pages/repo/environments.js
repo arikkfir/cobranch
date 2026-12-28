@@ -3,9 +3,9 @@ import { branchSubject } from "../../lib/chat.js";
 import { h } from "../../lib/dom.js";
 import { deliveryPage as deliveryOf } from "../../lib/delivery.js";
 import { emptyCentred, environmentCard, environmentsCard, targetsCard } from "../../lib/environments.js";
-import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
 import { candidateFor } from "../../lib/mergequeue.js";
+import { ghostButton } from "../../lib/ui/actions.js";
 
 export const nav = { label: "Delivery", order: 30 };
 export const accepts = (rest) => rest.length <= 2;
@@ -46,7 +46,7 @@ async function deliveryPage({ path, at, follow, orgCan }) {
 // environmentPage is an environment's page: its card, the full width, under a button back to Delivery. It follows the
 // environment, which says once it is torn down.
 async function environmentPage(ctx, id) {
-  const back = h("a", { class: "btn btn-ghost", href: ctx.root + "/environments", "data-nav": "" }, icon("arrow-left"), "Delivery");
+  const back = ghostButton("Delivery", { glyph: "arrow-left", href: ctx.root + "/environments", "data-nav": "" });
   const at = ctx.path + "/environments/" + encodeURIComponent(id);
   let e;
   try {

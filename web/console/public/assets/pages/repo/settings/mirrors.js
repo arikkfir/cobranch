@@ -7,6 +7,7 @@ import { continueOnGitHub, mirrorConnection } from "../../../lib/github.js";
 import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
+import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
 import { banner, emptyState } from "../../../lib/ui/containers.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
@@ -68,18 +69,17 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
   follow(list, answer.tag);
   const manage = can("repo.mirrors.manage");
   const publish = can("repo.manage");
-  const ghost = (label, onclick) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick }, label);
   const item = (m) => list + "/" + m.id;
   const change = (m, state) => api("PATCH", item(m), { state }, { ...ifMatch(m), "Content-Type": "application/merge-patch+json" }).then(render).catch(fail);
   const actions = (m) => [
-    manage && m.state === "waiting" ? h("button", { class: "btn btn-sm", type: "button", onclick: () => reviewPlan(item(m), m).catch(fail) }, "Review plan") : null,
-    publish && waitsForCheck(m) ? h("a", { class: "btn btn-sm", href: root + "/settings/publication", "data-nav": "" }, "View check") : null,
-    ghost("History", () => showHistory(item(m), m).catch(fail)),
-    manage && m.state === "active" && m.publicationCleared ? ghost("Sync now", () => api("POST", item(m) + "/syncs", {}).then(render).catch(fail)) : null,
-    manage && m.state !== "paused" && m.state !== "deleting" ? ghost("Pause", () => change(m, "paused")) : null,
-    manage && m.state === "paused" ? ghost("Resume", () => change(m, "active")) : null,
-    manage && m.state !== "deleting" ? ghost("Delete", () => ask("Delete the mirror of " + remoteName(m) + "?", deletes(m), "Delete",
-      () => api("DELETE", item(m), undefined, ifMatch(m)).then(render))) : null,
+    manage && m.state === "waiting" ? secondaryButton("Review plan", { size: "xs", onclick: () => reviewPlan(item(m), m).catch(fail) }) : null,
+    publish && waitsForCheck(m) ? secondaryButton("View check", { size: "xs", href: root + "/settings/publication", "data-nav": "" }) : null,
+    ghostButton("History", { size: "xs", onclick: () => showHistory(item(m), m).catch(fail) }),
+    manage && m.state === "active" && m.publicationCleared ? ghostButton("Sync now", { size: "xs", onclick: () => api("POST", item(m) + "/syncs", {}).then(render).catch(fail) }) : null,
+    manage && m.state !== "paused" && m.state !== "deleting" ? ghostButton("Pause", { size: "xs", onclick: () => change(m, "paused") }) : null,
+    manage && m.state === "paused" ? ghostButton("Resume", { size: "xs", onclick: () => change(m, "active") }) : null,
+    manage && m.state !== "deleting" ? ghostButton("Delete", { size: "xs", onclick: () => ask("Delete the mirror of " + remoteName(m) + "?", deletes(m), "Delete",
+      () => api("DELETE", item(m), undefined, ifMatch(m)).then(render)) }) : null,
   ];
   const row = (m) => h("tr", {},
     h("td", { class: "cell-two-lines" }, h("code", {}, m.url), h("span", {}, summary(m))),
@@ -88,7 +88,7 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
     h("td", { class: "cell-muted", title: m.syncedAt ? new Date(m.syncedAt).toLocaleString() : null },
       m.syncedAt ? (m.state === "active" && m.sync === "in_sync" && m.checkedAt ? capitalized(fromNow(m.checkedAt)) : capitalized(fromNow(m.syncedAt))) : "Never"),
     h("td", { class: "cell-actions" }, actions(m)));
-  const add = manage ? h("button", { class: "btn btn-primary", type: "button", onclick: () => addMirror(org, repo, path, publish).catch(fail) }, icon("plus"), "Add mirror") : null;
+  const add = manage ? primaryButton("Add mirror", { glyph: "plus", onclick: () => addMirror(org, repo, path, publish).catch(fail) }) : null;
   return [h("div", { class: "repo-mirrors" },
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Mirrors"),
       h("p", { class: "section-header-description" }, "Exact, read-only copies of this repository on other Git hosts. Cobranch pushes every change there and puts back what anyone else writes.")),
@@ -168,11 +168,9 @@ function githubChoice(path, url) {
   let askCount = 0; // numbers the asks, so that only the last one's answer counts
   let timer = 0;
   let changed = () => {};
-  const choice = (value, label) => h("button", { type: "button", "aria-pressed": "false", onclick: () => { pick = value; changed(); } }, label);
-  const choices = [choice("github", "GitHub"), choice("git", "Any Git host")];
+  const choices = segmentedControl("Mirror as", [{ value: "github", words: "GitHub" }, { value: "git", words: "Any Git host" }], pick, (value) => { pick = value; changed(); });
   const help = h("span", { class: "field-help" });
-  const control = h("div", { class: "field", hidden: true }, h("span", { class: "field-label" }, "Mirror as"),
-    h("div", { class: "segmented mirror-host", role: "group", "aria-label": "Mirror as" }, choices), help);
+  const control = h("div", { class: "field", hidden: true }, h("span", { class: "field-label" }, "Mirror as"), choices, help);
   const bannerTitle = text("");
   const bannerText = text("");
   const askBanner = banner("info", bannerTitle, bannerText);
@@ -195,7 +193,6 @@ function githubChoice(path, url) {
     const onGitHub = !!connection && connection.host === "github";
     const viaApp = onGitHub && pick === "github";
     control.hidden = !onGitHub;
-    choices.forEach((b, i) => b.setAttribute("aria-pressed", String((i === 0) === (pick === "github"))));
     help.textContent = pick === "github" ? (connection ? connection.repository : "The repository") + " on GitHub takes Cobranch's GitHub App: no token to paste, and GitHub refuses everyone else's pushes."
       : "As any Git host's, the mirror pushes with a token you give it, and Cobranch can't keep the repository read-only.";
     askBanner.hidden = !viaApp;
