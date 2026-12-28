@@ -12,6 +12,8 @@ class Element {
   // className is text whatever it is set to, as a browser has it: null reads "null".
   get className() { return this.classNames; }
   set className(names) { this.classNames = String(names); }
+  get id() { return this.getAttribute("id") ?? ""; }
+  set id(id) { this.setAttribute("id", id); }
   // classList changes className's names.
   get classList() {
     const names = this.className.split(" ").filter(Boolean);
