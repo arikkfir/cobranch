@@ -131,7 +131,7 @@ export function descriptionCard(path, b, can, live, onSaved) {
   if (!d || (!d.description && !editable)) return null;
   const edit = editable ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => editDescription(path, b, onSaved) }, icon("pencil"), "Edit") : null;
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Description"), edit),
-    h("div", { class: "card-body" }, d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
+    h("div", { class: "card-body" }, d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "muted-paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
 }
 
 // editDescription opens Edit description, which replaces b's description with the one it holds, from the version

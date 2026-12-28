@@ -43,7 +43,7 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const rows = list.map(row);
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), readers ? h("th", {}, "Readable by") : null, h("th", {}, "Changed"), h("th", { "aria-label": "Actions" }))),
     h("tbody", {}, rows));
-  const none = h("p", { class: "paragraph", hidden: true }, "No secret matches.");
+  const none = h("p", { class: "muted-paragraph", hidden: true }, "No secret matches.");
   const filter = h("input", { type: "search", placeholder: "Filter secrets", "aria-label": "Filter secrets", oninput: () => {
     const q = filter.value.trim().toLowerCase();
     const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;

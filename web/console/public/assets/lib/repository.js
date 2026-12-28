@@ -40,7 +40,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   } catch (err) {
     if (err.status !== 404) throw err;
     const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: slug }], subject: visiting(org) ? null : orgSubject });
-    return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
+    return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "muted-paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
       h("div", {}, h("a", { class: "btn", href: base + org.slug, "data-nav": "" }, "Back to " + org.name)));
   }
   if (repo.slug !== slug) return go("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"), true);

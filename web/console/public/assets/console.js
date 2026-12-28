@@ -17,7 +17,7 @@ addEventListener("keydown", (e) => sendForm(e));
 addEventListener("focusin", (e) => hintSend(e));
 
 // unavailable says the Console couldn't load its pages.
-const unavailable = () => showCard(h("span", { class: "status" }, "Console unavailable"), h("p", { class: "paragraph" }, "The Console couldn't load its pages. Try again in a moment."));
+const unavailable = () => showCard(h("span", { class: "status" }, "Console unavailable"), h("p", { class: "muted-paragraph" }, "The Console couldn't load its pages. Try again in a moment."));
 
 // start draws the Console from its configuration (a promise), which names its files and holds the viewer's call, at
 // root, the Console's root; when its pages don't load, again() loads the Console again, or answers false once it tried
@@ -37,7 +37,7 @@ export function start(loaded, root, again) {
     }
     if (!(await assets)) return again() || unavailable();
     show("load");
-  }).catch(() => showCard(h("span", { class: "status" }, "REST API unreachable"), h("p", { class: "paragraph" }, "The Console couldn't reach this installation's REST API. Try again in a moment.")));
+  }).catch(() => showCard(h("span", { class: "status" }, "REST API unreachable"), h("p", { class: "muted-paragraph" }, "The Console couldn't reach this installation's REST API. Try again in a moment.")));
 }
 
 // readViewer reads who the viewer is, from their call (a promise of its response), their preferences and organizations

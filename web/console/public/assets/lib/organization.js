@@ -137,7 +137,7 @@ export async function showOrganization(slug, page, sub, rest) {
 }
 
 // previewRefused says why the API refused the tab's preview, err, with Exit preview, which reads the page as the person.
-const previewRefused = (err) => showCard(h("h2", { class: "section-header-title" }, "No preview"), h("p", { class: "paragraph" }, err.message),
+const previewRefused = (err) => showCard(h("h2", { class: "section-header-title" }, "No preview"), h("p", { class: "muted-paragraph" }, err.message),
   h("button", { class: "btn", type: "button", onclick: leavePreview }, "Exit preview"));
 
 // lastOrganization reads the organization this browser opened last, or the viewer's first: null for a viewer in none,

@@ -50,7 +50,7 @@ test("bareSelectors", async (t) => {
     { name: "a class, on a tag or around it", css: ".link, a.link, .dialog-body p, :is(.menu, .tab) > a { color: red; }", want: [] },
     { name: "a class whose state names a tag", css: ".input:is(:disabled, :has(> input:disabled)) { color: red; }", want: [] },
     { name: "another tag, whatever it holds", css: "body, code, main:has(> form) { margin: 0; } @font-face { font-family: a; }", want: [] },
-    { name: "a comment", css: "/* p { margin: 0; } */ .paragraph { margin: 0; }", want: [] },
+    { name: "a comment", css: "/* p { margin: 0; } */ .muted-paragraph { margin: 0; }", want: [] },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(bareSelectors(c.css), c.want));
 });
