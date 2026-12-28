@@ -43,7 +43,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | S40 | Following or Pinned: a conversation pinned stays while the viewer moves between pages     | Conversations get pages and addresses, and the pane goes. Until the slice Pane removed it stays                                             | not yet         |
 | S47 | "Nothing to follow on this page" on a page without a conversation                         | Without a pane, such a page shows no aside and no bar                                                                                       | not yet         |
 | S82 | `lib/tasks.js` (`taskStates`, `taskBadge`)                                                | Dead: no module and no test imports it                                                                                                      | not yet         |
-| S83 | `badgeOf` and `who`                                                                       | Dead: no module and no test imports them                                                                                                    | not yet         |
+| S83 | `badgeOf` and `who`                                                                       | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf`                                                           | not yet         |
 
 ## Shell
 
@@ -160,10 +160,10 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Dead code
 
-| #   | Function                                   | Fate  | In the new design                        | Slice | Where today                     |
-| --- | ------------------------------------------ | ----- | ---------------------------------------- | ----- | ------------------------------- |
-| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`) | Drop? | Dead: no module and no test imports it   | Audit | `lib/tasks.js`                  |
-| S83 | `badgeOf` and `who`                        | Drop? | Dead: no module and no test imports them | Audit | `lib/tasks.js`, `lib/format.js` |
+| #   | Function                                   | Fate  | In the new design                                                                 | Slice | Where today                     |
+| --- | ------------------------------------------ | ----- | --------------------------------------------------------------------------------- | ----- | ------------------------------- |
+| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`) | Drop? | Dead: no module and no test imports it                                            | Audit | `lib/tasks.js`                  |
+| S83 | `badgeOf` and `who`                        | Drop? | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf` | Audit | `lib/tasks.js`, `lib/format.js` |
 
 ## Home and repositories
 
