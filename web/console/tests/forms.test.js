@@ -149,6 +149,21 @@ test("a change within those two seconds keeps its own loader when they end", asy
   assert.equal(s.says(s.readers), "Readers: its members, saving");
 });
 
+test("a change kept within those two seconds keeps its own check for two seconds of its own", async (t) => {
+  const s = changedSentence(t);
+  s.pick("everyone");
+  s.saves[0].keep();
+  await s.settled();
+  t.mock.timers.tick(1000);
+  s.pick("its members");
+  s.saves[1].keep();
+  await s.settled();
+  t.mock.timers.tick(1000);
+  assert.equal(s.says(s.readers), "Readers: its members, saved");
+  t.mock.timers.tick(1000);
+  assert.equal(s.says(s.readers), "Readers: its members");
+});
+
 test("a change that is refused goes back to what the word was, and the Sentence says why until the next", async (t) => {
   const s = changedSentence(t);
   s.pick("everyone");
