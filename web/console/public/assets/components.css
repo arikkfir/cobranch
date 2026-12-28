@@ -3,7 +3,7 @@
    component keeps as its own in Figma (an avatar's, a textarea's, a dialog's width) are custom properties on it. A page
    composes these classes and styles no component of its own; a component changes in Figma first, then here, and the
    change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component; the app
-   shell's own components (App/*, Nav item, Nav/Sub item, Chat message) are the shell's. The page /help/components draws
+   shell's own components (App/*, Nav item, Nav/Sub item) are the shell's. The page /help/components draws
    every one of these, and each component in the Figma file names its class here and links this file. */
 
 /* --fill-bg: what fills a chip, a neutral tag, a person's avatar or a hovered button on a ground that is tinted itself, a
@@ -21,7 +21,7 @@
 .tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-border: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
 .tone-merged { --tone-fg: var(--color-status-merged-fg); }
 /* A picked row, card or message is filled with status/info/bg itself, so an info chip on it takes the ground's fill. */
-:is(.row-selected, .issue-card-selected, .issue-card:focus-visible, .card-row[aria-selected="true"], .card-row[aria-current="true"], .chat-message-linked) .tone-info { --tone-bg: var(--fill-bg); }
+:is(.row-selected, .issue-card-selected, .issue-card:focus-visible, .card-row[aria-selected="true"], .card-row[aria-current="true"], .message-linked) .tone-info { --tone-bg: var(--fill-bg); }
 
 /* icon/*: a Lucide icon, 16px with a 1.5px stroke at any size, in its tone's colour or its context's. */
 .icon { display: inline-flex; flex: none; color: var(--tone-fg, currentColor); vertical-align: -3px; }
@@ -77,13 +77,14 @@ a.tag:hover { text-decoration: underline; }
 }
 .avatar-16 { --avatar-size: var(--space-16); }
 .avatar-24 { --avatar-size: var(--space-24); --avatar-glyph: 14px; }
+.avatar-28 { --avatar-size: var(--space-28); --avatar-glyph: var(--size-icon-sm); }
 .avatar-32 { --avatar-size: var(--space-32); --avatar-glyph: 18px; }
 .avatar-40 { --avatar-size: var(--space-40); --avatar-glyph: 22px; }
 .avatar-unclaimed { border: 1px dashed var(--color-fg-subtle); background: none; color: var(--color-fg-muted); }
 .avatar-agent, .avatar-machine { border-radius: var(--radius-sm); }
 .avatar-agent { background: var(--color-avatar-agent-bg); color: var(--color-avatar-agent-fg); }
 .avatar-machine { background: var(--color-avatar-machine-bg); color: var(--color-avatar-machine-fg); }
-.avatar-24:is(.avatar-agent, .avatar-machine) { border-radius: var(--radius-md); }
+:is(.avatar-24, .avatar-28):is(.avatar-agent, .avatar-machine) { border-radius: var(--radius-md); }
 .avatar-32:is(.avatar-agent, .avatar-machine) { border-radius: var(--radius-lg); }
 .avatar-40:is(.avatar-agent, .avatar-machine) { border-radius: var(--radius-xl); }
 .avatar .icon { color: inherit; vertical-align: 0; }

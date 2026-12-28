@@ -148,8 +148,8 @@ const opening = (id) => addressing("#message-" + id);
 // shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
 // message brought into view last says ("Deleted" for one deleted), and whether the pane says the message isn't there.
 const shown = (el) => {
-  const linked = all(el, hasClass("chat-message-linked"));
-  const thread = linked[0] ? linked[0].closest(".app-thread-messages") : null;
+  const linked = all(el, hasClass("message-linked"));
+  const thread = linked[0] ? linked[0].closest(".thread-messages") : null;
   const missing = find(el, hasClass("banner-info"));
   const said = scrolled.length ? textOf(find(scrolled.at(-1), (p) => p.tagName === "p")).replace(/^Deleted.*/, "Deleted") : null;
   return { marked: linked.length, open: !!thread && !thread.hidden, inView: said, missing: !!missing && !missing.hidden };
@@ -234,7 +234,7 @@ test("the file a message's link showed stays shown in another layout", async (t)
 });
 
 // linkShown is what the messages marked say, and whether the pane says the message a link names isn't there.
-const linkShown = (el) => ({ marked: all(el, hasClass("chat-message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
+const linkShown = (el) => ({ marked: all(el, hasClass("message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
   missing: !!find(el, (b) => hasClass("banner-info")(b) && !b.hidden) });
 
 test("a link the address names after the pane drew moves the mark", async (t) => {
