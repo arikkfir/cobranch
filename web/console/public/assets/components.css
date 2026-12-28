@@ -10,7 +10,7 @@
    hovered row's or a footer's, which would hide the fill it has elsewhere. Such a ground sets it to bg/surface beside its
    background, and a part of it on bg/surface sets it back to initial. */
 
-/* Tones: the status language's six tones, inverse for Merged, and merged for a merged branch's icon alone. A badge, quiet badge, tag, icon or banner takes its
+/* Tones: the status language's six tones, and inverse for Merged. A badge, tag, icon or banner takes its
    colours from the tone class on it or around it. */
 .tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
 .tone-info, .banner-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-border: transparent; --tone-solid: var(--color-status-info-solid); }
@@ -19,7 +19,6 @@
 .tone-danger, .banner-danger, .card-danger, .meter-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-border: transparent; --tone-solid: var(--color-status-danger-solid); }
 .tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-border: transparent; --tone-solid: var(--color-status-ai-solid); }
 .tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-border: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
-.tone-merged { --tone-fg: var(--color-status-merged-fg); }
 /* A picked row, card or message is filled with status/info/bg itself, so an info chip on it takes the ground's fill. */
 :is(.row-selected, .issue-card-selected, .issue-card:focus-visible, .card-row[aria-selected="true"], .card-row[aria-current="true"], .chat-message-linked) .tone-info { --tone-bg: var(--fill-bg); }
 
@@ -33,11 +32,6 @@
 @keyframes icon-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .icon-spin svg { animation: none; } }
 
-/* Status icon, Kind=Issue: an issue's status as its icon alone, before each link to it (lib/statusicons.js). It draws
-   in its tone's solid colour, whatever colour its place gives icons. Its word shows on hover. Kind=Branch is
-   icon/git-branch with the tone of the branch's status, as a Branch link draws it. */
-.status-icon svg { stroke: var(--tone-solid, var(--color-fg-muted)); }
-
 /* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
 :is(.menu-item, .tab):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
 :is(.menu-item, .tab):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
@@ -50,10 +44,6 @@
   background: var(--tone-bg); color: var(--tone-fg); font: var(--text-caption-medium); white-space: nowrap;
 }
 .badge .icon svg, .tag .icon svg { width: var(--space-12); height: var(--space-12); }
-
-/* Badge/Quiet: the same status as a dot and a word, for rows where a pill would shout (lib/ui/status.js statusWord). */
-.badge-quiet { display: inline-flex; align-items: center; gap: var(--space-6); flex: none; padding: 0 var(--space-2); color: var(--tone-fg); font: var(--text-caption-medium); white-space: nowrap; }
-.badge-quiet::before { content: ""; width: var(--space-8); height: var(--space-8); border-radius: var(--radius-full); background: var(--tone-solid); }
 
 /* Tag: a label (an issue's, an environment's, a principal's kind) with square corners, which tell it from a status;
    AI-tone tags carry the sparkles icon. One that links, as a repository's count of mirrors does, underlines under the pointer. */
@@ -119,12 +109,10 @@ a.tag:hover { text-decoration: underline; }
 .inline-code, .chat-message-body :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
 .inline-code { font: var(--text-code-regular); }
 
-/* Branch link: a branch cited by its number in written text (lib/branchlinks.js), a link after icon/git-branch at 14px in
-   the tone of the branch's status, space/4 apart; the icon stays with the words when the line wraps. Issue link is
-   the same for an issue cited by its key, after its Status icon. */
+/* Branch link: a branch cited by its number in written text (lib/branchlinks.js), a link after its Status icon at 14px,
+   space/4 apart; the icon stays with the words when the line wraps. Issue link is the same for an issue cited by its key. */
 .branch-link { display: inline-flex; align-items: baseline; gap: var(--space-4); max-width: 100%; color: var(--color-fg-link); }
-.branch-link > .icon { align-self: center; }
-.branch-link > .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
+.branch-link > .status-icon { align-self: center; }
 
 /* Subject line: an issue's subject line, one line of inline Markdown, at the size of wherever it shows (lib/subjectline.js).
    Its code is in the Code style of its Size, on bg/sunken, as Inline code is: Code/Regular, Code heading/Medium in .subject-line-large
@@ -201,7 +189,7 @@ a.tag:hover { text-decoration: underline; }
 .menu-item:hover > .icon { color: var(--color-fg-default); }
 .menu-item-danger, .menu-item-danger > .icon, .menu-item-danger:hover > .icon { color: var(--color-status-danger-fg); }
 .menu-item-danger:hover { background: var(--color-status-danger-bg); }
-.menu-shortcut { margin-left: auto; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.menu-key { margin-left: auto; }
 .menu-item[aria-checked="true"]::after {
   content: ""; width: var(--size-icon-sm); height: var(--size-icon-sm); margin-left: auto; background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -275,7 +263,6 @@ a.tag:hover { text-decoration: underline; }
 .table td:has(> .cell-issue) { width: 100%; max-width: 0; padding-block: var(--space-8); }
 .table td:has(> .cell-issue) ~ td { white-space: nowrap; }
 .cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.cell-issue > .icon { color: var(--tone-solid); }
 /* An epic's icon (.epic-icon), before its key wherever it is listed, is muted as the key is. */
 :is(.cell-issue, .issue-card-head, .issue-marks) > .epic-icon { color: var(--color-fg-muted); }
 :is(.cell-issue, .issue-card-head, .issue-marks) > .issue-key-link { flex: none; color: var(--color-fg-muted); text-decoration: none; }
@@ -299,7 +286,7 @@ a.tag:hover { text-decoration: underline; }
 .table td.cell-menu > button { max-width: 100%; }
 /* Its row is hovered with it, so the button is on bg/surface. */
 .table td.cell-menu > button:hover > * { --fill-bg: initial; }
-.table td.cell-menu > button > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
+.table td.cell-menu > button > span:not(.icon, .tag, .status-icon, .avatar) { overflow: hidden; text-overflow: ellipsis; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 /* Table/Cell Kind=Progress (.cell-progress): an epic's Meter, which fills the cell, then how many of its issues are delivered. */
 .cell-progress { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -484,7 +471,6 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .plan-answer { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-8); }
 .plan-answer[hidden] { display: none; }
 .plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-small-regular); }
-.plan-answer-line > .icon { flex: none; color: var(--tone-fg); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .plan-answer-form { display: grid; gap: var(--space-8); }
 
@@ -532,12 +518,13 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 :is(.meter-warning, .meter-danger, .meter-success) .meter-bar { background: var(--tone-solid); }
 
 /* Stat: a counter on the surface: its label in Caption/Medium muted, with its icon at the end, its value in Title/Semibold,
-   and under it a Badge/Quiet (.badge-quiet with its tone) that says more. */
+   and under it words in Caption/Medium muted, or a Status word, that say more. */
 .stat { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-8); min-width: 0; padding: var(--space-16);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); }
 .stat-label { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; min-width: 0; color: var(--color-fg-muted); font: var(--text-caption-medium); white-space: nowrap; }
 .stat-label > .icon { margin-left: auto; }
 .stat-value { color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-said { display: flex; color: var(--color-fg-muted); font: var(--text-caption-medium); }
 
 /* Chart/Bars: a Card of a value by day: its title with the total at the header's end, a bar a day in one tone (Info
    unless AI or Accent), at most 10px wide and 4px apart, narrowing evenly to fit the days, and the first day and the

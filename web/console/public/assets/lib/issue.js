@@ -58,8 +58,8 @@ export function issueContext({ issue, path }, { org, can, choices, refresh, fail
   return { org, issue, can: (p, other = issue) => can(p, other), choices, save, fail, path, tag, refresh, onDelete };
 }
 
-// taskAtWork are the states of a task still at work on its issue, which the issue's Task row shows as a Quiet badge.
-const taskAtWork = { queued: { word: "Queued", tone: "neutral" }, running: { word: "Running", tone: "ai" }, waiting: { word: "Waiting", tone: "neutral" } };
+// taskAtWork are the states of a task still at work on its issue, which the issue's Task row shows as a Status word.
+const taskAtWork = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Running"], waiting: ["neutral", "circle-pause", "Waiting"] };
 
 // createdLabel is when an issue was opened, as its properties say it: how long ago on its first day, its date after.
 const createdLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 * 1000 ? capitalized(since(at)) : when(at);
@@ -68,7 +68,7 @@ const createdLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 
 export function propertyValue(property, issue) {
   if (property === "epic") return [propertyIcon("epic"), issue.epic ? subjectLine(issue.epic.title) : "No epic"];
   if (property === "assignee") return issue.assignee ? [principalAvatar(issue.assignee, 16), issue.assignee.displayName] : [nobodyAvatar(16), "Nobody yet"];
-  return [propertyIcon(property, issue[property]), propertyChoices[property][issue[property]].word];
+  return [propertyIcon(property, issue[property], 14), propertyChoices[property][issue[property]].word];
 }
 // propertyChoices are the values of the properties that take one of a few, each with its word.
 export const propertyChoices = { status: issueStatuses, priority: issuePriorities, estimate: issueEstimates };
@@ -87,7 +87,7 @@ export function factMenu(label, value, build, save) {
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
 // icon, the one at value checked.
 export const choiceItems = (property, choices, value, choose) => Object.entries(choices).map(([v, { word }]) =>
-  item(word, v === value, () => choose([propertyIcon(property, v), word], { [property]: v }), propertyIcon(property, v)));
+  item(word, v === value, () => choose([propertyIcon(property, v, 14), word], { [property]: v }), propertyIcon(property, v)));
 
 // assigneeItems are the items of a menu that assigns to nobody, to one of members or to one of agents, the one of ID
 // assigneeID checked: null for nobody, undefined for none of them.
@@ -128,7 +128,7 @@ export function issueFacts(page) {
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
-      statusWord(taskAtWork[issue.task.state].tone, taskAtWork[issue.task.state].word)) : null,
+      statusWord(...taskAtWork[issue.task.state])) : null,
     write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
       empty: "None", "aria-label": "Labels: change them" }))

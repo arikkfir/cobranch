@@ -1,13 +1,42 @@
-// How a status shows, as B's components draw it (components.css): a status word in rows and lists, a pill beside a
-// title. Every page draws them here, so a change to their markup is one change. A tone is one of the status language's:
-// neutral, info, success, warning, danger or ai, and inverse for a pill alone.
+// How a thing stands and what it is, as Figma's Components page draws them (ui/status-and-people.css): a Status word, a
+// Status icon, a Status disc, a Code chip and a Key, and a pill beside a title (components.css). Every page draws them
+// here, so a change to their markup is one change. A tone is one of the status language's: neutral, info, success, warning,
+// danger, ai, which is agents' alone, or merged, which is final and inverse for a pill. The attributes a builder takes are
+// its element's own, such as title, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 
-// statusWord is a Badge/Quiet: word after a dot in tone, for where a pill would shout; title says more under the
-// pointer.
-export const statusWord = (tone, word, title) => h("span", { class: "badge-quiet tone-" + tone, title: title || null }, word);
+// spoken is an element of classes that says something: a link where its attributes hold an href, a button where they
+// hold an onclick, and words alone otherwise.
+function spoken(classes, { class: layoutClass, ...attrs }, ...children) {
+  const tag = attrs.href ? "a" : attrs.onclick ? "button" : "span";
+  return h(tag, { class: layoutClass ? classes + " " + layoutClass : classes, ...(tag === "button" ? { type: "button" } : {}), ...attrs }, ...children);
+}
 
 // pill is a Badge: word after its icon, on tone's tint; title says more under the pointer.
 export const pill = (tone, glyph, word, title) => h("span", { class: "badge tone-" + tone, title: title || null }, icon(glyph), word);
+
+// statusWord is a Status word: how a thing stands in a row or a line of facts, by an icon, a word and a colour. size is
+// m, or s among captions.
+export const statusWord = (tone, glyph, word, { size = "m", ...attrs } = {}) =>
+  spoken(`status-word status-word-${size} status-word-${tone}`, attrs, icon(glyph), word);
+
+// statusIcon is a Status icon: how an issue or a branch stands, by an icon before its name, whose word shows under the
+// pointer and is its accessible name. In amber, too faint to stand alone, the word stands beside it. Without a word, or
+// without a glyph, whose room it then keeps, it says nothing. size is 16, or 14 within a text.
+export function statusIcon(tone, glyph, word, { size = 16, ...attrs } = {}) {
+  const worded = tone === "warning" && word;
+  return spoken(`status-icon status-icon-${size} status-icon-${tone}`, attrs, glyph ? icon(glyph, worded ? null : word) : null,
+    worded ? h("span", { class: "status-icon-word" }, word) : null);
+}
+
+// statusDisc is a Status disc: the icon glyph names in a circle of tone, at the head of a row whose words say what it
+// means. size is 24, 32 or 40.
+export const statusDisc = (tone, glyph, { size = 32, ...attrs } = {}) => spoken(`status-disc status-disc-${size} status-disc-${tone}`, attrs, icon(glyph));
+
+// codeChip is a Code chip: the name of a branch, a file, a commit or a key.
+export const codeChip = (name, { class: layoutClass, ...attrs } = {}) => h("code", { class: "code-chip" + (layoutClass ? " " + layoutClass : ""), ...attrs }, name);
+
+// key is a Key: a keyboard shortcut, such as ⌘K.
+export const key = (keys, { class: layoutClass, ...attrs } = {}) => h("kbd", { class: "key" + (layoutClass ? " " + layoutClass : ""), ...attrs }, keys);

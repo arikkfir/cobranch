@@ -26,7 +26,7 @@ class Element {
 // all are an element and every element under it.
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
 // textOf is what an element says: its text and its children's, in order.
-const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
+const textOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.textContent + el.children.map(textOf).join(""));
 const byClass = (el, name) => all(el).filter((x) => x.className.split(" ").includes(name));
 const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "BUTTON" && textOf(x).trim() === word);
 
@@ -79,7 +79,7 @@ test("the Relations card shows each relation in the issue's own words", async (t
       const [title] = byClass(row, "card-row-title");
       assert.equal(textOf(title), c.relation.issue.identifier + " Write docs");
       assert.equal(title.getAttribute("href"), "/acme/issues/" + c.relation.issue.identifier);
-      assert.equal(title.children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
+      assert.equal(title.children[0].children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
       assert.equal(title.children[0].dataset.statusKey, "issue acme " + c.relation.issue.number, "the icon follows the issue's status");
       assert.equal(textOf(byClass(row, "card-row-meta")[0]), c.meta);
       assert.equal(textOf(byClass(card, "card-meta")[0]), "1 issue");

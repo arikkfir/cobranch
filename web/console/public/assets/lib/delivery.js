@@ -18,19 +18,19 @@ import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
 import { logBlock, logLine, logNote } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
-import { pill, statusWord } from "./ui/status.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // A delivery's page (Delivery · Dry run, Delivery · Root failed): what it delivered and how it went, and its roots
 // beside the selected one's card, made for its kind (lib/deliveryroots.js), and its log.
 
 // rootStates are how a root's state draws in its row: its icon, its tone, and, for one that hasn't run, quiet.
 const rootStates = {
-  waiting: { word: "Not started", icon: "circle-dashed", quiet: true },
+  waiting: { word: "Not started", icon: "circle-dashed", tone: "neutral", quiet: true },
   running: { word: "Running", icon: "loader-circle", tone: "info" },
   applying: { word: "Applying", icon: "loader-circle", tone: "info" },
   succeeded: { word: "Succeeded", icon: "circle-check", tone: "success" },
   failed: { word: "Failed", icon: "circle-x", tone: "danger" },
-  skipped: { word: "Skipped", icon: "circle-dashed", quiet: true },
+  skipped: { word: "Skipped", icon: "circle-dashed", tone: "neutral", quiet: true },
 };
 const rootKinds = { terraform: "Terraform", kubernetes: "Kubernetes", helm: "Helm", image: "Image", bucket: "Bucket" };
 // rootName is a root's name as the page says it: a delivery to a target that lists no roots has one, named *.
@@ -258,11 +258,9 @@ const pick = (roots) => roots.find((r) => r.state === "failed") || roots.find((r
 // and for how long; a link to its log.
 function rootRow(r, selected, open) {
   const st = rootStates[r.state] || rootStates.waiting;
-  const glyph = icon(st.icon, st.word + (r.reason ? ": " + plainText(r.reason) : ""));
-  if (st.tone) glyph.classList.add("tone-" + st.tone);
   return h("a", { class: "step-row" + (st.quiet ? " step-row-quiet" : ""), href: "?root=" + encodeURIComponent(r.name), "aria-current": String(selected),
     onclick: (e) => { e.preventDefault(); open(); } },
-  glyph, h("span", { class: "step-row-name" }, rootName(r)), r.startedAt ? h("span", { class: "step-row-time" }, rootKinds[r.kind] + " · " + duration(r)) : null);
+  statusIcon(st.tone, st.icon, st.word + (r.reason ? ": " + plainText(r.reason) : "")), h("span", { class: "step-row-name" }, rootName(r)), r.startedAt ? h("span", { class: "step-row-time" }, rootKinds[r.kind] + " · " + duration(r)) : null);
 }
 
 // rootLog is the card of a root's log (Log line): its header, and each line with its number. It shows the log of the
@@ -292,7 +290,7 @@ function rootLogHeader(path, d, r, log, streamed) {
   const hasText = streamed ? Boolean(log && log.count) : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, rootName(r)),
     meta ? h("span", { class: "card-meta" }, meta) : null,
-    live ? statusWord("info", "Live") : null,
+    live ? statusWord("info", "activity", "Live") : null,
     hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }) : null);
 }
 

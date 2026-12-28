@@ -23,11 +23,14 @@ export const issueEstimates = {
 // The kinds: an issue, or an epic, which holds the issues of one large piece of work.
 export const issueKinds = { issue: { word: "Issue", icon: "circle-dot" }, epic: { word: "Epic", icon: "boxes" } };
 
-// agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word
-// and its tone.
+// agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word,
+// its icon and its tone.
 export const agentStates = {
-  needs_you: { word: "Needs you", tone: "warning", rank: "1" }, planning: { word: "Planning", tone: "ai", rank: "2" },
-  working: { word: "Working", tone: "ai", rank: "3" }, asleep: { word: "Asleep", tone: "neutral", rank: "4" }, paused: { word: "Paused", tone: "neutral", rank: "5" },
+  needs_you: { word: "Needs you", icon: "hand", tone: "warning", rank: "1" },
+  planning: { word: "Planning", icon: "loader-circle", tone: "ai", rank: "2" },
+  working: { word: "Working", icon: "loader-circle", tone: "ai", rank: "3" },
+  asleep: { word: "Asleep", icon: "circle", tone: "neutral", rank: "4" },
+  paused: { word: "Paused", icon: "circle-pause", tone: "neutral", rank: "5" },
 };
 // agentStateOf is the state among agentStates of an agent's work on an issue, as the issue or the work itself (its drive)
 // says it: paused hides where it stands; null without one, or once it ended.

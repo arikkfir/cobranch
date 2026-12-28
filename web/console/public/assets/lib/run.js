@@ -1,6 +1,5 @@
 import { activeTask } from "./agent.js";
 import { ansiLines, ansiReader } from "./ansi.js";
-import { annotationStatuses } from "./annotations.js";
 import { api } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
@@ -12,7 +11,7 @@ import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
 import { logFindingsBanner, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
-import { began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, runStates, runStatuses, waited, waitedThenRan } from "./runs.js";
+import { annotationStatusOf, began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
@@ -20,7 +19,7 @@ import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
 import { banner, cardNote } from "./ui/containers.js";
-import { pill, statusWord } from "./ui/status.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // stepStates are how a step's state draws in its row and its log's header: its icon, its tone, and, for a step that
 // hasn't started, quiet.
@@ -28,8 +27,8 @@ const stepStates = {
   succeeded: { word: "Succeeded", icon: "circle-check", tone: "success" },
   failed: { word: "Failed", icon: "circle-x", tone: "danger" },
   running: { word: "Running", icon: "loader-circle", tone: "info" },
-  waiting: { word: "Not started", icon: "circle-dashed", quiet: true },
-  unknown: { word: "Ran before runs kept their steps' states", icon: "circle", quiet: true },
+  waiting: { word: "Not started", icon: "circle-dashed", tone: "neutral", quiet: true },
+  unknown: { word: "Ran before runs kept their steps' states", icon: "circle", tone: "neutral", quiet: true },
 };
 // active are the states of a run that hasn't ended, whose page reads it again until it does.
 const active = ["waiting", "queued", "running"];
@@ -121,12 +120,8 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   return [h("div", { class: "run-page" }, header, body)];
 }
 
-// statusBadge is a run's status as its job's annotation says it (Badge/Annotation), its state and why in its tooltip.
-function statusBadge(r) {
-  const status = Object.entries(runStatuses).find(([, v]) => v.states.includes(r.state))[0];
-  const s = annotationStatuses[status];
-  return pill(s.tone, s.icon, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
-}
+// statusBadge is a run's status as its job's annotation says it, its state and why in its tooltip.
+const statusBadge = (r) => { const s = annotationStatusOf(r); return pill(s.tone, s.icon, s.word, stateWords(r)); };
 
 // metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
 // queued it, when it started or why it hasn't, how long it waited and then ran, by steps as the page has them, how long it has left, for a
@@ -327,11 +322,9 @@ const pick = (steps) => steps.find((s) => s.state === "failed") || steps.find((s
 // stepRow is a step in the Steps card (Run/Step row): its state's icon, its name and how long it ran; a link to its log.
 function stepRow(s, selected, open) {
   const st = stepStates[s.state] || stepStates.unknown;
-  const glyph = icon(st.icon, st.word + (s.reason ? ": " + s.reason : ""));
-  if (st.tone) glyph.classList.add("tone-" + st.tone);
   return h("a", { class: "step-row" + (st.quiet ? " step-row-quiet" : ""), href: "?step=" + encodeURIComponent(s.name), "aria-current": String(selected),
     onclick: (e) => { e.preventDefault(); open(); } },
-  glyph, h("span", { class: "step-row-name" }, s.name), s.startedAt ? h("span", { class: "step-row-time" }, duration(s)) : null);
+  statusIcon(st.tone, st.icon, st.word + (s.reason ? ": " + s.reason : "")), h("span", { class: "step-row-name" }, s.name), s.startedAt ? h("span", { class: "step-row-time" }, duration(s)) : null);
 }
 
 // notStarted is the Empty state of a run with no steps yet: it waits for a member, for the cluster or for its pod, it
@@ -368,7 +361,7 @@ function stepLogHeader(path, r, s, log, streamed) {
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
     s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
-    streamed || (log && log.live) ? statusWord("info", "Live") : null,
+    streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
     hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null);
 }
 

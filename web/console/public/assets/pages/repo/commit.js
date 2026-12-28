@@ -104,8 +104,8 @@ function commitMeta(at, c) {
 // broughtBy is b, the branch that brought a commit, on its meta line: its live status icon and its name, which links
 // its page, or for an archived branch the Archived icon, its name, which links its archived page, and Archived.
 // Copy branch name follows the name.
-const broughtBy = (at, b) => b.archived ? [at.branchIcon(b), link(b.name, at.archived(b.id), { "data-nav": "" }), copyBranchName(b.name), h("span", { class: "tag" }, "Archived")]
-  : [at.branchIcon(b), link(b.name, at.branchPage(b.name), { "data-nav": "" }), copyBranchName(b.name)];
+const broughtBy = (at, b) => b.archived ? [at.branchIcon(b, { size: 14 }), link(b.name, at.archived(b.id), { "data-nav": "" }), copyBranchName(b.name), h("span", { class: "tag" }, "Archived")]
+  : [at.branchIcon(b, { size: 14 }), link(b.name, at.branchPage(b.name), { "data-nav": "" }), copyBranchName(b.name)];
 
 // annotationWords are what a commit's Jobs line says of each annotation's status, after its name.
 const annotationWords = { pending: "pending", in_progress: "running", failed: "failed", successful: "passed" };
@@ -122,13 +122,12 @@ function commitJobs(path, at, c, can, fail) {
     const s = annotationStatuses[a.status];
     const label = a.name + " " + annotationWords[a.status];
     const title = (a.summary ? plainText(a.summary) + " · " : "") + (a.principal ? "Set by " + a.principal.displayName : "Set by a principal since gone");
-    if (!a.link && !deletable(a)) return statusWord(s.tone, label, title);
-    const button = h("button", { class: "commit-annotation", type: "button", title, "aria-haspopup": "menu" }, statusWord(s.tone, label));
-    button.onclick = () => popover(button, "start", (close) => [
+    if (!a.link && !deletable(a)) return statusWord(s.tone, s.icon, label, { title });
+    const button = statusWord(s.tone, s.icon, label, { title, "aria-haspopup": "menu", onclick: () => popover(button, "start", (close) => [
       a.link ? h("a", { class: "menu-item", href: a.link, target: "_blank", rel: "noopener noreferrer", role: "menuitem", onclick: close }, icon("link"), h("span", {}, "Open " + a.name)) : null,
       deletable(a) ? h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem",
         onclick: () => { close(); if (confirm("Delete annotation " + a.name + " of " + shortSHA(c.sha) + "?")) remove(a); } }, icon("trash-2"), h("span", {}, "Delete annotation")) : null])
-      ?.classList.add("commit-annotation-menu");
+      ?.classList.add("commit-annotation-menu") });
     return button;
   };
   const jobs = link("", at.runs(c.sha), { class: "commit-jobs-count", "data-nav": "", hidden: true });

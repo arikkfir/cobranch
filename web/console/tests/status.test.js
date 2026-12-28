@@ -1,31 +1,64 @@
-// Tests of how a status shows (lib/ui/status.js): the markup of a status word and of a pill, in every tone. Run with
-// `node --test web/console/tests/`.
+// Tests of what a thing is and how it stands (lib/ui/status.js): the markup of a pill, a Status word, a Status icon, a
+// Status disc, a Code chip and a Key in every tone, size and state, and the name each gives to assistive technology. Run
+// with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { pill, statusWord } from "../public/assets/lib/ui/status.js";
+import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 
-const checkGlyph = icon("check").outerHTML;
+const glyph = (name, word) => icon(name, word).outerHTML;
+const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
 
 for (const { name, drawn, markup } of [
-  ...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => (
-    { name: `a ${tone} status word`, drawn: statusWord(tone, "Live"), markup: `<span class="badge-quiet tone-${tone}">Live</span>` })),
-  { name: "a status word that says more", drawn: statusWord("warning", "Can't start", "Queued: no runner"),
-    markup: `<span class="badge-quiet tone-warning" title="Queued: no runner">Can't start</span>` },
-  { name: "a status word whose reason is empty", drawn: statusWord("danger", "Failed", ""), markup: `<span class="badge-quiet tone-danger">Failed</span>` },
-  { name: "a status word that holds a link", drawn: statusWord("neutral", ["at ", h("a", { href: "/c/1" }, "1f3c")]),
-    markup: `<span class="badge-quiet tone-neutral">at <a href="/c/1">1f3c</a></span>` },
-  ...["neutral", "info", "success", "warning", "danger", "ai", "inverse"].map((tone) => (
-    { name: `a pill, ${tone}`, drawn: pill(tone, "check", "Passed"), markup: `<span class="badge tone-${tone}">${checkGlyph}Passed</span>` })),
-  { name: "a pill that says more", drawn: pill("success", "check", "Passed", "Succeeded"),
-    markup: `<span class="badge tone-success" title="Succeeded">${checkGlyph}Passed</span>` },
+  ...[...tones, "inverse"].map((tone) => ({ name: `a pill, ${tone}`, drawn: pill(tone, "check", "Passed"), markup: `<span class="badge tone-${tone}">${glyph("check")}Passed</span>` })),
+  { name: "a pill that says more", drawn: pill("success", "check", "Passed", "Succeeded"), markup: `<span class="badge tone-success" title="Succeeded">${glyph("check")}Passed</span>` },
+  ...[...tones, "merged"].map((tone) => ({ name: "a Status word, " + tone, drawn: statusWord(tone, "circle-check", "Live"),
+    markup: `<span class="status-word status-word-m status-word-${tone}">${glyph("circle-check")}Live</span>` })),
+  { name: "a Status word among captions", drawn: statusWord("danger", "octagon-alert", "2 blocked", { size: "s" }),
+    markup: `<span class="status-word status-word-s status-word-danger">${glyph("octagon-alert")}2 blocked</span>` },
+  { name: "a Status word that says more", drawn: statusWord("warning", "triangle-alert", "Can't start", { title: "Queued: no runner", class: "run-state" }),
+    markup: `<span class="status-word status-word-m status-word-warning run-state" title="Queued: no runner">${glyph("triangle-alert")}Can't start</span>` },
+  { name: "a Status word that has no more to say", drawn: statusWord("danger", "circle-x", "Failed", { title: null }), markup: `<span class="status-word status-word-m status-word-danger">${glyph("circle-x")}Failed</span>` },
+  { name: "a Status word that holds a link", drawn: statusWord("neutral", "git-branch", ["at ", h("a", { href: "/c/1" }, "1f3c")]),
+    markup: `<span class="status-word status-word-m status-word-neutral">${glyph("git-branch")}at <a href="/c/1">1f3c</a></span>` },
+  { name: "a Status word that leads somewhere is a link", drawn: statusWord("info", "loader-circle", "#7", { href: "/7" }),
+    markup: `<a class="status-word status-word-m status-word-info" href="/7">${glyph("loader-circle")}#7</a>` },
+  { name: "a Status word that is pressed is a button", drawn: statusWord("danger", "circle-x", "2 failed", { onclick() {} }),
+    markup: `<button class="status-word status-word-m status-word-danger" type="button">${glyph("circle-x")}2 failed</button>` },
+  ...[...tones, "merged"].filter((tone) => tone !== "warning").map((tone) => ({ name: "a Status icon, " + tone, drawn: statusIcon(tone, "circle", "Todo"),
+    markup: `<span class="status-icon status-icon-16 status-icon-${tone}">${glyph("circle", "Todo")}</span>` })),
+  { name: "a Status icon in amber, whose word stands beside it", drawn: statusIcon("warning", "eye", "In review", { size: 14 }),
+    markup: `<span class="status-icon status-icon-14 status-icon-warning">${glyph("eye")}<span class="status-icon-word">In review</span></span>` },
+  { name: "a Status icon before words that say its status", drawn: statusIcon("warning", "eye"), markup: `<span class="status-icon status-icon-16 status-icon-warning">${glyph("eye")}</span>` },
+  { name: "the room of a Status icon whose status isn't known yet", drawn: statusIcon("neutral", null, null, { size: 14 }), markup: `<span class="status-icon status-icon-14 status-icon-neutral"></span>` },
+  { name: "a Status icon that says more, which its page lays out", drawn: statusIcon("success", "circle-check", null, { title: "test: Passed", class: "row-lead" }),
+    markup: `<span class="status-icon status-icon-16 status-icon-success row-lead" title="test: Passed">${glyph("circle-check")}</span>` },
+  ...tones.map((tone) => ({ name: "a Status disc, " + tone, drawn: statusDisc(tone, "check"), markup: `<span class="status-disc status-disc-32 status-disc-${tone}">${glyph("check")}</span>` })),
+  ...[24, 32, 40].map((size) => ({ name: "a Status disc of " + size, drawn: statusDisc("info", "check", { size }), markup: `<span class="status-disc status-disc-${size} status-disc-info">${glyph("check")}</span>` })),
+  { name: "a Code chip", drawn: codeChip("main", { title: "The default branch", class: "branch-name" }), markup: `<code class="code-chip branch-name" title="The default branch">main</code>` },
+  { name: "a Key", drawn: key("⌘K", { class: "menu-key" }), markup: `<kbd class="key menu-key">⌘K</kbd>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
 
-test("a pill's icon is hidden from assistive technology, so its name is its word", () => {
-  const [glyph] = pill("success", "check", "Passed").children;
-  assert.equal(glyph.getAttribute("aria-hidden"), "true");
+// saidOf is what el says to assistive technology: its text and its icons' names, without what is hidden from it.
+const saidOf = (el) => (typeof el === "string" ? el : el.getAttribute("aria-hidden") ? "" : el.getAttribute("aria-label") ?? el.childNodes.map(saidOf).join(""));
+
+for (const { name, drawn, said } of [
+  { name: "a pill's name is its word", drawn: pill("success", "check", "Passed"), said: "Passed" },
+  { name: "a Status word's name is its word", drawn: statusWord("success", "check", "Passed"), said: "Passed" },
+  { name: "a Status icon's name is its word", drawn: statusIcon("success", "check", "Passed"), said: "Passed" },
+  { name: "a Status icon in amber says its word once", drawn: statusIcon("warning", "eye", "In review"), said: "In review" },
+  { name: "a Status icon before its word adds nothing to it", drawn: statusIcon("success", "check"), said: "" },
+  { name: "a Status disc leaves what it means to its row's words", drawn: statusDisc("success", "check"), said: "" },
+]) {
+  test(name, () => assert.equal(saidOf(drawn), said));
+}
+
+test("a Status word that is pressed runs what it was given", () => {
+  let pressCount = 0;
+  statusWord("danger", "circle-x", "2 failed", { onclick: () => { pressCount++; } }).dispatchEvent(new Event("click"));
+  assert.equal(pressCount, 1);
 });

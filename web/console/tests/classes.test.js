@@ -9,6 +9,7 @@ import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
+import { codeChip, key, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -127,8 +128,8 @@ test("no module's or page's stylesheet names a component's class", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions and drawnForms are what the builders of a family draw, in every type, size, tone and state that changes
-// a class.
+// drawnActions, drawnForms and drawnStatuses are what the builders of a family draw, in every type, size, tone
+// and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
@@ -149,10 +150,16 @@ function drawnForms() {
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })),
     optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }
+function drawnStatuses() {
+  const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
+  return [...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
+    ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
+    codeChip("main"), key("⌘K")];
+}
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here.
-for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms]]) {
+for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms], ["ui/status-and-people.css", drawnStatuses]]) {
   test(sheet + " rules each class its builders write, at rest too, and no other", () => {
     // A component may hold one of another family, such as a Search field's Icon button.
     const others = ["icon", "icon-spin", ...sheets.filter(({ path }) => path.startsWith("ui/") && path !== sheet).flatMap((other) => other.ruled)];

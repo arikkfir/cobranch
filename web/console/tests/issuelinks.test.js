@@ -30,7 +30,7 @@ const { branchIssueLinks, causeWords, linkEventWords, linkHow } = await import("
 // shown is what parts read as text: each status icon as its word in brackets, each link as its text, then where it
 // leads.
 const shown = (parts) => [parts].flat(Infinity).filter((p) => p != null).map((p) => (typeof p === "string" ? p
-  : p.className.includes("status-icon") ? "[" + p.attributes.get("aria-label") + "]" : p.children.join("") + " <" + p.attributes.get("href") + ">")).join("");
+  : p.className.includes("status-icon") ? "[" + p.children.map((c) => c.attributes.get("aria-label") ?? c.children.join("")).join("") + "]" : p.children.join("") + " <" + p.attributes.get("href") + ">")).join("");
 
 test("branchIssueLinks", () => {
   const org = { slug: "acme" };

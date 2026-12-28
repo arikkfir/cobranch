@@ -1,5 +1,5 @@
 // An agent's page, and what the Agents pages share (pages/org/agents.js, its tabs, Settings · Agents): money and
-// tokens as the Console writes them, a task's state as a quiet badge, a task as a row of its agent's page, what happened
+// tokens as the Console writes them, a task's state as a Status word, a task as a row of its agent's page, what happened
 // to tasks as events, the month's spend report, and the dialogs that make an agent and give one a task.
 
 import { api } from "./api.js";
@@ -18,7 +18,7 @@ import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { statusIcon, statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
 
@@ -45,14 +45,14 @@ export function lasted(from, to) {
   return Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min";
 }
 
-// taskWords are the tones and words a task's state shows in (Badge/Quiet), as the agent's screens name them.
-export const taskWords = { queued: ["neutral", "Queued"], running: ["ai", "Working"], waiting: ["warning", "Waiting"],
-  succeeded: ["success", "Done"], failed: ["danger", "Failed"], cancelled: ["neutral", "Cancelled"] };
+// taskStatuses are a task's states as a Status word says them on the agent's screens.
+export const taskStatuses = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Working"], waiting: ["warning", "circle-pause", "Waiting"],
+  succeeded: ["success", "circle-check", "Done"], failed: ["danger", "circle-x", "Failed"], cancelled: ["neutral", "ban", "Cancelled"] };
 export const activeTask = (t) => ["queued", "running", "waiting"].includes(t.state);
 export const workingTask = (t) => t.state === "running" || t.state === "waiting";
-export const stateBadge = (state) => statusWord(...(taskWords[state] || ["neutral", state]));
+export const stateBadge = (state) => statusWord(...(taskStatuses[state] || ["neutral", "circle-dashed", state]));
 // statusBadge is an agent's status: Working while one of its tasks runs or waits for an answer, Idle otherwise.
-export const statusBadge = (working) => working ? statusWord("ai", "Working") : statusWord("neutral", "Idle");
+export const statusBadge = (working) => working ? statusWord("ai", "loader-circle", "Working") : statusWord("neutral", "circle", "Idle");
 
 // declaredIn is where a repository's agent a is declared: the lines of main's /cobranch.yaml that name it, as a
 // repository's Files show them.
@@ -60,8 +60,8 @@ export const declaredIn = (org, a) => base + org.slug + "/" + a.repositorySlug +
 // worksIn says whether agent a takes a task in the repository of ID repoID, or anywhere when there is none: an
 // organization's agent works anywhere, a repository's in its repository alone, and a retired one nowhere.
 export const worksIn = (a, repoID) => !a.retiredAt && (!a.repositoryID || a.repositoryID === repoID);
-// retiredBadge is a retired agent's status (Badge/Quiet), Retired; none for one main's /cobranch.yaml declares.
-export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "Retired") : null;
+// retiredBadge is a retired agent's status, Retired; none for one main's /cobranch.yaml declares.
+export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "archive", "Retired") : null;
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
@@ -139,8 +139,8 @@ export function eventParts(e, numbered, who = (p) => p.displayName) {
   return [head + reason];
 }
 export const eventText = (e, numbered) => eventParts(e, numbered).join("");
-// eventIcon is an event's icon in its tone.
-export const eventIcon = (e) => h("span", { class: "event-icon tone-" + eventGlyphs[e.kind][1] }, icon(eventGlyphs[e.kind][0]));
+// eventIcon is an event's icon in its tone, before the words that say what happened.
+export const eventIcon = (e) => statusIcon(eventGlyphs[e.kind][1], eventGlyphs[e.kind][0]);
 
 // spendReport is what the organization's agents and models spent this month in the viewer's time zone (GET
 // /orgs/{org}/spend), or in UTC when the API doesn't know the zone.

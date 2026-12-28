@@ -19,7 +19,7 @@ import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryB
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
 import { banner, emptyState, failure } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { key, statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
 // and the path, a directory's latest commit, its entries beside the commits that last changed them, and its README;
@@ -121,8 +121,8 @@ function goToFile(path, at, ref, dir) {
     at0 = i;
     list.querySelectorAll(".goto-result").forEach((row, n) => {
       row.setAttribute("aria-selected", String(n === i));
-      const hint = row.querySelector(".menu-shortcut");
-      if (n === i && !hint) row.append(h("span", { class: "menu-shortcut" }, "↵ open"));
+      const hint = row.querySelector(".menu-key");
+      if (n === i && !hint) row.append(key("↵ open", { class: "menu-key" }));
       else if (n !== i && hint) hint.remove();
     });
   };
@@ -554,8 +554,8 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   const row = (t) => h("li", { class: "file-thread" },
     h("a", { class: "file-thread-lines", href: at.branchPage(branch) + "#thread-" + t.id, "data-nav": "" }, lines(t.anchor)),
     h("span", { class: "file-thread-title" }, firstWords(t)),
-    t.anchor.sha !== f.commitSHA ? statusWord("neutral", ["at ", commitLink(at, t.anchor.sha)]) : null,
-    t.resolvedAt ? statusWord("success", "Resolved") : null,
+    t.anchor.sha !== f.commitSHA ? statusWord("neutral", "git-commit-horizontal", ["at ", commitLink(at, t.anchor.sha)]) : null,
+    t.resolvedAt ? statusWord("success", "circle-check", "Resolved") : null,
     t.startedBy ? principal(t.startedBy) : null,
     h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
   let form = null;

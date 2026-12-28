@@ -15,37 +15,41 @@ const shownObjectCount = 8;
 // reportedResourceCount is how many of a plan's resources a Terraform root's pod reports at most.
 const reportedResourceCount = 500;
 
-// imageStates, bucketStates and terraformStates are each kind's root states as Badge/Quiet draws them.
-const imageStates = { copying: ["info", "Copying"], published: ["success", "Published"], unchanged: ["neutral", "Unchanged"],
-  pending: ["warning", "Would copy"], failed: ["danger", "Failed"] };
-const bucketStates = { publishing: ["info", "Publishing"], published: ["success", "Published"], unchanged: ["neutral", "Unchanged"],
-  pending: ["warning", "Would publish"], failed: ["danger", "Failed"] };
-const terraformStates = { unchanged: ["neutral", "Unchanged"], planned: ["warning", "Planned"], applying: ["info", "Applying"],
-  applied: ["success", "Applied"], destroying: ["info", "Destroying"], destroyed: ["neutral", "Destroyed"], failed: ["danger", "Failed"] };
+// imageStates, bucketStates and terraformStates are each kind's root states as a Status word says them.
+const imageStates = { copying: ["info", "loader-circle", "Copying"], published: ["success", "circle-check", "Published"], unchanged: ["neutral", "minus", "Unchanged"],
+  pending: ["warning", "clock", "Would copy"], failed: ["danger", "circle-x", "Failed"] };
+const bucketStates = { publishing: ["info", "loader-circle", "Publishing"], published: ["success", "circle-check", "Published"], unchanged: ["neutral", "minus", "Unchanged"],
+  pending: ["warning", "clock", "Would publish"], failed: ["danger", "circle-x", "Failed"] };
+const terraformStates = { unchanged: ["neutral", "minus", "Unchanged"], planned: ["warning", "clock", "Planned"], applying: ["info", "loader-circle", "Applying"],
+  applied: ["success", "circle-check", "Applied"], destroying: ["info", "loader-circle", "Destroying"], destroyed: ["neutral", "trash-2", "Destroyed"],
+  failed: ["danger", "circle-x", "Failed"] };
 // destinationStates are what an image root's pod did or found at a destination.
-const destinationStates = { copied: ["success", "Copied"], present: ["neutral", "Already in place"], missing: ["warning", "Missing"],
-  differs: ["warning", "Differs"] };
+const destinationStates = { copied: ["success", "circle-check", "Copied"], present: ["neutral", "minus", "Already in place"], missing: ["warning", "circle-slash", "Missing"],
+  differs: ["warning", "triangle-alert", "Differs"] };
 // objectStates are what a bucket root's pod did to an object or found of it, each with the word its count takes and
 // what a delivery would do about one a dry delivery found.
 const objectStates = {
-  written: { tone: "success", word: "Written", counted: "written" },
-  deleted: { tone: "warning", word: "Deleted", counted: "deleted" },
-  missing: { tone: "warning", word: "Missing", counted: "missing", would: "Write it" },
-  differs: { tone: "warning", word: "Differs", counted: "differ", would: "Write it" },
-  extra: { tone: "warning", word: "Extra", counted: "extra", would: "Delete it" },
-  unchanged: { tone: "neutral", word: "Unchanged", counted: "unchanged" },
+  written: { status: ["success", "circle-check", "Written"], counted: "written" },
+  deleted: { status: ["warning", "trash-2", "Deleted"], counted: "deleted" },
+  missing: { status: ["warning", "circle-slash", "Missing"], counted: "missing", would: "Write it" },
+  differs: { status: ["warning", "triangle-alert", "Differs"], counted: "differ", would: "Write it" },
+  extra: { status: ["warning", "circle-alert", "Extra"], counted: "extra", would: "Delete it" },
+  unchanged: { status: ["neutral", "minus", "Unchanged"], counted: "unchanged" },
 };
 // resourceActions are what a Terraform plan does to a resource; one it deletes and creates, it replaces.
-const resourceActions = { create: ["success", "Create"], update: ["info", "Update"], delete: ["danger", "Delete"], replace: ["warning", "Replace"] };
+const resourceActions = { create: ["success", "plus", "Create"], update: ["info", "pencil", "Update"], delete: ["danger", "trash-2", "Delete"],
+  replace: ["warning", "refresh-cw", "Replace"] };
 // resourceResults are how the apply of a plan ended for a resource.
-const resourceResults = { applied: ["success", "Applied"], failed: ["danger", "Failed"], unreached: ["neutral", "Not reached"] };
+const resourceResults = { applied: ["success", "circle-check", "Applied"], failed: ["danger", "circle-x", "Failed"], unreached: ["neutral", "circle-dashed", "Not reached"] };
 // objectActions are what a root's apply did to an object.
-const objectActions = { created: ["success", "Created"], configured: ["info", "Configured"], unchanged: ["neutral", "Unchanged"],
-  pruned: ["warning", "Pruned"] };
+const objectActions = { created: ["success", "plus", "Created"], configured: ["info", "pencil", "Configured"], unchanged: ["neutral", "minus", "Unchanged"],
+  pruned: ["warning", "trash-2", "Pruned"] };
 // worstFirst are an object's healths, the one a root's card takes first.
 const worstFirst = ["degraded", "missing", "progressing", "unknown", "healthy"];
 
-const badge = (states, state) => statusWord(...(states[state] || ["neutral", capitalized(state)]));
+// unknownStatus is a state the Console doesn't list yet, by the API's name.
+const unknownStatus = (state) => ["neutral", "circle-dashed", capitalized(state)];
+const badge = (states, state) => statusWord(...(states[state] || unknownStatus(state)));
 const none = () => h("span", { class: "cell-muted" }, "—");
 // shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
 const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
@@ -112,8 +116,8 @@ function bucketCard(r, bucket) {
   const changedCount = totalCount - (counts.unchanged || 0);
   const changed = (bucket.objects || []).filter((o) => o.state !== "unchanged");
   const row = (o) => {
-    const st = objectStates[o.state] || { tone: "neutral", word: capitalized(o.state) };
-    return h("tr", {}, h("td", { class: "cell-mono", title: o.key }, o.key), h("td", {}, statusWord(st.tone, st.word)),
+    const st = objectStates[o.state] || { status: unknownStatus(o.state) };
+    return h("tr", {}, h("td", { class: "cell-mono", title: o.key }, o.key), h("td", {}, statusWord(...st.status)),
       dry ? h("td", { class: "cell-muted" }, st.would || none()) : null);
   };
   const rows = h("tbody", {}, changed.slice(0, shownObjectCount).map(row));
@@ -141,7 +145,7 @@ export const resourceAction = (actions) => (actions.includes("delete") && action
 // resultsSentence counts a plan's resources by how its apply ended for them: 4 planned · 1 applied · 1 failed · 2 not
 // reached.
 export const resultsSentence = (resources) => [resources.length + " planned", ...Object.entries(resourceResults)
-  .map(([result, [, word]]) => [resources.filter((res) => res.result === result).length, word.toLowerCase()])
+  .map(([result, [,, word]]) => [resources.filter((res) => res.result === result).length, word.toLowerCase()])
   .filter(([n]) => n).map(([n, word]) => n + " " + word)].join(" · ");
 
 // resultCell is how the apply ended for a resource, with Terraform's error beneath the badge of one that failed.
@@ -150,7 +154,7 @@ const resultCell = (res) => (res.error ? h("td", { class: "cell-two-lines" }, h(
 
 // outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
 const outputsTable = (outputs) => table("root-outputs", ["Output", "Value"], outputs.map((o) => h("tr", {}, h("td", { class: "cell-mono", title: o.name }, o.name),
-  o.sensitive ? h("td", {}, statusWord("neutral", "Sensitive")) : h("td", { class: "cell-mono" }, o.value || none()))));
+  o.sensitive ? h("td", {}, statusWord("neutral", "lock", "Sensitive")) : h("td", { class: "cell-mono" }, o.value || none()))));
 
 // terraformCard is a Terraform root's card: why it failed, its plan's counts, each resource the plan touches with what
 // it does to it, the names of the attributes it changes and, once its apply ended, how it ended for the resource, and

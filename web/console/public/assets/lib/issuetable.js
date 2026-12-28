@@ -24,7 +24,7 @@ import { checkMenu, popover, saving, showSaving } from "./menu.js";
 import { principal } from "./principal.js";
 import { go } from "./router.js";
 import { base, me } from "./state.js";
-import { branchIcon, issueStatuses, statusIcon } from "./statusicons.js";
+import { branchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { valueButton } from "./ui/actions.js";
 
@@ -182,7 +182,7 @@ function resize(t, p, th, edge, e) {
 // the icon of a label, an epic or a repository; an estimate's group has none, nor has one of an agent's states.
 export function groupLeading(property, g) {
   switch (property) {
-    case "status": return issueStatuses[g.value] ? statusIcon(issueStatuses[g.value]) : null;
+    case "status": return issueStatuses[g.value] ? propertyIcon("status", g.value) : null;
     case "priority": return propertyIcon("priority", g.value);
     case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : avatar("Nobody", false);
     case "labels": return icon("tag");
@@ -224,7 +224,7 @@ export function issueRow(t, i) {
 // subject line and its Blocked by mark, those the definition shows, then that its agent waits for a person.
 export function issueCell(t, i) {
   const shown = t.shown.properties;
-  return h("td", {}, h("span", { class: "cell-issue" }, shown.includes("status") ? null : statusIcon(issueStatuses[i.status]), epicIcon(i),
+  return h("td", {}, h("span", { class: "cell-issue" }, shown.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i),
     shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
     h("span", { class: "cell-issue-subject" }, subjectLine(i.title)), shown.includes("blocked_by") ? blockedByMark(i) : null,
     needsYouTag(i)));
@@ -238,7 +238,7 @@ const timeCell = (at) => (at ? h("td", { class: "cell-muted", title: whenExactly
 // cellOf is an issue's cell of column p: a Menu cell for what edits in place, a Person, Mono or Muted cell for the rest.
 export function cellOf(t, i, p) {
   switch (p) {
-    case "status": return menuCell(t, i, "Status", [propertyIcon("status", i.status), issueStatuses[i.status].word],
+    case "status": return menuCell(t, i, "Status", [propertyIcon("status", i.status, 14), issueStatuses[i.status].word],
       (choose) => statusItems({ issue: i, path: issueAPIPath(t, i), refresh: () => null }, choose));
     case "priority": return menuCell(t, i, "Priority", [propertyIcon("priority", i.priority), issuePriorities[i.priority].word],
       (choose) => choiceItems("priority", issuePriorities, i.priority, choose));

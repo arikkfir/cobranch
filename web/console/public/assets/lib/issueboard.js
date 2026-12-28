@@ -109,7 +109,7 @@ export function issueCard(t, i, saving = false) {
 function cardProperty(t, i, p) {
   const timed = (glyph, word, at) => (at ? h("span", { title: whenExactly(at) }, icon(glyph), word + since(at)) : null);
   switch (p) {
-    case "status": return h("span", {}, propertyIcon(p, i.status), issueStatuses[i.status].word);
+    case "status": return h("span", {}, propertyIcon(p, i.status, 14), issueStatuses[i.status].word);
     case "priority": return i.priority === "none" ? null : h("span", {}, propertyIcon(p, i.priority), issuePriorities[i.priority].word);
     case "estimate": return i.estimate === "none" ? null : h("span", { title: propertyWords.estimate }, propertyIcon(p), issueEstimates[i.estimate].word);
     case "agent": return agentStateOf(i.drive) ? agentStateBadge(agentStateOf(i.drive)) : null;

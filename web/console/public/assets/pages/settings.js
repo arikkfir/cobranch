@@ -104,7 +104,7 @@ function tokensCard(tokens, refresh, fail) {
   const scope = (t) => permissions.length && permissions.every((p) => t.permissions.includes(p)) ? "full access" : t.permissions.join(", ");
   const ends = (t) => {
     const remainingMillis = new Date(t.expiresAt).getTime() - Date.now();
-    return remainingMillis <= 0 ? statusWord("danger", "Expired") : remainingMillis < day ? "within a day" : "in " + Math.floor(remainingMillis / day) + " days";
+    return remainingMillis <= 0 ? statusWord("danger", "circle-x", "Expired") : remainingMillis < day ? "within a day" : "in " + Math.floor(remainingMillis / day) + " days";
   };
   const revoke = (t) => ask("Revoke " + t.name + "?", "Whatever uses it stops working at once. This can't be undone.", "Revoke",
     () => api("DELETE", "/me/tokens/" + t.id).then(() => refresh()));

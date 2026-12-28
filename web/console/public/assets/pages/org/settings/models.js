@@ -70,7 +70,7 @@ function providerRow(org, p, models, keys, refresh) {
   return h("div", { class: "card-row" },
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(p.name)),
       h("span", { class: "card-row-meta" }, "Secret ", secret, " · " + plural(count, "model"))),
-    p.broken ? statusWord("danger", "Its key is gone") : statusWord("success", "Connected"),
+    p.broken ? statusWord("danger", "circle-x", "Its key is gone") : statusWord("success", "circle-check", "Connected"),
     ghostButton("Manage", { size: "xs", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }));
 }
 
@@ -78,7 +78,7 @@ function providerRow(org, p, models, keys, refresh) {
 // connects it.
 function unconnectedRow(name, connect) {
   return h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(name)),
-    h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "Not configured"),
+    h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "circle-dashed", "Not configured"),
     secondaryButton("Connect", { size: "xs", onclick: () => connect(name) }));
 }
 

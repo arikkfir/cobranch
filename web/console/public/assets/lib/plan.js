@@ -6,12 +6,12 @@ import { api } from "./api.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { ago, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
 import { pause, readTagged, untilShown } from "./live.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { textArea } from "./ui/forms.js";
+import { statusIcon } from "./ui/status.js";
 
 // planAnswers follows the work of an issue's agent at the API's path until signal stops it, for the messages of the
 // issue's conversation: it answers of(message, thread), the element that goes under one of an agent's messages, which
@@ -112,5 +112,5 @@ export function answerLine(plan) {
     replaced: () => ["circle-slash", "neutral", "A newer plan took its place"],
     closed: () => ["circle-slash", "neutral", "The agent’s work ended before anyone answered it"],
   }[plan.state]();
-  return h("div", { class: "plan-answer-line tone-" + tone }, icon(glyph), h("span", {}, words));
+  return h("div", { class: "plan-answer-line" }, statusIcon(tone, glyph), h("span", {}, words));
 }

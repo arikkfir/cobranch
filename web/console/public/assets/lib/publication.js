@@ -36,10 +36,10 @@ const scopeName = ({ org, repo }) => repo ? repo.slug : org.name;
 // unfinished reports whether c has yet to end, pending or scanning.
 const unfinished = (c) => c.state === "pending" || c.state === "scanning";
 
-// states is how an unfinished or failed check's Status reads, and in which tone; a done one reads by its findings.
-const states = { pending: ["info", "Waiting to scan"], scanning: ["info", "Scanning"], failed: ["danger", "Failed"] };
-// decisions is how a finding's Decision reads, and in which tone: none yet reads To decide.
-const decisions = { open: ["warning", "To decide"], fixed: ["success", "Fixed"], dismissed: ["neutral", "Dismissed"] };
+// states is how an unfinished or failed check's Status word stands; a done one stands by its findings.
+const states = { pending: ["info", "clock", "Waiting to scan"], scanning: ["info", "loader-circle", "Scanning"], failed: ["danger", "circle-x", "Failed"] };
+// decisions is how a finding's Decision stands: none yet reads To decide.
+const decisions = { open: ["warning", "circle-alert", "To decide"], fixed: ["success", "circle-check", "Fixed"], dismissed: ["neutral", "circle-slash", "Dismissed"] };
 // rules names the credential patterns a check matches, as people call what each finds.
 const rules = {
   "cobranch-token": "Cobranch token", "private-key": "Private key", "aws-access-key-id": "AWS access key", "github-token": "GitHub token",
@@ -56,12 +56,12 @@ const many = (n, word, words) => count(n) + (words && n !== 1 ? " " + words : pl
 // remoteName is a mirror's remote without its scheme and the user it signs in as, as the Mirrors tab names it.
 const remoteName = (m) => m.url.replace(/^[a-z]+:\/\/([^@/]*@)?/, "");
 
-// standing is where a check stands, as its Status badge says it: unfinished or failed as its state says, and done as
+// standing is where a check stands, as its Status word says it: unfinished or failed as its state says, and done as
 // its findings say, too many to be clean, some still to decide, changed since it read what it read, or clean.
 const standing = (c) => c.state !== "done" ? states[c.state]
-  : c.truncated ? ["danger", "Too many findings"]
-    : c.openFindingCount ? ["warning", count(c.openFindingCount) + " to decide"]
-      : c.stale ? ["warning", "Changed since"] : ["success", "Clean"];
+  : c.truncated ? ["danger", "circle-x", "Too many findings"]
+    : c.openFindingCount ? ["warning", "circle-alert", count(c.openFindingCount) + " to decide"]
+      : c.stale ? ["warning", "history", "Changed since"] : ["success", "circle-check", "Clean"];
 
 // sectionHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
 // visitor, when previewable, and action.
@@ -217,7 +217,7 @@ const found = (f) => [h("span", {}, foundName(f)), h("span", {}, foundBy(f))];
 // decisionBadge is f's Decision, with who decided it and when in its tooltip.
 function decisionBadge(f, whoIs) {
   const decidedBy = f.decidedByID && whoIs(f.decidedByID);
-  return statusWord(...decisions[f.decision || "open"], f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null);
+  return statusWord(...decisions[f.decision || "open"], { title: f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null });
 }
 
 // logFindingsPath is where the API keeps what a repository's runs' logs held that looks like a secret.

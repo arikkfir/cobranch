@@ -13,28 +13,29 @@ import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Mirrors", order: 30 };
 
-// standings is how a mirror's Status reads and in which tone: its state when it doesn't sync, waiting, paused or being
+// standings is how a mirror's Status word stands: its state when it doesn't sync, waiting, paused or being
 // deleted, checking while a public one waits for a clean publication check, and otherwise where its remote stands
 // against the repository.
 const standings = {
-  waiting: ["warning", "Waiting"], paused: ["neutral", "Paused"], deleting: ["neutral", "Deleting"], checking: ["info", "Checking"],
-  in_sync: ["success", "In sync"], pending: ["info", "Pending"], syncing: ["info", "Syncing"], failed: ["danger", "Failed"],
+  waiting: ["warning", "circle-pause", "Waiting"], paused: ["neutral", "circle-pause", "Paused"], deleting: ["neutral", "loader-circle", "Deleting"],
+  checking: ["info", "loader-circle", "Checking"], in_sync: ["success", "circle-check", "In sync"], pending: ["info", "clock", "Pending"],
+  syncing: ["info", "loader-circle", "Syncing"], failed: ["danger", "circle-x", "Failed"],
 };
 // waitsForCheck is whether a mirror syncs nothing until its repository's newest publication check is clean: an active,
 // public one whose check isn't. A paused or deleted one waits for more than the check.
 const waitsForCheck = (m) => m.state === "active" && !m.publicationCleared;
 // standingOf is where a mirror stands, as its Status says it.
 const standingOf = (m) => waitsForCheck(m) ? "checking" : m.state === "active" ? m.sync : m.state;
-// protections is how a mirror's Protection reads, in which tone, and what it means; a Broken one says why instead.
+// protections is how a mirror's Protection stands, and what it means as its tooltip; a Broken one says why instead.
 const protections = {
-  enforced: ["success", "Enforced", "The remote's host refuses every write but Cobranch's."],
-  unverified: ["neutral", "Unverified", "Cobranch can't tell whether anyone else may write to the remote; it puts back what they do."],
-  broken: ["danger", "Broken", "The remote's host no longer keeps it read-only."],
+  enforced: ["success", "shield-check", "Enforced", { title: "The remote's host refuses every write but Cobranch's." }],
+  unverified: ["neutral", "circle-dashed", "Unverified", { title: "Cobranch can't tell whether anyone else may write to the remote; it puts back what they do." }],
+  broken: ["danger", "circle-x", "Broken", { title: "The remote's host no longer keeps it read-only." }],
 };
 // hosts names the kinds of Git host; triggers what made a mirror due a sync, as its history says it.
 const hosts = { git: "Any Git host", github: "GitHub" };
 const triggers = { push: "A push", reconcile: "The scheduled check", request: "Sync now", change: "A change to the mirror" };
-const results = { synced: ["success", "Synced"], failed: ["danger", "Failed"], waiting: ["warning", "Waiting"] };
+const results = { synced: ["success", "circle-check", "Synced"], failed: ["danger", "circle-x", "Failed"], waiting: ["warning", "circle-pause", "Waiting"] };
 
 // text is a text node, whose words a dialog changes as its fields do.
 const text = (words) => document.createTextNode(words);
@@ -84,7 +85,7 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
   const row = (m) => h("tr", {},
     h("td", { class: "cell-two-lines" }, h("code", {}, m.url), h("span", {}, summary(m))),
     h("td", {}, statusWord(...standings[standingOf(m)])),
-    h("td", {}, statusWord(...(m.protection === "broken" && m.protectionReason ? [...protections.broken.slice(0, 2), m.protectionReason] : protections[m.protection]))),
+    h("td", {}, statusWord(...(m.protection === "broken" && m.protectionReason ? [...protections.broken.slice(0, 3), { title: m.protectionReason }] : protections[m.protection]))),
     h("td", { class: "cell-muted", title: m.syncedAt ? new Date(m.syncedAt).toLocaleString() : null },
       m.syncedAt ? (m.state === "active" && m.sync === "in_sync" && m.checkedAt ? capitalized(fromNow(m.checkedAt)) : capitalized(fromNow(m.syncedAt))) : "Never"),
     h("td", { class: "cell-actions" }, actions(m)));
@@ -214,8 +215,8 @@ function githubChoice(path, url) {
     } };
 }
 
-// planned is how a plan's change reads and in which tone: a ref the remote holds elsewhere is overwritten.
-const planned = { create: ["neutral", "Created"], move: ["warning", "Overwritten"], delete: ["danger", "Deleted"] };
+// planned is how a plan's change stands: a ref the remote holds elsewhere is overwritten.
+const planned = { create: ["neutral", "plus", "Created"], move: ["warning", "refresh-cw", "Overwritten"], delete: ["danger", "trash-2", "Deleted"] };
 
 // reviewPlan shows what a waiting mirror's sync would do to its remote, the refs it overwrites and deletes first, and
 // confirms that plan, by its ID: a remote that changed meanwhile leaves the mirror waiting, with its new plan.

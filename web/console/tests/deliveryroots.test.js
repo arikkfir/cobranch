@@ -6,7 +6,7 @@ import { test } from "node:test";
 // Element is as much of a DOM element as lib/dom.js's h uses.
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName, className: "", children: [], attributes: new Map() });
+    Object.assign(this, { tagName, className: "", children: [], attributes: new Map(), style: { setProperty() {}, getPropertyValue: () => "" } });
   }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   addEventListener() {}
@@ -15,8 +15,8 @@ class Element {
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag) };
 const { countsSentence, objectsSentence, planSentence, resourceAction, resultsSentence, rootCard } = await import("../public/assets/lib/deliveryroots.js");
 
-// texts are the texts of el's cells, in order: each element that holds text alone.
-const texts = (el) => (typeof el === "string" ? [el] : el.children.every((c) => typeof c === "string") ? [el.children.join("")]
+// texts are the texts of el's cells, in order: each element that holds text alone, and no icon.
+const texts = (el) => (typeof el === "string" ? [el] : el.className.startsWith("icon") ? [] : el.children.every((c) => typeof c === "string") ? [el.children.join("")]
   : el.children.flatMap(texts));
 
 const digest = "sha256:" + "9c1f4e2a7b3d".padEnd(64, "0");

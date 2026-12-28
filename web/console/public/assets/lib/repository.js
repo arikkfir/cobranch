@@ -162,7 +162,7 @@ export function repoLinks(org, repo) {
   return {
     history: (ref, first, path) => root + "/commits/" + parts(ref) + (first ? "?parents=first" : path ? "?" + new URLSearchParams({ path }) : ""),
     branchPage: (name, tab) => root + "/branches/" + parts(name) + (tab ? "?tab=" + tab : ""),
-    branchIcon: (b) => branchIcon(org.slug, repo.slug, b),
+    branchIcon: (b, opts) => branchIcon(org.slug, repo.slug, b, opts),
     archived: (id, tab) => root + "/archived/" + id + (tab ? "?tab=" + tab : ""),
     changes: (name) => root + "/branches/" + parts(name) + "?tab=changes",
     commit: (sha) => root + "/commit/" + sha,

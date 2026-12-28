@@ -11,12 +11,12 @@ import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
-// the word and the tone; one without pipelines has no dot.
+// the word, the icon and the tone; one without pipelines has no dot.
 export const mainStatuses = {
-  failing: { word: "Failing", tone: "danger" },
-  running: { word: "Running", tone: "info" },
-  passing: { word: "Passing", tone: "success" },
-  none: { word: "No pipelines", tone: "neutral" },
+  failing: { word: "Failing", icon: "circle-x", tone: "danger" },
+  running: { word: "Running", icon: "loader-circle", tone: "info" },
+  passing: { word: "Passing", icon: "circle-check", tone: "success" },
+  none: { word: "No pipelines", icon: "circle-dashed", tone: "neutral" },
 };
 
 // nav puts Repositories in the sidebar, with the repositories the viewer may read under it in alphabetical order, ten of
@@ -117,6 +117,6 @@ function repositoryRow(org, r, withVisibility) {
     withVisibility ? h("td", {}, visibilityTag(r.visibility)) : null,
     h("td", { class: "cell-mono" }, "main"),
     h("td", {}, s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
-    h("td", {}, statusWord(main.tone, main.word)),
+    h("td", {}, statusWord(main.tone, main.icon, main.word)),
     h("td", { class: "cell-muted" }, s.lastPushAt ? since(s.lastPushAt) : "never"));
 }

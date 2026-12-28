@@ -75,9 +75,9 @@ export function messageBody(html, { onCanvas = false } = {}) {
   return [...new DOMParser().parseFromString(html, "text/html").body.childNodes].map(copy).flat(Infinity).filter(Boolean);
 }
 
-// taskStates are the tone and word of a task's state, on the row of the message that asked for it.
-const taskStates = { queued: ["neutral", "Queued"], running: ["info", "Working"], waiting: ["warning", "Waiting for an answer"],
-  succeeded: ["success", "Done"], failed: ["danger", "Failed"], cancelled: ["neutral", "Cancelled"] };
+// taskStates are a task's states as a Status word says them, on the row of the message that asked for it.
+const taskStates = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Working"], waiting: ["warning", "circle-pause", "Waiting for an answer"],
+  succeeded: ["success", "circle-check", "Done"], failed: ["danger", "circle-x", "Failed"], cancelled: ["neutral", "ban", "Cancelled"] };
 
 // kinds and formats name an artifact's kind and the format its versions are written in, as its card shows them.
 const kinds = { document: "Document", diagram: "Diagram", report: "Report", page: "Page" };
@@ -335,8 +335,7 @@ export function threadBoard(s, o) {
   };
   // taskState shows task t's state in askedState, on the row of a message that asked for it.
   const taskState = (askedState, t) => {
-    const [tone, word] = taskStates[t.state] || ["neutral", t.state];
-    askedState.replaceChildren("·", statusWord(tone, word, t.reason));
+    askedState.replaceChildren("·", statusWord(...(taskStates[t.state] || ["neutral", "circle-dashed", t.state]), { title: t.reason || null }));
     askedState.hidden = false;
   };
   // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
@@ -390,7 +389,7 @@ export function threadBoard(s, o) {
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
     const askedState = h("span", { class: "chat-message-asked-state", hidden: true });
     const askedNote = m.askedTaskNumber ? h("p", { class: "chat-message-asked" }, icon("sparkles"), h("span", {}, "Asked ", m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone"),
-      "·", h("a", { href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber), askedState) : null;
+      "·", h("a", { class: "chat-message-asked-task", href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber), askedState) : null;
     if (askedNote && !m.deletedAt) {
       const e = follow(m.askedTaskNumber, v);
       e.askedStates.add(askedState);
@@ -413,7 +412,7 @@ export function threadBoard(s, o) {
     const a = t.anchor;
     const outdated = t.outdated && (!t.position || t.position.changed);
     if (o.inline || (!a && !t.reviewID && !outdated && !t.resolvedAt)) return null;
-    const state = t.resolvedAt ? statusWord("success", "Resolved") : outdated ? statusWord("warning", "Outdated") : null;
+    const state = t.resolvedAt ? statusWord("success", "circle-check", "Resolved", { size: "s" }) : outdated ? statusWord("warning", "history", "Outdated", { size: "s" }) : null;
     return h("div", { class: "app-thread-head" },
       h("div", { class: "app-thread-anchor" },
         a ? h("a", { class: "app-thread-lines", href: s.at.blob(a.sha, a.path) + linesAnchor(a.startLine, a.endLine), "data-nav": "", title: "At " + shortSHA(a.sha) },

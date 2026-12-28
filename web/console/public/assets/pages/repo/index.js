@@ -124,7 +124,7 @@ function branchRow({ org, path, at, can }, b) {
 function autoMergeBadge(b) {
   const a = b.autoMerge;
   if (!a) return null;
-  const badge = (title, label) => statusWord("info", label, title + ", for " + a.holder.displayName);
+  const badge = (title, label) => statusWord("info", "list-ordered", label, { title: title + ", for " + a.holder.displayName });
   if (a.queue) return badge("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
   return badge("Joins the merge queue once Ready", "Queues once Ready");
 }

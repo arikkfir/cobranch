@@ -12,7 +12,6 @@
 .environment-name:hover { text-decoration: underline; }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .environment-line { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.environment-line > .badge-quiet { margin-top: 1px; }
 .environment-line > .icon { margin-top: var(--space-2); vertical-align: 0; }
 .environment-url { overflow-wrap: anywhere; }
 .environment-text { flex: 1; min-width: 0; }
@@ -49,7 +48,6 @@
 .environment-deliveries { margin: 0; padding: 0; list-style: none; }
 .delivery-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: calc(var(--space-8) + var(--space-2)) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .delivery-row:last-child { border-bottom: 0; }
-.delivery-row > .icon { color: var(--tone-fg, var(--color-fg-muted)); }
 .delivery-row > .environment-sha { padding-top: 0; }
 .delivery-number { flex: none; color: var(--color-fg-muted); font: var(--text-code-small-regular); text-decoration: none; }
 a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underline; }

@@ -43,9 +43,6 @@ a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-
 .agent-activity .fact-row-clamp :is(img, iframe, hr, input) { display: none; }
 .fact-row-danger { color: var(--color-status-danger-fg); }
 
-/* An event's icon, in its tone. */
-.event-icon { display: inline-flex; flex: none; color: var(--tone-fg); }
-
 /* Agents: an agent as the table's first cell, its 32px avatar beside its name over what it is for. */
 .agents-agent { display: flex; align-items: center; gap: var(--space-12); padding-block: var(--space-12); }
 .agents-agent-small { gap: var(--space-8); padding-block: var(--space-8); }

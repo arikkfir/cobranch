@@ -187,10 +187,10 @@ test("wantedEvents", async (t) => {
 
 test("standingOf", async (t) => {
   const cases = [
-    { name: "delivered", d: { state: "delivered", attemptCount: 1 }, want: ["success", "Delivered"] },
-    { name: "failed", d: { state: "failed", attemptCount: 12 }, want: ["danger", "Failed"] },
-    { name: "pending and tried is retrying", d: { state: "pending", attemptCount: 2 }, want: ["warning", "Retrying"] },
-    { name: "pending and untried is pending", d: { state: "pending", attemptCount: 0 }, want: ["info", "Pending"] },
+    { name: "delivered", d: { state: "delivered", attemptCount: 1 }, want: ["success", "circle-check", "Delivered"] },
+    { name: "failed", d: { state: "failed", attemptCount: 12 }, want: ["danger", "circle-x", "Failed"] },
+    { name: "pending and tried is retrying", d: { state: "pending", attemptCount: 2 }, want: ["warning", "refresh-cw", "Retrying"] },
+    { name: "pending and untried is pending", d: { state: "pending", attemptCount: 0 }, want: ["info", "clock", "Pending"] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => assert.deepEqual(standingOf(c.d), c.want));

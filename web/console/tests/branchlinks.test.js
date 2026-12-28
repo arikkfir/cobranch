@@ -13,9 +13,11 @@ class Element {
   getAttribute() { return null; }
   removeAttribute() {}
   addEventListener() {}
-  append(...children) { this.children.push(...children); }
-  prepend(...children) { this.children.unshift(...children); }
-  querySelector() { return this.children.find((c) => c.className.split(" ").includes("icon")); }
+  append(...children) { this.children.push(...children.map((c) => this.holding(c))); }
+  prepend(...children) { this.children.unshift(...children.map((c) => this.holding(c))); }
+  holding(child) { return child instanceof Element ? Object.assign(child, { parent: this }) : child; }
+  replaceWith(el) { this.parent.children = this.parent.children.map((c) => (c === this ? this.parent.holding(el) : c)); }
+  querySelector(selector) { return this.children.find((c) => c.className?.split(" ").includes(selector.slice(1))); }
 }
 globalThis.document = { hidden: false, createElement: () => new Element(), addEventListener() {}, documentElement: new Element(), querySelector: () => null, getElementById: () => new Element() };
 globalThis.window = globalThis;
@@ -106,7 +108,9 @@ const link = (pathname, textContent) => {
   drawn.push(a);
   return a;
 };
-const shown = (a) => [a.querySelector(".icon")?.className, a.title];
+// shown are the tone of a link's Status icon, if it has one, and its title.
+const shown = (a) => [toneOf(a.querySelector(".status-icon")), a.title];
+const toneOf = (el) => el?.className.split("status-icon-").at(-1);
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 const change = (next) => {
   branches = next;
@@ -118,25 +122,25 @@ const change = (next) => {
 test("a link follows its branch as its status changes", async () => {
   branches = [{ number: 1, name: "main" }, { number: 412, name: "fix", status: "processing" }];
   const fix = link("/acme/web/412", "#412"), old = link("/acme/web/7", "acme/web#7"), none = link("/acme/web/999", "acme/web#999");
-  assert.deepEqual(shown(fix), ["icon tone-neutral", ""], "before the API answers");
+  assert.deepEqual(shown(fix), ["neutral", ""], "before the API answers");
   await settled();
-  assert.deepEqual(shown(fix), ["icon tone-info", "fix · Processing"]);
-  assert.deepEqual(shown(old), ["icon tone-merged", "old · Archived"]);
-  assert.deepEqual(shown(none), ["icon tone-neutral", ""], "a number no branch has");
+  assert.deepEqual(shown(fix), ["info", "fix · Processing"]);
+  assert.deepEqual(shown(old), ["merged", "old · Archived"]);
+  assert.deepEqual(shown(none), ["neutral", ""], "a number no branch has");
   await change([{ number: 412, name: "fix", status: "ready" }]);
-  assert.deepEqual(shown(fix), ["icon tone-success", "fix · Ready"]);
-  assert.deepEqual(shown(link("/acme/web/412", "#412")), ["icon tone-success", "fix · Ready"], "a link drawn later, at once");
+  assert.deepEqual(shown(fix), ["success", "fix · Ready"]);
+  assert.deepEqual(shown(link("/acme/web/412", "#412")), ["success", "fix · Ready"], "a link drawn later, at once");
   await change([]);
-  assert.deepEqual(shown(fix), ["icon tone-merged", "fix · Archived"]);
+  assert.deepEqual(shown(fix), ["merged", "fix · Archived"]);
   await change([{ number: 412, name: "fix-again", status: "blocked" }]);
-  assert.deepEqual(shown(fix), ["icon tone-danger", "fix-again · Blocked"], "restored under another name");
+  assert.deepEqual(shown(fix), ["danger", "fix-again · Blocked"], "restored under another name");
   assert.equal(asked.filter((path) => path.endsWith("/7")).length, 1, "an archived branch is read once");
 });
 
 test("a branch of a repository the viewer may not read stays grey", async () => {
   const a = link("/acme/secret/3", "acme/secret#3");
   await settled();
-  assert.deepEqual(shown(a), ["icon tone-neutral", ""]);
+  assert.deepEqual(shown(a), ["neutral", ""]);
   const count = asked.length;
   await settled();
   assert.equal(asked.length, count, "it isn't asked about again");
@@ -145,16 +149,16 @@ test("a branch of a repository the viewer may not read stays grey", async () => 
 test("a repository that closes to the viewer takes its statuses back", async () => {
   const a = link("/acme/closed/8", "acme/closed#8");
   await settled();
-  assert.deepEqual(shown(a), ["icon tone-success", "eight · Ready"]);
+  assert.deepEqual(shown(a), ["success", "eight · Ready"]);
   closed();
   await settled();
-  assert.deepEqual(shown(a), ["icon tone-neutral", ""]);
+  assert.deepEqual(shown(a), ["neutral", ""]);
 });
 
 test("a list without an ETag is read once, since it can't be waited on", async () => {
   const a = link("/acme/untagged/5", "acme/untagged#5");
   await settled();
-  assert.deepEqual(shown(a), ["icon tone-success", "five · Ready"]);
+  assert.deepEqual(shown(a), ["success", "five · Ready"]);
   assert.equal(asked.filter((path) => path.includes("/untagged/")).length, 1);
 });
 
@@ -176,9 +180,9 @@ test("a link to an issue shows the issue's status, and any other link shows its 
   const issue = cite("/acme/issues/ACME-42", "ACME-42"), hidden = cite("/acme/issues/ACME-7", "ACME-7");
   const branch = cite("/acme/web/412", "#412"), other = cite("/acme/issues/ACME-42", "the bug");
   await settled();
-  assert.match(issue.querySelector(".icon").className, /tone-success/);
-  assert.doesNotMatch(hidden.querySelector(".icon").className, /tone-/, "an issue the viewer may not read says nothing");
-  assert.match(branch.querySelector(".icon").className, /tone-danger/);
-  assert.equal(other.querySelector(".icon"), undefined, "a link in its writer's words stays plain");
-  for (const a of [issue, hidden]) a.querySelector(".icon").isConnected = false;
+  assert.equal(toneOf(issue.querySelector(".status-icon")), "success");
+  assert.deepEqual(hidden.querySelector(".status-icon").children, [], "an issue the viewer may not read says nothing");
+  assert.equal(toneOf(branch.querySelector(".status-icon")), "danger");
+  assert.equal(other.querySelector(".status-icon"), undefined, "a link in its writer's words stays plain");
+  for (const a of [issue, hidden]) a.querySelector(".status-icon").isConnected = false;
 });

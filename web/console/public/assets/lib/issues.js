@@ -7,12 +7,12 @@ import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } f
 import { closeMenu } from "./menu.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
-import { issueIcon, issueStatuses, statusIcon } from "./statusicons.js";
+import { issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { statusIcon, statusWord } from "./ui/status.js";
 
 // issueStatuses are the issue statuses, as lib/statusicons.js draws them.
 export { issueStatuses };
@@ -31,7 +31,7 @@ export const linkOrigins = { name: "by its name", description: "by its descripti
 // live status icon: those it fixes, then those it is part of, such as " · fixes ACME-42, ACME-43 · part of ACME-30".
 export const branchIssueLinks = (org, issues) => Object.keys(linkVerbs).map((verb) => {
   const linked = issues.filter((i) => i.verb === verb);
-  return linked.length ? [" · " + linkVerbs[verb] + " ", linked.flatMap((i, n) => [n ? ", " : null, issueIcon(org.slug, i), "\u00a0",
+  return linked.length ? [" · " + linkVerbs[verb] + " ", linked.flatMap((i, n) => [n ? ", " : null, issueIcon(org.slug, i, { size: 14 }), "\u00a0",
     link(i.identifier, base + org.slug + "/issues/" + i.identifier, { inSentence: true, "data-nav": "", title: plainSubject(i.title) })])] : null;
 });
 
@@ -82,8 +82,8 @@ export function blockedByMark(issue) {
 // needsYouTag is the mark of an issue whose agent waits for a person; null for any other issue, a paused agent's included.
 export const needsYouTag = (issue) => (agentStateOf(issue.drive) === "needs_you" ? h("span", { class: "tag tone-warning", title: "Its agent waits for a person" },
   icon("hand"), h("span", { class: "tag-words" }, agentStates.needs_you.word)) : null);
-// agentStateBadge is where an issue's agent stands (agentStates), after a dot in its tone.
-export const agentStateBadge = (state) => statusWord(agentStates[state].tone, agentStates[state].word);
+// agentStateBadge is where an issue's agent stands (agentStates), as a Status word.
+export const agentStateBadge = (state) => statusWord(agentStates[state].tone, agentStates[state].icon, agentStates[state].word);
 
 // epicIcon is the icon that tells an epic from an issue, before its identifier; null for an issue.
 export function epicIcon(issue) {
@@ -132,12 +132,13 @@ export function issuesPath(org, { filter, groups, ...query } = {}) {
   return "/orgs/" + org.slug + "/issues" + (groups ? "/groups" : "") + (params.toString() ? "?" + params : "");
 }
 // propertyIcon is the icon that leads the value of an issue's property wherever the Console shows it with one, in its
-// row or its menu: a status's Status icon, a priority's own icon, the ruler of every estimate, a kind's own icon, the
-// epic's of every epic, and a repository's own icon, or the folder of one that has none. A repository's value is the
-// repository as the API lists it.
-export function propertyIcon(property, value) {
+// row or its menu, where the value's word says what it means: a status's Status icon, a priority's own icon, the ruler
+// of every estimate, a kind's own icon, the epic's of every epic, and a repository's own icon, or the folder of one
+// that has none. A repository's value is the repository as the API lists it. size is the Status icon's: 14 in a Value
+// button or on a card, whose other icons are smaller.
+export function propertyIcon(property, value, size = 16) {
   switch (property) {
-    case "status": return statusIcon(issueStatuses[value]);
+    case "status": return statusIcon(issueStatuses[value].tone, issueStatuses[value].icon, null, { size });
     case "priority": return icon(issuePriorities[value]?.icon || "minus");
     case "estimate": return icon("ruler");
     case "kind": return icon(issueKinds[value].icon);
@@ -246,5 +247,5 @@ export function moveDialog({ org, issue, repository, move }) {
 // choose(value, patch) saves the one picked, shown as value, but Duplicate opens duplicateDialog, since an issue is a Duplicate only of
 // another.
 export const statusItems = (page, choose) => Object.entries(issueStatuses).map(([s, st]) =>
-  item(st.word, s === page.issue.status, s !== "duplicate" ? () => choose([statusIcon(st), st.word], { status: s })
-    : () => { closeMenu(); if (page.issue.status !== "duplicate") duplicateDialog(page); }, statusIcon(st)));
+  item(st.word, s === page.issue.status, s !== "duplicate" ? () => choose([propertyIcon("status", s, 14), st.word], { status: s })
+    : () => { closeMenu(); if (page.issue.status !== "duplicate") duplicateDialog(page); }, propertyIcon("status", s)));

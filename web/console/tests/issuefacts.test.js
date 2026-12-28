@@ -187,7 +187,7 @@ test("a filter's values each lead with their icon", async (t) => {
     { property: "repository", icons: ["app-window", "folder-git-2"] },
     { property: "kind", icons: ["circle-dot", "boxes"] },
     { property: "epic", icons: ["boxes", "boxes"] },
-    { property: "agent", icons: Array(5).fill(null) }, // their badges lead with a dot of their own
+    { property: "agent", icons: Array(5).fill(null) }, // their Status words lead with an icon of their own
   ];
   for (const c of cases) {
     await t.test(c.property, () => {
@@ -246,7 +246,7 @@ test("a table's row and a board's card say where the issue's agent stands", asyn
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + ": " + c.name, () => {
         const shows = (properties) => all(draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive }));
-        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("badge-quiet")).map(textOf), c.state, "property Agent");
+        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("status-word ")).map(textOf), c.state, "property Agent");
         assert.equal(shows([]).filter((x) => x.getAttribute("title") === "Its agent waits for a person").length, c.needsYou, "the mark, whichever properties show");
       });
     }

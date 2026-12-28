@@ -1,3 +1,4 @@
+import { branchStatuses } from "../../lib/branchdata.js";
 import { h } from "../../lib/dom.js";
 import { bars, day, stat } from "../../lib/figures.js";
 import { plural } from "../../lib/format.js";
@@ -9,6 +10,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { statusWord } from "../../lib/ui/status.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
 // allowed keeps the Overview, its spend among it, to members: a visitor's home is the repositories (lib/organization.js).
@@ -80,11 +82,11 @@ const nothingYet = (org, can) => h("section", { class: "card empty-centred overv
 // stats are the Overview's counters: open issues, for a viewer who reads them, with those opened in the period; the
 // branches Ready and Blocked; the agents at work and the tasks queued; and the period's spend and job minutes.
 const stats = (o, p) => h("div", { class: "overview-stats" },
-  o.issues ? stat("Open issues", "circle-dot", count(o.issues.openCount), "+" + count(o.issues.openedCount) + " " + p.short, "neutral") : null,
-  stat("Branches ready", "git-branch", count(o.readyBranches), count(o.blockedBranches) + " blocked", o.blockedBranches ? "warning" : "neutral"),
-  stat("Agents working", "bot", count(o.workingAgents) + " of " + count(o.agents), plural(o.queuedTasks, "task") + " queued", o.queuedTasks ? "ai" : "neutral"),
-  stat("Agent spend", "sparkles", dollars(o.totals.spentUSD), "across " + plural(o.totals.tasks, "task"), "neutral"),
-  stat("Job minutes", "clock", count(o.totals.jobMinutes), "across " + plural(o.totals.jobs, "job"), "neutral"));
+  o.issues ? stat("Open issues", "circle-dot", count(o.issues.openCount), "+" + count(o.issues.openedCount) + " " + p.short) : null,
+  stat("Branches ready", "git-branch", count(o.readyBranches), o.blockedBranches ? statusWord(branchStatuses.blocked.tone, branchStatuses.blocked.icon, count(o.blockedBranches) + " blocked", { size: "s" }) : "0 blocked"),
+  stat("Agents working", "bot", count(o.workingAgents) + " of " + count(o.agents), o.queuedTasks ? statusWord("ai", "clock", plural(o.queuedTasks, "task") + " queued", { size: "s" }) : "0 tasks queued"),
+  stat("Agent spend", "sparkles", dollars(o.totals.spentUSD), "across " + plural(o.totals.tasks, "task")),
+  stat("Job minutes", "clock", count(o.totals.jobMinutes), "across " + plural(o.totals.jobs, "job")));
 
 // charts are the period's tasks, spend and job minutes by day.
 const charts = (o, p) => h("div", { class: "overview-charts" },

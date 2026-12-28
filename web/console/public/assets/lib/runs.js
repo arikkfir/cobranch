@@ -11,7 +11,7 @@ import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
-import { statusWord } from "./ui/status.js";
+import { statusIcon, statusWord } from "./ui/status.js";
 
 // The run states, drawn as the annotation statuses are.
 export const runStates = {
@@ -25,17 +25,21 @@ export const runStates = {
 // runStatuses are the words a run's state reads as, the annotations' that the jobs design maps runs onto: Pending while
 // it waits or is queued, In progress while it runs, then Successful or Failed, a cancellation reading Failed.
 export const runStatuses = {
-  pending: { word: "Pending", tone: "neutral", states: ["waiting", "queued"] },
-  in_progress: { word: "In progress", tone: "info", states: ["running"] },
-  successful: { word: "Successful", tone: "success", states: ["succeeded"] },
-  failed: { word: "Failed", tone: "danger", states: ["failed", "cancelled"] },
+  pending: { word: "Pending", states: ["waiting", "queued"] },
+  in_progress: { word: "In progress", states: ["running"] },
+  successful: { word: "Successful", states: ["succeeded"] },
+  failed: { word: "Failed", states: ["failed", "cancelled"] },
 };
-// runStatus is a run's status as Badge/Quiet draws it in a table, its state and why in its tooltip; Can't start, as a
-// warning, for a run that can't.
+// annotationStatusOf is the status r's state reads as (runStatuses), as its job's annotation draws it.
+export const annotationStatusOf = (r) => annotationStatuses[Object.keys(runStatuses).find((status) => runStatuses[status].states.includes(r.state))];
+// stateWords say r's own state, and why, as the tooltip of its status.
+export const stateWords = (r) => runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : "");
+// runStatus is a run's status as a Status word in a table, its state and why in its tooltip; Can't start, as a warning,
+// for a run that can't.
 export function runStatus(r) {
-  if (cantStart(r)) return statusWord("warning", "Can't start", runStates[r.state].word + ": " + r.startProblem.reason);
-  const s = Object.values(runStatuses).find((v) => v.states.includes(r.state));
-  return statusWord(s.tone, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
+  if (cantStart(r)) return statusWord("warning", "triangle-alert", "Can't start", { title: runStates[r.state].word + ": " + r.startProblem.reason });
+  const s = annotationStatusOf(r);
+  return statusWord(s.tone, s.icon, s.word, { title: stateWords(r) });
 }
 
 // clock is how long from one moment to another, or to now, as the Jobs table says it: 38s, 4m 12s, 1h 05m.
@@ -281,12 +285,11 @@ async function pushCard(path, at, b, sha, can, fail) {
 // linking to its page; what the annotation found, or that it waits for a member; its job's avatar; and how long it
 // waited, then ran, kept current while it hasn't ended.
 function jobRow(at, r, found) {
-  const status = Object.entries(runStatuses).find(([, v]) => v.states.includes(r.state))[0];
-  const s = annotationStatuses[status];
+  const s = annotationStatusOf(r);
   const why = r.state === "waiting" ? "Waiting for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason
     : found || (r.reason ? capitalized(r.reason) : "");
   return h("li", { class: "annotation-row" },
-    h("span", { class: "tone-" + s.tone }, icon(s.icon, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""))),
+    statusIcon(s.tone, s.icon, stateWords(r)),
     h("a", { class: "row-title", href: at.run(r.number), "data-nav": "", title: r.job.displayName + " #" + r.number }, r.job.displayName),
     h("span", { class: "row-description", title: why || null }, why),
     machineAvatar(r.job.displayName), keptCurrent(() => waitedThenRan(r), !r.endedAt, { class: "row-aside", title: r.startedAt ? "Started " + whenExactly(r.startedAt) : null }));
