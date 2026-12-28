@@ -15,7 +15,7 @@ import { render } from "./router.js";
 import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
+import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
 // An environment as the Figma file's Branch · Environment and Repository · Delivery screens draw it: its health and
@@ -195,8 +195,8 @@ function objectsTable(objects) {
     codeCell(o.name, { title: (o.namespace ? o.namespace + "/" : "") + o.name }),
     mutedCell(o.kind),
     cell([healthBadge(o.health), o.message ? h("p", { class: "environment-message" + (o.health === "degraded" ? " tone-danger" : "") }, o.message) : null]),
-    cell(o.readiness || ""),
-    mutedCell(o.createdAt ? age(o.createdAt) : "", { title: o.createdAt ? whenExactly(o.createdAt) : null })]);
+    cell(o.readiness || cellNothing()),
+    mutedCell(o.createdAt ? age(o.createdAt) : cellNothing(), { title: o.createdAt ? whenExactly(o.createdAt) : null })]);
   return [section("Objects", objects.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "")),
     table("Objects", ["Object", "Kind", "Health", "Ready", "Age"], tableBody(objects.map(row)), { fixed: true, class: "environment-objects" })];
 }
@@ -216,9 +216,9 @@ function releasesTable(releases) {
   const row = (r) => tableRow([
     codeCell(r.name, { title: "Root " + r.root + (r.delivery ? ", recorded by #" + r.delivery : "") }),
     codeCell(r.namespace, { title: r.namespace }),
-    mutedCell(chartOf(r) || ""),
+    mutedCell(chartOf(r) || cellNothing()),
     cell(String(r.revision)),
-    cell(r.status ? releaseBadge(r.status) : ""),
+    cell(r.status ? releaseBadge(r.status) : cellNothing()),
     actionsCell(r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null)]);
   return [section("Releases", plural(releases.length, "release")),
     table("Releases", ["Release", "Namespace", "Chart", "Revision", "Status", actionsColumn], tableBody(releases.map(row)), { fixed: true, class: "environment-releases" })];
@@ -399,7 +399,7 @@ export function environmentsCard(at, envs) {
 // must reach their commits.
 export function targetsCard(at, targets, visitor) {
   const delivers = (t) => (t.tags.length ? "tags " + t.tags.join(", ") + (t.reachableFrom ? " on " + t.reachableFrom : "") : t.branches.join(", "));
-  const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(delivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace), codeCell(t.url || "", { title: t.url || null })]);
+  const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(delivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace), codeCell(t.url || cellNothing(), { title: t.url || null })]);
   return h("section", { class: "card targets-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Targets")),
     table("Targets", ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"], tableBody(targets.map(row)), { fixed: true, class: "targets-table" + (visitor ? " targets-table-public" : "") }),
     cardNote(h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));

@@ -9,7 +9,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellLines, codeCell, table, tableBody, tableRow } from "../lib/ui/data.js";
+import { actionsCell, actionsColumn, cell, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -110,7 +110,7 @@ function tokensCard(tokens, refresh, fail) {
   const revoke = (t) => ask("Revoke " + t.name + "?", "Whatever uses it stops working at once. This can't be undone.", "Revoke",
     () => api("DELETE", "/me/tokens/" + t.id).then(() => refresh()));
   const row = (t) => tableRow([cell(cellLines(h("code", {}, t.name), h("span", { title: t.permissions.join(", ") }, scope(t))), { wide: true }),
-    cell(ago(t.createdAt)), cell(t.lastUsedAt ? ago(t.lastUsedAt) : "never"), cell(ends(t)),
+    mutedCell(ago(t.createdAt)), mutedCell(t.lastUsedAt ? ago(t.lastUsedAt) : "never"), mutedCell(ends(t)),
     actionsCell([iconButton("pencil", "Edit permissions of " + t.name, { title: "Edit permissions", onclick: () => editToken(t, refresh) }),
       iconButton("x", "Revoke " + t.name, { title: "Revoke", onclick: () => revoke(t).catch(fail) })])]);
   return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", secondaryButton("New token", { size: "xs", glyph: "plus", onclick: () => newToken(refresh) }),
@@ -125,7 +125,7 @@ function appsCard(apps, refresh, fail) {
   const end = (a) => ask("End " + a.app.name + "'s access?", a.app.name + " stops acting as you at once, and its tokens stop working. It can ask you again.", "End access",
     () => api("DELETE", "/me/connected-apps/" + a.id).then(() => refresh()));
   const row = (a) => tableRow([cell(cellLines(a.app.name, appFrom(a)), { wide: true }), cell(cellLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
-    cell(ago(a.createdAt)), cell(a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
+    mutedCell(ago(a.createdAt)), mutedCell(a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
     actionsCell(ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) }))]);
   return card("Connected apps", apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null, null,
     apps.length ? table("Connected apps", ["App", "Access", "Approved", "Last acted", actionsColumn], tableBody(apps.map(row)))
@@ -137,7 +137,7 @@ function appsCard(apps, refresh, fail) {
 function keysCard(keys, refresh, fail) {
   const remove = (k) => ask("Delete " + k.name + "?", "Git over SSH no longer signs in with it. This can't be undone.", "Delete",
     () => api("DELETE", "/me/ssh-keys/" + k.id).then(() => refresh()));
-  const row = (k) => tableRow([cell(k.name, { wide: true }), codeCell(k.fingerprint), cell(ago(k.createdAt)),
+  const row = (k) => tableRow([cell(k.name, { wide: true }), codeCell(k.fingerprint), mutedCell(ago(k.createdAt)),
     actionsCell(iconButton("x", "Delete " + k.name, { title: "Delete", onclick: () => remove(k).catch(fail) }))]);
   return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }),
     keys.length ? table("SSH keys", ["Key", "Fingerprint", "Added", actionsColumn], tableBody(keys.map(row)))

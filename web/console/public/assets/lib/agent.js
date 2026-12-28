@@ -31,9 +31,8 @@ export const usd = (m) => "$" + (m / 1e6).toLocaleString("en-US", { minimumFract
 // dollars and providerName are lib/modeldata.js's, which the pages that draw spend take from here.
 export { dollars, providerName };
 
-// tokens is a count of tokens as a column of them shows it: millions from a tenth of one, thousands, or a dash for none.
+// tokens is a count of tokens as a column of them shows it: millions from a tenth of one, or thousands.
 export function tokens(n) {
-  if (!n) return "–";
   if (n >= 100000) return (n / 1e6).toFixed(1) + " M";
   return n >= 1000 ? Math.round(n / 1000) + " K" : String(n);
 }

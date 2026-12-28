@@ -9,7 +9,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { iconButton, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellNothing, table, tableBody, tableRow } from "../../lib/ui/data.js";
+import { actionsCell, actionsColumn, cellNothing, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
 // declares.
@@ -51,9 +51,9 @@ function agentsTable(org, agents, report) {
     agentCell(org, a, a.retiredAt ? "Retired " + ago(a.retiredAt) : a.description),
     ...(a.retiredAt ? [heldCell(), heldCell(), heldCell(), heldCell()]
       : [heldCell(a.model, "Not set"), heldCell(a.image, "The installation's"), heldCell(Object.keys(a.secrets).join(", ")), heldCell(a.permissions.join(", "), "None")]),
-    cell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
+    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
     actionsCell(menu(org, a))], { muted: !!a.retiredAt });
-  return table("Agents", ["Agent", "Model", "Image", "Secrets", "Permissions", "Tasks", actionsColumn], tableBody(agents.map(row)));
+  return table("Agents", ["Agent", "Model", "Image", "Secrets", "Permissions", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)));
 }
 
 // menu is an agent's menu: open its page, and its lines of main's /cobranch.yaml while main declares it.

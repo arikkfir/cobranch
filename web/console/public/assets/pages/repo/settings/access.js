@@ -8,7 +8,7 @@ import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { actionsCell, actionsColumn, cell, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { actionsCell, actionsColumn, cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Access", order: 10 };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
@@ -37,7 +37,7 @@ async function showAccess(org, repo, path, manage, listsKeys, fail, follow) {
     cell(principal(a, { org })),
     cell(g.role.name),
     (g.through === "repository" ? cell : mutedCell)(through(g)),
-    mutedCell(g.since ? since(g.since) : "", { title: g.since ? new Date(g.since).toLocaleString() : null }),
+    mutedCell(g.since ? since(g.since) : cellNothing(), { title: g.since ? new Date(g.since).toLocaleString() : null }),
     actionsCell(manage && g.through === "repository" && a.principalID !== me.id ? revoke(a, g) : null)]);
   const grant = manage ? primaryButton("Grant role", { glyph: "plus", onclick: () => grantRole(org, path, listsKeys) }) : null;
   return [

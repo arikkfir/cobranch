@@ -1,4 +1,4 @@
-import { agentCell, agentPage, declaredIn, heldCell, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
+import { agentCell, declaredIn, heldCell, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
 import { grantableOrgRoles, grantPath, revokePath } from "../../../lib/agentgrants.js";
 import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
@@ -13,7 +13,7 @@ import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState } from "../../../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellNothing, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };
@@ -47,12 +47,12 @@ async function showAgents(org, main, can, editing, saved = false) {
   const row = (a) => tableRow([
     agentCell(org, a, a.description),
     modelCell(models, a),
-    heldCell(a.cap && "$" + a.cap),
+    numberCell(a.cap ? "$" + a.cap : cellNothing()),
     heldCell(Object.keys(a.secrets).join(", ")),
     cell(a.grants.map(grantName).join(", ") || cellNothing("None")),
-    cell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
+    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
     actionsCell(rowMenu(org, a, can))], { selected: a === open });
-  const listing = agents.length ? table("Agents", ["Agent", "Model", "Cap per task", "Secrets", "Grants", "Tasks", actionsColumn], tableBody(agents.map(row)))
+  const listing = agents.length ? table("Agents", ["Agent", "Model", { name: "Cap per task", number: true }, "Secrets", "Grants", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)))
     : h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent."));
   main.replaceChildren(error.el, saved ? banner("success", null, "Saved.") : "",
     sectionHeader("Agents", "Each agent runs on one model with its own instructions, the secrets it may use, an optional cap, and the grants that say what it may touch.",
@@ -77,10 +77,10 @@ function repositoryAgents(org, declared, models, report, monthly) {
     a.model ? modelCell(models, a) : heldCell("", "Not set"),
     heldCell(a.image, "The installation's"),
     heldCell(a.permissions.join(", "), "None"),
-    cell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
+    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
     actionsCell(rowMenu(org, a, () => false))]);
   return [sectionHeader("Repository agents", "Declared in each repository's main /cobranch.yaml, and changed only by a push to its main. Each works in its repository alone."),
-    table("Repository agents", ["Agent", "Repository", "Model", "Image", "Permissions", "Tasks", actionsColumn], tableBody(declared.map(row)))];
+    table("Repository agents", ["Agent", "Repository", "Model", "Image", "Permissions", { name: "Tasks", number: true }, actionsColumn], tableBody(declared.map(row)))];
 }
 
 // rowMenu is an agent's menu: edit it and open its page, and delete it for a viewer who manages the organization's

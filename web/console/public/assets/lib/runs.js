@@ -315,6 +315,7 @@ export const noRuns = (glyph, title, text, action = null) => h("section", { clas
 const runRow = (at, r) => {
   const ref = r.ref.replace(/^refs\/(heads|tags)\//, "");
   const candidate = candidateFor(r.candidate, r.ref.startsWith("refs/heads/") ? ref : null);
+  const lasts = () => [began(r) ? ran(r) : null, runLeft(r)].filter(Boolean).join(" · ");
   return tableRow([
     codeCell(h("a", { href: at.run(r.number), "data-nav": "" }, r.job.displayName + " #" + r.number)),
     candidate ? codeCell(cellBranch(...candidateParts(at, candidate)), { title: candidateName(candidate) })
@@ -324,7 +325,7 @@ const runRow = (at, r) => {
     cell(runStatus(r)),
     mutedCell(since(r.startedAt || r.queuedAt), { title: whenExactly(r.startedAt || r.queuedAt) }),
     cell(keptCurrent(() => waited(r), !r.endedAt)),
-    cell(keptCurrent(() => [began(r) ? ran(r) : null, runLeft(r)].filter(Boolean).join(" · ") || "—", !r.endedAt)),
+    cell(lasts() ? keptCurrent(lasts, !r.endedAt) : cellNothing()),
     cell(causer(r))]);
 };
 

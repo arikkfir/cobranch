@@ -56,7 +56,7 @@ async function showActivity(org, main) {
     cell(principal(e.task.agent, { agent: true, org })),
     cell(h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, (p) => principal(p, { machine: e.task.kind === "job" }))))),
     cell(taskTitleLink(org, e.task, "activity-task")),
-    numberCell(ended(e) ? h("code", {}, dollars(e.task.spentUSD)) : cellNothing())],
+    numberCell(ended(e) ? dollars(e.task.spentUSD) : cellNothing())],
   { "data-filter": [e.task.agent.displayName, eventText(e), "#" + e.task.number, taskTitle(e.task)].join(" ").toLowerCase() });
   const rows = all.map(row);
   const listing = table("Activity", ["When", "Agent", "Event", "Task", { name: "Spend", number: true }], tableBody(rows), { class: "activity-table" });

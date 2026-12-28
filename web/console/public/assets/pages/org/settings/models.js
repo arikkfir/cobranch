@@ -11,7 +11,7 @@ import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellNothing, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
@@ -115,12 +115,12 @@ function modelsTable(org, models, providers, refresh, fail) {
     : m.deprecationDate ? h("span", { class: "tag tone-warning" }, retires(m.deprecationDate)) : "";
   const row = (m) => tableRow([
     cell(h("span", { class: "settings-models-name" }, h("code", {}, m.name), tag(m))), cell(providerName(m.provider)),
-    ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => cell(h("code", {}, dollars(price)))), cell(usedBy(m)),
+    ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => numberCell(dollars(price))), cell(usedBy(m)),
     cell(m.default ? h("span", { class: "tag tone-info" }, icon("check"), "Default") : null),
     actionsCell(m.default || !m.listed ? null : more("More for " + m.name, [
       ["Make default", "check", () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail)]]))], { "data-filter": m.name.toLowerCase() });
   const rows = models.map(row);
-  const listing = table("Models", ["Model", "Provider", "Input", "Cache read", "Output", "Used by", "Default", actionsColumn], tableBody(rows), { class: "settings-models" });
+  const listing = table("Models", ["Model", "Provider", ...["Input", "Cache read", "Output"].map((name) => ({ name, number: true })), "Used by", "Default", actionsColumn], tableBody(rows), { class: "settings-models" });
   const none = h("p", { class: "filters-count", hidden: true }, "No model matches.");
   const filter = h("input", { type: "search", placeholder: "Filter models", "aria-label": "Filter models", oninput: () => {
     const q = filter.value.trim().toLowerCase();

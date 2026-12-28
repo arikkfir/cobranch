@@ -67,8 +67,8 @@ async function showArtifacts(org, main) {
   const filter = search("Filter artifacts", () => draw());
   const listing = table("Artifacts", ["Name", "Repository", "Produced by", "Access", "Updated"], body);
   const row = (a) => tableRow([nameCell(org, a, "file", [formats[a.mediaType], kinds[a.kind].word].filter(Boolean).join(" · ")),
-    a.repository ? codeCell(h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, a.repository.slug)) : cell(listedOnly(a) ? null : cellNothing("None")),
-    cell(producer(org, a)), accessCell(a, a.repository && reposByID.get(a.repository.id), false), mutedCell(a.updatedAt ? updatedLabel(a.updatedAt) : "")]);
+    a.repository ? codeCell(h("a", { href: base + org.slug + "/" + a.repository.slug, "data-nav": "" }, a.repository.slug)) : cell(cellNothing(listedOnly(a) ? undefined : "None")),
+    cell(producer(org, a)), accessCell(a, a.repository && reposByID.get(a.repository.id), false), mutedCell(a.updatedAt ? updatedLabel(a.updatedAt) : cellNothing())]);
   const rows = new Map(list.map((a) => [a, row(a)]));
   const count = h("span", { class: "filters-count" });
   const draw = () => {

@@ -79,7 +79,7 @@ export const whence = (a) => [a.taskNumber ? "#" + a.taskNumber : null, a.branch
 // hold, its owner.
 export function producer(org, a) {
   const by = a.agent || a.createdBy || (listedOnly(a) ? a.owner : null);
-  if (!by) return listedOnly(a) ? null : cellNothing("Someone since gone");
+  if (!by) return cellNothing(listedOnly(a) ? undefined : "Someone since gone");
   const who = principalParts(by, { agent: !!a.agent, org });
   return cellLed(who.avatar, cellLines(who.name, whence(a)));
 }

@@ -229,7 +229,7 @@ export function cellOf(t, i, p) {
       (choose) => statusItems({ issue: i, path: issueAPIPath(t, i), refresh: () => null }, choose));
     case "priority": return propertyCell(t, i, "Priority", [propertyIcon("priority", i.priority), issuePriorities[i.priority].word],
       (choose) => choiceItems("priority", issuePriorities, i.priority, choose));
-    case "estimate": return propertyCell(t, i, "Estimate", i.estimate === "none" ? "–" : issueEstimates[i.estimate].word,
+    case "estimate": return propertyCell(t, i, "Estimate", i.estimate === "none" ? cellNothing() : issueEstimates[i.estimate].word,
       (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
     case "assignee": return propertyCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : cellNothing("Unassigned"),
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));

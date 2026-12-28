@@ -6,7 +6,7 @@ import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { recount } from "../../../lib/tabs.js";
 import { emptyState } from "../../../lib/ui/containers.js";
-import { cell, cellNothing, codeCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { cell, cellNothing, codeCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Agents", order: 0 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt).length);
@@ -37,7 +37,7 @@ async function showAgents(org, main) {
       a.model ? codeCell(a.model) : cell(cellNothing("Not set")),
       cell(statusBadge(!!t)),
       cell(t ? taskLink(org, t, "", "#" + t.number + " " + taskTitle(t)) : cellNothing()),
-      cell(report ? String(monthly.get(a.id) || 0) : cellNothing(), { title: "Tasks it was given this month" })],
+      numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing(), { title: "Tasks it was given this month" })],
     { "data-filter": (a.name + " " + a.description).toLowerCase() });
   };
   if (!agents.length) {
@@ -45,7 +45,7 @@ async function showAgents(org, main) {
     return follow();
   }
   const rows = agents.map(row);
-  const listing = table("Agents", ["Agent", "Model", "Status", "Working on", "Tasks"], tableBody(rows), { fixed: true, class: "agents-table" });
+  const listing = table("Agents", ["Agent", "Model", "Status", "Working on", { name: "Tasks", number: true }], tableBody(rows), { fixed: true, class: "agents-table" });
   const none = h("p", { class: "filters-count", hidden: true }, "No agent matches.");
   const filter = h("input", { type: "search", "aria-label": "Filter agents", placeholder: "Filter agents", oninput: () => {
     const q = filter.value.trim().toLowerCase();
