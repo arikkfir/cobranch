@@ -2,7 +2,8 @@
 # (docs/cobranch/designs/repository.mdx). GitHub's arikkfir-org/cobranch is a read-only mirror of this repository.
 #
 # What a merge into main needs: the nine jobs passing on the branch's head, and one approval of it by a person or an
-# agent other than whoever pushed or authored it. The branch is linked to an issue, too.
+# agent other than whoever pushed or authored it. The branch is linked to an issue, too. In the merge queue, every job
+# of a push runs on its candidate, and one that fails there takes the branch out, required or not.
 branches:
   main:
     requires:

@@ -231,7 +231,7 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 
 Moved on 2026-12-23 ([ENG-619](https://linear.app/arikkfir/issue/ENG-619), [the plan](./move-to-cobranch-app.mdx)): `kfirs/infra` granted the repository's delivery and jobs their Google roles, `main` and `v0.0.1` were pushed to `kfirs/cobranch`, a branch replaced `.octomaton.yaml` and `.tekton/` with `cobranch.yaml`, and GitHub's repository became a mirror.
 
-Job `test-console` becomes required in three steps, each a branch of its own, so that a check nobody has seen fail wrongly never holds a merge:
+Job `test-console` becomes required in three steps, each a branch of its own. By hand, a wrong failure holds nothing. On every push it stays out of `main`'s `annotations`, so a branch it fails on is still Ready and the job can be dropped without touching what `main` requires; but the merge queue's candidate runs it too, and a wrong failure there takes the branch out of the queue with its auto-merge off, until someone adds it again. That week is what shows whether it may be required:
 
 | Step | What `cobranch.yaml` says | It moves on once |
 | --- | --- | --- |
