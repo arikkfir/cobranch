@@ -59,9 +59,14 @@ class Element {
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
   // querySelectorAll finds elements by a tag, by classes, or by a tag and its classes: "form", ".dialog", "p.card-note".
+  // Either may end in an attribute that the element has, "a[href]", and a comma parts selectors of which one is enough.
   querySelectorAll(selector) {
-    const [tag, ...classes] = selector.split(".");
-    const matches = (el) => (!tag || el.tagName === tag.toUpperCase()) && classes.every((name) => el.className.split(" ").includes(name));
+    const parts = selector.split(",").map((part) => {
+      const [, names, attribute] = part.trim().match(/^([^[]*)(?:\[([\w-]+)\])?$/);
+      const [tag, ...classes] = names.split(".");
+      return (el) => (!tag || el.tagName === tag.toUpperCase()) && classes.every((name) => el.className.split(" ").includes(name)) && (!attribute || el.attributes.has(attribute));
+    });
+    const matches = (el) => parts.some((part) => part(el));
     return this.children.flatMap((el) => [...(matches(el) ? [el] : []), ...el.querySelectorAll(selector)]);
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }

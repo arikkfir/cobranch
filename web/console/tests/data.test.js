@@ -152,3 +152,29 @@ test("a day near both ends of a short chart keeps its tooltip over its bar", () 
     ".bars-day:nth-last-child(-n + 5):not(:nth-child(-n + 5)):is(:hover, :focus-visible)::after",
   ]);
 });
+
+test("a table that scrolls with nothing to focus in it takes the focus, under its name", () => {
+  const observed = [];
+  globalThis.ResizeObserver = class { constructor(resized) { observed.push(resized); } observe() {} };
+  try {
+    const plain = table("Objects", ["Kind", "Name"], tableBody([tableRow([cell("Deployment"), codeCell("storefront")])]));
+    const [resized] = observed;
+    Object.assign(plain, { scrollWidth: 640, clientWidth: 320 });
+    resized();
+    assert.deepEqual(["tabindex", "role", "aria-label"].map((name) => plain.getAttribute(name)), ["0", "group", "Objects"]);
+    Object.assign(plain, { scrollWidth: 320 });
+    resized();
+    assert.deepEqual(["tabindex", "role", "aria-label"].map((name) => plain.getAttribute(name)), [null, null, null], "one that fits is no stop of Tab");
+
+    const linked = table("Runs", ["Job"], tableBody([tableRow([cell(Object.assign(document.createElement("a"), { textContent: "test" }))])]));
+    linked.querySelector("a").setAttribute("href", "/runs/18");
+    Object.assign(linked, { scrollWidth: 640, clientWidth: 320 });
+    observed[1]();
+    assert.equal(linked.getAttribute("tabindex"), null, "a link in it already brings the keyboard there");
+
+    table("Repositories", ["Repository"], tableBody(), { tabindex: "0" });
+    assert.equal(observed.length, 2, "a page that gives the focus itself is left alone");
+  } finally {
+    delete globalThis.ResizeObserver;
+  }
+});
