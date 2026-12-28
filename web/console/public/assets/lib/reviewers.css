@@ -12,18 +12,18 @@
 /* A reviewer's line under its name wraps, to two lines at most. */
 .reviewers-table td.cell-two-lines > .reviewer-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .reviewers-table td.cell-actions { vertical-align: top; }
-.reviewers-table td.cell-two-lines > :first-child { font: var(--text-body-small); }
-.reviewers-table td.cell-two-lines > .reviewer-name { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-small-strong); }
+.reviewers-table td.cell-two-lines > :first-child { font: var(--text-small-regular); }
+.reviewers-table td.cell-two-lines > .reviewer-name { display: flex; align-items: center; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-small-medium); }
 .reviewer-patterns { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--space-4) var(--space-8); margin: 0; }
-.reviewer-patterns dt { color: var(--color-fg-muted); font: var(--text-body-small); }
-.reviewer-patterns dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small); text-overflow: ellipsis; white-space: pre; }
-.reviewers-table td.cell-two-lines > .cell-mono { color: var(--color-fg-muted); font: var(--text-code-small); white-space: normal; }
+.reviewer-patterns dt { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.reviewer-patterns dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: pre; }
+.reviewers-table td.cell-two-lines > .cell-mono { color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: normal; }
 .reviewers-table a.reviewer-defined { color: var(--color-fg-link); }
 
 /* The Add and Change dialog is the Dialog component at the width its screens draw it: the three lists of patterns side
    by side under their help, and Include beside Max diff lines. */
 .reviewer-dialog { --dialog-width: 560px; }
 .reviewer-pushes { display: grid; gap: var(--space-8); }
-.reviewer-pushes-title { color: var(--color-fg-default); font: var(--text-body-small); }
+.reviewer-pushes-title { color: var(--color-fg-default); font: var(--text-small-regular); }
 .reviewer-pushes-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
 .reviewer-include { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }

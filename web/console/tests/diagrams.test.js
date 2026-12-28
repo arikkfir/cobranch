@@ -130,6 +130,18 @@ test("look", async (t) => {
   }
 });
 
+test("a note's background is opaque", async (t) => {
+  const cases = [
+    { name: "an opaque tint stays as it is", tint: "#fff3dc", surface: "#ffffff", want: "#fff3dc" },
+    { name: "a translucent tint is laid on the surface", tint: "#ff000080", surface: "#0000ff", want: "#80007f" },
+    { name: "a clear tint is the surface", tint: "#ff000000", surface: "#1b1c1f", want: "#1b1c1f" },
+  ];
+  for (const c of cases) {
+    const colours = { "--color-status-warning-bg": c.tint, "--color-bg-surface": c.surface };
+    await t.test(c.name, () => assert.equal(look((name) => colours[name] || "", true).variables.noteBkgColor, c.want));
+  }
+});
+
 // element is a stand-in for a DOM element with what clean reads: its name, attributes and children. removed says
 // whether clean took it out, and unwrapped whether its children took its place.
 function element(localName, attributes = {}, children = []) {

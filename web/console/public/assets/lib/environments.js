@@ -79,7 +79,7 @@ export const deliveryLeft = (d) => (ended(d) || cantStart(d) ? null : timeLeft(d
 export const deliveryWaitedThenRan = (d) =>
   ["waited " + took(d.queuedAt, d.startedAt || d.endedAt), d.startedAt ? "ran " + took(d.startedAt, d.endedAt) : null, deliveryLeft(d)].filter(Boolean).join(" · ");
 
-// sha links a commit, in Code/Small; with no at.commit, for a viewer who can't read the commits it would link, it shows
+// sha links a commit, in Code small/Regular; with no at.commit, for a viewer who can't read the commits it would link, it shows
 // the SHA alone.
 export const sha = (at, commit) => at.commit ? h("a", { class: "environment-sha", href: at.commit(commit), "data-nav": "" }, shortSHA(commit))
   : h("span", { class: "environment-sha environment-sha-plain" }, shortSHA(commit));

@@ -57,10 +57,10 @@ The move is done when:
 
 Two files hold the design while the Console moves.
 
-| File                                                                         | Leads                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [The new file](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo)          | Layout, components and the look every slice builds towards                                                                                                                                                       |
-| [The old file](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch) | Until the slice Tokens merges, `tokens.css`, which is still generated from its export: every colour, size, radius and text style the CSS names. Until its slice ships, a screen or a component that hasn't moved |
+| File                                                                         | Leads                                                                                                                      |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [The new file](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo)          | Every token: `tokens.css` is generated from its export. The layout, the components and the look every slice builds towards |
+| [The old file](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch) | Until its slice ships, a screen or a component that hasn't moved                                                           |
 
 So a slice follows the new file, and any other change to today's Console, such as a fix to a button, follows the old one. One button in the new look would match nothing around it.
 
@@ -95,7 +95,7 @@ What stays as it is: the router, the API client, held reads (`lib/live.js`, `lib
 
 Tokens keep their names (`bg/canvas`, `fg/muted`, `status/info/solid`). Their values change, and so do four scales:
 
-| Scale   | Today                                   | In Flow                                                                   |
+| Scale   | Before                                  | In Flow                                                                   |
 | ------- | --------------------------------------- | ------------------------------------------------------------------------- |
 | Radii   | xs 2, sm 4, md 6, lg 8, xl 12           | 2xs 2, xs 4, sm 6, md 8, lg 10, xl 12, 2xl 16, 3xl 20, 4xl 24, 5xl 28     |
 | Type    | From Display (30/36) to Caption (12/16) | From Display (44/54) to Nano (9/12), the same steps for text and for code |
@@ -104,7 +104,7 @@ Tokens keep their names (`bg/canvas`, `fg/muted`, `status/info/solid`). Their va
 
 - **The generator learns first.** The Token generator slice teaches [the tools](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/README.md) background blur, motion, numbers without a unit and the `Code */*` text styles. The old file's export still writes the same CSS after it.
 - **Then one branch moves every use.** `sm`, `md` and `lg` exist in both scales with different values, so there is no moment when both can hold. The Tokens slice exports the new file and rewrites every use at once: the Console's stylesheets, `lib/markdown.js`, `lib/mdview.js`, `lib/diagrams.js`, the frames, the Back-office and the design pages' components.
-- **A contract test holds it.** Every token and every class that a consumer names exists, or the test fails. `var()` of a missing name is silent in a browser, so nothing else would say it.
+- **A contract test holds it** (`customproperties.test.js`). Every token that a consumer names exists, or the test fails: `var()` of a missing name is silent in a browser. The slice Tokens renames no class, so the same test for classes comes with the first slice that does, Restyle: actions.
 - **Before it, the file is made complete:** each variable has its CSS name in `codeSyntax` (the export stops without it), and dark `fg/on-solid` passes AA.
 - **Between Tokens and the last restyle the Console matches no drawing:** new values on the old layout. The Tokens slice is accepted against pictures of a named set of pages, before and after, and the design system records the gap until the shell closes it.
 
@@ -489,12 +489,12 @@ Four of these states are drawn first, because the file lacks them: `failed`; `of
 
 ## Tests and the browser job
 
-| Kind                                         | Holds                                                                                                                                                         |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node tests of `lib/ui/` and `lib/sentences/` | Each builder's markup, name and states; each sentence for none, one, many, unknown and failed                                                                 |
-| Contract tests over the sources              | Every token and class a consumer names exists. Every directory of modules and styles is listed where it loads. No page's stylesheet names a component's class |
-| The browser job                              | What only a browser knows, on every address                                                                                                                   |
-| Go tests of each read                        | Its answer, a member without the permission, a visitor, what wakes it                                                                                         |
+| Kind                                         | Holds                                                                                                                                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node tests of `lib/ui/` and `lib/sentences/` | Each builder's markup, name and states; each sentence for none, one, many, unknown and failed                                                                                                 |
+| Contract tests over the sources              | Every token a consumer names exists, and from Restyle: actions on every class. Every directory of modules and styles is listed where it loads. No page's stylesheet names a component's class |
+| The browser job                              | What only a browser knows, on every address                                                                                                                                                   |
+| Go tests of each read                        | Its answer, a member without the permission, a visitor, what wakes it                                                                                                                         |
 
 **The browser job** starts Cobranch as an installation runs it: the binary and the Console that job `images` built, the seeds, HTTP/2 with a certificate, and a pinned Chromium. It opens every row of [Addresses](./flow/routes.mdx), light and dark, and fails on:
 
@@ -591,4 +591,4 @@ Work goes on with the recommendation until the owner answers. What can't be take
 | 3   | May the organization's Conversation page take the address `/<org>/conversation`? A repository of that name moves to another                                                                      | Yes: a repository keeps answering its API and Git addresses under the old name, and only its page's address changes                                                                                |
 | 4   | Seven functions are proposed to go: the window of ten repositories, the counts beside the sections, the folded sidebar, the pinned conversation, a line of the pane, and two pieces of dead code | [Yes to each](./flow/functions.mdx#waiting-for-the-owners-yes), one by one                                                                                                                         |
 | 5   | Where Figma clashes with a rule that means something: violet for what isn't an agent's, two filled buttons on a view, a task's steps folded, archiving without typing the name, no credit line   | [Keep the written rule](./flow/reversed-decisions.mdx#look-against-a-rule-with-a-meaning-where-the-owner-decides), and correct the drawing. An agent's violet button may stand beside the blue one |
-| 6   | Three smaller ones: comments leave the issues' side panel (W17), Estimate reads Size on screen (W19), and `fg/subtle`, kept for placeholders so far, holds times and captions (W12)              | The panel gets a way to its comments. "Size", with `estimate` kept in the API. Yes for `fg/subtle`, once its new values are measured to pass AA in both themes                                     |
+| 6   | Three smaller ones: comments leave the issues' side panel (W17), Estimate reads Size on screen (W19), and `fg/subtle`, once for placeholders alone, holds times and captions (W12)               | The panel gets a way to its comments. "Size", with `estimate` kept in the API. Yes for `fg/subtle`: its new values pass AA in both themes, at 4.6:1 or more                                        |

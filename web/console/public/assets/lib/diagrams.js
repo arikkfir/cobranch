@@ -92,6 +92,14 @@ function startFrame(receive) {
 
 const draw = drawer(startFrame);
 
+// opaque is colour, a token's, as it looks on ground: a tint with an alpha, #rrggbbaa, laid on it, and any other as it is.
+const opaque = (colour, ground) => {
+  if (!/^#[0-9a-f]{8}$/i.test(colour)) return colour;
+  const [red, green, blue, alpha] = [1, 3, 5, 7].map((i) => parseInt(colour.slice(i, i + 2), 16));
+  const channel = (value, i) => Math.round((value * alpha + parseInt(ground.slice(i * 2 + 1, i * 2 + 3), 16) * (255 - alpha)) / 255);
+  return "#" + [red, green, blue].map((value, i) => channel(value, i).toString(16).padStart(2, "0")).join("");
+};
+
 // look is how diagrams draw now: Mermaid's base theme with the design system's colours and typeface, as the page has
 // them, flat and with hairline strokes as the Console's cards.
 export function look(token, dark) {
@@ -104,10 +112,11 @@ export function look(token, dark) {
       background: surface, primaryColor: fill, primaryTextColor: text, primaryBorderColor: stroke, lineColor: line,
       secondaryColor: token("--color-status-info-bg"), tertiaryColor: surface, fontSize: "14px", edgeLabelBackground: surface,
       clusterBkg: surface, clusterBorder: token("--color-border-default"), titleColor: text,
-      noteBkgColor: token("--color-status-warning-bg"), noteTextColor: text, noteBorderColor: token("--color-status-warning-border"),
+      // A note lies over its actors' lifelines, which would cross its words through a translucent tint.
+      noteBkgColor: opaque(token("--color-status-warning-bg"), surface), noteTextColor: text, noteBorderColor: token("--color-status-warning-solid"),
       actorBkg: fill, actorBorder: stroke, actorTextColor: text, signalColor: line, signalTextColor: text,
       labelBoxBkgColor: fill, labelBoxBorderColor: stroke, labelTextColor: text, loopTextColor: text,
-      activationBkgColor: token("--color-bg-hover"), activationBorderColor: stroke,
+      activationBkgColor: token("--color-bg-sunken"), activationBorderColor: stroke,
     },
     css: `*{filter:none!important}.edgeLabel rect,.labelBkg{fill:${surface}!important;opacity:1!important}` +
       ".node rect,.node polygon,.node path,.node circle,.actor{stroke-width:1px!important}",

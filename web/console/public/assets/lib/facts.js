@@ -15,7 +15,7 @@ export const healths = {
 };
 export const healthBadge = (health) => statusWord(...(healths[health] || healths.unknown));
 
-// fact is a Fact row of label and value; code sets the value in Code/Small.
+// fact is a Fact row of label and value; code sets the value in Code small/Regular.
 export const fact = (label, value, code) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label),
   h("span", { class: "fact-value" + (code ? " environment-code" : "") }, value));
 

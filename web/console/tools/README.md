@@ -34,7 +34,7 @@ flowchart LR
 | A number variable | A length in `px`, except for a number that has no unit: one whose scope is an opacity (`OPACITY`, `COLOR_OPACITY`), which Figma keeps as a percentage, is a ratio (`42` is `0.42`), and one whose scope is a font weight (`FONT_WEIGHT`) is the number itself (`500`), in any collection. In the collection `Number`, every other number is itself too (`1.5`). |
 | A timing variable | A duration in seconds (`0.15s`). |
 | An easing variable | `linear`, `ease-in`, `ease-out`, `ease-in-out` or a `cubic-bezier(…)`. |
-| A text style, such as `Body/Small Strong` | `--text-body-small-strong`, a `font` shorthand (`500 13px/18px var(--font-sans)`), and `--text-body-small-strong-tracking`, its `letter-spacing`. The style's typeface decides its font, whatever its name: JetBrains Mono is `--font-mono`, Inter `--font-sans`. |
+| A text style, such as `Small/Medium` | `--text-small-medium`, a `font` shorthand (`500 13px/20px var(--font-sans)`), and `--text-small-medium-tracking`, its `letter-spacing`. The style's typeface decides its font, whatever its name: JetBrains Mono is `--font-mono`, Inter `--font-sans`. |
 | An effect style's shadows, such as `Focus/Ring`'s | `--shadow-focus-ring`, a `box-shadow` whose colours are the variables they're bound to, so it follows the theme. |
 | An effect style's background blur, such as `Glass`'s | `--blur-glass`, the `blur(…)` of a `backdrop-filter`, half Figma's radius, as CSS measures a blur (`36` is `blur(18px)`). Another filter goes beside it: `backdrop-filter: var(--blur-glass) saturate(1.4)`. |
 
@@ -48,7 +48,7 @@ A variable, text style or effect that the generator can't write fails it, with a
 - a spring, one of Figma's Back curves, or its preset `GENTLE`, `QUICK`, `BOUNCY`, `SLOW` or `HOLD`: draw it as a custom curve
 - a layer blur or a progressive one, a text case, or a typeface the Console doesn't serve
 
-The export doesn't read paint and grid styles, a text style's decoration, or an effect that is hidden.
+The export doesn't read paint and grid styles, a text style's decoration, an effect that is hidden, or a style under `Docs/`, which letters the file's own pages and no screen.
 
 The typefaces themselves, Inter and JetBrains Mono, are served with the Console (`public/assets/fonts.css`).
 

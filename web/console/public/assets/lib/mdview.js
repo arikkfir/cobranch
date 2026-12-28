@@ -112,11 +112,11 @@ const unfoldGlyph = glyph("M10 12H8M12 16v6M12 2v6M16 12h-2M22 12h-2M4 12H2m7 7 
 const foldGlyph = glyph("M10 12H8M12 22v-6M12 8V2m3 17-3-3-3 3M15 5l-3 3-3-3M16 12h-2M22 12h-2M4 12H2");
 
 // foldStyle draws a fold (the blocks between two changes that didn't change) as Commit · Markdown preview does: a row
-// on bg/selected across the frame, with its icon and how many blocks it holds in Body/Small, fg/muted; open, its
+// on bg/sunken across the frame, with its icon and how many blocks it holds in Small/Regular, fg/muted; open, its
 // blocks follow it, laid out as the document's own.
 const foldStyle = "body>details.md-fold{padding:0}" +
   "details.md-fold>summary{display:flex;align-items:center;gap:var(--space-8);margin:0;padding:var(--space-6) var(--space-24);list-style:none;" +
-  "background:var(--color-bg-selected);color:var(--color-fg-muted);font:var(--text-body-small);cursor:pointer}" +
+  "background:var(--color-bg-sunken);color:var(--color-fg-muted);font:var(--text-small-regular);cursor:pointer}" +
   "details.md-fold>summary::-webkit-details-marker{display:none}" +
   "details.md-fold>summary::before{content:\"\";flex:none;width:var(--space-16);height:var(--space-16);background:currentColor;mask:" + unfoldGlyph + "}" +
   "details.md-fold[open]>summary::before{mask:" + foldGlyph + "}" +
@@ -155,7 +155,7 @@ const marks = "html{overflow-x:clip}" +
   ":is(pre,figure.diagram).md-removed,:is(tr,td,th).md-removed,tr.md-removed>*{background:var(--color-status-danger-bg)}" +
   "figure.diagram.md-changed{box-shadow:inset 3px 0 0 var(--color-status-info-fg)}" +
   ":is(td,th).md-changed{box-shadow:inset 3px 0 0 var(--color-status-info-fg)}" +
-  ":is(ins,del,a):is(.md-added,.md-removed,.md-changed){padding:0 var(--space-2);border-radius:var(--radius-sm)}" +
+  ":is(ins,del,a):is(.md-added,.md-removed,.md-changed){padding:0 var(--space-2);border-radius:var(--radius-2xs)}" +
   "ins.md-added{background:var(--color-status-success-bg);text-decoration:none}del.md-removed{background:var(--color-status-danger-bg)}" +
   "a.md-changed{background:var(--color-status-info-bg)}pre :is(ins,del){display:block;padding:0;border-radius:0}" + foldStyle;
 

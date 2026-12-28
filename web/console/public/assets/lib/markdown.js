@@ -11,21 +11,21 @@ import { onThemeChange } from "./theme.js";
 // frameStyle draws a rendered document with the design system's tokens, which the frame takes from the page (tokens), as
 // the File · Markdown screen draws one, its inline code as Figma's Inline code does. An anchor brought into view shows 16
 // pixels under the top of what scrolls.
-const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--color-fg-default);font:var(--text-body-medium);overflow-wrap:break-word}" +
+const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--color-fg-default);font:var(--text-body-regular);overflow-wrap:break-word}" +
   "body>:first-child{margin-top:0}body>:last-child{margin-bottom:0}a{color:var(--color-fg-link)}img{max-width:100%}" +
-  "h1{font:var(--text-heading-medium);letter-spacing:var(--text-heading-medium-tracking)}" +
-  "h2{font:var(--text-heading-small);letter-spacing:var(--text-heading-small-tracking)}" +
-  "h3,h4,h5,h6{font:var(--text-body-medium-strong);letter-spacing:var(--text-body-medium-strong-tracking)}" +
+  "h1{font:var(--text-heading-semibold);letter-spacing:var(--text-heading-semibold-tracking)}" +
+  "h2{font:var(--text-body-large-semibold);letter-spacing:var(--text-body-large-semibold-tracking)}" +
+  "h3,h4,h5,h6{font:var(--text-body-medium);letter-spacing:var(--text-body-medium-tracking)}" +
   "h1,h2,h3,h4,h5,h6,p,ul,ol,table,pre,blockquote,details,figure{margin:0 0 var(--space-12)}ul,ol{padding-left:var(--space-20)}li+li{margin-top:var(--space-4)}" +
-  "code{font:var(--text-code-medium);padding:0 var(--space-4);border-radius:var(--radius-sm);background:var(--color-bg-code)}" +
-  "pre{padding:var(--space-12);overflow:auto;border-radius:var(--radius-md);background:var(--color-bg-sunken);font:var(--text-code-small)}" +
-  "pre code{padding:0;font:var(--text-code-small);background:none}" +
+  "code{font:var(--text-code-regular);padding:0 var(--space-4);border-radius:var(--radius-md);background:var(--fill-bg,var(--color-bg-sunken))}" +
+  "pre{padding:var(--space-12);overflow:auto;border-radius:var(--radius-xl);background:var(--color-bg-sunken);font:var(--text-code-small-regular)}" +
+  "pre code{padding:0;font:var(--text-code-small-regular);background:none}" +
   "table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}th,td{padding:var(--space-6) var(--space-12);border:1px solid var(--color-border-default)}" +
   "blockquote{margin-left:0;padding:0 var(--space-16);color:var(--color-fg-muted);border-left:4px solid var(--color-border-default)}" +
-  "hr{border:0;border-top:1px solid var(--color-border-default)}li>input[type=checkbox]{margin:0 .4em 0 -1.3em}kbd{font:var(--text-code-small);" +
+  "hr{border:0;border-top:1px solid var(--color-border-default)}li>input[type=checkbox]{margin:0 .4em 0 -1.3em}kbd{font:var(--text-code-small-regular);" +
   "padding:0 var(--space-4);border:1px solid var(--color-border-default);border-radius:var(--radius-sm)}[id]{scroll-margin-top:var(--space-16)}" +
   "figure.diagram{overflow:auto;text-align:center}figure.diagram svg{max-width:100%;height:auto;vertical-align:top}p.diagram-error{color:var(--color-status-danger-fg)}" +
-  "figure.diagram-shrunk{cursor:zoom-in;border-radius:var(--radius-sm)}figure.diagram-shrunk:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}";
+  "figure.diagram-shrunk{cursor:zoom-in;border-radius:var(--radius-md)}figure.diagram-shrunk:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}";
 
 // pageRules are the rules of the page's stylesheets whose selectors match pattern, as the page has them, which a
 // document draws the Console's components with.
@@ -47,14 +47,14 @@ const spinRules = "@keyframes icon-spin{to{transform:rotate(360deg)}}@media (pre
 const citationLinkStyle = () => citationLinkRules ??=
   pageRules(/^\.(branch-link|icon|icon-spin|status-icon|tone-(neutral|info|success|warning|danger|merged))(?![\w-])/) + spinRules;
 
-// tokensOf are the tokens a style draws with.
-const tokensOf = (style) => [...new Set(style.match(/--[a-z0-9-]+/g))];
+// tokensOf are the tokens a document's style and markup draw with.
+const tokensOf = (source) => [...new Set(source.match(/--[a-z0-9-]+/g))];
 
 // fonts is the Console's typefaces' stylesheet, which a frame loads from where the Console's modules come from.
 const fonts = new URL("../fonts.css", import.meta.url);
 
 // frames are the rendered documents' frames on the page, each with what sizes it to its content (fit) and the tokens
-// its style draws with (names), which draw again in the theme's colours when it changes, their diagrams too. A frame
+// it draws with (names), which draw again in the theme's colours when it changes, their diagrams too. A frame
 // joins them when it loads, which it does each time it enters the page, and each load drops the frames that have left
 // it, a message's or a page's that was replaced, so their documents aren't kept.
 const frames = new Map();
@@ -67,10 +67,12 @@ onThemeChange(() => frames.forEach(({ fit, names }, frame) => {
   } else if (!frame.isConnected) frames.delete(frame);
 }));
 
-// tokens are the tokens names of a frame, as the page has them now, and its colour scheme.
+// tokens are the tokens names of a frame, as the page has them now, and its colour scheme. One the page has no value for,
+// such as --tone-bg, which only a tone sets, is left out: an empty value would keep its var() from falling back.
 function tokens(names) {
   const style = getComputedStyle(document.documentElement);
-  return ":root{" + names.map((t) => t + ":" + style.getPropertyValue(t)).join(";") + ";color-scheme:" + style.colorScheme + "}";
+  const values = names.map((name) => [name, style.getPropertyValue(name)]).filter(([, value]) => value);
+  return ":root{" + values.map(([name, value]) => name + ":" + value).join(";") + ";color-scheme:" + style.colorScheme + "}";
 }
 
 // drawnTheme is the theme the Console draws, light or dark: the person's choice, which data-theme on its <html> holds,
@@ -93,7 +95,7 @@ function drawnTheme() {
 // as a diff's Preview draws a change's marks, and drawn, when given, draws more in it once it loads.
 export function renderedFrame(html, extraStyle = "", drawn = null) {
   const mentions = html.includes('class="mention"');
-  const style = frameStyle + (mentions ? principalStyle() : "") + extraStyle, names = tokensOf(style);
+  const style = frameStyle + (mentions ? principalStyle() : "") + extraStyle, names = tokensOf(style + html);
   const policy = "default-src 'none'; img-src * data:; style-src 'unsafe-inline' " + fonts.origin + "; font-src " + fonts.origin;
   const frame = h("iframe", { class: "markdown", sandbox: "allow-same-origin", title: "Rendered document",
     srcdoc: '<!doctype html><html data-theme="' + drawnTheme() + '">' +
