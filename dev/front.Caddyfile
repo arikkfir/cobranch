@@ -10,20 +10,21 @@
 	}
 }
 
+# Passes a path, itself and all beneath it, to a server, without the path.
+(server) {
+	@{args[0]} path /{args[0]} /{args[0]}/*
+	handle @{args[0]} {
+		uri strip_prefix /{args[0]}
+		reverse_proxy {args[1]}:8080
+	}
+}
+
 localhost {
 	tls internal
-	handle_path /api/* {
-		reverse_proxy rest-server:8080
-	}
-	handle_path /graphql/* {
-		reverse_proxy graphql-server:8080
-	}
-	handle_path /auth/* {
-		reverse_proxy auth-server:8080
-	}
-	handle_path /git/* {
-		reverse_proxy git-server:8080
-	}
+	import server api rest-server
+	import server graphql graphql-server
+	import server auth auth-server
+	import server git git-server
 	handle {
 		reverse_proxy console:8080
 	}
