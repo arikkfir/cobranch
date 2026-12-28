@@ -60,12 +60,10 @@ function holdStates() {
 }
 // heldStates are what build, a builder given its attributes, draws in each state a specimen holds.
 const heldStates = (build) => ["hover", "pressed", "focus"].map((state) => build({ "data-held": state }));
-// everyState are heldStates, then disabled and busy.
-const everyState = (build) => {
-  const busy = build({});
-  showBusy(busy);
-  return [...heldStates(build), build({ disabled: true, title: "Why it can't be pressed" }), busy];
-};
+// busy is el, a button, shown busy.
+const busy = (el) => { showBusy(el); return el; };
+// everyState are heldStates, then on, for a button that may stay on, disabled and busy.
+const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ "aria-pressed": "true" }) : null, build({ disabled: true, title: "Why it can't be pressed" }), busy(build({}))];
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
@@ -80,21 +78,25 @@ function brand() {
 }
 
 function actions() {
-  const types = [["Primary", primaryButton], ["AI", aiButton], ["Inverse", inverseButton], ["Secondary", secondaryButton], ["Soft", softButton], ["Ghost", ghostButton], ["Danger", dangerButton], ["Destructive", destructiveButton]];
+  const types = [["Primary", primaryButton], ["AI", aiButton], ["Inverse", inverseButton], ["Secondary", secondaryButton], ["Soft", softButton], ["Ghost", ghostButton], ["Value", valueButton], ["Danger", dangerButton], ["Destructive", destructiveButton]];
   const button = (build, size) => (attrs) => build("Button", { size, glyph: "plus", ...attrs });
   const round = (type, size) => (attrs) => iconButton("ellipsis", "More actions", { type, size, ...attrs });
   const heldLink = (state) => [false, true].map((inSentence) => link("Link", "#", { inSentence, ...(state === "Default" ? {} : { "data-held": state.toLowerCase() }) }));
-  return section("Actions", "What a person can press. A view has one Primary at most, AI is only for work an agent does, Danger ends what runs, such as a task, and Destructive takes away what can't be had back. A disabled button says why in its tooltip; a busy one keeps its colours, shows a loader in place of its icon and takes no press. An Icon button always has a tooltip and an accessible name. A Link alone is underlined under the pointer, and in a sentence always.",
-    [["Button", "primaryButton() aiButton() inverseButton() secondaryButton() softButton() ghostButton() dangerButton() destructiveButton()"], ["Icon button", "iconButton()"], ["State=Busy", "showBusy() showReady()"], ["Link", "link()"]],
-    grid(["Button", "L", "M", "S", "XS", "M, hover", "M, pressed", "M, focus", "M, disabled", "M, busy"], types.map(([name, build]) => [name, ...["l", "m", "s", "xs"].map((size) => button(build, size)({})), ...everyState(button(build, "m"))])),
-    grid(["Icon button", "40", "36", "32", "28", "24", "Hover", "Pressed", "Focus", "Disabled", "Busy"], ["ghost", "soft", "outlined", "inverse", "primary"].map((type) =>
-      [type[0].toUpperCase() + type.slice(1), ...[40, 36, 32, 28, 24].map((size) => round(type, size)({})), ...everyState(round(type, 36))])),
+  return section("Actions", "What a person can press. A view has one Primary at most, AI is only for work an agent does, Value is a value that opens what changes it, Danger ends what runs, such as a task, and Destructive takes away what can't be had back. A disabled button says why in its tooltip, but a Value that its reader can't change is the plain text; a busy one takes no press and keeps its colours, its width and its name: a loader takes its icon's place, or its words' where it has no icon. A Ghost that stays on is Soft while it's on. An Icon button always has a tooltip and an accessible name. A Link alone is underlined under the pointer, and in a sentence always.",
+    [["Button", "primaryButton() aiButton() inverseButton() secondaryButton() softButton() ghostButton() valueButton() dangerButton() destructiveButton()"], ["Icon button", "iconButton()"], ["State=Busy", "showBusy() showReady()"], ["Link", "link()"]],
+    grid(["Button", "L", "M", "S", "XS"], types.map(([name, build]) => [name, ...["l", "m", "s", "xs"].map((size) => button(build, size)({}))])),
+    grid(["Button at M", "Hover", "Pressed", "Focus", "On", "Disabled", "Busy", "Busy without icon"], types.map(([name, build]) => [name, ...everyState(button(build, "m"), build === ghostButton), busy(build("Button", { size: "m" }))])),
+    grid(["Icon button", "40", "36", "32", "28", "24", "Hover", "Pressed", "Focus", "On", "Disabled", "Busy"], ["ghost", "soft", "outlined", "inverse", "primary"].map((type) =>
+      [type[0].toUpperCase() + type.slice(1), ...[40, 36, 32, 28, 24].map((size) => round(type, size)({})), ...everyState(round(type, 36), type === "ghost" || type === "outlined")])),
     grid(["Link", "Alone", "In a sentence"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...heldLink(state)])),
-    h("div", { class: "specimens-row" }, secondaryButton("Opens a menu", { menu: true }), ghostButton("Stays on", { glyph: "git-commit-horizontal", "aria-pressed": "true" }), primaryButton("A link", { href: "#" })));
+    h("div", { class: "specimens-row" }, secondaryButton("Opens a menu", { menu: true }), primaryButton("A link", { href: "#" })));
 }
 
 function choices() {
-  const segments = ["On", "Off", "Hover", "Pressed", "Focus", "Disabled"].map((words) => ({ value: words, words, glyph: "table", ...(/Hover|Pressed|Focus/.test(words) ? { "data-held": words.toLowerCase() } : {}), disabled: words === "Disabled" }));
+  const held = ["Hover", "Pressed", "Focus"].map((words) => ({ value: words, words, glyph: "table", "data-held": words.toLowerCase() }));
+  const segments = [...["On", "Off"].map((words) => ({ value: words, words, glyph: "table" })), ...held, { value: "Disabled", words: "Disabled", glyph: "table", disabled: true }];
+  // A Segmented control has one choice on, but a specimen shows it on in each state.
+  const segmentsOn = held.map((segment) => ({ ...segment, "aria-pressed": "true" }));
   const themeSwitch = segmentedControl("Theme", themes.map((t) => ({ value: t, words: t[0].toUpperCase() + t.slice(1) })), theme(), (t) => setTheme(t).catch(() => {}));
   onThemeChange(() => { if (themeSwitch.isConnected) chooseSegment(themeSwitch, theme()); });
   const small = (attrs) => facet("Facet", { count: 4, ...attrs });
@@ -107,9 +109,13 @@ function choices() {
   const chips = [chip(["Status", "is", "Todo"], "neutral"), chip(["Agent", "is", "Needs you"], "warning")];
   return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and a Tile is a facet that also says how its part stands: the chosen one is inked. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
     [["Segmented control, Segment", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Tile", "tile()"], ["Filter chip", "filterChip()"]],
-    grid(["Segmented control", ""], [["M", segmentedControl("States at M", segments, "On", () => {})], ["S", segmentedControl("States at S", segments, "On", () => {}, { size: "s" })],
-      ["Theme", themeSwitch], ["Counts", segmentedControl("Branches shown", [{ value: "active", words: "Active", count: 12 }, { value: "archived", words: "Archived", count: 48 }], "active", () => {})]]),
-    grid(["", "On", "Off", "Hover", "Pressed", "Focus"], [["Facet", small], ["Tile", big]].map(([name, build]) => [name, build({ chosen: true }), build({}), ...heldStates(build)])),
+    grid(["Segmented control", ""], [...["m", "s"].flatMap((size) => [[size.toUpperCase(), segmentedControl("States at " + size.toUpperCase(), segments, "On", () => {}, { size })],
+      [size.toUpperCase() + ", on", segmentedControl("On at " + size.toUpperCase(), segmentsOn, null, () => {}, { size })]]),
+      ["Theme", themeSwitch], ["Counts", segmentedControl("Branches shown", [{ value: "active", words: "Active", count: 12 }, { value: "archived", words: "Archived", count: 48 }, { value: "deleted", words: "Deleted", count: 3, disabled: true }], "active", () => {})]]),
+    grid(["Facet, Tile", "Default", "Hover", "Pressed", "Focus"], [["Facet", small], ["Tile", big]].flatMap(([name, build]) => [false, true].map((chosen) => {
+      const own = (attrs) => build({ chosen, ...attrs });
+      return [name + (chosen ? ", on" : ""), own({}), ...heldStates(own)];
+    }))),
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])));
 }
 
