@@ -43,7 +43,7 @@ function face({ shown, glyph }, size) {
 }
 
 // principal is p as the Console names a person or an agent: its avatar at size and its name, a link to its page with
-// its card on hover or focus. opts: size (20, 24, 32 or 40), agent, record, machine and nested as shownOf takes them,
+// its card on hover or focus. opts: size (20, 24, 28, 32 or 40), agent, record, machine and nested as shownOf takes them,
 // and org, the organization whose agent p is. Nested in another link, it opens its card on hover alone.
 export function principal(p, opts = {}) {
   const s = shownOf(p, opts);

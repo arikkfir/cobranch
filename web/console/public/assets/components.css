@@ -66,7 +66,7 @@
 a.tag { text-decoration: none; }
 a.tag:hover { text-decoration: underline; }
 
-/* Avatar: a principal at 20px unless a size says 16, 24, 32 or 40. A person (User) is a circle with the person glyph, until
+/* Avatar: a principal at 20px unless a size says 16, 24, 28, 32 or 40. A person (User) is a circle with the person glyph, until
    people have pictures; Unclaimed, a commit author with no account, a dashed one; an Agent a violet rounded square with
    the bot glyph, until agents have images; a Machine (a job, a key, an app) an ink one with its glyph. */
 .avatar {

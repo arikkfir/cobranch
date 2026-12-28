@@ -118,7 +118,7 @@ export function badgeOf(table, value) {
 }
 
 // avatar is a principal's avatar (B's Avatar): a person's glyph in a circle, or an agent's bot in a violet square,
-// until people have pictures and agents images; size is 20 (the default), 16, 24, 32 or 40. Its name shows on hover.
+// until people have pictures and agents images; size is 20 (the default), 16, 24, 28, 32 or 40. Its name shows on hover.
 export const avatar = (name, agent, size = 20) => h("span", { class: "avatar" + (agent ? " avatar-agent" : "") + (size !== 20 ? " avatar-" + size : ""), "aria-hidden": "true", title: name },
   icon(agent ? "bot" : "user"));
 // machineAvatar is a machine's avatar, the ink square with a cog: a principal Cobranch can't tell for a person or an
