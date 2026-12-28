@@ -407,7 +407,7 @@ export function targetsCard(at, targets, visitor) {
   return h("section", { class: "card targets-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Targets")),
     h("table", { class: "table targets-table" + (visitor ? " targets-table-public" : "") }, h("thead", {}, h("tr", {}, ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"].filter(Boolean).map((c) => h("th", {}, c)))),
       h("tbody", {}, targets.map(row))),
-    h("p", { class: "card-body card-note" }, h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", h("a", { href: at.blob("main", "cobranch.yaml"), "data-nav": "" },
+    h("p", { class: "card-body card-note" }, h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", h("a", { class: "link", href: at.blob("main", "cobranch.yaml"), "data-nav": "" },
       h("code", {}, "/cobranch.yaml")), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));
 }
 

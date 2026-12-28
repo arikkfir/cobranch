@@ -156,7 +156,7 @@ a.tag:hover { text-decoration: underline; }
    itself or on a box around an icon and an input (Show icon, for search). */
 .field { display: grid; align-content: start; gap: var(--space-6); justify-items: stretch; min-width: 0; }
 .field-label { color: var(--color-fg-default); font: var(--text-label-small); }
-.field-help { color: var(--color-fg-muted); font: var(--text-caption); }
+.field-help { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); }
 .input {
   display: flex; align-items: center; gap: var(--space-8); width: 100%; min-width: 0;
   height: var(--size-control-md); padding: 0 var(--space-12);
@@ -220,7 +220,7 @@ a.tag:hover { text-decoration: underline; }
 /* Branch link: a branch cited by its number in written text (lib/branchlinks.js), a link after icon/git-branch at 14px in
    the tone of the branch's status, space/4 apart; the icon stays with the words when the line wraps. Issue link is
    the same for an issue cited by its key, after its Status icon. */
-.branch-link { display: inline-flex; align-items: baseline; gap: var(--space-4); max-width: 100%; }
+.branch-link { display: inline-flex; align-items: baseline; gap: var(--space-4); max-width: 100%; color: var(--color-fg-link); }
 .branch-link > .icon { align-self: center; }
 .branch-link > .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
 
@@ -265,7 +265,7 @@ a.tag:hover { text-decoration: underline; }
 .options { display: grid; gap: var(--space-12); }
 .field > .options { margin-top: var(--space-6); }
 .option { display: grid; gap: var(--space-2); }
-.option > .option-helper { padding-left: var(--space-24); color: var(--color-fg-muted); font: var(--text-body-small); }
+.option > .option-helper { margin: 0; padding-left: var(--space-24); color: var(--color-fg-muted); font: var(--text-body-small); }
 
 /* Tab: one view of an object, in a .tab-bar over a bottom border; the selected tab is ink with a 2px underline, and a
    count says how many wait behind it. The bar scrolls sideways when its tabs don't fit, and never up or down: the
@@ -513,9 +513,12 @@ a.tag:hover { text-decoration: underline; }
    or state, and an action, such as a link (View all). A table or list alone is its own card, so in a card it drops its
    border. */
 .card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-bg-surface); overflow: hidden; }
+/* The 8px between the parts of a form's card aren't Figma's: these cards' own look, until they are drawn as Figma draws
+   them. */
+form.card { gap: var(--space-8); }
 .card-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
 .card-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
-.card-meta { color: var(--color-fg-muted); font: var(--text-caption); white-space: nowrap; }
+.card-meta { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); white-space: nowrap; }
 .card-header > a { color: var(--color-fg-link); font: var(--text-body-small); text-decoration: none; white-space: nowrap; }
 .card-header > a:hover { text-decoration: underline; }
 .card-body { display: grid; gap: var(--space-12); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-medium); }
@@ -580,6 +583,9 @@ a.file-row-name:hover { text-decoration: underline; }
 .swatch:has(> input:focus-visible) { box-shadow: var(--shadow-focus-ring); }
 .swatch.is-chosen:has(> input:focus-visible) { box-shadow: 0 0 0 1px var(--color-border-focus), var(--shadow-focus-ring); }
 .swatch:not(.is-chosen) > .tag > .icon { display: none; }
+/* Figma draws the name in a swatch's Tag in the Tag's own text and tone. Caption muted is the label dialog's own look,
+   until it is drawn as Figma draws it. */
+label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--text-caption); }
 
 /* Fact row: one property of an object, in a card of them (an issue's, beside it): its label in Body/Small muted in a
    104px column, then its value, which wraps. Kind=Text is the value as text; Kind=Editable, for whoever may change
@@ -619,6 +625,7 @@ a.file-row-name:hover { text-decoration: underline; }
 .plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-small); }
 .plan-answer-line > .icon { flex: none; color: var(--tone-fg); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.plan-answer-form { display: grid; gap: var(--space-8); }
 .plan-answer-form textarea { font: var(--text-body-small); resize: vertical; }
 
 /* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
@@ -742,7 +749,7 @@ a.file-row-name:hover { text-decoration: underline; }
 .dialog-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); }
 .dialog-header, .dialog-footer { flex: none; }
 .dialog-body { display: grid; gap: var(--space-16); min-height: 0; overflow-y: auto; padding: 0 var(--space-20) var(--space-20); color: var(--color-fg-default); font: var(--text-body-medium); }
-.dialog-body p { color: inherit; }
+.dialog-body p { margin: 0; color: inherit; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-20); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-sunken); }
 .dialog-footer-lead { margin-right: auto; }
 
@@ -755,8 +762,12 @@ a.file-row-name:hover { text-decoration: underline; }
 }
 .banner > .icon { margin-top: var(--space-2); color: var(--tone-fg, var(--color-status-info-fg)); vertical-align: 0; }
 .banner-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.banner-title { color: var(--color-fg-default); font: var(--text-body-medium-strong); }
+.banner-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-medium-strong); }
 .banner-text p { color: inherit; }
+/* Only its own paragraphs: an aside of an MDX document is a Banner too (lib/code.js), and keeps its text's margins. */
+.banner-text > p { margin: 0; }
+/* Plain: words alone in their tone, without an icon. Figma has no such variant yet. */
+.banner-plain { display: block; margin: 0; border-radius: var(--radius-lg); color: var(--tone-fg); }
 
 /* Empty state: what a list, table or page shows with nothing in it: an icon in a sunken circle, a title, a sentence on
    what would fill it, and the action that does, centred. */
@@ -764,7 +775,7 @@ a.file-row-name:hover { text-decoration: underline; }
 .empty-icon { display: grid; place-items: center; width: var(--space-48); height: var(--space-48); border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-muted); }
 .empty-icon .icon svg { width: var(--space-24); height: var(--space-24); }
 .empty-title { margin: 0; color: var(--color-fg-default); font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
-.empty-description { color: var(--color-fg-muted); font: var(--text-body-medium); }
+.empty-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-medium); }
 /* A card, a card's body under its header, or a screen that shows nothing but an Empty state, and what may follow it (a
    Clone field), holds the state at the 480px it is drawn, centred, 48px above it and below the rest. */
 .empty-centred { padding-block: var(--space-48); }
@@ -785,7 +796,7 @@ a.file-row-name:hover { text-decoration: underline; }
 .page-header { display: flex; align-items: flex-start; gap: var(--space-16); }
 .page-header-text { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
 .page-header-title { margin: 0; color: var(--color-fg-default); font: var(--text-heading-large); letter-spacing: var(--text-heading-large-tracking); }
-.page-header-description { color: var(--color-fg-muted); font: var(--text-body-medium); }
+.page-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-medium); }
 .page-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
 
 /* Section header: a section of a page, a Heading/Small title over a muted line on what it holds, and optional
@@ -800,7 +811,7 @@ a.file-row-name:hover { text-decoration: underline; }
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .filters > .input { flex: 0 1 320px; margin-right: auto; }
-.filters-count { color: var(--color-fg-muted); font: var(--text-caption); white-space: nowrap; }
+.filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); white-space: nowrap; }
 @media (max-width: 768px) {
   .filters { flex-wrap: wrap; }
   .filters > .input { flex-basis: 100%; }

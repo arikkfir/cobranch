@@ -77,7 +77,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const goneCount = keys.filter((k) => !k.secrets.some(live)).length;
   const count = plural(keys.length, "key") + (goneCount ? " · " + goneCount + " revoked" : "");
   const countLabel = h("span", { class: "filters-count" }, count);
-  const none = h("p", { class: "cell-muted", hidden: true }, "No key matches.");
+  const none = h("p", { class: "muted-paragraph", hidden: true }, "No key matches.");
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Role"), h("th", {}, "Created"), h("th", {}, "Last used"), h("th", { "aria-label": "Actions" }))),
     h("tbody", {}, rows));
   const filter = h("input", { type: "search", placeholder: "Filter keys", "aria-label": "Filter keys", oninput: () => {

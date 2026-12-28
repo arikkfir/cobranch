@@ -86,7 +86,7 @@ function connectProvider(org, keys, unconnected, name, p, refresh) {
   const key = h("select", { required: true }, keys.map((s) => h("option", { value: s.id, selected: p && s.id === p.secretID }, s.name)));
   const body = [field("Provider", selectBox(provider)),
     keys.length ? field("Secret", selectBox(key), "One of the organization's secrets, which holds the provider's API key. An agent's tasks run only while the agent may read it.")
-      : h("p", {}, "The key goes in one of the organization's secrets first: add it in ", h("a", { href: base + org.slug + "/settings/secrets", "data-nav": "" }, "Settings · Secrets"), ".")];
+      : h("p", {}, "The key goes in one of the organization's secrets first: add it in ", h("a", { class: "link", href: base + org.slug + "/settings/secrets", "data-nav": "" }, "Settings · Secrets"), ".")];
   if (p) body.push(h("p", { class: "field-help" }, h("button", { class: "btn btn-ghost btn-sm settings-models-remove", type: "button", onclick: () => removeProvider(org, p, refresh) },
     icon("trash-2"), "Remove " + providerName(p.name))));
   openDialog({ title: p ? providerName(p.name) : "Connect a provider", action: p ? "Save" : "Connect", body,

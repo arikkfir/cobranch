@@ -45,7 +45,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 <Flow
   id="fig-layout"
   title="One repository, one module, one binary; each part arrives with the slice that needs it"
-  label="Today the repository holds cmd/cobranch with rest-server, graphql-server, migrate and version, internal’s adapters and system packages, api, db/migrations, db/queries and db/seeds, the Console in web/console, the Helm chart in chart/cobranch, the Dockerfile of image cobranch, docs/cobranch, CI and the linters; the Back-office, the shared web components and the SDKs are planned"
+  label="Today the repository holds cmd/cobranch with rest-server, graphql-server, migrate and version, internal’s adapters and system packages, api, db/migrations, db/queries and db/seeds, the Console in web/console, the Helm chart in chart/cobranch, the Dockerfile of image cobranch, the local stack in dev, docs/cobranch, CI and the linters; the Back-office, the shared web components and the SDKs are planned"
   groups={[
       { x: 8, y: 8, w: 744, h: 232, label: 'Today' },
       { x: 8, y: 256, w: 744, h: 96, label: 'Planned, each with the slice that first needs it', dashed: true, tone: 'plain' },
@@ -62,12 +62,49 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
       { id: 'console', x: 24, y: 176, w: 132, h: 48, title: '`web/console/`', lines: ['the Console'] },
       { id: 'chart', x: 168, y: 176, w: 132, h: 48, title: '`chart/cobranch/`', lines: ['the Helm chart'] },
       { id: 'image', x: 312, y: 176, w: 132, h: 48, title: '`Dockerfile`', lines: ['image `cobranch`'] },
+      { id: 'dev', x: 456, y: 176, w: 132, h: 48, title: '`dev/`', lines: ['the local stack'] },
       { id: 'web', x: 24, y: 288, w: 276, h: 48, title: '`web/back-office/`, `web/ui/`', lines: ['the Back-office, shared components'], dashed: true },
       { id: 'sdk', x: 312, y: 288, w: 132, h: 48, title: '`sdk/`', lines: ['Go, Python, TS'], dashed: true },
     ]}
 >
   One Go module at the root, `cobranch.dev`, a vanity path that the hub's `go-import` serves. SQL stays SQL: sqlc writes the stores' queries from `db/queries/` and the seeds' from theirs, checked against the schema in `db/migrations/`, so no Go file writes a query. The [architecture](./architecture.mdx#stack-and-layout) agreed the planned paths; the README keeps the full table as the layout grows.
 </Flow>
+
+## The local stack
+
+`dev/stack.sh up` runs a checkout on the demo data, for a developer or an agent who wants to see a change, and for the [pictures](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/README.md#pictures-of-the-pages) a branch shows; `dev/stack.sh down` stops it and deletes its data. The [README](https://github.com/arikkfir-org/cobranch/blob/main/README.md#the-local-stack) says how to use it.
+
+<Flow
+  id="fig-local-stack"
+  title="One address over HTTP/2, each server under a path, everything but the build in containers"
+  label="The browser and shots.js reach Caddy at localhost on the stack's port, over HTTP/2. Caddy passes /api, /graphql, /auth and /git to their servers and the rest to the Console, which serves the checkout's own files. The servers and the push worker run the binary built from the checkout, on PostgreSQL, after the migrate step added the schema and the demo data. The seed step then pushes the demo history with the chart's script"
+  groups={[
+      { x: 196, y: 8, w: 556, h: 264, label: 'Docker Compose, a project per checkout' },
+    ]}
+  nodes={[
+      { id: 'browser', x: 8, y: 40, w: 132, h: 60, title: 'Browser', lines: ['or `shots.js`'] },
+      { id: 'front', x: 212, y: 40, w: 132, h: 60, title: '`front`', lines: ['Caddy: TLS, HTTP/2'], tone: 'accent' },
+      { id: 'console', x: 408, y: 40, w: 160, h: 60, title: '`console`', lines: ['the checkout’s files'] },
+      { id: 'servers', x: 408, y: 124, w: 160, h: 60, title: 'Servers, push worker', lines: ['the checkout’s binary'] },
+      { id: 'postgres', kind: 'store', x: 608, y: 124, w: 132, h: 60, title: '`postgres`' },
+      { id: 'seed', x: 212, y: 204, w: 132, h: 52, title: '`seed`', lines: ['the chart’s script'] },
+      { id: 'migrate', x: 608, y: 204, w: 132, h: 52, title: '`migrate`', lines: ['schema, demo data'] },
+    ]}
+  edges={[
+      { from: 'browser', to: 'front' },
+      { from: 'front', to: 'console', label: '/' },
+      { from: 'front', to: 'servers', label: '/api …' },
+      { from: 'servers', to: 'postgres' },
+      { from: 'seed', to: 'servers', label: 'pushes', from_side: 'right', to_side: 'bottom' },
+      { from: 'migrate', to: 'postgres' },
+    ]}
+/>
+
+- **HTTP/2, so TLS.** A browser opens six HTTP/1.1 connections to a host at most. The Console's reads that wait for a change hold them all, and its pages then stay empty at random.
+- **The binary and the npm modules are built on the machine,** with Go's and npm's own caches, and mounted. Building the images would start from colder caches, and fails behind a proxy that signs certificates of its own, which containers don't trust.
+- **The demo history has one script,** `chart/cobranch/files/push-website.sh`, which the chart's seed Job and the stack both run.
+- **Nothing sleeps.** Each container's health check says when it serves, and Compose starts what needs it then.
+- **The controller, the mirror worker, the MCP and Admin servers and the Back-office stay out:** the first needs a cluster, and the Console's pages need none of them to draw.
 
 ## Continuous integration
 
@@ -113,6 +150,7 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 | `main`'s commits counted from a fetch of its whole history                                                    | The count orders `main`'s charts. Cobranch's Git server serves no partial fetch yet, so the job fetches files and all, which grows with the repository; it fetched commits alone on GitHub                                                                                                                                                                                                                                                                                                                                                                                                                                              | The commit's time, or a counter kept elsewhere, as the version: a change of the version scheme                                                                                                                                                                                                                                                       |
 | `main`'s Go caches in a bucket, which `main` alone writes                                                     | Every job downloaded its modules and compiled everything, image `cobranch`'s build longest of all; with many branches at once, those runs filled the CI pool. Only `main`'s warm-up writes the archives, so no branch can change what the others reuse, and a commit compiles only what it changed since `main`                                                                                                                                                                                                                                                                                             | Each pull request's caches too, as Octomaton keeps, worth it if a pull request's own pushes come to dominate; no cache, which left the check at seven and a half minutes                                                                                                                                                                             |
 | An archive per kind of compile, each task restoring its own                                                   | One archive of every cache took each task 70 to 150 seconds to unpack, 7.6GB through one core, longer than its compiles; each kind of compile reuses only its own entries, so a task needs about a third of them, and unpacks them side by side                                                                                                                                                                                                                                                                                                                                                                                         | One archive, sharded for parallel unpacking, which still writes all 7.6GB to every task's node; uncompressed archives, which trade unpacking for downloading the same 7.6GB                                                                                                                                                                          |
+| The local stack in Docker Compose, rather than a script that starts processes | Readiness, order, ports and data directories are Compose's: a script kept process IDs, polled each server and took a dozen ports for each stack |
 | Moved to cobranch.app in one sitting, with shortcuts | Nobody used Cobranch yet (owner, 2026-12-23), so downtime cost nothing and a rehearsal bought nothing; each shortcut has an issue |
 | Nine jobs side by side, each a pod | The branch waits for its slowest job, not their sum; a job's steps are its pod's init containers, in order |
 | The images built once, by job `images`, and copied by the delivery | The merge queue's candidate is the commit `main` moves to, so its images are `main`'s: nothing builds twice, and the build holds no registry credential |

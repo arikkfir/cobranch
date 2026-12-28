@@ -177,8 +177,8 @@ async function waitsOn(path, d) {
 // waits is the banner of a queued delivery that says why it hasn't started (waitParts), its runs and the delivery
 // before it linked; none when it waits for nothing the Console knows.
 export function waits(at, d, { runs, busy }) {
-  const parts = waitParts(d, runs, busy).map((p) => (p.run ? h("a", { href: at.run(p.run.number), "data-nav": "", title: "Open run #" + p.run.number }, p.run.job.displayName)
-    : p.delivery ? h("a", { href: at.delivery(d.environmentID, p.delivery.number), "data-nav": "" }, "#" + p.delivery.number) : p));
+  const parts = waitParts(d, runs, busy).map((p) => (p.run ? h("a", { class: "link", href: at.run(p.run.number), "data-nav": "", title: "Open run #" + p.run.number }, p.run.job.displayName)
+    : p.delivery ? h("a", { class: "link", href: at.delivery(d.environmentID, p.delivery.number), "data-nav": "" }, "#" + p.delivery.number) : p));
   return parts.length ? banner("info", null, parts) : null;
 }
 
