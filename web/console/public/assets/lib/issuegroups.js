@@ -3,7 +3,7 @@
 // group holds first, then each group's issues as it scrolls into sight, a page at a time. It follows those counts, and
 // the pages of the groups in sight, and once one changes it puts the issues of that group in their new order, drawing
 // again only those that changed, so the viewer's selection, scroll and focus stay. A group that comes back into sight
-// asks with the ETags it read, so it shows what changed meanwhile. A change waits while a menu or a dialog is open, or
+// asks with the ETags it read, so it shows what changed meanwhile. A change waits while a dialog or a menu of the page is open, or
 // while the layout is busy, as with a card being dragged.
 //
 // A layout is an object t that createGroups makes. It holds the layout's options, what it shows and its groups

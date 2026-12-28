@@ -1,8 +1,9 @@
-// The popovers that open from an anchor: a button's menu (lib/menu.js), the @ menu (lib/mentionmenu.js), Go to file's
-// list (lib/code.js) and the Principal card (lib/principal.js). They all lie outside the page, wherever they opened
+// The popovers that open from an anchor: a button's menu (lib/menu.js), the @ menu (lib/mentionmenu.js) and the
+// Principal card (lib/principal.js). They all lie outside the page, wherever they opened
 // from, so this keeps which of them opened from the shell (the sidebar, the top bar, the conversation pane): a page
 // that follows its lists draws itself again behind those, since the draw leaves the shell as it is, and waits for any
-// other to close (lib/live.js, lib/issuegroups.js).
+// other to close (lib/live.js, lib/issuegroups.js). Go to file's list (lib/code.js) opens without it, so it always
+// holds the draw.
 //
 // It imports nothing, so its tests run in Node (web/console/tests/live.test.js).
 
