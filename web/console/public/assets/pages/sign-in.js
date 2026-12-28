@@ -28,7 +28,7 @@ export async function showSignIn(back) {
   const code = params.get("error");
   if (code) card.push(h("p", { class: "banner banner-danger banner-plain" }, signInErrors[code] || signInErrors.internal));
   if (!config.authURL) {
-    return showCard(h("h2", {}, "Sign in"), ...card, h("p", {}, "Sign-in isn't set up yet: this installation lists no identity provider. Its operator adds one to the chart's ", h("code", {}, "auth.providers"), "."));
+    return showCard(h("h2", { class: "section-header-title" }, "Sign in"), ...card, h("p", {}, "Sign-in isn't set up yet: this installation lists no identity provider. Its operator adds one to the chart's ", h("code", {}, "auth.providers"), "."));
   }
   try {
     const { providers, seeded } = await (await fetch(config.authURL + "/providers", { headers: { Accept: "application/json" } })).json();
@@ -41,5 +41,5 @@ export async function showSignIn(back) {
   } catch {
     card.push(h("p", {}, "Sign-in isn't answering. Try again in a moment."));
   }
-  showCard(h("h2", {}, "Sign in"), ...card);
+  showCard(h("h2", { class: "section-header-title" }, "Sign in"), ...card);
 }

@@ -39,7 +39,7 @@ a.branch-task-title:hover { text-decoration: underline; }
 
 .branch-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .branch-title > .icon { color: var(--color-fg-muted); }
-.branch-title h1 { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-large); text-overflow: ellipsis; white-space: nowrap; }
+.branch-title h1 { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-large); letter-spacing: var(--text-display-tracking); text-overflow: ellipsis; white-space: nowrap; }
 .branch-meta { color: var(--color-fg-muted); font: var(--text-body-small); }
 .branch-meta strong { color: var(--color-fg-default); font: var(--text-body-small-strong); }
 .branch-header .page-header-text { gap: var(--space-8); }

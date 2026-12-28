@@ -208,7 +208,7 @@ export function cloneMenu(anchor, org, repo, push) {
   const way = (label, url) => h("div", { class: "field" }, h("span", { class: "field-label" }, label),
     h("div", { class: "clone-url" }, h("code", { title: url }, url), copyButton(url)));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
-  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", {}, "Clone " + repo.slug),
+  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", { class: "section-header-title" }, "Clone " + repo.slug),
     ways.length ? ways : h("p", {}, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
     ways.length ? h("p", { class: "field-help" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
       config.gitSSHURL ? ["SSH uses the ", settings("keys on your account"), ". "] : null, push ? null : "You may read this repository, but not push to it.") : null)])

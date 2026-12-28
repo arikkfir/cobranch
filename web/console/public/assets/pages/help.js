@@ -26,13 +26,13 @@ export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help",
 
 export default function show({ main, rest }) {
   if (rest[0] === "components") return main.append(...components());
-  main.append(h("h1", {}, "Help"), h("ul", {}, h("li", {}, h("a", { href: base + "help/components", "data-nav": "" }, "Components"),
+  main.append(h("h1", { class: "display-title" }, "Help"), h("ul", {}, h("li", {}, h("a", { href: base + "help/components", "data-nav": "" }, "Components"),
     ": the design system's components and marks, as the Console draws them.")));
 }
 
 // section is one of the Components page's sections: its title, what it says, the Figma components and classes it
 // shows, and their specimens.
-const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, h("h2", {}, title), h("p", {}, says),
+const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, h("h2", { class: "section-header-title" }, title), h("p", {}, says),
   h("p", { class: "specimens-names" }, names.map(([figma, css], i) => [i ? " · " : null, figma, " ", h("code", {}, css)])), ...specimens);
 // grid lays specimens out under column headings, a row of them per line, as the Figma page does.
 const grid = (heads, rows) => h("div", { class: "specimens-grid", style: "--columns: " + heads.length }, heads.map((t) => h("span", { class: "specimens-head" }, t)),
@@ -42,7 +42,7 @@ const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
 const toneName = (t) => t === "ai" ? "AI" : t[0].toUpperCase() + t.slice(1);
 
 function components() {
-  return [h("h1", {}, "Components"),
+  return [h("h1", { class: "display-title" }, "Components"),
     h("p", {}, "Every component of the Console's component stylesheet, and the brand's marks, as the design system's Figma file draws them. Hover a control to see its hover state and Tab to it to see its focus ring; the segmented control under Forms switches the theme, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
     brand(), buttons(), iconButtons(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
 }
@@ -367,7 +367,7 @@ function patterns() {
     h("ul", { class: "list" },
       h("li", { class: "member-row" }, h("span", { class: "avatar avatar-32" }, icon("user")), text("Noa Levi", "noa@example.com"), h("span", { class: "row-aside" }, "Joined Oct 2026"),
         h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Owner", icon("chevron-down")), ghost("ellipsis", "More actions"))),
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", {}, "Section title"),
+    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Section title"),
       h("p", { class: "section-header-description" }, "One line on what the section holds.")), h("button", { class: "btn", type: "button" }, icon("pencil"), "Action")),
     h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter by name", "aria-label": "Filter by name" })),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
