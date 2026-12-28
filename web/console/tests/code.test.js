@@ -173,6 +173,7 @@ for (const c of [
   { name: "another range after it", ranges: [[2, 3], [1, 1]], want: ["picked stop", "", ""], classes: ["code-line code-line-picked", "code-line", "code-line"], linkAt: 0 },
   { name: "a range past the file's end", ranges: [[3, 9]], want: ["", "", "picked stop"], classes: ["code-line", "code-line", "code-line code-line-picked"], linkAt: 2 },
   { name: "a range the file doesn't have", ranges: [[2, 2], [7, 9]], want: ["", "stop", ""], classes: ["code-line", "code-line", "code-line"], linkAt: -1 },
+  { name: "a range from before the file's first line, then one it has", ranges: [[0, 2], [2, 2]], want: ["", "picked stop", ""], classes: ["code-line", "code-line code-line-picked", "code-line"], linkAt: 1 },
 ]) {
   test("lines marked with " + c.name, () => {
     const lines = codeLines(["a", "b", "c"], { pick() {}, copy() {} });

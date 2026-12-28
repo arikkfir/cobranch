@@ -64,8 +64,8 @@ export function codeLines(texts, picking = null) {
   return { el, rows, mark(range) {
     if (marked) show(marked, false);
     copyLink.remove();
-    marked = range;
-    if (!range || !rows[range[0] - 1]) return;
+    marked = range && rows[range[0] - 1] ? range : null;
+    if (!marked) return;
     show(range, true);
     stopAt(range[0] - 1);
     rows[range[0] - 1].append(copyLink);
