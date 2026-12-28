@@ -26,7 +26,7 @@
 .message-body blockquote { padding-left: var(--space-12); border-left: 2px solid var(--color-border-strong); color: var(--color-fg-muted); }
 .message-body hr { height: 0; border: 0; border-top: 1px solid var(--color-border-default); }
 .message-body code { font: var(--text-code-regular); font-variant-ligatures: none; }
-.message-body :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
+.message-body :not(pre) > code { line-height: 1; padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
 .message-body pre { padding: var(--space-12) var(--space-14); overflow-x: auto; tab-size: 4; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
 .message-body table { display: block; overflow-x: auto; border-collapse: collapse; }
 .message-body :is(th, td) { padding: var(--space-6) var(--space-12) var(--space-6) 0; border-bottom: 1px solid var(--color-border-default); }
@@ -119,8 +119,9 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-on-line > .thread-end:empty { display: none; }
 .thread-on-line > .thread-end > * { gap: var(--space-10); padding: 0; }
 .thread-on-line .status-reply > .icon { width: var(--space-24); }
-.thread-on-line > .thread-foot { justify-content: flex-end; padding: 0; }
-.thread-on-line > .thread-fold { align-items: center; gap: var(--space-6); padding: 0; }
+.thread-on-line > .thread-foot { justify-content: flex-end; gap: var(--space-6); padding: 0; }
+.thread-on-line > .thread-fold { align-items: center; gap: var(--space-6); padding: 0; font: var(--text-caption-regular); }
+.thread-on-line > .thread-fold > button { margin-block: 0; }
 .thread-on-line > .thread-fold > .icon { width: auto; padding: 0; }
 .thread-on-line > .thread-fold > .icon svg { width: var(--space-14); height: var(--space-14); }
 .thread-on-line > .thread-fold > .thread-fold-words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -132,6 +133,7 @@ a.message-agent:hover { text-decoration: underline; }
 .composer:has(.composer-text:focus-visible) { box-shadow: var(--shadow-focus-ring); }
 .thread > .composer { margin-top: var(--space-4); }
 .thread-on-line > .composer { margin-top: 0; background: var(--color-bg-surface); }
+.thread-on-line .composer-text { font: var(--text-small-regular); }
 .composer-field { flex: 1 1 0; min-width: 0; }
 .composer-text { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(10lh + 2 * var(--space-8)); padding: var(--space-8) 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-body-regular); resize: none; }
 .composer-text:focus-visible { outline: none; box-shadow: none; }
@@ -163,10 +165,10 @@ a.message-agent:hover { text-decoration: underline; }
 
 /* Conversation: a line between two threads, and the composer at the foot, while the messages scroll. */
 .conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12) var(--space-12) 0; }
+.conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12); }
 .conversation-notices:not(:has(> :not([hidden]))) { display: none; }
-.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: var(--space-12); overflow-y: auto; }
-.conversation-messages > button { align-self: center; }
+.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: 0 var(--space-12) var(--space-12); overflow-y: auto; }
+.conversation-messages > button { align-self: center; margin-top: var(--space-8); }
 .conversation-empty { margin: auto calc(-1 * var(--space-12)); }
 .conversation-threads { display: flex; flex-direction: column; gap: var(--space-12); }
 .conversation-threads > .thread + .thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
