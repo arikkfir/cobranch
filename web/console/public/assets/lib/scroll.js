@@ -16,9 +16,9 @@ export function viewport() {
   return { top, bottom };
 }
 
-// scrollTop is how far down the page is scrolled. setScrollTop scrolls it there, at once unless behavior is "smooth".
+// scrollTop is how far down the page is scrolled. setScrollTop scrolls it there.
 export const scrollTop = () => scroller.scrollTop;
-export const setScrollTop = (top, behavior = "auto") => scroller.scrollTo({ top, behavior });
+export const setScrollTop = (top) => scroller.scrollTo({ top });
 
 // endShows is whether the page is scrolled to less than slack pixels from its end. By default that is about a line of a
 // log, whose reader still reads the end.
@@ -28,8 +28,9 @@ export const endShows = (slack = 24) => scroller.scrollHeight - scroller.scrollT
 export const showEnd = () => setScrollTop(scroller.scrollHeight);
 
 // reveal scrolls the page, and any part of it around el that scrolls by itself, until el shows at block: "start",
-// "center", "end", or "nearest", which scrolls no further than it must.
-export const reveal = (el, block) => el.scrollIntoView({ block });
+// "center", "end", or "nearest", which scrolls no further than it must: at once unless behavior is "smooth". An element
+// of a rendered document's frame shows too, in the page and the part that hold the frame.
+export const reveal = (el, block, behavior = "auto") => el.scrollIntoView({ block, behavior });
 
 // revealInPart does what reveal does in the part around el that scrolls by itself, and leaves the page where it is: a
 // message shows in its conversation's list, whatever page is beside it.

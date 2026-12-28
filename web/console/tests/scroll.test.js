@@ -57,34 +57,26 @@ test("showEnd scrolls down to the end, wherever the page was", async (t) => {
   }
 });
 
-test("setScrollTop takes the page back to where scrollTop left it, at once unless asked otherwise", async (t) => {
-  const cases = [
-    { name: "at once", behavior: undefined, want: "auto" },
-    { name: "smoothly", behavior: "smooth", want: "smooth" },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const page = new ScrolledPage();
-      setScrollTop(300);
-      const top = scrollTop();
-      setScrollTop(0);
-      setScrollTop(top, c.behavior);
-      assert.equal(scrollTop(), 300);
-      assert.equal(page.scrollBehavior, c.want);
-    });
-  }
+test("setScrollTop takes the page back to where scrollTop left it", () => {
+  new ScrolledPage();
+  setScrollTop(300);
+  const top = scrollTop();
+  setScrollTop(0);
+  setScrollTop(top);
+  assert.equal(scrollTop(), 300);
 });
 
 test("reveal scrolls all that el scrolls in, and revealInPart only the nearest", async (t) => {
   const cases = [
-    { name: "reveal, at the top", how: reveal, block: "start", want: { block: "start" } },
-    { name: "reveal, in the middle", how: reveal, block: "center", want: { block: "center" } },
+    { name: "reveal, at the top", how: reveal, block: "start", want: { block: "start", behavior: "auto" } },
+    { name: "reveal, in the middle", how: reveal, block: "center", want: { block: "center", behavior: "auto" } },
+    { name: "reveal, smoothly", how: reveal, block: "start", behavior: "smooth", want: { block: "start", behavior: "smooth" } },
     { name: "revealInPart, at the top", how: revealInPart, block: "start", want: { block: "start", container: "nearest" } },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
       const asked = [];
-      c.how({ scrollIntoView: (options) => asked.push(options) }, c.block);
+      c.how({ scrollIntoView: (options) => asked.push(options) }, c.block, c.behavior);
       assert.deepEqual(asked, [c.want]);
     });
   }
