@@ -70,6 +70,12 @@ export function fromNow(at) {
 // its page says why it is queued, and no more.
 export const cantStart = (x) => Boolean(x && x.startProblem && x.startProblem.stalled);
 
+// shownTask is an agent's task t as the Console shows it: Queued until its agent takes its first step, though the API
+// says it runs as soon as Cobranch has the cluster start its pod, which can take minutes. An agent took one once its
+// transcript holds any, stepCount of them, or its model read anything. The API doesn't say what the model of another's
+// private task read, nor its title, so that one shows as it stands.
+export const shownTask = (t, stepCount = 0) => t.state === "running" && !stepCount && !t.inputTokens && t.title ? { ...t, state: "queued", startedAt: undefined } : t;
+
 // roughly is a number of seconds as an estimate says it, in units' seconds, minutes and hours: to ten seconds under a
 // minute, then to the minute, and to the hour from an hour and a half.
 const roughly = (seconds, [second, minute, hour]) => (seconds < 55 ? Math.max(10, Math.round(seconds / 10) * 10) + second

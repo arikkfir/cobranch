@@ -1,7 +1,8 @@
+import { workingTask } from "../../lib/agent.js";
 import { branchBadge, reviewingCheck } from "../../lib/branches.js";
 import { copyBranchName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
-import { ago, capitalized, commitLink, plural, separated, since, whenExactly } from "../../lib/format.js";
+import { ago, capitalized, commitLink, plural, separated, shownTask, since, whenExactly } from "../../lib/format.js";
 import { icon, machineAvatar } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
@@ -34,7 +35,7 @@ export default async function show({ org, main, can }) {
     path + "/activity?limit=" + shownActivity, path + "/reviewers"];
   const answers = await Promise.all(paths.map((p, i) => i === 3 || i === 5 ? readTagged(p).catch(() => null) : readTagged(p)));
   const [attention, repositories, agents, working, activity, reviewers] = [answers[0].data.branches, answers[1].data.repositories, answers[2].data.agents,
-    answers[3] ? answers[3].data.tasks : [], answers[4].data.activity, answers[5] ? answers[5].data.reviewers : []];
+    answers[3] ? answers[3].data.tasks.map((t) => shownTask(t)).filter(workingTask) : [], answers[4].data.activity, answers[5] ? answers[5].data.reviewers : []];
   main.replaceChildren(h("div", { class: "activity-columns" },
     h("div", { class: "activity-main" }, attentionCard(org, attention), repositoriesCard(org, repositories, can)),
     h("div", { class: "activity-side" }, agentsCard(org, agents.filter((a) => !a.retiredAt), working, reviewers, can), activityCard(org, activity))));

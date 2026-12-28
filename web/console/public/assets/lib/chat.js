@@ -5,7 +5,7 @@ import { markCode } from "./codemarks.js";
 import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
-import { ago, commitLink, separated, shortSHA, whenExactly } from "./format.js";
+import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
 import { banner } from "./forms.js";
 import { avatar, icon, machineAvatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
@@ -175,8 +175,8 @@ export function threadBoard(s, o) {
   // seconds while its row shows, until it ends or the conversation stops.
   const askedTasks = new Map();
   const ended = (t) => t.state === "succeeded" || t.state === "failed" || t.state === "cancelled";
-  const readTask = (n) => api("GET", "/orgs/" + org + "/tasks/" + n, undefined, {}, signal).then((t) => {
-    const e = askedTasks.get(n);
+  const readTask = (n) => api("GET", "/orgs/" + org + "/tasks/" + n, undefined, {}, signal).then((answer) => {
+    const t = shownTask(answer), e = askedTasks.get(n);
     const changed = !e.task || e.task.version !== t.version || e.task.state !== t.state;
     e.task = t;
     if (!changed) return;

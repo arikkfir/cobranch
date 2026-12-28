@@ -10,7 +10,7 @@ import { messageBody } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, whenExactly } from "./format.js";
+import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, shownTask, whenExactly } from "./format.js";
 import { banner } from "./forms.js";
 import { icon } from "./icons.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
@@ -41,7 +41,7 @@ const ends = { succeeded: "finished", failed: "failed", cancelled: "cancelled" }
 // whenOf is when t started, or was queued, and by whom, then when it ended.
 const whenOf = (t) => [[t.startedAt ? "started " + ago(t.startedAt) : "queued " + ago(t.createdAt), t.assignedBy ? [" by ", assigner(t)] : null],
   t.endedAt ? (ends[t.state] || "ended") + " " + ago(t.endedAt) : ""];
-// waitsOf is what t's pod waits for, said in its header until it is stalled, which its banner says.
+// waitsOf is what t's pod waits for, said in its header beside when it was queued, until it is stalled, which its banner says.
 const waitsOf = (t) => t.startProblem && !cantStart(t) ? t.startProblem.reason : "";
 // badge is t's state (Badge/Quiet); a task's page says a task that succeeded finished.
 const badge = (t) => t.state === "succeeded" ? quiet("Finished", "success") : stateBadge(t.state);
@@ -68,8 +68,9 @@ export async function showTask(org, main, can, agentID, number) {
   const head = h("div", { class: "task-head" });
   const side = h("div", { class: "agent-column" });
   const draw = () => {
-    head.replaceChildren(taskHeader(org, t, can, transcript.turns(), cancel), outcome(t));
-    side.replaceChildren(factsCard(org, t), spendCard(t, transcript.turns(), transcript.calls()));
+    const shown = shownTask(t, transcript.stepCount());
+    head.replaceChildren(taskHeader(org, shown, can, transcript.turns(), cancel), outcome(shown));
+    side.replaceChildren(factsCard(org, shown), spendCard(t, transcript.turns(), transcript.calls()));
     transcript.redraw(t);
   };
   const cancel = () => ask("Cancel #" + t.number + "?", t.agent.displayName + " stops where it is. What it pushed stays on its branch.", "Cancel task", async () => {
@@ -277,7 +278,8 @@ export function transcriptCard(t, org) {
     if (added.length) onChange(task);
     return false;
   }, signal, entries.length ? String(entries[entries.length - 1].seq) : null);
-  return { el, read: readEntries, redraw, follow, turns, calls };
+  const stepCount = () => entries.length;
+  return { el, read: readEntries, redraw, follow, stepCount, turns, calls };
 }
 
 // steps are a transcript's entries as its page shows them: what the task was given, each move of its state, what the

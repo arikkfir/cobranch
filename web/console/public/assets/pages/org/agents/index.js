@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
-import { agentPage, emptyState, spendReport, statusBadge, taskLink, taskTitle } from "../../../lib/agent.js";
+import { agentPage, emptyState, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
-import { plural } from "../../../lib/format.js";
+import { plural, shownTask } from "../../../lib/format.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { opensCard } from "../../../lib/principal.js";
@@ -18,7 +18,7 @@ export default ({ org, main }) => showAgents(org, main);
 async function showAgents(org, main) {
   const paths = ["/orgs/" + org.slug + "/agents", "/orgs/" + org.slug + "/tasks?" + new URLSearchParams([["state", "running"], ["state", "waiting"], ["limit", "100"]])];
   const [answers, report] = await Promise.all([Promise.all([readTagged(paths[0]), readTagged(paths[1]).catch(() => null)]), spendReport(org).catch(() => null)]);
-  const agents = answers[0].data.agents.filter((a) => !a.retiredAt), working = answers[1] ? answers[1].data.tasks : [];
+  const agents = answers[0].data.agents.filter((a) => !a.retiredAt), working = answers[1] ? answers[1].data.tasks.map((t) => shownTask(t)).filter(workingTask) : [];
   const follow = () => {
     const drawn = main.firstElementChild;
     const still = () => drawn.isConnected;

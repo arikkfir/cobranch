@@ -7,7 +7,7 @@ import { messageBody } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { ago, plural, separated } from "./format.js";
+import { ago, plural, separated, shownTask } from "./format.js";
 import { banner, checkbox, field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
@@ -172,11 +172,12 @@ export async function showAgent(org, main, can, id) {
     return main.replaceChildren(emptyState("bot", "No such agent", "There is no such agent in " + org.name + ", or you may not see it."));
   }
   const queue = "/orgs/" + org.slug + "/tasks?" + new URLSearchParams({ agent: a.id, limit: "100" });
-  const [{ data: { tasks }, tag }, report, providers] = await Promise.all([
+  const [{ data, tag }, report, providers] = await Promise.all([
     readTagged(queue),
     spendReport(org).catch(() => null),
     api("GET", "/orgs/" + org.slug + "/model-providers").then((d) => d.modelProviders, () => []),
   ]);
+  const tasks = data.tasks.map((t) => shownTask(t));
   showName(org, a);
   const refresh = () => showAgent(org, main, can, id);
   const working = tasks.filter(workingTask);

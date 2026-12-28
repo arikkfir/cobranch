@@ -6,7 +6,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { field, textarea } from "./forms.js";
-import { plural } from "./format.js";
+import { plural, shownTask } from "./format.js";
 import { icon } from "./icons.js";
 import { writtenFrame } from "./markdown.js";
 import { mentionMenu } from "./mentionmenu.js";
@@ -88,7 +88,7 @@ export async function archiveDialog({ org, path }, b, onArchived) {
 // tasksAtWork are the agent tasks of org at work on b that the viewer may see, oldest first, or none when they can't be
 // read: the archive's refusal names the rest.
 const tasksAtWork = (org, b) => api("GET", "/orgs/" + org.slug + "/tasks?" + new URLSearchParams([["branchID", b.id],
-  ["state", "queued"], ["state", "running"], ["state", "waiting"], ["limit", "100"]])).then((page) => page.tasks.reverse(), () => []);
+  ["state", "queued"], ["state", "running"], ["state", "waiting"], ["limit", "100"]])).then((page) => page.tasks.map((t) => shownTask(t)).reverse(), () => []);
 
 // archiveBranch archives b at the head the page showed, which refuses one that moved since, and cancels the agent tasks
 // at work on it with cancelTasks, where without it they refuse it.

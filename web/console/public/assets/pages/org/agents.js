@@ -1,8 +1,9 @@
 import { api } from "../../lib/api.js";
-import { agentPage, newAgent, showAgent } from "../../lib/agent.js";
+import { agentPage, newAgent, showAgent, workingTask } from "../../lib/agent.js";
 import { tabPages } from "../../lib/assets.js";
 import { agentSubject } from "../../lib/chat.js";
 import { h } from "../../lib/dom.js";
+import { shownTask } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
@@ -66,7 +67,7 @@ export default function show({ org, main, can, sub, rest, head }) {
 async function agentItems({ org }) {
   const agentsPath = "/orgs/" + org.slug + "/agents", runningPath = "/orgs/" + org.slug + "/tasks?state=running&limit=100";
   const [agents, running] = await Promise.all([readTagged(agentsPath), readTagged(runningPath).catch(() => null)]);
-  const list = agents.data.agents, ids = new Set(running ? running.data.tasks.map((t) => t.agent.id) : []);
+  const list = agents.data.agents, ids = new Set(running ? running.data.tasks.map((t) => shownTask(t)).filter(workingTask).map((t) => t.agent.id) : []);
   setAgents(org, list);
   list.forEach((a) => names.set(a.id, a.name));
   // A retired agent keeps its avatar wherever it acted, but the sidebar lists the agents that work.
