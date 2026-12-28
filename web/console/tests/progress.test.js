@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { drawnProgress, endProgress, startProgress } from "../public/assets/lib/progress.js";
 import { pagePending, showPage } from "../public/assets/lib/swap.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // Element is as much of a DOM element as progress.js and swap.js use.
 class Element {
@@ -45,6 +46,7 @@ globalThis.MutationObserver = class {
   disconnect() { observers.delete(this); }
 };
 globalThis.document = { body: new Element("body"), createElement: (name) => new Element(name) };
+new ScrolledPage();
 
 // lines are the progress lines the window shows.
 const lines = () => document.body.children.filter((c) => c.className === "app-page-progress");

@@ -43,7 +43,8 @@
    the page scrolls. Its sections lie flush in it, a line between them. */
 .issues-body { display: flex; align-items: flex-start; gap: var(--space-24); min-width: 0; }
 .issues-view-content { flex: 1; min-width: 0; }
-.issue-panel { position: sticky; top: var(--space-24); flex: none; width: 400px; max-height: calc(100vh - var(--size-topbar) - 2 * var(--space-24)); overflow-y: auto; }
+.issue-panel { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding) + var(--space-24)); flex: none; width: 400px;
+  max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--space-24)); overflow-y: auto; }
 .issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; }
 .issue-panel > * { flex: none; }
 .issue-panel > .card { border: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0; }
@@ -95,7 +96,7 @@
 .epic-section-head > .section-header { align-items: center; gap: var(--space-12); }
 .epic-section-head > .section-header > .btn { margin-left: auto; }
 .epic-section-head > .epic-meter { padding: 0; }
-.epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100vh - 304px)); }
+.epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100vh - var(--inset-top) - var(--inset-bottom) - 256px)); }
 /* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
 .epic-meter { display: grid; padding: var(--space-12) var(--space-16) var(--space-16); }
 .issue-activity { display: flex; flex-direction: column; gap: var(--space-24); }
@@ -103,7 +104,7 @@
 @media (max-width: 1100px) {
   .issue-columns { flex-direction: column; align-items: stretch; }
   .issue-side { width: auto; }
-  .issue-panel { position: fixed; z-index: 9; top: var(--size-topbar); right: 0; bottom: 0; width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
+  .issue-panel { position: fixed; z-index: 9; top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
     box-shadow: var(--shadow-elevation-3); }
 }
 @media (max-width: 768px) {

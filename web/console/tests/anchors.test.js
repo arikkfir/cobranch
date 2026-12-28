@@ -1,0 +1,103 @@
+// Tests of the anchors of a rendered document (lib/markdown.js), which shows in a frame of its own: a link to one, or an
+// address that names one, brings it into view. They ask for the heading itself to scroll into view, which a browser does
+// in whatever part holds the frame: the page, a side panel or a dialog. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
+
+// Element is as much of a DOM element as a rendered document's frame uses.
+class Element {
+  constructor(tagName) {
+    Object.assign(this, { tagName, style: {}, listeners: {}, isConnected: true });
+  }
+  setAttribute() {}
+  append() {}
+  addEventListener(type, listener) { this.listeners[type] = listener; }
+}
+
+globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, documentElement: { dataset: { theme: "light" } } };
+globalThis.window = globalThis;
+globalThis.location = { href: "https://console.test/acme/web/blob/main/a.md", hash: "" };
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.addEventListener = () => {};
+globalThis.ResizeObserver = class { observe() {} };
+// lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
+globalThis.setInterval = () => 0;
+const { follow, renderedFrame } = await import("../public/assets/lib/markdown.js");
+
+// documentIn is the frame of a rendered document in page, its page's main element, or in none, as in a dialog. top is
+// where the frame is in the window, asked is how its heading "usage" was asked into view each time, and whole draws the
+// document whole: its typefaces are in.
+function documentIn(page, heading = "usage") {
+  const asked = [], fonts = Promise.withResolvers();
+  const frame = renderedFrame("<h2 id=" + heading + ">Usage</h2>");
+  const document = { frame, asked, top: 148, whole: async () => { fonts.resolve(); await new Promise(setImmediate); } };
+  frame.closest = (selector) => selector === "main" ? page : null;
+  frame.getBoundingClientRect = () => ({ top: document.top });
+  frame.contentDocument = { body: {}, documentElement: { getBoundingClientRect: () => ({ height: 3000 }) }, addEventListener() {}, querySelectorAll: () => [],
+    fonts: { ready: fonts.promise }, getElementById: (id) => id === heading ? { scrollIntoView: (options) => asked.push(options) } : null };
+  return document;
+}
+
+test("a link to an anchor of its document brings it into view, smoothly, wherever the document shows", async (t) => {
+  const smoothly = [{ block: "start", behavior: "smooth" }];
+  const cases = [
+    { name: "in a page", page: {}, href: "#usage", want: smoothly },
+    { name: "in a dialog", page: null, href: "#usage", want: smoothly },
+    { name: "with the anchor percent-encoded", page: {}, href: "#us%61ge", want: smoothly },
+    { name: "with an anchor the document lacks", page: {}, href: "#none", want: [] },
+    { name: "with an anchor that isn't percent-encoded right", page: {}, href: "#100%", want: [] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const { frame, asked } = documentIn(c.page);
+      follow({ target: { closest: () => ({ getAttribute: () => c.href }) }, preventDefault() {} }, frame);
+      assert.deepEqual(asked, c.want);
+    });
+  }
+});
+
+test("a page opens at the anchor its address names, once", async (t) => {
+  const redrawn = {}, twofold = {};
+  // Each document loads in turn; opened says for each whether it takes the page to its heading.
+  const cases = [
+    { name: "a page's document", hash: "#usage", documents: [documentIn({})], opened: [true] },
+    { name: "without an anchor", hash: "", documents: [documentIn({})], opened: [false] },
+    { name: "a document outside the page, as a dialog's", hash: "#usage", documents: [documentIn(null)], opened: [false] },
+    { name: "a document drawn again, after a line in its place", hash: "#usage", documents: [documentIn(redrawn), documentIn(redrawn)], opened: [true, false] },
+    { name: "the second document of a page, when only it has the anchor", hash: "#usage", documents: [documentIn(twofold, "other"), documentIn(twofold)], opened: [false, true] },
+    { name: "the next page at the same address", hash: "#usage", documents: [documentIn({}), documentIn({})], opened: [true, true] },
+    { name: "a page its reader scrolled before the document loaded", hash: "#usage", scrolledTo: 200, documents: [documentIn({})], opened: [false] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      location.hash = c.hash;
+      new ScrolledPage().scrollTo({ top: c.scrolledTo || 0 });
+      c.documents.forEach(({ frame }) => frame.listeners.load());
+      assert.deepEqual(c.documents.map(({ asked }) => asked), c.opened.map((opened) => opened ? [{ block: "start", behavior: "auto" }] : []));
+    });
+  }
+});
+
+test("a page that opened at an anchor goes back to it once its document is drawn whole, unless its reader has scrolled", async (t) => {
+  const cases = [
+    { name: "left where it opened", scrolledBy: 0, want: 2 },
+    { name: "scrolled meanwhile", scrolledBy: 40, want: 1 },
+    { name: "scrolled meanwhile under a part that sticks, whose frame stays put", scrolledBy: 0, pageScrolledTo: 40, want: 1 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      location.hash = "#usage";
+      const page = new ScrolledPage();
+      const opened = documentIn({});
+      opened.frame.listeners.load();
+      assert.equal(opened.asked.length, 1);
+      opened.top -= c.scrolledBy;
+      page.scrollTo({ top: c.pageScrolledTo || 0 });
+      await opened.whole();
+      assert.equal(opened.asked.length, c.want);
+    });
+  }
+});

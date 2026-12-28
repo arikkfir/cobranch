@@ -14,6 +14,7 @@ import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { candidateParts, duration, ratesLine } from "./runs.js";
+import { endShows, showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 
@@ -321,17 +322,16 @@ const liveRootLog = (live, r) => shownLog([...live.values()].filter((l) => l.roo
 // again. The logs the stream fills are kept in live by root and container: each one's element, which keeps its lines,
 // how many it holds, and its colours' state. A line the log already holds is left out. A viewer at the bottom of the
 // page stays there, and one who scrolled up stays where they are.
-function addRootLines(live, lines) {
+export function addRootLines(live, lines) {
   const name = lines.root + "/" + lines.container;
   if (!live.has(name)) live.set(name, { root: lines.root, container: lines.container, el: h("div", { class: "log" }), count: 0, read: ansiReader() });
   const log = live.get(name);
   const { texts } = newLines(log.count, lines);
   if (!texts.length) return;
-  const scroller = log.el.closest(".app-content");
-  const atBottom = scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24;
+  const atEnd = log.el.isConnected && endShows();
   log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(runs, log.count + i + 1)));
   log.count += texts.length;
-  if (atBottom) scroller.scrollTop = scroller.scrollHeight;
+  if (atEnd) showEnd();
 }
 
 // followDelivery follows a delivery that hasn't ended through its stream (lib/stream.js), while its page shows. The

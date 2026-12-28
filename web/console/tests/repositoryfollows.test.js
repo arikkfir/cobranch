@@ -19,6 +19,7 @@ class Element {
   getAttribute(k) { return this.attributes.get(k) ?? null; }
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener() {}
+  scrollTo() {}
   append(...children) { for (const c of children) { if (c instanceof Element) { c.remove(); c.parentNode = this; } this.childNodes.push(c); } }
   after() {}
   replaceChildren(...children) { this.children.forEach((c) => c.remove()); this.childNodes = []; this.append(...children); }

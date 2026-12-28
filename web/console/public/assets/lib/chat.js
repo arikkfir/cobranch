@@ -14,6 +14,7 @@ import { popover } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
+import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -608,8 +609,8 @@ export async function conversation(s, signal) {
     v.open = true;
     fold(v);
     const linked = messageID && v.messages.get(messageID).el;
-    if (linked) linked.scrollIntoView({ block: linked.offsetHeight > messages.clientHeight ? "start" : "center" });
-    else v.el.scrollIntoView({ block: "start" });
+    if (linked) revealInPart(linked, linked.offsetHeight > messages.clientHeight ? "start" : "center");
+    else revealInPart(v.el, "start");
   };
   show(page);
   empty.hidden = threadViews.size > 0;

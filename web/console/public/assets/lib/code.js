@@ -14,6 +14,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
 import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
+import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -592,10 +593,10 @@ function linePicker(path, at, branch, f, can, again) {
   };
   // The marked lines come into view once the page shows them, which it does only after the calls that draw it: until
   // then, each frame looks again, for up to two seconds.
-  const reveal = (frames = 120) => requestAnimationFrame(() => {
+  const revealPicked = (frames = 120) => requestAnimationFrame(() => {
     const row = range && rows[range[0] - 1];
-    if (row && row.isConnected) row.scrollIntoView({ block: "center" });
-    else if (row && frames) reveal(frames - 1);
+    if (row && row.isConnected) reveal(row, "center");
+    else if (row && frames) revealPicked(frames - 1);
   });
   return {
     picked: () => range,
@@ -610,7 +611,7 @@ function linePicker(path, at, branch, f, can, again) {
       });
     },
     panel: () => {
-      if (!again) reveal();
+      if (!again) revealPicked();
       return branch ? threadsCard(path, at, branch, f, can, start, end) : null;
     },
   };

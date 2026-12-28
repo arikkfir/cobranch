@@ -24,6 +24,7 @@ import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, markStyle, pageMar
 import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
+import { reveal } from "./scroll.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
 // layoutKey is where this browser keeps how its viewer last read a diff, split or unified, on every page.
@@ -179,7 +180,7 @@ function revealLinked(threads, frames = 120) {
     card.classList.remove("diff-card-viewed");
     card.classList.add("diff-card-linked");
     if (card.querySelector(".diff-source")?.hidden) card.querySelector(".diff-view").show("source");
-    el.scrollIntoView({ block: "center" });
+    reveal(el, "center");
   });
 }
 
@@ -331,7 +332,7 @@ function filesCard(d, cards, marks, threads) {
   const down = (i) => (e) => {
     e.preventDefault();
     const card = cards.children[i];
-    if (card) card.scrollIntoView({ block: "start" });
+    if (card) reveal(card, "start");
   };
   const rows = d.files.map((f, i) => {
     const link = h("a", { class: "diff-files-path", href: "#file-" + (i + 1), title: pathOf(f), onclick: down(i) }, h("bdi", {}, pathOf(f)));

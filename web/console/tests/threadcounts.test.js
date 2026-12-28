@@ -6,6 +6,7 @@
 // with the review (lib/reviews.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // Element is as much of a DOM element as lib/diff.js, lib/chat.js and the helpers they call use to draw a diff's threads.
 class Element {
@@ -149,6 +150,7 @@ const { diffView } = await import("../public/assets/lib/diff.js");
 const { lineThreads } = await import("../public/assets/lib/diffthreads.js");
 const { draftedNote, draftsOf } = await import("../public/assets/lib/drafts.js");
 const { commitReviews } = await import("../public/assets/lib/reviews.js");
+new ScrolledPage();
 
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
