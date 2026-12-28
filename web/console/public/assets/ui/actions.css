@@ -57,11 +57,17 @@
 .button-ghost[aria-pressed="true"] { color: var(--color-fg-default); }
 .icon-button-ghost[aria-pressed="true"] { color: var(--color-fg-muted); }
 
-/* Disabled, which its title says why. A busy one is disabled too, and keeps its colours (showBusy in lib/ui/actions.js). */
+/* Disabled, which its title says why. */
 :is(.button, .icon-button, .segment):disabled:not([aria-busy="true"]) { color: var(--color-fg-disabled); cursor: default; }
 :is(.button-primary, .button-ai, .button-inverse, .button-danger, .button-destructive, .icon-button-primary, .icon-button-inverse):disabled:not([aria-busy="true"]) { --action-ground: var(--fill-bg, var(--color-bg-sunken)); }
 :is(.button-secondary, .icon-button-outlined):disabled:not([aria-busy="true"]) { border-color: var(--color-border-default); }
+
+/* Busy (showBusy in lib/ui/actions.js): disabled too, in the colours it had. Where it has no icon for the loader to stand
+   in for, the loader lies over its words, which go on holding its width and its name. */
 :is(.button, .icon-button)[aria-busy="true"] { cursor: progress; }
+.button:has(> .button-loader) { position: relative; -webkit-text-fill-color: transparent; }
+.button:has(> .button-loader) > :not(.button-loader) { opacity: 0; }
+.button-loader { position: absolute; }
 
 /* Link: alone, underlined under the pointer; in a sentence, always. It takes the text style of where it stands. */
 .link { border-radius: var(--radius-xs); color: var(--color-fg-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 3px; }

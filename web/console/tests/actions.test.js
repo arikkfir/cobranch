@@ -110,7 +110,7 @@ test("a Filter chip's words open its editor, and its x or Delete takes it away",
 
 const cases = [
   { name: "a button's loader takes its icon's place", draw: () => primaryButton("Save", { glyph: "check" }), busy: `${glyph("loader-circle")}Save` },
-  { name: "a button without an icon shows a loader before its words", draw: () => primaryButton("Save"), busy: `${glyph("loader-circle")}Save` },
+  { name: "a button without an icon holds a loader to lie over its words", draw: () => primaryButton("Save"), busy: `${glyph("loader-circle").replace("icon icon-spin", "icon icon-spin button-loader")}Save` },
   { name: "an Icon button is its loader alone", draw: () => iconButton("trash-2", "Delete"), busy: glyph("loader-circle") },
 ];
 for (const { name, draw, busy } of cases) {

@@ -44,13 +44,16 @@ export function setIcon(el, glyph, name, tooltip = name) {
 const loaders = new WeakMap();
 
 // showBusy shows el, a Button or an Icon button, busy with what its press began, until showReady: it takes no press,
-// and a loader stands in for its icon, or before its words.
+// and a loader stands in for its icon, or over its words, whose place they go on holding.
 export function showBusy(el) {
   if (loaders.has(el)) return;
   const glyph = [...el.children].find((child) => child.className === "icon");
   const loader = icon("loader-circle");
   if (glyph) glyph.replaceWith(loader);
-  else el.prepend(loader);
+  else {
+    loader.className += " button-loader";
+    el.prepend(loader);
+  }
   loaders.set(el, { loader, glyph });
   el.disabled = true;
   el.setAttribute("aria-busy", "true");
