@@ -4,6 +4,7 @@ import { h } from "./dom.js";
 import { selectTab } from "./mdx.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
+import { scrollTop, setScrollTop, viewport } from "./scroll.js";
 import { base, isConsolePage } from "./state.js";
 import { onThemeChange } from "./theme.js";
 
@@ -118,7 +119,8 @@ export function renderedFrame(html, extraStyle = "", drawn = null) {
     doc.addEventListener("click", (e) => (selectTab(e) ? fit() : enlarge(e) ? undefined : follow(e, frame)));
     doc.addEventListener("keydown", (e) => (selectTab(e) ? fit() : enlarge(e)));
     Promise.all([doc.fonts.ready.then(fit), drawDiagrams(frame, fit)]).finally(() => { leastHeight = 0; fit(); });
-    if (location.hash) reveal(frame, location.hash.slice(1), "auto");
+    // In place of a frame shown before, the document's reader may have read on from the anchor.
+    if (location.hash && !leastHeight) reveal(frame, location.hash.slice(1), "auto");
   });
   new ResizeObserver(([entry]) => {
     if (entry.contentRect.width !== width) { width = entry.contentRect.width; fit(); markShrunkDiagrams(frame); }
@@ -164,10 +166,11 @@ export function follow(e, frame) {
   open(url.href, "_blank", "noopener");
 }
 
-// reveal scrolls the page to the element of a rendered document's frame whose id is the anchor, if it has one.
+// reveal scrolls the page to the element of a rendered document's frame whose id is the anchor, if it has one, and
+// leaves 16 pixels over it.
 function reveal(frame, anchor, behavior) {
   let id = anchor;
   try { id = decodeURIComponent(anchor); } catch { /* not percent-encoded: the id as written */ }
   const target = frame.contentDocument && frame.contentDocument.getElementById(id);
-  if (target) scrollTo({ top: scrollY + frame.getBoundingClientRect().top + target.getBoundingClientRect().top - 16, behavior });
+  if (target) setScrollTop(scrollTop() + frame.getBoundingClientRect().top + target.getBoundingClientRect().top - viewport().top - 16, behavior);
 }
