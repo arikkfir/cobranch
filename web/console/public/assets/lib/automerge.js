@@ -7,8 +7,8 @@ import { ejectedWhy } from "./mergequeue.js";
 
 // mergeMethods are the methods a merge past the merge queue moves base by, each its value, its name and what it does,
 // as the Merge now dialog offers them.
-export const mergeMethods = (base) => [["merge", "Merge commit", "keeps its commits, and records the merge in a commit of its own"],
-  ["fast_forward", "Fast-forward", "moves " + base + " to its head"]];
+export const mergeMethods = (base) => [["merge", "Merge commit", "Keeps its commits, and records the merge in a commit of its own."],
+  ["fast_forward", "Fast-forward", "Moves " + base + " to its head."]];
 
 // principalName is a principal's name, as words name it.
 const principalName = (p) => p.displayName;
