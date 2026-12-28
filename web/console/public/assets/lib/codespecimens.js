@@ -52,6 +52,7 @@ const words = (line, changed) => [[line.text.indexOf(changed), line.text.indexOf
 const comment = { label: "Comment on this line", press() {} };
 const lineBefore = removed(33, "\tif hash(secret) == k.hash {"), lineAfter = added(33, "\tif subtle.ConstantTimeCompare(hash(secret), k.hash) == 1 {");
 const returnedBefore = removed(36, "\treturn false"), returnedAfter = added(36, "\treturn now.Before(k.graceEnd)");
+const grownLine = added(41, "// matches reports whether secret is the key's own, or its predecessor's before graceEnd.");
 
 // gapRow is the row of a gap whose buttons show what each of shown says, which wait while the lines are read.
 function gapRow(text, shown, { split = false, reading = false } = {}) {
@@ -217,7 +218,7 @@ export const codeSpecimens = (section) => [
       ["Diff split line", ground(diffLines([diffSplitLine({ line: context(34, linesOfCode[2]), comment }, { line: context(34, linesOfCode[2]), comment }),
         diffSplitLine({ line: returnedBefore, changes: words(returnedBefore, "false") }, { line: returnedAfter, changes: words(returnedAfter, "now.Before(k.graceEnd)") }),
         diffSplitLine(null, { line: added(37, "\t\t&& k.live") }), diffSplitLine({ line: removed(37, "\t\t// never") }, null),
-        diffSplitLine({ line: removed(41, "// matches reports whether secret is the key's own.") }, { line: added(41, "// matches reports whether secret is the key's own, or its predecessor's before graceEnd.") })], true))],
+        diffSplitLine({ line: removed(41, "// matches reports whether secret is the key's own.") }, { line: grownLine, changes: words(grownLine, ", or its predecessor's before graceEnd") })], true))],
       ["Diff gap", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"]), gapRow("@@ -58,3 +58,4 @@ func (s *Service) Rotate", ["all"]), gapRow("", ["below"])]))],
       ["Reading them", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], { reading: true })]))],
       ["In two columns", ground(diffLines([gapRow("@@ -31,8 +31,8 @@ func (k *Key) matches", ["below", "above"], { split: true })], true))],

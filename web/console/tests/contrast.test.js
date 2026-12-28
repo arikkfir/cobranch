@@ -52,6 +52,7 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
   const line = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind})`, "background"];
   const mark = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind}) .diff-change`, "background"];
   const sign = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind}) > .diff-sign`, "color"];
+  const replaced = ["diff", ".diff-split-line-replaced > .diff-half", "background"];
   // A line's number stands on the card or a gap of it, never on a sunken ground.
   const number = ["diff", ".diff-number", "color"];
   const text = ["diff", ".diff-line, .diff-half", "color"], written = ["document", ":where(.document)", "color"], link = ["document", ":where(.document) a", "color"];
@@ -65,6 +66,12 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
     { name: "a removed line's changed words", text, tints: [line("removed"), mark("removed")] },
     { name: "a removed line's sign", text: sign("removed"), tints: [line("removed")] },
     { name: "a removed line's number", text: number, tints: [line("removed")], grounds: ["surface", "canvas"] },
+    { name: "a replaced line", text, tints: [replaced] },
+    { name: "a replaced line's changed words, before", text, tints: [replaced, mark("removed")] },
+    { name: "a replaced line's changed words, after", text, tints: [replaced, mark("added")] },
+    { name: "a replaced line's sign, before", text: sign("removed"), tints: [replaced] },
+    { name: "a replaced line's sign, after", text: sign("added"), tints: [replaced] },
+    { name: "a replaced line's number", text: number, tints: [replaced], grounds: ["surface", "canvas"] },
     { name: "a document's added words", text: written, tints: [added] },
     { name: "an added link of a document", text: link, tints: [added] },
     { name: "a link of a document whose address changed", text: link, tints: [changed] },

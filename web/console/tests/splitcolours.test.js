@@ -1,6 +1,6 @@
 // Tests of how Split draws a branch's changed lines (lib/diff.js splitRows): a removed line beside the added line that
-// replaced it, each on its own tint and with the words that changed marked, one unlike it beside it without marks, and a
-// line with none at its place on its side, with nothing on the other. Run with `node --test web/console/tests/`.
+// replaced it as replaced, with the words that changed marked when the two are alike, and a line removed or added alone
+// on its side, with nothing on the other. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -43,13 +43,13 @@ function find(el, match) {
   }
   return null;
 }
-// rowsOf answers every Split row of lines under el, each as its two halves' kinds: context, removed, added or empty, and
-// marked when some of its words are.
+// rowsOf answers every Split row of lines under el, each as its two halves' kinds: context, removed, added or empty,
+// marked when some of its words are, after "replaced" when the row says that the one took the other's place.
 function rowsOf(el, out = []) {
   if (!el || typeof el !== "object") return out;
-  if (el.className === "diff-split-line") {
+  if (el.classList?.contains("diff-split-line")) {
     const kind = (half) => (find(half, (x) => x.className === "diff-change") ? "marked " : "") + half.className.slice("diff-half diff-half-".length);
-    out.push(el.children.map(kind).join(" | "));
+    out.push((el.classList.contains("diff-split-line-replaced") ? "replaced: " : "") + el.children.map(kind).join(" | "));
     return out;
   }
   for (const c of [el.children || []].flat(Infinity)) rowsOf(c, out);
@@ -91,22 +91,22 @@ const grown = ["global config (`.claude.json`), replacing servers of the same na
 
 test("drawing Split's lines", async (t) => {
   const cases = [
-    { name: "a changed line has what changed marked on both sides", lines: [context("x"), removed("count := 1"), added("count := 2")],
-      want: ["context | context", "marked removed | marked added"] },
-    { name: "an added line alone leaves the left empty", lines: [context("x"), added("y := 3")],
+    { name: "a replaced line has what changed marked on both sides", lines: [context("x"), removed("count := 1"), added("count := 2")],
+      want: ["context | context", "replaced: marked removed | marked added"] },
+    { name: "a line added alone leaves the left empty", lines: [context("x"), added("y := 3")],
       want: ["context | context", "empty | added"] },
-    { name: "a removed line alone leaves the right empty", lines: [removed("y := 3"), context("x")],
+    { name: "a line removed alone leaves the right empty", lines: [removed("y := 3"), context("x")],
       want: ["removed | empty", "context | context"] },
-    { name: "lines that differ entirely share a row on their own tints", lines: [removed("return fmt.Errorf(\"acknowledging\")"), added("}")],
-      want: ["removed | added"] },
+    { name: "a line that differs entirely from the one it replaced has no marks", lines: [removed("return fmt.Errorf(\"acknowledging\")"), added("}")],
+      want: ["replaced: removed | added"] },
     { name: "a line that grew a lot around its text has only its new words marked", lines: [removed(grown[0]), added(grown[1])],
-      want: ["removed | marked added"] },
+      want: ["replaced: removed | marked added"] },
     { name: "the longer run's other lines follow, the other side empty",
       lines: [removed("count := 1"), removed("return fmt.Errorf(\"acknowledging\")"), added("count := 2"), added("}"), added("ok := true")],
-      want: ["marked removed | marked added", "removed | added", "empty | added"] },
+      want: ["replaced: marked removed | marked added", "replaced: removed | added", "empty | added"] },
     { name: "more removed lines than added leave the right empty",
       lines: [removed("return fmt.Errorf(\"acknowledging\")"), removed("count := 1"), removed("ok := true"), added("}"), added("count := 2")],
-      want: ["removed | added", "marked removed | marked added", "removed | empty"] },
+      want: ["replaced: removed | added", "replaced: marked removed | marked added", "removed | empty"] },
     { name: "runs apart from each other pair within themselves",
       lines: [removed("count := 1"), context("x"), added("count := 2")],
       want: ["removed | empty", "context | context", "empty | added"] },

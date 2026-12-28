@@ -154,14 +154,16 @@ button.code-line-number { cursor: pointer; }
 .diff-comment .icon svg { width: var(--space-12); height: var(--space-12); }
 :is(.diff-line, .diff-half):hover > .diff-comment, .diff-comment:focus-visible { opacity: 1; }
 
-/* Diff split line: the same line before beside after, each half on its own tint, and on the canvas where it has no line.
-   A long line wraps inside its half, so that both stay in step. */
+/* Diff split line: the same line before beside after. A line and what replaced it (Kind=Replaced) are both blue, with
+   their changed words marked as in one column; one removed or added alone is on its own tint, beside the canvas. A long
+   line wraps inside its half, so that both stay in step. */
 .diff-lines-split { overflow-x: visible; }
 .diff-split-line, .diff-gap-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 :is(.diff-split-line, .diff-gap-split) > :last-child { border-left: 1px solid var(--color-border-default); }
 .diff-half > .diff-sign { width: 18px; }
 .diff-half > .diff-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .diff-half-empty { background: var(--color-bg-canvas); }
+.diff-split-line-replaced > .diff-half { background: var(--color-status-info-bg); }
 
 /* Diff gap: the unchanged lines that a change leaves out, as the row between two of its hunks: over the numbers, the
    buttons that show more of them, then where the next hunk is. In two columns it says the same on each side. */

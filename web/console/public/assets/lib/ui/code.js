@@ -180,11 +180,12 @@ export function diffLine(line, changes, comment) {
 }
 
 // diffSplitLine is a Diff split line: before and after are each { line, changes, comment }, as diffLine takes them, or
-// null for a side with no line at this place.
+// null for a side with no line at this place. A removed line beside an added one was replaced by it (Kind=Replaced).
 export function diffSplitLine(before, after) {
   const half = (side, number) => side ? h("div", { class: "diff-half diff-half-" + side.line.kind }, diffNumber(side.line[number]), diffSign(side.line.kind), diffText(side.line, side.changes))
     : h("div", { class: "diff-half diff-half-empty" });
-  const row = h("div", { class: "diff-split-line" }, half(before, "oldLine"), half(after, "newLine"));
+  const replaced = before?.line.kind === "removed" && after?.line.kind === "added";
+  const row = h("div", { class: replaced ? "diff-split-line diff-split-line-replaced" : "diff-split-line" }, half(before, "oldLine"), half(after, "newLine"));
   [before, after].forEach((side, i) => { if (side?.comment) row.children[i].prepend(commentButton(side.comment, row)); });
   return row;
 }

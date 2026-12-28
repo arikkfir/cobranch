@@ -831,9 +831,9 @@ function unifiedRows(lines, drafter, below) {
 }
 
 // splitRows are lines with the old beside the new: context on both sides, and a removed line beside the added line at
-// its place in the change (changeRows), each marking what changed from the other when they are alike; a line with none at
-// its place has the other side empty. What shows below a line spans both. With drafter, a removed line takes a comment
-// on the old side and every other line on the new.
+// its place in the change, which replaced it (changeRows), each marking what changed from the other when they are
+// alike; a line with none at its place has the other side empty. What shows below a line spans both. With drafter, a
+// removed line takes a comment on the old side and every other line on the new.
 function splitRows(lines, drafter, below) {
   const changes = lineChanges(lines);
   const half = (l, takesComment) => l && { line: l, changes: changes.get(l), comment: takesComment ? drafter?.comment(l) : null };
