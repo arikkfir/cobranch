@@ -84,6 +84,12 @@ button.code-line-number { cursor: pointer; }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
 .diff-card-header > .checkbox { flex: none; font: var(--text-small-regular); }
 :is(.diff-card-header, .changed-file) > .spacer { flex: 1; }
+/* On a phone the header's controls go under the file's path, which they would push out. */
+@media (max-width: 768px) {
+  .diff-card-header { flex-wrap: wrap; }
+  .diff-card-path { flex: 1 1 50%; }
+  .diff-card-header > .spacer { display: none; }
+}
 .diff-card-folded > :not(.diff-card-header) { display: none; }
 .diff-card-folded > .diff-card-header { border-bottom-color: transparent; border-radius: var(--radius-4xl); }
 /* What a card says in place of lines, or above them. */
