@@ -27,7 +27,7 @@
 .button-s { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 11px; font: var(--text-small-medium); }
 .button-xs { --action-icon: var(--space-12); gap: var(--space-6); height: var(--size-control-xs); padding: 0 9px; font: var(--text-caption-medium); }
 /* A hovered button is a tinted ground for the avatar or the tags in it. */
-.button:hover > * { --fill-bg: var(--color-bg-surface); }
+.button:hover:not(:disabled, [aria-busy="true"]) > * { --fill-bg: var(--color-bg-surface); }
 
 /* Icon button: one icon in a circle. */
 .icon-button { padding: 0; border-radius: var(--radius-full); }
@@ -48,11 +48,14 @@
 .button-ghost, .icon-button-ghost { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
 .button-ghost, .icon-button-soft { color: var(--color-fg-muted); }
 .icon-button-ghost { color: var(--color-fg-subtle); }
-:is(.button-ghost, .icon-button-soft, .icon-button-ghost):hover { color: var(--color-fg-default); }
+:is(.button-ghost, .icon-button-soft, .icon-button-ghost):hover:not([aria-busy="true"]) { color: var(--color-fg-default); }
 .button-danger { --action-ground: var(--color-status-danger-bg); --action-veil-hovered: var(--color-bg-veil); color: var(--color-status-danger-fg); }
 .button-destructive { --action-ground: var(--color-action-danger-bg); --action-ground-hovered: var(--color-action-danger-bg-hover); color: var(--color-action-danger-fg); }
-/* A Ghost that stays on, such as Blame, is Soft while it's on. */
-:is(.button-ghost, .icon-button-ghost)[aria-pressed="true"] { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); color: var(--color-fg-default); }
+/* One that stays on: a Ghost, such as Blame, is Soft while it's on, and an Outlined one, such as Conversation, lies on
+   bg/sunken. */
+:is(.button-ghost, .icon-button-ghost, .icon-button-outlined)[aria-pressed="true"] { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); }
+.button-ghost[aria-pressed="true"] { color: var(--color-fg-default); }
+.icon-button-ghost[aria-pressed="true"] { color: var(--color-fg-muted); }
 
 /* Disabled, which its title says why. A busy one is disabled too, and keeps its colours (showBusy in lib/ui/actions.js). */
 :is(.button, .icon-button, .segment):disabled:not([aria-busy="true"]) { color: var(--color-fg-disabled); cursor: default; }

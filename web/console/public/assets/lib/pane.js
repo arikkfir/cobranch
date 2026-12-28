@@ -33,7 +33,7 @@ let pinned = false; // whether it stays on its subject while the viewer moves to
 let drawn = null; // { key, stop } of the conversation drawn, while the pane is open
 let draft = null; // the text compose leaves for the composer of the page's conversation, until the pane draws it
 const pane = h("aside", { class: "app-pane", "aria-label": "Conversation", hidden: !opened() });
-const toggle = iconButton("message-square", "Conversation", { type: "outlined", size: 32, class: "app-pane-toggle", title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()), onclick: () => setOpen(pane.hidden) });
+const toggle = iconButton("message-square", "Conversation", { type: "outlined", size: 32, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()), onclick: () => setOpen(pane.hidden) });
 
 // The pane's shortcut opens and closes it from anywhere on a page that has one, its own composer included.
 addEventListener("keydown", (e) => togglePane(e, toggle, pane, setOpen));
