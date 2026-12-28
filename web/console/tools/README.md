@@ -93,6 +93,7 @@ node web/console/tools/shots/check.js
 
 It names each page as it is done, with what is wrong with it: an error the page threw or logged, a landmark it lacks, a document or a linked message it doesn't draw as it should. After the last page it names each `var(--…)` without a fallback that nothing defines, with the stylesheet that uses it.
 
-- **A page under `pages/org/` or `pages/repo/` is opened at its module's own address,** with no line to add. Any other goes in `shots/pages.json`: one of something, such as a commit or an issue, a view of a page (`?tab=changes`) or one a visitor sees.
+- **A page under `pages/org/` or `pages/repo/` is opened at its module's own address,** with no line to add, and fails when another shows there. Any other goes in `shots/pages.json`: one of something, such as a commit or an issue, a view of a page (`?tab=changes`) or one a visitor sees.
+- **A module whose own address leads to another page** says so in `movedPaths` of `check.js`: one that moved, or one of something, whose address without it shows the page above.
 - **A page is checked once it is drawn:** its main part holds something, nothing on it is busy or hidden until a read answers, its documents and their diagrams are whole, and no read that would draw more of it is in flight.
 - **A document's styles** are the elements `styledElements` of `check.js` names, each with a property that is the browser's own when the Console's rules don't reach the element.

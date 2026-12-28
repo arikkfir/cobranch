@@ -164,7 +164,7 @@ Job `test-console` opens every page of the Console in Chromium, light and dark. 
 | A README or an MDX page drawn without its styles | An element whose style is the browser's own |
 | A link to a message (`#message-`) that doesn't open its thread | The message is visible, in a resolved thread, which is folded otherwise |
 
-- **Every page, by itself.** The job takes the pages' addresses from the names of the Console's modules, as the Console does, and those that need more, such as a commit's, from `web/console/tools/shots/pages.json`.
+- **Every module's page, by itself.** The job takes the pages' addresses from the names of the Console's modules, as the Console does, and those that need more, such as a commit's, from `web/console/tools/shots/pages.json`. A page that shows at another address than its own fails the job, unless `movedPaths` of `check.js` names where it leads: a page that moved, or one of something, such as a commit, without it.
 - **Nothing sleeps.** The script asks each server whether it is ready, and a page is checked once it says it is drawn.
 - **It runs the stack's own files.** The pod gives each of the stack's names an address of its own (`hostAliases`), so `dev/stack.env`, `dev/seed.sh` and `dev/front.Caddyfile` serve Compose and the job alike.
 - **What the demo data can't show yet** isn't checked: a run's page and its live log following its end, an environment and its deliveries, an agent and its task, an artifact, an archived branch, an epic's page, and diagrams and mentions in a document. Each is a line of `pages.json`, or a check beside those above, once the data has it.

@@ -22,11 +22,27 @@ const styledElements = {
 };
 
 // modulePaths are the paths of the Console's page modules, which it finds by their files' names (lib/assets.js), so that
-// a new page is checked with no line in pages.json. One whose page is of something, such as a commit, or moved shows
-// another. Those of pages/ itself are in pages.json: the router names most of them (lib/router.js).
+// a new page is checked with no line in pages.json. Those of pages/ itself are in pages.json: the router names most of
+// them (lib/router.js).
 const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website" }).flatMap(([directory, parentPath]) =>
   readdirSync(join(import.meta.dirname, "../../public/assets/pages", directory), { recursive: true })
     .filter((file) => file.endsWith(".js")).map((file) => `${parentPath}/${file.slice(0, -".js".length)}`.replace(/\/index$/, "")));
+
+// movedPaths are the modules' paths that lead to another page, each with that page's: one that moved, or one of something,
+// such as a commit, which its path alone doesn't name. pages.json opens the pages of something that the demo data has.
+const movedPaths = {
+  "/acme/api-keys": "/acme/settings/api-keys",
+  "/acme/members": "/acme/settings/members",
+  "/acme/roles": "/acme/settings/roles",
+  "/acme/secrets": "/acme/settings/secrets",
+  "/acme/tasks": "/acme/agents",
+  "/acme/website/access": "/acme/website/settings/access",
+  "/acme/website/archived": "/acme/website",
+  "/acme/website/blob": "/acme/website",
+  "/acme/website/changes": "/acme/website",
+  "/acme/website/commit": "/acme/website",
+  "/acme/website/secrets": "/acme/website/settings/secrets",
+};
 
 // unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
 // browser itself would have it.
@@ -64,7 +80,7 @@ async function styleVariables() {
 
 // check opens a page in a browser context of its own, so that none depends on another, and answers its problems and its
 // styles' variables.
-async function check(browser, { user, storageState, path, listed, colorScheme }) {
+async function check(browser, { user, storageState, path, colorScheme }) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, colorScheme });
   const problems = [];
   let variables = { definedNames: [], uses: [] };
@@ -79,7 +95,7 @@ async function check(browser, { user, storageState, path, listed, colorScheme })
       if (message.type() === "error" && !(user === null && url === consoleURL + "/api/v1/me")) problems.push(`${message.text()} ${url}`);
     });
     await open(page, path);
-    if (listed && page.url() !== consoleURL + path) problems.push("showed " + page.url());
+    if (page.url() !== consoleURL + (movedPaths[path] ?? path)) problems.push("showed " + page.url());
     const missingRoles = [];
     for (const role of pathsOutsideShell.includes(path) ? ["main"] : ["banner", "navigation", "main"]) {
       if (await page.getByRole(role).count() === 0) missingRoles.push(role);
@@ -97,9 +113,8 @@ async function check(browser, { user, storageState, path, listed, colorScheme })
   return { problems, variables };
 }
 
-// The pages pages.json lists, which show at the very address it gives, and then the modules' own.
-const pages = Object.values(pageSets).flatMap(({ user, paths }) => paths.map((path) => ({ user, path, listed: true })));
-pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "owner" && page.path === path)).map((path) => ({ user: "owner", path, listed: false })));
+const pages = Object.values(pageSets).flatMap(({ user, paths }) => paths.map((path) => ({ user, path })));
+pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "owner" && page.path === path)).map((path) => ({ user: "owner", path })));
 
 const started = Date.now();
 const definedNames = new Set(), sourceByUsedName = new Map();
