@@ -77,12 +77,12 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 <Flow
   id="fig-local-stack"
   title="One address over HTTP/2, each server under a path, everything but the build in containers"
-  label="The browser and shots.js reach Caddy at localhost on the stack's port, over HTTP/2. Caddy passes /api, /graphql, /auth and /git to their servers and the rest to the Console, which serves the checkout's own files. The servers and the push worker run the binary built from the checkout, on PostgreSQL, after the migrate step added the schema and the demo data. The seed step then pushes the demo history with the chart's script"
+  label="The browser, shots.js and check.js reach Caddy at localhost on the stack's port, over HTTP/2. Caddy passes /api, /graphql, /auth and /git to their servers and the rest to the Console, which serves the checkout's own files. The servers and the push worker run the binary built from the checkout, on PostgreSQL, after the migrate step added the schema and the demo data. The seed step then pushes the demo history with the chart's script"
   groups={[
       { x: 196, y: 8, w: 556, h: 264, label: 'Docker Compose, a project per checkout' },
     ]}
   nodes={[
-      { id: 'browser', x: 8, y: 40, w: 132, h: 60, title: 'Browser', lines: ['or `shots.js`'] },
+      { id: 'browser', x: 8, y: 40, w: 132, h: 60, title: 'Browser', lines: ['or a tool of `shots/`'] },
       { id: 'front', x: 212, y: 40, w: 132, h: 60, title: '`front`', lines: ['Caddy: TLS, HTTP/2'], tone: 'accent' },
       { id: 'console', x: 408, y: 40, w: 160, h: 60, title: '`console`', lines: ['the checkout’s files'] },
       { id: 'servers', x: 408, y: 124, w: 160, h: 60, title: 'Servers, push worker', lines: ['the checkout’s binary'] },
@@ -103,6 +103,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 - **HTTP/2, so TLS.** A browser opens six HTTP/1.1 connections to a host at most. The Console's reads that wait for a change hold them all, and its pages then stay empty at random.
 - **The binary and the npm modules are built on the machine,** with Go's and npm's own caches, and mounted. Building the images would start from colder caches, and fails behind a proxy that signs certificates of its own, which containers don't trust.
 - **The demo history has one script,** `chart/cobranch/files/push-website.sh`, which the chart's seed Job and the stack both run.
+- **What configures the servers is in `dev/stack.env`,** which job [`test-console`](#the-console-in-a-browser) starts the same stack with, where there is no Docker.
 - **Nothing sleeps.** Each container's health check says when it serves, and Compose starts what needs it then.
 - **The controller, the mirror worker, the MCP and Admin servers and the Back-office stay out:** the first needs a cluster, and the Console's pages need none of them to draw.
 
@@ -123,6 +124,51 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 The Go jobs start from `main`'s Go caches, so a run downloads and compiles only what its commit changed. They are six archives of bucket `arikkfir-cobranch-ci-cache`, `main/go/<cache>.tar.zst`: `mod`, the modules; Go's build caches of the generators (`generate`), the static binaries (`build`), the tests with the race detector (`race`) and golangci-lint with `go vet` (`lint`); and golangci-lint's own (`golangci`). Each job restores only those its steps use (`ci/go-cache-restore.sh`), and image `cobranch`'s build finds `mod` and `build` mounted where its Dockerfile keeps Go's caches. Without an archive, a cache starts cold. Nightly, at `main`'s tip, job `warm` compiles what the jobs compile, as they compile it, and saves the archives (`ci/go-cache-save.sh`).
 
 A job that names `cloud.google` is [signed in to Google](./job-cloud-access.mdx) as itself. The scripts speak to Cloud Storage and the registry with curl and helm, so `ci/google-token.sh` trades the run's ID token for an access token. Which job may do what there is `kfirs/infra`'s to say ([pool `cobranch-kfirs`](https://cobranch.app/kfirs/infra/blob/main/docs/terraform/gcp.mdx#user-content-pool-cobranch-kfirs)).
+
+### The Console in a browser
+
+Job `test-console` opens every page of the Console in Chromium, light and dark. Node's tests of the Console draw no page: a stylesheet that names a token nobody defines, or a class renamed in one of its two places, passes them all. The job starts the [local stack](#the-local-stack) from what job `images` kept for the same commit, so it builds nothing, and checks the very files the delivery ships.
+
+<Flow
+  id="fig-test-console"
+  title="One pod: the images' files, the stack's processes and the browser"
+  label="Job images keeps images cobranch and cobranch-console. In the pod of job test-console, step images unpacks both, as root. The test container then runs the servers and the push worker from the first image's binary, on a PostgreSQL sidecar, the Console from the second image's files, and Caddy before them at localhost, over HTTP/2. check.js opens every page through Caddy in Chromium, and the servers' logs are kept as artifact stack-logs"
+  groups={[
+      { x: 196, y: 8, w: 556, h: 264, label: 'The pod of job `test-console`' },
+    ]}
+  nodes={[
+      { id: 'keeper', x: 8, y: 40, w: 132, h: 60, title: 'Job `images`', lines: ['keeps two images'] },
+      { id: 'unpack', x: 212, y: 40, w: 132, h: 60, title: 'Step `images`', lines: ['unpacks them'] },
+      { id: 'servers', x: 408, y: 40, w: 160, h: 60, title: 'Servers, push worker', lines: ['a loopback address each'] },
+      { id: 'postgres', kind: 'store', x: 608, y: 40, w: 132, h: 60, title: '`postgres`', lines: ['a sidecar'] },
+      { id: 'check', x: 212, y: 140, w: 132, h: 60, title: '`check.js`', lines: ['Playwright, Chromium'] },
+      { id: 'front', x: 408, y: 140, w: 160, h: 60, title: '`front`', lines: ['Caddy: TLS, HTTP/2'], tone: 'accent' },
+      { id: 'console', x: 608, y: 140, w: 132, h: 60, title: '`console`', lines: ['the image’s files'] },
+      { id: 'logs', x: 408, y: 220, w: 332, h: 40, title: 'Artifact `stack-logs`', dashed: true },
+    ]}
+  edges={[
+      { from: 'keeper', to: 'unpack' },
+      { from: 'unpack', to: 'servers', label: 'binary' },
+      { from: 'servers', to: 'postgres' },
+      { from: 'check', to: 'front', label: 'HTTP/2' },
+      { from: 'front', to: 'servers', label: '/api …' },
+      { from: 'front', to: 'console', label: '/' },
+    ]}
+/>
+
+| Fails on | How it is seen |
+| --- | --- |
+| An uncaught error, or an error in the console, a module or stylesheet that fails to load among them | Chromium's own events |
+| A page that isn't there: without its `main`, or, in the shell, without its banner or navigation; another page in its place; or nothing drawn within 30 seconds | The landmarks' roles, the page's address and the [signal](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/README.md#the-check-of-every-page) that it is drawn |
+| `var(--x)` that nothing defines | The rules of every stylesheet and document frame, over all the pages |
+| A README or an MDX page drawn without its styles | An element whose style is the browser's own |
+| A link to a message (`#message-`) that doesn't open its thread | The message is visible, in a resolved thread, which is folded otherwise |
+
+- **Every page, by itself.** The job takes the pages' addresses from the names of the Console's modules, as the Console does, and those that need more, such as a commit's, from `web/console/tools/shots/pages.json`.
+- **Nothing sleeps.** The script asks each server whether it is ready, and a page is checked once it says it is drawn.
+- **It runs the stack's own files.** The pod gives each of the stack's names an address of its own (`hostAliases`), so `dev/stack.env`, `dev/seed.sh` and `dev/front.Caddyfile` serve Compose and the job alike.
+- **What the demo data can't show yet** isn't checked: a run's page and its live log following its end, an environment and its deliveries, an agent and its task, an artifact, an archived branch, an epic's page, and diagrams and mentions in a document. Each is a line of `pages.json`, or a check beside those above, once the data has it.
+- **It ends in time:** on 2026-12-28, 152 pages took 280 to 335 CPU seconds, under three minutes of the two cores it requests, and 1.1 GiB of memory at most. The slowest required job, `lint`, took 6 min 41 s. That was on a machine other work kept busy, where a run took 4 to 8 minutes: its first runs in CI say what it takes there, and size it again.
 
 ## Releases
 
@@ -154,6 +200,10 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 | Moved to cobranch.app in one sitting, with shortcuts | Nobody used Cobranch yet (owner, 2026-12-23), so downtime cost nothing and a rehearsal bought nothing; each shortcut has an issue |
 | Nine jobs side by side, each a pod | The branch waits for its slowest job, not their sum; a job's steps are its pod's init containers, in order |
 | The images built once, by job `images`, and copied by the delivery | The merge queue's candidate is the commit `main` moves to, so its images are `main`'s: nothing builds twice, and the build holds no registry credential |
+| The Console's pages opened on the images job `images` kept | They are the files the delivery ships, and the job builds nothing: it waits for `images`, then takes minutes | A build of its own, as `dev/stack.sh` does, which compiles for minutes what is already there; the Console's files from the checkout, which misses what its image leaves out |
+| The stack as processes of the browser's container | A job has no Docker, and one script starts them, where a container each would need an image, a probe and resources | The images run as sidecars, which takes them pushed to a registry first |
+| Playwright's own image, by digest, with Playwright in a package of its own | A version of Playwright drives one build of Chromium, which the image of that version holds; the Console image's `npm ci` stays without it | Chromium from a distribution's packages, whose version Playwright doesn't know; Playwright among the Console's packages |
+| A document's styles compared with the browser's own | A look that changes by design, as tokens do, changes no check, and a class that lost its rules fails | Pictures compared pixel by pixel, which every change of the design fails, and fonts and times too |
 | The chart linted, not installed | A throwaway cluster needs a privileged container, which no job may have ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)) |
 | A job pushes `main`'s chart | No delivery root publishes a chart, and none has a value that orders `main`'s commits ([ENG-621](https://linear.app/arikkfir/issue/ENG-621)) |
 | The Go caches stay in their bucket, through the same scripts | Jobs have no cache of their own ([ENG-622](https://linear.app/arikkfir/issue/ENG-622)); a cold run compiles for over half an hour |
@@ -168,12 +218,23 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 - The images are built without a credential and pushed by the delivery, which builds nothing.
 - A missing, unreadable or corrupt archive leaves its cache cold, never the run failed; a save that fails keeps the last one, and without a push to `main` it expires after 14 days.
 - A commit's jobs gate its delivery, and a delivery's annotation triggers no job yet ([ENG-624](https://linear.app/arikkfir/issue/ENG-624)). So job `chart` runs on `main`'s push, before the delivery: an installation that follows `main` rolls the chart out, and its new pods wait a few minutes for their images. If `chart` fails, the delivery fails, and the old pods serve: rerun it, or merge the fix. Job `warm` would hold the delivery for up to an hour, so it runs nightly at `main`'s tip, and by hand: the caches are up to a day behind `main`. A run that starts while `main`'s tip is still being delivered joins that commit's jobs, and holds or fails its delivery as any of them would: a merge in the minutes before 02:00 UTC, or a start by hand before `main` is delivered.
+- Job `test-console` runs a branch's own pages in Chromium without a sandbox, which a container can't give it, as a user that isn't root and holds no capability. It holds no credential but the run's own token. Only step `images` runs as root: kaniko writes its layers for root alone.
+- Started by hand at `main`'s tip before it is delivered, `test-console` holds or fails that delivery, as `warm` does.
+- `test-console` finds a server's error as the page's, which names the address that failed; the servers' logs, artifact `stack-logs` of the failed run, say why.
 - A chart that lints but breaks on install is first seen on cobranch.app ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)), where Helm rolls it back by hand ([runbook](https://cobranch.app/kfirs/infra/blob/main/docs/runbooks/cobranch-app.md)).
 - A job that fails or is cancelled in the merge queue takes its branch out of the queue.
 
 ## Rollout
 
 Moved on 2026-12-23 ([ENG-619](https://linear.app/arikkfir/issue/ENG-619), [the plan](./move-to-cobranch-app.mdx)): `kfirs/infra` granted the repository's delivery and jobs their Google roles, `main` and `v0.0.1` were pushed to `kfirs/cobranch`, a branch replaced `.octomaton.yaml` and `.tekton/` with `cobranch.yaml`, and GitHub's repository became a mirror.
+
+Job `test-console` becomes required in three steps, each a branch of its own, so that a check nobody has seen fail wrongly never holds a merge:
+
+| Step | What `cobranch.yaml` says | It moves on once |
+| --- | --- | --- |
+| 1. By hand, today | `on: {manual: {}}` | It passed on branches that touch the Console, and the time and memory it took there match its requests |
+| 2. On every push | `on: {push: …}`, as the other jobs | A week of pushes shows no failure that isn't the Console's |
+| 3. Required | Its name among `main`'s `annotations` | |
 
 ## Open questions
 
