@@ -6,6 +6,7 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 class Element {
   constructor(tagName) {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    if (tagName === "input") this.value = "";
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }

@@ -139,14 +139,19 @@ function headCell({ name, says, number = false, sorted, sort, resize, width, ...
     resize ? h("span", { class: "table-resize", "aria-hidden": "true", onpointerdown: resize }) : null);
 }
 
+// shownColumns are the columns that a page gives, each its name or what headCell takes, without those it leaves out.
+const shownColumns = (columns) => columns.filter(Boolean).map((column) => (typeof column === "string" ? { name: column } : column));
+// tableHead is the head of a Table of columns, which a page that sorts its table draws again for another order.
+export const tableHead = (columns) => h("thead", {}, h("tr", {}, shownColumns(columns).map(headCell)));
+
 // table is a Table, which label names, of the columns, each its name or what headCell takes, and body, a tableBody or
 // several, one for each group of its rows. fixed keeps the columns at the widths their page gives them, or at their
 // own, whatever they hold. Narrower than its columns, it scrolls sideways.
 export function table(label, columns, body, { fixed = false, class: layoutClass, ...attrs } = {}) {
-  const shown = columns.filter(Boolean).map((column) => (typeof column === "string" ? { name: column } : column));
+  const shown = shownColumns(columns);
   return h("div", { class: classes("table", fixed && "table-fixed", layoutClass), ...attrs }, h("table", { "aria-label": label },
     shown.some(({ width }) => width) ? h("colgroup", {}, shown.map(({ width }) => h("col", { style: width ? "width: " + width : null }))) : null,
-    h("thead", {}, h("tr", {}, shown.map(headCell))), body));
+    tableHead(shown), body));
 }
 export const tableBody = (rows = []) => h("tbody", {}, rows);
 

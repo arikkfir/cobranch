@@ -7,7 +7,7 @@ import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
-import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
+import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
@@ -75,10 +75,11 @@ const nothingPublic = (org) => emptyState("globe", "Nothing public yet", org.nam
 // lastPush is when a repository's last push was recorded, as the table sorts it: never pushed last.
 const lastPush = (r) => (r.summary?.lastPushAt ? Date.parse(r.summary.lastPushAt) : 0);
 
-// The orders the sort button steps through, each with its label and how it compares two repositories.
+// The orders the sort button steps through, each with its label, the column it sorts by, which way, and how it compares
+// two repositories.
 const orders = [
-  { label: "Last push", compare: (a, b) => lastPush(b) - lastPush(a) || a.slug.localeCompare(b.slug) },
-  { label: "Name", compare: (a, b) => a.slug.localeCompare(b.slug) },
+  { label: "Last push", column: "Last push", sorted: "descending", compare: (a, b) => lastPush(b) - lastPush(a) || a.slug.localeCompare(b.slug) },
+  { label: "Name", column: "Repository", sorted: "ascending", compare: (a, b) => a.slug.localeCompare(b.slug) },
 ];
 
 // repositoriesTable is the repositories in list as Filters over a Table: by its last push first, or by name, filtered
@@ -88,9 +89,15 @@ export function repositoriesTable(org, list, withVisibility = true) {
   const rows = new Map(list.map((r) => [r, repositoryRow(org, r, withVisibility)]));
   const body = tableBody();
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No repository matches.");
-  const listing = table("Repositories", ["Repository", withVisibility ? "Visibility" : null, "Default branch", "Open branches", "Status", "Last push"], body, { class: "repositories-table" });
   let order = 0;
-  const sort = secondaryButton([], { size: "xs", title: "Change the order", onclick: () => { order = (order + 1) % orders.length; draw(); } });
+  const columns = () => ["Repository", withVisibility ? "Visibility" : null, "Default branch", "Open branches", "Status", "Last push"]
+    .map((name) => (name === orders[order].column ? { name, sorted: orders[order].sorted } : name));
+  const listing = table("Repositories", columns(), body, { class: "repositories-table" });
+  const sort = secondaryButton([], { size: "xs", title: "Change the order", onclick: () => {
+    order = (order + 1) % orders.length;
+    listing.querySelector("thead").replaceWith(tableHead(columns()));
+    draw();
+  } });
   const filter = h("input", { type: "search", placeholder: "Filter repositories", "aria-label": "Filter repositories", oninput: () => draw() });
   const draw = () => {
     const q = filter.value.trim().toLowerCase();
