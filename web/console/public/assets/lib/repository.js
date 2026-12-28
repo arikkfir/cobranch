@@ -14,10 +14,6 @@ import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 
-// A repository's slug in a form: 1 to 100 lowercase letters, digits, dots, underscores and hyphens, from a letter
-// or digit. The API refuses the rest: a slug ending in .git, and the organization's own pages.
-export const repoSlugInput = (value) => h("input", { name: "slug", required: true, value, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", maxlength: 100 });
-
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
 // viewer's own, private to them, where the agents they ask work in the repository.
 const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "/" + repo.slug, repo.slug, true, "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", orgCan);

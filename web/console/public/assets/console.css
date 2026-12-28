@@ -66,22 +66,6 @@ main.card .btn-primary:hover { border-color: var(--color-action-primary-bg-hover
 .row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
 .row.start { justify-content: flex-start; }
 .demo { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); display: grid; gap: var(--space-8); }
-form { display: grid; gap: var(--space-8); }
-form.inline { grid-template-columns: 1fr auto; align-items: end; }
-form.inline.with-role { grid-template-columns: 1fr auto auto; }
-label { display: grid; gap: var(--space-4); font: var(--text-body-medium-strong); }
-label span { color: var(--color-fg-muted); font: var(--text-caption); }
-label.check { grid-template-columns: auto 1fr; align-items: center; gap: var(--space-8); }
-input, select, textarea {
-  padding: var(--space-6) var(--space-8);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-default);
-  background: var(--color-bg-surface);
-  color: var(--color-fg-default);
-  font: var(--text-body-medium);
-  width: 100%;
-}
-input::placeholder, textarea::placeholder { color: var(--color-fg-subtle); }
 :focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 .heading { display: grid; gap: var(--space-8); }
 .heading .row { justify-content: flex-start; }
@@ -119,4 +103,3 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .spacer { flex: 1; }
 .tabs { display: flex; gap: var(--space-4); }
 .tabs button[aria-pressed="true"] { border-color: var(--color-fg-link); color: var(--color-fg-link); }
-textarea { font: var(--text-code-medium); resize: vertical; }

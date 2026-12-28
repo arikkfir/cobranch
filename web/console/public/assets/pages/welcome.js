@@ -1,5 +1,6 @@
 import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
+import { input } from "../lib/forms.js";
 import { when } from "../lib/format.js";
 import { showCard, signOut } from "../lib/layout.js";
 import { readOrganizations } from "../lib/orgs.js";
@@ -24,11 +25,11 @@ export async function showWelcome() {
         h("button", { class: "btn btn-sm", type: "button", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }, "Decline"))))));
   }
   if (me.permissions.includes("orgs.create")) sections.push(await createOrganization(fail));
-  const joinSlug = h("input", { name: "slug", required: true, placeholder: "acme" });
-  const note = h("input", { name: "note", placeholder: "A word for its managers (optional)", maxlength: 500 });
+  const joinSlug = input({ name: "slug", required: true, placeholder: "acme" });
+  const note = input({ name: "note", placeholder: "A word for its managers (optional)", maxlength: 500 });
   sections.push(h("section", { class: "card card-body" }, h("h3", {}, "Ask to join"),
-    h("form", { onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
-      h("label", {}, "Organization slug", joinSlug), h("label", {}, "Note", note), h("div", {}, h("button", { class: "btn", type: "submit" }, "Ask to join"))),
+    h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
+      h("label", { class: "field" }, "Organization slug", joinSlug), h("label", { class: "field" }, "Note", note), h("div", {}, h("button", { class: "btn", type: "submit" }, "Ask to join"))),
     requests.length ? h("p", {}, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
   showCard(...sections);
 }
@@ -45,7 +46,7 @@ function usernameSection(fail) {
   };
   return h("section", { class: "card card-body" }, h("h3", {}, "Choose your username"),
     h("p", {}, "People and agents name you by it, as a required reviewer for one. We made one from your email: keep it or pick another."),
-    h("form", { onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, username.el, h("div", {}, h("button", { class: "btn btn-primary", type: "submit" }, "Save username"))));
+    h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, username.el, h("div", {}, h("button", { class: "btn btn-primary", type: "submit" }, "Save username"))));
 }
 
 // createOrganization is the form that creates an organization, with how many the viewer created against the most a
@@ -54,15 +55,15 @@ async function createOrganization(fail) {
   const orgUsage = (await api("GET", "/me/usage")).organizations;
   const count = (n) => n + (n === 1 ? " organization" : " organizations");
   const reached = orgUsage.limit > 0 && orgUsage.amount >= orgUsage.limit;
-  const slug = h("input", { name: "slug", required: true, placeholder: "acme", pattern: "[a-z0-9]+(-[a-z0-9]+)*", minlength: 2, maxlength: 39, disabled: reached });
-  const name = h("input", { name: "name", required: true, placeholder: "Acme", disabled: reached });
+  const slug = input({ name: "slug", required: true, placeholder: "acme", pattern: "[a-z0-9]+(-[a-z0-9]+)*", minlength: 2, maxlength: 39, disabled: reached });
+  const name = input({ name: "name", required: true, placeholder: "Acme", disabled: reached });
   const submit = reached
     ? h("p", { class: "caption" }, "You created " + count(orgUsage.amount) + ", and a user may create at most " + orgUsage.limit + " here. An administrator can create more for you.")
     : h("div", {}, h("button", { class: "btn btn-primary", type: "submit" }, "Create"));
   return h("section", { class: "card card-body" }, h("div", { class: "row" }, h("h3", {}, "Create an organization"),
     orgUsage.limit > 0 && !reached ? h("span", { class: "caption" }, "You created " + orgUsage.amount + " of " + count(orgUsage.limit)) : null),
-    h("form", { onsubmit: (e) => { e.preventDefault(); if (!reached) api("POST", "/orgs", { slug: slug.value, name: name.value }).then(reloadTo).catch(fail); } },
-      h("label", {}, "Name", name), h("label", {}, "Slug", h("span", {}, "Its URL: 2 to 39 lowercase letters, digits and hyphens."), slug), submit));
+    h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); if (!reached) api("POST", "/orgs", { slug: slug.value, name: name.value }).then(reloadTo).catch(fail); } },
+      h("label", { class: "field" }, "Name", name), h("label", { class: "field" }, "Slug", h("span", { class: "field-help" }, "Its URL: 2 to 39 lowercase letters, digits and hyphens."), slug), submit));
 }
 
 // reloadTo reloads the viewer's organizations and opens org.

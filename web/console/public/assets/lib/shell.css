@@ -210,17 +210,18 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .app-pane-composer { display: flex; align-items: flex-end; gap: var(--space-8); flex: none; margin: var(--space-8) var(--space-12) var(--space-12);
   padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); background: var(--color-bg-canvas); }
 .app-pane-composer:focus-within { box-shadow: var(--shadow-focus-ring); }
-.app-pane-composer textarea { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-body-small); resize: none; }
-.app-pane-composer textarea:focus-visible { box-shadow: none; }
+.app-pane-composer-text { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-body-small); resize: none; }
+.app-pane-composer-text:focus-visible { box-shadow: none; }
+.app-pane-composer-text::placeholder { color: var(--color-fg-subtle); }
 .app-pane-composer > .code-marks-box { flex: 1; }
-.app-pane-composer textarea:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.app-pane-composer-text:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .app-pane-composer[aria-disabled="true"] { border-color: var(--color-border-subtle); }
 /* The read-only note that takes the composer's place for a visitor: who writes here, beside a lock. */
 .app-pane-note { flex: none; padding: var(--space-8) var(--space-12) var(--space-12); }
 .app-pane-note p { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: var(--radius-md);
   background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-body-small); }
 .app-pane-note .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-.app-pane-composer textarea:disabled::placeholder { color: var(--color-fg-disabled); }
+.app-pane-composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
 /* Ask, at the composer's end, opens the organization's agents; the agent picked shows as its AI tag at the start, in
    Ask's place, whose × asks nobody again. A thread's reply is the same box, under its actions. */
 .app-pane-ask { display: inline-flex; align-items: center; gap: var(--space-4); flex: none; align-self: center; padding: 0; border: 0; background: none;
