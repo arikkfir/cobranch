@@ -39,7 +39,7 @@ The move is done when:
 - Every number on a screen comes from a read the server answers.
 - Each component is one class and one builder, and the old shell's modules and styles are gone.
 
-**Out of scope:** what the server has no such thing for ([Later](./flow/later.mdx)), and a new look for the [Back-office](./back-office.mdx), which takes the new tokens and nothing else.
+**Out of scope:** what the server has no such thing for, which is built after the move ([Later](./flow/later.mdx)), and a new look for the [Back-office](./back-office.mdx), which takes the new tokens and nothing else.
 
 ## Principles
 
@@ -185,7 +185,7 @@ Where each part of the sidebar, the top bar and the pane goes, the credit line a
 | The shell | Two                                                                                                            |
 | A page    | Three. The issue table, which holds one for each group in sight, merges them or has its exception written here |
 
-So the island reads its menus once and follows a list only while its menu is open. The browser job counts the requests and fails past the budget. An installation serves the Console over HTTP/2: over HTTP/1.1 a browser opens six connections to a host, and held reads use them up.
+So the island reads its menus once and follows a list only while its menu is open. The browser job counts the requests and fails past the budget. Held reads go to the REST API, so its address must be served over HTTP/2, and the Console's with it: over HTTP/1.1 a browser opens six connections to a host, and held reads use them up.
 
 ### Scrolling
 
@@ -200,9 +200,11 @@ Today `.app-content` scrolls. In Flow the document does, under the island. That 
 
 ### Redraw guards
 
-A page draws itself again when what it follows changes. It must not do that under a person's hands, so a redraw waits while a dialog or a menu is open. The rule today is any `.app-popover` in the document. The ask bar is always there: marked as one, it would hold back every redraw for good.
+A page draws itself again when what it follows changes. It must not do that under a person's hands, so a redraw waits while a dialog or a menu is open, or a field of the page is in use. For a menu, the rule today is any `.app-popover` in the document. The ask bar is always there: marked as one, it would hold back every redraw for good.
 
-- **Only what a redraw would destroy holds it:** an open dialog, or a menu whose button is inside `main.page`. `popover()` in `lib/menu.js` and the list of `lib/mentionmenu.js` say which by themselves.
+- **Only what a redraw would destroy holds it:** an open dialog, a menu that opened from the page, its heading included, and a field or an edited sentence of the page in use.
+- **The question is asked in one place.** Two modules ask the document themselves today: `writing()` in `lib/live.js`, for every page, and `idle()` in `lib/issuegroups.js`, for every table and board of issues. With the first changed alone, the lists of issues would stand still behind an open menu of the island. Both call one function.
+- **Each menu says where it opened from.** Four modules set the class: `popover()` in `lib/menu.js`, and by themselves `lib/mentionmenu.js` (the @ menu), `lib/code.js` (Go to file) and `lib/principal.js` (the card behind a name).
 - **The shell's own parts live outside `main.page`:** the island, the conversation host, the bar, its panel. No page draws them again, and none of them holds a page back.
 - **`keepingFilter` looks inside `main.page`** for the filter being typed in, not for the first search field of the document, which would be the island's or the bar's.
 
@@ -247,7 +249,7 @@ A slice is one thing the Console gains, in one or more branches, each of which l
 
 ```mermaid
 flowchart TB
-  G["Ground<br/>nothing anyone sees"] --> T["Tokens"]
+  G["Ground<br/>no change to the look"] --> T["Tokens"]
   T --> R["Restyle,<br/>a family at a time"]
   R --> I["Island"]
   I --> F["Facets"]
@@ -266,7 +268,7 @@ flowchart TB
   K --> A
 ```
 
-### Ground, with no change anyone sees
+### Ground, with no change to the look
 
 | Slice                    | Brings                                                                                                                | Needs                    |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------ |
@@ -305,17 +307,17 @@ Each merge keeps every link into a conversation working.
 
 Inside a lane the slices ship in this order, and each page's slice follows the server's read that feeds it. Four lanes start with a **Split**, a branch that moves code and changes nothing anyone sees, because their pages share a module: `pages/repo/branches.js` holds the branch's page and Files changed (Code and review), `pages/org/issues.js` the list and an issue (Issues), and the views of a log and of a transcript serve several pages (Runs and delivery, Agents).
 
-| Lane                 | Slices, in order                                                                                                                                         | Needs from other lanes                                        |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Runs and delivery    | Runs · Run · Environments · Deliveries                                                                                                                   | –                                                             |
-| Code and review      | Code · Branch · Archived branch · Review                                                                                                                 | The builders of Runs and delivery, before Branch              |
-| Issues               | Issue views · Issue table · Issue board · Issue panel · New issue · Labels · Issue · Journey · Plans · Epic                                              | –                                                             |
-| Settings             | General and Publication · Members and Roles · Keys, Apps and Secrets · Agents and Reviewers · Webhooks, Models and Usage · Repository settings · Account | An agent's Setup, before the agents' settings lose its editor |
-| Agents               | Agents · Agent · Task · Month · Repository agents                                                                                                        | –                                                             |
-| Home                 | Repository root · Root and Today · Activity · Repositories · New repository · Repository home · Branches list                                            | –                                                             |
-| Artifacts and public | Artifacts · Sign-in · Public pages · A person · Help                                                                                                     | Public pages after the lane Home                              |
+| Lane                 | Slices, in order                                                                                                                                         | Needs from other lanes                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Runs and delivery    | Split · Runs · Run · Environments · Deliveries                                                                                                           | –                                                                                  |
+| Code and review      | Split · Code · Branch · Archived branch · Review                                                                                                         | The builders of Runs and delivery, before Branch                                   |
+| Issues               | Split · Issue views · Issue table · Issue board · Issue panel · New issue · Labels · Issue · Journey · Plans · Epic                                      | –                                                                                  |
+| Settings             | General and Publication · Members and Roles · Keys, Apps and Secrets · Agents and Reviewers · Webhooks, Models and Usage · Repository settings · Account | An agent's Setup, before the agents' settings lose its editor                      |
+| Agents               | Split · Agents · Agent · Task · Month · Repository agents                                                                                                | –                                                                                  |
+| Home                 | Repository root · Root and Today · Activity · Repositories · New repository · Repository home · Branches list                                            | Month, which takes the Overview's figures, before Root and Today takes its address |
+| Artifacts and public | Artifacts · Sign-in · Public pages · A person · Help                                                                                                     | Public pages after the lane Home                                                   |
 
-- **Repository root needs nothing new.** Branches moves to `/<org>/<repo>/branches`, which draws the same list today. The root shows the README or the files, and `?state=archived` redirects with its filters. The statistics and the written overview join it in Repository home, once their reads are live.
+- **Repository root needs nothing new.** Branches moves to `/<org>/<repo>/branches`, which draws the same list today. The root shows the README, the files, or how to push the first ones, and `?state=archived` redirects with its filters. The statistics and the written overview join it in Repository home, once their reads are live.
 - **Sign-in is a branch of its own,** since the consent page protects people from a hostile app. Everything it says today stays: the app's name and host, where it sends them back to, the warning about a loopback address, the choice of access, and the reasons it can't ask ([MCP server](./mcp-server.mdx)). The drawing gains them first.
 - **Archived branch** goes with the lane Code and review: it draws the same diff, runs and conversation as a branch.
 
@@ -359,6 +361,7 @@ flowchart LR
 
 | Slice                                                    | Brings                                                                                                                                                                                      |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Breaking-change check                                    | A check that fails when `api/openapi.yaml` breaks a client of `main`'s. [It comes before any new read](#rules-for-the-servers-reads)                                                        |
 | Page names                                               | The new pages in the list of `PageView.page`, in one early branch, or their timings are refused                                                                                             |
 | Repository IDs on notifications                          | Issues and tasks wake their repository's readers, not only their organization's                                                                                                             |
 | Stops and spend                                          | `BranchStops`, one schema of a branch's six stops, for lists, issues, epics and the branch's page; a branch's number on an issue; a task's issue; what an issue, an epic and an agent spent |
@@ -375,13 +378,14 @@ flowchart LR
 
 **Audit** compares every screen with its drawing in both themes, walks the Console by keyboard, checks contrast and reduced motion, removes what no page uses any more, and reads the design pages through. It finds what slipped. It isn't where a dialog, a phone layout or a design page gets done.
 
-After it come the capabilities of [Later](./flow/later.mdx) that the owner picks, and overviews for directories ([L39](./flow/later.mdx)).
+After it come the capabilities of [Later](./flow/later.mdx), each with a design of its own. Which come first is [open question 1](#open-questions).
 
 ## Rules for the server's reads
 
 The [field table](./flow/fields.mdx) is what the reads are cut from. A field with no row isn't built, and a row that says Later isn't answered.
 
 - **A read merges just before the page that uses it.** The page's drawing settles what it answers. `/v1` only grows, so a field added too early stays for good.
+- **A check holds that promise.** There is none today, so the slice Breaking-change check comes before the first new read. It compares `api/openapi.yaml` with `main`'s, with a tool pinned to its version, and fails on a change that breaks a client.
 - **Every read has all its forms:** `api/openapi.yaml` first, GraphQL where the same object is there, an MCP tool or a listed exemption, its design page, and [the MCP server's](./mcp-server.mdx) when a tool changes.
 - **A visitor's answer leaves a closed field out.** It is absent, never zero and never empty, and the screen draws nothing for it. Each new table says whether visitors read it ([Public access](./public-access.mdx)).
 - **Each has tests for a member without the permission and for a visitor,** which look for what must not leak.
@@ -449,11 +453,12 @@ flowchart LR
   M -->|none| F["Record the failure,<br/>keep the last text"]
 ```
 
-A repository is **due** when all of this holds: it has no README, its organization has overviews on and a default model that counts, the row's head, model or prompt version isn't today's, some hours passed since the last text, and few enough tries failed at this head. So a missed notification, a crash and a new repository are the same case: a row that differs.
+A repository is **due** when all of this holds: `main` has a commit and no README, its organization has overviews on and a default model that counts, the row's head, model or prompt version isn't today's, some hours passed since the last text, and few enough tries failed at this head. So a missed notification, a crash and a new repository are the same case: a row that differs.
 
 | State         | When                                  | The page shows                                             |
 | ------------- | ------------------------------------- | ---------------------------------------------------------- |
 | –             | The repository has a README           | The README, and no word of overviews                       |
+| –             | `main` has no commit                  | How to push the first one, and no word of overviews        |
 | `off`         | The organization turned overviews off | No overview, and the switch for who may turn it on         |
 | `none`        | It has no default model that counts   | No overview, and the way to choose a model for who may     |
 | `writing`     | The first text is on its way          | That Cobranch is reading the code                          |
@@ -461,7 +466,8 @@ A repository is **due** when all of this holds: it has no README, its organizati
 | `failed`      | The last try got no usable answer     | The last text if there is one, and that a newer one failed |
 | `unavailable` | The installation has no Git server    | No overview                                                |
 
-- **A switch for the organization,** in Settings, Models, with the same in the REST API, GraphQL and MCP. It is audited and needs `org.manage`. Its text names the provider and says that source code is sent to it. Turned off, nothing more is sent, and the texts it wrote are deleted. Whether it starts on is [open question 3](#open-questions).
+- **A switch for the organization,** in Settings, Models, with the same in the REST API, GraphQL and MCP. It is audited and needs `org.manage`. Its text names the provider and says that source code is sent to it. Turned off, nothing more is sent, and the texts it wrote are deleted.
+- **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider from the day Overview generator is installed, until someone turns the switch off.
 - **One writer.** A row is claimed with `INSERT … ON CONFLICT` and a lease. The call's deadline is shorter than the lease, so a slow answer never finds another writer at work.
 - **It doesn't write at every push.** The files are boiled down to a digest: the tree, the manifests, the entry points, the largest files up to a limit. An unchanged digest is an unchanged text.
 - **What it spends is counted** whenever the provider reports it, the failed calls too, beside the icons' spend with its purpose named. It shows as the organization's.
@@ -471,15 +477,15 @@ Four of these states are drawn first, because the file lacks them: `failed`; `of
 
 **What could go wrong with it** is the reason it ships in three slices, closed to visitors until the last.
 
-| Threat                                                                                | What stops it                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A secret in the code reaches the provider                                             | Every file of the digest passes [the scanner's rules](./publication-check.mdx) first, and a file with a finding is left out                                                               |
-| Code goes to a provider nobody chose                                                  | It goes to the organization's own default model, at the address the installation gave for its provider, and only while the switch is on                                                   |
-| A file tells the model what to write                                                  | The answer is only ever text on a page: it calls no tool, starts no task and sets nothing                                                                                                 |
-| The answer holds a link or a picture that sends a reader, or their address, somewhere | Pictures and raw HTML are taken out before it is stored. A link stays only if it is relative and its path is in the commit's tree                                                         |
-| A private repository's text becomes public                                            | The table is closed to visitors. Public overviews opens it together with the publication check that reads it, whose version goes up, so no check from before clears a repository any more |
-| A text outlives what it was written from                                              | It is deleted when its commit leaves `main`, as when history is rewritten to take a secret out                                                                                            |
-| Cost runs away                                                                        | The hours between writings, the unchanged digest, the limit of failures, the digest's size                                                                                                |
+| Threat                                                                                | What stops it                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A secret in the code reaches the provider                                             | Every file of the digest passes [the scanner's rules](./publication-check.mdx) first, and a file with a finding is left out                                                                                                |
+| Code goes to a provider nobody chose                                                  | It goes to the organization's own default model, at the address the installation gave for its provider, and only while the switch is on. The switch starts on, says so, and ships a slice before the first text is written |
+| A file tells the model what to write                                                  | The answer is only ever text on a page: it calls no tool, starts no task and sets nothing                                                                                                                                  |
+| The answer holds a link or a picture that sends a reader, or their address, somewhere | Pictures and raw HTML are taken out before it is stored. A link stays only if it is relative and its path is in the commit's tree                                                                                          |
+| A private repository's text becomes public                                            | The table is closed to visitors. Public overviews opens it together with the publication check that reads it, whose version goes up, so no check from before clears a repository any more                                  |
+| A text outlives what it was written from                                              | It is deleted when its commit leaves `main`, as when history is rewritten to take a secret out                                                                                                                             |
+| Cost runs away                                                                        | The hours between writings, the unchanged digest, the limit of failures, the digest's size                                                                                                                                 |
 
 ## Tests and the browser job
 
@@ -532,20 +538,26 @@ Three or four branches are open at once, at most: each merge makes the others me
 
 ## Decisions
 
-| Decision                                                       | Why                                                                                                                                               | Rejected                                                                                              |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The Console moves in place                                     | Two consoles are two of every fix, and the second is never deleted                                                                                | A feature flag; a second tree of pages behind an address                                              |
-| Tokens change in one branch                                    | `sm`, `md` and `lg` mean other values in the new scale. One generated file can't hold both                                                        | Alias names for a while; old and new names side by side; renaming first and changing the values after |
-| Restyle by family, then the shell, then the pages              | Each merge is coherent alone: the look first on a layout people know                                                                              | A page at a time, old and new looks side by side for months; everything in one branch                 |
-| Look follows Figma, behaviour the written designs              | Read as "Figma wins", the drawing would bring in rebase, squash and rollback by accident. Read as "the designs win", it would forbid the redesign | One rule for both                                                                                     |
-| One owner of the message IDs                                   | A link must open one element, and a draft must survive a redraw                                                                                   | A board in each page, moved with it                                                                   |
-| The bar and the island are not popovers                        | A popover holds every redraw while it is open, and these always are                                                                               | Marking the ask bar as `.app-popover`                                                                 |
-| The document scrolls                                           | A phone's own bars hide, anchors and find work as anywhere, and the island floats over it                                                         | An inner scroller under the island                                                                    |
-| No comparison of pixels in CI                                  | Fonts, times and data move pixels, so the job would cry wolf until nobody listens                                                                 | Pictures approved by hand on every branch                                                             |
-| Each slice finishes its own dialogs, phone and pages of design | A sweep at the end meets a hundred half-done screens, and the designs lie until then                                                              | A slice for dialogs, one for phones, one for the design pages                                         |
-| Three reads for a repository's home                            | They wake at different times, cost differently and hide different fields                                                                          | One `/overview` operation                                                                             |
-| The overview is written by a loop over state                   | The next pass finds whatever an event, a crash or an outage missed                                                                                | Written while a push waits; a task of an agent; the push worker, which can't read objects             |
-| The palette finds names alone                                  | Search needs an index that follows every permission                                                                                               | A search box that finds some things and says nothing of the rest                                      |
+A date marks what the owner decided. The rest is this design's.
+
+| Decision                                                                                                      | Why                                                                                                                                                                | Rejected                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| The Console moves in place                                                                                    | Two consoles are two of every fix, and the second is never deleted                                                                                                 | A feature flag; a second tree of pages behind an address                                                       |
+| What the server lacks is built after the move (owner, 2026-12-28)                                             | The look lands on a stable base, and each capability then gets a design and a review of its own                                                                    | Each capability with its area, which makes every slice larger and the look later; leaving them out of the plan |
+| Today takes the Overview's place at `/<org>`, and `/` stays the home across organizations (owner, 2026-12-28) | Work happens in one organization at a time. `/` is where a person finds the others, and what is public ([Homepage](./homepage.mdx))                                | Today at `/`; Today beside the Overview, at an address of its own                                              |
+| The Month is at `/<org>/activity/month`                                                                       | `activity` is a page already, so no slug is reserved and no repository moves                                                                                       | `/<org>/month`                                                                                                 |
+| Tokens change in one branch                                                                                   | `sm`, `md` and `lg` mean other values in the new scale. One generated file can't hold both                                                                         | Alias names for a while; old and new names side by side; renaming first and changing the values after          |
+| Restyle by family, then the shell, then the pages                                                             | Each merge is coherent alone: the look first on a layout people know                                                                                               | A page at a time, old and new looks side by side for months; everything in one branch                          |
+| Look follows Figma, behaviour the written designs                                                             | Read as "Figma wins", the drawing would bring in rebase, squash and rollback by accident. Read as "the designs win", it would forbid the redesign                  | One rule for both                                                                                              |
+| One owner of the message IDs                                                                                  | A link must open one element, and a draft must survive a redraw                                                                                                    | A board in each page, moved with it                                                                            |
+| The bar and the island are not popovers                                                                       | A popover holds every redraw while it is open, and these always are                                                                                                | Marking the ask bar as `.app-popover`                                                                          |
+| The document scrolls                                                                                          | A phone's own bars hide, anchors and find work as anywhere, and the island floats over it                                                                          | An inner scroller under the island                                                                             |
+| No comparison of pixels in CI                                                                                 | Fonts, times and data move pixels, so the job would cry wolf until nobody listens                                                                                  | Pictures approved by hand on every branch                                                                      |
+| Each slice finishes its own dialogs, phone and pages of design                                                | A sweep at the end meets a hundred half-done screens, and the designs lie until then                                                                               | A slice for dialogs, one for phones, one for the design pages                                                  |
+| Three reads for a repository's home                                                                           | They wake at different times, cost differently and hide different fields                                                                                           | One `/overview` operation                                                                                      |
+| Overviews start on, wherever a default model is set (owner, 2026-12-28)                                       | A repository without a README opens on one. The [icons](./repository-icons.mdx) already send a README to that model, and the setting says that source code is sent | Off until someone turns them on                                                                                |
+| The overview is written by a loop over state                                                                  | The next pass finds whatever an event, a crash or an outage missed                                                                                                 | Written while a push waits; a task of an agent; the push worker, which can't read objects                      |
+| The palette finds names alone                                                                                 | Search needs an index that follows every permission                                                                                                                | A search box that finds some things and says nothing of the rest                                               |
 
 The written decisions this design reverses, with who agreed, are in [Reversed decisions](./flow/reversed-decisions.mdx).
 
@@ -556,7 +568,7 @@ The written decisions this design reverses, with who agreed, are in [Reversed de
 - **The consent page loses a warning.** What it says are rows of [the ledger](./flow/functions.mdx) (P14 to P19), and its tests hold each.
 - **A page stays blank.** The browser job fails on a module or a token that is missing. In a browser, a load that fails tries again ([Console](./console.mdx)), as today.
 - **Pages stop updating.** A guard that never lets go shows nothing wrong. A test holds a page's redraw while the bar and a menu of the island are open, and expects it to come.
-- **Held requests starve a page.** The budget holds in the browser job. An installation behind a proxy that speaks only HTTP/1.1 sees slow pages, today and after.
+- **Held requests starve a page.** The budget holds in the browser job. An installation whose REST API is behind a proxy that speaks only HTTP/1.1 sees slow pages, today and after.
 - **The model is down, or answers nonsense.** The last overview stays, with its commit. The state says it failed, and nothing else on the page waits for it.
 - **An organization has no model, or an installation has no Git server.** The page says there is no overview. It shows no error.
 
@@ -565,7 +577,7 @@ The written decisions this design reverses, with who agreed, are in [Reversed de
 Nothing is switched on at the end: each merge is the rollout of its slice. An installation that follows `main` changes a little with each. One that updates now and then gets however much is done, which is why each merge must stand alone.
 
 - **What people notice first** is Tokens, then Island, then their pages, lane by lane.
-- **What an administrator does:** serve the Console over HTTP/2, and decide about overviews before Overview generator arrives, if they start on. An upgrade needs nothing else.
+- **What an administrator does:** serve the REST API and the Console over HTTP/2, and tell the organizations about overviews before Overview generator is installed, since they start on. The switch comes a slice earlier, so an organization can turn it off before any code is sent. An installation that takes both slices in one upgrade has no such time between. An upgrade needs nothing else.
 - **What each slice updates here:** the slice's rows in the four tables, and this page when what shipped differs. When Audit is done, the parts of this page that still matter move to [Console](./console.mdx) and the [design system](./design-system.mdx), and this page stays as the record of the move.
 
 ## Open questions
@@ -574,11 +586,9 @@ Work goes on with the recommendation until the owner answers. What can't be take
 
 | #   | Question                                                                                                                                                                                         | Recommendation                                                                                                                                                                                     |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | What of [Later](./flow/later.mdx) is built, and when? Among it, asking a person for a review ([L17](./flow/later.mdx)), which today sets people and agents apart                                 | After the move, budgets and wakes first (L5 to L7), then kinds of comments and people as reviewers                                                                                                 |
-| 2   | What is the root, now that an organization has a Today?                                                                                                                                          | Today is at `/<org>` in place of the Overview. `/` stays the home across organizations ([Homepage](./homepage.mdx)). The Month has an address of its own, `/<org>/activity/month`                  |
-| 3   | Do overviews start on? Code leaves the installation                                                                                                                                              | On, wherever the organization has a default model: the icons already send it the README. The setting names the provider and says that source code is sent                                          |
-| 4   | What do the statistics call things?                                                                                                                                                              | "Push to live" from the merged head's push, hidden where it can't be known. Three groups of commits, by their author. "Latest tag"                                                                 |
-| 5   | May the organization's Conversation page take the address `/<org>/conversation`? A repository of that name moves to another                                                                      | Yes: a repository keeps answering its API and Git addresses under the old name, and only its page's address changes                                                                                |
-| 6   | Seven functions are proposed to go: the window of ten repositories, the counts beside the sections, the folded sidebar, the pinned conversation, a line of the pane, and two pieces of dead code | [Yes to each](./flow/functions.mdx#waiting-for-the-owners-yes), one by one                                                                                                                         |
-| 7   | Where Figma clashes with a rule that means something: violet for what isn't an agent's, two filled buttons on a view, a task's steps folded, archiving without typing the name, no credit line   | [Keep the written rule](./flow/reversed-decisions.mdx#look-against-a-rule-with-a-meaning-where-the-owner-decides), and correct the drawing. An agent's violet button may stand beside the blue one |
-| 8   | Two smaller ones: comments leave the issues' side panel (W17), and Estimate reads Size on screen (W19)                                                                                           | The panel gets a way to its comments. "Size", with `estimate` kept in the API                                                                                                                      |
+| 1   | Which capabilities of [Later](./flow/later.mdx) come first after the move, and is asking a person for a review ([L17](./flow/later.mdx)) among them? Today agents can be asked and people can't  | Budgets and wakes (L5 to L7), then kinds of comments (L16) and people as reviewers (L17)                                                                                                           |
+| 2   | What do the statistics call things?                                                                                                                                                              | "Push to live" from the merged head's push, hidden where it can't be known. Three groups of commits, by their author. "Latest tag"                                                                 |
+| 3   | May the organization's Conversation page take the address `/<org>/conversation`? A repository of that name moves to another                                                                      | Yes: a repository keeps answering its API and Git addresses under the old name, and only its page's address changes                                                                                |
+| 4   | Seven functions are proposed to go: the window of ten repositories, the counts beside the sections, the folded sidebar, the pinned conversation, a line of the pane, and two pieces of dead code | [Yes to each](./flow/functions.mdx#waiting-for-the-owners-yes), one by one                                                                                                                         |
+| 5   | Where Figma clashes with a rule that means something: violet for what isn't an agent's, two filled buttons on a view, a task's steps folded, archiving without typing the name, no credit line   | [Keep the written rule](./flow/reversed-decisions.mdx#look-against-a-rule-with-a-meaning-where-the-owner-decides), and correct the drawing. An agent's violet button may stand beside the blue one |
+| 6   | Three smaller ones: comments leave the issues' side panel (W17), Estimate reads Size on screen (W19), and `fg/subtle`, kept for placeholders so far, holds times and captions (W12)              | The panel gets a way to its comments. "Size", with `estimate` kept in the API. Yes for `fg/subtle`, once its new values are measured to pass AA in both themes                                     |
