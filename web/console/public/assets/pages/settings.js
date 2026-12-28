@@ -8,6 +8,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../lib/ui/containers.js";
+import { checkbox, option } from "../lib/ui/forms.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -204,13 +205,13 @@ const field = (label, control, help) => h("div", { class: "field" }, h("label", 
 // permissions, and any in checked that it lists no more, so that saving drops none unseen. chosen answers those ticked,
 // and refuses none.
 function permissionPicks(catalog, checked) {
-  const boxes = [...new Set([...catalog, ...checked])].map((p) => h("input", { type: "checkbox", value: p, checked: checked.includes(p) }));
+  const boxes = [...new Set([...catalog, ...checked])].map((p) => checkbox({ value: p, checked: checked.includes(p) }));
   const chosen = () => {
     const ticked = boxes.filter((b) => b.checked).map((b) => b.value);
     if (ticked.length === 0) throw new Error("Pick at least one permission for the token.");
     return ticked;
   };
-  return { el: h("div", { class: "picks" }, boxes.map((b) => h("label", { class: "checkbox" }, b, h("code", {}, b.value)))), chosen };
+  return { el: h("div", { class: "picks" }, boxes.map((b) => option(b, h("code", {}, b.value)))), chosen };
 }
 
 // editToken opens the form that changes what personal token t may do.

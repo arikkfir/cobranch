@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, field, input, selectBox } from "../../../lib/forms.js";
+import { field, input, selectBox } from "../../../lib/forms.js";
 import { icon } from "../../../lib/icons.js";
 import { roleSelect, visibilityTag } from "../../../lib/organization.js";
 import { readOrganizations } from "../../../lib/orgs.js";
@@ -10,6 +10,7 @@ import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, failure } from "../../../lib/ui/containers.js";
+import { checkbox, option } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };
@@ -65,7 +66,7 @@ async function showGeneral(org, main, can) {
     oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } });
   const role = roleSelect(org.membershipRoleID);
   role.disabled = !manage;
-  const acceptsInput = h("input", { name: "acceptsJoinRequests", type: "checkbox", checked: org.acceptsJoinRequests, disabled: !manage });
+  const acceptsInput = checkbox({ name: "acceptsJoinRequests", checked: org.acceptsJoinRequests, disabled: !manage });
 
   main.replaceChildren(error.el, savedBanner,
     sectionHeader("Organization", "How the organization appears across Cobranch."),
@@ -77,7 +78,7 @@ async function showGeneral(org, main, can) {
     ...(visibility ? [sectionHeader("Visibility", "Who reads " + org.name + ". Each repository is made public on its own, in its Settings."), visibility] : []),
     sectionHeader("Membership", "Who gets in, and what they can do when they do."),
     card([h("div", { class: "general-fields" }, field("Default role", selectBox(role), "Given to everyone who joins, by invitation or request.")),
-      h("div", { class: "field" }, checkbox(acceptsInput, "Anyone signed in may request to join"), h("span", { class: "field-help" }, "Anyone who manages members approves the requests, on the Members tab."))],
+      option(acceptsInput, "Anyone signed in may request to join", "Anyone who manages members approves the requests, on the Members tab.")],
     () => ({ membershipRoleID: role.value, acceptsJoinRequests: acceptsInput.checked })),
     ...(providers.length ? [sectionHeader("Identity providers", "How members sign in. At least one stays enabled."), providerRows(org, providers, manage, change)] : []),
     ...(manage ? [sectionHeader("Danger zone", "These cannot be undone."), dangerZone(org)] : []));

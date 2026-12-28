@@ -8,7 +8,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
-import { checkbox, field, input, selectBox, textarea } from "./forms.js";
+import { field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
@@ -18,6 +18,7 @@ import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
+import { checkbox, option } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -343,7 +344,7 @@ export async function newAgent(org, can = () => false) {
   name.addEventListener("input", () => { if (!typedUsername) username.set(suggestedUsername(name.value)); });
   const description = input({ maxlength: 1000, placeholder: "Writes the release notes of every version" });
   const instructions = textarea({ maxlength: 20000, rows: 4, placeholder: "What every task of it starts from, in Markdown." });
-  const picks = roles.map((r) => checkbox(h("input", { type: "checkbox", value: r.id }), r.name));
+  const picks = roles.map((r) => checkbox({ value: r.id }));
   const repo = repoSelect(repos, "No repository");
   const repoRole = h("select", {}, h("option", { value: "" }, "No role"));
   // The roles a repository grants are those of the one picked.
@@ -354,12 +355,12 @@ export async function newAgent(org, can = () => false) {
   });
   openDialog({ title: "New agent", action: "Make the agent",
     body: [field("Name", name), username.el, field("Description", description), field("Instructions", markCode(instructions), "It starts on the organization's default model, which Settings · Agents changes."),
-      h("div", { class: "field" }, h("span", { class: "field-label" }, "Roles"), h("div", { class: "agent-picks" }, picks),
+      h("div", { class: "field" }, h("span", { class: "field-label" }, "Roles"), h("div", { class: "agent-picks" }, picks.map((box, i) => option(box, roles[i].name))),
         h("span", { class: "field-help" }, "Only roles whose every permission you hold. With none that sees the organization, it gets Guest, so it can talk in conversations.")),
       field("A role on a repository", h("div", { class: "agent-pair" }, selectBox(repo), selectBox(repoRole)))],
     submit: async () => {
       if (!(await username.check())) throw Object.assign(new Error("Pick a username that is free."), { shown: true });
-      const grants = picks.map((l) => l.querySelector("input")).filter((c) => c.checked).map((c) => ({ roleID: c.value }));
+      const grants = picks.filter((c) => c.checked).map((c) => ({ roleID: c.value }));
       if (repo.value && repoRole.value) grants.push({ roleID: repoRole.value, repositoryID: repo.value });
       const createdAgent = await api("POST", "/orgs/" + org.slug + "/agents", { name: name.value, username: username.input.value.trim(), description: description.value,
         instructions: instructions.value, grants });

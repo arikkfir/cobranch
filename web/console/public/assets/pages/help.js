@@ -4,7 +4,7 @@ import { branchStatuses } from "../lib/branchdata.js";
 import { h } from "../lib/dom.js";
 import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
-import { copyField, radioOption, textarea } from "../lib/forms.js";
+import { copyField, textarea } from "../lib/forms.js";
 import { icon } from "../lib/icons.js";
 import { checkButton } from "../lib/menu.js";
 import { answerLine } from "../lib/plan.js";
@@ -17,6 +17,7 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
+import { checkbox, option, radio, switchControl } from "../lib/ui/forms.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -68,7 +69,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma file draws them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
+    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
 }
 
 function brand() {
@@ -117,6 +118,19 @@ function choices() {
       return [name + (chosen ? ", on" : ""), own({}), ...heldStates(own)];
     }))),
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])));
+}
+
+function options() {
+  const boxes = [["Checkbox", checkbox], ["Radio", radio], ["Switch", switchControl]];
+  // Each is on by itself, so a radio is the one of a name of its own.
+  const own = (name, build) => (attrs) => build({ "aria-label": name, ...attrs });
+  const states = [{}, { "data-held": "hover" }, { "data-held": "focus" }, { disabled: true }];
+  return section("Options", "What a person turns on or off. A Checkbox is one of a list, of which any number may be on, such as a role's permissions or the files one has viewed; a Radio is one of a few, of which one is on; a Switch is one thing, and acts at once. An Option sets one beside what it picks, over what that means: a press on its words presses it. The help of a disabled one stays readable, since it may say why.",
+    [["Checkbox", "checkbox()"], ["Radio", "radio()"], ["Switch", "switchControl()"], ["Option", "option()"]],
+    grid(["Box", "Off", "Hover", "Focus", "Disabled", "On", "On hover", "On focus", "On disabled"],
+      boxes.map(([name, build]) => [name, ...[false, true].flatMap((checked) => states.map((state) => own(name, build)({ checked, ...state })))])),
+    grid(["Option", "Default", "Disabled", "Without help"], boxes.map(([name, build]) => [name,
+      ...[false, true].map((disabled) => option(build({ checked: true, disabled }), "What it picks", "What it means")), option(build({ checked: true }), "What it picks")])));
 }
 
 function statusBadges() {
@@ -181,19 +195,12 @@ function forms() {
   const field = (label, control, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), control, help ? h("span", { class: "field-help" }, help) : null);
   const select = (attrs = {}) => h("span", { class: "select" }, h("select", attrs, ["Anthropic", "OpenAI", "A local model"].map((m) => h("option", {}, m))));
   const textarea = (attrs = {}) => h("textarea", { class: "textarea", ...attrs }, "Work the issue or the branch you are given. Open a branch named after the issue, keep commits small, and ask in the chat before changing an API.");
-  const check = (cls, type, label, attrs) => h("label", { class: cls }, h("input", { type, name: cls, ...attrs }), label);
-  return section("Forms", "Select, Checkbox, Radio and Textarea follow Input: label above the control, 32px controls, radius/xl, border/strong at rest, border/focus with the Focus/Ring effect when focused, status/danger when in error.",
-    [["Select", ".select"], ["Textarea", ".textarea"], ["Checkbox", ".checkbox"], ["Radio", ".radio"], ["Option", ".options .option .option-helper"]],
+  return section("Forms", "Select and Textarea follow Input: label above the control, 32px controls, radius/xl, border/strong at rest, border/focus with the Focus/Ring effect when focused, status/danger when in error.",
+    [["Select", ".select"], ["Textarea", ".textarea"]],
     h("div", { class: "specimens-fields" },
       field("Label", select()), field("Focus it", select()), field("Label", select({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", select({ disabled: true }))),
     h("div", { class: "specimens-fields" },
-      field("Label", textarea()), field("Focus it", textarea()), field("Label", textarea({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", textarea({ disabled: true }))),
-    h("div", { class: "specimens-row" },
-      h("div", { class: "specimens-stack" }, check("checkbox", "checkbox", "Label", {}), check("checkbox", "checkbox", "Label", { disabled: true }),
-        check("checkbox", "checkbox", "Label", { checked: true }), check("checkbox", "checkbox", "Label", { checked: true, disabled: true })),
-      h("div", { class: "specimens-stack" }, check("radio", "radio", "Option", {}), check("radio", "radio", "Option", { disabled: true }),
-        check("radio", "radio", "Option", { checked: true }), h("label", { class: "radio" }, h("input", { type: "radio", name: "radio-disabled", checked: true, disabled: true }), "Option")),
-      h("div", { class: "options" }, radioOption("option", "all", "Option", true, "What it means"), radioOption("option", "one", "Option", false, "What it means"))));
+      field("Label", textarea()), field("Focus it", textarea()), field("Label", textarea({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", textarea({ disabled: true }))));
 }
 
 function tabs() {
@@ -418,7 +425,7 @@ function patterns() {
         h("span", { class: "card-row-meta" }, "Anyone reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public: a wrapped meta takes as many lines as it needs.")),
         h("span", { class: "tag tone-info" }, icon("globe"), "Public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))),
       h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, "Organization"), h("div", { class: "card-row-picks" },
-        h("label", { class: "checkbox" }, h("input", { type: "checkbox", checked: true }), "Read the organization"), h("label", { class: "checkbox" }, h("input", { type: "checkbox" }), "Manage members"))),
+        option(checkbox({ checked: true }), "Read the organization"), option(checkbox(), "Manage members"))),
       h("footer", { class: "card-footer" }, secondaryButton("Discard"), primaryButton("Save"))),
     ["success", "danger"].map((t) => h("section", { class: "card card-" + t }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, t === "success" ? "Key made" : "Danger zone")),
       h("div", { class: "card-body" }, t === "success" ? "A card that announces a thing done, shown once." : "Steps that can't be undone."))),

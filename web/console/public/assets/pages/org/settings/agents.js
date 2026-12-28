@@ -4,7 +4,7 @@ import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
@@ -14,6 +14,7 @@ import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
+import { checkbox, option } from "../../../lib/ui/forms.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };
@@ -118,7 +119,7 @@ async function editor(org, a, can, models, redraw) {
   const name = input({ required: true, maxlength: 100, value: a.name });
   const username = usernameField({ value: a.username, own: a.username, ownHelp: "Unique among people and agents." });
   const { model, help: modelHelp } = modelPicker(models, a, current, manage);
-  const readKey = h("input", { type: "checkbox", checked: true });
+  const readKey = checkbox({ checked: true });
   const cap = input({ value: a.cap || "", placeholder: "None", inputmode: "decimal", pattern: "\\d{1,7}(\\.\\d{1,6})?", disabled: !manage });
   const description = input({ maxlength: 1000, value: a.description });
   const image = input({ maxlength: 512, value: a.image || "", placeholder: "The installation's image", disabled: !manage });
@@ -127,12 +128,12 @@ async function editor(org, a, can, models, redraw) {
   const secrets = secretLines(a, ownSecrets, manage);
   const save = primaryButton("Save", { type: "submit" });
   const changes = { name, username, description, image, instructions, cap, model, readKey, secrets };
-  return h("form", { class: "card settings-agent", onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
+  return h("form", { class: "card", onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, a.name), h("span", { class: "card-meta" }, "editing"),
       manage && !a.builtIn ? destructiveButton("Delete agent", { size: "xs", onclick: () => remove(org, a) }) : ""),
     h("div", { class: "card-body" }, error.el,
       h("div", { class: "settings-agent-fields" }, field("Name", name), username.el,
-        field("Model", selectBox(model), manage ? [modelHelp, can("org.grants.manage") ? checkbox(readKey, "Let it read the new model's provider key") : ""] : "Changed by whoever manages the organization's principals."),
+        field("Model", selectBox(model), manage ? [modelHelp, can("org.grants.manage") ? option(readKey, "Let it read the new model's provider key", null, { class: "settings-agent-read-key" }) : ""] : "Changed by whoever manages the organization's principals."),
         field("Cap per task", cap, "Optional. A task fails once it spends this much, in US dollars.")),
       field("Description", description, "One line, shown on the Agents page and in menus."),
       field("Image", image, manage ? "Optional. The container image its tasks run in, with sh, git and the tools they need, such as ghcr.io/acme/tools:1.4." : "Changed by whoever manages the organization's principals."),

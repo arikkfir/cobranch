@@ -1,0 +1,34 @@
+/* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
+   Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write these classes, and no page does. Heights,
+   paddings and icons are each component's own measures, from Figma. */
+
+/* Checkbox, Radio and Switch: while one is off its outline alone draws it, in border/control. A pointer over the words
+   beside it is over it too, as the browser has it for a label. */
+.checkbox, .radio, .switch {
+  appearance: none; display: grid; align-content: center; flex: none; width: 18px; height: 18px; margin: 1px 0; padding: 0;
+  border: 1px solid var(--color-border-control); background-color: transparent; cursor: inherit;
+}
+:is(.checkbox, .radio, .switch):hover:not(:disabled) { background-color: var(--color-bg-veil); }
+.checkbox { justify-content: center; border-radius: var(--radius-sm); }
+.checkbox:checked::before {
+  content: ""; width: var(--space-12); height: var(--space-12); background: var(--color-action-primary-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.radio { border-radius: var(--radius-full); }
+.radio:checked { border: 5px solid var(--color-action-primary-bg); }
+.switch { width: var(--space-32); padding: 0 var(--space-2); border-radius: var(--radius-full); }
+.switch::before { content: ""; width: var(--space-12); height: var(--space-12); border-radius: var(--radius-full); background: var(--color-border-control); }
+.switch:checked { justify-content: end; }
+.switch:checked::before { background: var(--color-action-primary-fg); }
+:is(.checkbox, .switch):checked { border-color: transparent; background-color: var(--color-action-primary-bg); }
+:is(.checkbox, .switch):checked:hover:not(:disabled) { background-color: var(--color-action-primary-bg-hover); }
+.radio:checked:hover:not(:disabled) { border-color: var(--color-action-primary-bg-hover); background-color: transparent; }
+:is(.checkbox, .radio, .switch):disabled { border-color: var(--color-border-default); background-color: var(--fill-bg, var(--color-bg-sunken)); }
+.radio:checked:disabled { border-color: var(--color-fg-disabled); }
+:is(.checkbox, .switch):disabled::before { background: var(--color-fg-disabled); }
+
+/* Option: a Checkbox, a Radio or a Switch beside what it picks, and under that what it means. The help of a disabled one
+   stays readable, since it may say why. */
+.option { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-10); width: fit-content; max-width: 100%; color: var(--color-fg-default); font: var(--text-body-regular); cursor: pointer; }
+.option:has(> :disabled) { color: var(--color-fg-disabled); cursor: default; }
+.option-help { grid-column: 2; color: var(--color-fg-subtle); font: var(--text-caption-regular); }

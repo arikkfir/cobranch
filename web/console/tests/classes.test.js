@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
+import { checkbox, option, radio, switchControl } from "../public/assets/lib/ui/forms.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -120,20 +121,28 @@ test("no module's or page's stylesheet names a component's class", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
-// is drawn here in every type, size, tone and state that changes its classes.
-test("ui/actions.css rules each class its builders write, at rest too, and no other", () => {
+// drawnActions and drawnForms are what the builders of a family draw, in every type, size, tone and state that changes
+// a class.
+function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
   const busy = buttons[0]("Save");
   showBusy(busy);
-  const drawn = [busy, ...buttons.flatMap((build) => ["l", "m", "s", "xs"].map((size) => build("Save", { size }))),
+  return [busy, ...buttons.flatMap((build) => ["l", "m", "s", "xs"].map((size) => build("Save", { size }))),
     ...["ghost", "soft", "outlined", "inverse", "primary"].flatMap((type) => [40, 36, 32, 28, 24].map((size) => iconButton("x", "Close", { type, size }))),
     ...[false, true].map((inSentence) => link("See all", "/", { inSentence })),
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
     facet("Ready", { count: 1 }), tile("Changes", "6 files"),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
-  const written = [...new Set(drawn.flatMap(classesOf))].filter((name) => name && name !== "icon" && name !== "icon-spin").sort();
-  const css = readFileSync(new URL("public/assets/ui/actions.css", root), "utf8");
-  assert.deepEqual([css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort()), [written, written]);
-});
+}
+const drawnForms = () => [checkbox(), radio(), switchControl(), option(checkbox(), "What it picks", "What it means")];
+
+// A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
+// is drawn here.
+for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms]]) {
+  test(sheet + " rules each class its builders write, at rest too, and no other", () => {
+    const written = [...new Set(drawn().flatMap(classesOf))].filter((name) => name && name !== "icon" && name !== "icon-spin").sort();
+    const css = readFileSync(new URL("public/assets/" + sheet, root), "utf8");
+    assert.deepEqual([css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort()), [written, written]);
+  });
+}

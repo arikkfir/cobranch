@@ -2,7 +2,7 @@
    lines unified or split, with more of the file around them on request, and threads and draft comments between them
    (lib/diffthreads.js). */
 .diff-parts { display: contents; }
-.diff-stats .checkbox { flex: none; }
+.diff-whitespace, .diff-file-viewed { flex: none; }
 .diff-stats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 30px; color: var(--color-fg-default); font: var(--text-body-regular); }
 .diff-stats .spacer, .diff-card-header .spacer, .diff-files-row .spacer { flex: 1; }
 /* The row's controls sit at its end. Where they don't fit beside the counts, they take a line of their own. */
@@ -84,7 +84,6 @@
 .diff-card-header > .icon { color: var(--color-fg-muted); }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); text-overflow: ellipsis; white-space: nowrap; }
 .diff-card-header :is(.diff-added, .diff-removed) { flex: none; font: var(--text-code-small-regular); }
-.diff-card-header .checkbox { flex: none; }
 /* The header of the file under the pointer uses bg/sunken, one step above the usual bg/canvas. So it stands out from
    the headers around it. */
 .diff-card:hover > .diff-card-header { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }

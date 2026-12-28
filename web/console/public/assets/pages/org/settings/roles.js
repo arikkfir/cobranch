@@ -1,13 +1,14 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, field, input } from "../../../lib/forms.js";
+import { field, input } from "../../../lib/forms.js";
 import { plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { failure } from "../../../lib/ui/containers.js";
+import { checkbox, option } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Roles", order: 20 };
 export const view = "organization.roles";
@@ -66,7 +67,7 @@ async function showRoles(org, main, can, actions, open = null) {
 // may: Save sends them, Discard draws them again as they were.
 function editor(org, r, labels, editable, error, redraw) {
   const groups = Map.groupBy(labels, (p) => p.group);
-  const boxes = labels.map((p) => h("input", { type: "checkbox", value: p.id, checked: r.permissions.includes(p.id), disabled: !editable, "aria-label": p.label }));
+  const boxes = labels.map((p) => checkbox({ value: p.id, checked: r.permissions.includes(p.id), disabled: !editable }));
   const box = (id) => boxes.find((b) => b.value === id);
   const save = primaryButton("Save", { type: "submit" });
   const form = h("form", { class: "card", onsubmit: async (e) => {
@@ -82,7 +83,7 @@ function editor(org, r, labels, editable, error, redraw) {
     }
   } },
   [...groups].map(([group, perms]) => h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, group),
-    h("div", { class: "card-row-picks" }, perms.map((p) => checkbox(box(p.id), p.label))))),
+    h("div", { class: "card-row-picks" }, perms.map((p) => option(box(p.id), p.label))))),
   editable ? h("footer", { class: "card-footer" }, secondaryButton("Discard", { onclick: () => redraw() }), save) : null);
   const line = r.builtIn ? "Built-in role · " + holdersLabel(r) + ". It cannot change." : "Custom role · " + holdersLabel(r) + "." + (editable ? " Tick what it may do: only what you hold here yourself." : "");
   return [
@@ -96,12 +97,12 @@ function editor(org, r, labels, editable, error, redraw) {
 function defineRole(org, labels, done) {
   const name = input({ name: "name", required: true, maxlength: 50, placeholder: "Release manager" });
   const description = input({ name: "description", maxlength: 500 });
-  const boxes = labels.map((p) => h("input", { type: "checkbox", value: p.id, "aria-label": p.label }));
+  const boxes = labels.map((p) => checkbox({ value: p.id }));
   const groups = Map.groupBy(labels.map((p, i) => ({ ...p, box: boxes[i] })), (p) => p.group);
   openDialog({ title: "New role", action: "Define",
     body: [field("Name", name), field("Description", description),
       h("div", { class: "field" }, h("span", { class: "field-label" }, "Permissions"), h("span", { class: "field-help" }, "Only what you hold here yourself. Changing a role later changes every grant of it."),
-        [...groups].map(([group, perms]) => h("div", { class: "field" }, h("span", { class: "field-help" }, group), perms.map((p) => checkbox(p.box, p.label)))))],
+        [...groups].map(([group, perms]) => h("div", { class: "field" }, h("span", { class: "field-help" }, group), perms.map((p) => option(p.box, p.label)))))],
     submit: () => api("POST", "/orgs/" + org.slug + "/roles", { name: name.value, description: description.value, permissions: boxes.filter((b) => b.checked).map((b) => b.value) }).then(done) });
   name.focus();
 }

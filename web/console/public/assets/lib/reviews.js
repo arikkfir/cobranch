@@ -10,6 +10,7 @@ import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
+import { option, radio } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -107,6 +108,6 @@ function reviewForm(path, c, fail, drafting) {
   return h("form", { class: "card-body review-form", onsubmit: submit },
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Your review of " + shortSHA(c.sha)), markCode(mentionMenu(body))),
     h("div", { class: "review-form-actions" }, h("div", { class: "review-states", role: "radiogroup", "aria-label": "Verdict" },
-      states.map(([value, label], i) => h("label", { class: "radio" }, h("input", { type: "radio", name: "state", value, checked: i === 2, required: true }), label))),
+      states.map(([value, label], i) => option(radio({ name: "state", value, checked: i === 2, required: true }), label))),
     drafted, button));
 }

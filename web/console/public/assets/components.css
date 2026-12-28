@@ -40,7 +40,7 @@
 
 /* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
 :is(.menu-item, .tab):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
-:is(.menu-item, .tab, .checkbox > input, .radio > input):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+:is(.menu-item, .tab):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Badge/Branch status, Badge/Annotation, Badge/Review: a status as a tinted pill, its icon, its word and its tone
    (lib/ui/status.js pill). Merged is the inverse tone. */
@@ -142,7 +142,7 @@ a.tag:hover { text-decoration: underline; }
 .field:has([aria-invalid="true"]) .field-help { color: var(--color-status-danger-fg); }
 .input:is(:disabled, :has(> input:disabled)) { background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
 .input:is(:disabled, :has(> input:disabled))::placeholder, .input > input:disabled::placeholder { color: var(--color-fg-disabled); }
-.field:has(:disabled):not(:has(.option :enabled)) .field-label { color: var(--color-fg-disabled); }
+.field:has(:disabled):not(:has(.option > :enabled)) .field-label { color: var(--color-fg-disabled); }
 
 /* Copy field: a read-only value to copy (a key shown once, a clone URL) in Code/Regular, truncating, on bg/sunken, with a
    28px Ghost copy Icon button inside; never editable. Label and help as on Input. */
@@ -213,30 +213,9 @@ a.tag:hover { text-decoration: underline; }
   overflow-wrap: break-word; pointer-events: none; }
 .code-marks-span { border-radius: var(--radius-md); background: var(--color-bg-sunken); color: transparent; }
 
-/* Checkbox and Radio: a 16px box (any number on) or circle (one of a group on), filled with action/primary when on,
-   beside its label; .checkbox and .radio are the label around the native input. */
-.checkbox, .radio { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-body-regular); cursor: pointer; }
-.checkbox > input, .radio > input {
-  appearance: none; display: grid; place-content: center; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); margin: 0; padding: 0;
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg-surface); cursor: inherit;
-}
-.radio > input { border-radius: var(--radius-full); }
-.checkbox > input:checked, .radio > input:checked { border-color: transparent; background: var(--color-action-primary-bg); }
-.checkbox > input:checked::before {
-  content: ""; width: var(--space-12); height: var(--space-12); background: var(--color-action-primary-fg);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.radio > input:checked::before { content: ""; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-full); background: var(--color-action-primary-fg); }
-.checkbox:has(> input:disabled), .radio:has(> input:disabled) { color: var(--color-fg-disabled); cursor: default; }
-.checkbox > input:disabled, .radio > input:disabled { background: var(--color-bg-sunken); }
-.checkbox > input:disabled:checked, .radio > input:disabled:checked { background: var(--color-fg-disabled); }
-
-/* Option: a Radio over a line on what it means, in Small/Regular muted under its label; .options is a group of them, which
-   stands further from its field's label than an input does. */
+/* A group of Options (ui/forms.css) stands further from its field's label than an input does. */
 .options { display: grid; gap: var(--space-12); }
 .field > .options { margin-top: var(--space-6); }
-.option { display: grid; gap: var(--space-2); }
-.option > .option-helper { margin: 0; padding-left: var(--space-24); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
 /* Tab: one view of an object, in a .tab-bar over a bottom border; the selected tab is ink with a 2px underline, and a
    count says how many wait behind it. The bar scrolls sideways when its tabs don't fit, and never up or down: the

@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, copyField, field, input, selectBox } from "../../../lib/forms.js";
+import { copyField, field, input, selectBox } from "../../../lib/forms.js";
 import { ago, plural, when } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -9,6 +9,7 @@ import { changeRoles, rolesMenu } from "../../../lib/organization.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { checkbox, option } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -110,11 +111,11 @@ function reveal(newKey, done) {
 // makeKey asks for a key's name, its roles and when its first secret expires, and makes it.
 function makeKey(path, refresh) {
   const name = input({ name: "name", required: true, maxlength: 100, placeholder: "deploy-bot" });
-  const picks = roles.map((r) => h("input", { type: "checkbox", value: r.id, "aria-label": r.name }));
+  const picks = roles.map((r) => checkbox({ value: r.id }));
   const expiry = expiryPicker();
   openDialog({ title: "Make a key", action: "Make the key",
     body: [field("Name", name), h("div", { class: "field" }, h("span", { class: "field-label" }, "Roles"), h("span", { class: "field-help" }, "Only roles whose every permission you hold here yourself."),
-      picks.map((box, i) => checkbox(box, roles[i].name))), expiry.el],
+      picks.map((box, i) => option(box, roles[i].name))), expiry.el],
     submit: () => api("POST", path, { name: name.value, roleIDs: picks.filter((c) => c.checked).map((c) => c.value), ...expiry.value() }).then(refresh) });
   name.focus();
 }

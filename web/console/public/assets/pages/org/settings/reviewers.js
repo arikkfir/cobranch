@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { checkbox, field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
@@ -9,6 +9,7 @@ import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { checkbox, option } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";
@@ -66,7 +67,7 @@ async function reviewerDialog(org, path, r) {
   const current = r ? r.agent.username : null;
   const agent = h("select", { name: "agent", required: true },
     agents.map((a) => h("option", { value: a.username, selected: a.username === current }, a.name)));
-  const required = h("input", { type: "checkbox", name: "required", checked: !!(r && r.required) });
+  const required = checkbox({ name: "required", checked: !!(r && r.required) });
   // filled is a Textarea holding text, which a textarea takes as its value rather than as an attribute.
   const filled = (attrs, text) => Object.assign(textarea({ rows: 4, ...attrs }), { value: text || "" });
   const list = (name, text) => filled({ name, spellcheck: false }, text);
@@ -78,7 +79,7 @@ async function reviewerDialog(org, path, r) {
   const maxDiffLines = input({ name: "maxDiffLines", type: "number", min: 1, max: 20000, placeholder: "5000", value: r ? r.maxDiffLines : null });
   const body = [
     field("Agent", selectBox(agent), "One of the organization’s agents. Its model, instructions and secrets are its own."),
-    checkbox(required, "Required: its approval is required on every branch it reviews"),
+    option(required, "Required: its approval is required on every branch it reviews"),
     h("div", { class: "reviewer-pushes" }, h("span", { class: "reviewer-pushes-title" }, "Pushes it reviews"),
       h("div", { class: "reviewer-pushes-lists" }, field("Repositories", repositories), field("Branches", branches), field("Paths", paths)),
       h("span", { class: "field-help" }, "One pattern a line: * matches within a name, ** across slashes, and a pattern that starts with ! leaves out what it matches. " +

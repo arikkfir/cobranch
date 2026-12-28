@@ -1,13 +1,14 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { checkbox, field, input, selectBox } from "./forms.js";
+import { field, input, selectBox } from "./forms.js";
 import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { checkbox, option } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -109,7 +110,7 @@ function reveal(shown) {
 // its own repository alone. value answers the request's body.
 function webhookForm(w, listed, inRepository) {
   const url = input({ name: "url", type: "url", required: true, maxlength: 2048, placeholder: "https://", value: w ? w.url : "" });
-  const boxes = eventKinds.map(([kind]) => h("input", { type: "checkbox", value: kind, checked: !!w && w.events.includes(kind) }));
+  const boxes = eventKinds.map(([kind]) => checkbox({ value: kind, checked: !!w && w.events.includes(kind) }));
   const branches = input({ name: "branches", maxlength: 4096, placeholder: "live-3, release/2.4", value: w ? branchField(w.branches) : "" });
   const issues = input({ name: "issues", maxlength: 1024, placeholder: "12, 31", value: w ? w.issues.join(", ") : "" });
   let bodyFormat = w ? w.bodyFormat : "event";
@@ -147,7 +148,7 @@ function webhookForm(w, listed, inRepository) {
   counted();
   const body = [
     field("Receiver URL", url, "HTTPS only, and never an address inside the cluster Cobranch runs in."),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Events"), h("div", { class: "webhook-kinds" }, boxes.map((box, i) => checkbox(box, eventKinds[i][1]))),
+    h("div", { class: "field" }, h("span", { class: "field-label" }, "Events"), h("div", { class: "webhook-kinds" }, boxes.map((box, i) => option(box, eventKinds[i][1]))),
       h("span", { class: "field-help" }, "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API.")),
     h("div", { class: "field" }, h("div", { class: "webhook-watches" }, field("Branches", branches), field("Issues", issues)),
       h("span", { class: "field-help" }, watchHelp(inRepository))),

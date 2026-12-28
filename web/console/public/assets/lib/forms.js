@@ -1,5 +1,5 @@
 // The pieces of a form, as B's components draw them (components.css): a field's label, control and help (Input, Select,
-// Textarea, Copy field), and a checkbox beside its label.
+// Textarea, Copy field).
 
 import { h } from "./dom.js";
 import { iconButton, setIcon } from "./ui/actions.js";
@@ -22,12 +22,3 @@ export function copyField(label, value, help) {
   return h("div", { class: "field" }, label ? h("span", { class: "field-label" }, label) : null, h("div", { class: "copy-field" }, text, copy),
     help ? h("span", { class: "field-help" }, help) : null);
 }
-
-// checkbox is a Checkbox, the box before its label.
-export const checkbox = (box, label) => h("label", { class: "checkbox" }, box, label);
-
-// radioOption is an Option: a radio of the group name, checked or not, its label, a line under it on what it means, and
-// what it holds below that.
-export const radioOption = (name, value, label, checked, helper, ...more) => h("div", { class: "option" },
-  h("label", { class: "radio" }, h("input", { type: "radio", name, value, checked }), label),
-  helper ? h("p", { class: "option-helper" }, helper) : null, ...more);

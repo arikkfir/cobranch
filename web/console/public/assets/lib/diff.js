@@ -16,7 +16,6 @@ import { h } from "./dom.js";
 import { draftCard, draftForm } from "./drafts.js";
 import { lineChanges } from "./inlinechanges.js";
 import { plural } from "./format.js";
-import { checkbox } from "./forms.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
@@ -27,6 +26,7 @@ import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
 import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
+import { checkbox, option, switchControl } from "./ui/forms.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
 // layoutKey is where this browser keeps how its viewer last read a diff, split or unified, on every page.
@@ -183,14 +183,14 @@ function revealLinked(threads, frames = 120) {
   });
 }
 
-// whitespaceBox is Hide whitespace, checked while whitespace.ignored: checking it, or clearing it, reads the diff again
-// (whitespace.set), the box held until it has.
+// whitespaceBox is Hide whitespace, a Switch that is on while whitespace.ignored: turning it on, or off, reads the diff
+// again (whitespace.set), the switch held until it has.
 function whitespaceBox(whitespace) {
-  const box = h("input", { type: "checkbox", checked: whitespace.ignored, onchange: () => {
+  const box = switchControl({ checked: whitespace.ignored, onchange: () => {
     box.disabled = true;
     whitespace.set(box.checked);
   } });
-  return checkbox(box, "Hide whitespace");
+  return option(box, "Hide whitespace", null, { class: "diff-whitespace" });
 }
 
 // viewedProgress shows how far a signed-in viewer has read a diff's files, as marks keeps their Viewed marks. It answers
@@ -418,7 +418,7 @@ function threadsBadge(f, threads, place) {
 // and a mark that then doesn't change returns its viewer to where they were.
 function viewedBox(f, card, header, marks) {
   const fold = (on) => card.classList.toggle("diff-card-viewed", on);
-  const box = h("input", { type: "checkbox", checked: marks.has(f), "aria-label": "Viewed " + f.path, onchange: () => {
+  const box = checkbox({ checked: marks.has(f), "aria-label": "Viewed " + f.path, onchange: () => {
     const on = box.checked;
     box.disabled = true;
     // undo takes back what checking it, or clearing it, showed: its viewer folds the file and reads on, or unfolds it.
@@ -432,7 +432,7 @@ function viewedBox(f, card, header, marks) {
     });
   } });
   fold(box.checked);
-  return checkbox(box, "Viewed");
+  return option(box, "Viewed", null, { class: "diff-file-viewed" });
 }
 
 // foldButton is a file's Collapse button, first in its card's header: chevron-down while card shows the file's change,
