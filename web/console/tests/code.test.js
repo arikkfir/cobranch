@@ -120,7 +120,7 @@ for (const { name, drawn, markup } of [
   { name: "what a reviewer writes under a line", drawn: diffDraft(threadForm(h("textarea"), [button("Cancel")], () => {})),
     markup: `<div class="diff-thread"><form class="diff-thread-box diff-thread-writing"><textarea></textarea><div class="diff-thread-actions">${button("Cancel").outerHTML}</div></form></div>` },
   { name: "a draft that waits for its review", drawn: threadDraft(face(), "Say why.", [button("Edit")]),
-    markup: `<div class="diff-thread-box diff-thread-draft"><div class="diff-thread-draft-head">${face().outerHTML}<strong>You</strong>Sent with your review</div><p class="diff-thread-draft-text">Say why.</p>` +
+    markup: `<div class="diff-thread-box diff-thread-draft"><div class="diff-thread-draft-message">${face().outerHTML}<div class="diff-thread-draft-words"><div class="diff-thread-draft-who"><strong>You</strong>Sent with your review</div><p class="diff-thread-draft-text">Say why.</p></div></div>` +
       `<div class="diff-thread-actions">${button("Edit").outerHTML}</div></div>` },
   { name: "a log's lines, timed", drawn: logBlock(logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "  auth " }, { text: "(cached)", style: { tone: "muted", italic: true } }], "Dec 28, 2026")),
     markup: `<div class="log"><div class="log-line"><span class="log-label" title="Dec 28, 2026">0:27</span><span class="log-text"><span class="tone-success">ok</span>  auth <span class="log-muted log-italic">(cached)</span></span></div></div>` },

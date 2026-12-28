@@ -214,8 +214,8 @@ export const threadDrafts = () => h("div", { class: "diff-thread-drafts" });
 export const threadForm = (field, buttons, submit) => h("form", { class: "diff-thread-box diff-thread-writing", onsubmit: submit }, field, h("div", { class: "diff-thread-actions" }, buttons));
 
 // threadDraft is a Diff thread that waits for its writer's review: face is their avatar.
-export const threadDraft = (face, text, buttons) => h("div", { class: "diff-thread-box diff-thread-draft" }, h("div", { class: "diff-thread-draft-head" }, face, h("strong", {}, "You"), "Sent with your review"),
-  h("p", { class: "diff-thread-draft-text" }, text), h("div", { class: "diff-thread-actions" }, buttons));
+export const threadDraft = (face, text, buttons) => h("div", { class: "diff-thread-box diff-thread-draft" }, h("div", { class: "diff-thread-draft-message" }, face, h("div", { class: "diff-thread-draft-words" },
+  h("div", { class: "diff-thread-draft-who" }, h("strong", {}, "You"), "Sent with your review"), h("p", { class: "diff-thread-draft-text" }, text))), h("div", { class: "diff-thread-actions" }, buttons));
 
 // spanClass is the class of a run of text in a log's line, by its style (lib/ansi.js): its tone and how it's emphasised,
 // or none for plain text.
