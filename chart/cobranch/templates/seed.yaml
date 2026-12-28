@@ -1,7 +1,11 @@
 {{- if and .Values.seed.enabled .Values.urls.auth .Values.urls.git }}
 {{- $fullname := include "cobranch.fullname" . }}
 {{- $component := dict "root" . "component" "seed" }}
-# Demo data's code: once the servers answer, after each install and upgrade, Olivia, the demo owner, pushes a history to
+{{- $volume := .Values.blob.volume | default dict }}
+{{- /* An emptyDir is each pod's own: what this Job kept there, no server would find. */}}
+{{- $sharesStore := not (and (hasPrefix "file:" .Values.blob.url) (hasKey $volume "emptyDir")) }}
+# Demo data's code, once the servers answer, after each install and upgrade. cobranch seed adds organization Orchard,
+# which has something on every screen, unless it is there. Then Olivia, the demo owner, pushes a history to
 # Acme's website, unless it has one: directories, Markdown with a README in each directory, an image, a symlink and an
 # executable script, a branch and a hotfix merged into main, tag v1.0.0, and branch feature/search, still open. It
 # pushes through the Git server, as anyone does, so the push is recorded and the push worker maps its authors, the demo
@@ -24,6 +28,9 @@ spec:
         {{- include "cobranch.labels" $component | nindent 8 }}
     spec:
       restartPolicy: Never
+      {{- if $sharesStore }}
+      serviceAccountName: {{ include "cobranch.serviceAccount" . }}
+      {{- end }}
       automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -46,6 +53,9 @@ spec:
               for server in "$auth" "$rest" "$gitserver"; do
                 until wget -qO /dev/null "$server/readyz"; do sleep 2; done
               done
+              {{- if $sharesStore }}
+              cobranch seed
+              {{- end }}
               {{- include "cobranch.signIn" . | nindent 14 }}
               cookie=$(signIn owner)
               [ -n "$cookie" ]
@@ -202,6 +212,25 @@ spec:
               git remote add origin "$url"
               git push -q origin main feature/search v1.0.0
               echo "Pushed acme/website's history: $(git rev-list --count --all) commits"
+          {{- if $sharesStore }}
+          env:
+            {{- include "cobranch.telemetryEnv" . | nindent 12 }}
+            {{- include "cobranch.databaseEnv" . | nindent 12 }}
+            {{- include "cobranch.secretsKeyEnv" . | nindent 12 }}
+            - name: COBRANCH_SEED
+              value: "true"
+            - name: COBRANCH_BLOB_URL
+              value: {{ .Values.blob.url | quote }}
+            {{- with .Values.blob.moveFromURL }}
+            - name: COBRANCH_BLOB_MOVE_FROM_URL
+              value: {{ . | quote }}
+            {{- end }}
+          {{- with .Values.blob.envFromSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          {{- end }}
           resources:
             requests:
               cpu: 10m
@@ -211,10 +240,17 @@ spec:
           securityContext:
             {{- include "cobranch.containerSecurityContext" . | nindent 12 }}
           volumeMounts:
-            # The repository, and git's HOME.
+            # The repositories, and git's HOME.
             - name: tmp
               mountPath: /tmp
+            {{- if and $sharesStore $volume }}
+            - name: blob
+              mountPath: {{ .Values.blob.mountPath }}
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- if and $sharesStore $volume }}
+        - {{- toYaml (merge (dict "name" "blob") $volume) | nindent 10 }}
+        {{- end }}
 {{- end }}

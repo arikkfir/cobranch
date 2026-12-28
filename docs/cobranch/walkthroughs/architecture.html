@@ -84,7 +84,7 @@
 ├─ db/
 │  ├─ migrations/       <em>63 goose migrations, embedded; trigger audit() on every managed table</em>
 │  ├─ queries/          <em>46 .sql files → sqlc → adapters/postgres/queries (15k generated)</em>
-│  └─ seeds/            <em>demo data, behind COBRANCH_SEED</em>
+│  └─ seeds/            <em>the demo data the tests assert, behind COBRANCH_SEED</em>
 ├─ web/console/         <em>native ES modules: lib/ (48 shared modules), pages/{org,repo}/ (a file per route)</em>
 ├─ web/back-office/     <em>one 568-line index.html</em>
 ├─ chart/cobranch/      <em>the Helm chart: _server.tpl and _site.tpl stamp out the Deployments</em>
@@ -98,6 +98,7 @@
     <tr><td class="p"><a href="controller.html">controller</a></td><td>Deployment</td><td><code>controller</code> → <code>runner</code>, <code>taskrunner</code>, <code>deliverer</code> over <code>jobcluster</code>, <code>incluster</code>, <code>remote</code>, <code>webhook</code></td></tr>
     <tr><td class="p">checkout · render · agent · model-proxy</td><td>Containers of the controller's pods</td><td><code>checkout</code>; <code>render</code>; <code>harness</code> + <code>restclient</code> + <code>workspace</code>; <code>models</code></td></tr>
     <tr><td class="p"><a href="maintenance.html">maintenance</a> · <a href="migrate.html">migrate</a></td><td>CronJob · Job</td><td>pack compaction and expiry sweeps; goose + seeds</td></tr>
+    <tr><td class="p">seed</td><td>A demo installation's Job</td><td><code>demo</code>, which tells the demo data's story through the services (<code>designs/helm-chart.mdx</code>)</td></tr>
   </table></div>
 </section>
 

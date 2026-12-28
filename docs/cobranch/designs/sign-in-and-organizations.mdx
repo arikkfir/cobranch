@@ -662,7 +662,7 @@ An installation with no provider starts, and its Console says that sign-in isn't
 
 ## Previews and tests
 
-- **Previews sign in as seeded users.** **Agreed:** an identity provider registers every redirect URI exactly, and every preview has a host of its own. With seeding on, which a real installation never turns on, the sign-in page also lists the seeded users, an Owner, a Member, a Guest, one with no organization and Ada Admin, an administrator once an installation lists her in `auth.admins` ([Back-office](./back-office.mdx#previews-and-tests)), and signs in as any of them, so a reviewer tries each role ([previews](./helm-chart.mdx#previews)).
+- **Previews sign in as seeded users.** **Agreed:** an identity provider registers every redirect URI exactly, and every preview has a host of its own. With seeding on, which a real installation never turns on, the sign-in page also lists the seeded users, an Owner, a Member, a Guest, one with no organization and Ada Admin, an administrator once an installation lists her in `auth.admins` ([Back-office](./back-office.mdx#previews-and-tests)), and signs in as any of them, so a reviewer tries each role ([previews](./helm-chart.mdx#previews)). The people of organization Orchard, whose screens all show something, are listed with them ([demo data](./helm-chart.mdx#demo-data)).
 - **Tests run a fake provider.** Go tests serve one from `httptest`; the chart's kind test in CI installs the chart with the demo data on and signs in end to end as a seeded user, so no provider runs beside the cluster.
 
 ## Data model
@@ -748,7 +748,7 @@ These tables fill in the principals design's [data model](./principals-and-permi
 - **An account taken over at the provider** is the Cobranch user. Organizations narrow which providers count.
 - **Verified emails are the provider's word.** The `domains` policy and invitations trust `email_verified`; an operator adds only providers that verify emails.
 - **A parent-domain cookie** reaches every host under that parent. With one host, `__Host-` takes that away; with several, the operator keeps untrusted hosts off the parent.
-- **Seeded sign-in on a real installation** would let anyone in as a seeded user. It exists only with seeding on, which the chart's notes already forbid there, and seeded users hold no installation grants.
+- **Seeded sign-in on a real installation** would let anyone in as a seeded user. It exists only with seeding on, which the chart's notes already forbid there, and seeded users hold no installation grants, but for the one any sign-up gets while self-serve organizations are on, which the demo data's Rosa holds.
 
 ## Decisions
 
