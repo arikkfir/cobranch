@@ -205,15 +205,21 @@ test("a Search field searches for its words, trimmed, each time they change, and
   const searched = [];
   const el = searchField("Find a repository", (words) => searched.push(words));
   const [, control, clear] = el.children;
-  let focused = false;
-  control.focus = () => { focused = true; };
   control.value = " web ";
   control.dispatchEvent(new Event("input"));
   clear.click();
-  assert.deepEqual([searched, control.value, focused], [["web", ""], "", true]);
+  assert.deepEqual([searched, control.value], [["web", ""], ""]);
   control.value = "docs";
   clearSearch(el);
   assert.deepEqual([searched, control.value], [["web", "", ""], ""]);
+});
+
+test("a press on a Search field's icon, or on its x, goes to its words", () => {
+  const [glyph, control, clear] = searchField("Find a repository", () => {}).children;
+  let focusCount = 0;
+  control.focus = () => focusCount++;
+  for (const pressed of [glyph, clear]) pressed.click();
+  assert.equal(focusCount, 2);
 });
 
 test("showValue has a control hold a value and tells of it, as typing does", () => {

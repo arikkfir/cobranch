@@ -67,11 +67,12 @@ export function showChoices(el, choices, value) {
 export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
 // searchField is a Search field, which finds words in what its page shows, and stands on the page rather than on a card
-// or a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it.
+// or a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
+// press anywhere on it, as on its icon, goes to the words.
 export function searchField(placeholder, search, { size = "s", class: layoutClass, ...attrs } = {}) {
   const input = h("input", { type: "search", placeholder, "aria-label": placeholder, oninput: () => search(input.value.trim()), ...attrs });
-  const el = h("div", { class: classes("search-field", "search-field-" + size, layoutClass) }, icon("search"), input,
-    iconButton("x", "Clear", { size: 28, class: "search-field-clear", onclick: () => { clearSearch(el); input.focus(); } }));
+  const el = h("div", { class: classes("search-field", "search-field-" + size, layoutClass), onclick: () => input.focus() }, icon("search"), input,
+    iconButton("x", "Clear", { size: 28, class: "search-field-clear", onclick: () => clearSearch(el) }));
   return el;
 }
 
