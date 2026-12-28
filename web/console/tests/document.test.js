@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
-import { rulesOf, sourceOf } from "./support/stylesheet.js";
+import { blocksOf, rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const sheet = rulesOf(sourceOf("ui/document.css"));
 // The page has the documents' sheet, rules of other components' and a sheet of another origin, which gives none.
@@ -140,10 +140,10 @@ test("a side's frame is named after it", () => assert.deepEqual(Object.keys(docu
 const partsOf = { font: /^(font-|line-height$)/, background: /^background-/, margin: /^margin-/, padding: /^padding-/, "border-radius": /^border-.*-radius$/, outline: /^outline-(color|style|width)$/ };
 
 test("every rule a document draws with can be taken from the page", async (t) => {
-  const css = sourceOf("ui/document.css");
+  // A frame takes the rules at the top of a sheet, so one inside an at-rule or another rule would stay behind.
   await t.test("each stands by itself", () => {
-    assert.doesNotMatch(css, /@/);
-    assert.equal(css.replace(/[^{}]+\{[^{}]*\}/g, "").trim(), "");
+    const blocks = [...blocksOf(sourceOf("ui/document.css")), ...blocksOf(sourceOf("ui/conversation.css")).filter((block) => block.includes(".mention")), ...blocksOf(sourceOf("ui/data.css")).filter((block) => block.includes(".steps"))];
+    for (const block of blocks) assert.match(block, /^[^@{}]+\{[^{}]*\}$/);
   });
   // A browser writes a rule without a shorthand's var() when the rule sets a part of the shorthand again.
   await t.test("none sets a shorthand from a token and a part of it again", () => {
