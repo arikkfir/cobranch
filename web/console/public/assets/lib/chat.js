@@ -6,17 +6,22 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { avatar, icon, machineAvatar } from "./icons.js";
+import { avatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
+import { stateOf } from "./keepstate.js";
 import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
+import { shownPrincipal } from "./principaldata.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
-import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
+import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
+  conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
+  threadMessages } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
@@ -27,7 +32,7 @@ export const linesAnchor = (start, end) => "#L" + start + (end > start ? "-L" + 
 // linkedMessage is the ID of the message the page's address names (#message-<id>), as a message's link does, or "".
 export const linkedMessage = () => location.hash.startsWith("#message-") ? location.hash.slice("#message-".length) : "";
 
-// The elements a chat message's HTML keeps, of those the API's sanitizer lets through: messageBody copies these
+// The elements a chat message's HTML keeps, of those the API's sanitizer lets through: messageNodes copies these
 // alone, with the few attributes Markdown writes, into the page's own elements, so a message draws as written and
 // runs nothing.
 const messageTags = new Set(["P", "BR", "HR", "EM", "STRONG", "DEL", "S", "CODE", "PRE", "BLOCKQUOTE", "UL", "OL", "LI", "H1", "H2", "H3", "H4", "H5",
@@ -43,11 +48,11 @@ function diagramFrame(source, onCanvas) {
   return renderedFrame("<pre>" + code.outerHTML + "</pre>", { onCanvas });
 }
 
-// messageBody is a chat message's rendered HTML as the page's elements: links to the Console's pages stay in the
+// messageNodes are a chat message's rendered HTML as the page's elements: links to the Console's pages stay in the
 // Console, other links open in a new tab, each with its title, and a link that cites a branch by its number shows the
 // branch's status (lib/branchlinks.js). Only web addresses are followed or shown. A mention draws as the person or agent it names, and a mermaid block as
 // its diagram, in a frame of its own. onCanvas says that the message stands on the canvas, not on the surface.
-export function messageBody(html, { onCanvas = false } = {}) {
+export function messageNodes(html, { onCanvas = false } = {}) {
   const copy = (node) => {
     if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -156,15 +161,15 @@ export const agentSubject = (org, agent, can) => ({
 // do (post, moderate), what stops it (signal) and where a failure shows (fail(err, v), v the thread's view when one
 // failed); o.attach(v, older) puts a new thread's element (v.el) where it shows, and o.drawn(v) hears of each thread
 // drawn. o.atBottom and o.keepDown keep a list that scrolls at its newest messages. With o.inline, a diff's, a thread
-// stands on the canvas and has no head, since it shows where its lines are, its row says how it starts, o.folded(t)
+// stands on the canvas and doesn't name its lines, since it shows there, its row says how it starts, o.folded(t)
 // folds one that isn't resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
 // which hands o.draftReply(v, body) what was written, to send with the viewer's review, rather than posting it.
 export function threadBoard(s, o) {
   const chat = s.chat, { post, moderate, signal } = o;
   const fail = (err, v) => o.fail(err, v);
   const atBottom = o.atBottom || (() => false), keepDown = o.keepDown || (() => {});
-  const avatarSize = o.inline ? 24 : 32; // Comment's avatars are the smaller size
-  const idOf = (id) => o.inline ? null : id; // the pane's elements alone carry the IDs its links name
+  const onLine = !!o.inline, faceSize = onLine ? 24 : 28;
+  const idOf = (id) => onLine ? null : id; // the pane's elements alone carry the IDs its links name
   const threadViews = new Map(); // each thread's view, by its ID: the thread as last read, its element, and its messages'
   const org = chat.split("/")[2];
   let roster = null; // the agents that work here, read once Ask first opens them or a status needs them
@@ -214,88 +219,79 @@ export function threadBoard(s, o) {
 
   const artifacts = new Map(); // the artifacts the thread's cards name, by ID, read once each
 
-  // artifactCard is the card of an artifact a message names (Figma "Pane · Artifact card"), under the message across
-  // its row: its title, then its format and who reads it, which the artifact itself answers, and Open to its page. Anyone who reads the thread
-  // sees the card, but only those its grants let in read the artifact, so for the others it shows the kind alone and
-  // opens nothing.
-  const artifactCard = (a) => {
-    const meta = h("span", { class: "artifact-card-meta" }, kinds[a.kind] || "Artifact");
-    const actions = h("div", { class: "artifact-card-actions" });
-    const card = h("div", { class: "artifact-card" }, icon("file"),
-      h("div", { class: "artifact-card-text" }, h("span", { class: "artifact-card-name", title: a.title }, a.title), meta), actions);
+  // artifactOf is the card of artifact a, which a message brought: its kind, until the artifact itself answers its format
+  // and who reads it. Anyone who reads the thread sees the card, but only those its grants let in read the artifact, so
+  // for the others it goes on showing the kind alone, and opens nothing.
+  const artifactOf = (a) => {
+    const card = artifactCard(a.title, kinds[a.kind] || "Artifact");
     if (!artifacts.has(a.id)) artifacts.set(a.id, api("GET", "/orgs/" + org + "/artifacts/" + a.id).catch(() => null));
     artifacts.get(a.id).then((full) => {
-      if (!full) return;
-      meta.textContent = [formats[full.mediaType], audienceOf(full)].filter(Boolean).join(" · ");
-      if (orgPages.has("artifacts")) actions.append(secondaryButton("Open", { size: "xs", href: base + org + "/artifacts/" + a.id, "data-nav": "" }));
+      if (full) card.replaceWith(artifactCard(a.title, separated([formats[full.mediaType], audienceOf(full)].filter(Boolean)), orgPages.has("artifacts") ? base + org + "/artifacts/" + a.id : null));
     });
     return card;
   };
 
-  // asker picks the agent a message asks, beside its text: Ask opens the agents that work here in a menu above form,
-  // and picking one of them in the @ menu asks it too (askMentioned). The agent picked shows as its tag at the start
-  // of form, in Ask's place, whose × asks nobody again, and the text's placeholder asks it.
-  const asker = (form, text) => {
+  // asker picks the agent that the message of form asks: ask opens the agents that work here in a menu over form, and
+  // picking one of them in the @ menu asks it too (askMentioned). The agent picked shows over text until its × asks nobody
+  // again; text's placeholder asks it, and send takes ask's place.
+  const asker = (form, text, ask, send) => {
     const placeholder = text.placeholder;
     let picked = null;
-    const ask = h("button", { class: "app-pane-ask", type: "button", "aria-haspopup": "menu", title: "Ask one of the organization's agents" }, icon("sparkles"), h("span", {}, "Ask"));
-    const tag = h("span", { class: "tag tone-ai app-pane-asked", hidden: true });
     const pick = (a) => {
       picked = a;
       ask.hidden = !!a;
-      tag.hidden = !a;
+      send.hidden = !a;
       text.placeholder = a ? "Ask " + a.name : placeholder;
-      tag.replaceChildren(...(a ? [icon("sparkles"), h("span", {}, a.name), h("button", { type: "button", "aria-label": "Ask nobody", title: "Ask nobody",
-        onclick: () => { pick(null); text.focus(); } }, icon("x"))] : []));
+      showAsked(form, a && a.name, () => { pick(null); text.focus(); });
     };
-    const menu = (list) => (close) => [h("div", { class: "app-ask-menu-heading", "aria-hidden": "true" }, "Ask an agent"),
-      list.length ? list.map((a) => h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => {
-        close();
-        pick(a);
-        text.focus();
-      } }, avatar(a.name, true, 24), h("span", { class: "app-ask-menu-text" }, h("strong", {}, a.name), a.description ? h("span", {}, a.description) : null)))
-        : h("p", { class: "app-ask-menu-none" }, "The organization has no agents yet.")];
-    ask.addEventListener("click", () => agentsToAsk().then((list) => {
-      const el = popover(form, "above", menu(list), "app-ask-menu");
-      if (el) el.style.width = form.offsetWidth + "px";
-    }).catch(fail));
+    pick(null);
+    const menu = (list) => (close) => [askMenuHeading("Ask an agent"), list.length ? list.map((a) => askMenuRow(avatar(a.name, true, 24), a.name, a.description, { onclick: () => {
+      close();
+      pick(a);
+      text.focus();
+    } })) : askMenuNote("The organization has no agents yet.")];
+    ask.addEventListener("click", () => agentsToAsk().then((list) => { popover(ask, "above", menu(list), askMenuClass, null, form); }).catch(fail));
     // askMentioned asks the agent a choice of the @ menu names, when it works here.
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);
     };
-    return { tag, ask, askMentioned, agent: () => picked, clear: () => pick(null) };
+    return { askMentioned, agent: () => picked, clear: () => pick(null) };
   };
-  // asking is what a message's input adds for the agent it asks, if any.
-  const asking = (picker) => (picker && picker.agent() ? { askedAgentID: picker.agent().id } : {});
-
-  // message draws one of a thread's messages, or draws it again as it is now, unless its author is editing it.
-  const message = (v, m) => {
+  // put puts el in the place of old, what it draws again, and keeps the focus on the control the viewer has it on.
+  const put = (old, el) => {
+    const focused = document.activeElement && stateOf([old], [el], document.activeElement).focused;
+    old.replaceWith(el);
+    focused?.focus({ preventScroll: true });
+  };
+  // refocus gives the focus to control, which follows the one the viewer used, now gone, unless they moved it since.
+  const refocus = (control) => { if (!document.activeElement || document.activeElement === document.body) control?.focus({ preventScroll: true }); };
+  // placeMessage draws one of a thread's messages, or draws it again as it is now, unless its author is editing it.
+  const placeMessage = (v, m) => {
     const old = v.messages.get(m.id);
     if (old && old.m.version > m.version) return;
     if (old && old.editing) return void (old.pending = m);
-    const el = messageView(v, m);
-    if (old) old.el.replaceWith(el);
+    const { el, editButton } = messageView(v, m);
+    if (old) put(old.el, el);
     else v.list.append(el);
-    v.messages.set(m.id, { m, el });
+    v.messages.set(m.id, { m, el, editButton });
     settle(v);
   };
   // byAgent says whether an agent posted m.
   const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
-  // statusRow is a reply of Cobranch's own under a thread's messages (Figma "Pane · Status replies"), which says why
-  // nobody answers: drawn from how things stand, never stored, and gone once they change.
-  const statusRow = (at, ...body) => h("div", { class: "chat-message chat-message-status", role: "status" }, machineAvatar("Cobranch", avatarSize),
-    h("div", { class: "chat-message-text-column" },
-      h("div", { class: "chat-message-header" }, h("strong", {}, "Cobranch"), at ? h("time", { datetime: at, title: whenExactly(at) }, ago(at)) : null),
-      h("p", { class: "chat-message-body" }, body)));
-  // ending is why the task a message asked for ended without its agent answering in the thread, or null.
+  // timeOf is when something at was, as the conversation shows a time.
+  const timeOf = (at) => h("time", { datetime: at, title: whenExactly(at) }, ago(at));
+  // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
+  // finds its agent.
+  const taskAt = (agent, number) => base + org + (agent ? "/agents/" + agent.id : "") + "/tasks/" + number;
+  // ending is why the task a message asked for ended without its agent answering in the thread.
   const ending = (t) => {
     const who = t.agent ? principal(t.agent, { agent: true }) : "The agent";
     // A person's cancel records "Cancelled" as its reason, which says nothing the sentence doesn't.
     const why = t.reason && t.reason.toLowerCase() !== t.state ? ": " + t.reason.replace(/\.?$/, ".") : ".";
-    if (t.state === "failed") return [who, " couldn't answer: task #" + t.number + " failed" + why];
-    if (t.state === "cancelled") return [who, " won't answer: task #" + t.number + " was cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null, why];
-    if (t.state === "succeeded") return [who, " ended task #" + t.number + " without answering here."];
-    return null;
+    const task = link("#" + t.number, taskAt(t.agent, t.number), { inSentence: true, "data-nav": "" });
+    if (t.state === "failed") return [who, " couldn't answer: task ", task, " failed" + why];
+    if (t.state === "cancelled") return [who, " won't answer: task ", task, " was cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null, why];
+    return [who, " ended task ", task, " without answering here."];
   };
   // nobody is why a message the viewer wrote in their private conversation, asking no agent, gets no answer: they may
   // not ask one, the organization has none, or it asked none, with what to do; null while the organization's agents
@@ -304,12 +300,15 @@ export function threadBoard(s, o) {
     if (!s.ask) return ["Nobody will answer this: only you read this conversation, and asking an agent takes the Assign tasks permission."];
     if (!agentRoster) return null;
     if (!agentRoster.length) return ["Nobody will answer this: the organization has no agents yet. ",
-      orgPages.has("agents") ? h("a", { href: base + org + "/agents", "data-nav": "" }, "Create one") : "An admin creates one", " to ask it here."];
+      orgPages.has("agents") ? link("Create one", base + org + "/agents", { inSentence: true, "data-nav": "" }) : "An admin creates one", " to ask it here."];
     return ["Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread."];
   };
-  // statusOf is the status a thread's end shows, if any: why the task its last ask started ended without answering, or,
-  // in a private conversation, why the viewer's last message gets no answer. A task that hasn't ended shows its state on
-  // the asked row instead and reads what follows the ask, replies included; a thread an agent answered last shows nothing.
+  // nameOf is the name of p, a person or an agent, as one line of words says it.
+  const nameOf = (p) => (me && p.id === me.id ? "you" : shownPrincipal(p).name);
+  // statusOf is the status a thread's end shows, if any: that an agent works on its answer, why the task its last ask
+  // started ended without answering, or, in a private conversation, why the viewer's last message gets no answer. A task
+  // that waits shows its state on the asked row instead and reads what follows the ask, replies included; a thread an
+  // agent answered last shows nothing.
   const statusOf = (v) => {
     const ms = [...v.messages.values()].map((e) => e.m).filter((m) => !m.deletedAt);
     const last = ms[ms.length - 1];
@@ -317,37 +316,42 @@ export function threadBoard(s, o) {
     const at = ms.findLastIndex((m) => m.askedTaskNumber);
     if (at >= 0) {
       const e = askedTasks.get(ms[at].askedTaskNumber), t = e && e.task;
+      if (t && t.state === "running" && t.agent) return answering(avatar(nameOf(t.agent), true, faceSize), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""));
       if (!t || !ended(t)) return null;
       // A task that failed or was cancelled says so whatever its agent posted first; one that succeeded, only when its
       // agent posted nothing after the ask.
-      const why = t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent) ? ending(t) : null;
-      if (why) return statusRow(t.endedAt, why);
+      if (t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent)) return statusReply(t.state, ending(t), t.endedAt ? timeOf(t.endedAt) : null);
     }
     if (byAgent(last) || !s.alone || last.askedTaskNumber || !last.author || last.author.id !== me.id) return null;
     if (s.ask && !agentRoster) agentsToAsk().then(() => settle(v), () => {});
     const why = nobody();
-    return why ? statusRow(last.createdAt, why) : null;
+    return why ? statusReply("unasked", why) : null;
   };
-  // settle draws the status at a thread's end again, as its messages and the tasks they asked for now stand.
+  // wordsOf is what status, the end of a thread or what goes in it, says, without the time that its words end with.
+  const wordsOf = (status) => {
+    const words = status.textContent, time = status.querySelector("time");
+    return time ? words.slice(0, -time.textContent.length) : words;
+  };
+  // settle draws the status at a thread's end again, as its messages and the tasks they asked for now stand. One that
+  // says the same stays, though its time has passed, so that assistive technology doesn't read it out again.
   const settle = (v) => {
-    const row = statusOf(v);
-    v.status.replaceChildren(...(row ? [row] : []));
+    const status = statusOf(v);
+    if (status && wordsOf(status) === wordsOf(v.status)) return;
+    v.status.replaceChildren(...(status ? [status] : []));
   };
-  // taskState shows task t's state in askedState, on the row of a message that asked for it.
+  // taskState shows task t's state in askedState, under a message that asked for it.
   const taskState = (askedState, t) => {
     const [tone, word] = taskStates[t.state] || ["neutral", t.state];
-    askedState.replaceChildren("·", statusWord(tone, word, t.reason));
+    askedState.replaceChildren(statusWord(tone, word, t.reason));
     askedState.hidden = false;
   };
-  // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
-  // finds its agent.
-  const taskAt = (agent, number) => base + org + (agent ? "/agents/" + agent.id : "") + "/tasks/" + number;
+  // messageView is the element of m, one of the messages of v's thread, and the button that edits it, if the viewer may.
   const messageView = (v, m) => {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
     const target = chat + "/threads/" + v.t.id + "/messages/" + m.id;
-    const content = m.deletedAt ? h("p", { class: "caption" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
-      : m.html ? h("div", { class: "chat-message-body" }, messageBody(m.html, { onCanvas: o.inline })) : h("p", { class: "chat-message-body chat-message-text" }, m.body);
+    const content = m.deletedAt ? messageDeleted(["Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + "."])
+      : m.html ? messageBody(messageNodes(m.html, { onCanvas: onLine }), { small: onLine }) : messageBody(m.body, { plain: true, small: onLine });
     const edit = () => {
       const entry = v.messages.get(m.id);
       entry.editing = true;
@@ -357,21 +361,22 @@ export function threadBoard(s, o) {
       const done = (latest) => {
         entry.editing = false;
         entry.pending = null;
-        if (latest) message(v, latest);
+        if (latest) placeMessage(v, latest);
         else form.replaceWith(content);
+        refocus(v.messages.get(m.id).editButton);
       };
-      const form = h("form", { class: "app-pane-form", onsubmit: (e) => {
+      const form = messageForm(markCode(text), [ghostButton("Cancel", { size: "xs", onclick: () => done(entry.pending) }), save], (e) => {
         e.preventDefault();
         showBusy(save);
         api("PATCH", target, { body: text.value }, { "If-Match": `"${m.version}"` }).then(done).catch((err) => { showReady(save); fail(err, v); });
-      } }, markCode(text), h("div", { class: "app-pane-form-actions" }, ghostButton("Cancel", { size: "xs", onclick: () => done(entry.pending) }), save));
+      });
       content.replaceWith(form);
       text.focus();
     };
     const remove = () => ask(mine ? "Delete your message?" : "Delete " + (m.author ? m.author.displayName + "'s" : "this") + " message?",
       "It shows as deleted to everyone in the conversation. This can't be undone.", "Delete",
-      () => api("DELETE", target, undefined, { "If-Match": `"${m.version}"` }).then(() => api("GET", target)).then((gone) => message(v, gone)));
-    const act = (glyph, label, onclick) => iconButton(glyph, label, { onclick });
+      () => api("DELETE", target, undefined, { "If-Match": `"${m.version}"` }).then(() => api("GET", target)).then((gone) => placeMessage(v, gone)));
+    const act = (glyph, label, onclick) => iconButton(glyph, label, { size: 24, onclick });
     // copy(text, glyph, label) puts text on the clipboard, and its button says so for a moment: Copy the message's
     // Markdown, Copy link the link that opens it (its url).
     const copy = (text, glyph, label) => (e) => {
@@ -381,66 +386,63 @@ export function threadBoard(s, o) {
         setTimeout(() => setIcon(button, glyph, label), 1500);
       }, (err) => fail(err, v));
     };
+    const editButton = mine && post && !m.deletedAt ? act("pencil", "Edit", edit) : null;
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
-      mine && post ? act("pencil", "Edit", edit) : null, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
-    const who = m.author ? principalParts(m.author, { agent, size: avatarSize }) : { avatar: avatar("Someone since gone", agent, avatarSize), name: h("strong", {}, "Someone since gone") };
-    const tag = !agent ? null : m.taskNumber ? h("a", { class: "tag tone-ai", href: taskAt(m.author, m.taskNumber), "data-nav": "",
-      title: "An agent posted it, working task #" + m.taskNumber + "." }, icon("sparkles"), "Agent") : h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent");
+      editButton, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
+    const gone = "Someone since gone";
+    const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: avatar(gone, agent, faceSize), name: gone };
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
-    const askedState = h("span", { class: "chat-message-asked-state", hidden: true });
-    const askedNote = m.askedTaskNumber ? h("p", { class: "chat-message-asked" }, icon("sparkles"), h("span", {}, "Asked ", m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone"),
-      "·", h("a", { href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber), askedState) : null;
-    if (askedNote && !m.deletedAt) {
+    const askedState = h("span", { hidden: true });
+    if (m.askedTaskNumber && !m.deletedAt) {
       const e = follow(m.askedTaskNumber, v);
       e.askedStates.add(askedState);
       if (e.task) taskState(askedState, e.task);
     }
+    // The lines a thread is on stand under the message that started it.
+    const isFirst = !v.messages.size || v.messages.keys().next().value === m.id;
+    const el = message({ ...who, label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
+      agent: !agent ? null : m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {} },
+    content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, isFirst ? v.anchor : null, m.taskNumber ? planAnswer(m, v) : null,
+    m.askedTaskNumber ? messageAsked(m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone", link("#" + m.askedTaskNumber, taskAt(m.askedAgent, m.askedTaskNumber), { "data-nav": "" }), askedState) : null);
     // The message a link names is marked, wherever it shows.
-    return h("div", { class: m.id === linkedMessage() ? "chat-message chat-message-linked" : "chat-message", id: idOf("message-" + m.id) }, who.avatar,
-      h("div", { class: "chat-message-text-column" },
-        h("div", { class: "chat-message-header" }, who.name, tag,
-          h("time", { datetime: m.createdAt, title: whenExactly(m.createdAt) }, ago(m.createdAt)),
-          m.editedAt ? h("span", { title: "Edited " + whenExactly(m.editedAt) }, "edited") : null,
-          actions.length ? h("span", { class: "chat-message-actions" }, actions) : null),
-        content, m.taskNumber ? planAnswer(m, v) : null, askedNote),
-      m.artifact && !m.deletedAt ? artifactCard(m.artifact) : null);
+    markLinked(el, m.id === linkedMessage());
+    return { el, editButton };
   };
-  // head is a thread's anchor, when it has one: the lines it is on, whether a review opened it, and whether it is
-  // resolved or the branch no longer shows them as they were (it moved on and they have no position now, or one at
-  // the lines that took their place), which a line under it explains.
-  const head = (t) => {
-    const a = t.anchor;
-    const outdated = t.outdated && (!t.position || t.position.changed);
-    if (o.inline || (!a && !t.reviewID && !outdated && !t.resolvedAt)) return null;
-    const state = t.resolvedAt ? statusWord("success", "Resolved") : outdated ? statusWord("warning", "Outdated") : null;
-    return h("div", { class: "app-thread-head" },
-      h("div", { class: "app-thread-anchor" },
-        a ? h("a", { class: "app-thread-lines", href: s.at.blob(a.sha, a.path) + linesAnchor(a.startLine, a.endLine), "data-nav": "", title: "At " + shortSHA(a.sha) },
-          icon("file"), h("code", {}, lineLabel(a))) : h("span", { class: "app-thread-lines" }, icon("message-square"), h("span", {}, "Thread")),
-        t.reviewID ? h("span", { class: "tag tone-neutral", title: "A comment of a review, which opened this thread." }, "review") : null, state),
-      outdated && a && !t.resolvedAt ? h("p", { class: "app-thread-note" }, "The lines changed after ", commitLink(s.at, a.sha), "; this thread is about that version.") : null);
+  // linesOf is the link to the lines thread t is on, by its file's name, with its whole path and commit under the pointer;
+  // null for one on none, and in a diff, which shows them.
+  const linesOf = ({ anchor: a }) => a && !onLine ? threadLines(lineLabel({ ...a, path: a.path.split("/").pop() }),
+    { href: s.at.blob(a.sha, a.path) + linesAnchor(a.startLine, a.endLine), "data-nav": "", title: lineLabel(a) + " at " + shortSHA(a.sha) }) : null;
+  // anchorOf goes under the message that started thread t, for one that isn't resolved: the lines it is on, whether a
+  // review opened it, and whether the branch no longer shows them as they were (it moved on and they have no position
+  // now, or one at the lines that took their place), which a line under it explains.
+  const anchorOf = (t) => {
+    const a = t.anchor, outdated = !!t.outdated && (!t.position || !!t.position.changed);
+    if (onLine || t.resolvedAt || (!a && !t.reviewID && !outdated)) return h("span", { hidden: true });
+    return threadAnchor({ lines: linesOf(t), inReview: !!t.reviewID, outdated,
+      note: outdated && a ? ["The lines changed after ", commitLink(s.at, a.sha), "; this thread is about that version."] : null });
   };
   // foldedRow stands for a folded thread's messages, which Show opens: who resolved it and when, or why else it is
-  // folded (o.folded), and how many it has; a diff's also says who started it and how it starts.
+  // folded (o.folded), and how many it has, over the lines it is on and whether a review opened it; a diff's also says who
+  // started it and how it starts.
   const foldedRow = (v) => {
     const t = v.t, first = [...v.messages.values()][0];
-    const show = ghostButton(v.open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(!!v.open), onclick: () => { v.open = !v.open; fold(v); } });
     const why = [...(t.resolvedAt ? [["Resolved", t.resolvedBy ? [" by ", principal(t.resolvedBy)] : null], ago(t.resolvedAt)] : []), o.folded && o.folded(t)];
-    const starts = o.inline && first && !first.m.deletedAt ? [first.m.author ? first.m.author.displayName + ": " : null, first.m.body.split("\n")[0]] : null;
-    return h("div", { class: "app-thread-resolved" + (t.resolvedAt ? "" : " app-thread-folded") }, icon(t.resolvedAt ? "circle-check" : "clock"),
-      h("span", {}, separated([...why, v.messages.size === 1 ? "1 message" : v.messages.size + " messages", starts].filter(Boolean))), show);
+    const starts = onLine && first && !first.m.deletedAt ? [first.m.author ? first.m.author.displayName + ": " : null, first.m.body.split("\n")[0]] : null;
+    return threadFold({ resolved: !!t.resolvedAt, words: separated([...why, v.messages.size === 1 ? "1 message" : v.messages.size + " messages", starts].filter(Boolean)),
+      anchor: onLine || (!t.anchor && !t.reviewID) ? null : threadAnchor({ lines: linesOf(t), inReview: !!t.reviewID }),
+      open: !!v.open, toggle: () => { v.open = !v.open; fold(v); } });
   };
   // fold shows a resolved thread, and one o.folded names, as its row until the viewer opens it, and any other whole.
   const fold = (v) => {
     const folds = !!v.t.resolvedAt || !!(o.folded && o.folded(v.t)), folded = folds && !v.open;
     const row = folds ? foldedRow(v) : h("span", { hidden: true });
-    v.row.replaceWith(row);
+    put(v.row, row);
     v.row = row;
     v.list.hidden = folded;
     v.status.hidden = folded;
     v.foot.hidden = folded;
-    if (v.reply) v.reply.hidden = folded;
+    if (v.reply) v.reply.form.hidden = folded;
   };
   // foot is a thread's actions: replying, for a viewer who may post, and resolving or reopening it, for its starter,
   // a moderator, or the author of the branch's head when it is a review's comment, which holds their merge.
@@ -450,84 +452,75 @@ export function threadBoard(s, o) {
     const toggle = (e) => {
       const button = e.currentTarget;
       showBusy(button);
-      api("PATCH", chat + "/threads/" + t.id, { resolved: !t.resolvedAt }, { "If-Match": `"${t.version}"` }).then((updatedThread) => place(updatedThread))
+      api("PATCH", chat + "/threads/" + t.id, { resolved: !t.resolvedAt }, { "If-Match": `"${t.version}"` })
+        .then((updatedThread) => { place(updatedThread); refocus(v.row.querySelector("button") || v.resolveButton); })
         .catch((err) => { showReady(button); fail(err, v); });
     };
     const more = o.actions ? o.actions(v) : null;
     if (!post && !may && !more) return null;
-    return h("div", { class: "app-thread-foot" }, post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null,
-      may ? ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle }) : null, more);
+    v.replyButton = post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null;
+    v.resolveButton = may ? ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle }) : null;
+    return threadFoot(v.replyButton, v.resolveButton, more);
   };
-  // replying opens a thread's reply under its actions: a box like the composer, where Enter sends and Escape closes it,
-  // with Ask for a viewer who may ask an agent, or a Reply button, and Add to review with o.draftReply.
+  // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply.
   const replying = (v) => {
-    if (v.reply) return v.reply.querySelector("textarea").focus();
-    const close = () => { v.reply.remove(); v.reply = null; };
+    if (v.reply) return v.reply.text.focus();
+    const close = () => { v.reply.form.remove(); v.reply = null; refocus(v.replyButton); };
     const drafts = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
-    v.reply = composerBox("Reply in Markdown", "Reply", { ask: s.ask, button: "Reply", cancel: close, extra: drafts }, (text, picker, done) => {
+    v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: drafts }, (body, asked) => {
       const was = atBottom();
-      return api("POST", chat + "/threads/" + v.t.id + "/messages", { body: text.value, ...asking(picker) }).then((m) => {
+      return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, ...asked }).then((m) => {
         close();
-        message(v, m);
+        placeMessage(v, m);
         keepDown(was);
         // A reply changes its thread's version, which Resolve sends; the chat's updates bring it if this read fails.
         return api("GET", chat + "/threads/" + v.t.id).then(place, () => {});
-      }).finally(done);
+      });
     }, (err) => fail(err, v));
-    v.reply.classList.add("app-pane-reply");
-    v.el.append(v.reply);
-    v.reply.querySelector("textarea").focus();
+    v.el.append(v.reply.form);
+    v.reply.text.focus();
   };
-  // composerBox is a form that sends one message: its text, which grows with what is written, Enter sending it and
-  // Shift+Enter starting a new line, Escape calling o.cancel when given; at its end what o.extra(text) answers, if
-  // anything, then Ask, when o.ask, or else the button o.button names, if any. submit(text, picker, done) sends it,
-  // calling done once it is through.
-  const composerBox = (placeholder, label, { ask, button, cancel, extra }, submit, failed = fail) => {
-    const text = h("textarea", { class: "app-pane-composer-text", name: "body", required: true, maxlength: 20000, rows: 1, placeholder, "aria-label": label });
-    const grow = () => { text.style.height = "auto"; text.style.height = Math.min(text.scrollHeight, 200) + "px"; };
-    const form = h("form", { class: "app-pane-composer" });
-    const picker = ask ? asker(form, text) : null;
-    mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
-    const send = picker || !button ? null : primaryButton(button, { size: "xs", type: "submit", title: button + " (Enter), in Markdown; Shift+Enter starts a new line" });
+  // composerBox is a form that writes one message, called label, with the button that sends it, called sends, and, when
+  // asks, Ask, whose agent the message asks; extra answers what goes before them, given the form's text. submit(body,
+  // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one.
+  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label }, submit, failed = fail) => {
+    const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
+    const send = composerSend(sends), ask = asks ? composerAsk() : null;
     let busy = false;
-    text.addEventListener("input", grow);
-    s.takeFiles?.(text, failed);
-    text.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
-      if (e.key === "Escape" && cancel) cancel();
-    });
-    form.addEventListener("submit", (e) => {
+    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel, onsubmit: (e) => {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       busy = true;
-      if (send) showBusy(send);
-      submit(text, picker, () => { busy = false; if (send) showReady(send); }).then(() => { text.value = ""; grow(); if (picker) picker.clear(); }, failed);
-    });
-    form.append(...[picker && picker.tag, markCode(text), extra && extra(text), picker ? picker.ask : send].filter(Boolean));
-    return form;
+      const pressed = ask && !ask.hidden ? ask : send;
+      showBusy(pressed);
+      submit(text.value, picker && picker.agent() ? { askedAgentID: picker.agent().id } : {}).finally(() => { busy = false; showReady(pressed); })
+        .then(() => { text.value = ""; fitText(text); if (picker) picker.clear(); }, failed);
+    } });
+    const picker = ask ? asker(form, text, ask, send) : null;
+    mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
+    s.takeFiles?.(text, failed);
+    return { form, text, ask };
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the
   // top, and a new one at the bottom, by the composer.
   const place = (t, older) => {
     let v = threadViews.get(t.id);
     if (!v) {
-      v = { t, list: h("div", { class: "app-thread-messages" }), status: h("div", { class: "app-thread-status" }), messages: new Map(), reply: null, open: false,
-        row: h("span", { hidden: true }) };
-      v.head = head(t) || h("span", { hidden: true });
+      v = { t, list: threadMessages(), status: threadEnd(), messages: new Map(), reply: null, open: false, row: h("span", { hidden: true }), anchor: anchorOf(t) };
       v.foot = foot(v) || h("span", { hidden: true });
-      v.el = h("article", { class: "app-thread", id: idOf("thread-" + t.id) }, v.head, v.row, v.list, v.status, v.foot);
+      v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, id: idOf("thread-" + t.id) }, v.row, v.list, v.status, v.foot);
       threadViews.set(t.id, v);
       o.attach(v, older);
     } else if (t.version >= v.t.version) {
       v.t = t;
-      const again = head(t) || h("span", { hidden: true });
-      v.head.replaceWith(again);
-      v.head = again;
+      const again = anchorOf(t);
+      put(v.anchor, again);
+      v.anchor = again;
       const after = foot(v) || h("span", { hidden: true });
-      v.foot.replaceWith(after);
+      put(v.foot, after);
       v.foot = after;
     }
-    (t.messages || []).forEach((m) => message(v, m));
+    (t.messages || []).forEach((m) => placeMessage(v, m));
     if (location.hash === "#thread-" + t.id || v.messages.has(linkedMessage())) v.open = true;
     fold(v);
     if (o.drawn) o.drawn(v);
@@ -537,11 +530,11 @@ export function threadBoard(s, o) {
     if (!threadViews.has(u.thread.id) && u.kind !== "thread.started") return;
     const was = atBottom();
     place(u.thread);
-    if (u.message) message(threadViews.get(u.thread.id), u.message);
+    if (u.message) placeMessage(threadViews.get(u.thread.id), u.message);
     fold(threadViews.get(u.thread.id));
     keepDown(was);
   };
-  return { views: threadViews, place, apply, fold, composerBox, asking };
+  return { views: threadViews, place, apply, fold, composerBox };
 }
 
 // conversation draws a subject's conversation for the pane (lib/pane.js), which it follows live until signal stops it:
@@ -555,20 +548,20 @@ export async function conversation(s, signal) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
-  if (!page) return h("p", { class: "app-pane-none" }, "This conversation is gone.");
+  if (!page) return conversationGone();
   const post = s.post && !gone, moderate = s.moderate && !gone;
   const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const live = banner("warning", null, "Reconnecting…");
   live.hidden = true;
-  const list = h("div", { class: "app-pane-threads" });
-  const empty = gone ? goneState(s) : noConversation(s);
+  const list = conversationThreads();
+  const empty = conversationEmpty(gone ? goneState(s) : noConversation(s));
   const more = ghostButton("Older threads", { size: "xs", hidden: true });
-  const messages = h("div", { class: "app-pane-messages" }, more, empty, list);
+  const messages = conversationMessages(more, empty, list);
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
   const atBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24;
   const keepDown = (was) => { if (was) messages.scrollTop = messages.scrollHeight; };
-  const { views: threadViews, place, apply, fold, composerBox, asking } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown,
+  const { views: threadViews, place, apply, fold, composerBox } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown,
     attach: (v, older) => { if (older) list.prepend(v.el); else list.append(v.el); empty.hidden = true; } });
   let next = null; // the page of older threads, while there is one
   const show = (p) => {
@@ -588,7 +581,7 @@ export async function conversation(s, signal) {
   const reveal = async () => {
     const threadID = location.hash.startsWith("#thread-") ? location.hash.slice("#thread-".length) : "", messageID = linkedMessage();
     // The address may name another message than when the conversation was drawn: only the one it names now is marked.
-    for (const v of threadViews.values()) for (const [id, w] of v.messages) w.el.classList.toggle("chat-message-linked", id === messageID);
+    for (const v of threadViews.values()) for (const [id, w] of v.messages) markLinked(w.el, id === messageID);
     if (!threadID && !messageID) return void (missing.hidden = true);
     const shown = () => messageID ? [...threadViews.values()].find((v) => v.messages.has(messageID)) : threadViews.get(threadID);
     while (!shown() && next) {
@@ -614,19 +607,22 @@ export async function conversation(s, signal) {
   show(page);
   empty.hidden = threadViews.size > 0;
 
-  let composer = gone ? h("div", { class: "app-pane-composer", "aria-disabled": "true" },
-    h("textarea", { class: "app-pane-composer-text", rows: 1, disabled: true, placeholder: "Read-only: the branch was archived", "aria-label": "New thread" })) : null;
   // The composer starts a thread; in an agent's conversation every thread asks the agent, which a viewer who may not
-  // ask it can't start.
-  if (post && (!s.asks || s.ask)) {
-    const placeholder = (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "");
-    composer = composerBox(placeholder, "New thread", { ask: s.ask && !s.asks, button: s.asks ? null : "Send" }, (text, picker, done) =>
-      api("POST", chat + "/threads", { body: text.value, ...asking(picker) }).then((t) => { place(t); keepDown(true); }).finally(done));
-  }
-  // A visitor reads the conversation and writes nothing: where the composer would be, the pane says who writes (s.note).
-  if (!composer && s.note) composer = h("div", { class: "app-pane-note" }, h("p", {}, icon("lock"), s.note));
-  const el = h("div", { class: "app-pane-conversation" }, error, missing, gone && threadViews.size ? goneBanner(s) : null, gone ? null : live, messages, composer);
+  // ask it can't start. A visitor reads the conversation and writes nothing: in its place the pane says who writes (s.note).
+  const box = post && (!s.asks || s.ask) ? composerBox("Send", "New thread", { asks: s.ask && !s.asks, placeholder: (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "") },
+    (body, asked) => api("POST", chat + "/threads", { body, ...asked }).then((t) => { place(t); keepDown(true); })) : null;
+  const foot = gone ? composer(composerText("New thread", "Read-only: the branch was archived", { disabled: true }), { "aria-disabled": "true" }) : box ? box.form : s.note ? composerNote(s.note) : null;
+  const el = conversationFrame([error, missing, gone && threadViews.size ? goneBanner(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
+  // compose puts words in the composer, where there is one, for the viewer to finish and send, and with asks opens the
+  // agents to ask, as a page's "Ask an agent for one" does (lib/pane.js).
+  if (box) el.compose = (words, asks) => {
+    box.text.value = words;
+    box.text.dispatchEvent(new Event("input"));
+    box.text.focus();
+    box.text.setSelectionRange(words.length, words.length);
+    if (asks && box.ask && !box.ask.hidden) box.ask.click();
+  };
   if (!gone) followChat(chat, page.data.updatesCursor, apply, live, signal);
   // The newest messages show first, or the thread or message a link names.
   setTimeout(() => {
@@ -641,6 +637,10 @@ export async function conversation(s, signal) {
 export const noConversation = (s) => emptyState("sparkles",
   s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
   s.chat ? s.none : "The Console's own pages have none; every page of an organization has one.");
+
+// conversationGone is what the pane shows of a conversation that the API doesn't answer: its subject went, or its viewer
+// can't see it any more.
+export const conversationGone = () => conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
 
 // goneState is what the pane shows of an archived branch's conversation that had no threads, on the pages that name the
 // branch by its name; goneBanner tops one that had: the branch isn't live, and its conversation shows as it was, to be

@@ -8,6 +8,7 @@ import { looseLabel } from "./diffthreads.js";
 import { h } from "./dom.js";
 import { avatar, icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
+import { states } from "./specimens.js";
 import { ghostButton, iconButton, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
@@ -15,8 +16,6 @@ import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, d
 import { emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
 
-// states are a component's states: each a name, then what the component's builder draws in it.
-const states = (...drawn) => h("div", { class: "specimens-states" }, drawn.map(([name, ...specimen]) => [h("span", { class: "specimens-head" }, name), h("div", {}, specimen)]));
 // ground is the raised surface that a part of a card stands on.
 const ground = (...parts) => h("section", { class: "card" }, parts);
 // ghost is a Ghost button as high as the pages have one in a file's header or a thread.

@@ -18,4 +18,6 @@
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
 .specimens-banners { width: 100%; max-width: calc(2 * var(--sidebar-width)); align-items: stretch; }
 .specimens-card { width: calc(1.5 * var(--sidebar-width)); }
+.specimens-pane { box-sizing: border-box; width: var(--pane-width); max-width: 100%; }
+.specimens-pane-inset { padding: var(--space-12); }
 .specimens .dialog[open]:not(:modal) { position: static; margin: 0; }

@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
+import * as conversation from "../public/assets/lib/ui/conversation.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
 
@@ -89,8 +90,8 @@ const page = readFileSync(new URL("public/index.html", root), "utf8");
 const tests = [...texts("tests/", ".test.js").values()].map(withoutComments);
 const ruled = sheets.flatMap((sheet) => sheet.ruled);
 // A component's stylesheet also rules an icon in it, whose class is icon()'s (lib/icons.js) and every page's to name, and
-// the marks of a change, which the API writes into a document (internal/adapters/markdown/diff.go).
-const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => name !== "icon" && !name.startsWith("md-"));
+// the marks of a change and a mention, which the API writes into a document (internal/adapters/markdown).
+const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => name !== "icon" && name !== "mention" && !name.startsWith("md-"));
 // The components of an MDX page's document are built in the worker that renders the page, which can load no module of
 // lib/ui/.
 const isBuilder = (path) => path.startsWith("lib/ui/") || path === "frames/starlight.js";
@@ -127,8 +128,8 @@ test("no module's or page's stylesheet names a component's class", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions and drawnForms are what the builders of a family draw, in every type, size, tone and state that changes
-// a class.
+// drawnActions, drawnForms and drawnConversation are what the builders of a family draw, in every type, size, tone and
+// state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
@@ -149,15 +150,32 @@ function drawnForms() {
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })),
     optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }
+function drawnConversation() {
+  const { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
+    markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } = conversation;
+  const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
+  markLinked(linked, true);
+  const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
+  const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
+  showAsked(asks, "Builder", () => {});
+  const menu = Object.assign(document.createElement("div"), { className: askMenuClass });
+  menu.append(askMenuHeading("Agents"), askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."));
+  return [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
+    answering("", "Builder is answering you"), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
+    thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
+    asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)];
+}
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
-// is drawn here.
-for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms]]) {
-  test(sheet + " rules each class its builders write, at rest too, and no other", () => {
-    // A component may hold one of another family, such as a Search field's Icon button.
-    const others = ["icon", "icon-spin", ...sheets.filter(({ path }) => path.startsWith("ui/") && path !== sheet).flatMap((other) => other.ruled)];
-    const written = [...new Set(drawn().flatMap(classesOf))].filter((name) => name && !others.includes(name)).sort();
-    const css = readFileSync(new URL("public/assets/" + sheet, root), "utf8");
-    assert.deepEqual([css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort()), [written, written]);
+// is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
+// names.
+for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]],
+  ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css"]]]) {
+  test(path + " rules each class its builders write, at rest too, and no other", () => {
+    const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
+    const own = [css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());
+    const elsewhere = ["icon", "icon-spin", ...sheets.filter((sheet) => others.includes(sheet.path)).flatMap((sheet) => sheet.ruled)];
+    const written = [...new Set(drawn().flatMap(classesOf))].filter((name) => name && (own[0].includes(name) || !elsewhere.includes(name))).sort();
+    assert.deepEqual(own, [written, written]);
   });
 }

@@ -55,15 +55,3 @@
   .diff-body .diff-files-folded .card-title { display: none; }
   .diff-body .diff-files-copy { display: none; }
 }
-
-/* The conversation's thread (lib/chat.js) as the box it shows in on a diff lays it out. */
-.diff-parts :is(.app-thread, .app-thread-messages) { display: grid; gap: var(--space-12); }
-.diff-parts .chat-message { gap: var(--space-8); padding: 0; }
-.diff-parts .chat-message-linked { padding: var(--space-4) var(--space-8); }
-.diff-parts .chat-message-text-column { gap: var(--space-2); }
-.diff-parts .chat-message-actions { top: calc(-1 * var(--space-4)); right: 0; }
-.diff-parts :is(.app-thread-foot, .app-pane-form) { padding-inline: 0; }
-.diff-parts .app-thread-foot { flex-wrap: wrap; justify-content: flex-end; }
-.diff-parts .app-thread-resolved { padding-left: 0; }
-.diff-parts .app-thread-resolved:not(.app-thread-folded) > span:not(.icon) { color: var(--color-status-success-fg); }
-.diff-parts .app-thread-status:empty { display: none; }

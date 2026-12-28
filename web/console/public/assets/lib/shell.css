@@ -1,6 +1,6 @@
 /* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
-   organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane with its Chat
-   messages, and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
+   organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane,
+   and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
    components inside them are components.css's (menus, avatars, tags, tabs) and ui/'s (buttons, icon buttons, the
    segmented control). */
 
@@ -140,113 +140,8 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-mode:hover, .app-pane-mode[aria-expanded="true"] { background: var(--color-bg-sunken); color: var(--color-fg-default); }
 .app-pane-mode .icon svg { width: var(--space-12); height: var(--space-12); }
 .app-pane-scope { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.app-pane-body, .app-pane-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.app-pane-conversation > .banner { margin: var(--space-12) var(--space-12) 0; }
+.app-pane-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .app-pane-close { display: none; }
-.app-pane-none { margin: 0; padding: var(--space-16); color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.app-pane-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-12); }
-.app-pane-messages > button { align-self: center; }
-.app-pane-messages > .app-pane-none { padding: var(--space-4); }
-.app-pane-messages > .empty { margin: auto 0; padding-inline: 0; }
-.app-pane-threads { display: flex; flex-direction: column; gap: var(--space-12); }
-
-/* A thread of the conversation: the lines it is on and its state, its messages, and what the viewer may do. Its
-   actions and forms line up with its messages' text, past their avatars. */
-.app-thread { display: flex; flex-direction: column; gap: var(--space-4); scroll-margin-top: var(--space-12); }
-.app-thread + .app-thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
-/* Its anchor, the lines it is on in the link colour with its state at the end, and a line on an outdated one; a
-   resolved thread folds into a row of who resolved it, until Show opens it. */
-.app-thread-head { display: grid; gap: var(--space-4); }
-.app-thread-anchor { display: flex; align-items: center; gap: var(--space-6); min-width: 0; padding: var(--space-4) var(--space-8); border-radius: var(--radius-md); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.app-thread-lines { display: flex; align-items: center; gap: var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-link); text-decoration: none; }
-span.app-thread-lines { color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.app-thread-lines code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: var(--text-code-small-regular); }
-.app-thread-lines .icon svg, .app-thread-resolved .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-a.app-thread-lines:hover code { text-decoration: underline; }
-.app-thread-note { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.app-thread-resolved { display: flex; align-items: center; gap: var(--space-6); min-width: 0; padding-left: var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.app-thread-resolved > .icon { color: var(--color-status-success-fg); }
-.app-thread-folded .icon { color: var(--color-fg-muted); }
-.app-thread-resolved > span:not(.icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-thread-foot, .app-pane-form { padding: 0 var(--space-16) 0 calc(var(--space-16) + var(--space-32) + var(--space-12)); }
-.app-thread-foot { display: flex; gap: var(--space-4); }
-.app-pane-form { display: grid; gap: var(--space-8); padding-top: var(--space-4); padding-bottom: var(--space-8); }
-.app-pane-form-actions { display: flex; justify-content: flex-end; gap: var(--space-4); }
-
-/* Chat message: its author's avatar, their name, the Agent tag of an agent's, when, and the message. */
-.chat-message { position: relative; display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) var(--space-16); scroll-margin-top: var(--space-12); }
-.chat-message-text-column { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
-.chat-message-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.chat-message-header strong { color: var(--color-fg-default); font: var(--text-small-medium); }
-.chat-message-header a.tag { text-decoration: none; }
-/* A message's actions float over its top corner while the viewer points at it or works in it. */
-.chat-message-actions { position: absolute; top: var(--space-2); right: var(--space-12); display: flex; gap: var(--space-2); padding: var(--space-2); visibility: hidden;
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
-.chat-message:hover .chat-message-actions, .chat-message:focus-within .chat-message-actions { visibility: visible; }
-.chat-message:has(.chat-message-actions):not(.chat-message-linked):is(:hover, :focus-within) { border-radius: var(--radius-2xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-/* The message a link names stays marked (Chat message, State=Linked), pointed at or not. */
-.chat-message-linked { border-radius: var(--radius-2xl); background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
-@media (hover: none) { .chat-message-actions { visibility: visible; } }
-.chat-message-body { margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
-/* Under a message that asked an agent: the agent, and the task it asked for. */
-.chat-message-asked { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.chat-message-asked-state { display: inline-flex; align-items: center; gap: var(--space-6); }
-.chat-message-asked > .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-.chat-message-asked a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
-.chat-message-asked a:not(.principal):hover { text-decoration: underline; }
-.chat-message-text { white-space: pre-wrap; }
-/* Pane · Status replies: Cobranch's own reply under a thread, saying why nobody answers; drawn, never stored. */
-.chat-message-status .chat-message-body { color: var(--color-fg-muted); }
-.chat-message-status .chat-message-body a { color: var(--color-fg-link); }
-.chat-message:has(> .artifact-card) { flex-wrap: wrap; }
-.artifact-card { display: flex; flex-basis: 100%; min-width: 0; align-items: center; gap: var(--space-8); margin-top: var(--space-8); padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-2xl); background: var(--color-bg-surface); --fill-bg: initial; }
-.artifact-card > .icon { color: var(--color-fg-muted); }
-.artifact-card > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); }
-.artifact-card-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.artifact-card-name, .artifact-card-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.artifact-card-name { color: var(--color-fg-default); font: var(--text-body-regular); }
-.artifact-card-meta { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.artifact-card-actions { flex: none; display: flex; }
-.artifact-card-actions:empty { display: none; }
-
-/* The composer, which starts a thread: Enter sends, Shift+Enter starts a new line. */
-.app-pane-composer { display: flex; align-items: flex-end; gap: var(--space-8); flex: none; margin: var(--space-8) var(--space-12) var(--space-12);
-  padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-default); border-radius: var(--radius-3xl); background: var(--color-bg-canvas); }
-.app-pane-composer:focus-within { box-shadow: var(--shadow-focus-ring); }
-.app-pane-composer-text { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-small-regular); resize: none; }
-.app-pane-composer-text:focus-visible { box-shadow: none; }
-.app-pane-composer-text::placeholder { color: var(--color-fg-subtle); }
-.app-pane-composer > .code-marks-box { flex: 1; }
-.app-pane-composer-text:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-/* The read-only note that takes the composer's place for a visitor: who writes here, beside a lock. */
-.app-pane-note { flex: none; padding: var(--space-8) var(--space-12) var(--space-12); }
-.app-pane-note p { margin: 0; display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: var(--radius-xl);
-  background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.app-pane-note .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-.app-pane-composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
-/* Ask, at the composer's end, opens the organization's agents; the agent picked shows as its AI tag at the start, in
-   Ask's place, whose × asks nobody again. A thread's reply is the same box, under its actions. */
-.app-pane-ask { display: inline-flex; align-items: center; gap: var(--space-4); flex: none; align-self: center; padding: 0; border: 0; background: none;
-  color: var(--color-status-ai-fg); font: var(--text-small-medium); cursor: pointer; }
-.app-pane-ask .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
-.app-pane-asked { align-self: center; }
-.app-pane-asked button { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
-.app-pane-reply.app-pane-composer { margin: var(--space-4) 0 0; padding: var(--space-6) calc(var(--space-8) + var(--space-2)); border-radius: var(--radius-2xl); background: var(--color-bg-surface); }
-/* The menu Ask opens, above the composer and as wide: Ask an agent, then a row per agent, its avatar, name and
-   description. */
-.app-ask-menu { gap: 0; max-width: var(--pane-width); padding: 0; overflow: hidden; }
-.app-ask-menu-heading { padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-caption-medium); }
-.app-ask-menu .menu-item { height: auto; padding: var(--space-8) var(--space-12); border-radius: 0; }
-.app-ask-menu .menu-item:focus-visible { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); box-shadow: none; }
-.app-ask-menu-text { display: grid; min-width: 0; }
-.app-ask-menu-text strong { color: var(--color-fg-default); font: var(--text-body-regular); }
-.app-ask-menu-text span { overflow: hidden; text-overflow: ellipsis; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.app-ask-menu-none { margin: 0; padding: var(--space-8) var(--space-12); color: var(--color-fg-muted); font: var(--text-small-regular); }
-/* The @ menu (lib/mentionmenu.js), drawn as Ask's: Agents, then People, each heading over its rows, which show their
-   @username under their name; the row Enter picks shows as hovered while the text box keeps the focus. */
-.app-ask-menu .menu-item + .app-ask-menu-heading { border-top: 1px solid var(--color-border-default); }
-.app-mention-menu .menu-item[aria-selected="true"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 
 /* App/Sidebar rail (Logo=Mark, Logo=Expand): the sidebar collapsed to a column of its places' icons, 56 px wide
    (Nav/Rail item, 40 by 32), the organization's mark and Settings. Hovering the logo row shows Expand sidebar in the

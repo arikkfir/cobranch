@@ -15,9 +15,10 @@ const spinning = styleRule(".icon-spin svg", "animation: none"), button = styleR
 // A component's rule may list its class after another's, in :is() too; a class that only ends a selector is another component's part.
 const listed = [styleRule(".menu-item, .tab:hover", "color: inherit"), styleRule(":is(.menu-item, .tab, .checkbox > input):focus-visible", "outline: none")];
 const inside = [styleRule(".menu .tab", "margin: 0"), styleRule(".menu-item:is(.tab, .card)", "margin: 0"), styleRule(".menu-item .icon, .field .tag", "margin: 0")];
+const mentionRules = rulesOf(sourceOf("ui/conversation.css")).filter(({ selectorText }) => selectorText.startsWith(".mention"));
 const lessMotion = media("(prefers-reduced-motion: reduce)", spinning);
 const otherRules = [button, ...inside, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
-document.styleSheets.push({ cssRules: [...sheet, card, ...listed, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
+document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, card, ...listed, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
 const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -48,8 +49,9 @@ test("a document's frame runs nothing, and loads only images and the Console's t
 });
 
 test("a document draws with the rules of the page around it, then with its own", () => {
+  assert.deepEqual(mentionRules.map(({ selectorText }) => selectorText), [".mention", ".mention > :last-child", ".mention-agent", ".mention:focus-visible"]);
   const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
-  for (const { cssText } of [...sheet, card, ...listed, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
+  for (const { cssText } of [...sheet, ...mentionRules, card, ...listed, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
   for (const { cssText } of otherRules) assert.ok(!source.includes(cssText), cssText);
   assert.ok(source.indexOf(style) > source.indexOf(sheet.at(-1).cssText));
 });
@@ -155,10 +157,10 @@ test("every rule of the documents' sheet can be taken from the page", async (t) 
 });
 
 // The API writes the box, so no builder draws it.
-test("a task's box in a document looks as a Checkbox does", async (t) => {
+test("a task's box in a document and in a message looks as a Checkbox does", async (t) => {
   const forms = rulesOf(sourceOf("ui/forms.css"));
   const declared = (rules, selector, property) => rules.filter((rule) => rule.selectorText === selector && rule.declarations[property]).map((rule) => rule.declarations[property]).at(-1);
-  const box = ':where(.document) li input[type="checkbox"]';
+  const box = ':where(.document, .message-body) li input[type="checkbox"]';
   const cases = [
     { name: "its outline", property: "border", selector: box, checkboxSelector: ".checkbox, .radio, .switch" },
     { name: "its corners", property: "border-radius", selector: box, checkboxSelector: ".checkbox" },

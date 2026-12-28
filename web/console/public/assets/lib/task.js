@@ -6,7 +6,7 @@
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
 import { activeTask, agentPage, card, dollars, fact, micros, stateBadge } from "./agent.js";
-import { messageBody } from "./chat.js";
+import { messageNodes } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
@@ -23,6 +23,7 @@ import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, tho
 import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
 import { banner, emptyState } from "./ui/containers.js";
+import { messageBody } from "./ui/conversation.js";
 import { statusWord } from "./ui/status.js";
 
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
@@ -316,9 +317,9 @@ function offset(at, from) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
-// rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is (lib/chat.js messageBody,
+// rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is (lib/chat.js messageNodes,
 // which options are for).
-const rendered = (html, options) => h("div", { class: "chat-message-body" }, messageBody(html, options));
+const rendered = (html, options) => messageBody(messageNodes(html, options));
 
 // stepItem draws a step of the transcript (Terminal step): a command, what the model thought, a subagent's name, what
 // someone said and another tool's call. opened holds the IDs of the calls the viewer opened, and the keys of the

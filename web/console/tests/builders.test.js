@@ -30,6 +30,12 @@ const drawn = [
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],
   ["diffGap", "diff-gap(?:-[a-z]+)?"], ["diffThread", "diff-threads?(?:-[a-z-]+)?"],
   ["logLine", "log-(?:line|label|text|note|muted|bold|italic|underline)", "log"], ["terminalCommand", "terminal-[a-z-]+", "terminal"],
+  ["asMention", "mention-agent"], ["messageBody", "message-body(?:-[a-z]+)?"], ["message", "message-(?:on-line|linked|words|header|author|agent|actions)", "message"], ["messageDeleted", "message-deleted"],
+  ["messageForm", "message-form(?:-actions)?"], ["messageAsked", "message-asked"], ["artifactCard", "artifact-card(?:-[a-z]+)?"], ["answering", "answering-[a-z]+", "answering"], ["statusReply", "status-reply(?:-[a-z]+)?"],
+  ["thread", "thread-on-line", "thread"], ["threadMessages", "thread-messages"], ["threadEnd", "thread-end"], ["threadFoot", "thread-foot"], ["threadLines", "thread-lines"], ["threadAnchor", "thread-(?:anchor|note)"],
+  ["threadFold", "thread-fold(?:-[a-z]+)?"], ["composerText", "composer-text"], ["composer", "composer-(?:field|end)", "composer"], ["composerSend", "composer-send"], ["showAsked", "composer-asked(?:-agent)?"],
+  ["composerNote", "composer-note"], ["askMenuHeading", "ask-menu(?:-heading)?"], ["askMenuRow", "ask-menu-(?:row|words)"], ["askMenuNote", "ask-menu-note"],
+  ["conversationFrame", "conversation-(?:notices|foot)", "conversation"], ["conversationMessages", "conversation-messages"], ["conversationThreads", "conversation-threads"], ["conversationEmpty", "conversation-empty"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error|dialog(?:-body)?))?"],
 ].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 
@@ -53,7 +59,7 @@ test("only a builder writes the classes it draws", () => {
 });
 
 test("only a builder writes a control", () => {
-  // The conversation's composer and a label's colours wait for their own slices, and nobody sees the file picker.
+  // A label's colours wait for their own slice, and nobody sees the file picker.
   const byHand = modules.filter((module) => /h\("(input|select|textarea)"/.test(readFileSync(new URL(module, assets), "utf8"))).sort();
-  assert.deepEqual(byHand, ["lib/chat.js", "lib/issuefiles.js", "pages/org/issues.js"]);
+  assert.deepEqual(byHand, ["lib/issuefiles.js", "pages/org/issues.js"]);
 });

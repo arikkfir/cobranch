@@ -169,7 +169,7 @@ async function drawn() {
 }
 // placed is where a card shows its threads: those at its top and those under its lines, each folded or open.
 const placed = (card) => {
-  const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("app-thread-messages")).hidden ? " folded" : " open");
+  const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("thread-messages")).hidden ? " folded" : " open");
   const top = find(card, hasClass("diff-threads"));
   return { top: all(top, hasClass("diff-thread")).map(state), lines: all(card, hasClass("diff-thread")).filter((el) => el.parent !== top).map(state) };
 };
@@ -294,7 +294,7 @@ test("a thread away from its lines says where they are", async (t) => {
       threads = [c.thread];
       const { cards } = await drawn();
       assert.deepEqual(placed(cards[0]), { top: ["t1 folded"], lines: [] });
-      assert.match(textOf(find(cards[0], hasClass("app-thread-folded"))), c.want);
+      assert.match(textOf(find(cards[0], hasClass("thread-fold"))), c.want);
     });
   }
 });
@@ -304,17 +304,17 @@ test("a thread under the lines that took its own's place says where it was writt
     position: { side: "head", sha: "h1", path: "a.go", startLine: 1, endLine: 1, changed: true } })];
   const { cards } = await drawn();
   assert.deepEqual(placed(cards[0]), { top: [], lines: ["t1 folded"] });
-  assert.match(textOf(find(cards[0], hasClass("app-thread-folded"))), /^Outdated · written on lines 170–172 at 0123456 · 1 message · /);
+  assert.match(textOf(find(cards[0], hasClass("thread-fold"))), /^Outdated · written on lines 170–172 at 0123456 · 1 message · /);
 });
 
 test("a folded thread says how it starts, and opens", async () => {
   threads = [thread("t1", "h1", "a.go", { ...resolved, messages: [message("m1", "Why not a map?\nIt reads better."), message("m2", "Done.")] })];
   const { cards } = await drawn();
-  const row = find(cards[0], hasClass("app-thread-resolved"));
+  const row = find(cards[0], hasClass("thread-fold-resolved"));
   assert.match(textOf(row), /^Resolved · .* · 2 messages · Ada: Why not a map\?Show$/);
   button(row, "Show").dispatch("click");
   assert.deepEqual(placed(cards[0]), { top: [], lines: ["t1 open"] });
-  assert.equal(all(cards[0], hasClass("chat-message")).length, 2);
+  assert.equal(all(cards[0], hasClass("message")).length, 2);
 });
 
 test("following the chat's updates", async (t) => {
@@ -343,7 +343,7 @@ test("following the chat's updates", async (t) => {
       update(c.update);
       await tick();
       assert.deepEqual(placed(cards[0]), c.want);
-      assert.deepEqual(all(cards[0], hasClass("chat-message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
+      assert.deepEqual(all(cards[0], hasClass("message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
       assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " tone-warning" : " tone-neutral"));
     });
   }
@@ -372,11 +372,11 @@ test("replying and resolving under the line", async () => {
   form.dispatch("submit");
   await tick();
   assert.deepEqual(posted, ["/v1" + branch + "/chat/threads/t1/messages"]);
-  assert.equal(all(view, hasClass("chat-message")).length, 2);
+  assert.equal(all(view, hasClass("message")).length, 2);
   button(view, "Resolve").dispatch("click");
   await tick();
   assert.deepEqual(tallied.tally(["a.go"]), { open: 0, resolved: 1 });
-  assert.ok(find(view, hasClass("app-thread-messages")).hidden);
+  assert.ok(find(view, hasClass("thread-messages")).hidden);
   assert.equal(calls, 2); // the thread read again after the reply, then resolved
 });
 
@@ -409,7 +409,7 @@ test("drafting a reply to a thread, for the review", async () => {
   // It stays in sight as its thread folds.
   button(view, "Resolve").dispatch("click");
   await tick();
-  assert.ok(find(view, hasClass("app-thread-messages")).hidden);
+  assert.ok(find(view, hasClass("thread-messages")).hidden);
   assert.deepEqual(drafts(view), ["Fixed in h1."]);
 });
 
