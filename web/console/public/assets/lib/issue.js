@@ -186,16 +186,17 @@ export function descriptionField(org, description, identifier, help) {
   box, preview, h("span", { class: "field-help" }, help));
 }
 
-// mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…
-// until it shows, with the design pages' stylesheet when it draws a diagram. When it can't be shown, it says why, over
-// its source, which shows as a document's code block does.
+// mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,
+// and busy, until it shows, with the design pages' stylesheet when it draws a diagram. When it can't be shown, it says
+// why, over its source, which shows as a document's code block does.
 function mdxDescription(org, issue) {
-  const el = h("div", { class: "issue-description" }, h("p", { class: "caption" }, "Rendering…"));
+  const el = h("div", { class: "issue-description", "aria-busy": "true" }, h("p", { class: "caption" }, "Rendering…"));
   renderDescription(issue.description, org.slug, issue.identifier)
     .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
     .catch((err) => ({ error: String((err && err.message) || err) }))
     .then((page) => el.replaceChildren(...(page.error === undefined ? [writtenFrame(page.html, mdxStyle() + page.style)]
-      : [banner("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML)])));
+      : [banner("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML)])))
+    .finally(() => el.removeAttribute("aria-busy"));
   return el;
 }
 

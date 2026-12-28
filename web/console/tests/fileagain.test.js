@@ -76,11 +76,13 @@ const render = (html) => {
   for (const data of [{ ready: true }, { html, css: "" }]) messageListeners.forEach((fn) => fn({ source: frame.contentWindow, data }));
 };
 
-test("an MDX page says Rendering… when it opens, and shows only once rendered when it is drawn again", async () => {
+test("an MDX page says Rendering…, and is busy, when it opens, and shows only once rendered when it is drawn again", async () => {
   shown = await file("a.mdx", false);
   assert.equal(textOf(byClass(shown, "file-markdown")), "Rendering…");
+  assert.equal(byClass(shown, "file-markdown").getAttribute("aria-busy"), "true");
   render("<p>one</p>");
   await settled();
+  assert.equal(byClass(shown, "file-markdown").getAttribute("aria-busy"), null);
   assert.match(byClass(shown, "markdown").getAttribute("srcdoc"), /<body><p>one<\/p>$/);
   let drawnAgain = null;
   const drawing = file("a.mdx", true).then((sections) => { drawnAgain = sections; });

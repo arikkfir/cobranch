@@ -1,7 +1,8 @@
 # Pushes the demo history of acme/website, unless the website has one: directories, Markdown with a README in each
-# directory, an image, a symlink and an executable script, a branch and a hotfix merged into main, tag v1.0.0, and
-# branch feature/search, still open. The chart's seed Job (templates/seed.yaml) and the local stack (dev/seed.sh) run it
-# with the REST and the Git server's URLs in $rest and $gitserver, and the demo owner's session cookie in $cookie.
+# directory, an MDX page, an image, a symlink and an executable script, a branch and a hotfix merged into main, tag
+# v1.0.0, and branch feature/search, still open. The chart's seed Job (templates/seed.yaml) and the local stack
+# (dev/seed.sh) run it with the REST and the Git server's URLs in $rest and $gitserver, and the demo owner's session
+# cookie in $cookie.
 
 # A website with a branch or a tag has a history already, and gets no token that would only pile up.
 website="$rest/v1/orgs/acme/repos/website"
@@ -150,6 +151,37 @@ Read [how to contribute](docs/contributing.md#pull-requests) before you push.
 [^why]: Its pages load faster, and nothing in them can break.
 EOF
 git add -A && by olivia 2026-10-16T10:00:00+02:00 commit -qm 'Describe the site in the README'
+cat >docs/brand.mdx <<'EOF'
+---
+title: Brand
+---
+import { Aside, Card, CardGrid, Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+<Aside type="tip" title="One logo">Take it from `images/logo.png`: there is no other.</Aside>
+
+## Where the logo goes
+
+<CardGrid>
+  <Card title="On the site">At the top left, 48 pixels wide.</Card>
+  <Card title="On a parcel">On the label, never on the tape.</Card>
+</CardGrid>
+
+## A new page
+
+<Steps>
+
+1. Copy `index.html`.
+2. Write its title in sentence case.
+3. Keep the footer as it is.
+
+</Steps>
+
+<Tabs>
+  <TabItem label="Preview">Run `scripts/build.sh`, and open the page in `out/`.</TabItem>
+  <TabItem label="Publish">Merge it: the next release carries it.</TabItem>
+</Tabs>
+EOF
+git add -A && by max 2026-10-16T15:20:00+02:00 commit -qm 'Write the brand guide'
 git checkout -qb feature/search
 printf '<!doctype html>\n<title>Search Acme</title>\n<form><input type="search" name="q"></form>\n' >search.html
 git add -A && by max 2026-10-17T14:05:00+02:00 commit -qm 'Sketch the search page'

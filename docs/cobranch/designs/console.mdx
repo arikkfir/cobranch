@@ -280,6 +280,7 @@ It also sets out the app shell every page draws in ([ENG-255](https://linear.app
 
 - **The reserved slugs stay in Go,** where the REST API refuses a repository named like a page, one a line; a test reads `pages/org/` and fails until the two agree. A new slug still needs its migration, as the pages `secrets` and `agents` did, to move the repositories that had it.
 - **A Console page of its own,** a module of `pages/` with a default export, needs its path among `orgs.ReservedSlugs`; a test fails until it is.
+- **A browser opens the page in CI:** job `test-console`, by hand for now, takes the addresses of the pages of `pages/org/` and `pages/repo/` from their modules' names, with no line to add, and any other from `web/console/tools/shots/pages.json`. A page of something, such as a commit, has no address of its own to open: the job fails on its module's address until `movedPaths` of `check.js` names where that leads, and checks the page itself only once `pages.json` has a line with a real address ([the design](./repository.mdx#the-console-in-a-browser)).
 - **Page views' names are the API's to accept:** the REST API counts only the names `api/openapi.yaml` lists ([monitoring](./monitoring.mdx)), so a page that reports its own name adds it there.
 
 ## Live pages

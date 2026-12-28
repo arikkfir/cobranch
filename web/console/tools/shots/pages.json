@@ -1,14 +1,14 @@
 {
   "home": { "user": "owner", "paths": ["/", "/acme", "/acme/activity"] },
-  "issues": { "user": "owner", "paths": ["/acme/issues", "/acme/issues/views/board", "/acme/issues/ACME-2"] },
-  "repository": { "user": "owner", "paths": ["/acme/repos", "/acme/website/tree/main/docs", "/acme/website/blob/main/README.md", "/acme/website/commits/main"] },
-  "branch": { "user": "owner", "paths": ["/acme/website", "/acme/website/branches/feature/search"] },
+  "issues": { "user": "owner", "paths": ["/acme/issues", "/acme/issues/views/board", "/acme/issues/views/mine", "/acme/issues/views/epics", "/acme/issues/labels", "/acme/issues/new", "/acme/issues/ACME-2", "/acme/issues/ACME-3#message-00000000-0000-7000-8000-00000000d522"] },
+  "repository": { "user": "owner", "paths": ["/acme/repos", "/acme/website/tree/main/docs", "/acme/website/blob/main/README.md", "/acme/website/blob/main/docs/brand.mdx", "/acme/website/blob/main/css/site.css", "/acme/website/blob/main/images/logo.png", "/acme/website/commits/main", "/acme/website/commit/56a3a75a95a1318ca6f62bb3c5797ddf538e666f"] },
+  "branch": { "user": "owner", "paths": ["/acme/website", "/acme/website/branches/feature/search", "/acme/website/branches/feature/search?tab=changes", "/acme/website/branches/feature/search?tab=jobs"] },
   "runs": { "user": "owner", "paths": ["/acme/website/runs", "/acme/website/environments"] },
   "agents": { "user": "owner", "paths": ["/acme/agents", "/acme/artifacts"] },
   "organization-settings": { "user": "owner", "paths": ["/acme/settings", "/acme/settings/members", "/acme/settings/roles", "/acme/settings/api-keys", "/acme/settings/secrets", "/acme/settings/models", "/acme/settings/webhooks"] },
   "repository-settings": { "user": "owner", "paths": ["/acme/website/settings", "/acme/website/settings/access", "/acme/website/settings/secrets"] },
-  "account": { "user": "owner", "paths": ["/settings", "/settings/preferences"] },
-  "components": { "user": "owner", "paths": ["/help/components"] },
+  "account": { "user": "owner", "paths": ["/settings", "/settings/preferences", "/connect/github", "/@olivia"] },
+  "components": { "user": "owner", "paths": ["/help", "/help/components"] },
   "welcome": { "user": "newcomer", "paths": ["/", "/new"] },
-  "sign-in": { "user": null, "paths": ["/sign-in"] }
+  "sign-in": { "user": null, "paths": ["/sign-in", "/authorize"] }
 }
