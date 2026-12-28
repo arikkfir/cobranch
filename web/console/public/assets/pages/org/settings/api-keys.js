@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { copyField, input, selectBox } from "../../../lib/forms.js";
+import { copyField } from "../../../lib/forms.js";
 import { ago, plural, when } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -10,7 +10,7 @@ import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
-import { checkbox, formField, option, optionsField } from "../../../lib/ui/forms.js";
+import { checkbox, formField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -19,11 +19,11 @@ export default ({ org, main, can, actions }) => showAPIKeys(org, main, can, acti
 
 // expiryPicker chooses when a new secret stops working: in a year (the default), never, or on a date.
 function expiryPicker() {
-  const date = input({ type: "date", hidden: true, "aria-label": "Expires on" });
-  const pick = h("select", { onchange: () => { date.hidden = pick.value !== "date"; date.required = !date.hidden; } },
-    h("option", { value: "year" }, "Expires in a year"), h("option", { value: "never" }, "Never expires"), h("option", { value: "date" }, "Expires on a date…"));
+  const date = textField({ type: "date", hidden: true, "aria-label": "Expires on" });
+  const pick = select([["year", "Expires in a year"], ["never", "Never expires"], ["date", "Expires on a date…"]],
+    { onchange: () => { date.hidden = pick.value !== "date"; date.required = !date.hidden; } });
   const value = () => pick.value === "never" ? { neverExpires: true } : pick.value === "date" ? { expiresAt: new Date(date.value + "T00:00:00").toISOString() } : {};
-  return { el: formField("Expiry", [selectBox(pick), date]), value };
+  return { el: formField("Expiry", [pick, date]), value };
 }
 
 // live is whether a key's secret still works: neither revoked nor expired.
@@ -105,7 +105,7 @@ function reveal(newKey, done) {
 
 // makeKey asks for a key's name, its roles and when its first secret expires, and makes it.
 function makeKey(path, refresh) {
-  const name = input({ name: "name", required: true, maxlength: 100, placeholder: "deploy-bot" });
+  const name = textField({ name: "name", required: true, maxlength: 100, placeholder: "deploy-bot" });
   const picks = roles.map((r) => checkbox({ value: r.id }));
   const expiry = expiryPicker();
   openDialog({ title: "Make a key", action: "Make the key",

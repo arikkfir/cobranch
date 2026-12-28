@@ -5,7 +5,6 @@ import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
 import { h } from "../../lib/dom.js";
 import { epicHead } from "../../lib/epic.js";
-import { input, selectBox, textarea } from "../../lib/forms.js";
 import { icon } from "../../lib/icons.js";
 import { assignToAgent, branchesCard, descriptionField, descriptionHelp, descriptionView, issueActivity, issueContext, issueFacts, issueHeader, noDescription,
   readIssue, relationsCard, sharedCard, subjectHelp } from "../../lib/issue.js";
@@ -21,7 +20,7 @@ import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../lib/ui/containers.js";
-import { formField, groupField } from "../../lib/ui/forms.js";
+import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
 // nav puts Issues in the sidebar, counting the open ones. Under it are the views first: All issues, Board, My issues for a
@@ -114,28 +113,22 @@ async function showNewIssue(org, main, can) {
   const writable = repositories.filter((r) => issueCan(can, repositories)("issues.write", { repository: r }));
   // A repository's Issues tab asks for one in it.
   const asked = writable.length === 1 ? writable[0].id : new URLSearchParams(location.search).get("repository");
-  const repository = h("select", { name: "repositoryID", required: true }, h("option", { value: "" }, "Choose a repository"),
-    writable.map((r) => h("option", { value: r.id, selected: r.id === asked }, r.slug)));
+  const repository = select([["", "Choose a repository"], ...writable.map((r) => [r.id, r.slug])], { name: "repositoryID", required: true, value: asked });
   // An epic's Add issue asks for one in it.
   const inEpic = new URLSearchParams(location.search).get("epic");
-  const epic = kind === "epic" ? null : h("select", { name: "epicNumber" }, h("option", { value: "" }, "No epic"),
-    epics.filter((e) => e.open || String(e.number) === inEpic).map((e) => h("option", { value: String(e.number), selected: String(e.number) === inEpic }, epicName(e))));
-  const title = input({ name: "title", required: true, maxlength: 200, placeholder: kind === "epic" ? "Sign in with a passkey" : "Show pushes before the worker finishes" });
-  const description = textarea({ name: "description", rows: 4, maxlength: 65536 });
+  const epic = kind === "epic" ? null : select([["", "No epic"], ...epics.filter((e) => e.open || String(e.number) === inEpic).map((e) => [String(e.number), epicName(e)])],
+    { name: "epicNumber", value: inEpic });
+  const title = textField({ name: "title", required: true, maxlength: 200, placeholder: kind === "epic" ? "Sign in with a passkey" : "Show pushes before the worker finishes" });
+  const description = textArea({ name: "description", rows: 4, maxlength: 65536 });
   const assign = can("agents.assign");
   // offer lists who may take the issue: its members, and the agents that work in the repository it is about, drawn
   // again when that changes, keeping the choice while it is still offered.
-  const assignee = h("select", { name: "assigneeID" });
-  const offer = () => {
-    const chosen = assignee.value;
-    assignee.replaceChildren(h("option", { value: "" }, "Nobody yet"),
-      ...members.map((m) => h("option", { value: m.userID }, m.displayName + (m.userID === me.id ? " (you)" : ""))),
-      ...(assign ? agents.filter((a) => worksIn(a, repository.value || undefined)).map((a) => h("option", { value: a.id }, a.name + (a.repositorySlug ? " · " + a.repositorySlug + "'s agent" : " · agent"))) : []));
-    assignee.value = [...assignee.options].some((o) => o.value === chosen) ? chosen : "";
-  };
+  const assignee = select([], { name: "assigneeID" });
+  const offer = () => showChoices(assignee, [["", "Nobody yet"], ...members.map((m) => [m.userID, m.displayName + (m.userID === me.id ? " (you)" : "")]),
+    ...(assign ? agents.filter((a) => worksIn(a, repository.value || undefined)).map((a) => [a.id, a.name + (a.repositorySlug ? " · " + a.repositorySlug + "'s agent" : " · agent")]) : [])], assignee.value);
   offer();
   repository.addEventListener("change", offer);
-  const labelsInput = input({ name: "labels", placeholder: labels.slice(0, 2).map((l) => l.name).join(", ") || "bug, docs", autocomplete: "off" });
+  const labelsInput = textField({ name: "labels", placeholder: labels.slice(0, 2).map((l) => l.name).join(", ") || "bug, docs", autocomplete: "off" });
   const create = primaryButton("Create " + kind, { type: "submit" });
   main.replaceChildren(error.el, h("form", { class: "card new-issue", onsubmit: async (e) => {
     e.preventDefault();
@@ -151,12 +144,12 @@ async function showNewIssue(org, main, can) {
     }
   } },
   h("div", { class: "card-body" },
-    formField("Repository", selectBox(repository), kind === "epic" ? "Whoever may read this repository’s issues reads this epic. Its issues can be in any repository."
+    formField("Repository", repository, kind === "epic" ? "Whoever may read this repository’s issues reads this epic. Its issues can be in any repository."
       : "Whoever may read this repository’s issues reads this one. Its branches can be in any repository."),
-    epic ? formField("Epic", selectBox(epic), "Optional. The larger piece of work this issue is part of.") : null,
+    epic ? formField("Epic", epic, "Optional. The larger piece of work this issue is part of.") : null,
     formField("Subject line", title, subjectHelp),
     descriptionField(org, description, "new", descriptionHelp + (kind === "epic" ? "" : " Evidence and \"Done when\" help an agent act on it.")),
-    formField("Assignee", selectBox(assignee), (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
+    formField("Assignee", assignee, (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
       : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent plans it first." : ""))),
     formField("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")),
   h("footer", { class: "card-footer" }, secondaryButton("Cancel", { href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }), create)));
@@ -260,8 +253,8 @@ async function showLabels(org, main, can, head) {
 // labelDialog makes a label, or changes l from the version shown, in a dialog: its name, in lower case, its colour
 // picked from Swatches that show the name as each colour's Tag, and its description; then refresh.
 function labelDialog(path, l, refresh) {
-  const name = input({ name: "name", required: true, maxlength: 50, value: l ? l.name : "", autocomplete: "off" });
-  const description = input({ name: "description", maxlength: 200, value: l ? l.description : "" });
+  const name = textField({ name: "name", required: true, maxlength: 50, value: l ? l.name : "", autocomplete: "off" });
+  const description = textField({ name: "description", maxlength: 200, value: l ? l.description : "" });
   const tags = [];
   const swatches = h("div", { class: "swatches" }, Object.keys(labelTones).map((c) => {
     const tag = h("span", { class: "tag tone-" + labelTones[c] }, icon("check"), h("span", {}, name.value || "label"));

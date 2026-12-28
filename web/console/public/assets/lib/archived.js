@@ -4,7 +4,6 @@ import { branchBadge, branchNumber } from "./branches.js";
 import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { input } from "./forms.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { popover } from "./menu.js";
@@ -13,7 +12,7 @@ import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { formField, searchField, showError } from "./ui/forms.js";
+import { formField, searchField, showError, textField } from "./ui/forms.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
 // that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
@@ -148,14 +147,14 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   const merged = params.get("merged") || "";
   const groups = [["", "All"], ["true", "Merged"], ["false", "Not merged"]].map(([value, label]) => facet(label, { chosen: value === merged, onclick: () => go(listPath({ merged: value }), true) }));
   // A visitor's organization comes without its issue key, so their hint names the number alone.
-  const issue = h("input", { class: "input branch-filter-issue", type: "text", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
+  const issue = textField({ class: "branch-filter-issue", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
     title: "The number of the issue they worked on, such as 42" + (org.issueKey ? " or " + org.issueKey + "-42" : ""), value: params.get("issue") || "" });
   issue.oninput = () => typed("issue")(issue.value.trim());
   // A date field says what it is for until it holds a day: an empty one is a text field with a placeholder, which
   // turns into the browser's date field while it has the focus.
   const date = (name, label) => {
     const value = params.get(name) || "";
-    const field = h("input", { class: "input branch-filter-date", type: value ? "date" : "text", placeholder: label, "aria-label": label, title: label, value });
+    const field = textField({ class: "branch-filter-date", type: value ? "date" : "text", placeholder: label, "aria-label": label, title: label, value });
     field.onfocus = () => { field.type = "date"; };
     field.onblur = () => { if (!field.value) field.type = "text"; };
     field.onchange = () => go(listPath({ [name]: field.value }), true);
@@ -223,7 +222,7 @@ export const restoreButton = (path, at, b) => ghostButton("Restore", { size: "xs
 // takes another; b restored meanwhile opens as the live branch it became (openRestored); any other refusal, such as a
 // name the viewer may not push to, shows above it.
 export function restoreDialog(path, at, b) {
-  const name = input({ type: "text", value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
+  const name = textField({ value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
   const nameField = formField("Name", name, "The name it was archived with, or another.");
   // refuse marks the field for a name that a live branch has, until another is typed.
   const refuse = (taken) => {

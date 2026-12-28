@@ -10,7 +10,6 @@ import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { input, selectBox } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
@@ -28,7 +27,7 @@ import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure } from "./ui/containers.js";
-import { checkbox, clearSearch, formField, groupField, option, searchField, switchControl } from "./ui/forms.js";
+import { checkbox, clearSearch, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -176,22 +175,21 @@ const offeredProperties = (v, properties, used = []) => properties.filter((p) =>
 function groupPanel(v) {
   const board = v.shown.layout === "board";
   const offered = offeredProperties(v, groupProperties, v.shown.groupBy);
-  const options = (chosen, other) => [board && !other ? null : h("option", { value: "" }, "Nothing"),
-    ...offered.filter((p) => p !== other && !(board && !other && laneProperties.includes(p))).map((p) => h("option", { value: p, selected: p === chosen }, propertyWords[p]))];
-  const first = h("select", {}, options(v.shown.groupBy[0] || "", ""));
-  const second = h("select", {}, options(v.shown.groupBy[1] || "", v.shown.groupBy[0]));
+  const choices = (other) => [board && !other ? null : ["", "Nothing"], ...offered.filter((p) => p !== other && !(board && !other && laneProperties.includes(p))).map((p) => [p, propertyWords[p]])];
+  const first = select(choices(""), { value: v.shown.groupBy[0] || "" });
+  const second = select(choices(v.shown.groupBy[0]), { value: v.shown.groupBy[1] || "" });
   second.disabled = !first.value;
   const regroup = () => {
     const groupBy = [first.value, second.value].filter((p, n, all) => p && all.indexOf(p) === n && (n === 0 || all[0]));
-    second.replaceChildren(...options(groupBy[1] || "", groupBy[0]));
+    showChoices(second, choices(groupBy[0]), groupBy[1] || "");
     second.disabled = !groupBy.length;
     change(v, { ...v.shown, groupBy });
   };
   first.addEventListener("change", regroup);
   second.addEventListener("change", regroup);
-  if (board) return [formField("Columns", selectBox(first)), formField("Swim-lanes", selectBox(second))];
+  if (board) return [formField("Columns", first), formField("Swim-lanes", second)];
   const empty = switchControl({ checked: v.shown.emptyGroupsShown, onchange: () => change(v, { ...v.shown, emptyGroupsShown: empty.checked }) });
-  return [formField("Group by", selectBox(first)), formField("Then by", selectBox(second)),
+  return [formField("Group by", first), formField("Then by", second),
     groupField("Draw groups as", segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
     option(empty, "Show empty groups")];
 }
@@ -214,10 +212,9 @@ function sortPanel(v) {
       : "Newest first breaks every tie. Issues without the property come last, either way.";
     rows.replaceChildren(...sort.map((key, n) => {
       const property = used[n];
-      const select = h("select", { "aria-label": "Sort by" }, offered.filter((p) => p === property || !used.includes(p))
-        .map((p) => h("option", { value: p, selected: p === property }, propertyWords[p])));
-      select.addEventListener("change", () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + select.value : k))));
-      return h("div", { class: "issues-sort-row" }, selectBox(select),
+      const picker = select(offered.filter((p) => p === property || !used.includes(p)).map((p) => [p, propertyWords[p]]), { "aria-label": "Sort by", value: property,
+        onchange: () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + picker.value : k))) });
+      return h("div", { class: "issues-sort-row" }, selectBox(picker),
         segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], key.startsWith("-") ? "-" : "",
           (way) => set(sort.map((k, m) => (m === n ? way + property : k))), { size: "s" }),
         iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n)) }));
@@ -264,7 +261,7 @@ function editActions(v) {
 // saveDialog saves the view as the address shows it as a new view, by the name the viewer gives it: shared with the
 // organization, for a viewer with issues.write on any of its repositories who leaves it ticked, or their own.
 function saveDialog(v) {
-  const name = input({ name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
+  const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
   const sharing = holdsIssues(v.org, "issues.write");
   const shared = checkbox({ name: "shared", checked: sharing });
   openDialog({ title: "Save as new view", action: "Save view",
@@ -317,7 +314,7 @@ function viewActions(v, close) {
 
 // renameDialog renames v's view.
 function renameDialog(v, patch, again) {
-  const name = input({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
+  const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
   openDialog({ title: "Rename view", action: "Rename", body: [formField("Name", name)],
     submit: () => patch({ name: name.value.trim() }).then(() => { readSectionAgain(v.org, "issues"); again(); }) });
   name.select();
@@ -383,9 +380,8 @@ function conditionPanel(v, anchor, n, property) {
 
 // conditionHead is a condition editor's property and operator.
 function conditionHead(v, state, apply, draw) {
-  const property = h("select", { "aria-label": "Property" }, offeredProperties(v, filterProperties, [state.property])
-    .map((p) => h("option", { value: p, selected: p === state.property }, propertyWords[p])));
-  const operator = h("select", { "aria-label": "Operator" }, operatorsOf(state.property).map((o) => h("option", { value: o, selected: o === state.operator }, operatorWords[o])));
+  const property = select(offeredProperties(v, filterProperties, [state.property]).map((p) => [p, propertyWords[p]]), { "aria-label": "Property", value: state.property });
+  const operator = select(operatorsOf(state.property).map((o) => [o, operatorWords[o]]), { "aria-label": "Operator", value: state.operator });
   property.addEventListener("change", () => {
     Object.assign(state, { property: property.value, operator: operatorsOf(property.value)[0], values: [] });
     apply();
@@ -427,12 +423,12 @@ export function valueChoices(v, property) {
 function conditionValues(v, state, apply, draw) {
   if (!takesValues(state.operator)) return [];
   if (state.property === "identifier") {
-    const keys = input({ value: state.values.join(", "), placeholder: "ACME-12, ACME-14", "aria-label": "Identifiers", autocomplete: "off" });
+    const keys = textField({ value: state.values.join(", "), placeholder: "ACME-12, ACME-14", "aria-label": "Identifiers", autocomplete: "off" });
     keys.addEventListener("change", () => { state.values = keys.value.split(/[\s,]+/).filter(Boolean).slice(0, 100); apply(); });
     return [keys];
   }
   if (["before", "after"].includes(state.operator)) {
-    const day = h("input", { class: "input", type: "date", "aria-label": "Day", value: state.values[0] ? localDay(state.values[0]) : "" });
+    const day = textField({ type: "date", "aria-label": "Day", value: state.values[0] ? localDay(state.values[0]) : "" });
     day.addEventListener("change", () => { state.values = day.value ? [new Date(day.value + "T00:00").toISOString()] : []; apply(); });
     return [day];
   }

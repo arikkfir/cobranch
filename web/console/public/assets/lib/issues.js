@@ -2,7 +2,6 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { input } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { closeMenu } from "./menu.js";
@@ -12,7 +11,7 @@ import { issueIcon, issueStatuses, statusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
-import { formField } from "./ui/forms.js";
+import { formField, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // issueStatuses are the issue statuses, as lib/statusicons.js draws them.
@@ -215,7 +214,7 @@ export const exampleOf = (issue) => issue.identifier.replace(/\d+$/, String(issu
 // and number: the Status menu's Duplicate opens it, since an issue is a Duplicate only of another. path is the issue's
 // API path, and refresh draws what shows the issue again.
 export function duplicateDialog({ issue, path, refresh }) {
-  const other = input({ name: "other", required: true, autocomplete: "off" });
+  const other = textField({ name: "other", required: true, autocomplete: "off" });
   openDialog({ title: "Mark " + issue.identifier + " a duplicate", action: "Mark duplicate",
     body: [formField("Duplicate of", other, issue.identifier + " closes as Duplicate. Removing the relation later moves it to Backlog.")],
     submit: () => api("PUT", path + "/relations/duplicates/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });

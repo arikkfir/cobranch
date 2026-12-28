@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, clearSearch, formField, groupField, option, optionsField, radio, searchField, showError, showHelp, switchControl } from "../public/assets/lib/ui/forms.js";
+import { checkbox, clearSearch, formField, groupField, option, optionsField, radio, searchField, select, selectBox, showChoices, showError, showHelp, switchControl, textArea, textField } from "../public/assets/lib/ui/forms.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
 function markupOf(el) {
@@ -16,12 +16,19 @@ function markupOf(el) {
 const input = (attrs) => h("input", attrs);
 
 for (const { name, drawn, markup } of [
+  { name: "a Field, which is as high as today's pages", drawn: textField({ name: "slug", required: true, value: "website" }), markup: `<input class="field field-s" name="slug" required="true" value="website"></input>` },
+  { name: "a Field at L that holds code, of a type of its own", drawn: textField({ size: "l", code: true, type: "url", disabled: true, class: "mirror-url" }), markup: `<input class="field field-l field-code mirror-url" type="url" disabled></input>` },
+  { name: "a Text area", drawn: textArea({ rows: 4, placeholder: "What should change?" }), markup: `<textarea class="text-area text-area-s" rows="4" placeholder="What should change?"></textarea>` },
+  { name: "a Text area at L that holds code", drawn: textArea({ size: "l", code: true, readonly: true, class: "reviewer-paths" }), markup: `<textarea class="text-area text-area-l text-area-code reviewer-paths" readonly="true"></textarea>` },
+  { name: "a select of choices, some under a label, without the label that has none", drawn: select([["", "Nobody"], null, { label: "Members", choices: [["m1", "Max"]] }, { label: "Agents", choices: [] }], { size: "l", name: "who", class: "issue-who" }),
+    markup: `<select class="field field-l issue-who" name="who"><option value="">Nobody</option><optgroup label="Members"><option value="m1">Max</option></optgroup></select>` },
+  { name: "a select under its chevron", drawn: selectBox(select([])), markup: `<div class="field-select"><select class="field field-s"></select><span class="icon" aria-hidden="true">…</span></div>` },
   { name: "a Form field, whose label and help are its control's", drawn: formField("Name", input({ name: "name" }), "Unique here."),
     markup: `<div class="form-field"><label class="form-field-label" for="form-1">Name</label><input name="name" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2">Unique here.</div></div>` },
   { name: "a Form field without help, of a control in a box that has an ID, which its page lays out", drawn: formField("Title", h("span", {}, input({ id: "title" })), null, { class: "issue-title" }),
     markup: `<div class="form-field issue-title"><label class="form-field-label" for="title">Title</label><span><input id="title" aria-describedby="form-1"></input></span><div class="form-field-help" aria-live="polite" id="form-1"></div></div>` },
-  { name: "a Form field of a control and the one it brings", drawn: formField("Expiry", [h("select"), input({ type: "date", "aria-label": "Expires on" })]),
-    markup: `<div class="form-field"><label class="form-field-label" for="form-1">Expiry</label><select id="form-1" aria-describedby="form-2"></select><input type="date" aria-label="Expires on"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
+  { name: "a Form field of a select, which it draws under its chevron, and the control it brings", drawn: formField("Expiry", [select([["never", "Never"]]), input({ type: "date", "aria-label": "Expires on" })]),
+    markup: `<div class="form-field"><label class="form-field-label" for="form-1">Expiry</label><div class="field-select"><select class="field field-s" id="form-1" aria-describedby="form-2"><option value="never">Never</option></select><span class="icon" aria-hidden="true">…</span></div><input type="date" aria-label="Expires on"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
   { name: "a Form field of several controls, which its label names together", drawn: groupField("Body", [input({ "aria-label": "Name" }), input({ "aria-label": "Value" })], "Up to four."),
     markup: `<div class="form-field" role="group" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">Body</span><input aria-label="Name"></input><input aria-label="Value"></input><div class="form-field-help" aria-live="polite" id="form-2">Up to four.</div></div>` },
   { name: "a Form field of Options, one of which is picked", drawn: optionsField("How", [option(radio({ name: "how" }), "Squash")], null, { role: "radiogroup" }),
@@ -52,6 +59,19 @@ test("a box starts on when it is said to be, and tells of a change", () => {
     el.dispatchEvent({ type: "change" });
     assert.equal(changeCount, 1);
   }
+});
+
+test("a Text area starts as its value, which is its default until its viewer types", () => {
+  assert.equal(textArea({ value: "First." }).defaultValue, "First.");
+  assert.equal(textArea({}).defaultValue, "");
+});
+
+test("a select picks its value among its choices, and those that take their place", () => {
+  const el = select([["a", "A"], { label: "More", choices: [["b", "B"]] }], { value: "b" });
+  const picked = () => el.querySelectorAll("option").filter((choice) => choice.selected).map((choice) => choice.getAttribute("value"));
+  assert.deepEqual(picked(), ["b"]);
+  showChoices(el, [["b", "B"], ["c", "C"]], "c");
+  assert.deepEqual([el.textContent, picked()], ["BC", ["c"]]);
 });
 
 test("a Search field searches for its words, trimmed, each time they change, and for nothing once it is cleared", () => {

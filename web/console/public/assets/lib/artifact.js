@@ -12,7 +12,6 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
-import { input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
@@ -23,7 +22,7 @@ import { remember } from "./sidebar.js";
 import { agents, base, config, me } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { banner, failure } from "./ui/containers.js";
-import { formField } from "./ui/forms.js";
+import { formField, select, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
@@ -174,19 +173,18 @@ function versions(org, a, list, n) {
 // one of no repository, and everyone, who may only view one attached to a repository; and a member, an API key or an
 // agent to give a role on it; saving changes what changed, from the version shown.
 function shareDialog(org, a, who, people, refresh) {
-  const reach = (name, value, words = reachWords) => h("select", { name }, Object.entries(words).map(([v, w]) => h("option", { value: v, selected: v === value }, w)));
+  const reach = (name, value, words = reachWords) => select(Object.entries(words), { name, value });
   const repo = a.repository ? reach("repositoryAccess", who.repositoryAccess) : null;
   const orgReach = reach("organizationAccess", who.organizationAccess);
   const everyone = a.repository && who.publicAccess ? reach("publicAccess", who.publicAccess, { none: reachWords.none, view: reachWords.view }) : null;
-  const principal = h("select", { name: "principalID" }, h("option", { value: "" }, "Nobody"),
-    people.map((p) => h("option", { value: p.id }, p.name + (p.agent ? " (agent)" : ""))));
-  const role = h("select", { name: "role" }, ["viewer", "editor", "owner"].map((r) => h("option", { value: r }, roles[r])));
+  const principal = select([["", "Nobody"], ...people.map((p) => [p.id, p.name + (p.agent ? " (agent)" : "")])], { name: "principalID" });
+  const role = select(["viewer", "editor", "owner"].map((r) => [r, roles[r]]), { name: "role" });
   openDialog({
     title: "Share " + a.title,
-    body: [repo ? formField("Readers of " + a.repository.slug, selectBox(repo), "Everyone who reads the repository.") : null,
-      formField("Members of " + org.name, selectBox(orgReach), "Everyone who reads the organization." + (a.repository ? "" : " Its Owners then manage it too.")),
-      everyone ? formField("Everyone", selectBox(everyone), "Anyone, signed in or not, while " + a.repository.slug + " is public.") : null,
-      formField("Share with", selectBox(principal), "A member or an agent, in place of any role they hold on it."), formField("As", selectBox(role))],
+    body: [repo ? formField("Readers of " + a.repository.slug, repo, "Everyone who reads the repository.") : null,
+      formField("Members of " + org.name, orgReach, "Everyone who reads the organization." + (a.repository ? "" : " Its Owners then manage it too.")),
+      everyone ? formField("Everyone", everyone, "Anyone, signed in or not, while " + a.repository.slug + " is public.") : null,
+      formField("Share with", principal, "A member or an agent, in place of any role they hold on it."), formField("As", role)],
     action: "Save",
     submit: async () => {
       const patch = {};
@@ -206,11 +204,10 @@ function shareDialog(org, a, who, people, refresh) {
 // editDialog is Edit: the artifact's title and the version shown's body, which saving writes as its next version, with
 // why, from the artifact as the page shows it; a file's title alone, since it has one version.
 function editDialog(org, a, v, refresh) {
-  const title = input({ name: "title", required: true, maxlength: 200, value: a.title });
+  const title = textField({ name: "title", required: true, maxlength: 200, value: a.title });
   const isFile = a.kind === "file";
-  const text = textarea({ name: "body", required: true, rows: 18, spellcheck: "false" });
-  text.value = v.body || "";
-  const note = input({ name: "note", maxlength: 500, placeholder: "What changed" });
+  const text = textArea({ name: "body", value: v.body, required: true, rows: 18, spellcheck: false });
+  const note = textField({ name: "note", maxlength: 500, placeholder: "What changed" });
   const path = "/orgs/" + org.slug + "/artifacts/" + a.id;
   const rejectChanged = (err) => Promise.reject(err.status === 412 ? new Error("Someone changed it meanwhile. Close this to see their change, then edit it again.") : err);
   // A Save retried after a failure keeps what the last one did: the title it changed, and the version's ID, which the

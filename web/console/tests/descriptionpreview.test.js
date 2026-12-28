@@ -23,6 +23,7 @@ class Element {
   }
   get value() { return this.text ?? ""; }
   set value(v) { this.text = v; }
+  set defaultValue(v) { this.text = v; }
   get parentElement() { return this.parent; }
   // outerHTML is the element as HTML, without its attributes. The page needs it only for elements of text.
   get outerHTML() {

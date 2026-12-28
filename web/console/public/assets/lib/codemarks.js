@@ -9,7 +9,7 @@ const copied = ["boxSizing", "paddingTop", "paddingRight", "paddingBottom", "pad
 // markCode puts inline code on Figma's Inline code background (bg/sunken) in a Markdown text box as it is typed, and
 // answers the element to place where the textarea would go, with the textarea in it. A textarea draws its value in one
 // style, so the marks are a backdrop beneath it: the same text, in the same box, transparent but for each span's
-// background, under the textarea, whose own background moves to the backdrop. The backdrop follows what is typed and
+// background, under the textarea, whose own background moves to the backdrop (components.css). The backdrop follows what is typed and
 // where the textarea scrolls, and leaves out the width of the textarea's scrollbar, so lines wrap where the textarea's
 // do. Every Markdown text box uses it: the chat's composer, replies and edits, comments on lines, reviews and issues.
 export function markCode(text) {
@@ -21,7 +21,6 @@ export function markCode(text) {
     const style = getComputedStyle(text);
     if (!styled) {
       for (const k of copied) marks.style[k] = style[k];
-      marks.style.background = style.backgroundColor;
       text.classList.add("code-marks-text");
       styled = true;
     }

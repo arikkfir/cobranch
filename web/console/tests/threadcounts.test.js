@@ -28,6 +28,10 @@ class Element {
   }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
+  // Its value lives where HTMLTextAreaElement below keeps it, which lib/codemarks.js reads a textarea's value through.
+  get value() { return this.text || ""; }
+  set value(v) { this.text = v; }
+  set defaultValue(v) { this.text = v; }
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener(type, fn) { this.listeners.push([type, fn]); }
   // dispatch runs what the element does on an event of type, as its viewer's click.

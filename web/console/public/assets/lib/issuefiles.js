@@ -7,13 +7,12 @@ import { artifactHref, holdsWords, isPublic, kinds, listedOnly, updatedLabel } f
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
-import { input } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
 import { banner, cardNote, failure } from "./ui/containers.js";
-import { groupField, option, optionsField, radio, showHelp } from "./ui/forms.js";
+import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
 // download is set.
@@ -161,7 +160,7 @@ function artifactSearch(artifacts, pick) {
   const list = h("div", { class: "issue-artifact-offers", role: "radiogroup", "aria-label": "Artifact" });
   const offer = (a) => option(radio({ name: "artifactID", value: a.id, checked: a === picked, required: true, onchange: () => pick(picked = a) }),
     a.title, separated([a.owner?.displayName, updatedLabel(a.updatedAt)]));
-  const filter = input({ type: "search", placeholder: "Search artifacts", "aria-label": "Search artifacts", oninput: () => draw() });
+  const filter = textField({ type: "search", placeholder: "Search artifacts", "aria-label": "Search artifacts", oninput: () => draw() });
   const el = groupField("Artifact", [filter, list]);
   const draw = () => {
     const matching = artifacts.filter((a) => holdsWords(a, filter.value.trim()));

@@ -3,8 +3,7 @@
 // shape and then whether anyone holds it, with the REST API.
 
 import { api } from "./api.js";
-import { input } from "./forms.js";
-import { formField, showError, showHelp } from "./ui/forms.js";
+import { formField, showError, showHelp, textField } from "./ui/forms.js";
 import { usernameMaxLength, usernameRules, usernameShape, usernameVerdict } from "./usernamedata.js";
 
 // usernameField is a username's Input, under label and over help that says what it takes, then whether the name typed
@@ -13,7 +12,7 @@ import { usernameMaxLength, usernameRules, usernameShape, usernameVerdict } from
 // it adds to a name that may be taken. Its check() answers whether the name typed may be sent, once the REST API
 // answered about that very name; set(name) types name into it.
 export function usernameField({ label = "Username", value = "", own = null, ownHelp = "", note = "" }) {
-  const box = input({ name: "username", required: true, value: value || "", maxlength: usernameMaxLength, autocomplete: "off", spellcheck: false, autocapitalize: "none" });
+  const box = textField({ name: "username", required: true, value: value || "", maxlength: usernameMaxLength, autocomplete: "off", spellcheck: false, autocapitalize: "none" });
   const el = formField(label, box, value ? note : (usernameRules + " " + note).trim());
   const say = ({ ok, help }) => (ok ? showHelp(el, (help + " " + note).trim()) : showError(el, help));
   let timer = 0;

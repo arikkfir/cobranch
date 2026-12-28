@@ -1,14 +1,13 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { input, selectBox, textarea } from "./forms.js";
 import { ago, plural } from "./format.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { formField, groupField } from "./ui/forms.js";
+import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
 // changed, with Add secret, in actions when the page gives its heading's actions, otherwise beside the section's
@@ -59,8 +58,8 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
 
 // addSecret asks for a secret's name and value, and adds it at path.
 function addSecret(path) {
-  const name = input({ name: "name", required: true, maxlength: 100, placeholder: "NPM_TOKEN" });
-  const value = textarea({ name: "value", required: true, rows: 3 });
+  const name = textField({ name: "name", required: true, maxlength: 100, placeholder: "NPM_TOKEN" });
+  const value = textArea({ name: "value", required: true, rows: 3 });
   openDialog({ title: "Add secret", action: "Add",
     body: [formField("Name", name, "Unique here; jobs name the secret by its ID, so renaming it breaks nothing."), formField("Value", value, "At most 64 KiB. Never shown again.")],
     submit: () => api("POST", path, { name: name.value, value: value.value }).then(render) });
@@ -70,21 +69,19 @@ function addSecret(path) {
 // changeSecret renames a secret and replaces its value when one is given, from the version shown; for a viewer who
 // manages grants (who), it also lists who reads it alone, each with Revoke, and grants it to one more.
 function changeSecret(item, s, ifMatch, who, fail) {
-  const name = input({ name: "name", required: true, maxlength: 100, value: s.name });
-  const value = textarea({ name: "value", rows: 3, placeholder: "Leave empty to keep the value it has" });
+  const name = textField({ name: "name", required: true, maxlength: 100, value: s.name });
+  const value = textArea({ name: "value", rows: 3, placeholder: "Leave empty to keep the value it has" });
   let principal = null;
   const readers = [];
   if (who) {
     const { access, members, keys, agents, jobs } = who;
-    principal = h("select", { name: "principalID" }, h("option", { value: "" }, "Nobody more"),
-      jobs.length ? h("optgroup", { label: "Jobs" }, jobs.map((j) => h("option", { value: j.principalID }, j.repo.slug + " / " + j.displayName))) : null,
-      h("optgroup", { label: "Members" }, members.map((m) => h("option", { value: m.userID }, m.displayName))),
-      keys.length ? h("optgroup", { label: "API keys" }, keys.map((k) => h("option", { value: k.id }, k.name))) : null,
-      agents.length ? h("optgroup", { label: "Agents" }, agents.map((a) => h("option", { value: a.id }, a.name))) : null);
+    principal = select([["", "Nobody more"], { label: "Jobs", choices: jobs.map((j) => [j.principalID, j.repo.slug + " / " + j.displayName]) },
+      { label: "Members", choices: members.map((m) => [m.userID, m.displayName]) }, { label: "API keys", choices: keys.map((k) => [k.id, k.name]) },
+      { label: "Agents", choices: agents.map((a) => [a.id, a.name]) }], { name: "principalID" });
     readers.push(groupField("Readable by", access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
         h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) })))),
       access.length ? null : "Nobody on this secret alone; those who read every secret here, by a role, read it too."),
-    formField("Grant to", selectBox(principal), "Secret reader on this secret alone. Only a secret you may read yourself."));
+    formField("Grant to", principal, "Secret reader on this secret alone. Only a secret you may read yourself."));
   }
   openDialog({ title: "Change " + s.name, action: "Save", body: [formField("Name", name), formField("New value", value), ...readers],
     submit: async () => {

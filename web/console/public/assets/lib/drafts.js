@@ -6,6 +6,7 @@ import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { ghostButton, primaryButton, secondaryButton } from "./ui/actions.js";
+import { textArea } from "./ui/forms.js";
 
 // reviewDrafts holds the comments and replies a reviewer drafted on a branch's changes, by repository, branch and
 // head, until they submit their review, so that a review arrives whole: a head that moved on starts afresh. The tab's
@@ -51,7 +52,7 @@ export function draftedNote(drafting) {
 // draftForm writes a draft: its text, starting at body, then Cancel, which calls cancel, and the button label names,
 // which hands done what was written.
 export function draftForm(body, placeholder, label, done, cancel) {
-  const text = h("textarea", { class: "textarea", required: true, maxlength: 20000, placeholder, "aria-label": "Draft" });
+  const text = textArea({ value: body, required: true, maxlength: 20000, placeholder, "aria-label": "Draft" });
   const submit = (e) => {
     e.preventDefault();
     if (text.value.trim()) done(text.value);
@@ -59,7 +60,6 @@ export function draftForm(body, placeholder, label, done, cancel) {
   const form = h("form", { class: "draft-form", onsubmit: submit }, markCode(mentionMenu(text)),
     h("div", { class: "draft-form-actions" }, secondaryButton("Cancel", { size: "xs", onclick: cancel }),
       primaryButton(label, { size: "xs", type: "submit" })));
-  text.value = body; // once its code is marked, which draws what it is set to
   return form;
 }
 

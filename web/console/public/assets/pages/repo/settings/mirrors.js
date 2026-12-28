@@ -1,7 +1,6 @@
 import { api } from "../../../lib/api.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { input, selectBox, textarea } from "../../../lib/forms.js";
 import { capitalized, fromNow, plural, shortSHA } from "../../../lib/format.js";
 import { continueOnGitHub, mirrorConnection } from "../../../lib/github.js";
 import { icon } from "../../../lib/icons.js";
@@ -9,7 +8,7 @@ import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
 import { banner, emptyState } from "../../../lib/ui/containers.js";
-import { formField, groupField } from "../../../lib/ui/forms.js";
+import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Mirrors", order: 30 };
@@ -110,18 +109,17 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
 async function addMirror(org, repo, path, publish) {
   const secretsAt = (at) => api("GET", at).then((d) => d.secrets, (err) => { if (err.status === 403) return []; throw err; });
   const [own, shared] = await Promise.all([secretsAt(path + "/secrets"), secretsAt("/orgs/" + org.slug + "/secrets")]);
-  const url = input({ name: "url", type: "url", required: true, maxlength: 2000, placeholder: "https://git.example.com/acme/website.git", pattern: "(https|ssh)://.+", title: "An https:// or ssh:// URL." });
-  const username = input({ name: "username", maxlength: 100, placeholder: "git" });
-  const hostKey = textarea({ name: "sshHostKey", rows: 2, placeholder: "ssh-ed25519 AAAA…" });
-  const secret = h("select", { name: "secretID", required: true }, h("option", { value: "" }, "Choose a secret"),
-    own.length ? h("optgroup", { label: "This repository's" }, own.map((s) => h("option", { value: s.id }, s.name))) : null,
-    shared.length ? h("optgroup", { label: org.name + "'s" }, shared.map((s) => h("option", { value: s.id }, s.name))) : null);
-  const onDrift = h("select", { name: "onDrift" }, h("option", { value: "repair" }, "Put it back"), h("option", { value: "pause" }, "Pause the mirror"));
-  const visibility = h("select", { name: "visibility" }, h("option", { value: "private" }, "Only those the remote lets in"), h("option", { value: "public" }, "Anyone: it publishes the repository"));
+  const url = textField({ name: "url", type: "url", required: true, maxlength: 2000, placeholder: "https://git.example.com/acme/website.git", pattern: "(https|ssh)://.+", title: "An https:// or ssh:// URL." });
+  const username = textField({ name: "username", maxlength: 100, placeholder: "git" });
+  const hostKey = textArea({ name: "sshHostKey", code: true, rows: 2, placeholder: "ssh-ed25519 AAAA…" });
+  const secret = select([["", "Choose a secret"], { label: "This repository's", choices: own.map((s) => [s.id, s.name]) }, { label: org.name + "'s", choices: shared.map((s) => [s.id, s.name]) }],
+    { name: "secretID", required: true });
+  const onDrift = select([["repair", "Put it back"], ["pause", "Pause the mirror"]], { name: "onDrift" });
+  const visibility = select([["private", "Only those the remote lets in"], ["public", "Anyone: it publishes the repository"]], { name: "visibility" });
   const secretLabel = text("Token");
   const usernameField = formField("Username", username, "Who the mirror signs in to the remote as.");
   const hostKeyField = formField("Host key", hostKey, "The public key the remote must present, as ssh-keyscan prints it without the host.");
-  const secretField = formField(secretLabel, selectBox(secret), "A secret of this repository or its organization. The mirror alone is granted it.");
+  const secretField = formField(secretLabel, secret, "A secret of this repository or its organization. The mirror alone is granted it.");
   const driftHelp = text("");
   const github = githubChoice(path, url);
   const overSSH = () => url.value.startsWith("ssh://");
@@ -142,8 +140,8 @@ async function addMirror(org, repo, path, publish) {
   const repository = { org: { slug: org.slug, name: org.name }, slug: repo.slug };
   openDialog({ title: "Add mirror", action: github.action,
     body: [formField("Remote URL", url, "An https:// or ssh:// URL, without credentials. The remote becomes an exact copy: what it holds that the repository doesn't is deleted."),
-      github.field, usernameField, hostKeyField, secretField, formField("When someone else writes to the remote", selectBox(onDrift), driftHelp),
-      publish ? formField("Who reads the remote", selectBox(visibility), "Publishing takes Manage on the repository. A public mirror syncs only once a publication check of the repository's whole history is clean, and Cobranch starts one.") : null,
+      github.field, usernameField, hostKeyField, secretField, formField("When someone else writes to the remote", onDrift, driftHelp),
+      publish ? formField("Who reads the remote", visibility, "Publishing takes Manage on the repository. A public mirror syncs only once a publication check of the repository's whole history is clean, and Cobranch starts one.") : null,
       github.banner],
     submit: async () => {
       // Whoever may not publish the repository adds a private mirror: through GitHub's App, the API then refuses it on

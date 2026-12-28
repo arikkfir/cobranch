@@ -1,7 +1,8 @@
-// What a person fills in, as Figma's Components page draws it (ui/forms.css): a Form field, which names its control,
-// says what it is for and what is wrong with it; a Search field; a Checkbox, a Radio, a Switch, and the Option that says
-// what one of them picks. Every page draws them here, so a change to their markup is one change. The attributes a builder takes are
-// its control's own, such as name, checked or onchange, and class for what its page's layout says of it.
+// What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text or a choice, and a
+// Text area; a Form field, which names one, says what it is for and what is wrong with it; a Search field; a Checkbox,
+// a Radio, a Switch, and the Option that says what one of them picks. Every page draws them here, so a change to their
+// markup is one change. The attributes a builder takes are its control's own, such as name, checked or onchange, and
+// class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
@@ -20,6 +21,38 @@ function identified(el) {
 
 // names has el named, or described, by part, as attribute says: aria-labelledby or aria-describedby.
 const names = (el, attribute, part) => el.setAttribute(attribute, identified(part).getAttribute("id"));
+
+// textField is a Field, for one line of text, or for a date or a number where its type says so. size is s, the height of
+// the pages that still have today's layout, or l; code sets a value that is read as code, such as a key or a path.
+export const textField = ({ size = "s", code, class: layoutClass, ...attrs } = {}) =>
+  h("input", { class: classes("field", "field-" + size, code && "field-code", layoutClass), ...attrs });
+
+// textArea is a Text area, for several lines, which start as value; its size and code are a Field's. A textarea takes
+// that as its default, as an input takes its value attribute, so what differs from it is what the viewer typed.
+export function textArea({ value, size = "s", code, class: layoutClass, ...attrs } = {}) {
+  const el = h("textarea", { class: classes("text-area", "text-area-" + size, code && "text-area-code", layoutClass), ...attrs });
+  el.defaultValue = value || "";
+  return el;
+}
+
+// select is a Field, for one of choices, value once it is said and the first until then. A choice is its value and its
+// words, or a label and the choices under it; one that is null, or a label over none, isn't offered.
+export function select(choices, { value, size = "s", class: layoutClass, ...attrs } = {}) {
+  const el = h("select", { class: classes("field", "field-" + size, layoutClass), ...attrs });
+  showChoices(el, choices, value);
+  return el;
+}
+
+// showChoices has el, a select, offer choices in place of those it had, and picks value, or the first.
+export function showChoices(el, choices, value) {
+  const optionsOf = (offered) => offered.filter(Boolean).map((choice) => (!choice.label ? h("option", { value: choice[0], selected: choice[0] === value }, choice[1])
+    : choice.choices.length ? h("optgroup", { label: choice.label }, optionsOf(choice.choices)) : null));
+  el.replaceChildren(...optionsOf(choices).filter(Boolean));
+}
+
+// selectBox is el, a select, under its chevron, for a page that places it beside others. A Form field that holds a
+// select alone draws it so by itself.
+export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
 // searchField is a Search field, which finds words in what its page shows, and stands on the page rather than on a card
 // or a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it.
@@ -69,7 +102,8 @@ const helps = new WeakMap(); // what each Form field's help says while no error 
 // another, that field alone says it.
 function drawnField(name, content, help, { role, class: layoutClass }) {
   const line = h("div", { class: "form-field-help", "aria-live": "polite" }, help);
-  const el = h("div", { class: classes("form-field", layoutClass), role }, name, content, line);
+  const parts = [content].flat(Infinity).filter(Boolean).map((part) => (part.tagName === "SELECT" ? selectBox(part) : part));
+  const el = h("div", { class: classes("form-field", layoutClass), role }, name, parts, line);
   helps.set(el, { help, line });
   el.addEventListener("invalid", (e) => {
     const { validity, title, validationMessage, form } = e.target;

@@ -1,7 +1,6 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { input, selectBox } from "../../../lib/forms.js";
 import { ago, when } from "../../../lib/format.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -13,7 +12,7 @@ import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
 import { bannerLedBy, failure } from "../../../lib/ui/containers.js";
-import { formField } from "../../../lib/ui/forms.js";
+import { formField, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Members", order: 10 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.length);
@@ -100,10 +99,10 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
 // invite asks for an email and a role, and invites them: the invitee accepts it once they sign in with that email,
 // verified, or through the link its row copies.
 function invite(org, refresh) {
-  const email = input({ name: "email", type: "email", required: true, placeholder: "pat@example.com", autocomplete: "off" });
+  const email = textField({ name: "email", type: "email", required: true, placeholder: "pat@example.com", autocomplete: "off" });
   const role = roleSelect(org.membershipRoleID);
   openDialog({ title: "Invite people", action: "Invite",
-    body: [formField("Email", email, "They accept on their welcome page once they sign in with it, or through the invitation's link."), formField("Role", selectBox(role))],
+    body: [formField("Email", email, "They accept on their welcome page once they sign in with it, or through the invitation's link."), formField("Role", role)],
     submit: () => api("POST", "/orgs/" + org.slug + "/invitations", { email: email.value, roleID: role.value }).then(refresh) });
   email.focus();
 }

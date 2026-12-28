@@ -8,7 +8,6 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
-import { input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
@@ -18,7 +17,7 @@ import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
-import { checkbox, formField, groupField, option } from "./ui/forms.js";
+import { checkbox, formField, groupField, option, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -286,30 +285,29 @@ function activityCard(a, tasks) {
     : emptyState("activity", "No activity yet", a.name + " has not run a task."));
 }
 
-// repoSelect picks one of the organization's repositories by ID, or none.
-const repoSelect = (repos, none) => h("select", { "aria-label": "Repository" }, h("option", { value: "" }, none), repos.map((r) => h("option", { value: r.id }, r.name)));
+// repositoryChoices are the organization's repositories, by ID, or none, for a select.
+const repositoryChoices = (repos) => [["", "No repository"], ...repos.map((r) => [r.id, r.name])];
 
 // assignTask asks for a task for one of list, the agents that may take one, picked when given, perhaps in a repository
 // the viewer reads, in its own for a repository's agent, and on one of its branches, and assigns it; done follows, or
 // else the agent's page opens. The task does no more than both the agent and the viewer may.
 export async function assignTask(org, list, picked, done) {
   const repos = await api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
-  const agent = h("select", { required: true }, list.map((a) => h("option", { value: a.id, selected: picked && a.id === picked.id }, a.name)));
-  const title = input({ required: true, maxlength: 200, placeholder: "Write the release notes for 1.4" });
-  const instructions = textarea({ maxlength: 20000, rows: 5, placeholder: "What to do, in Markdown." });
-  const repo = h("select", {});
+  const agent = select(list.map((a) => [a.id, a.name]), { required: true, value: picked && picked.id });
+  const title = textField({ required: true, maxlength: 200, placeholder: "Write the release notes for 1.4" });
+  const instructions = textArea({ maxlength: 20000, rows: 5, placeholder: "What to do, in Markdown." });
+  const repo = select([]);
   // The repositories offered are those the agent picked works in: its own alone for a repository's agent.
   const where = () => {
     const a = list.find((x) => x.id === agent.value);
-    repo.replaceChildren(...(a && a.repositoryID ? repos.filter((r) => r.id === a.repositoryID).map((r) => h("option", { value: r.id }, r.name))
-      : repoSelect(repos, "No repository").children));
+    showChoices(repo, a && a.repositoryID ? repos.filter((r) => r.id === a.repositoryID).map((r) => [r.id, r.name]) : repositoryChoices(repos));
   };
   agent.addEventListener("change", where);
   where();
-  const branch = input({ placeholder: "main" });
+  const branch = textField({ placeholder: "main" });
   openDialog({ title: picked ? "Give " + picked.name + " a task" : "Assign a task", action: "Assign",
-    body: [picked ? "" : formField("Agent", selectBox(agent)), formField("Title", title), formField("Instructions", markCode(instructions)),
-      formField("Repository", selectBox(repo), "Where it works, if anywhere."), formField("Branch", branch, "A branch of that repository; a new one of its own when left empty."),
+    body: [picked ? "" : formField("Agent", agent), formField("Title", title), formField("Instructions", markCode(instructions)),
+      formField("Repository", repo, "Where it works, if anywhere."), formField("Branch", branch, "A branch of that repository; a new one of its own when left empty."),
       h("div", { class: "caption" }, "The task does no more than both the agent and you may, as you are whenever it acts.")],
     submit: async () => {
       const body = { agentID: agent.value, title: title.value, instructions: instructions.value };
@@ -336,22 +334,22 @@ export async function readProviderKey(org, a, provider) {
 // organization's grants and reads its secrets, so its tasks run, and opens its page.
 export async function newAgent(org, can = () => false) {
   const repos = await api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
-  const name = input({ required: true, maxlength: 100, placeholder: "Release notes writer" });
+  const name = textField({ required: true, maxlength: 100, placeholder: "Release notes writer" });
   // The username is the name shaped to fit, until the viewer types one of their own.
   const username = usernameField({});
   let typedUsername = false;
   username.input.addEventListener("input", () => { typedUsername = true; });
   name.addEventListener("input", () => { if (!typedUsername) username.set(suggestedUsername(name.value)); });
-  const description = input({ maxlength: 1000, placeholder: "Writes the release notes of every version" });
-  const instructions = textarea({ maxlength: 20000, rows: 4, placeholder: "What every task of it starts from, in Markdown." });
+  const description = textField({ maxlength: 1000, placeholder: "Writes the release notes of every version" });
+  const instructions = textArea({ maxlength: 20000, rows: 4, placeholder: "What every task of it starts from, in Markdown." });
   const picks = roles.map((r) => checkbox({ value: r.id }));
-  const repo = repoSelect(repos, "No repository");
-  const repoRole = h("select", { "aria-label": "Role" }, h("option", { value: "" }, "No role"));
+  const repo = select(repositoryChoices(repos), { "aria-label": "Repository" });
+  const repoRole = select([["", "No role"]], { "aria-label": "Role" });
   // The roles a repository grants are those of the one picked.
   repo.addEventListener("change", () => {
-    repoRole.replaceChildren(h("option", { value: "" }, "No role"));
+    showChoices(repoRole, [["", "No role"]]);
     const chosen = repos.find((r) => r.id === repo.value);
-    if (chosen) api("GET", "/orgs/" + org.slug + "/repos/" + chosen.slug + "/roles").then((d) => repoRole.append(...d.roles.map((r) => h("option", { value: r.id }, r.name))), () => {});
+    if (chosen) api("GET", "/orgs/" + org.slug + "/repos/" + chosen.slug + "/roles").then((d) => showChoices(repoRole, [["", "No role"], ...d.roles.map((r) => [r.id, r.name])]), () => {});
   });
   openDialog({ title: "New agent", action: "Make the agent",
     body: [formField("Name", name), username.el, formField("Description", description), formField("Instructions", markCode(instructions), "It starts on the organization's default model, which Settings · Agents changes."),

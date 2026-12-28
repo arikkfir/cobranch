@@ -123,19 +123,6 @@ a.tag:hover { text-decoration: underline; }
 .principal-card-kind .icon svg { width: 14px; height: 14px; }
 .principal-card-description { margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 
-/* Input: a 32px field. */
-.input {
-  display: flex; align-items: center; gap: var(--space-8); width: 100%; min-width: 0;
-  height: var(--size-control-sm); padding: 0 var(--space-12);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular);
-}
-.input::placeholder { color: var(--color-fg-subtle); opacity: 1; }
-.input:focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: var(--shadow-focus-ring); }
-.input[aria-invalid="true"] { border-color: var(--color-status-danger-solid); }
-.input:disabled { background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
-.input:disabled::placeholder { color: var(--color-fg-disabled); }
-
 /* Copy field: a read-only value to copy (a key shown once, a clone URL) in Code/Regular, truncating, on bg/sunken, with a
    28px Ghost copy Icon button inside; never editable. Label and help as on Input. */
 .copy-field {
@@ -143,36 +130,6 @@ a.tag:hover { text-decoration: underline; }
   border: 1px solid var(--color-border-default); border-radius: var(--radius-xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface);
 }
 .copy-field > code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); text-overflow: ellipsis; white-space: nowrap; }
-
-/* Select: a closed choice, an Input with a chevron; .select holds a native select, whose open list is the browser's. */
-.select { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
-.select > select {
-  appearance: none; width: 100%; min-width: 0; height: var(--size-control-sm);
-  padding: 0 calc(var(--space-12) + var(--size-icon-sm) + var(--space-8)) 0 var(--space-12);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; cursor: pointer;
-}
-.select::after {
-  content: ""; position: absolute; right: var(--space-12); width: var(--size-icon-sm); height: var(--size-icon-sm);
-  background: var(--color-fg-muted); pointer-events: none;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.select > select:focus-visible, .textarea:focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: var(--shadow-focus-ring); }
-.select > select[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--color-status-danger-solid); }
-.select > select:disabled, .textarea:disabled { background: var(--color-bg-sunken); color: var(--color-fg-disabled); cursor: default; }
-.select:has(> select:disabled)::after { background: var(--color-fg-disabled); }
-
-/* Textarea: a multi-line Input (instructions, descriptions, comments) that grows with its content from 96px up to
-   320px, then scrolls inside itself, so a long value never pushes what follows it out of reach. */
-.textarea {
-  --textarea-min-height: 96px;
-  --textarea-max-height: 320px;
-  display: block; width: 100%; min-width: 0; min-height: var(--textarea-min-height); max-height: var(--textarea-max-height); field-sizing: content;
-  padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular); resize: vertical;
-}
-.textarea::placeholder { color: var(--color-fg-subtle); }
-.textarea:disabled::placeholder { color: var(--color-fg-disabled); }
 
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. Rendered Markdown's code
@@ -197,12 +154,15 @@ a.tag:hover { text-decoration: underline; }
 .subject-line strong { font-weight: bolder; }
 
 /* The same background under inline code as it is typed in a Markdown text box (lib/codemarks.js): a backdrop beneath
-   the textarea with its text, transparent but for each span, backticks included, which keep its text in place. */
+   the textarea with its text, transparent but for each span, backticks included, which keep its text in place. A Text
+   area's own background moves to it, so a span lies on bg/surface there. */
 .code-marks-box { position: relative; display: flex; min-width: 0; }
 .code-marks-box > textarea { flex: 1; }
-.code-marks-box > textarea.code-marks-text { position: relative; background: transparent; }
+.code-marks-box > textarea.code-marks-text { position: relative; background-color: transparent; }
 .code-marks { position: absolute; top: 0; left: 0; overflow: hidden; border-color: transparent; color: transparent; white-space: pre-wrap;
   overflow-wrap: break-word; pointer-events: none; }
+.code-marks:has(+ .text-area) { background: var(--fill-bg, var(--color-bg-sunken)); }
+.code-marks:has(+ .text-area) > .code-marks-span { background: var(--color-bg-surface); }
 .code-marks-span { border-radius: var(--radius-md); background: var(--color-bg-sunken); color: transparent; }
 
 /* Tab: one view of an object, in a .tab-bar over a bottom border; the selected tab is ink with a 2px underline, and a
@@ -542,7 +502,6 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .plan-answer-line > .icon { flex: none; color: var(--tone-fg); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .plan-answer-form { display: grid; gap: var(--space-8); }
-.plan-answer-form textarea { font: var(--text-small-regular); resize: vertical; }
 
 /* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
 .event-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption-regular); }

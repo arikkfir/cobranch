@@ -4,7 +4,6 @@ import { linesAnchor } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { commitLink, fromNow, plural, shortSHA, size, subject, whenExactly } from "./format.js";
-import { input, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
@@ -18,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, failure } from "./ui/containers.js";
-import { formField, groupField, searchField } from "./ui/forms.js";
+import { formField, groupField, searchField, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -565,8 +564,8 @@ function linePicker(path, at, branch, f, can, again) {
   const lineHash = /^#L(\d+)(?:-L(\d+))?$/.exec(location.hash);
   let range = lineHash ? [Math.min(+lineHash[1], +(lineHash[2] || lineHash[1])), Math.max(+lineHash[1], +(lineHash[2] || lineHash[1]))] : null;
   let rows = [], from = range ? range[0] : 0;
-  const start = input({ type: "number", name: "startLine", min: 1, required: true, value: range ? range[0] : "" });
-  const end = input({ type: "number", name: "endLine", min: 1, required: true, value: range ? range[1] : "" });
+  const start = textField({ type: "number", name: "startLine", min: 1, required: true, value: range ? range[0] : "" });
+  const end = textField({ type: "number", name: "endLine", min: 1, required: true, value: range ? range[1] : "" });
   const link = h("button", { class: "file-line-link", type: "button", "aria-label": "Copy a link to these lines", title: "Copy a link to these lines" }, icon("link"));
   link.onclick = () => navigator.clipboard.writeText(location.href).then(() => {
     link.replaceChildren(icon("check"));
@@ -632,7 +631,7 @@ async function threadsCard(path, at, branch, f, can, start, end) {
     h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
   let form = null;
   if (can("messages.post")) {
-    const body = textarea({ name: "body", required: true, maxlength: 20000, rows: 4 });
+    const body = textArea({ name: "body", required: true, maxlength: 20000, rows: 4 });
     const button = primaryButton("Start thread", { type: "submit" });
     const startThread = (e) => {
       e.preventDefault();

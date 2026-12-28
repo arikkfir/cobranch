@@ -172,7 +172,6 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .app-thread-foot { display: flex; gap: var(--space-4); }
 .app-pane-form { display: grid; gap: var(--space-8); padding-top: var(--space-4); padding-bottom: var(--space-8); }
 .app-pane-form-actions { display: flex; justify-content: flex-end; gap: var(--space-4); }
-.app-pane-form textarea { font: var(--text-small-regular); resize: vertical; }
 
 /* Chat message: its author's avatar, their name, the Agent tag of an agent's, when, and the message. */
 .chat-message { position: relative; display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) var(--space-16); scroll-margin-top: var(--space-12); }

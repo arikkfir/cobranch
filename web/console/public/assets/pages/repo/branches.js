@@ -9,7 +9,6 @@ import { copyBranchName } from "../../lib/code.js";
 import { dialog } from "../../lib/dialog.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
-import { input } from "../../lib/forms.js";
 import { environmentsOf } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
@@ -31,7 +30,7 @@ import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmente
 import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
-import { checkbox, formField, groupField, option, optionsField, radio } from "../../lib/ui/forms.js";
+import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
 
 // branches/ shows a branch's page, and the repository's branches without a name: their address before they became
 // the repository's first tab (index.js), which they light.
@@ -569,7 +568,7 @@ function linkDialog({ org, path, fail }, b) {
     issueTag(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
     ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "caption" }, linkHow(i)));
   const now = b.issues && b.issues.length ? groupField("It works on", h("ul", {}, b.issues.map(row)), null, { class: "linked-issues" }) : null;
-  const issue = input({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });
+  const issue = textField({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });
   let verb = "fixes";
   const verbField = groupField("Verb", verbChoice(verb, (picked) => { verb = picked; }));
   const link = () => {

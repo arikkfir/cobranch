@@ -1,14 +1,13 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { selectBox } from "../../../lib/forms.js";
 import { since } from "../../../lib/format.js";
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { formField } from "../../../lib/ui/forms.js";
+import { formField, select } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Access", order: 10 };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
@@ -59,14 +58,12 @@ async function grantRole(org, path, listsKeys) {
     // A repository's agent holds no role but Secret reader, and only on its own repository; a retired one, none.
     api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt && (!a.repositorySlug || path.endsWith("/repos/" + a.repositorySlug)))),
   ]);
-  const who = h("select", { name: "principalID", required: true },
-    h("optgroup", { label: "Members" }, members.map((m) => h("option", { value: m.userID }, m.displayName))),
-    keys.length ? h("optgroup", { label: "API keys" }, keys.map((k) => h("option", { value: k.id }, k.name))) : null,
-    agents.length ? h("optgroup", { label: "Agents" }, agents.map((a) => h("option", { value: a.id }, a.name))) : null);
-  const role = h("select", { name: "roleID", required: true }, roles.map((r) => h("option", { value: r.id }, r.name)));
+  const who = select([{ label: "Members", choices: members.map((m) => [m.userID, m.displayName]) }, { label: "API keys", choices: keys.map((k) => [k.id, k.name]) },
+    { label: "Agents", choices: agents.map((a) => [a.id, a.name]) }], { name: "principalID", required: true });
+  const role = select(roles.map((r) => [r.id, r.name]), { name: "roleID", required: true });
   openDialog({ title: "Grant a role", action: "Grant",
     body: [h("p", {}, "A grant made here is direct: it shows under Access and is revoked there."),
-      formField("Who", selectBox(who), "A member, API key or agent of " + org.name),
-      formField("Role", selectBox(role), "Only roles whose every permission you hold on this repository yourself.")],
+      formField("Who", who, "A member, API key or agent of " + org.name),
+      formField("Role", role, "Only roles whose every permission you hold on this repository yourself.")],
     submit: () => api("POST", path + "/access/" + who.value + "/roles", { roleID: role.value }).then(render) });
 }

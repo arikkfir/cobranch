@@ -1,14 +1,13 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { input, selectBox } from "./forms.js";
 import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { checkbox, formField, groupField, option } from "./ui/forms.js";
+import { checkbox, formField, groupField, option, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -109,10 +108,10 @@ function reveal(shown) {
 // webhook of the page, of those listed. inRepository says the webhook is a repository's, whose branch names match in
 // its own repository alone. value answers the request's body.
 function webhookForm(w, listed, inRepository) {
-  const url = input({ name: "url", type: "url", required: true, maxlength: 2048, placeholder: "https://", value: w ? w.url : "" });
+  const url = textField({ name: "url", type: "url", required: true, maxlength: 2048, placeholder: "https://", value: w ? w.url : "" });
   const boxes = eventKinds.map(([kind]) => checkbox({ value: kind, checked: !!w && w.events.includes(kind) }));
-  const branches = input({ name: "branches", maxlength: 4096, placeholder: "live-3, release/2.4", value: w ? branchField(w.branches) : "" });
-  const issues = input({ name: "issues", maxlength: 1024, placeholder: "12, 31", value: w ? w.issues.join(", ") : "" });
+  const branches = textField({ name: "branches", maxlength: 4096, placeholder: "live-3, release/2.4", value: w ? branchField(w.branches) : "" });
+  const issues = textField({ name: "issues", maxlength: 1024, placeholder: "12, 31", value: w ? w.issues.join(", ") : "" });
   let bodyFormat = w ? w.bodyFormat : "event";
   const formats = segmentedControl("Body", [{ value: "event", words: "Event as JSON" }, { value: "text", words: "Wrapped as text" }], bodyFormat, (format) => { bodyFormat = format; });
   const rows = h("div", { class: "webhook-headers" });
@@ -125,8 +124,8 @@ function webhookForm(w, listed, inRepository) {
   };
   const removeButton = () => iconButton("x", "Remove header", { onclick: (e) => { e.currentTarget.closest(".webhook-header").remove(); counted(); } });
   const headerRow = (name, sealed) => {
-    const nameInput = input({ "aria-label": "Header name", required: true, maxlength: 100, value: name, placeholder: "Authorization" });
-    const valueInput = input({ "aria-label": "Header value", type: "password", autocomplete: "off", required: sealed ? null : true, placeholder: sealed ? "Sealed · type to replace" : "Value" });
+    const nameInput = textField({ "aria-label": "Header name", required: true, maxlength: 100, value: name, placeholder: "Authorization" });
+    const valueInput = textField({ "aria-label": "Header value", type: "password", autocomplete: "off", required: sealed ? null : true, placeholder: sealed ? "Sealed · type to replace" : "Value" });
     rows.append(h("div", { class: "webhook-header" }, nameInput, valueInput, removeButton()));
     counted();
     if (!sealed) nameInput.focus();
@@ -134,8 +133,8 @@ function webhookForm(w, listed, inRepository) {
   // copyRow adds a header whose value comes from a webhook of the page, chosen from those with headers. Its name starts
   // as that webhook's first header's, and follows the choice unless it names a header the chosen webhook has.
   const copyRow = () => {
-    const nameInput = input({ "aria-label": "Header name", required: true, maxlength: 100, value: sources[0].headerNames[0], placeholder: "Authorization" });
-    const from = h("select", { "aria-label": "Copy the value from" }, sources.map((s) => h("option", { value: s.id }, "From " + copyLabel(s.url))));
+    const nameInput = textField({ "aria-label": "Header name", required: true, maxlength: 100, value: sources[0].headerNames[0], placeholder: "Authorization" });
+    const from = select(sources.map((s) => [s.id, "From " + copyLabel(s.url)]), { "aria-label": "Copy the value from" });
     from.addEventListener("change", () => {
       const chosen = sources.find((s) => s.id === from.value);
       if (chosen && !chosen.headerNames.includes(nameInput.value.trim())) nameInput.value = chosen.headerNames[0];

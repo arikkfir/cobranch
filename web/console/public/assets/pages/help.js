@@ -4,7 +4,7 @@ import { branchStatuses } from "../lib/branchdata.js";
 import { h } from "../lib/dom.js";
 import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
-import { copyField, textarea } from "../lib/forms.js";
+import { copyField } from "../lib/forms.js";
 import { icon } from "../lib/icons.js";
 import { checkButton } from "../lib/menu.js";
 import { answerLine } from "../lib/plan.js";
@@ -17,7 +17,7 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
-import { checkbox, formField, option, radio, searchField, switchControl } from "../lib/ui/forms.js";
+import { checkbox, formField, groupField, option, optionsField, radio, searchField, select, selectBox, showError, switchControl, textArea, textField } from "../lib/ui/forms.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -69,7 +69,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma file draws them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
+    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), fields(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
 }
 
 function brand() {
@@ -179,31 +179,30 @@ function principals() {
     h("div", { class: "specimens-row" }, card("avatar", "user", noa, "Person"), card("avatar avatar-agent", "bot", builder, "Agent of Kfirs")));
 }
 
-function inputs() {
-  return section("Inputs", "A text field is a label above a 32px field, with optional helper or error text below. Placeholder text is a hint, never the label. Errors say what to do, in status/danger colour, next to the field.",
-    [["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Input", ".input"], ["Search field", "searchField() clearSearch()"]],
-    h("div", { class: "specimens-fields" },
-      formField("Label", h("input", { class: "input", placeholder: "Placeholder" }), "Helper text"),
-      formField("Focus it", h("input", { class: "input", value: "Value" }), "Click the field to see its focus"),
-      formField("Label", h("input", { class: "input", placeholder: "Placeholder", "aria-invalid": "true" }), "Say what to do about the error"),
-      formField("Label", h("input", { class: "input", placeholder: "Placeholder", disabled: true }), "Helper text")),
-    grid(["Search field", "Empty", "Filled", "Hover", "Focus"], ["m", "s"].map((size) => {
-      const hovered = searchField("Find a repository", () => {}, { size });
-      hovered.dataset.held = "hover";
-      return [size.toUpperCase(), searchField("Find a repository", () => {}, { size }), searchField("Find a repository", () => {}, { size, value: "website" }), hovered,
-        searchField("Find a repository", () => {}, { size, "data-held": "focus" })];
-    })));
-}
-
-function forms() {
-  const select = (attrs = {}) => h("span", { class: "select" }, h("select", attrs, ["Anthropic", "OpenAI", "A local model"].map((m) => h("option", {}, m))));
-  const textarea = (attrs = {}) => h("textarea", { class: "textarea", ...attrs }, "Work the issue or the branch you are given. Open a branch named after the issue, keep commits small, and ask in the chat before changing an API.");
-  return section("Forms", "Select and Textarea follow Input: label above the control, 32px controls, radius/xl, border/strong at rest, border/focus with the Focus/Ring effect when focused, status/danger when in error.",
-    [["Select", ".select"], ["Textarea", ".textarea"]],
-    h("div", { class: "specimens-fields" },
-      formField("Label", select()), formField("Focus it", select()), formField("Label", select({ "aria-invalid": "true" }), "Say what to do about the error"), formField("Label", select({ disabled: true }))),
-    h("div", { class: "specimens-fields" },
-      formField("Label", textarea()), formField("Focus it", textarea()), formField("Label", textarea({ "aria-invalid": "true" }), "Say what to do about the error"), formField("Label", textarea({ disabled: true }))));
+function fields() {
+  const sizes = ["l", "s"];
+  const value = "Its value";
+  const states = [{ placeholder: value }, { value }, { value, "data-held": "hover" }, { value, "data-held": "focus" }, { value, "aria-invalid": "true" }, { value, disabled: true },
+    { value, code: true }, { value, readonly: true }];
+  // A select has no placeholder: one that must be picked and isn't yet is as an empty Field.
+  const choice = ({ placeholder, ...attrs }) => selectBox(select([["", "Pick a value"], [value, value]], { required: true, ...attrs }));
+  const row = (build, shown = states) => (size) => shown.map((state) => build({ "aria-label": "What it holds", size, ...state }));
+  const refused = formField("What it holds", textField({ value }), "What it is for");
+  showError(refused, "What is wrong, and what to do");
+  const search = (attrs, held) => {
+    const el = searchField("Find a repository", () => {}, attrs);
+    if (held) el.dataset.held = held;
+    return el;
+  };
+  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows, and stands on the page rather than on a card. S keeps the height of the pages that still have today's layout.",
+    [["Field", "textField() select() showChoices() selectBox()"], ["Text area", "textArea()"], ["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"]],
+    grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
+    grid(["Select", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(choice, states.slice(0, 6))(size)])),
+    grid(["Text area", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textArea)(size)])),
+    grid(["Search field", "Empty", "Filled", "Hover", "Focus"], ["m", "s"].map((size) => [size.toUpperCase(), search({ size }), search({ size, value: "website" }), search({ size }, "hover"), search({ size, "data-held": "focus" })])),
+    h("div", { class: "specimens-fields" }, formField("What it holds", textField({ value }), "What it is for"), refused,
+      formField("What it holds", textField({ value, disabled: true }), "Why it can't be changed"),
+      optionsField("Who may read it", [["Everyone", true], ["Its members", false]].map(([words, checked]) => option(radio({ name: "form-field-readers", checked }), words)), "What it is for", { role: "radiogroup" })));
 }
 
 function tabs() {
@@ -338,7 +337,7 @@ const planAnswers = () => {
   const answered = { answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
   const actions = (...words) => h("div", { class: "plan-answer-actions" }, words.map(([word, build]) => build(word, { size: "xs" })));
   return [[{ number: 1, state: "waiting" }, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])],
-    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, h("textarea", { class: "textarea", rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
+    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
       actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))],
     [{ number: 1, state: "approved", ...answered }], [{ number: 1, state: "changes_asked", ...answered }], [{ number: 1, state: "replaced" }], [{ number: 1, state: "closed" }]]
     .map(([plan, more]) => h("div", { class: "plan-answer" }, answerLine(plan), more));
@@ -391,7 +390,7 @@ function patterns() {
     h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "lint")),
       h("div", { class: "log" }, h("p", { class: "log-note" }, "This installation keeps no logs: it has no object store for them."))),
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
-      (() => { const t = textarea({ rows: 2, "aria-label": "Inline code as it is typed" }); t.value = "Is `ask.busy` covered by a test?"; return markCode(t); })()),
+      markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
     h("div", { class: "specimens-row" }, [["merged", "#398"], ["success", "kfirs/website#87"], ["danger", "#412"], ["info", "#415"], ["neutral", "#416"]].map(([tone, reference]) =>
       h("a", { class: "branch-link", href: "#" }, toned(icon("git-branch"), tone), reference))),
     h("div", { class: "specimens-row" }, Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, statusIcon(s), "ACME-" + (42 + n)))),
@@ -416,7 +415,7 @@ function patterns() {
         valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Section title"),
       h("p", { class: "section-header-description" }, "One line on what the section holds.")), secondaryButton("Action", { glyph: "pencil" })),
-    h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter by name", "aria-label": "Filter by name" })),
+    h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("section", { class: "card" },
       h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", h("span", { class: "tag" }, "Built-in")),

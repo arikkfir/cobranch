@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { checkbox, formField, option, optionsField, radio, searchField, showError, switchControl } from "../public/assets/lib/ui/forms.js";
+import { checkbox, formField, option, optionsField, radio, searchField, select, selectBox, showError, switchControl, textArea, textField } from "../public/assets/lib/ui/forms.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -138,7 +138,7 @@ function drawnActions() {
 function drawnForms() {
   const refused = formField("Name", checkbox(), "What it is for");
   showError(refused, "What to do about it");
-  return [refused, ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })), optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
+  return [refused, ...["l", "s"].flatMap((size) => [textField({ size, code: true }), textArea({ size, code: true }), selectBox(select([["a", "A"]], { size }))]), ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })), optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder

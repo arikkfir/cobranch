@@ -1,7 +1,6 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { input, selectBox, textarea } from "../../../lib/forms.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
@@ -9,7 +8,7 @@ import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
-import { checkbox, formField, groupField, option } from "../../../lib/ui/forms.js";
+import { checkbox, formField, groupField, option, select, textArea, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";
@@ -64,21 +63,17 @@ function deleteReviewer(item, r) {
 // pushes it reviews; its instructions and the files it reads as more; and the most diff lines it reviews.
 async function reviewerDialog(org, path, r) {
   const agents = (await api("GET", "/orgs/" + org.slug + "/agents")).agents.filter((a) => !a.repositoryID && !a.retiredAt);
-  const current = r ? r.agent.username : null;
-  const agent = h("select", { name: "agent", required: true },
-    agents.map((a) => h("option", { value: a.username, selected: a.username === current }, a.name)));
+  const agent = select(agents.map((a) => [a.username, a.name]), { name: "agent", required: true, value: r && r.agent.username });
   const required = checkbox({ name: "required", checked: !!(r && r.required) });
-  // filled is a Textarea holding text, which a textarea takes as its value rather than as an attribute.
-  const filled = (attrs, text) => Object.assign(textarea({ rows: 4, ...attrs }), { value: text || "" });
-  const list = (name, text) => filled({ name, spellcheck: false }, text);
+  const list = (name, value) => textArea({ name, value, code: true, rows: 4, spellcheck: false });
   const repositories = list("repositories", patternText(r && r.repositories));
   const branches = list("branches", patternText(r && r.branches));
   const paths = list("paths", patternText(r && r.paths));
-  const instructions = filled({ name: "instructions", maxlength: 20000 }, r && r.instructions);
+  const instructions = textArea({ name: "instructions", value: r && r.instructions, maxlength: 20000, rows: 4 });
   const include = list("include", ((r && r.include) || []).join("\n"));
-  const maxDiffLines = input({ name: "maxDiffLines", type: "number", min: 1, max: 20000, placeholder: "5000", value: r ? r.maxDiffLines : null });
+  const maxDiffLines = textField({ name: "maxDiffLines", type: "number", min: 1, max: 20000, placeholder: "5000", value: r ? r.maxDiffLines : null });
   const body = [
-    formField("Agent", selectBox(agent), "One of the organization’s agents. Its model, instructions and secrets are its own."),
+    formField("Agent", agent, "One of the organization’s agents. Its model, instructions and secrets are its own."),
     option(required, "Required: its approval is required on every branch it reviews"),
     groupField("Pushes it reviews", h("div", { class: "reviewer-pushes" }, formField("Repositories", repositories), formField("Branches", branches), formField("Paths", paths)),
       "One pattern a line: * matches within a name, ** across slashes, and a pattern that starts with ! leaves out what it matches. " +

@@ -62,7 +62,7 @@
 .issues-sort-panel { width: 420px; }
 .issues-sort-rows { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
 .issues-sort-row { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; }
-.issues-sort-row > .select { flex: 1; min-width: 0; }
+.issues-sort-row > :first-child { flex: 1; min-width: 0; }
 .issues-properties-menu { width: 240px; }
 .issues-add-filter-menu { width: 220px; }
 .issues-condition-panel { width: 300px; }
@@ -79,11 +79,12 @@
 .labels-table th:nth-child(4) { width: 180px; }
 .issue-task { flex: 1; }
 .issue-description { display: flex; flex-direction: column; gap: var(--space-12); }
-/* An editor's Description: its label, then Write and Preview, a segmented control, at the end of its line. */
 .issue-artifact-offers { display: grid; gap: var(--space-10); }
-.issue-description-field { display: grid; }
-.issue-description-field > * { grid-area: 1 / 1; min-width: 0; }
-.issue-description-views { z-index: 1; margin-top: calc(-1 * var(--space-4)); justify-self: end; align-self: start; }
+/* An editor's Description: its label, then Write and Preview, a segmented control, at the end of its line. */
+.issue-description-editor { display: grid; }
+.issue-description-editor > * { grid-area: 1 / 1; min-width: 0; }
+.issue-description-views { z-index: 1; justify-self: end; align-self: start; }
+.issue-description-field { grid-template-rows: var(--size-control-xs); align-items: center; }
 .issue-header { display: flex; flex-direction: column; gap: var(--space-8); }
 .issue-key { display: flex; align-items: center; gap: var(--space-8); }
 .issue-marks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }

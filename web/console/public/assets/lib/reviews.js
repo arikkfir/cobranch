@@ -10,7 +10,7 @@ import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
-import { formField, option, radio } from "./ui/forms.js";
+import { formField, option, radio, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -81,7 +81,7 @@ function reviewItem(at, c, r, older) {
 // review is never changed: submitting another replaces the viewer's verdict on c.
 function reviewForm(path, c, fail, drafting) {
   const states = [["approved", "Approve"], ["changes_requested", "Request changes"], ["neutral", "Comment"]];
-  const body = h("textarea", { class: "textarea", name: "body", maxlength: "65536", placeholder: "What you found, in Markdown" });
+  const body = textArea({ name: "body", maxlength: 65536, placeholder: "What you found, in Markdown" });
   const button = primaryButton("Submit review", { type: "submit" });
   const drafted = h("span", { class: "caption" });
   if (drafting) {

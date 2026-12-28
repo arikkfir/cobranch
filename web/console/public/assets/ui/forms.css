@@ -1,6 +1,37 @@
 /* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
-   Form field, Search field, Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write these classes, and no page
-   does. Heights, paddings and icons are each component's own measures, from Figma. */
+   Field, Text area, Form field, Search field, Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write
+   these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+
+/* Field and Text area: a text or a choice, filled rather than outlined, so its outline is free to say its state. In a
+   mode that forces colours, the transparent one is drawn. A select stands under its chevron, which takes no press. */
+.field, .text-area {
+  appearance: none; display: block; width: 100%; min-width: 0; margin: 0; border: 0; border-radius: var(--radius-xl); outline: 1px solid transparent; outline-offset: -1px;
+  background-color: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-default); font: var(--text-body-regular);
+}
+.field { text-overflow: ellipsis; }
+.field-l { height: var(--size-control-lg); padding: 0 var(--space-14); }
+.field-s { height: var(--size-control-sm); padding: 0 var(--space-12); }
+.text-area { min-height: 96px; max-height: 320px; field-sizing: content; resize: none; }
+.text-area-l { padding: var(--space-10) var(--space-14); }
+.text-area-s { padding: var(--space-6) var(--space-12); }
+.field-code, .text-area-code { font: var(--text-code-regular); }
+:is(.field, .text-area)::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+:is(.field, .text-area):hover:not(:disabled, [readonly]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+:is(.field, .text-area)[aria-invalid="true"] { outline-color: var(--color-status-danger-solid); }
+:is(.field, .text-area)[readonly] { background-color: transparent; outline-color: var(--color-border-default); }
+:is(.field, .text-area):focus-visible { background-image: none; box-shadow: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+:is(.field, .text-area):disabled { color: var(--color-fg-disabled); opacity: 1; cursor: default; }
+:is(.field, .text-area):disabled::placeholder { color: var(--color-fg-disabled); }
+.field-select { position: relative; min-width: 0; color: var(--color-fg-subtle); }
+.field-select > .field:enabled { cursor: pointer; }
+.field-select > .field-l { padding-right: calc(var(--space-14) + var(--size-icon-sm) + var(--space-8)); }
+.field-select > .field-s { padding-right: calc(var(--space-12) + var(--size-icon-sm) + var(--space-8)); }
+.field-select > .field:required:invalid { color: var(--color-fg-subtle); }
+.field-select > .field :is(option, optgroup) { background-color: var(--color-bg-surface); color: var(--color-fg-default); }
+.field-select > .icon { position: absolute; inset: 0 var(--space-12) 0 auto; align-items: center; pointer-events: none; }
+.field-select > .field-l + .icon { right: var(--space-14); }
+.field-select > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+.field-select:has(> :disabled) { color: var(--color-fg-disabled); }
 
 /* Form field: a label over its control, or over Options, and its help under them, whose place its error takes. */
 .form-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); min-width: 0; }

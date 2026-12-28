@@ -10,7 +10,6 @@ import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
-import { input, selectBox, textarea } from "./forms.js";
 import { avatar, icon, principalAvatar } from "./icons.js";
 import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusTag, item, labelTag, linkEventWords,
   linkOrigins, linkVerbs, mayMove, moveDialog, needsYouTag, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
@@ -28,7 +27,7 @@ import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
-import { formField } from "./ui/forms.js";
+import { formField, select, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
@@ -182,8 +181,8 @@ export function descriptionField(org, description, identifier, help) {
     api("POST", "/orgs/" + org.slug + "/issues/preview", { description: draft }).then(
       latest((rendered) => descriptionView(org, { ...rendered, description: draft, identifier }, "Nothing to preview yet.")),
       latest((err) => banner("danger", "This draft can't be previewed", err.message)));
-  }, { size: "s", repeatable: true });
-  return h("div", { class: "issue-description-field" }, h("div", { class: "issue-description-views" }, views), formField("Description", [box, preview], help));
+  }, { size: "s", repeatable: true, class: "issue-description-views" });
+  return h("div", { class: "issue-description-editor" }, views, formField("Description", [box, preview], help, { class: "issue-description-field" }));
 }
 
 // mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,
@@ -219,9 +218,8 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
         () => api("DELETE", path, undefined, { "If-Match": tag }).then(() => onDelete()));
     } }, icon("x"), h("span", {}, epic ? "Delete epic" : "Delete issue"))] : null], "issue-more-menu"));
   const edit = () => {
-    const title = input({ name: "title", required: true, maxlength: 200, value: issue.title });
-    const description = takeFiles(textarea({ name: "description", rows: 10, maxlength: 65536 }), org, issue.number, fail);
-    description.value = issue.description;
+    const title = textField({ name: "title", required: true, maxlength: 200, value: issue.title });
+    const description = takeFiles(textArea({ name: "description", value: issue.description, rows: 10, maxlength: 65536 }), org, issue.number, fail);
     openDialog({ title: "Edit " + issue.identifier, action: "Save", body: [formField("Subject line", title, subjectHelp), descriptionField(org, description, issue.identifier, descriptionHelp)],
       submit: () => save({ title: title.value, description: description.value }) });
   };
@@ -295,10 +293,10 @@ export function relationsCard(page, relations) {
 // relateDialog relates the issue to another of the organization's issues, in a dialog: how it relates, then the other
 // issue by its key and number. Duplicates makes it a duplicate of the other.
 function relateDialog({ issue, path, refresh }) {
-  const kind = h("select", { name: "kind" }, relationChoices.map((k) => h("option", { value: k }, relationKinds[k].word)));
-  const other = input({ name: "other", required: true, autocomplete: "off" });
+  const kind = select(relationChoices.map((k) => [k, relationKinds[k].word]), { name: "kind" });
+  const other = textField({ name: "other", required: true, autocomplete: "off" });
   openDialog({ title: "Relate " + issue.identifier, action: "Relate",
-    body: [formField("Relation", selectBox(kind), "How " + issue.identifier + " relates to the other issue."),
+    body: [formField("Relation", kind, "How " + issue.identifier + " relates to the other issue."),
       formField("Issue", other, "Its key and number, such as " + exampleOf(issue) + ". Two issues have one relation at most.")],
     submit: () => api("PUT", path + "/relations/" + kind.value + "/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });
   other.focus();
@@ -346,11 +344,11 @@ export function sharedCard(page, grants) {
 function shareDialog({ issue, choices, path, refresh }) {
   const people = [...choices.members.map((m) => ({ id: m.userID, name: m.displayName })),
     ...choices.agents.filter((a) => !a.retiredAt).map((a) => ({ id: a.id, name: a.name + " (agent)" }))].sort((a, b) => a.name.localeCompare(b.name));
-  const who = h("select", { name: "principalID", required: true }, h("option", { value: "" }, "Choose someone"), people.map((p) => h("option", { value: p.id }, p.name)));
-  const role = h("select", { name: "role" }, Object.entries(issueRoles).map(([r, word]) => h("option", { value: r }, word)));
+  const who = select([["", "Choose someone"], ...people.map((p) => [p.id, p.name])], { name: "principalID", required: true });
+  const role = select(Object.entries(issueRoles), { name: "role" });
   openDialog({ title: "Share " + issue.identifier, action: "Share",
-    body: [formField("Share with", selectBox(who), "They get " + issue.identifier + " alone: nothing of the repository, or of its other issues."),
-      formField("As", selectBox(role), "A Reader only reads it. An Editor changes it and comments on it.")],
+    body: [formField("Share with", who, "They get " + issue.identifier + " alone: nothing of the repository, or of its other issues."),
+      formField("As", role, "A Reader only reads it. An Editor changes it and comments on it.")],
     submit: () => api("POST", path + "/access", { principalID: who.value, role: role.value }).then(() => refresh()) });
 }
 

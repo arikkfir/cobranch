@@ -6,7 +6,6 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { input } from "./forms.js";
 import { icon } from "./icons.js";
 import { changeIssue, createGroups, leafOf, placeLeaves, showGroups, stopGroups } from "./issuegroups.js";
 import { exampleOf, holdsIssues, issuePath, otherNumber, progressMeter, progressWords } from "./issues.js";
@@ -16,7 +15,7 @@ import { issueStatuses, statusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
 import { cardNote } from "./ui/containers.js";
-import { formField } from "./ui/forms.js";
+import { formField, textField } from "./ui/forms.js";
 
 // everyIssue is the definition of the list of an epic's issues: every one, in the epic's own order.
 const everyIssue = { filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["identifier"] };
@@ -85,7 +84,7 @@ function addIssueButton(page) {
 // addIssueDialog puts an issue that exists in the epic of page, asking for it by its key and number, from the version
 // it has then.
 function addIssueDialog({ org, issue: epic, refresh }) {
-  const named = input({ name: "issue", required: true, autocomplete: "off" });
+  const named = textField({ name: "issue", required: true, autocomplete: "off" });
   openDialog({ title: "Add an issue to " + epic.identifier, action: "Add issue",
     body: [formField("Issue", named, "Its key and number, such as " + exampleOf(epic) + ". An issue in another epic moves to this one.")],
     submit: async () => {

@@ -4,7 +4,6 @@ import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { input, selectBox, textarea } from "../../../lib/forms.js";
 import { avatar, icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
@@ -14,7 +13,7 @@ import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
-import { checkbox, formField, groupField, option, showError, showHelp } from "../../../lib/ui/forms.js";
+import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
 import { usernameField } from "../../../lib/usernames.js";
 
 export const tab = { label: "Agents", order: 40 };
@@ -116,15 +115,14 @@ async function editor(org, a, can, models, redraw) {
   const ownSecrets = manage ? await ownedSecrets(org) : [];
   const error = failure();
   const current = a.provider ? modelKey(a.provider, a.model) : "";
-  const name = input({ required: true, maxlength: 100, value: a.name });
+  const name = textField({ required: true, maxlength: 100, value: a.name });
   const username = usernameField({ value: a.username, own: a.username, ownHelp: "Unique among people and agents." });
   const model = modelPicker(models, a, current, manage);
   const readKey = checkbox({ checked: true });
-  const cap = input({ value: a.cap || "", placeholder: "None", inputmode: "decimal", pattern: "\\d{1,7}(\\.\\d{1,6})?", title: "An amount in dollars, such as 2.50.", disabled: !manage });
-  const description = input({ maxlength: 1000, value: a.description });
-  const image = input({ maxlength: 512, value: a.image || "", placeholder: "The installation's image", disabled: !manage });
-  const instructions = textarea({ maxlength: 20000, rows: 5 });
-  instructions.value = a.instructions;
+  const cap = textField({ value: a.cap || "", placeholder: "None", inputmode: "decimal", pattern: "\\d{1,7}(\\.\\d{1,6})?", title: "An amount in dollars, such as 2.50.", disabled: !manage });
+  const description = textField({ maxlength: 1000, value: a.description });
+  const image = textField({ maxlength: 512, value: a.image || "", placeholder: "The installation's image", disabled: !manage });
+  const instructions = textArea({ value: a.instructions, maxlength: 20000, rows: 5 });
   const secrets = secretLines(a, ownSecrets, manage);
   const save = primaryButton("Save", { type: "submit" });
   const changes = { name, username, description, image, instructions, cap, model: model.input, readKey, secrets };
@@ -149,10 +147,9 @@ function modelPicker(models, a, current, manage) {
   const known = inCatalog(models, a);
   const groups = modelGroups(models || [], current);
   const offered = current && groups.some((g) => g.choices.some((c) => c.value === current));
-  const input = h("select", { disabled: !manage }, h("option", { value: "" }, "Not set"),
-  groups.map((g) => h("optgroup", { label: g.label }, g.choices.map((c) => h("option", { value: c.value, selected: c.value === current }, c.text)))),
-  current && !offered ? h("option", { value: current, selected: true }, a.model) : "");
-  const el = formField("Model", selectBox(input), manage ? "From the catalog in Settings · Models; input · output prices per million tokens." : "Changed by whoever manages the organization's principals.");
+  const input = select([["", "Not set"], ...groups.map((g) => ({ label: g.label, choices: g.choices.map((c) => [c.value, c.text]) })), current && !offered ? [current, a.model] : null],
+    { disabled: !manage, value: current });
+  const el = formField("Model", input, manage ? "From the catalog in Settings · Models; input · output prices per million tokens." : "Changed by whoever manages the organization's principals.");
   const mark = () => (!known && input.value === current ? showError(el, "Not in the catalog. Pick another.") : showHelp(el));
   input.addEventListener("change", mark);
   mark();
@@ -205,9 +202,9 @@ async function ownedSecrets(org) {
 function secretLines(a, ownSecrets, manage) {
   const lines = h("div", { class: "settings-agent-secrets" });
   const line = (env = "", id = "") => {
-    const name = input({ required: true, maxlength: 100, pattern: "[A-Za-z_][A-Za-z0-9_]*", title: "Letters, digits and underscores, starting with no digit.", value: env, placeholder: "NPM_TOKEN", "aria-label": "Environment variable", disabled: !manage });
-    const pick = h("select", { required: true, "aria-label": "Secret", disabled: !manage }, ownSecrets.map((s) => h("option", { value: s.id, selected: s.id === id }, s.label)),
-      id && !ownSecrets.some((s) => s.id === id) ? h("option", { value: id, selected: true }, "A secret you don't manage") : "");
+    const name = textField({ code: true, required: true, maxlength: 100, pattern: "[A-Za-z_][A-Za-z0-9_]*", title: "Letters, digits and underscores, starting with no digit.", value: env, placeholder: "NPM_TOKEN", "aria-label": "Environment variable", disabled: !manage });
+    const pick = select([...ownSecrets.map((s) => [s.id, s.label]), id && !ownSecrets.some((s) => s.id === id) ? [id, "A secret you don't manage"] : null],
+      { required: true, "aria-label": "Secret", disabled: !manage, value: id });
     const el = h("div", { class: "settings-agent-secret" }, name, selectBox(pick),
       manage ? iconButton("x", "Remove", { onclick: () => el.remove() }) : "");
     el.named = () => [name.value.trim(), pick.value];
@@ -237,17 +234,17 @@ function grantsField(org, a, can, done) {
 // organization, it offers the roles the viewer holds every permission of that the agent doesn't hold yet.
 async function addGrant(org, a, done) {
   const repos = await api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
-  const scope = h("select", {}, h("option", { value: "" }, "The organization"), repos.map((r) => h("option", { value: r.slug }, r.name)));
-  const role = h("select", { required: true });
-  const option = (r) => h("option", { value: r.id }, r.name);
+  const scope = select([["", "The organization"], ...repos.map((r) => [r.slug, r.name])]);
+  const role = select([], { required: true });
+  const offer = (offered) => showChoices(role, offered.map((r) => [r.id, r.name]));
   const fill = () => scope.value
-    ? api("GET", "/orgs/" + org.slug + "/repos/" + scope.value + "/roles").then((d) => role.replaceChildren(...d.roles.map(option)), () => role.replaceChildren())
-    : role.replaceChildren(...grantableOrgRoles(roles, a.grants, org.viewerPermissions).map(option));
+    ? api("GET", "/orgs/" + org.slug + "/repos/" + scope.value + "/roles").then((d) => offer(d.roles), () => offer([]))
+    : offer(grantableOrgRoles(roles, a.grants, org.viewerPermissions));
   scope.addEventListener("change", fill);
   fill();
   openDialog({ title: "Give " + a.name + " a role", action: "Grant",
     body: [h("p", {}, "A role at the organization reaches every repository of it; one on a repository, that repository alone."),
-      formField("Scope", selectBox(scope), "The organization, or one of its repositories"),
-      formField("Role", selectBox(role), "Only roles whose every permission you hold there.")],
+      formField("Scope", scope, "The organization, or one of its repositories"),
+      formField("Role", role, "Only roles whose every permission you hold there.")],
     submit: () => api("POST", grantPath(org.slug, a.id, scope.value), { roleID: role.value }).then(done) });
 }
