@@ -19,7 +19,7 @@ class Element {
   replaceWith() {}
 }
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-const textOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.textContent + el.children.map(textOf).join(""));
+const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
 const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "button" && textOf(x) === word);
 const linkNamed = (el, word) => all(el).find((x) => x.tagName === "a" && textOf(x) === word);
 

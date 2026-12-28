@@ -27,7 +27,7 @@ class Element {
 // all are an element and every element under it.
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
 // textOf is what an element says: its text and its children's, in order.
-const textOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.textContent + el.children.map(textOf).join(""));
+const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
 const byClass = (el, name) => all(el).filter((x) => x.className.split(" ").includes(name));
 const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "BUTTON" && textOf(x).trim() === word);
 

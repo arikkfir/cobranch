@@ -26,7 +26,7 @@ class Element {
   focus() { focused = this; }
 }
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-const textOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.textContent + el.children.map(textOf).join(""));
+const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
 const buttons = (el) => el.querySelectorAll("button").map(textOf);
 const press = (el, word) => el.querySelectorAll("button").find((b) => textOf(b) === word).listeners.click?.();
 

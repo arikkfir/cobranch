@@ -125,9 +125,7 @@ async function shown(numbers, permissions = ["issues.read", "issues.write"]) {
 }
 // factsOf are what the panel's Fact rows say, by their label, and rowOf the row of one.
 const rowOf = (el, label) => all(el).find((x) => x.className === "fact-row" && x.children[0].textContent === label);
-const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className === "fact-row").map((row) => row.children.map(saidOf)));
-// saidOf is what el says to everyone: its text, without what is hidden from assistive technology.
-const saidOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.text + el.children.map(saidOf).join(""));
+const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className === "fact-row").map((row) => [row.children[0].textContent, row.children[1].textContent]));
 const menuItems = () => all(body).filter((x) => x.className === "menu-item");
 const pick = (word) => menuItems().find((x) => x.textContent === word).click();
 const buttonIn = (el) => all(el).find((x) => x.tagName === "BUTTON");

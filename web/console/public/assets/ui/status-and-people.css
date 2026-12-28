@@ -74,6 +74,7 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 @keyframes avatar-pulse { from { box-shadow: 0 0 0 0 var(--color-status-ai-bg); } 50%, to { box-shadow: 0 0 0 3px var(--color-status-ai-bg); } }
 @media (prefers-reduced-motion: reduce) { .avatar-agent-working { animation: none; } }
 .avatar-agent-free { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.avatar[data-initials]::before { content: attr(data-initials); }
 .avatar > .icon { color: inherit; vertical-align: 0; }
 .avatar > .icon svg { width: var(--avatar-glyph); height: var(--avatar-glyph); stroke-width: calc(var(--avatar-glyph) / 12); }
 

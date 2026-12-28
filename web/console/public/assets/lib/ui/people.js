@@ -14,25 +14,26 @@ export function initialsOf(name) {
   return [...new Set([0, initials.length - 1])].map((i) => initials[i]).join("").toUpperCase();
 }
 
-// avatar is an avatar of classes that shows content. The name beside it says whose it is, so it is hidden from assistive
-// technology, unless it stands alone, when name is its accessible name and shows under the pointer.
-const avatar = (classes, name, content, { size = 20, alone = false, class: layoutClass } = {}) => h("span", {
-  class: [`avatar avatar-${size}`, classes, layoutClass].filter(Boolean).join(" "),
-  ...(alone ? { role: "img", "aria-label": name, title: name } : { "aria-hidden": "true" }) }, content);
-
-// initialsOrGlyph are name's initials, or a person's glyph for a name without a letter, or for nobody.
-const initialsOrGlyph = (name) => initialsOf(name || "") || icon("user");
-
 // machineGlyphs are the icons of a machine's avatar, by its kind.
 const machineGlyphs = { job: "cog", api_key: "key-round", app: "server" };
+
+// avatar is an avatar of classes that shows the icon glyph names, or, without one, name's initials, or a person's icon for
+// a name without a letter. Its stylesheet draws the initials, so that they are no part of the text of what holds it: a
+// sentence that names a person reads as their name alone. The name beside it says whose it is, so it is hidden from
+// assistive technology, unless it stands alone, when name is its accessible name and shows under the pointer.
+function avatar(classes, name, { glyph, size = 20, alone = false, class: layoutClass } = {}) {
+  const initials = glyph ? null : initialsOf(name) || null;
+  return h("span", { class: [`avatar avatar-${size}`, classes, layoutClass].filter(Boolean).join(" "), "data-initials": initials,
+    ...(alone ? { role: "img", "aria-label": name, title: name } : { "aria-hidden": "true" }) }, initials ? null : icon(glyph || "user"));
+}
 
 // personAvatar, agentAvatar, machineAvatar and unclaimedAvatar are the avatars of who name names. size is 20, 24, 28, 32,
 // 36 or 40, and alone says that no name stands beside it. An agent's state is present, working or free, and a machine's
 // kind job, api_key or app. The unclaimed is an author no account holds, or, without a name, nobody at all.
-export const personAvatar = (name, opts) => avatar("avatar-person", name, initialsOrGlyph(name), opts);
-export const agentAvatar = (name, { state = "present", ...opts } = {}) => avatar(`avatar-agent avatar-agent-${state}`, name, icon("bot"), opts);
-export const machineAvatar = (name, { kind = "job", ...opts } = {}) => avatar("avatar-machine", name, icon(machineGlyphs[kind] || machineGlyphs.app), opts);
-export const unclaimedAvatar = (name, opts) => avatar("avatar-unclaimed", name || "Nobody", initialsOrGlyph(name), opts);
+export const personAvatar = (name, opts) => avatar("avatar-person", name, opts);
+export const agentAvatar = (name, { state = "present", ...opts } = {}) => avatar(`avatar-agent avatar-agent-${state}`, name, { glyph: "bot", ...opts });
+export const machineAvatar = (name, { kind = "job", ...opts } = {}) => avatar("avatar-machine", name, { glyph: machineGlyphs[kind] || machineGlyphs.app, ...opts });
+export const unclaimedAvatar = (name, opts) => avatar("avatar-unclaimed", name || "Nobody", { glyph: name ? null : "user", ...opts });
 
 // avatarStack is an Avatar stack: faces, one for each of those who work on what name says, people before agents. size is
 // theirs, 24 or 28.

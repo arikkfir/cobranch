@@ -30,7 +30,7 @@ class Element {
 }
 // all are an element and every element under it, textOf what it says, in order.
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-const textOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.textContent + el.children.map(textOf).join(""));
+const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
 
 const body = new Element("body");
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, removeEventListener() {},
@@ -72,10 +72,7 @@ const factsOf = (permissions, changes = {}, { repositories = choices.repositorie
 // drawing is what an icon's name draws, its strokes, which tell it from the others; a person's initials, in capitals,
 // are drawn as they are. leadOf is the first that el shows.
 const drawing = (name) => (name === name.toUpperCase() ? name : icon(name).innerHTML);
-const leadOf = (el) => {
-  const lead = all(el).find((x) => x.innerHTML || (x.className.includes("avatar-person") && x.children.length));
-  return lead && (lead.innerHTML || lead.children.join(""));
-};
+const leadOf = (el) => all(el).map((x) => x.innerHTML || x.getAttribute("data-initials")).find(Boolean);
 
 test("each property's value follows its icon", async (t) => {
   const cases = [
