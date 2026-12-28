@@ -95,8 +95,8 @@ func migrate(ctx context.Context, url string) error {
 	return nil
 }
 
-// seed adds the demo data to pool's database, and answers whether it did.
-func seed(t *testing.T, pool *pgxpool.Pool) bool {
+// configOf is what seeds pool's installation, whose object store is its database.
+func configOf(t *testing.T, pool *pgxpool.Pool) Config {
 	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
@@ -106,8 +106,14 @@ func seed(t *testing.T, pool *pgxpool.Pool) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = bucket.Close() }()
-	seeded, err := Seed(t.Context(), Config{Pool: pool, Bucket: bucket, Sealer: authtest.Sealer{}, GitHook: []string{"env", hookEnv + "=1", quickExit, self}})
+	t.Cleanup(func() { _ = bucket.Close() })
+	return Config{Pool: pool, Bucket: bucket, Sealer: authtest.Sealer{}, GitHook: []string{"env", hookEnv + "=1", quickExit, self}}
+}
+
+// seed adds the demo data to cfg's installation, and answers whether it did.
+func seed(t *testing.T, cfg Config) bool {
+	t.Helper()
+	seeded, err := Seed(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,10 +124,11 @@ func seed(t *testing.T, pool *pgxpool.Pool) bool {
 func TestSeed(t *testing.T) {
 	t.Parallel()
 	pool := installation(t)
+	cfg := configOf(t, pool)
 	use(t, pool)
 	wantOrganizations, wantRows := organizations(t, pool), rows(t, pool)
 	startedAt := time.Now()
-	if !seed(t, pool) {
+	if !seed(t, cfg) {
 		t.Fatal("Seed() = false on an installation without the demo data")
 	}
 	endedAt := time.Now()
@@ -136,13 +143,15 @@ func TestSeed(t *testing.T) {
 	})
 	t.Run("each time lies before the seeding", func(t *testing.T) { noTimeWithin(t, pool, startedAt, endedAt) })
 	t.Run("no worker finds work", func(t *testing.T) { noWork(t, pool) })
+	t.Run("all work ended", func(t *testing.T) { ended(t, pool) })
 	t.Run("the tests' users are where they were", func(t *testing.T) {
 		if got := organizations(t, pool); !reflect.DeepEqual(got, wantOrganizations) {
 			t.Errorf("the tests' users are in %v, want %v", got, wantOrganizations)
 		}
 	})
+	t.Run("every kind of screen has something on it", func(t *testing.T) { testScreens(t, cfg) })
 	t.Run("once", func(t *testing.T) {
-		if seed(t, pool) {
+		if seed(t, cfg) {
 			t.Error("Seed() = true on an installation that has the demo data")
 		}
 	})
@@ -287,6 +296,26 @@ func noWork(t *testing.T, pool *pgxpool.Pool) {
 	}
 	if due, err := codeStore.IconsDue(t.Context(), 100); err != nil || len(due) > 0 {
 		t.Errorf("the Git server picks the icons of %v, %v, want none", due, err)
+	}
+}
+
+// ended fails the test for each table that holds work a worker has yet to do or to finish, even what none could claim
+// now: work that waits for an answer or for another try, or that a worker's lease holds.
+func ended(t *testing.T, pool *pgxpool.Pool) {
+	const ran = "state IN ('succeeded', 'failed', 'cancelled')"
+	for table, done := range map[string]string{
+		"job_runs": ran, "agent_tasks": ran, "deliveries": ran, "delivery_roots": "state IN ('succeeded', 'failed', 'skipped')",
+		"pushes": "processed_at IS NOT NULL", "webhook_deliveries": "state IN ('delivered', 'failed')", "publication_checks": "state IN ('done', 'failed')",
+		"branches": "pending_push_id IS NULL", "mirrors": "state = 'paused'", "merge_queue_candidates": "ended_at IS NOT NULL",
+		"auto_merges": "false", // each waits for its branch, and goes as that merges
+	} {
+		var count int
+		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM "+table+" WHERE NOT ("+done+")").Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count > 0 {
+			t.Errorf("%d rows of %s wait or run, want none", count, table)
+		}
 	}
 }
 
