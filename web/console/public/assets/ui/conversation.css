@@ -2,9 +2,10 @@
    Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/conversation.js
    draw. Each block names its Figma component. */
 
-/* Mention: a person or an agent that a text names, its face and its name (lib/principal.js), an agent's name in violet. It
-   is as high as the text's line, in a message as in a rendered document. */
-.mention { font: var(--text-body-medium); vertical-align: top; }
+/* Mention: a person or an agent that a text names, its face and its name (lib/principal.js), an agent's name in violet.
+   Its name stands on the line that the text's words stand on, in a message as in a rendered document. */
+.mention { font: var(--text-body-medium); vertical-align: baseline; }
+.mention > :last-child { align-self: baseline; }
 .mention-agent { color: var(--color-status-ai-fg); }
 .mention:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
 
@@ -91,7 +92,8 @@ a.message-agent:hover { text-decoration: underline; }
 .status-reply-words time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 
 /* Who a line of these names stands as a Mention does, so that the line keeps its height. */
-:is(.status-reply-words, .message-asked > span, .thread-fold-words > span) > :not(time) { vertical-align: top; }
+:is(.status-reply-words, .thread-fold-words > span) > * { vertical-align: baseline; }
+:is(.status-reply-words, .thread-fold-words > span) > * > :last-child { align-self: baseline; }
 
 /* Thread: its messages, how it stands at its end, and what the viewer may do, whose words line up with the messages'. */
 .thread { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: var(--space-12); }
