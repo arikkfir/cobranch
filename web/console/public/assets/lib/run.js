@@ -247,9 +247,10 @@ function shownStep(steps) {
   return params.has("definition") ? null : steps.find((s) => s.name === params.get("step")) || pick(steps);
 }
 
-// sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition.
+// sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition. A name that
+// is longer than the row leaves ends in an ellipsis, before note.
 const sideRow = (glyph, name, note, attrs) => h("a", { class: "card-row run-side-row", ...attrs }, icon(glyph),
-  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, name)), note ? h("span", { class: "card-meta" }, note) : null);
+  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, h("span", { class: "run-side-name" }, name))), note ? h("span", { class: "card-meta" }, note) : null);
 
 // definitionRow is the row that shows a run's definition, selected while the page does.
 const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", "aria-current": String(selected), onclick: (e) => { e.preventDefault(); select(null); } });

@@ -2,6 +2,7 @@
 // archive, and the artifacts a job keeps and takes in its definition as /cobranch.yaml writes them. Run
 // with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 // Element is as much of a DOM element as lib/dom.js's h and lib/icons.js's icon use.
@@ -26,7 +27,7 @@ globalThis.setInterval = () => 0;
 const { artifactsCard, expiry, jobYAML } = await import("../public/assets/lib/run.js");
 
 test("artifactsCard links each artifact's archive", () => {
-  const card = artifactsCard("/orgs/acme/repos/api", { number: 7 }, [{ name: "dist", sizeBytes: 3 << 20 }, { name: "test report", sizeBytes: 512 }]);
+  const card = artifactsCard("/orgs/acme/repos/api", { number: 7 }, [{ name: "dist", sizeBytes: 3 << 20 }, { name: "test report", sizeBytes: 512 }, { name: "playwright_report_chromium_linux_x86_64_retry_2_of_3", sizeBytes: 512 }]);
   const [header, nav] = card.children;
   assert.equal(card.className, "card");
   assert.equal(header.children[0].children[0], "Artifacts");
@@ -35,6 +36,8 @@ test("artifactsCard links each artifact's archive", () => {
     { name: "an artifact", row: nav.children[0], href: "/v1/orgs/acme/repos/api/runs/7/artifacts/dist/content", download: "dist.tar", title: "Download dist, a tar of 3.0 MiB", label: "dist" },
     { name: "a name a URL escapes", row: nav.children[1], href: "/v1/orgs/acme/repos/api/runs/7/artifacts/test%20report/content", download: "test report.tar",
       title: "Download test report, a tar of 512 B", label: "test report" },
+    { name: "a name longer than its row", row: nav.children[2], href: "/v1/orgs/acme/repos/api/runs/7/artifacts/playwright_report_chromium_linux_x86_64_retry_2_of_3/content",
+      download: "playwright_report_chromium_linux_x86_64_retry_2_of_3.tar", title: "Download playwright_report_chromium_linux_x86_64_retry_2_of_3, a tar of 512 B", label: "playwright_report_chromium_linux_x86_64_retry_2_of_3" },
   ];
   for (const c of cases) {
     assert.equal(c.row.tagName, "A", c.name);
@@ -42,8 +45,10 @@ test("artifactsCard links each artifact's archive", () => {
     assert.ok(c.row.getAttribute("href").endsWith(c.href), c.name + ": " + c.row.getAttribute("href"));
     assert.equal(c.row.getAttribute("download"), c.download, c.name);
     assert.equal(c.row.getAttribute("title"), c.title, c.name);
-    assert.equal(c.row.children[1].children[0].children[0], c.label, c.name);
+    const name = c.row.children[1].children[0].children[0];
+    assert.deepEqual([name.className, name.children], ["run-side-name", [c.label]], c.name);
   }
+  assert.match(readFileSync(new URL("../public/assets/pages/repo/runs.css", import.meta.url), "utf8"), /^\.run-side-name \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}$/m, "a long name ends in an ellipsis");
 });
 
 test("expiry says when an artifact goes", () => {

@@ -20,6 +20,7 @@
 .run-line { padding: var(--space-8); }
 .run-line:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
 .run-side-row { text-decoration: none; }
+.run-side-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 760px) {
   .run-columns { grid-template-columns: minmax(0, 1fr); }
 }
