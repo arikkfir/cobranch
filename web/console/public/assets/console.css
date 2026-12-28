@@ -76,7 +76,7 @@ td.actions { text-align: right; white-space: nowrap; }
 th.number, td.number { text-align: right; white-space: nowrap; }
 .chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption-regular); margin-right: var(--space-4); }
 .perms { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.perms code { font: var(--text-code-small-regular); padding: 0 var(--space-6); border-radius: var(--radius-md); background: var(--fill-bg); border: 1px solid var(--color-border-default); }
+.perms code { font: var(--text-code-small-regular); padding: 0 var(--space-6); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); border: 1px solid var(--color-border-default); }
 .chip button { all: unset; cursor: pointer; margin-left: var(--space-4); color: var(--color-fg-muted); }
 .chip button:hover { color: var(--color-status-danger-fg); }
 .grant { display: inline-flex; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }

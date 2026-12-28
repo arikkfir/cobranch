@@ -6,13 +6,13 @@
    shell's own components (App/*, Nav item, Nav/Sub item, Chat message) are the shell's. The page /help/components draws
    every one of these, and each component in the Figma file names its class here and links this file. */
 
-/* What fills a chip, a neutral tag or a hovered button: bg/sunken, or bg/surface on a ground that is tinted itself, a
-   hovered row's or a footer's, where bg/sunken would hide it. Such a ground sets it beside its background. */
-:root { --fill-bg: var(--color-bg-sunken); }
+/* --fill-bg: what fills a chip, a neutral tag, a person's avatar or a hovered button on a ground that is tinted itself, a
+   hovered row's or a footer's, which would hide the fill it has elsewhere. Such a ground sets it to bg/surface beside its
+   background, and a part of it on bg/surface sets it back to initial. */
 
 /* Tones: the status language's six tones, inverse for Merged, and merged for a merged branch's icon alone. A badge, quiet badge, tag, icon or banner takes its
    colours from the tone class on it or around it. */
-.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
+.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
 .tone-info, .banner-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-border: transparent; --tone-solid: var(--color-status-info-solid); }
 .tone-success, .banner-success, .card-success, .meter-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-border: transparent; --tone-solid: var(--color-status-success-solid); }
 .tone-warning, .banner-warning, .meter-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-border: transparent; --tone-solid: var(--color-status-warning-solid); }
@@ -47,11 +47,13 @@
   background: transparent; color: var(--color-fg-default);
   font: var(--text-small-medium); white-space: nowrap; text-decoration: none; cursor: pointer;
 }
-.btn:hover { background: var(--fill-bg); }
+.btn:hover { background: var(--fill-bg, var(--color-bg-sunken)); }
+/* A hovered button is a tinted ground for the avatar or the tags in it, which set --fill-bg since it fills the button. */
+.btn:hover > * { --fill-bg: var(--color-bg-surface); }
 .btn-primary { border: 0; background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
 .btn-primary:hover { background: var(--color-action-primary-bg-hover); }
 .btn-ghost { border: 0; background: none; color: var(--color-fg-default); }
-.btn-ghost:hover { background: var(--fill-bg); }
+.btn-ghost:hover { background: var(--fill-bg, var(--color-bg-sunken)); }
 /* A Ghost button that deletes, in a row (a label's Delete), reads in the danger tone. */
 .btn-ghost.tone-danger { color: var(--tone-fg); }
 .btn-danger { border: 0; background: var(--color-action-danger-bg); color: var(--color-action-danger-fg); }
@@ -67,9 +69,9 @@
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
   background: transparent; color: var(--color-fg-default); cursor: pointer;
 }
-.icon-btn:hover { background: var(--fill-bg); }
+.icon-btn:hover { background: var(--fill-bg, var(--color-bg-sunken)); }
 .icon-btn-ghost { border: 0; background: none; color: var(--color-fg-muted); }
-.icon-btn-ghost:hover { background: var(--fill-bg); color: var(--color-fg-default); }
+.icon-btn-ghost:hover { background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-default); }
 .icon-btn-sm { width: var(--size-control-xs); height: var(--size-control-xs); }
 .icon-btn .icon { color: inherit; }
 
@@ -105,7 +107,7 @@
 .tag {
   display: inline-flex; align-items: center; gap: var(--space-4); flex: none;
   padding: var(--space-2) var(--space-6); border-radius: var(--radius-md);
-  background: var(--tone-bg, var(--fill-bg)); color: var(--tone-fg, var(--color-fg-muted));
+  background: var(--tone-bg, var(--fill-bg, var(--color-bg-sunken))); color: var(--tone-fg, var(--color-fg-muted));
   font: var(--text-caption-medium); white-space: nowrap;
 }
 a.tag { text-decoration: none; }
@@ -118,7 +120,7 @@ a.tag:hover { text-decoration: underline; }
   --avatar-size: var(--space-20); --avatar-glyph: var(--space-12);
   display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
   width: var(--avatar-size); height: var(--avatar-size); border-radius: var(--radius-full);
-  background: var(--color-avatar-person-bg); color: var(--color-avatar-person-fg); user-select: none;
+  background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--color-avatar-person-fg); user-select: none;
 }
 .avatar-16 { --avatar-size: var(--space-16); }
 .avatar-24 { --avatar-size: var(--space-24); --avatar-glyph: 14px; }
@@ -220,7 +222,7 @@ a.tag:hover { text-decoration: underline; }
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. Rendered Markdown's code
    outside a block takes it too. */
-.inline-code, .chat-message-body :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg); }
+.inline-code, .chat-message-body :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
 .inline-code { font: var(--text-code-regular); }
 
 /* Branch link: a branch cited by its number in written text (lib/branchlinks.js), a link after icon/git-branch at 14px in
@@ -234,7 +236,7 @@ a.tag:hover { text-decoration: underline; }
    Its code is in the Code style of its Size, on bg/sunken, as Inline code is: Code/Regular, Code heading/Medium in .subject-line-large
    (an issue's header) and Code small/Regular in .subject-line-small (the sidebar, the activity, a branch's issue). Bold is a
    weight heavier. */
-.subject-line code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg); font: var(--text-code-regular); }
+.subject-line code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
 .subject-line-large code { font: var(--text-code-heading-medium); }
 .subject-line-small code { font: var(--text-code-small-regular); }
 .subject-line strong { font-weight: bolder; }
@@ -437,6 +439,8 @@ a.tag:hover { text-decoration: underline; }
 .table td.cell-menu { padding: var(--space-4) var(--space-8); }
 .table td.cell-menu > .btn { max-width: 100%; color: var(--color-fg-default); }
 .table td.cell-menu > .btn:disabled { opacity: 1; }
+/* Its row is hovered with it, so the button is on bg/surface. */
+.table td.cell-menu > .btn:hover > * { --fill-bg: initial; }
 .table td.cell-menu > .btn > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 /* Table/Cell Kind=Progress (.cell-progress): an epic's Meter, which fills the cell, then how many of its issues are delivered. */
@@ -702,7 +706,7 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .meter-label { color: var(--color-fg-default); font: var(--text-body-medium); }
 .meter-value { margin-left: auto; color: var(--color-fg-muted); font: var(--text-small-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter-danger .meter-value { color: var(--tone-fg); }
-.meter-track, .meter-share { overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg); }
+.meter-track, .meter-share { overflow: hidden; height: var(--space-6); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); }
 .meter-share { height: var(--space-4); }
 .meter-bar { display: block; height: 100%; border-radius: var(--radius-full); background: var(--color-action-primary-bg); }
 :is(.meter-warning, .meter-danger, .meter-success) .meter-bar { background: var(--tone-solid); }
@@ -775,7 +779,7 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 /* Empty state: what a list, table or page shows with nothing in it: an icon in a sunken circle, a title, a sentence on
    what would fill it, and the action that does, centred. */
 .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-12); padding: var(--space-40) var(--space-32); text-align: center; }
-.empty-icon { display: grid; place-items: center; width: var(--space-48); height: var(--space-48); border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-muted); }
+.empty-icon { display: grid; place-items: center; width: var(--space-48); height: var(--space-48); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); }
 .empty-icon .icon svg { width: var(--space-24); height: var(--space-24); }
 .empty-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
 .empty-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }

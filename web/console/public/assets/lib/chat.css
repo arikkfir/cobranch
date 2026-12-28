@@ -7,7 +7,7 @@
 .message .body > :last-child, .chat-message-body > :last-child { margin-bottom: 0; }
 .message .body p, .message .body ul, .message .body ol, .message .body blockquote, .message .body pre, .message .body table, .chat-message-body p, .chat-message-body ul, .chat-message-body ol, .chat-message-body blockquote, .chat-message-body pre, .chat-message-body table { margin: 0 0 var(--space-8); }
 .message .body blockquote, .chat-message-body blockquote { padding-left: var(--space-12); border-left: 3px solid var(--color-border-default); color: var(--color-fg-muted); }
-.message .body pre, .chat-message-body pre { padding: var(--space-8) var(--space-12); overflow-x: auto; border-radius: var(--radius-xl); background: var(--fill-bg); font: var(--text-code-regular); }
+.message .body pre, .chat-message-body pre { padding: var(--space-8) var(--space-12); overflow-x: auto; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
 .message .body code, .chat-message-body code { font: var(--text-code-regular); }
 .message .body img, .chat-message-body img { max-width: 100%; }
 /* A message's headings fit its text, not the page's: h1 a Body large/Semibold, the rest Body/Medium. */

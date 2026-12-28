@@ -17,7 +17,7 @@ const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--c
   "h2{font:var(--text-body-large-semibold);letter-spacing:var(--text-body-large-semibold-tracking)}" +
   "h3,h4,h5,h6{font:var(--text-body-medium);letter-spacing:var(--text-body-medium-tracking)}" +
   "h1,h2,h3,h4,h5,h6,p,ul,ol,table,pre,blockquote,details,figure{margin:0 0 var(--space-12)}ul,ol{padding-left:var(--space-20)}li+li{margin-top:var(--space-4)}" +
-  "code{font:var(--text-code-regular);padding:0 var(--space-4);border-radius:var(--radius-md);background:var(--color-bg-sunken)}" +
+  "code{font:var(--text-code-regular);padding:0 var(--space-4);border-radius:var(--radius-md);background:var(--fill-bg,var(--color-bg-sunken))}" +
   "pre{padding:var(--space-12);overflow:auto;border-radius:var(--radius-xl);background:var(--color-bg-sunken);font:var(--text-code-small-regular)}" +
   "pre code{padding:0;font:var(--text-code-small-regular);background:none}" +
   "table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}th,td{padding:var(--space-6) var(--space-12);border:1px solid var(--color-border-default)}" +

@@ -60,7 +60,7 @@ body.app-body-shell { height: 100vh; overflow: hidden; }
   padding: 0 var(--space-8) 0 var(--space-32); border-radius: var(--radius-lg);
   color: var(--color-fg-muted); font: var(--text-small-regular); text-decoration: none; }
 .nav-sub-item:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); color: var(--color-fg-default); }
-.nav-sub-item[aria-current="page"] { background: var(--color-bg-surface); --fill-bg: var(--color-bg-sunken); color: var(--color-fg-default); }
+.nav-sub-item[aria-current="page"] { background: var(--color-bg-surface); --fill-bg: initial; color: var(--color-fg-default); }
 /* State=More: the row at an end of a section's window that shows more of its items. */
 button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: start; }
 .nav-sub-item code.nav-sub-item-label { font: var(--text-code-small-regular); color: inherit; }
@@ -158,7 +158,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 /* Its anchor, the lines it is on in the link colour with its state at the end, and a line on an outdated one; a
    resolved thread folds into a row of who resolved it, until Show opens it. */
 .app-thread-head { display: grid; gap: var(--space-4); }
-.app-thread-anchor { display: flex; align-items: center; gap: var(--space-6); min-width: 0; padding: var(--space-4) var(--space-8); border-radius: var(--radius-md); background: var(--color-bg-sunken); }
+.app-thread-anchor { display: flex; align-items: center; gap: var(--space-6); min-width: 0; padding: var(--space-4) var(--space-8); border-radius: var(--radius-md); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .app-thread-lines { display: flex; align-items: center; gap: var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-link); text-decoration: none; }
 span.app-thread-lines { color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .app-thread-lines code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: var(--text-code-small-regular); }
@@ -183,7 +183,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .chat-message-header a.tag { text-decoration: none; }
 /* A message's actions float over its top corner while the viewer points at it or works in it. */
 .chat-message-actions { position: absolute; top: var(--space-2); right: var(--space-12); display: flex; gap: var(--space-2); padding: var(--space-2); visibility: hidden;
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: var(--color-bg-sunken); box-shadow: var(--shadow-raised); }
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
 .chat-message:hover .chat-message-actions, .chat-message:focus-within .chat-message-actions { visibility: visible; }
 .chat-message:has(.chat-message-actions):not(.chat-message-linked):is(:hover, :focus-within) { border-radius: var(--radius-2xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 /* The message a link names stays marked (Chat message, State=Linked), pointed at or not. */
@@ -202,7 +202,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .chat-message-status .chat-message-body a { color: var(--color-fg-link); }
 .chat-message:has(> .artifact-card) { flex-wrap: wrap; }
 .artifact-card { display: flex; flex-basis: 100%; min-width: 0; align-items: center; gap: var(--space-8); margin-top: var(--space-8); padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-2xl); background: var(--color-bg-surface); --fill-bg: var(--color-bg-sunken); }
+  border-radius: var(--radius-2xl); background: var(--color-bg-surface); --fill-bg: initial; }
 .artifact-card > .icon { color: var(--color-fg-muted); }
 .artifact-card > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); }
 .artifact-card-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
@@ -240,7 +240,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .app-ask-menu { gap: 0; max-width: var(--pane-width); padding: 0; overflow: hidden; }
 .app-ask-menu-heading { padding: var(--space-8) var(--space-12); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-caption-medium); }
 .app-ask-menu .menu-item { height: auto; padding: var(--space-8) var(--space-12); border-radius: 0; }
-.app-ask-menu .menu-item:focus-visible { background: var(--color-bg-sunken); box-shadow: none; }
+.app-ask-menu .menu-item:focus-visible { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); box-shadow: none; }
 .app-ask-menu-text { display: grid; min-width: 0; }
 .app-ask-menu-text strong { color: var(--color-fg-default); font: var(--text-body-regular); }
 .app-ask-menu-text span { overflow: hidden; text-overflow: ellipsis; color: var(--color-fg-muted); font: var(--text-small-regular); }
@@ -248,7 +248,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 /* The @ menu (lib/mentionmenu.js), drawn as Ask's: Agents, then People, each heading over its rows, which show their
    @username under their name; the row Enter picks shows as hovered while the text box keeps the focus. */
 .app-ask-menu .menu-item + .app-ask-menu-heading { border-top: 1px solid var(--color-border-default); }
-.app-mention-menu .menu-item[aria-selected="true"] { background: var(--color-bg-sunken); }
+.app-mention-menu .menu-item[aria-selected="true"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 
 /* App/Sidebar rail (Logo=Mark, Logo=Expand): the sidebar collapsed to a column of its places' icons, 56 px wide
    (Nav/Rail item, 40 by 32), the organization's mark and Settings. Hovering the logo row shows Expand sidebar in the
