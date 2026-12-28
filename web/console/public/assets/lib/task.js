@@ -41,7 +41,8 @@ const ends = { succeeded: "finished", failed: "failed", cancelled: "cancelled" }
 // whenOf is when t started, or was queued, and by whom, then when it ended.
 const whenOf = (t) => [[t.startedAt ? "started " + ago(t.startedAt) : "queued " + ago(t.createdAt), t.assignedBy ? [" by ", assigner(t)] : null],
   t.endedAt ? (ends[t.state] || "ended") + " " + ago(t.endedAt) : ""];
-// waitsOf is what t's pod waits for, said in its header beside when it was queued, until it is stalled, which its banner says.
+// waitsOf is what t's pod waits for, said in its header beside when it started or was queued, until it is
+// stalled, which its banner says.
 const waitsOf = (t) => t.startProblem && !cantStart(t) ? t.startProblem.reason : "";
 // badge is t's state (Badge/Quiet); a task's page says a task that succeeded finished.
 const badge = (t) => t.state === "succeeded" ? quiet("Finished", "success") : stateBadge(t.state);
