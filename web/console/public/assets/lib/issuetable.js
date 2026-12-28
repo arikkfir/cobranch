@@ -74,7 +74,7 @@ async function sync(t, first = false) {
   t.onCount(answer.count);
   const focused = t.root.contains(document.activeElement) ? document.activeElement : null;
   const wanted = new Map();
-  const blocks = !answer.count ? [t.empty()] : !t.shown.groupBy.length ? [grid(t, [leafOf(t, wanted, [], answer.count).box])]
+  const blocks = !answer.count ? [t.empty()] : !t.shown.groupBy.length ? [grid(t, "Issues", [leafOf(t, wanted, [], answer.count).box])]
     : t.shown.groupLayout === "tree" ? treeBlocks(t, wanted) : gridBlocks(t, wanted);
   t.root.replaceChildren(...blocks);
   const again = focused?.isConnected ? focused
@@ -101,7 +101,7 @@ function gridBlocks(t, wanted) {
       setHead(leaf, issueGroupRow(t, leaf.key, 1, second, s));
       return leaf.box;
     }) : [leafOf(t, wanted, [g.value], g.count).box];
-    return h("section", { class: "issues-group" }, head, grid(t, bodies));
+    return h("section", { class: "issues-group" }, head, grid(t, "Issues, " + groupWord(first, g), bodies));
   });
 }
 
@@ -123,13 +123,13 @@ function treeBlocks(t, wanted) {
       return leaf.box;
     })];
   });
-  return [grid(t, bodies)];
+  return [grid(t, "Issues", bodies)];
 }
 
-// grid is a Table of the definition's columns holding bodies, the rows of its groups.
-function grid(t, bodies) {
+// grid is a Table, which label names, of the definition's columns holding bodies, the rows of its groups.
+function grid(t, label, bodies) {
   const columns = shownColumns(t).map((p) => propertyColumn(t, p));
-  return table("Issues", ["Issue", ...columns], bodies, { fixed: true, style: "min-width: calc(" + ["240px", ...columns.map(({ width }) => width)].join(" + ") + ")" });
+  return table(label, ["Issue", ...columns], bodies, { fixed: true, style: "min-width: calc(" + ["240px", ...columns.map(({ width }) => width)].join(" + ") + ")" });
 }
 
 // propertyColumn is the column of property p, whose head the viewer drags to move it, and whose edge they drag to resize
