@@ -8,6 +8,9 @@ class Element {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
     this.style = { setProperty() {} };
   }
+  // className is text whatever it is set to, as a browser has it: null reads "null".
+  get className() { return this.classNames; }
+  set className(names) { this.classNames = String(names); }
   // classList changes className's names.
   get classList() {
     const names = this.className.split(" ").filter(Boolean);
