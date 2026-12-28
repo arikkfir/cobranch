@@ -6,16 +6,17 @@ import mermaid from "../vendor/mermaid/mermaid.esm.min.mjs";
 
 // secure are the settings a diagram's own directives can't change: Mermaid's, and the look, which is the Console's.
 const secure = ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges",
-  "theme", "themeVariables", "themeCSS", "fontFamily", "darkMode", "htmlLabels"];
+  "theme", "themeVariables", "themeCSS", "fontFamily", "fontSize", "darkMode", "htmlLabels"];
 
 addEventListener("message", async (e) => {
   if (e.source !== parent || !e.data || typeof e.data.source !== "string") return;
   const { id, source, look, width } = e.data;
   try {
-    // Strict: a diagram's click actions and HTML are off. Labels are SVG text, so a drawing embeds no HTML.
+    // Strict: a diagram's click actions and HTML are off. Labels are SVG text, so a drawing embeds no HTML. A node is as
+    // wide as its label, which wraps at 200px.
     mermaid.initialize({ startOnLoad: false, securityLevel: "strict", secure, suppressErrorRendering: true, maxTextSize: 50000, maxEdges: 500,
-      theme: "base", darkMode: look.dark, fontFamily: look.fontFamily, themeVariables: look.variables, themeCSS: look.css,
-      htmlLabels: false, flowchart: { htmlLabels: false } });
+      theme: "base", darkMode: look.dark, fontFamily: look.fontFamily, fontSize: 14, themeVariables: look.variables, themeCSS: look.css,
+      htmlLabels: false, flowchart: { htmlLabels: false, minNodeWidth: 0, wrappingWidth: 200 }, state: { minNodeWidth: 0, wrappingWidth: 200 } });
     document.body.style.width = width + "px";
     const { svg } = await mermaid.render(id, source);
     parent.postMessage({ id, svg }, "*");

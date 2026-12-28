@@ -81,8 +81,10 @@
 :where(.document) hr { height: 0; overflow: visible; border: 0; border-top: 1px solid var(--color-border-default); }
 
 /* Diagram: a mermaid block as its drawing (lib/diagrams.js). State=Shrunk is one its document shows narrower than its full
-   size, which opens at that size (.diagram-dialog), and one that can't be drawn says why over its source. */
-.diagram { overflow: auto; text-align: center; }
+   size, which opens at that size (.diagram-dialog), and one that can't be drawn says why over its source. Its ground is
+   the page's, which hides a line where words lie over it. */
+.diagram { --diagram-ground: var(--color-bg-surface); overflow: auto; text-align: center; }
+.document-on-canvas .diagram { --diagram-ground: var(--color-bg-canvas); }
 .diagram svg { max-width: 100%; height: auto; vertical-align: top; }
 .diagram-shrunk { border-radius: var(--radius-md); cursor: zoom-in; }
 .document .diagram-error { margin-bottom: var(--space-8); color: var(--color-status-danger-fg); font: var(--text-small-medium); }

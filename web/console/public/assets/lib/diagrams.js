@@ -94,34 +94,50 @@ function startFrame(receive) {
 
 const draw = drawer(startFrame);
 
-// opaque is colour, a token's, as it looks on ground: a tint with an alpha, #rrggbbaa, laid on it, and any other as it is.
-const opaque = (colour, ground) => {
-  if (!/^#[0-9a-f]{8}$/i.test(colour)) return colour;
-  const [red, green, blue, alpha] = [1, 3, 5, 7].map((i) => parseInt(colour.slice(i, i + 2), 16));
-  const channel = (value, i) => Math.round((value * alpha + parseInt(ground.slice(i * 2 + 1, i * 2 + 3), 16) * (255 - alpha)) / 255);
-  return "#" + [red, green, blue].map((value, i) => channel(value, i).toString(16).padStart(2, "0")).join("");
-};
+// series is count of Mermaid's numbered variables, name with each number from first on, which take colours in turn.
+const series = (name, count, first, colours) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [name + (first + i), colours[i % colours.length]]));
 
 // look is how diagrams draw now: Mermaid's base theme with the design system's colours and typeface, as the page has
-// them, flat and with hairline strokes as the Console's cards.
+// them, flat and with hairline strokes as the Console's cards. What Mermaid would derive from another colour is named
+// here too wherever its result can't be read in one of the themes. Violet is left out: it means an agent.
 export function look(token, dark) {
   const surface = token("--color-bg-surface"), text = token("--color-fg-default"), line = token("--color-fg-muted");
-  const fill = token("--color-bg-sunken"), stroke = token("--color-border-strong");
+  const fill = token("--color-bg-sunken"), stroke = token("--color-border-strong"), divider = token("--color-border-default");
+  const info = { tint: token("--color-status-info-bg"), solid: token("--color-status-info-solid") };
+  const success = { tint: token("--color-status-success-bg"), solid: token("--color-status-success-solid") };
+  const warning = { tint: token("--color-status-warning-bg"), solid: token("--color-status-warning-solid") };
+  const danger = { tint: token("--color-status-danger-bg"), solid: token("--color-status-danger-solid") };
+  const tints = [fill, info.tint, success.tint, warning.tint, danger.tint];
+  // A branch's name stands on its line's colour, so no line is amber, which takes no text.
+  const lines = [token("--color-bg-inverse"), info.solid, success.solid, danger.solid];
+  const lineTexts = [token("--color-fg-inverse"), ...Array(3).fill(token("--color-fg-on-solid"))];
+  const axisColours = ["Title", "Label", "Tick", "Line"].flatMap((part) => ["x", "y"].map((axis) => [axis + "Axis" + part + "Color", text]));
   return {
     dark,
     fontFamily: token("--font-sans"),
     variables: {
+      useGradient: false, fontSize: "14px",
       background: surface, primaryColor: fill, primaryTextColor: text, primaryBorderColor: stroke, lineColor: line,
-      secondaryColor: token("--color-status-info-bg"), tertiaryColor: surface, fontSize: "14px", edgeLabelBackground: surface,
-      clusterBkg: surface, clusterBorder: token("--color-border-default"), titleColor: text,
-      // A note lies over its actors' lifelines, which would cross its words through a translucent tint.
-      noteBkgColor: opaque(token("--color-status-warning-bg"), surface), noteTextColor: text, noteBorderColor: token("--color-status-warning-solid"),
+      secondaryColor: info.tint, secondaryTextColor: text, tertiaryColor: surface, tertiaryTextColor: text, edgeLabelBackground: surface,
+      clusterBkg: surface, clusterBorder: divider, titleColor: text,
+      noteBkgColor: warning.tint, noteTextColor: text, noteBorderColor: warning.solid,
       actorBkg: fill, actorBorder: stroke, actorTextColor: text, signalColor: line, signalTextColor: text,
       labelBoxBkgColor: fill, labelBoxBorderColor: stroke, labelTextColor: text, loopTextColor: text,
-      activationBkgColor: token("--color-bg-sunken"), activationBorderColor: stroke,
+      activationBkgColor: fill, activationBorderColor: stroke,
+      rowOdd: surface, rowEven: fill, archGroupBorderColor: stroke,
+      gridColor: divider, sectionBkgColor2: surface, altSectionBkgColor: fill, excludeBkgColor: fill, todayLineColor: text, vertLineColor: line,
+      doneTaskBkgColor: success.tint, doneTaskBorderColor: success.solid, activeTaskBkgColor: info.tint, activeTaskBorderColor: info.solid,
+      critBkgColor: danger.tint, critBorderColor: danger.solid,
+      pieOpacity: "1", pieStrokeColor: stroke, pieOuterStrokeColor: stroke, ...series("pie", 12, 1, tints),
+      ...series("cScale", 12, 0, tints), ...series("cScaleLabel", 12, 0, [text]), ...series("cScaleInv", 12, 0, [stroke]),
+      ...series("git", 8, 0, lines), ...series("gitBranchLabel", 8, 0, lineTexts), ...series("gitInv", 8, 0, [text]),
+      xyChart: { backgroundColor: surface, titleColor: text, dataLabelColor: text, legendTextColor: text, ...Object.fromEntries(axisColours),
+        plotColorPalette: [info.solid, text, success.solid, danger.solid].join() },
     },
-    css: `*{filter:none!important}.edgeLabel rect,.labelBkg{fill:${surface}!important;opacity:1!important}` +
-      ".node rect,.node polygon,.node path,.node circle,.actor{stroke-width:1px!important}",
+    // What hides a line behind words is the ground the drawing lies on, which its document names (.diagram).
+    css: "*{filter:none!important}.edgeLabel rect,.labelBkg,.shape-ground{fill:var(--diagram-ground)!important;opacity:1!important}" +
+      `.node rect.basic{rx:${token("--radius-xs")}}.grid .tick line{stroke:${divider}}` + ".node rect,.node polygon,.node path,.node circle,.actor{stroke-width:1px!important}",
   };
 }
 
@@ -153,13 +169,27 @@ export function clean(svg) {
   return svg;
 }
 
+// overLines are a drawing's shapes that lie over lines: a sequence's note, a chart's bar and a timeline's box.
+const overLines = "rect.note, rect.task, .timeline-node .node-bkg";
+
+// ground puts the page's ground under each shape that lies over lines, which would cross its words through its tint.
+export function ground(svg) {
+  for (const shape of svg.querySelectorAll(overLines)) {
+    const under = shape.cloneNode();
+    under.removeAttribute("id");
+    under.setAttribute("class", "shape-ground");
+    shape.before(under);
+  }
+  return svg;
+}
+
 // parse reads the SVG text the renderer answered into doc's own element, cleaned, or null when it isn't an SVG. It
 // reads it as HTML, which takes what Mermaid writes and XML refuses, such as a link whose namespace it never declared;
 // a parsed document runs nothing.
 function parse(text, doc) {
   const svg = new DOMParser().parseFromString(text, "text/html").body.firstElementChild;
   if (!svg || svg.localName !== "svg") return null;
-  return doc.importNode(clean(svg), true);
+  return doc.importNode(ground(clean(svg)), true);
 }
 
 // diagramSource is the source of the Mermaid diagram a block of a message's HTML holds, or null for any other
