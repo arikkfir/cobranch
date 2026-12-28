@@ -28,7 +28,7 @@ import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure } from "./ui/containers.js";
-import { checkbox, formField, groupField, option, switchControl } from "./ui/forms.js";
+import { checkbox, clearSearch, formField, groupField, option, searchField, switchControl } from "./ui/forms.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -327,14 +327,14 @@ function renameDialog(v, patch, again) {
 // is typed (a page that draws itself again says its text again, which asks for nothing), the view's conditions as chips, Filter, which adds one, and whether the issues meet all of them or any.
 function filterRow(v) {
   let typing = 0;
-  const search = h("input", { type: "search", placeholder: "Search issues", "aria-label": "Search issues", maxlength: String(maxSearch), value: v.q, oninput: () => {
+  const search = searchField("Search issues", (words) => {
     clearTimeout(typing);
     typing = setTimeout(() => {
-      if (search.value.trim() === v.q) return;
-      v.q = search.value.trim();
+      if (words === v.q) return;
+      v.q = words;
       change(v, v.shown);
     }, 250);
-  } });
+  }, { maxlength: maxSearch, value: v.q, class: "issues-search" });
   const chips = h("div", { class: "issues-conditions" });
   const add = ghostButton("Filter", { size: "xs", glyph: "list-filter", "aria-haspopup": "menu" });
   add.addEventListener("click", () => popover(add, "start", (close) => offeredProperties(v, filterProperties).map((p) =>
@@ -348,8 +348,8 @@ function filterRow(v) {
       (m) => change(v, { ...v.shown, filter: { ...v.shown.filter, match: m } })) : "");
   };
   refresh();
-  return { el: h("div", { class: "issues-filters" }, h("div", { class: "input" }, icon("search"), search), chips, add, h("span", { class: "issues-spacer" }), match),
-    refresh, clear: () => { search.value = ""; } };
+  return { el: h("div", { class: "issues-filters" }, search, chips, add, h("span", { class: "issues-spacer" }), match),
+    refresh, clear: () => clearSearch(search) };
 }
 
 // withConditions is the definition shown with the filter's conditions in place of its own.

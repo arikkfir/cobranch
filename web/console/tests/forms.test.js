@@ -5,12 +5,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, formField, groupField, option, optionsField, radio, showError, showHelp, switchControl } from "../public/assets/lib/ui/forms.js";
+import { checkbox, clearSearch, formField, groupField, option, optionsField, radio, searchField, showError, showHelp, switchControl } from "../public/assets/lib/ui/forms.js";
 
-// markupOf is el's markup with its IDs counted from 1, whatever was drawn before it.
+// markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
 function markupOf(el) {
   const counted = [];
-  return el.outerHTML.replace(/form-\d+/g, (id) => "form-" + ((counted.includes(id) ? counted : (counted.push(id), counted)).indexOf(id) + 1));
+  return el.outerHTML.replace(/<svg.*?<\/svg>/g, "…").replace(/form-\d+/g, (id) => "form-" + ((counted.includes(id) ? counted : (counted.push(id), counted)).indexOf(id) + 1));
 }
 
 const input = (attrs) => h("input", attrs);
@@ -26,6 +26,11 @@ for (const { name, drawn, markup } of [
     markup: `<div class="form-field" role="group" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">Body</span><input aria-label="Name"></input><input aria-label="Value"></input><div class="form-field-help" aria-live="polite" id="form-2">Up to four.</div></div>` },
   { name: "a Form field of Options, one of which is picked", drawn: optionsField("How", [option(radio({ name: "how" }), "Squash")], null, { role: "radiogroup" }),
     markup: `<div class="form-field form-field-options" role="radiogroup" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">How</span><label class="option"><input class="radio" type="radio" name="how"></input><span>Squash</span></label><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
+  { name: "a Search field, which is as high as today's pages, and named by what it finds", drawn: searchField("Find a repository", () => {}, { value: "web", maxlength: 200, class: "repositories-search" }),
+    markup: `<div class="search-field search-field-s repositories-search"><span class="icon" aria-hidden="true">…</span><input type="search" placeholder="Find a repository" aria-label="Find a repository" value="web" maxlength="200"></input>`
+      + `<button class="icon-button icon-button-ghost icon-button-28 search-field-clear" type="button" aria-label="Clear" title="Clear"><span class="icon" aria-hidden="true">…</span></button></div>` },
+  { name: "a Search field at M with a name of its own", drawn: searchField("Go to file", () => {}, { size: "m", "aria-label": "Go to a file", type: "text" }).children[1],
+    markup: `<input type="text" placeholder="Go to file" aria-label="Go to a file"></input>` },
   { name: "a Checkbox", drawn: checkbox({ name: "shared", value: "yes" }), markup: `<input class="checkbox" type="checkbox" name="shared" value="yes"></input>` },
   { name: "a disabled Checkbox that its page lays out", drawn: checkbox({ class: "row-pick", disabled: true }), markup: `<input class="checkbox row-pick" type="checkbox" disabled></input>` },
   { name: "a Radio", drawn: radio({ name: "method", value: "squash", required: true }), markup: `<input class="radio" type="radio" name="method" value="squash" required="true"></input>` },
@@ -47,6 +52,21 @@ test("a box starts on when it is said to be, and tells of a change", () => {
     el.dispatchEvent({ type: "change" });
     assert.equal(changeCount, 1);
   }
+});
+
+test("a Search field searches for its words, trimmed, each time they change, and for nothing once it is cleared", () => {
+  const searched = [];
+  const el = searchField("Find a repository", (words) => searched.push(words));
+  const [, control, clear] = el.children;
+  let focused = false;
+  control.focus = () => { focused = true; };
+  control.value = " web ";
+  control.dispatchEvent(new Event("input"));
+  clear.click();
+  assert.deepEqual([searched, control.value, focused], [["web", ""], "", true]);
+  control.value = "docs";
+  clearSearch(el);
+  assert.deepEqual([searched, control.value], [["web", "", ""], ""]);
 });
 
 // said is what el, a Form field, says under its controls, whether as an error, and which of its controls it marks.

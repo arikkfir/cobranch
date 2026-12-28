@@ -7,6 +7,7 @@ import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
+import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
@@ -90,18 +91,18 @@ export function repositoriesTable(org, list, withVisibility = true) {
   const table = h("table", { class: "table repositories-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), withVisibility ? h("th", {}, "Visibility") : null, h("th", {}, "Default branch"),
     h("th", {}, "Open branches"), h("th", {}, "Status"), h("th", {}, "Last push"))), tbody);
   let order = 0;
+  let words = "";
   const sort = secondaryButton([], { size: "xs", title: "Change the order", onclick: () => { order = (order + 1) % orders.length; draw(); } });
-  const filter = h("input", { type: "search", placeholder: "Filter repositories", "aria-label": "Filter repositories", oninput: () => draw() });
+  const filter = searchField("Filter repositories", (typed) => { words = typed.toLowerCase(); draw(); }, { class: "filters-search" });
   const draw = () => {
-    const q = filter.value.trim().toLowerCase();
-    const shownRepos = [...rows.keys()].filter((r) => !q || [r.slug, r.name, r.description].some((t) => t.toLowerCase().includes(q))).sort(orders[order].compare);
+    const shownRepos = [...rows.keys()].filter((r) => [r.slug, r.name, r.description].some((t) => t.toLowerCase().includes(words))).sort(orders[order].compare);
     tbody.replaceChildren(...shownRepos.map((r) => rows.get(r)));
     sort.replaceChildren(icon("arrow-up-down"), orders[order].label);
     table.hidden = !shownRepos.length;
     none.hidden = !!shownRepos.length;
   };
   draw();
-  return [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), sort, h("span", { class: "filters-count" }, plural(list.length, "repository").replace(/ys$/, "ies"))),
+  return [h("div", { class: "filters" }, filter, sort, h("span", { class: "filters-count" }, plural(list.length, "repository").replace(/ys$/, "ies"))),
     table, none];
 }
 

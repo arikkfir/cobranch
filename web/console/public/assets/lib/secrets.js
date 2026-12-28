@@ -3,9 +3,9 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { input, selectBox, textarea } from "./forms.js";
 import { ago, plural } from "./format.js";
-import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { formField, groupField } from "./ui/forms.js";
@@ -46,19 +46,13 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), readers ? h("th", {}, "Readable by") : null, h("th", {}, "Changed"), h("th", { "aria-label": "Actions" }))),
     h("tbody", {}, rows));
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No secret matches.");
-  const filter = h("input", { type: "search", placeholder: "Filter secrets", "aria-label": "Filter secrets", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    table.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
   const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Secrets"),
     h("p", { class: "section-header-description" }, description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."])),
   actions ? null : add);
   if (follow) [[path, answer.tag], ...list.map((s, i) => [item(s) + "/access", readsOf[i].tag])].forEach(([p, tag]) => follow(p, tag));
   return [
     header,
-    ...(list.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), h("span", { class: "filters-count" }, plural(list.length, "secret"))), table, none]
+    ...(list.length ? [h("div", { class: "filters" }, rowSearch("Filter secrets", rows, table, none), h("span", { class: "filters-count" }, plural(list.length, "secret"))), table, none]
       : [h("div", { class: "card empty-centred" }, emptyState("key-round", "No secrets here yet",
         "Add a token or a password that jobs and agents need, and grant it to them."))])];
 }

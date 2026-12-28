@@ -1,9 +1,11 @@
 // What a person fills in, as Figma's Components page draws it (ui/forms.css): a Form field, which names its control,
-// says what it is for and what is wrong with it; a Checkbox, a Radio, a Switch, and the Option that says what one of
-// them picks. Every page draws them here, so a change to their markup is one change. The attributes a builder takes are
+// says what it is for and what is wrong with it; a Search field; a Checkbox, a Radio, a Switch, and the Option that says
+// what one of them picks. Every page draws them here, so a change to their markup is one change. The attributes a builder takes are
 // its control's own, such as name, checked or onchange, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
+import { icon } from "../icons.js";
+import { iconButton } from "./actions.js";
 
 // classes are the names that hold, those a condition leaves out aside.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -18,6 +20,22 @@ function identified(el) {
 
 // names has el named, or described, by part, as attribute says: aria-labelledby or aria-describedby.
 const names = (el, attribute, part) => el.setAttribute(attribute, identified(part).getAttribute("id"));
+
+// searchField is a Search field, which finds words in what its page shows, and stands on the page rather than on a card
+// or a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it.
+export function searchField(placeholder, search, { size = "s", class: layoutClass, ...attrs } = {}) {
+  const input = h("input", { type: "search", placeholder, "aria-label": placeholder, oninput: () => search(input.value.trim()), ...attrs });
+  const el = h("div", { class: classes("search-field", "search-field-" + size, layoutClass) }, icon("search"), input,
+    iconButton("x", "Clear", { size: 28, class: "search-field-clear", onclick: () => { clearSearch(el); input.focus(); } }));
+  return el;
+}
+
+// clearSearch empties el, a Search field, and searches for nothing.
+export function clearSearch(el) {
+  const input = el.querySelector("input");
+  input.value = "";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 // box builds what is on or off, by its type and role: a checkbox and a switch by itself, a radio as one of its name's.
 const box = (component, type, role) => ({ class: layoutClass, ...attrs } = {}) => h("input", { class: classes(component, layoutClass), type, role, ...attrs });

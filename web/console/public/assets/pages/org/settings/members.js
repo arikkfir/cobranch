@@ -8,6 +8,7 @@ import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
 import { changeRoles, roleSelect, rolesMenu } from "../../../lib/organization.js";
 import { principalParts } from "../../../lib/principal.js";
+import { rowSearch } from "../../../lib/rowsearch.js";
 import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
@@ -89,15 +90,9 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   const countLabel = h("span", { class: "filters-count" });
   const list = h("ul", { class: "list" }, rows);
   const none = h("p", { class: "filters-count", hidden: true }, "Nobody matches.");
-  const filter = h("input", { type: "search", "aria-label": "Filter by name or email", placeholder: "Filter by name or email", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    list.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
   countLabel.textContent = members.length + (members.length === 1 ? " member" : " members") + (invitations.length ? " · " + invitations.length + " invited" : "");
   main.replaceChildren(error.el, ...requests.map(requestBanner),
-    h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), countLabel),
+    h("div", { class: "filters" }, rowSearch("Filter by name or email", rows, list, none), countLabel),
     list, none);
   followLists(lists.map((path, i) => [path, answers[i].tag]), still, () => drawAgain(refresh, still));
 }

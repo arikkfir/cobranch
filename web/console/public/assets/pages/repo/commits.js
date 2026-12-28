@@ -9,6 +9,7 @@ import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
+import { clearSearch, searchField } from "../../lib/ui/forms.js";
 
 export const under = "";
 export const crumbs = () => [{ label: "Commits" }];
@@ -46,10 +47,22 @@ async function repositoryHistory(path, at, ref, fail, follow) {
   };
   const parents = segmentedControl("Parents", [{ value: "every", words: "Every parent" }, { value: "first", words: "First parent" }], first ? "first" : "every",
     (followed) => go(link(ref, followed === "first").slice(base.length - 1)));
-  const input = h("input", { type: "search", value: query, placeholder: "Filter commits", maxlength: "200", "aria-label": "Filter commits by their messages" });
+  // Typing filters the history once the viewer pauses, keeping the filter in the page's address.
+  let typing;
+  const filter = searchField("Filter commits", (words) => {
+    clearTimeout(typing);
+    typing = setTimeout(() => {
+      if (words === query) return;
+      query = words;
+      const keptParams = new URLSearchParams(location.search);
+      if (query) keptParams.set("q", query);
+      else keptParams.delete("q");
+      history.replaceState(null, "", location.pathname + (keptParams.size ? "?" + keptParams : ""));
+      show().catch(fail);
+    }, 300);
+  }, { value: query, maxlength: 200, "aria-label": "Filter commits by their messages", class: "commits-filter" });
   const count = h("span", { class: "commits-count" });
-  const toolbar = h("div", { class: "commits-toolbar" }, refPicker(branches, tags, ref, (r) => link(r, first)), parents, h("span", { class: "spacer" }),
-    h("label", { class: "input commits-filter" }, icon("search"), input), count);
+  const toolbar = h("div", { class: "commits-toolbar" }, refPicker(branches, tags, ref, (r) => link(r, first)), parents, h("span", { class: "spacer" }), filter, count);
   const heading = file ? h("div", { class: "commits-path" }, h("h2", { class: "commits-path-title" }, icon("folder"), "History of", h("code", {}, file)),
     h("p", { class: "commits-path-description" }, "Commits on ", refShown(), " that changed it, newest first. Every parent is followed.")) : null;
   const note = h("div", { hidden: true });
@@ -132,25 +145,10 @@ async function repositoryHistory(path, at, ref, fail, follow) {
     }
     if (drawing !== generation || shown || next) return;
     if (query) days.append(none("search", "No commit matches “" + query + "”", ["Nothing on ", refShown(), " says that in its message. Try fewer words, or clear the filter."],
-      secondaryButton("Clear filter", { onclick: () => { input.value = ""; input.dispatchEvent(new Event("input")); } })));
+      secondaryButton("Clear filter", { onclick: () => clearSearch(filter) })));
     else if (file) days.append(none("folder", "No commit changed " + file, ["Nothing on ", refShown(), " touched this path. Pick another ref, or a directory above it."]));
     else days.append(none("git-commit-horizontal", "No commits yet", [h("code", {}, refLabel), " is at no commit a push recorded."]));
   };
-
-  // Typing filters the history once the viewer pauses, keeping the filter in the page's address.
-  let typing;
-  input.addEventListener("input", () => {
-    clearTimeout(typing);
-    typing = setTimeout(() => {
-      if (input.value.trim() === query) return;
-      query = input.value.trim();
-      const keptParams = new URLSearchParams(location.search);
-      if (query) keptParams.set("q", query);
-      else keptParams.delete("q");
-      history.replaceState(null, "", location.pathname + (keptParams.size ? "?" + keptParams : ""));
-      show().catch(fail);
-    }, 300);
-  });
   await show();
   return [toolbar, heading, note, days, more].filter(Boolean);
 }

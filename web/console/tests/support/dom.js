@@ -26,7 +26,7 @@ class Element {
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
-  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(Object.assign(event, { currentTarget: this })); }
+  dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(Object.defineProperty(event, "currentTarget", { value: this, configurable: true })); }
   // click presses the element, which does nothing while it is disabled.
   click() { if (!this.disabled) this.dispatchEvent({ type: "click" }); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }

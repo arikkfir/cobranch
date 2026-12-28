@@ -1,7 +1,6 @@
 /* A repository's history (commits.js) and a commit (commit.js), as the Commits and Commit screens draw them. */
 .commits-toolbar { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .commits-filter { flex: none; width: 240px; }
-.commits-filter > input::-webkit-search-cancel-button { display: none; }
 .commits-count { color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 .commits-path { display: grid; gap: var(--space-2); }
 .commits-path-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }

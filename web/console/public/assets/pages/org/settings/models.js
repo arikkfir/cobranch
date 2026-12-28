@@ -8,6 +8,7 @@ import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
 import { dollars, providerLists, providerName, retires } from "../../../lib/modeldata.js";
 import { principal } from "../../../lib/principal.js";
+import { rowSearch } from "../../../lib/rowsearch.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
@@ -123,14 +124,8 @@ function modelsTable(org, models, providers, refresh, fail) {
   const table = h("table", { class: "table settings-models" }, h("thead", {}, h("tr", {}, ["Model", "Provider", "Input", "Cache read", "Output", "Used by", "Default"].map((t) => h("th", {}, t)),
     h("th", { "aria-label": "Actions" }))), h("tbody", {}, rows));
   const none = h("p", { class: "filters-count", hidden: true }, "No model matches.");
-  const filter = h("input", { type: "search", placeholder: "Filter models", "aria-label": "Filter models", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    table.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
   const providerCount = new Set(models.map((m) => m.provider)).size;
-  return [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter),
+  return [h("div", { class: "filters" }, rowSearch("Filter models", rows, table, none),
     h("span", { class: "filters-count" }, plural(models.length, "model") + " · " + plural(providerCount || providers.length, "provider"))),
     table, none, h("p", { class: "settings-models-note" }, "Unlisted: LiteLLM no longer lists it, so no agent newly picks it; it stays, at its last prices, while an agent runs on it.")];
 }

@@ -123,20 +123,18 @@ a.tag:hover { text-decoration: underline; }
 .principal-card-kind .icon svg { width: 14px; height: 14px; }
 .principal-card-description { margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 
-/* Input: a 32px field, on an input itself or on a box around an icon and an input (Show icon, for search). */
+/* Input: a 32px field. */
 .input {
   display: flex; align-items: center; gap: var(--space-8); width: 100%; min-width: 0;
   height: var(--size-control-sm); padding: 0 var(--space-12);
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl);
   background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular);
 }
-.input > input { all: unset; flex: 1; min-width: 0; height: 100%; font: inherit; color: inherit; }
-.input::placeholder, .input > input::placeholder { color: var(--color-fg-subtle); opacity: 1; }
-.input .icon { color: var(--color-fg-muted); }
-.input:focus-visible, .input:focus-within { outline: none; border-color: var(--color-border-focus); box-shadow: var(--shadow-focus-ring); }
-.input:is([aria-invalid="true"], :has(> input[aria-invalid="true"])) { border-color: var(--color-status-danger-solid); }
-.input:is(:disabled, :has(> input:disabled)) { background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
-.input:is(:disabled, :has(> input:disabled))::placeholder, .input > input:disabled::placeholder { color: var(--color-fg-disabled); }
+.input::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+.input:focus-visible { outline: none; border-color: var(--color-border-focus); box-shadow: var(--shadow-focus-ring); }
+.input[aria-invalid="true"] { border-color: var(--color-status-danger-solid); }
+.input:disabled { background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
+.input:disabled::placeholder { color: var(--color-fg-disabled); }
 
 /* Copy field: a read-only value to copy (a key shown once, a clone URL) in Code/Regular, truncating, on bg/sunken, with a
    28px Ghost copy Icon button inside; never editable. Label and help as on Input. */
@@ -728,11 +726,11 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 /* Filters: the row over a list or table: a 320px search Input on the left, and its controls, then its count in Caption,
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.filters > .input { flex: 0 1 320px; margin-right: auto; }
+.filters-search { flex: 0 1 320px; margin-right: auto; }
 .filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 @media (max-width: 768px) {
   .filters { flex-wrap: wrap; }
-  .filters > .input { flex-basis: 100%; }
+  .filters-search { flex-basis: 100%; }
 }
 
 /* Rows, the Patterns page's components: lists of rich rows on the surface, in a card with border/default and radius/4xl,

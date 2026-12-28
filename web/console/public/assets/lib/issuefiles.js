@@ -3,10 +3,11 @@
 // from the card, or by a paste or a drop into the text of a description or a comment.
 
 import { api } from "./api.js";
-import { artifactHref, isPublic, kinds, listedOnly, search, updatedLabel } from "./artifacts.js";
+import { artifactHref, holdsWords, isPublic, kinds, listedOnly, updatedLabel } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
+import { input } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
@@ -160,10 +161,10 @@ function artifactSearch(artifacts, pick) {
   const list = h("div", { class: "issue-artifact-offers", role: "radiogroup", "aria-label": "Artifact" });
   const offer = (a) => option(radio({ name: "artifactID", value: a.id, checked: a === picked, required: true, onchange: () => pick(picked = a) }),
     a.title, separated([a.owner?.displayName, updatedLabel(a.updatedAt)]));
-  const filter = search("Search artifacts", () => draw());
-  const el = groupField("Artifact", [filter.el, list]);
+  const filter = input({ type: "search", placeholder: "Search artifacts", "aria-label": "Search artifacts", oninput: () => draw() });
+  const el = groupField("Artifact", [filter, list]);
   const draw = () => {
-    const matching = artifacts.filter(filter.matches);
+    const matching = artifacts.filter((a) => holdsWords(a, filter.value.trim()));
     const shown = matching.slice(0, offeredCount);
     if (picked && !shown.includes(picked)) pick(picked = null);
     list.replaceChildren(...shown.map(offer));

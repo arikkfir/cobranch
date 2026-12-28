@@ -13,7 +13,7 @@ import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { formField, showError } from "./ui/forms.js";
+import { formField, searchField, showError } from "./ui/forms.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
 // that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
@@ -137,21 +137,20 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   const params = new URLSearchParams(location.search);
   let typing = 0;
   // typed keeps what a field holds in the address, once its typing pauses, and shows what it keeps.
-  const typed = (name, field) => () => {
+  const typed = (name) => (words) => {
     clearTimeout(typing);
     typing = setTimeout(() => {
-      history.replaceState(history.state, "", base + listPath({ [name]: field.value.trim() }).slice(1));
+      history.replaceState(history.state, "", base + listPath({ [name]: words }).slice(1));
       show();
     }, 250);
   };
-  const text = h("input", { type: "search", placeholder: "Filter archived branches", "aria-label": "Filter archived branches", value: params.get("q") || "" });
-  text.oninput = typed("q", text);
+  const text = searchField("Filter archived branches", typed("q"), { value: params.get("q") || "", class: "branch-filter" });
   const merged = params.get("merged") || "";
   const groups = [["", "All"], ["true", "Merged"], ["false", "Not merged"]].map(([value, label]) => facet(label, { chosen: value === merged, onclick: () => go(listPath({ merged: value }), true) }));
   // A visitor's organization comes without its issue key, so their hint names the number alone.
   const issue = h("input", { class: "input branch-filter-issue", type: "text", inputmode: "numeric", placeholder: "Issue number", "aria-label": "Issue number",
     title: "The number of the issue they worked on, such as 42" + (org.issueKey ? " or " + org.issueKey + "-42" : ""), value: params.get("issue") || "" });
-  issue.oninput = typed("issue", issue);
+  issue.oninput = () => typed("issue")(issue.value.trim());
   // A date field says what it is for until it holds a day: an empty one is a text field with a placeholder, which
   // turns into the browser's date field while it has the focus.
   const date = (name, label) => {
@@ -164,7 +163,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   };
   const narrowing = h("div", { class: "branch-filters" }, personFilter(org, params.get("person") || ""), issue, date("from", "Archived from"), date("to", "Archived until"));
   await show();
-  return [h("div", { class: "branch-filters" }, switchSlot, h("label", { class: "input branch-filter" }, icon("search"), text),
+  return [h("div", { class: "branch-filters" }, switchSlot, text,
     h("div", { class: "branch-groups", role: "group", "aria-label": "Show archived branches" }, groups)), narrowing, card, none];
 }
 

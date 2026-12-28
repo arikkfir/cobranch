@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { checkbox, formField, option, optionsField, radio, showError, switchControl } from "../public/assets/lib/ui/forms.js";
+import { checkbox, formField, option, optionsField, radio, searchField, showError, switchControl } from "../public/assets/lib/ui/forms.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -138,14 +138,16 @@ function drawnActions() {
 function drawnForms() {
   const refused = formField("Name", checkbox(), "What it is for");
   showError(refused, "What to do about it");
-  return [refused, optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
+  return [refused, ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })), optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here.
 for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms]]) {
   test(sheet + " rules each class its builders write, at rest too, and no other", () => {
-    const written = [...new Set(drawn().flatMap(classesOf))].filter((name) => name && name !== "icon" && name !== "icon-spin").sort();
+    // A component may hold one of another family, such as a Search field's Icon button.
+    const others = ["icon", "icon-spin", ...sheets.filter(({ path }) => path.startsWith("ui/") && path !== sheet).flatMap((other) => other.ruled)];
+    const written = [...new Set(drawn().flatMap(classesOf))].filter((name) => name && !others.includes(name)).sort();
     const css = readFileSync(new URL("public/assets/" + sheet, root), "utf8");
     assert.deepEqual([css, withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort()), [written, written]);
   });

@@ -2,7 +2,6 @@ import { api } from "../../lib/api.js";
 import { branchSubject } from "../../lib/chat.js";
 import { h } from "../../lib/dom.js";
 import { shortSHA } from "../../lib/format.js";
-import { icon } from "../../lib/icons.js";
 import { popover } from "../../lib/menu.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
@@ -10,6 +9,7 @@ import { go } from "../../lib/router.js";
 import { noRuns, runStatuses, runsTable } from "../../lib/runs.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
+import { searchField } from "../../lib/ui/forms.js";
 
 export const nav = { label: "Jobs", order: 20 };
 export const accepts = (rest) => rest.length <= 1;
@@ -58,14 +58,13 @@ async function jobsList(path, at, fail, follow) {
   const count = h("span", { class: "filters-count" });
   const none = h("div", { hidden: true });
   let typing = 0;
-  const text = h("input", { type: "search", placeholder: "Filter jobs", "aria-label": "Filter jobs", value: params.get("q") || "",
-    oninput: () => {
-      clearTimeout(typing);
-      typing = setTimeout(() => {
-        history.replaceState(history.state, "", base + listPath({ q: text.value.trim() }).slice(1));
-        show();
-      }, 250);
-    } });
+  const text = searchField("Filter jobs", (words) => {
+    clearTimeout(typing);
+    typing = setTimeout(() => {
+      history.replaceState(history.state, "", base + listPath({ q: words }).slice(1));
+      show();
+    }, 250);
+  }, { value: params.get("q") || "", class: "filters-search" });
   // show draws the runs the address's filters keep, and counts them, of every run once they keep fewer. A later show
   // overtakes it: what it reads after one started draws nothing.
   let loadCount = 0;
@@ -85,7 +84,7 @@ async function jobsList(path, at, fail, follow) {
     none.hidden = !list.table.hidden;
     none.replaceChildren(...(none.hidden ? [] : [noneShown(now)]));
   }
-  const filters = h("div", { class: "filters runs-filters" }, h("div", { class: "input" }, icon("search"), text), ...jobFilters(path), count);
+  const filters = h("div", { class: "filters runs-filters" }, text, ...jobFilters(path), count);
   await show();
   return h("div", { class: "runs-page" }, filters, list.table, none, h("div", {}, list.more));
 }

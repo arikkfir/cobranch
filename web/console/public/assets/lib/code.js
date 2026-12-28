@@ -18,7 +18,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, failure } from "./ui/containers.js";
-import { formField, groupField } from "./ui/forms.js";
+import { formField, groupField, searchField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -89,9 +89,8 @@ function filePath(repo, at, ref, path) {
 // equals; the letters that matched are marked. The arrow keys move through them, Enter opens the one picked and
 // Escape closes the list. The ref's paths are read once, when the box is first used.
 function goToFile(path, at, ref, dir) {
-  const box = h("input", { type: "text", placeholder: "Go to file", role: "combobox", "aria-label": "Go to file", "aria-autocomplete": "list",
-    "aria-expanded": "false", autocomplete: "off", spellcheck: "false" });
-  const field = h("div", { class: "input goto" }, icon("search"), box);
+  const field = searchField("Go to file", () => update(), { type: "text", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", autocomplete: "off", spellcheck: "false", class: "goto" });
+  const box = field.querySelector("input");
   let paths = null, list = null, results = [], at0 = 0;
   const readPaths = () => (paths ||= api("GET", path + "/paths?" + new URLSearchParams({ ref })).catch((err) => { paths = null; throw err; }));
   const close = () => {
@@ -144,7 +143,6 @@ function goToFile(path, at, ref, dir) {
       h("span", { class: "goto-path" }, marked(m.path, m.at)))), footer(results.length + " of " + total + " files · ↑↓ move · ↵ open · esc close")]);
     pick(0);
   };
-  box.addEventListener("input", update);
   box.addEventListener("focus", () => { readPaths().catch(() => {}); if (box.value.trim()) update(); });
   box.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {

@@ -16,6 +16,7 @@ import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
+import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 export const nav = { label: "Branches", order: 0 };
@@ -96,8 +97,7 @@ function branchFilters(rows, none, states) {
     apply();
   } }));
   return h("div", { class: "branch-filters" }, states,
-    h("label", { class: "input branch-filter" }, icon("search"), h("input", { type: "search", placeholder: "Filter branches", "aria-label": "Filter branches",
-      oninput: (e) => { text = e.target.value.trim().toLowerCase(); apply(); } })),
+    searchField("Filter branches", (words) => { text = words.toLowerCase(); apply(); }, { class: "branch-filter" }),
     h("div", { class: "branch-groups", role: "group", "aria-label": "Show branches" }, facets));
 }
 

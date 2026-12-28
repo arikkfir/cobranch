@@ -1,5 +1,5 @@
 /* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
-   Form field, Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write these classes, and no page
+   Form field, Search field, Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write these classes, and no page
    does. Heights, paddings and icons are each component's own measures, from Figma. */
 
 /* Form field: a label over its control, or over Options, and its help under them, whose place its error takes. */
@@ -10,6 +10,24 @@
 .form-field-help { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .form-field-help:empty { display: none; }
 .form-field-error { color: var(--color-status-danger-fg); }
+
+/* Search field: words to find in what the page shows, on bg/canvas. Its x shows once it holds some. */
+.search-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; border-radius: var(--radius-full); background-color: var(--color-bg-surface); outline: 1px solid transparent; outline-offset: -1px; color: var(--color-fg-subtle); }
+.search-field:hover { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+.search-field:has(> input:focus-visible) { background-image: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.search-field-m { height: var(--size-control-md); padding: 0 var(--space-14); }
+.search-field-s { height: var(--size-control-sm); padding: 0 var(--space-12); }
+.search-field > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--size-icon-sm) / 12); }
+.search-field-m > .icon svg { width: 15px; height: 15px; }
+.search-field > input {
+  appearance: none; flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--color-fg-default);
+  font: var(--text-small-regular); text-overflow: ellipsis;
+}
+.search-field > input:focus-visible { outline: none; box-shadow: none; }
+.search-field > input::placeholder { color: var(--color-fg-subtle); opacity: 1; }
+.search-field > input::-webkit-search-cancel-button { display: none; }
+.search-field-clear { margin: 0 calc((var(--space-14) - var(--size-control-xs)) / 2); }
+.search-field > input:placeholder-shown + .search-field-clear { display: none; }
 
 /* Checkbox, Radio and Switch: while one is off its outline alone draws it, in border/control. A pointer over the words
    beside it is over it too, as the browser has it for a label. */

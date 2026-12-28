@@ -17,7 +17,7 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
-import { checkbox, formField, option, radio, switchControl } from "../lib/ui/forms.js";
+import { checkbox, formField, option, radio, searchField, switchControl } from "../lib/ui/forms.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -181,13 +181,18 @@ function principals() {
 
 function inputs() {
   return section("Inputs", "A text field is a label above a 32px field, with optional helper or error text below. Placeholder text is a hint, never the label. Errors say what to do, in status/danger colour, next to the field.",
-    [["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Input", ".input"]],
+    [["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Input", ".input"], ["Search field", "searchField() clearSearch()"]],
     h("div", { class: "specimens-fields" },
       formField("Label", h("input", { class: "input", placeholder: "Placeholder" }), "Helper text"),
       formField("Focus it", h("input", { class: "input", value: "Value" }), "Click the field to see its focus"),
       formField("Label", h("input", { class: "input", placeholder: "Placeholder", "aria-invalid": "true" }), "Say what to do about the error"),
-      formField("Label", h("input", { class: "input", placeholder: "Placeholder", disabled: true }), "Helper text"),
-      formField("Search", h("span", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter issues" })), "Show icon, for search")));
+      formField("Label", h("input", { class: "input", placeholder: "Placeholder", disabled: true }), "Helper text")),
+    grid(["Search field", "Empty", "Filled", "Hover", "Focus"], ["m", "s"].map((size) => {
+      const hovered = searchField("Find a repository", () => {}, { size });
+      hovered.dataset.held = "hover";
+      return [size.toUpperCase(), searchField("Find a repository", () => {}, { size }), searchField("Find a repository", () => {}, { size, value: "website" }), hovered,
+        searchField("Find a repository", () => {}, { size, "data-held": "focus" })];
+    })));
 }
 
 function forms() {

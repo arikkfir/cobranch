@@ -11,7 +11,7 @@
    apart, the search 320px wide; then the groups, 24px apart, each a Table/Group header 8px over its grid. */
 .issues-view-bar, .issues-filters, .issues-view-actions, .issues-conditions { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .issues-filters { gap: var(--space-12); }
-.issues-filters > .input { flex: 0 1 320px; }
+.issues-search { flex: 0 1 320px; }
 .issues-conditions { flex-wrap: wrap; }
 .issues-conditions:empty { display: none; }
 .issues-spacer { flex: 1; }
@@ -107,6 +107,6 @@
 }
 @media (max-width: 768px) {
   .issues-view-bar, .issues-filters { flex-wrap: wrap; }
-  .issues-filters > .input { flex-basis: 100%; }
+  .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }

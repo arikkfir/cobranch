@@ -6,6 +6,7 @@ import { ago, plural, when } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, rolesMenu } from "../../../lib/organization.js";
+import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
@@ -82,16 +83,10 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No key matches.");
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "Role"), h("th", {}, "Created"), h("th", {}, "Last used"), h("th", { "aria-label": "Actions" }))),
     h("tbody", {}, rows));
-  const filter = h("input", { type: "search", placeholder: "Filter keys", "aria-label": "Filter keys", oninput: () => {
-    const q = filter.value.trim().toLowerCase();
-    const visibleCount = rows.filter((r) => { r.hidden = !!q && !r.dataset.filter.includes(q); return !r.hidden; }).length;
-    table.hidden = !visibleCount;
-    none.hidden = !!visibleCount;
-  } });
   main.replaceChildren(error.el, newKey ? reveal(newKey, () => refresh()) : "",
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "API keys"),
       h("p", { class: "section-header-description" }, "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."))),
-    ...(keys.length ? [h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), filter), countLabel), table, none]
+    ...(keys.length ? [h("div", { class: "filters" }, rowSearch("Filter keys", rows, table, none), countLabel), table, none]
       : [h("div", { class: "card" }, emptyState("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself."))]));
   followLists([[path, list.tag]], still, () => drawAgain(() => showAPIKeys(org, main, can, actions, newKey), still));
 }
