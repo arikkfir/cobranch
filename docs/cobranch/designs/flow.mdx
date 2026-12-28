@@ -120,7 +120,7 @@ flowchart LR
   subgraph Then["In Flow"]
     R["console.css<br/>a reset"]
     F["assets/ui/<br/>actions, forms, status, people, containers, overlay, data, code, conversation, shell"]
-    D["assets/ui/<br/>one sheet of what frames lift"]
+    D["assets/ui/document.css<br/>what frames lift"]
   end
   A --> R
   A --> F
@@ -131,7 +131,7 @@ flowchart LR
 
 - **Bare elements lose their rules first.** `console.css` styles every `form`, `label`, `input`, `h3`, `p` and `a`, and each new component would fight it. The Bare elements slice gives those rules to classes, changes no pixel, and comes before any restyle.
 - **A family is one stylesheet.** The sheets are linked in an order `lib/assets.js` spells out, not by name. A new directory is invisible until both `index.html` and `lib/assets.js` list it, so a test holds the two equal to the directories on disk.
-- **Selectors stay flat.** The frames that draw MDX pages and Markdown lift the rules of tabs, steps, tags, banners and cards by selector. These live in one sheet of their own, and none sits inside `@layer`, `@media` or another selector.
+- **Selectors stay flat.** A frame's document draws with the page's own rules: `lib/ui/document.js` reads them from the loaded stylesheets by selector and writes them into the frame, so there is no second copy to keep the same. Those of a document itself are `document.css`, which tabs, steps, tags, banners and cards join, each with its family's slice. None sits inside `@layer`, `@media` or another selector, and none sets a shorthand and then a part of it, since a browser gives such a rule back without its `var()`. A test holds both (`document.test.js`).
 - **Names keep the rule:** a class is named after its Figma component. The mock-up's own class names are not copied, since `.row`, `.chip` and `.card` already mean something else here.
 - **One ladder of layers.** The `z-index` values become custom properties in one place, and `layers.test.js` checks their order: page, ask bar, conversation over the page, island, popover, progress line. A dialog needs none: the browser puts it above them all.
 
@@ -144,6 +144,12 @@ flowchart LR
 - **Sentences are functions too.** "Three things need you", or "Live for 2 hours", comes from a function in `lib/sentences/` with a table test: none, one, many, unknown, failed.
 - **`/help/components` is the catalogue.** It draws every builder in every state, and it is what is held against Figma's Components page.
 - **Menus open on a click as they do on a hover.** They use the engine of `lib/menu.js`: Enter opens, arrows move, Escape closes, `aria-expanded` says so, and touch works. The drawing shows the hover alone.
+- **Code has two modules, each with its stylesheet.** `lib/ui/code.js` and `code.css` draw files, changes, logs and an agent's terminal; `lib/ui/document.js` and `document.css` draw a written document, what a change did to it, and its diagrams. They keep today's layout and give it Flow's look, with these rules of their own:
+  - Code shows each character as it is written: no ligatures, and a tab as wide as four.
+  - A change is told by a tint of its line, a stronger one of its words, and its sign, so the text passes AA on both, light and dark, over `bg/surface`, `bg/canvas` and `bg/sunken` alike.
+  - Long lines scroll together in one column, under a header that stays, and wrap in two.
+  - A diagram's tints keep their transparency. Where a shape lies over lines, the page's own ground goes under it, so that the lines don't show through.
+  - The classes `md-added`, `md-removed`, `md-changed` and `md-fold` are names the API writes into a document, not the Console's to rename.
 
 ### The shell
 
@@ -494,6 +500,7 @@ Four of these states are drawn first, because the file lacks them: `failed`; `of
 | Node tests of `lib/ui/` and `lib/sentences/` | Each builder's markup, name and states; each sentence for none, one, many, unknown and failed                                                                                                 |
 | Contract tests over the sources              | Every token a consumer names exists, and from Restyle: actions on every class. Every directory of modules and styles is listed where it loads. No page's stylesheet names a component's class |
 | The browser job                              | What only a browser knows, on every address                                                                                                                                                   |
+| Contrast tests over the tokens               | A change's text passes AA on every tint it can stand on, on each ground, light and dark                                                                                                       |
 | Go tests of each read                        | Its answer, a member without the permission, a visitor, what wakes it                                                                                                                         |
 
 **The browser job** starts Cobranch as an installation runs it: the binary and the Console that job `images` built, the seeds, HTTP/2 with a certificate, and a pinned Chromium. It opens every row of [Addresses](./flow/routes.mdx), light and dark, and fails on:
@@ -553,6 +560,7 @@ A date marks what the owner decided. The rest is this design's.
 | The bar and the island are not popovers                                                                       | A popover holds every redraw while it is open, and these always are                                                                                                | Marking the ask bar as `.app-popover`                                                                          |
 | The document scrolls                                                                                          | A phone's own bars hide, anchors and find work as anywhere, and the island floats over it                                                                          | An inner scroller under the island                                                                             |
 | No comparison of pixels in CI                                                                                 | Fonts, times and data move pixels, so the job would cry wolf until nobody listens                                                                                  | Pictures approved by hand on every branch                                                                      |
+| A frame takes the page's own rules                                                                            | One source: a document in a frame looks as the page around it, whichever slice changes a component                                                                 | A stylesheet of its own for frames, which copies the components it draws and drifts from them                  |
 | Each slice finishes its own dialogs, phone and pages of design                                                | A sweep at the end meets a hundred half-done screens, and the designs lie until then                                                                               | A slice for dialogs, one for phones, one for the design pages                                                  |
 | Three reads for a repository's home                                                                           | They wake at different times, cost differently and hide different fields                                                                                           | One `/overview` operation                                                                                      |
 | Overviews start on, wherever a default model is set (owner, 2026-12-28)                                       | A repository without a README opens on one. The [icons](./repository-icons.mdx) already send a README to that model, and the setting says that source code is sent | Off until someone turns them on                                                                                |
