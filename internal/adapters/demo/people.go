@@ -2,6 +2,7 @@ package demo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -65,6 +66,9 @@ func (s *story) foundOrganization(ctx context.Context) error {
 	}
 	owner := s.people[rosa].User
 	org, err := s.orgs.Create(ctx, owner, "orchard", "Orchard")
+	for number := 2; errors.Is(err, orgs.ErrSlugTaken); number++ { // someone's own Orchard
+		org, err = s.orgs.Create(ctx, owner, fmt.Sprintf("orchard-%d", number), "Orchard")
+	}
 	if err != nil {
 		return fmt.Errorf("creating the organization: %w", err)
 	}
@@ -120,28 +124,32 @@ func (s *story) hireAgents(ctx context.Context) error {
 	if _, _, err := s.agents.SetModelProvider(ctx, owner, s.org.ID, modelProvider, key.ID, agents.NoVersion); err != nil {
 		return fmt.Errorf("adding the model provider: %w", err)
 	}
-	for _, hired := range []struct {
-		in agents.Input
-		id *uuid.UUID
-	}{
-		{agents.Input{Name: "Builder", Username: "builder", Description: "Plans and writes changes to the shop",
-			Instructions: "Keep the page free of frameworks. Write a test for what you change, and run npm test before you push.",
-			Grants:       []agents.Grant{{RoleID: auth.RoleDeveloper, RepoID: s.storefront.ID}}}, &s.builder},
-		{agents.Input{Name: "Critic", Username: "critic", Description: "Reviews every branch before a person does",
-			Instructions: "Say what breaks for a customer first. Leave style to the formatter.",
-			Grants:       []agents.Grant{{RoleID: auth.RoleOrgAutomation}}}, &s.critic},
-	} {
-		agent, err := s.agents.CreateAgent(ctx, owner, s.org.ID, hired.in)
-		if err != nil {
-			return fmt.Errorf("creating agent %s: %w", hired.in.Name, err)
-		}
-		if _, err := s.agents.SetModel(ctx, owner, s.org.ID, agent.ID, modelProvider, model, agents.AnyVersion); err != nil {
-			return fmt.Errorf("putting agent %s on its model: %w", hired.in.Name, err)
-		}
-		*hired.id = agent.ID
+	builder, err := s.hire(ctx, agents.Input{Name: "Builder", Description: "Plans and writes changes to the shop",
+		Instructions: "Keep the page free of frameworks. Write a test for what you change, and run npm test before you push.",
+		Grants:       []agents.Grant{{RoleID: auth.RoleDeveloper, RepoID: s.storefront.ID}}})
+	if err != nil {
+		return err
 	}
-	_, err = s.reviewers.Create(ctx, owner, s.org.ID, reviewers.Input{Agent: "critic", Rules: reviewers.Rules{Repositories: []string{s.storefront.Slug},
+	critic, err := s.hire(ctx, agents.Input{Name: "Critic", Description: "Reviews every branch before a person does",
+		Instructions: "Say what breaks for a customer first. Leave style to the formatter.",
+		Grants:       []agents.Grant{{RoleID: auth.RoleOrgAutomation}}})
+	if err != nil {
+		return err
+	}
+	s.builder, s.critic = builder.ID, critic.ID
+	_, err = s.reviewers.Create(ctx, owner, s.org.ID, reviewers.Input{Agent: critic.Username, Rules: reviewers.Rules{Repositories: []string{s.storefront.Slug},
 		Branches: []string{"**", "!main"}, Paths: []string{"**"}, Instructions: strings.TrimSpace(`
 Read the change as a customer would meet it, and check that its tests fail without it.`)}})
 	return wrap("having Critic review the storefront", err)
+}
+
+// hire has Rosa add an agent, which runs on the organization's model.
+func (s *story) hire(ctx context.Context, in agents.Input) (agents.Agent, error) {
+	owner := s.people[rosa].User
+	agent, err := s.agents.CreateAgent(ctx, owner, s.org.ID, in)
+	if err != nil {
+		return agents.Agent{}, fmt.Errorf("creating agent %s: %w", in.Name, err)
+	}
+	_, err = s.agents.SetModel(ctx, owner, s.org.ID, agent.ID, modelProvider, model, agents.AnyVersion)
+	return agent, wrap("putting agent "+in.Name+" on its model", err)
 }

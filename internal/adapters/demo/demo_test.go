@@ -21,6 +21,7 @@ import (
 	"cobranch.dev/internal/adapters/litellm"
 	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/adapters/postgres/postgrestest"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 	"cobranch.dev/internal/services/deliverer"
 	"cobranch.dev/internal/services/git"
@@ -147,11 +148,25 @@ func TestSeed(t *testing.T) {
 	})
 }
 
-// use leaves on pool's installation what people who tried it out may have: a push that waits for the push worker.
+// use leaves on pool's installation what people who tried it out may have: names the story would take, and a push that
+// waits for the push worker.
 func use(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	owner, err := postgres.NewAuthStore(pool).SeededUser(t.Context(), "owner")
+	users := postgres.NewAuthStore(pool)
+	for subject, username := range map[string]string{"guest": "builder", "newcomer": "critic", "member": "link-checker"} {
+		user, err := users.SeededUser(t.Context(), subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := users.SetUsername(t.Context(), user.UserID, auth.AnyVersion, username); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner, err := users.SeededUser(t.Context(), "owner")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newServices(Config{Pool: pool}, &clock{at: time.Now()}, nil).orgs.Create(t.Context(), auth.User{ID: owner.UserID, Kind: auth.KindUser}, "orchard", "Someone's own"); err != nil {
 		t.Fatal(err)
 	}
 	var websiteID uuid.UUID
