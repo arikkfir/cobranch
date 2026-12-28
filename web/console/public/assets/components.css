@@ -548,9 +548,8 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .fact-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16); }
 .fact-label { flex: none; width: 104px; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
-.fact-value > button { flex-wrap: wrap; justify-content: flex-start; height: auto; min-height: var(--size-control-xs); color: var(--color-fg-default); text-align: left; }
-/* A subject line as the value (an issue's epic) wraps beside its icon. */
-.fact-value > button:has(> .subject-line) { flex-wrap: nowrap; white-space: normal; }
+/* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
+.fact-value > .button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 /* The value of a property on which several objects differ, Mixed, is muted. */
 .fact-mixed { color: var(--color-fg-muted); }
 /* Kind=Person (.fact-row-person) is a person as the value: their 32px avatar, then their name in Body/Medium
