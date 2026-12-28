@@ -1,0 +1,594 @@
+---
+title: Flow
+description: "How the Console moves to its new design, slice by slice, with no second Console and no function lost."
+---
+
+import { Badge } from '@astrojs/starlight/components';
+import { Flow } from './components/index.js';
+
+<Badge text="Proposed 2026-12-28" variant="caution" /> · Changes the [Console](./console.mdx), the [design system](./design-system.mdx) and most screens · Adds the written overview and the statistics of a repository
+
+Flow is the Console's new design, drawn in [a Figma file of its own](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo). This page says how the Console gets there: its parts, the order they ship in, what the server answers first, and what happens when a slice goes wrong. The Console moves in place. Every merge leaves one working Console, with every address and every function it had.
+
+| Page                                                | Holds                                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| This one                                            | The parts, [the slices](#the-slices), the rules, the decisions and the [open questions](#open-questions) |
+| [Addresses](./flow/routes.mdx)                      | Every address of today, what becomes of it, and the slice that takes it                                  |
+| [Functions](./flow/functions.mdx)                   | The ledger: 600 functions the new design doesn't plainly draw, and the fate of each                      |
+| [Fields](./flow/fields.mdx)                         | 473 numbers and fields the new design shows, where each comes from, and who may read it                  |
+| [Later](./flow/later.mdx)                           | 39 capabilities it draws and the server doesn't have                                                     |
+| [Reversed decisions](./flow/reversed-decisions.mdx) | 47 written decisions it goes against, and which side wins                                                |
+
+## Context and goal
+
+Today's Console shows everything a page knows with the same weight. A person reads the page to find out how things stand. In Flow the page says it.
+
+| Part               | Today                                               | In Flow                                                                                                                              |
+| ------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Getting around     | A sidebar and a top bar, both fixed                 | One floating island, and crumbs in the page                                                                                          |
+| The head of a page | A title, a tag and tabs                             | A sentence that says how things stand, then facets whose captions say their state                                                    |
+| A branch in a list | A row with a status pill                            | A line of six stops: Push, Checks, Preview, Review, Queue, Live                                                                      |
+| Conversation       | A pane on the right that follows the page           | Beside a branch, an issue and an epic; a page of its own for a repository, an agent and an organization; the ask bar everywhere else |
+| Surfaces           | Flat cards with a border, on white, with 36 px rows | Raised cards without one, on a grey canvas, with taller rows and no dividers                                                         |
+| A repository       | Opens on its branches                               | Opens on its README, or on an overview Cobranch wrote when there is none                                                             |
+
+The move is done when:
+
+- Every screen matches its drawing, light and dark, at 1440 and at 390 wide, and holds at the widths between.
+- Every address of today works, and every function is there or has the owner's dated yes to go.
+- Every number on a screen comes from a read the server answers.
+- Each component is one class and one builder, and the old shell's modules and styles are gone.
+
+**Out of scope:** what the server has no such thing for, which is built after the move ([Later](./flow/later.mdx)), and a new look for the [Back-office](./back-office.mdx), which takes the new tokens and nothing else.
+
+## Principles
+
+- **Look and layout follow Figma. What the product does follows the written designs,** unless the owner says otherwise. The [reversed decisions](./flow/reversed-decisions.mdx) list every clash and settle it.
+- **The server is the truth.** A screen never shows what the server can't back. A number over data that exists gets a read. A capability that doesn't exist waits, and its part of the drawing is left out.
+- **Figma first.** A state the code needs and the file lacks (loading, disabled, an error, a width between) is drawn before it is built, by the slice that needs it.
+- **One Console.** No flag, no second tree, no old and new side by side.
+- **One component, one class, one builder.** Pages compose builders and write no component CSS.
+- **Nothing disappears unasked.** A function goes only when its [row](./flow/functions.mdx) has the owner's dated yes. Every row starts as Keep.
+- **Addresses stay.** A page keeps its address, or the old one redirects with its query and its fragment.
+- **A slice finishes what it touches:** its dialogs, its phone layout, its widths between, its tests, and its rows and pictures in the design pages. Nothing is left for a sweep at the end.
+- **A person and an agent are the same kind of actor.** Flow draws both the same way. One exception exists today and stays until it has a design: agents can be asked for a review, and people can't ([L17](./flow/later.mdx)).
+
+### Which Figma file leads
+
+Two files hold the design while the Console moves.
+
+| File                                                                         | Leads                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [The new file](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo)          | Layout, components and the look every slice builds towards                                                                                                                                                       |
+| [The old file](https://www.figma.com/design/ZJVoycorwQStSjh89hnSrK/Cobranch) | Until the slice Tokens merges, `tokens.css`, which is still generated from its export: every colour, size, radius and text style the CSS names. Until its slice ships, a screen or a component that hasn't moved |
+
+So a slice follows the new file, and any other change to today's Console, such as a fix to a button, follows the old one. One button in the new look would match nothing around it.
+
+## The parts
+
+```mermaid
+flowchart TB
+  Figma["Figma's variables<br/>and styles"] -->|"exported, generated"| Css["tokens.css"]
+  Css --> Sheets["assets/ui/<br/>a stylesheet<br/>for each family"]
+  Sheets --> Ui["lib/ui/<br/>its builders"]
+  Words["lib/sentences/<br/>what a page says"]
+  subgraph Shell["The shell, around every page"]
+    Island["The island<br/>and its menus"]
+    Page["main.page<br/>crumbs, sentence,<br/>facets, content"]
+    Host["The conversation<br/>host"]
+    Bar["The ask bar<br/>and the palette"]
+  end
+  Ui --> Island
+  Ui --> Page
+  Words --> Page
+  Page -->|"its subject,<br/>where it shows"| Host
+  Bar -->|"posts to the<br/>page's subject"| Host
+  Page --> Scroll["lib/scroll.js<br/>what scrolls"]
+  Page --> Live["lib/live.js<br/>held reads, redraws"]
+  Island --> Live
+  Live --> Rest["The REST API"]
+```
+
+What stays as it is: the router, the API client, held reads (`lib/live.js`, `lib/listchange.js`), streams, `lib/swap.js`, `lib/keepstate.js`, the engines of menus, dialogs, issue views and issue groups, and the `*data.js` modules. They are adapted where a section below says so, and never rewritten for the look.
+
+### Tokens and the generator
+
+Tokens keep their names (`bg/canvas`, `fg/muted`, `status/info/solid`). Their values change, and so do four scales:
+
+| Scale   | Today                                   | In Flow                                                                   |
+| ------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| Radii   | xs 2, sm 4, md 6, lg 8, xl 12           | 2xs 2, xs 4, sm 6, md 8, lg 10, xl 12, 2xl 16, 3xl 20, 4xl 24, 5xl 28     |
+| Type    | From Display (30/36) to Caption (12/16) | From Display (44/54) to Nano (9/12), the same steps for text and for code |
+| Shadows | Rare                                    | Raised for cards, Floating for what lies over a page                      |
+| New     |                                         | `bg/glass`, `fg/on-solid`, blur, durations and easings                    |
+
+- **The generator learns first.** The Token generator slice teaches [the tools](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/README.md) background blur, motion, numbers without a unit and the `Code */*` text styles. The old file's export still writes the same CSS after it.
+- **Then one branch moves every use.** `sm`, `md` and `lg` exist in both scales with different values, so there is no moment when both can hold. The Tokens slice exports the new file and rewrites every use at once: the Console's stylesheets, `lib/markdown.js`, `lib/mdview.js`, `lib/diagrams.js`, the frames, the Back-office and the design pages' components.
+- **A contract test holds it.** Every token and every class that a consumer names exists, or the test fails. `var()` of a missing name is silent in a browser, so nothing else would say it.
+- **Before it, the file is made complete:** each variable has its CSS name in `codeSyntax` (the export stops without it), and dark `fg/on-solid` passes AA.
+- **Between Tokens and the last restyle the Console matches no drawing:** new values on the old layout. The Tokens slice is accepted against pictures of a named set of pages, before and after, and the design system records the gap until the shell closes it.
+
+### Stylesheets
+
+```mermaid
+flowchart LR
+  subgraph Now["Today"]
+    A["console.css<br/>elements, layout, old classes"]
+    B["components.css<br/>every component"]
+    C["lib/shell.css<br/>shell and conversation"]
+  end
+  subgraph Then["In Flow"]
+    R["console.css<br/>a reset"]
+    F["assets/ui/<br/>actions, forms, status, people, containers, overlay, data, code, conversation, shell"]
+    D["assets/ui/<br/>one sheet of what frames lift"]
+  end
+  A --> R
+  A --> F
+  B --> F
+  B --> D
+  C --> F
+```
+
+- **Bare elements lose their rules first.** `console.css` styles every `form`, `label`, `input`, `h3`, `p` and `a`, and each new component would fight it. The Bare elements slice gives those rules to classes, changes no pixel, and comes before any restyle.
+- **A family is one stylesheet.** The sheets are linked in an order `lib/assets.js` spells out, not by name. A new directory is invisible until both `index.html` and `lib/assets.js` list it, so a test holds the two equal to the directories on disk.
+- **Selectors stay flat.** The frames that draw MDX pages and Markdown lift the rules of tabs, steps, tags, banners and cards by selector. These live in one sheet of their own, and none sits inside `@layer`, `@media` or another selector.
+- **Names keep the rule:** a class is named after its Figma component. The mock-up's own class names are not copied, since `.row`, `.chip` and `.card` already mean something else here.
+- **One ladder of layers.** The `z-index` values become custom properties in one place, and `layers.test.js` checks their order: page, ask bar, conversation over the page, island, popover, progress line. A dialog needs none: the browser puts it above them all.
+
+### Component builders
+
+`lib/ui/` has one module for each stylesheet. A builder is a pure function that answers an element with its classes, its accessible name and its keyboard already right.
+
+- **They import no API.** A Node test loads them without a server or a browser, over one shared fake DOM (`tests/support/dom.js`).
+- **A builder lands with its first real user.** Four come before any restyle, because about thirty places write their markup by hand today: the status word, the pill, the notice and the empty line.
+- **Sentences are functions too.** "Three things need you", or "Live for 2 hours", comes from a function in `lib/sentences/` with a table test: none, one, many, unknown, failed.
+- **`/help/components` is the catalogue.** It draws every builder in every state, and it is what is held against Figma's Components page.
+- **Menus open on a click as they do on a hover.** They use the engine of `lib/menu.js`: Enter opens, arrows move, Escape closes, `aria-expanded` says so, and touch works. The drawing shows the hover alone.
+
+### The shell
+
+`frame()` in `lib/layout.js` keeps its contract with pages: organization, permissions, crumbs, subject, head. What it draws changes.
+
+<Flow
+  id="fig-shell"
+  title="Everything the shell held finds a new place"
+  label="Today: a sidebar on the left, a top bar over the page with crumbs and the avatar, the content, which scrolls inside its own element, and a conversation pane on the right. In Flow: the island floats at the top with the organization, its places, search and the avatar; the document scrolls under it, with crumbs, a sentence, facets and content; the conversation stands beside a branch, an issue and an epic; the ask bar floats at the bottom of every other page."
+  width={760}
+  groups={[
+      { x: 8, y: 8, w: 364, h: 332, label: 'Today' },
+      { x: 388, y: 8, w: 364, h: 332, label: 'In Flow', tone: 'accent' },
+    ]}
+  nodes={[
+      { id: 'side', x: 20, y: 40, w: 92, h: 288, title: 'Sidebar', lines: ['organization,', 'sections, pins,', 'latest items,', 'credit'] },
+      { id: 'top', x: 120, y: 40, w: 240, h: 44, title: 'Top bar', lines: ['crumbs, conversation, avatar'] },
+      { id: 'content', x: 120, y: 92, w: 144, h: 236, title: '`.app-content`', lines: ['scrolls inside itself:', 'title, tabs,', 'content'] },
+      { id: 'pane', x: 272, y: 92, w: 88, h: 236, title: 'Pane', lines: ['follows', 'the page'] },
+      { id: 'island', x: 430, y: 40, w: 280, h: 44, title: 'Island', lines: ['organization, places, search, avatar'], tone: 'accent' },
+      { id: 'doc', x: 400, y: 92, w: 220, h: 184, title: 'The document', lines: ['scrolls under the island:', 'crumbs, a sentence,', 'facets, content'] },
+      { id: 'aside', x: 628, y: 92, w: 112, h: 184, title: 'Conversation', lines: ['beside a branch,', 'an issue, an epic'] },
+      { id: 'bar', x: 430, y: 284, w: 280, h: 44, title: 'Ask bar', lines: ['on every other page'], tone: 'accent' },
+    ]}
+/>
+
+Where each part of the sidebar, the top bar and the pane goes, the credit line and the keyboard included, is in [the ledger's Shell](./flow/functions.mdx#shell).
+
+- **Island.** Its menus are filled from the same `nav` contract the pages export for the sidebar: which section shows, its latest items, its pins. Two side effects of the sidebar's reads become readers of their own, because other modules live off them: the names of agents (`setAgents`) and the titles of artifacts (`knowTitle`).
+- **Crumbs** move into the page. `recrumb` and `nameCrumb` go on setting `document.title`.
+- **Facets** replace tabs. `lib/tabs.js` keeps finding the tabs, their order and their counts, and draws facets. A facet is a link with `aria-current`, so each section keeps its address.
+- **The phone's shell ships with the island.** The sidebar's drawer goes with the sidebar, so the island must work at 390 wide in the same slice.
+- **The pane stays through Island,** opened from the island and by Cmd or Ctrl+J, until every subject has its new place.
+
+**Held requests have a budget.** A read that waits for a change keeps its request open for up to 15 seconds, then asks again. Today's shell holds six for as long as the tab lives: organizations, issues, repositories, agents, tasks and artifacts.
+
+| Who       | At most                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------- |
+| The shell | Two                                                                                                            |
+| A page    | Three. The issue table, which holds one for each group in sight, merges them or has its exception written here |
+
+So the island reads its menus once and follows a list only while its menu is open. The browser job counts the requests and fails past the budget. Held reads go to the REST API, so its address must be served over HTTP/2, and the Console's with it: over HTTP/1.1 a browser opens six connections to a host, and held reads use them up.
+
+### Scrolling
+
+Today `.app-content` scrolls. In Flow the document does, under the island. That is two steps, and the first changes one thing anyone sees: an anchor in a rendered document, which asks the window to scroll and so goes nowhere today, lands.
+
+1. **A seam (Scrolling).** `lib/scroll.js` becomes the one place that knows what scrolls: `viewport`, `atEnd`, `toEnd`, `onScroll`, `top` and `reveal`. The logs, the transcript, the diff, the board, anchors and `lib/swap.js` call it, and none asks for an element's `scrollTop` itself.
+2. **The switch (Island).** The seam answers with the document. The same slice settles what the element gave for free:
+   - `history.scrollRestoration` is `manual`. Back returns to where the page was, a link starts at its top, and a fragment wins over both.
+   - `--inset-top` and `--inset-bottom` say what the island and the ask bar cover. Sticky heads, `scroll-padding` and the pages' last rows use them, in place of the top bar's height.
+   - The issue board has a height of its own, and wide content scrolls inside its card.
+   - An open dialog stops the page behind it.
+
+### Redraw guards
+
+A page draws itself again when what it follows changes. It must not do that under a person's hands, so a redraw waits while a dialog or a menu is open, or a field of the page is in use. For a menu, the rule today is any `.app-popover` in the document. The ask bar is always there: marked as one, it would hold back every redraw for good.
+
+- **Only what a redraw would destroy holds it:** an open dialog, a menu that opened from the page, its heading included, and a field or an edited sentence of the page in use.
+- **The question is asked in one place.** Two modules ask the document themselves today: `writing()` in `lib/live.js`, for every page, and `idle()` in `lib/issuegroups.js`, for every table and board of issues. With the first changed alone, the lists of issues would stand still behind an open menu of the island. Both call one function.
+- **Each menu says where it opened from.** Four modules set the class: `popover()` in `lib/menu.js`, and by themselves `lib/mentionmenu.js` (the @ menu), `lib/code.js` (Go to file) and `lib/principal.js` (the card behind a name).
+- **The shell's own parts live outside `main.page`:** the island, the conversation host, the bar, its panel. No page draws them again, and none of them holds a page back.
+- **`keepingFilter` looks inside `main.page`** for the filter being typed in, not for the first search field of the document, which would be the island's or the bar's.
+
+### The conversation host
+
+A message has one element with its ID, whichever page shows it. So one module, the pane's successor, owns the only board that carries message IDs. It sits in the shell, beside `main.page` and never in it, and a page only says where it shows. The threads drawn among a diff's lines are boards without IDs, as today.
+
+```mermaid
+flowchart LR
+  Page["A page declares<br/>its subject and placement"] --> Host{"The conversation host"}
+  Host -->|"a branch, an issue, an epic"| Aside["Beside the page"]
+  Host -->|"a repository, an agent,<br/>an organization, on its<br/>Conversation page"| Own["The page"]
+  Host -->|"a file, a run, an environment,<br/>an answer to the ask bar"| Over["Over the page"]
+```
+
+- **It keeps the pane's calls:** `converse`, `converseOn`, `compose`, `openThread` and `openMessage`. The issues' side panel and the buttons that fill in a message call them as before.
+- **An unsent draft survives a redraw,** because no redraw reaches the host.
+- **Links keep landing.** `#thread-…` and `#message-…` open one element in each placement. `/<org>#message-…` and `/<org>/<repo>#message-…`, which today open the pane, open the thread over the page or lead to the Conversation page.
+- **What a conversation is doesn't change:** its subjects, who reads it, the mentions, the queue for an agent ([Conversations](./conversations.mdx)).
+
+### The ask bar and the palette
+
+The bar is the composer of the page's own subject. What it says is written before it is built, because a sentence typed in the wrong place can't be taken back.
+
+| Question                               | Answer                                                                                                                                                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who reads what I type?                 | Where the page's subject is a branch or an issue, everyone who reads that. Elsewhere, me alone. The bar says which, always in sight                                                                                                   |
+| What does Ask do with no agent picked? | It asks for one. There is no answer from Cobranch itself ([L4](./flow/later.mdx))                                                                                                                                                     |
+| Who may give work?                     | Whoever holds `agents.assign`, as today. Without it the bar has no such group                                                                                                                                                         |
+| Where is there no bar?                 | For a visitor, on a page without an organization, and where the page's own composer shows. The file draws both on an issue and on an epic. One place to write is enough, so there the bar waits until the conversation is tucked away |
+| And on a phone?                        | A round button, which opens it                                                                                                                                                                                                        |
+
+The palette opens from the bar and with Cmd or Ctrl+K. It has two groups: **Jump to** finds, by name, what the Console already lists (repositories, views, agents, artifacts, this repository's branches, issues by their text), and **Give work** hands an agent a task. It doesn't search code, messages or logs ([L3](./flow/later.mdx)).
+
+### Widths
+
+The file draws 1440 and 390. Between them a page's asides wrap below its main column. The rest isn't drawn: the slice Island draws the shell at 768 and at 1024 before it builds, and each page's slice does so for its page.
+
+## The slices
+
+A slice is one thing the Console gains, in one or more branches, each of which leaves `main` whole. The five parts of the order ship one after the other. Inside the areas, the lanes ship side by side.
+
+```mermaid
+flowchart TB
+  G["Ground<br/>no change to the look"] --> T["Tokens"]
+  T --> R["Restyle,<br/>a family at a time"]
+  R --> I["Island"]
+  I --> F["Facets"]
+  I --> H["Conversation host"]
+  H --> C["Conversation pages"]
+  C --> P["Pane removed"]
+  P --> B["Ask bar"] --> K["Palette"]
+  F --> Areas
+  H --> Areas
+  subgraph Areas["The areas, seven lanes side by side"]
+    direction LR
+    L1["Code and<br/>review"] ~~~ L2["Runs and<br/>delivery"] ~~~ L3["Issues"] ~~~ L4["Settings"] ~~~ L5["Agents"] ~~~ L6["Home"] ~~~ L7["Artifacts<br/>and public"]
+  end
+  S["The server's reads,<br/>one at a time"] -->|"each just before<br/>its page"| Areas
+  Areas --> A["Audit"]
+  K --> A
+```
+
+### Ground, with no change to the look
+
+| Slice                    | Brings                                                                                                                | Needs                    |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| This design              | This page and its tables                                                                                              | –                        |
+| Local stack and pictures | One command that starts the seeded stack, and one that takes a set of pages before, after and in Figma, in one layout | –                        |
+| Browser job              | A job that opens every address in a browser, light and dark ([below](#tests-and-the-browser-job))                     | Local stack and pictures |
+| Demo data                | Runs, deliveries, agents, tasks, artifacts and conversations for every screen, outside the tests' seeds               | –                        |
+| Token generator          | Blur, motion, numbers without a unit, `Code */*` styles; token files recognized as generated                          | –                        |
+| Bare elements            | `console.css`'s element rules moved onto classes                                                                      | Local stack and pictures |
+| First builders           | The status word, the pill, the notice, the empty line                                                                 | –                        |
+| Scrolling                | The seam of [`lib/scroll.js`](#scrolling)                                                                             | Browser job              |
+| Redraw guards            | What [holds a redraw](#redraw-guards)                                                                                 | –                        |
+
+### The new look, on today's layout
+
+| Slice                                                                                     | Brings                                                                  | Needs                                                         |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Tokens                                                                                    | The new values and every use of them, in one branch                     | Token generator, Bare elements, the pictures, the browser job |
+| Restyle: actions; forms; status and people; containers; overlay; data; code; conversation | A family's stylesheet in `assets/ui/` and its builders, one branch each | Tokens                                                        |
+
+### The new shell
+
+Each merge keeps every link into a conversation working.
+
+| Slice              | Brings                                                                                                        | Needs                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Island             | The island, the crumbs in the page, the document that scrolls, the phone's shell, the budget of held requests | Scrolling, Redraw guards, the restyled families |
+| Facets             | Facets in place of tabs                                                                                       | Island                                          |
+| Conversation host  | One owner of the message IDs, and the placements beside and over the page                                     | Island                                          |
+| Conversation pages | The pages of a repository, an agent and an organization, and the slug `conversation`                          | Conversation host                               |
+| Pane removed       | `lib/pane.js` gone                                                                                            | Every subject has its place                     |
+| Ask bar            | The composer of a page's subject, at the foot of the page                                                     | Conversation host, Pane removed                 |
+| Palette            | Jump to, and Give work                                                                                        | Ask bar                                         |
+
+### The areas, in lanes
+
+Inside a lane the slices ship in this order, and each page's slice follows the server's read that feeds it. Four lanes start with a **Split**, a branch that moves code and changes nothing anyone sees, because their pages share a module: `pages/repo/branches.js` holds the branch's page and Files changed (Code and review), `pages/org/issues.js` the list and an issue (Issues), and the views of a log and of a transcript serve several pages (Runs and delivery, Agents).
+
+| Lane                 | Slices, in order                                                                                                                                         | Needs from other lanes                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Runs and delivery    | Split · Runs · Run · Environments · Deliveries                                                                                                           | –                                                                                  |
+| Code and review      | Split · Code · Branch · Archived branch · Review                                                                                                         | The builders of Runs and delivery, before Branch                                   |
+| Issues               | Split · Issue views · Issue table · Issue board · Issue panel · New issue · Labels · Issue · Journey · Plans · Epic                                      | –                                                                                  |
+| Settings             | General and Publication · Members and Roles · Keys, Apps and Secrets · Agents and Reviewers · Webhooks, Models and Usage · Repository settings · Account | An agent's Setup, before the agents' settings lose its editor                      |
+| Agents               | Split · Agents · Agent · Task · Month · Repository agents                                                                                                | –                                                                                  |
+| Home                 | Repository root · Root and Today · Activity · Repositories · New repository · Repository home · Branches list                                            | Month, which takes the Overview's figures, before Root and Today takes its address |
+| Artifacts and public | Artifacts · Sign-in · Public pages · A person · Help                                                                                                     | Public pages after the lane Home                                                   |
+
+- **Repository root needs nothing new.** Branches moves to `/<org>/<repo>/branches`, which draws the same list today. The root shows the README, the files, or how to push the first ones, and `?state=archived` redirects with its filters. The statistics and the written overview join it in Repository home, once their reads are live.
+- **Sign-in is a branch of its own,** since the consent page protects people from a hostile app. Everything it says today stays: the app's name and host, where it sends them back to, the warning about a loopback address, the choice of access, and the reasons it can't ask ([MCP server](./mcp-server.mdx)). The drawing gains them first.
+- **Archived branch** goes with the lane Code and review: it draws the same diff, runs and conversation as a branch.
+
+Which page belongs to which slice is in [Addresses](./flow/routes.mdx), and which functions it must keep in [Functions](./flow/functions.mdx).
+
+**A module that several lanes import has one owner.** Another lane that needs a change to it asks for a small branch, which merges first.
+
+| Module                                                                     | Owner             | Also imported by                                      |
+| -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------- |
+| `lib/chat.js`, the conversation host                                       | The shell         | Every lane with a conversation                        |
+| `lib/diff.js`, `lib/diffthreads.js`                                        | Code and review   | –                                                     |
+| `lib/branches.js`                                                          | Code and review   | Issues, Home                                          |
+| `lib/runs.js`, `lib/run.js`, `lib/environments.js`, `lib/delivery.js`      | Runs and delivery | Code and review                                       |
+| `lib/issuegroups.js`, `lib/viewbar.js`, `lib/issuepanel.js`, `lib/plan.js` | Issues            | The shell, for a plan in a conversation               |
+| `lib/agent.js`, `lib/agentatwork.js`, `lib/task.js`                        | Agents            | Issues, Runs and delivery, Settings, Home             |
+| `lib/ui/`, `assets/ui/`, `lib/sentences/`, `lib/scroll.js`                 | The shell         | Every lane. A lane adds a builder with its first user |
+
+### The server's reads
+
+```mermaid
+flowchart LR
+  S0["Repository IDs<br/>on notifications"] --> S1["Repository<br/>statistics"]
+  K1["Code facts"] --> S1
+  S1 --> RH["Repository home"]
+  S1 --> EN["Environments,<br/>Runs"]
+  S3["Stops and spend"] --> EN
+  S3 --> BR["Branch,<br/>Branches list"]
+  S3 --> IS["Issue table,<br/>Issue, Epic"]
+  S3 --> AG["Agents, Agent,<br/>Task, Month"]
+  S3 --> S2["Today and<br/>list summaries"]
+  S2 --> TO["Root and Today,<br/>Repositories"]
+  S4["Merge data"] --> EN
+  S4 --> CO["Code"]
+  S5["Settings<br/>summaries"] --> SE["The settings' slices"]
+  S6["Conversation<br/>threads"] --> CP["Titles on the<br/>Conversation pages"]
+  K0["Provider<br/>addresses"] --> KB["Overview<br/>generator"]
+  KA["Overviews<br/>switch"] --> KB
+  KB --> RH
+  KB --> KC["Public<br/>overviews"]
+```
+
+| Slice                                                    | Brings                                                                                                                                                                                      |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Breaking-change check                                    | A check that fails when `api/openapi.yaml` breaks a client of `main`'s. [It comes before any new read](#rules-for-the-servers-reads)                                                        |
+| Page names                                               | The new pages in the list of `PageView.page`, in one early branch, or their timings are refused                                                                                             |
+| Repository IDs on notifications                          | Issues and tasks wake their repository's readers, not only their organization's                                                                                                             |
+| Stops and spend                                          | `BranchStops`, one schema of a branch's six stops, for lists, issues, epics and the branch's page; a branch's number on an issue; a task's issue; what an issue, an epic and an agent spent |
+| Today and list summaries                                 | What moves and what waits for the viewer across repositories, with no cap on what is weighed; the words of the lists                                                                        |
+| Merge data                                               | On a commit of `main`: its branch, number, size, approvals and when it went live                                                                                                            |
+| Settings summaries                                       | A line for each settings tile, and what a list needed a read a row for                                                                                                                      |
+| Conversation threads                                     | A thread's title, last message and participants, and a filter by resolved                                                                                                                   |
+| Repository statistics                                    | [What a repository is now, and its last 30 days](#the-statistics)                                                                                                                           |
+| Provider addresses                                       | The Git server calls model providers at the installation's own addresses                                                                                                                    |
+| Code facts                                               | [Languages, license, commits and the latest tag](#code-facts)                                                                                                                               |
+| Overviews switch · Overview generator · Public overviews | [The written overview](#the-written-overview)                                                                                                                                               |
+
+### The end
+
+**Audit** compares every screen with its drawing in both themes, walks the Console by keyboard, checks contrast and reduced motion, removes what no page uses any more, and reads the design pages through. It finds what slipped. It isn't where a dialog, a phone layout or a design page gets done.
+
+After it come the capabilities of [Later](./flow/later.mdx), each with a design of its own. Which come first is [open question 1](#open-questions).
+
+## Rules for the server's reads
+
+The [field table](./flow/fields.mdx) is what the reads are cut from. A field with no row isn't built, and a row that says Later isn't answered.
+
+- **A read merges just before the page that uses it.** The page's drawing settles what it answers. `/v1` only grows, so a field added too early stays for good.
+- **A check holds that promise.** There is none today, so the slice Breaking-change check comes before the first new read. It compares `api/openapi.yaml` with `main`'s, with a tool pinned to its version, and fails on a change that breaks a client.
+- **Every read has all its forms:** `api/openapi.yaml` first, GraphQL where the same object is there, an MCP tool or a listed exemption, its design page, and [the MCP server's](./mcp-server.mdx) when a tool changes.
+- **A visitor's answer leaves a closed field out.** It is absent, never zero and never empty, and the screen draws nothing for it. Each new table says whether visitors read it ([Public access](./public-access.mdx)).
+- **Each has tests for a member without the permission and for a visitor,** which look for what must not leak.
+- **What names a thing asks for that thing.** A task's issue is absent for a viewer who may not read the issue. An agent's and an organization's spend goes on counting everything, and names only what the viewer reads.
+- **It waits, or says it doesn't.** A read that a page follows answers an ETag, takes a wait and names the tables whose triggers wake it. A read over 30 days isn't followed: a waiting read computes its answer before it waits, so each open page would run it about four times a minute.
+- **When a merge went live** is answered for a branch's last merge alone, and only for merges since the migration that records it (`00165`). Before that it is absent. "Not delivered anywhere" is a value of its own, for a repository whose `main` nothing follows. "Live" means live in every environment that follows `main`, as Delivered does for an issue ([Issue management](./issue-management.mdx)).
+
+**One branch at a time touches the API.** `api/openapi.yaml`, `db/migrations` and `db/queries` generate code that two branches can't both change without a conflict, so at most one unmerged branch holds them. It merges `main` and generates again before it is pushed.
+
+**Migrations only add,** since the old release runs beside the new one during a rollout.
+
+| A migration that                           | Merges                                   |
+| ------------------------------------------ | ---------------------------------------- |
+| Adds a table, or a column that may be null | By auto-merge                            |
+| Replaces a trigger on a busy table         | Alone, with a `lock_timeout`             |
+| Changes rows that exist                    | Once the owner agrees, auto-merge off    |
+| Renames or drops                           | Never in the release that stops using it |
+
+A branch of the Console carries no migration, so it can be reverted by itself. The organization's Conversation page is the one exception: its file, its reserved slug, and the migration that moves a repository of that name can't be apart, because a test holds the reserved slugs equal to the pages.
+
+## The repository's home
+
+A repository opens on what it is. Its README leads. Beside it stand what moves now, the last 30 days, and a few facts. A repository without a README gets an overview that Cobranch writes from its files.
+
+### Code facts
+
+A loop in the Git server, beside the one that picks [icons](./repository-icons.mdx), works out what the code says of itself.
+
+| Fact                    | How                                                                                                                            | When unknown                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| Languages               | Bytes by a file's extension, without generated and vendored files ([as reviews leave them out](./reviews.mdx#generated-files)) | Absent                                      |
+| License                 | The text of `LICENSE` and its kin, matched to its SPDX name                                                                    | "None" and "not recognized" are two answers |
+| Commits, and since when | `main`'s count, and its first commit's date                                                                                    | Absent                                      |
+| The latest tag          | The newest, by its own date or its commit's                                                                                    | Absent                                      |
+
+- **Due by state, not by event:** a repository is due when `main`'s head or its tags aren't those its facts were computed at. A new repository, a push, a merge and a repository from before the change are all the same case.
+- **Never while someone pushes.** The push path doesn't wait for it, and a claim on the row keeps two replicas from doing one repository's work twice.
+- **Measured on the largest repository** at hand before it merges, since every existing repository is due at once on the first day.
+
+### The statistics
+
+Three reads, because they change, cost and open differently.
+
+| Read             | Answers                                                                                                                 | Followed                   | A visitor                                                                                           |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
+| The document     | The overview and [its state](#the-written-overview). The README stays with the files' own read                          | Yes                        | Absent until Public overviews                                                                       |
+| Now              | Whether `main` is live, the branches moving, those in the queue and those that need the viewer, issues open and blocked | Yes                        | Without the queue and what needs them; issues only where they may read them                         |
+| The last 30 days | Merges, push to live, runs and deliveries that succeeded, commits a day and by whom, code facts                         | No, read as the page opens | What a public repository shows, and it counts among [a visitor's costly reads](./public-access.mdx) |
+
+- **Push to live** runs from the push of the merged head to the end of its delivery. It is hidden where nothing follows `main`, and where every merge is from before the times are recorded.
+- **Commits fall into three groups,** by the account behind a commit's author: people, agents, and automation, which is every other. What a commit's trailers claim isn't read.
+- **"Latest tag",** never "release": a repository in Cobranch has tags, and no releases.
+- **Its query plans are checked** on data of production's size before it merges.
+
+### The written overview
+
+```mermaid
+flowchart LR
+  A["main moves,<br/>or a sweep"] --> D{"Due?"}
+  D -->|yes| C["Claim the row,<br/>make the digest"]
+  C --> S{"Same digest<br/>as last time?"}
+  S -->|yes| K["Keep the text,<br/>record the head"]
+  S -->|no| M["Ask the model,<br/>record its spend"]
+  M -->|an answer| T["Clean it<br/>and store it"]
+  M -->|none| F["Record the failure,<br/>keep the last text"]
+```
+
+A repository is **due** when all of this holds: `main` has a commit and no README, its organization has overviews on and a default model that counts, the row's head, model or prompt version isn't today's, some hours passed since the last text, and few enough tries failed at this head. So a missed notification, a crash and a new repository are the same case: a row that differs.
+
+| State         | When                                  | The page shows                                             |
+| ------------- | ------------------------------------- | ---------------------------------------------------------- |
+| –             | The repository has a README           | The README, and no word of overviews                       |
+| –             | `main` has no commit                  | How to push the first one, and no word of overviews        |
+| `off`         | The organization turned overviews off | No overview, and the switch for who may turn it on         |
+| `none`        | It has no default model that counts   | No overview, and the way to choose a model for who may     |
+| `writing`     | The first text is on its way          | That Cobranch is reading the code                          |
+| `written`     | It has a text                         | The text, the commit it was written from, and when         |
+| `failed`      | The last try got no usable answer     | The last text if there is one, and that a newer one failed |
+| `unavailable` | The installation has no Git server    | No overview                                                |
+
+- **A switch for the organization,** in Settings, Models, with the same in the REST API, GraphQL and MCP. It is audited and needs `org.manage`. Its text names the provider and says that source code is sent to it. Turned off, nothing more is sent, and the texts it wrote are deleted.
+- **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider from the day Overview generator is installed, until someone turns the switch off.
+- **One writer.** A row is claimed with `INSERT … ON CONFLICT` and a lease. The call's deadline is shorter than the lease, so a slow answer never finds another writer at work.
+- **It doesn't write at every push.** The files are boiled down to a digest: the tree, the manifests, the entry points, the largest files up to a limit. An unchanged digest is an unchanged text.
+- **What it spends is counted** whenever the provider reports it, the failed calls too, beside the icons' spend with its purpose named. It shows as the organization's.
+- **It says what it is:** written by a model, at which commit, and how to add a README, which replaces it.
+
+Four of these states are drawn first, because the file lacks them: `failed`; `off`, for someone who may turn it on and for someone who may not; `unavailable`; and what a visitor sees without an overview.
+
+**What could go wrong with it** is the reason it ships in three slices, closed to visitors until the last.
+
+| Threat                                                                                | What stops it                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A secret in the code reaches the provider                                             | Every file of the digest passes [the scanner's rules](./publication-check.mdx) first, and a file with a finding is left out                                                                                                |
+| Code goes to a provider nobody chose                                                  | It goes to the organization's own default model, at the address the installation gave for its provider, and only while the switch is on. The switch starts on, says so, and ships a slice before the first text is written |
+| A file tells the model what to write                                                  | The answer is only ever text on a page: it calls no tool, starts no task and sets nothing                                                                                                                                  |
+| The answer holds a link or a picture that sends a reader, or their address, somewhere | Pictures and raw HTML are taken out before it is stored. A link stays only if it is relative and its path is in the commit's tree                                                                                          |
+| A private repository's text becomes public                                            | The table is closed to visitors. Public overviews opens it together with the publication check that reads it, whose version goes up, so no check from before clears a repository any more                                  |
+| A text outlives what it was written from                                              | It is deleted when its commit leaves `main`, as when history is rewritten to take a secret out                                                                                                                             |
+| Cost runs away                                                                        | The hours between writings, the unchanged digest, the limit of failures, the digest's size                                                                                                                                 |
+
+## Tests and the browser job
+
+| Kind                                         | Holds                                                                                                                                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node tests of `lib/ui/` and `lib/sentences/` | Each builder's markup, name and states; each sentence for none, one, many, unknown and failed                                                                 |
+| Contract tests over the sources              | Every token and class a consumer names exists. Every directory of modules and styles is listed where it loads. No page's stylesheet names a component's class |
+| The browser job                              | What only a browser knows, on every address                                                                                                                   |
+| Go tests of each read                        | Its answer, a member without the permission, a visitor, what wakes it                                                                                         |
+
+**The browser job** starts Cobranch as an installation runs it: the binary and the Console that job `images` built, the seeds, HTTP/2 with a certificate, and a pinned Chromium. It opens every row of [Addresses](./flow/routes.mdx), light and dark, and fails on:
+
+- an error thrown on the page or written to the console, a module that didn't load, or a page without its landmarks;
+- a `var()` that names nothing;
+- more held requests than [the budget](#the-shell);
+- a `#message-` link that doesn't open exactly one message.
+
+It waits for the page to say it is drawn, never for a time. It starts as a job run by hand, then runs on each push, and only then is required, with its time kept under the slowest job the merge queue already waits for. It compares no pictures: those are for a person, in the branch's description.
+
+**Tests of what goes away.** No test of a behaviour is deleted without the one that takes its place being named in the branch.
+
+| Test today                                                                  | Becomes                                                                                                        | With                              |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `layers.test.js`                                                            | The order of the custom properties                                                                             | Island                            |
+| `tabbar.test.js`                                                            | The facets'                                                                                                    | Tokens for its sizes, then Facets |
+| `sidebarrail.test.js`, `subwindow.test.js`                                  | Gone with their functions, once the owner agrees ([S12, S24](./flow/functions.mdx#waiting-for-the-owners-yes)) | Island                            |
+| `sidebarissues.test.js`, `pulsingdots.test.js`                              | Tests of what the island's menus hold                                                                          | Island                            |
+| `readon.test.js`, `keepscroll.test.js`, `keepstate.test.js`, `swap.test.js` | The same, over `lib/scroll.js`'s fake                                                                          | Scrolling                         |
+
+**Demo data** stays out of the seeds the tests share: a separate set with people of its own, so no test meets one more member or one more run. Its runs and tasks have ended, since a queued one would be picked up and run. Its times count back from today.
+
+## How a slice ships
+
+1. **Its brief names** the addresses, the rows of the ledger, the fields, the drawings and the tests that are its own, and what it leaves alone.
+2. **The drawing comes first** for every state its rows call "Draw first".
+3. **Its server read merges,** and is live.
+4. **The branch:** at most about 3,000 changed lines, generated files aside. A review agent gives up past 5,000 ([Review agents](./review-agents.mdx)), and a person long before. The token files say they are generated: `tokens.css` in its first lines, `tokens.json` in `.gitattributes`.
+5. **Its description shows** each screen before, after and in Figma, at 1440 and 390, in both themes.
+6. **It merges through the queue,** and the next branch of the shell waits until a fixed list of pages was looked at live, signed in, in both themes.
+
+Three or four branches are open at once, at most: each merge makes the others merge `main` again, and be reviewed again.
+
+**When a merge breaks a running installation, all merging stops.** The merge is reverted through the queue, by the API rather than by the Console, which may be what broke. The fix comes after, as a new branch. Three slices are hard to take back:
+
+| Slice              | Why                                | So                                                                   |
+| ------------------ | ---------------------------------- | -------------------------------------------------------------------- |
+| Conversation pages | It moves a repository off its slug | Auto-merge stays off until the owner agrees, and it is fixed forward |
+| Tokens             | Every later restyle stands on it   | Nothing else of the look merges until its pages were looked at live  |
+| Island             | Every page's layout stands on it   | The same                                                             |
+
+## Decisions
+
+A date marks what the owner decided. The rest is this design's.
+
+| Decision                                                                                                      | Why                                                                                                                                                                | Rejected                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| The Console moves in place                                                                                    | Two consoles are two of every fix, and the second is never deleted                                                                                                 | A feature flag; a second tree of pages behind an address                                                       |
+| What the server lacks is built after the move (owner, 2026-12-28)                                             | The look lands on a stable base, and each capability then gets a design and a review of its own                                                                    | Each capability with its area, which makes every slice larger and the look later; leaving them out of the plan |
+| Today takes the Overview's place at `/<org>`, and `/` stays the home across organizations (owner, 2026-12-28) | Work happens in one organization at a time. `/` is where a person finds the others, and what is public ([Homepage](./homepage.mdx))                                | Today at `/`; Today beside the Overview, at an address of its own                                              |
+| The Month is at `/<org>/activity/month`                                                                       | `activity` is a page already, so no slug is reserved and no repository moves                                                                                       | `/<org>/month`                                                                                                 |
+| Tokens change in one branch                                                                                   | `sm`, `md` and `lg` mean other values in the new scale. One generated file can't hold both                                                                         | Alias names for a while; old and new names side by side; renaming first and changing the values after          |
+| Restyle by family, then the shell, then the pages                                                             | Each merge is coherent alone: the look first on a layout people know                                                                                               | A page at a time, old and new looks side by side for months; everything in one branch                          |
+| Look follows Figma, behaviour the written designs                                                             | Read as "Figma wins", the drawing would bring in rebase, squash and rollback by accident. Read as "the designs win", it would forbid the redesign                  | One rule for both                                                                                              |
+| One owner of the message IDs                                                                                  | A link must open one element, and a draft must survive a redraw                                                                                                    | A board in each page, moved with it                                                                            |
+| The bar and the island are not popovers                                                                       | A popover holds every redraw while it is open, and these always are                                                                                                | Marking the ask bar as `.app-popover`                                                                          |
+| The document scrolls                                                                                          | A phone's own bars hide, anchors and find work as anywhere, and the island floats over it                                                                          | An inner scroller under the island                                                                             |
+| No comparison of pixels in CI                                                                                 | Fonts, times and data move pixels, so the job would cry wolf until nobody listens                                                                                  | Pictures approved by hand on every branch                                                                      |
+| Each slice finishes its own dialogs, phone and pages of design                                                | A sweep at the end meets a hundred half-done screens, and the designs lie until then                                                                               | A slice for dialogs, one for phones, one for the design pages                                                  |
+| Three reads for a repository's home                                                                           | They wake at different times, cost differently and hide different fields                                                                                           | One `/overview` operation                                                                                      |
+| Overviews start on, wherever a default model is set (owner, 2026-12-28)                                       | A repository without a README opens on one. The [icons](./repository-icons.mdx) already send a README to that model, and the setting says that source code is sent | Off until someone turns them on                                                                                |
+| The overview is written by a loop over state                                                                  | The next pass finds whatever an event, a crash or an outage missed                                                                                                 | Written while a push waits; a task of an agent; the push worker, which can't read objects                      |
+| The palette finds names alone                                                                                 | Search needs an index that follows every permission                                                                                                                | A search box that finds some things and says nothing of the rest                                               |
+
+The written decisions this design reverses, with who agreed, are in [Reversed decisions](./flow/reversed-decisions.mdx).
+
+## Security and failure modes
+
+- **A read tells too much.** Every new number can count what its reader may not see. The rules above say what is absent, each read has its tests for a member and a visitor, and the database's own policies stay beneath them ([Tenant isolation](./tenant-isolation.mdx), [Public access](./public-access.mdx)).
+- **A message goes to the wrong readers.** The bar is private on some pages and shared on others. It says which before anything is typed, and there is none where the page's composer shows.
+- **The consent page loses a warning.** What it says are rows of [the ledger](./flow/functions.mdx) (P14 to P19), and its tests hold each.
+- **A page stays blank.** The browser job fails on a module or a token that is missing. In a browser, a load that fails tries again ([Console](./console.mdx)), as today.
+- **Pages stop updating.** A guard that never lets go shows nothing wrong. A test holds a page's redraw while the bar and a menu of the island are open, and expects it to come.
+- **Held requests starve a page.** The budget holds in the browser job. An installation whose REST API is behind a proxy that speaks only HTTP/1.1 sees slow pages, today and after.
+- **The model is down, or answers nonsense.** The last overview stays, with its commit. The state says it failed, and nothing else on the page waits for it.
+- **An organization has no model, or an installation has no Git server.** The page says there is no overview. It shows no error.
+
+## Rollout
+
+Nothing is switched on at the end: each merge is the rollout of its slice. An installation that follows `main` changes a little with each. One that updates now and then gets however much is done, which is why each merge must stand alone.
+
+- **What people notice first** is Tokens, then Island, then their pages, lane by lane.
+- **What an administrator does:** serve the REST API and the Console over HTTP/2, and tell the organizations about overviews before Overview generator is installed, since they start on. The switch comes a slice earlier, so an organization can turn it off before any code is sent. An installation that takes both slices in one upgrade has no such time between. An upgrade needs nothing else.
+- **What each slice updates here:** the slice's rows in the four tables, and this page when what shipped differs. When Audit is done, the parts of this page that still matter move to [Console](./console.mdx) and the [design system](./design-system.mdx), and this page stays as the record of the move.
+
+## Open questions
+
+Work goes on with the recommendation until the owner answers. What can't be taken back waits for the answer.
+
+| #   | Question                                                                                                                                                                                         | Recommendation                                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Which capabilities of [Later](./flow/later.mdx) come first after the move, and is asking a person for a review ([L17](./flow/later.mdx)) among them? Today agents can be asked and people can't  | Budgets and wakes (L5 to L7), then kinds of comments (L16) and people as reviewers (L17)                                                                                                           |
+| 2   | What do the statistics call things?                                                                                                                                                              | "Push to live" from the merged head's push, hidden where it can't be known. Three groups of commits, by their author. "Latest tag"                                                                 |
+| 3   | May the organization's Conversation page take the address `/<org>/conversation`? A repository of that name moves to another                                                                      | Yes: a repository keeps answering its API and Git addresses under the old name, and only its page's address changes                                                                                |
+| 4   | Seven functions are proposed to go: the window of ten repositories, the counts beside the sections, the folded sidebar, the pinned conversation, a line of the pane, and two pieces of dead code | [Yes to each](./flow/functions.mdx#waiting-for-the-owners-yes), one by one                                                                                                                         |
+| 5   | Where Figma clashes with a rule that means something: violet for what isn't an agent's, two filled buttons on a view, a task's steps folded, archiving without typing the name, no credit line   | [Keep the written rule](./flow/reversed-decisions.mdx#look-against-a-rule-with-a-meaning-where-the-owner-decides), and correct the drawing. An agent's violet button may stand beside the blue one |
+| 6   | Three smaller ones: comments leave the issues' side panel (W17), Estimate reads Size on screen (W19), and `fg/subtle`, kept for placeholders so far, holds times and captions (W12)              | The panel gets a way to its comments. "Size", with `estimate` kept in the API. Yes for `fg/subtle`, once its new values are measured to pass AA in both themes                                     |

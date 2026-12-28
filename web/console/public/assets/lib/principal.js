@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { authorAvatar, avatar, icon, machineAvatar } from "./icons.js";
+import { showPopover } from "./popovers.js";
 import { cardPlace, mentioned, principalKind, principalPath, shownPrincipal } from "./principaldata.js";
 import { agents, agentsOrg, base } from "./state.js";
 
@@ -138,7 +139,7 @@ function showCard(anchor, s, frame) {
   card = cardOf(s);
   card.addEventListener("mouseenter", () => clearTimeout(closing));
   card.addEventListener("mouseleave", closeSoon);
-  document.body.append(card);
+  showPopover(card, frame || anchor);
   const at = anchor.getBoundingClientRect(), offset = frame ? frame.getBoundingClientRect() : { top: 0, left: 0 };
   const rect = { top: at.top + offset.top, bottom: at.bottom + offset.top, left: at.left + offset.left };
   const place = cardPlace(rect, card.getBoundingClientRect(), { width: document.documentElement.clientWidth, height: window.innerHeight });

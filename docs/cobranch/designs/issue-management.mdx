@@ -577,7 +577,7 @@ flowchart LR
 - **The panel and the page share their parts,** in `lib/issue.js`, so the two always show and edit an issue the same way. The panel's identifier links to the page.
 - **The address names the one issue selected,** as `?issue=ACME-42`. A link with it opens the panel, even for an issue that the view's filter hides. Reset and Save keep it. A selection of several isn't in the address.
 - **Holding an arrow key reads only the issue it stops at.** The panel waits a fifth of a second before it reads the next selection.
-- **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while a menu or a dialog is open. An issue that leaves the view stays in the panel until the selection changes.
+- **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while any dialog, or a menu of the page, is open. An issue that leaves the view stays in the panel until the selection changes.
 - **Mixed isn't a value.** Picking one in its menu sets it on every issue. An issue that has it already isn't changed.
 - **Labels add up.** A label that only some of the issues carry shows a dash. Left alone, each issue keeps what it has. Checked, every issue gets it. Unchecked after that, none has it.
 - **An agent is offered** only when it works in the repository of every issue selected.
@@ -627,7 +627,7 @@ sequenceDiagram
 - **A row that leaves the filter goes. A card that changes status moves** to its new column.
 - **The viewer's own change shows at once.** If the save is refused because someone changed the issue first, the row goes back and shows the newer values.
 - **The table is live since slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It follows the view's groups, and the pages of the groups in sight. A group that is closed or scrolled out of sight is no longer followed, and is read again when it comes back. So a view with many groups holds few reads open.
-- **The board is live since slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). It follows each column's cards as the table follows its groups. A change that arrives during a drag, or while a menu is open, shows once it ends.
+- **The board is live since slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). It follows each column's cards as the table follows its groups. A change that arrives during a drag, or while a menu of the page is open, shows once it ends.
 - **A cell shows its new value at once,** with a spinner until the save ends. The row moves to its new group once the change saved.
 - **The server answers a view.** It filters, groups and sorts. The Console holds only what it shows, so a view of ten thousand issues opens as fast as one of ten.
 

@@ -4,6 +4,7 @@
 
 import { answer } from "./api.js";
 import { changeSettled, pause, untilShown, watchLists as watchRead } from "./listchange.js";
+import { pageCovered } from "./popovers.js";
 import { previewHeaders } from "./preview.js";
 import { config, follows } from "./state.js";
 
@@ -21,14 +22,17 @@ export async function readTagged(path, tag = null, wait = 0, signal = undefined)
   return { data: await answer(r), tag: etag };
 }
 
+// pageFilter selects the page's filter, its search field; the shell may hold a search field of its own.
+const pageFilter = 'main.page input[type="search"]';
+
 // keepingFilter draws the page again with draw, keeping what the viewer typed in its filter, and the filter's focus: a
 // page that follows its lists draws itself again once one changes, which may be while the viewer filters it.
 export async function keepingFilter(draw) {
-  const old = document.querySelector('input[type="search"]');
+  const old = document.querySelector(pageFilter);
   const query = old ? old.value : "";
   const focused = !!old && document.activeElement === old;
   await draw();
-  const filter = document.querySelector('input[type="search"]');
+  const filter = document.querySelector(pageFilter);
   if (!filter) return;
   if (query) {
     filter.value = query;
@@ -57,11 +61,11 @@ export async function followLists(lists, still, onChange, options = {}) {
 // typed are the kinds of the page's fields that take text, its filter aside.
 const typed = (el) => el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["search", "checkbox", "radio", "button", "submit", "reset", "hidden"].includes(el.type));
 
-// writing reports whether the viewer is in the middle of something a draw would lose: a dialog or a menu open, the
-// focus in one of the page's fields that takes text other than its filter, or such a field holding what the viewer
-// typed and hasn't saved, which differs from the value the page drew it with (its defaultValue).
+// writing reports whether the viewer is in the middle of something a draw would lose: any dialog, or a menu of the page,
+// open; the focus in one of the page's fields that takes text other than its filter; or such a field holding what the
+// viewer typed and hasn't saved, which differs from the value the page drew it with (its defaultValue).
 function writing() {
-  if (document.querySelector("dialog[open], .app-popover")) return true;
+  if (pageCovered()) return true;
   const el = document.activeElement;
   if (el && el.closest("main.page") && (el.isContentEditable || el.tagName === "SELECT" || typed(el))) return true;
   return [...document.querySelectorAll("main.page input, main.page textarea")].some((f) => typed(f) && !f.disabled && f.value !== f.defaultValue);
