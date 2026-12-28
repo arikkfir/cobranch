@@ -6,7 +6,7 @@ import { api } from "./api.js";
 import { formField, showError, showHelp, textField } from "./ui/forms.js";
 import { usernameMaxLength, usernameRules, usernameShape, usernameVerdict } from "./usernamedata.js";
 
-// usernameField is a username's Input, under label and over help that says what it takes, then whether the name typed
+// usernameField is a username's Form field, under label and over help that says what it takes, then whether the name typed
 // is free, taken or of the wrong shape, asking the REST API a moment after the viewer stops typing: value is the name
 // it starts with, own the principal's username now, which counts as free and of which it says ownHelp, and note what
 // it adds to a name that may be taken. Its check() answers whether the name typed may be sent, once the REST API

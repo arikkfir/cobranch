@@ -674,7 +674,7 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .section-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
 
-/* Filters: the row over a list or table: a 320px search Input on the left, and its controls, then its count in Caption,
+/* Filters: the row over a list or table: a 320px Search field on the left, and its controls, then its count in Caption,
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .filters-search { flex: 0 1 320px; margin-right: auto; }
