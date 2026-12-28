@@ -5,7 +5,8 @@
 #   dev/stack.sh down   stops it and deletes its data
 #
 # STACK_PORT is the port of localhost it answers at, 8443 by default. The checkout's directory names the stack, so
-# checkouts run side by side on ports of their own; COMPOSE_PROJECT_NAME names it otherwise.
+# checkouts run side by side on ports of their own; COMPOSE_PROJECT_NAME names it otherwise, as the second of two
+# checkouts whose directories have the same name needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export STACK_PORT="${STACK_PORT:-8443}"
@@ -21,8 +22,10 @@ case "${1:-}" in
     sh web/console/vendor/build.sh "$PWD/bin/stack/vendor"
     # Where the Console's container mounts them, inside its read-only files.
     mkdir -p web/console/public/assets/vendor
-    docker compose --file dev/compose.yaml up --detach --wait --force-recreate front
-    echo "Cobranch is at https://localhost:$STACK_PORT"
+    # Every container anew: Compose sees no change in a running one whose binary or modules were built again, and it
+    # would keep the old ones.
+    docker compose --file dev/compose.yaml up --detach --wait --force-recreate --always-recreate-deps front
+    echo "Cobranch is at https://localhost:$STACK_PORT, as Compose project $COMPOSE_PROJECT_NAME"
     ;;
   down)
     docker compose --file dev/compose.yaml down --volumes
