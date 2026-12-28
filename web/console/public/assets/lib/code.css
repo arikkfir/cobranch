@@ -36,7 +36,7 @@
 .file-thread-lines:hover { text-decoration: underline; }
 .file-thread-title { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; white-space: nowrap; }
 .file-thread-when { flex: none; min-width: 72px; color: var(--color-fg-muted); font: var(--text-small-regular); text-align: right; white-space: nowrap; }
-.file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: end; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
+.file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: start; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
 .file-thread-message, .file-thread-form-footer { grid-column: 1 / -1; }
 .file-thread-form-footer { display: flex; justify-content: flex-end; }
 
