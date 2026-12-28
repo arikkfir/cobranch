@@ -82,7 +82,6 @@ th.number, td.number { text-align: right; white-space: nowrap; }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4) var(--space-12); }
 .picks label { display: flex; gap: var(--space-6); align-items: center; font: var(--text-body-small); }
 .picks label code { font: var(--text-code-small); }
-.picks input { width: auto; }
 .scroll { overflow-x: auto; }
 pre.message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-code-medium); color: var(--color-fg-default); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-6) var(--space-16); margin: 0; }
@@ -94,7 +93,6 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .title { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
 .title h2 code { font: var(--text-code-large); overflow-wrap: anywhere; }
 .why { display: flex; gap: var(--space-8); align-items: flex-start; padding: var(--space-12); border-radius: var(--radius-lg); border: 1px solid var(--tone-border); background: var(--tone-bg); color: var(--tone-fg); }
-.why p { color: inherit; }
 .why strong { font-weight: 600; }
 .spacer { flex: 1; }
 .tabs { display: flex; gap: var(--space-4); }
