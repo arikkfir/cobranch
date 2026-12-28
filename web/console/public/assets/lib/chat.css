@@ -21,6 +21,7 @@
 .message .body table, .chat-message-body table { border-collapse: collapse; display: block; overflow-x: auto; }
 .message .body th, .message .body td, .chat-message-body th, .chat-message-body td { padding: var(--space-4) var(--space-8); border: 1px solid var(--color-border-default); }
 .chat-message-body th { color: var(--color-fg-muted); font: var(--text-label-small); text-align: left; }
-/* A task's box takes a line of its own, above the task. */
+/* A task's box takes a line of its own, above the task, where a document's stands before it (lib/markdown.js): a
+   message's own look, until its tasks are drawn as a document's. */
 .chat-message-body input { width: 100%; }
 .message .text { white-space: pre-wrap; overflow-wrap: anywhere; }

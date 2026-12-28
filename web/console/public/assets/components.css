@@ -511,8 +511,10 @@ a.tag:hover { text-decoration: underline; }
 
 /* Card: the bordered surface every in-page list, table and form sits in, with an optional header of a title, a count
    or state, and an action, such as a link (View all). A table or list alone is its own card, so in a card it drops its
-   border. A form's card sets its parts space/8 apart. */
+   border. */
 .card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-bg-surface); overflow: hidden; }
+/* The 8px between the parts of a form's card aren't Figma's: these cards' own look, until they are drawn as Figma draws
+   them. */
 form.card { gap: var(--space-8); }
 .card-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-subtle); }
 .card-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
@@ -573,8 +575,7 @@ a.file-row-name:hover { text-decoration: underline; }
 
 /* Swatch: one colour to pick for a label, drawn as the Tag it gives, in a wrapping row, padded inside 1px of
    transparent border; State=Chosen (.is-chosen) rings it 2px in border/focus, 1px over that border and 1px outside it,
-   and its Tag shows the check. Its radio stays out of sight but takes the keyboard, and the name in its Tag is in
-   Caption muted. */
+   and its Tag shows the check. Its radio stays out of sight but takes the keyboard. */
 .swatches { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .swatch { position: relative; display: inline-flex; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-md); cursor: pointer; }
 .swatch > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -582,6 +583,8 @@ a.file-row-name:hover { text-decoration: underline; }
 .swatch:has(> input:focus-visible) { box-shadow: var(--shadow-focus-ring); }
 .swatch.is-chosen:has(> input:focus-visible) { box-shadow: 0 0 0 1px var(--color-border-focus), var(--shadow-focus-ring); }
 .swatch:not(.is-chosen) > .tag > .icon { display: none; }
+/* Figma draws the name in a swatch's Tag in the Tag's own text and tone. Caption muted is the label dialog's own look,
+   until it is drawn as Figma draws it. */
 label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--text-caption); }
 
 /* Fact row: one property of an object, in a card of them (an issue's, beside it): its label in Body/Small muted in a
