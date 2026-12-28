@@ -1,0 +1,14 @@
+{
+  "home": { "user": "owner", "paths": ["/", "/acme", "/acme/activity"] },
+  "issues": { "user": "owner", "paths": ["/acme/issues", "/acme/issues/views/board", "/acme/issues/ACME-2"] },
+  "repository": { "user": "owner", "paths": ["/acme/repos", "/acme/website/tree/main/docs", "/acme/website/blob/main/README.md", "/acme/website/commits/main"] },
+  "branch": { "user": "owner", "paths": ["/acme/website", "/acme/website/branches/feature/search"] },
+  "runs": { "user": "owner", "paths": ["/acme/website/runs", "/acme/website/environments"] },
+  "agents": { "user": "owner", "paths": ["/acme/agents", "/acme/artifacts"] },
+  "organization-settings": { "user": "owner", "paths": ["/acme/settings", "/acme/settings/members", "/acme/settings/roles", "/acme/settings/api-keys", "/acme/settings/secrets", "/acme/settings/models", "/acme/settings/webhooks"] },
+  "repository-settings": { "user": "owner", "paths": ["/acme/website/settings", "/acme/website/settings/access", "/acme/website/settings/secrets"] },
+  "account": { "user": "owner", "paths": ["/settings", "/settings/preferences"] },
+  "components": { "user": "owner", "paths": ["/help/components"] },
+  "welcome": { "user": "newcomer", "paths": ["/", "/new"] },
+  "sign-in": { "user": null, "paths": ["/sign-in"] }
+}

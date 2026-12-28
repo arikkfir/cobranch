@@ -7,6 +7,9 @@
 /web/console/node_modules/
 # Where the local stack mounts what the Console serves from npm (dev/stack.sh)
 /web/console/public/assets/vendor/
+# Playwright, and the pictures it takes of the Console (web/console/tools/shots/README.md)
+/web/console/tools/shots/node_modules/
+/web/console/tools/shots/pictures/
 
 # Test and coverage output
 *.test
