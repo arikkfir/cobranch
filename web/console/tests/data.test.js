@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
   tableRow } from "../public/assets/lib/ui/data.js";
@@ -142,4 +143,12 @@ test("the arrow keys, Home and End move between the days of Bars, which stays on
       assert.deepEqual([days.indexOf(document.activeElement), days.map((day) => day.getAttribute("tabindex")), prevented], [want, days.map((_, i) => (i === want ? "0" : "-1")), taken]);
     });
   }
+});
+
+test("a day near both ends of a short chart keeps its tooltip over its bar", () => {
+  const ends = rulesOf(sourceOf("ui/data.css")).map(({ selectorText }) => selectorText).filter((selectorText) => /^\.bars-day:nth-(last-)?child/.test(selectorText));
+  assert.deepEqual(ends, [
+    ".bars-day:nth-child(-n + 5):not(:nth-last-child(-n + 5)):is(:hover, :focus-visible)::after",
+    ".bars-day:nth-last-child(-n + 5):not(:nth-child(-n + 5)):is(:hover, :focus-visible)::after",
+  ]);
 });
