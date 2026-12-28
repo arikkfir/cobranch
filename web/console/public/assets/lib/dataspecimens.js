@@ -66,6 +66,7 @@ const heads = () => {
 const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
   ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
   ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
+  ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
   ["Two lines with agent", cell(cellLed(avatar("Builder", true, 32), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
   ["Issue", cell(cellIssue([statusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [tag("warning", "Blocked by KF-57")]), { wide: true })],

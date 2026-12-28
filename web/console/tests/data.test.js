@@ -91,6 +91,8 @@ for (const { name, drawn, markup } of [
   { name: "a dash for nothing in a cell", drawn: cellNothing(), markup: `<span class="cell-unassigned">\u2013</span>` },
   { name: "words for nobody in a cell", drawn: cellNothing("Unassigned", { title: "Nobody" }), markup: `<span class="cell-unassigned" title="Nobody">Unassigned</span>` },
   { name: "two lines in a cell", drawn: cellLines("deploy", "Pushes tags"), markup: `<span class="cell-lines"><span class="cell-line">deploy</span> <span class="cell-line-more">Pushes tags</span></span>` },
+  { name: "three lines in a cell", drawn: cellLines("Run #41", "The log of test", "Why: rotated"),
+    markup: `<span class="cell-lines"><span class="cell-line">Run #41</span> <span class="cell-line-more">The log of test</span> <span class="cell-line-more">Why: rotated</span></span>` },
   { name: "a second line that has nothing to say", drawn: cellLines("deploy", ""), markup: `<span class="cell-lines"><span class="cell-line">deploy</span></span>` },
   { name: "an icon before a cell's words", drawn: cellLed(icon("bot"), "Builder"), markup: `<span class="cell-led">${glyph("bot")}Builder</span>` },
   { name: "an icon before a cell's words, both a link", drawn: cellLed(icon("bot"), "Builder", { href: "/builder" }), markup: `<a class="cell-led" href="/builder">${glyph("bot")}Builder</a>` },

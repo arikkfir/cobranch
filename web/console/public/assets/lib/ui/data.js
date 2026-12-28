@@ -166,8 +166,9 @@ export const actionsCell = cellOf("cell-actions");
 
 // What a cell holds besides words. cellNothing stands for nobody, or for nothing: a dash unless words say it better.
 export const cellNothing = (words = "\u2013", attrs = {}) => h("span", { class: "cell-unassigned", ...attrs }, words);
-// cellLines are two lines: what the row is about, words or code, over what else there is to say of it, when there is.
-export const cellLines = (first, second = null) => h("span", { class: "cell-lines" }, h("span", { class: "cell-line" }, first), second ? [" ", h("span", { class: "cell-line-more" }, second)] : null);
+// cellLines are a cell's lines: what the row is about, words or code, over one or two more of what else there is to say
+// of it. One that says nothing isn't drawn.
+export const cellLines = (first, ...more) => h("span", { class: "cell-lines" }, h("span", { class: "cell-line" }, first), more.filter(Boolean).map((line) => [" ", h("span", { class: "cell-line-more" }, line)]));
 // cellLed is content after an avatar or an icon, a link where it has an href.
 export const cellLed = (lead, content, { class: layoutClass, ...attrs } = {}) => h(attrs.href ? "a" : "span", { class: classes("cell-led", layoutClass), ...attrs }, lead, content);
 // cellIssue is an issue in one line: its icons, the link of its key, its subject, which is cut before the rest, and marks.

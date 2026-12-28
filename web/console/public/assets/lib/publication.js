@@ -222,19 +222,22 @@ function decisionBadge(f, whoIs) {
 // logFindingsPath is where the API keeps what a repository's runs' logs held that looks like a secret.
 export const logFindingsPath = (org, repo) => "/orgs/" + org.slug + "/repos/" + repo.slug + "/log-findings";
 
+// logFindingRow is the row of f, a log finding that list's page shows: what found it, the log that holds it over why it
+// was decided, once it is, and its decision, with Mark fixed and Dismiss, which ask why, or Reopen.
+export const logFindingRow = (f, { list, at, whoIs, fail }) => tableRow([
+  cell(found(f)),
+  cell(cellLines(h("a", { href: at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), "data-nav": "" }, "Run #" + f.runNumber),
+    h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
+    f.reason ? "Why: " + f.reason : null)),
+  cell(decisionBadge(f, whoIs)),
+  actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
+    : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })])]);
+
 // logFindingsSection is Settings · Publication's section of a public repository's log findings, from first, the newest
-// page: what its runs' logs held that looks like a secret since it turned public, newest first, each with the log that
-// holds it, why it was decided, and Mark fixed and Dismiss, which ask why, or Reopen; Older findings lists the next
-// page, and stops the page following what it shows, which a draw would drop.
+// page: what its runs' logs held that looks like a secret since it turned public, newest first; Older findings lists the
+// next page, and stops the page following what it shows, which a draw would drop.
 function logFindingsSection(list, first, at, whoIs, fail) {
-  const row = (f) => tableRow([
-    cell(found(f)),
-    cell(cellLines(h("a", { href: at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), "data-nav": "" }, "Run #" + f.runNumber),
-      h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
-      f.reason ? "Why: " + f.reason : null)),
-    cell(decisionBadge(f, whoIs)),
-    actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
-      : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })])]);
+  const row = (f) => logFindingRow(f, { list, at, whoIs, fail });
   const body = tableBody(first.data.findings.map(row));
   let next = first.next;
   const older = ghostButton("Older findings", { size: "xs", class: "publication-older", hidden: !next, onclick: async () => {
