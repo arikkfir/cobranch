@@ -22,7 +22,7 @@ index fe5c528..7c0b151 100644
 +  return Math.floor(subtotal(lines) * (1 - discount));
  }
 diff --git a/src/basket.test.js b/src/basket.test.js
-index 03cc769..b1aa42e 100644
+index 0ab46f5..acd39f6 100644
 --- a/src/basket.test.js
 +++ b/src/basket.test.js
 @@ -14,3 +14,7 @@ test('a line costs its price times its count', () => {

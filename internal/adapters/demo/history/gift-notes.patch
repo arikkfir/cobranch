@@ -3,7 +3,7 @@ Subject: Let a box carry a gift note
 The packers print it on a card of four lines, so longer notes are cut.
 
 diff --git a/index.html b/index.html
-index 0ba7f3b..0759ac1 100644
+index 765e5ac..48cd962 100644
 --- a/index.html
 +++ b/index.html
 @@ -13,5 +13,9 @@

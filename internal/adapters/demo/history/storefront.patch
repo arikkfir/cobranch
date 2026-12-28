@@ -107,7 +107,7 @@ index 0000000..6350ab9
 +      targetPort: 8080
 diff --git a/index.html b/index.html
 new file mode 100644
-index 0000000..0ba7f3b
+index 0000000..765e5ac
 --- /dev/null
 +++ b/index.html
 @@ -0,0 +1,17 @@
@@ -122,7 +122,7 @@ index 0000000..0ba7f3b
 +  <body>
 +    <h1>Fruit boxes, picked this morning</h1>
 +    <ul class="boxes">
-+      <li data-price="1890">Apples and pears</li>
++      <li data-price="1895">Apples and pears</li>
 +      <li data-price="2450">Stone fruit</li>
 +      <li data-price="3200">The whole orchard</li>
 +    </ul>
@@ -164,7 +164,7 @@ index 0000000..fe5c528
 +}
 diff --git a/src/basket.test.js b/src/basket.test.js
 new file mode 100644
-index 0000000..03cc769
+index 0000000..0ab46f5
 --- /dev/null
 +++ b/src/basket.test.js
 @@ -0,0 +1,16 @@
@@ -178,7 +178,7 @@ index 0000000..03cc769
 +});
 +
 +test('a line costs its price times its count', () => {
-+  assert.equal(subtotal([{ price: 1890, count: 2 }]), 3780);
++  assert.equal(subtotal([{ price: 1895, count: 2 }]), 3790);
 +});
 +
 +test('five boxes take a tenth off', () => {

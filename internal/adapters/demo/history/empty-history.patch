@@ -14,7 +14,7 @@ index a68bef9..0b2f8c0 100644
 +  return JSON.parse(storage.getItem(key) ?? '[]');
  }
 diff --git a/src/orders.test.js b/src/orders.test.js
-index 4febbfd..cf459df 100644
+index de3eda9..2e66e79 100644
 --- a/src/orders.test.js
 +++ b/src/orders.test.js
 @@ -15,3 +15,7 @@ test('the newest order comes first', () => {

@@ -24,7 +24,7 @@ index 0000000..a68bef9
 +}
 diff --git a/src/orders.test.js b/src/orders.test.js
 new file mode 100644
-index 0000000..4febbfd
+index 0000000..de3eda9
 --- /dev/null
 +++ b/src/orders.test.js
 @@ -0,0 +1,17 @@
@@ -41,7 +41,7 @@ index 0000000..4febbfd
 +
 +test('the newest order comes first', () => {
 +  const storage = shelf();
-+  remember([{ price: 1890, count: 1 }], new Date('2026-05-04T09:00:00Z'), storage);
++  remember([{ price: 1895, count: 1 }], new Date('2026-05-04T09:00:00Z'), storage);
 +  remember([{ price: 2450, count: 2 }], new Date('2026-05-11T09:00:00Z'), storage);
 +  assert.deepEqual(history(storage).map((order) => order.placedAt), ['2026-05-11T09:00:00.000Z', '2026-05-04T09:00:00.000Z']);
 +});
