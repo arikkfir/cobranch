@@ -31,12 +31,12 @@ func textTokens(styles []textStyle) (string, error) {
 		if tracking == "normal" {
 			tracking = "0px"
 		}
-		font, err := fontKind(s)
+		kind, err := fontKind(s)
 		if err != nil {
 			return "", err
 		}
 		name := "--text-" + slug(s.Name)
-		fmt.Fprintf(&b, "  %s: %d %s/%s var(--font-%s);\n  %s-tracking: %s;\n", name, weight, px(s.Size), line, font, name, tracking)
+		fmt.Fprintf(&b, "  %s: %d %s/%s var(--font-%s);\n  %s-tracking: %s;\n", name, weight, px(s.Size), line, kind, name, tracking)
 	}
 	return b.String(), nil
 }
@@ -51,14 +51,15 @@ func effectTokens(styles []effectStyle, kinds map[string]string) (string, error)
 		if len(s.Effects) == 0 {
 			return "", fmt.Errorf("effect style %s has no visible effect", s.Name)
 		}
-		var shadows, blurs []string
+		var shadows []string
+		blur := ""
 		for _, e := range s.Effects {
 			value, err := effectValue(e, kinds)
 			if err != nil {
 				return "", fmt.Errorf("effect style %s: %w", s.Name, err)
 			}
 			if e.Type == "BACKGROUND_BLUR" {
-				blurs = append(blurs, value)
+				blur = value
 			} else {
 				shadows = append(shadows, value)
 			}
@@ -66,8 +67,8 @@ func effectTokens(styles []effectStyle, kinds map[string]string) (string, error)
 		if len(shadows) > 0 {
 			fmt.Fprintf(&b, "  --shadow-%s: %s;\n", slug(s.Name), strings.Join(shadows, ", "))
 		}
-		if len(blurs) > 0 {
-			fmt.Fprintf(&b, "  --blur-%s: %s;\n", slug(s.Name), strings.Join(blurs, " "))
+		if blur != "" {
+			fmt.Fprintf(&b, "  --blur-%s: %s;\n", slug(s.Name), blur)
 		}
 	}
 	return b.String(), nil

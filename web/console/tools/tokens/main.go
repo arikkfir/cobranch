@@ -1,9 +1,10 @@
 // Command tokens writes the Console's tokens.css from tokens.json, the design system's tokens as figma-export.js
 // exports them from the Figma file: every variable under the CSS name its codeSyntax gives it, each mode but the first
 // (Dark) in the blocks that the system's theme or the person's choice turns on, every text style as a font shorthand
-// with its letter-spacing, and every effect style as a box-shadow, a backdrop-filter's blur, or both. The Figma file is
-// the source of truth, so tokens.css is never edited by hand: go generate in web/console/tools runs this, and CI fails
-// when tokens.css differs from what it writes.
+// with its letter-spacing, and every effect style as a box-shadow, a backdrop-filter's blur, or both.
+// The Figma file is the source of truth, so tokens.css
+// is never edited by hand: go generate in web/console/tools runs this, and CI fails when tokens.css differs from what
+// it writes.
 //
 //	go run ./tokens tokens.json ../public/assets/tokens.css
 package main
