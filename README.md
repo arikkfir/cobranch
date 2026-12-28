@@ -38,6 +38,7 @@ One repository holds every part of Cobranch, laid out as the [technical architec
 | `docs/cobranch/` | The designs, as MDX pages, the walk-throughs of the codebase and the root-cause write-ups |
 | `.claude-plugin/`, `claude/plugin/` | Claude Code's plugin: the marketplace file, and the plugin with its connection to cobranch.app's MCP server and its skills ([the guide](docs/cobranch/guides/claude-code.md)) |
 | `cobranch.yaml`, `ci/` | The jobs and delivery cobranch.app runs, and their scripts |
+| `dev/` | The local stack: one command runs a checkout on the demo data ([below](#the-local-stack)) |
 
 ## Development
 
@@ -55,6 +56,19 @@ golangci-lint run ./...                # the house rules' linters (.golangci.yml
 go build -o bin/ ./cmd/...             # bin/cobranch
 bin/cobranch version
 ```
+
+### The local stack
+
+One command builds the checkout and runs it on the demo data: PostgreSQL, the REST, GraphQL, Auth and Git servers, the push worker and the Console. It takes Go, Node 22 or later and Docker with Compose, and answers once every part serves:
+
+```bash
+dev/stack.sh up      # https://localhost:8443, with a certificate it signs itself; sign in as one of the demo users
+dev/stack.sh down    # stops it and deletes its data
+```
+
+An edit under `web/console/public/` shows when the page loads again. For any other change run `dev/stack.sh up` again, which keeps the data. `STACK_PORT` picks another port. A stack takes its checkout's directory's name, so a branch and `main`, each in a worktree of its own, run side by side on two ports; a browser profile is signed in to one of them at a time, since cookies don't tell ports apart. `docker compose -p <directory> logs rest-server` shows a server's log. Nothing in the stack runs jobs, delivers or works agents' tasks ([the design](docs/cobranch/designs/repository.mdx#the-local-stack)).
+
+### Each workload by hand
 
 The workloads read `COBRANCH_` variables. `migrate` brings a database's schema to the build's version and exits; each
 server needs the database, and turns ready once the schema is at that version. The Git server and maintenance keep

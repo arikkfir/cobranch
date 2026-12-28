@@ -5,6 +5,8 @@
 /.ci/
 # The Console's npm packages, which its image's build installs (web/console/Dockerfile)
 /web/console/node_modules/
+# Where the local stack mounts what the Console serves from npm (dev/stack.sh)
+/web/console/public/assets/vendor/
 
 # Test and coverage output
 *.test
