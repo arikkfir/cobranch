@@ -147,13 +147,13 @@ a.tag:hover { text-decoration: underline; }
 
 /* The same background under inline code as it is typed in a Markdown text box (lib/codemarks.js): a backdrop beneath
    the textarea with its text, transparent but for each span, backticks included, which keep its text in place. A Text
-   area's own background moves to it, so a span lies on bg/surface there. */
+   area's own background moves to the box of both, so a span lies on bg/surface there. */
 .code-marks-box { position: relative; display: flex; min-width: 0; }
 .code-marks-box > textarea { flex: 1; }
 .code-marks-box > textarea.code-marks-text { position: relative; background-color: transparent; }
 .code-marks { position: absolute; top: 0; left: 0; overflow: hidden; border-color: transparent; color: transparent; white-space: pre-wrap;
   overflow-wrap: break-word; pointer-events: none; }
-.code-marks:has(+ .text-area) { background: var(--fill-bg, var(--color-bg-sunken)); }
+.code-marks-box:has(> .text-area) { border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); }
 .code-marks:has(+ .text-area) > .code-marks-span { background: var(--color-bg-surface); }
 .code-marks-span { border-radius: var(--radius-md); background: var(--color-bg-sunken); color: transparent; }
 
