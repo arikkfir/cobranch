@@ -19,7 +19,7 @@ globalThis.addEventListener = () => {};
 globalThis.ResizeObserver = class { observe() {} };
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
-globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => "the page's " + name, colorScheme: "light" });
+globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => name === "--unset" ? "" : "the page's " + name, colorScheme: "light" });
 const { renderedFrame } = await import("../public/assets/lib/markdown.js");
 
 test("a rendered document's frame defines the tokens it draws with", async (t) => {
@@ -28,10 +28,12 @@ test("a rendered document's frame defines the tokens it draws with", async (t) =
     { name: "one the style it is given names", html: "<p>Hi</p>", style: ".ramp{color:var(--color-fg-subtle)}", token: "--color-fg-subtle", defined: true },
     { name: "one only its markup names", html: '<span style="background:var(--gray-25)"></span>', token: "--gray-25", defined: true },
     { name: "one it doesn't name", html: "<p>Hi</p>", token: "--gray-25", defined: false },
+    { name: "one the page has no value for", html: '<span style="background:var(--unset,red)"></span>', token: "--unset", defined: false },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
       const tokens = renderedFrame(c.html, c.style).attributes.srcdoc.match(/<style id="tokens">(.*?)<\/style>/)[1];
+      assert.equal(tokens.includes(c.token + ":"), c.defined);
       assert.equal(tokens.includes(c.token + ":the page's " + c.token + ";"), c.defined);
     });
   }

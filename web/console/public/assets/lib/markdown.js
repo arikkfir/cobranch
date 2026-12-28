@@ -67,10 +67,12 @@ onThemeChange(() => frames.forEach(({ fit, names }, frame) => {
   } else if (!frame.isConnected) frames.delete(frame);
 }));
 
-// tokens are the tokens names of a frame, as the page has them now, and its colour scheme.
+// tokens are the tokens names of a frame, as the page has them now, and its colour scheme. One the page has no value for,
+// such as --tone-bg, which only a tone sets, is left out: an empty value would keep its var() from falling back.
 function tokens(names) {
   const style = getComputedStyle(document.documentElement);
-  return ":root{" + names.map((t) => t + ":" + style.getPropertyValue(t)).join(";") + ";color-scheme:" + style.colorScheme + "}";
+  const values = names.map((name) => [name, style.getPropertyValue(name)]).filter(([, value]) => value);
+  return ":root{" + values.map(([name, value]) => name + ":" + value).join(";") + ";color-scheme:" + style.colorScheme + "}";
 }
 
 // drawnTheme is the theme the Console draws, light or dark: the person's choice, which data-theme on its <html> holds,
