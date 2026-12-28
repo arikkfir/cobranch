@@ -78,11 +78,11 @@ const render = (html) => {
 
 test("an MDX page says Rendering…, and is busy, when it opens, and shows only once rendered when it is drawn again", async () => {
   shown = await file("a.mdx", false);
-  assert.equal(textOf(byClass(shown, "file-markdown")), "Rendering…");
-  assert.equal(byClass(shown, "file-markdown").getAttribute("aria-busy"), "true");
+  assert.equal(textOf(byClass(shown, "file-card-document")), "Rendering…");
+  assert.equal(byClass(shown, "file-card-document").getAttribute("aria-busy"), "true");
   render("<p>one</p>");
   await settled();
-  assert.equal(byClass(shown, "file-markdown").getAttribute("aria-busy"), null);
+  assert.equal(byClass(shown, "file-card-document").getAttribute("aria-busy"), null);
   assert.match(byClass(shown, "markdown").getAttribute("srcdoc"), /<body><p>one<\/p>$/);
   let drawnAgain = null;
   const drawing = file("a.mdx", true).then((sections) => { drawnAgain = sections; });
@@ -112,8 +112,8 @@ test("a file drawn again keeps the view its reader picked", async (t) => {
       byClass(shown, "file-views").children.forEach((b) => { b.textContent = textOf(b); b.children = []; });
       const sections = await file("a.md", c.again);
       assert.equal(textOf(byClass(sections, "file-views").children.find((b) => b.getAttribute("aria-pressed") === "true")), c.want);
-      assert.equal(byClass(sections, "file-markdown").hidden, c.want === "Source");
-      assert.equal(byClass(sections, "file-lines").hidden, c.want === "Preview");
+      assert.equal(byClass(sections, "file-card-document").hidden, c.want === "Source");
+      assert.equal(byClass(sections, "code-lines").hidden, c.want === "Preview");
       location.hash = "";
     });
   }

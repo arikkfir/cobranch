@@ -16,6 +16,7 @@ import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
+import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -279,9 +280,9 @@ function unreadable(err, repo, ref, path, isFile) {
 async function repositoryTree(repo, path, at, ref, dir) {
   const query = new URLSearchParams({ ref, path: dir });
   const reading = api("GET", path + "/tree/commits?" + query).catch(() => null);
-  let tree;
+  let directory;
   try {
-    tree = await api("GET", path + "/tree?" + query);
+    directory = await api("GET", path + "/tree?" + query);
   } catch (err) {
     if (err.code === "path.file") return go(at.blob(ref, dir).slice(base.length - 1), true), [];
     return [h("section", { class: "card empty-centred" }, unreadable(err, repo, ref, dir, false))];
@@ -289,15 +290,14 @@ async function repositoryTree(repo, path, at, ref, dir) {
   const last = await reading;
   // Entries come directories first, each group by name as people sort them, whatever their case.
   const group = (e) => (e.kind === "tree" || e.kind === "submodule" ? 0 : 1);
-  const entries = tree.entries.slice().sort((a, b) => group(a) - group(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const entries = directory.entries.slice().sort((a, b) => group(a) - group(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const commits = new Map((last ? last.commits : []).map((c) => [c.sha, c]));
   const lastCommit = (name) => (last && last.entries[name] ? commits.get(last.entries[name]) : undefined);
-  const up = dir ? h("li", { class: "file-entry" }, icon("folder"),
-    h("a", { class: "file-entry-name file-entry-dir", href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), "data-nav": "", "aria-label": "Up a directory" }, "..")) : null;
-  return [latestCommit(at, ref, dir, tree.commitSHA, last, commits),
-    h("section", { class: "card" }, entries.length || up ? h("ul", { class: "file-entries" }, up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name))))
+  const up = dir ? treeRow("up", { href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), name: ".." }) : null;
+  return [latestCommit(at, ref, dir, directory.commitSHA, last, commits),
+    h("section", { class: "card" }, entries.length || up ? tree([up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name)))])
       : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This directory is empty."))),
-    tree.readme ? readme(at, ref, tree.readme) : null].filter(Boolean);
+    directory.readme ? readme(at, ref, directory.readme) : null].filter(Boolean);
 }
 
 // latestCommit is the Files screen's commit card: the latest commit that changed a directory, by whom and when, its
@@ -305,7 +305,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
 // when the walk couldn't say, it names the commit the directory is at.
 function latestCommit(at, ref, dir, commit, last, commits) {
   const c = last && last.latestSHA ? commits.get(last.latestSHA) : undefined;
-  const historyLink = h("a", { class: "last-commit-history", href: at.history(ref, false, dir), "data-nav": "" }, icon("clock"),
+  const historyLink = h("a", { class: "last-commit-history", href: at.history(ref, false, dir), "data-nav": "" }, icon("history"),
     last ? plural(last.count, "commit") : "History");
   const who = c ? authorParts(c.author, { size: 24 }) : null;
   const text = c ? h("div", { class: "last-commit-text" }, h("a", { class: "last-commit-title", href: at.commit(c.sha), "data-nav": "" }, subject(c.message)),
@@ -319,24 +319,16 @@ function latestCommit(at, ref, dir, commit, last, commits) {
 // links to its page, or a submodule, which pins a commit of another repository; beside it the commit that last
 // changed it, and when.
 function entryRow(at, ref, e, c) {
-  const dir = e.kind === "tree";
-  const glyph = icon(dir ? "folder" : e.kind === "submodule" ? "folder-git-2" : "file");
-  if (dir) glyph.classList.add("file-entry-folder");
-  const name = dir ? h("a", { class: "file-entry-name file-entry-dir", href: at.tree(ref, e.path), "data-nav": "" }, e.name + "/")
-    : e.kind === "submodule" ? h("span", { class: "file-entry-name", title: "A submodule at " + e.sha }, e.name + " @ " + shortSHA(e.sha))
-      : h("a", { class: "file-entry-name", href: at.blob(ref, e.path), "data-nav": "" }, e.name);
-  return h("li", { class: "file-entry" }, glyph, name,
-    c ? h("a", { class: "file-entry-message", href: at.commit(c.sha), "data-nav": "", title: subject(c.message) }, subject(c.message)) : h("span", { class: "file-entry-message" }),
-    h("span", { class: "file-entry-when", title: c ? whenExactly(c.author.at) : null }, c ? fromNow(c.author.at) : ""));
+  const changed = c ? { message: { href: at.commit(c.sha), words: subject(c.message) }, when: { words: fromNow(c.author.at), exactly: whenExactly(c.author.at) } } : {};
+  if (e.kind === "tree") return treeRow("folder", { href: at.tree(ref, e.path), name: e.name + "/", ...changed });
+  if (e.kind === "submodule") return treeRow("submodule", { name: e.name + " @ " + shortSHA(e.sha), title: "A submodule at " + e.sha, ...changed });
+  return treeRow("file", { href: at.blob(ref, e.path), name: e.name, ...changed });
 }
 
 // readme is a directory's README beneath its listing, in a card titled by its name: rendered when it is Markdown,
 // else its text.
-function readme(at, ref, f) {
-  return h("section", { class: "card readme" }, h("div", { class: "card-header" },
-    h("h2", { class: "card-title" }, h("a", { href: at.blob(ref, f.path), "data-nav": "" }, f.name)), f.truncated ? h("span", { class: "card-meta" }, "Its first 1 MiB") : null),
-  h("div", { class: "readme-body" }, f.html !== undefined ? renderedFrame(f.html) : h("pre", { class: "readme-text" }, f.text)));
-}
+const readme = (at, ref, f) => fileCard("file-text", h("a", { href: at.blob(ref, f.path), "data-nav": "" }, f.name), f.truncated ? "Its first 1 MiB" : "", null,
+  f.html !== undefined ? fileDocument(renderedFrame(f.html)) : fileText(f.text));
 
 // imageFile reports whether a file's name is an image's, which its page shows from its bytes.
 const imageFile = (name) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(name);
@@ -360,12 +352,9 @@ const language = (name) => {
 // the view its reader picked, and brings no line into view.
 async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   const name = file.split("/").pop();
-  const historyLink = h("a", { class: "btn btn-ghost btn-sm", href: at.history(ref, false, file), "data-nav": "" }, icon("clock"), "History");
-  const facts = h("span", { class: "file-facts" });
-  const card = (glyph, factList, actions, ...body) => {
-    facts.textContent = factList.filter(Boolean).join(" · ");
-    return h("section", { class: "card file" }, h("div", { class: "card-header file-header" }, icon(glyph), h("h2", { class: "file-name" }, name), facts, actions), body);
-  };
+  const historyLink = h("a", { class: "btn btn-ghost btn-sm", href: at.history(ref, false, file), "data-nav": "" }, icon("history"), "History");
+  const joined = (facts) => facts.filter(Boolean).join(" · ");
+  const card = (glyph, facts, actions, ...body) => fileCard(glyph, name, joined(facts), actions, ...body);
   let f;
   try {
     f = await api("GET", path + "/blob?" + new URLSearchParams({ ref, path: file }));
@@ -379,15 +368,15 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   if (f.kind === "symlink") {
     const target = f.path.split("/").slice(0, -1).concat(f.text.split("/")).reduce((p, n) => (n === ".." ? p.slice(0, -1) : n === "." || !n ? p : [...p, n]), []).join("/");
     return [card("link", ["symlink", plural(f.size, "byte")], [historyLink, copyIcon(f.text, "Copy the link's target")],
-      h("div", { class: "file-symlink" }, icon("arrow-right"), h("a", { class: "file-symlink-target", href: at.blob(f.commitSHA, target), "data-nav": "" }, f.text),
-        h("span", { class: "file-symlink-hint" }, "Links to this file in the same commit")))];
+      fileLink(at.blob(f.commitSHA, target), f.text, "Links to this file in the same commit"))];
   }
   if (imageFile(f.name)) {
+    const facts = h("span", {}, joined([size(f.size), type]));
     const img = h("img", { src: at.raw(f.commitSHA, f.path), alt: f.name });
     img.addEventListener("load", () => {
-      if (img.naturalWidth) facts.textContent = [img.naturalWidth + " × " + img.naturalHeight, size(f.size), type].join(" · ");
+      if (img.naturalWidth) facts.textContent = joined([img.naturalWidth + " × " + img.naturalHeight, size(f.size), type]);
     });
-    return [card("file-code", [size(f.size), type], [download("btn btn-sm", "Download"), historyLink], h("div", { class: "file-image" }, img))];
+    return [fileCard("file-code", name, facts, [download("btn btn-sm", "Download"), historyLink], filePicture(img))];
   }
   if (f.binary || f.truncated) {
     return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [download("btn btn-sm", "Download"), historyLink],
@@ -396,11 +385,11 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
-  const code = count ? fileLines(f.text, lines) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This file is empty."));
+  const { el: code, rows } = count ? lines.draw(f.text) : { el: h("div", { class: "card-body" }, h("p", { class: "caption" }, "This file is empty.")) };
   const fileFacts = [plural(count, "line"), size(f.size), language(f.name), f.mode === "100755" ? "executable" : null];
   const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
-  const blame = count ? blameButton(path, at, f, code, fileView.source) : null;
+  const blame = count ? blameButton(path, at, f, rows, fileView.source) : null;
   const actions = [h("a", { class: "btn btn-ghost btn-sm", href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" }, "Raw"),
     blame && blame.button, historyLink, copyIcon(f.text, "Copy the file's text")];
   return [card("file-code", fileFacts, [fileView.views, actions], blame && blame.banner, fileView.body), await lines.panel()].filter(Boolean);
@@ -410,7 +399,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
 // commit that last changed it: once per run of lines from one commit, its author, its title and when, over a strip
 // whose strength says how recent it is among the file's commits; the button, Secondary then, hides them again. The
 // page's ?blame keeps it on, so a link shows it too. A Markdown file shows its source to show its blame.
-function blameButton(path, at, f, code, source) {
+function blameButton(path, at, f, rows, source) {
   const { el: banner, fail } = failure();
   const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-pressed": "false", title: "Show who last changed each line" }, "Blame");
   let blame = null, on = false;
@@ -426,8 +415,8 @@ function blameButton(path, at, f, code, source) {
       }
       banner.hidden = true;
       source();
-      annotate(code, blame, at);
-    } else unannotate(code);
+      annotate(rows, blame, at);
+    } else unannotate(rows);
     on = want;
     button.className = want ? "btn btn-sm" : "btn btn-ghost btn-sm";
     button.setAttribute("aria-pressed", String(want));
@@ -440,46 +429,27 @@ function blameButton(path, at, f, code, source) {
   return { button, banner };
 }
 
-// annotate puts a file's blame beside its lines: each line a Blame cell, its run's first line its commit and its second
-// the branch that brought it.
-function annotate(code, blame, at) {
-  const rows = code.querySelectorAll(".file-line");
+// annotate puts a file's blame beside its rows: a run's first line has its commit and its second the branch that brought
+// it, which a run of one line shows beside its title, as its icon alone. A commit no push recorded shows its short name.
+function annotate(rows, blame, at) {
   const commits = new Map(blame.commits.map((c) => [c.sha, c]));
   const times = blame.commits.map((c) => new Date(c.author.at).getTime());
   const [oldest, newest] = [Math.min(...times), Math.max(...times)];
   const strength = (c) => (!c ? 0.15 : newest > oldest ? 0.15 + (0.85 * (new Date(c.author.at).getTime() - oldest)) / (newest - oldest) : 1);
   for (const run of blame.ranges) {
     const c = commits.get(run.sha);
-    for (let i = 0; i < run.lines; i++) {
-      const row = rows[run.start - 1 + i];
-      if (!row) continue;
-      const age = h("span", { class: "blame-age", style: "opacity: " + strength(c).toFixed(2) });
-      row.prepend(h("span", { class: "blame" }, age, blameCells(at, run, c, i)));
-      row.classList.toggle("blame-start", i === 0);
-    }
+    const title = { href: at.commit(run.sha), words: c ? subject(c.message) : shortSHA(run.sha) };
+    const first = c ? { title, face: authorFace(c.author, { size: 20 }), branch: c.branch && run.lines === 1 ? broughtByLink(at, c.branch, false) : null,
+      when: { words: fromNow(c.author.at), exactly: whenExactly(c.author.at) } } : { title };
+    for (let i = 0; i < run.lines; i++) rows[run.start - 1 + i]?.prepend(blameCell(strength(c), i === 0 ? first : i === 1 && c?.branch ? { branch: broughtByLink(at, c.branch) } : {}));
   }
-  code.classList.add("blamed");
 }
 
-// blameCells is what the Blame cell of line i of a run of commit c holds: on its first, c's author, subject and age,
-// with the branch that brought c as its icon alone when the run has no second line; on its second, that branch, under
-// the subject; on the rest, nothing. A commit no push recorded shows the run's short SHA alone.
-function blameCells(at, run, c, i) {
-  if (!c) return i ? [] : [h("a", { class: "blame-title", href: at.commit(run.sha), "data-nav": "" }, shortSHA(run.sha))];
-  if (i === 0) return [authorFace(c.author), h("a", { class: "blame-title", href: at.commit(c.sha), "data-nav": "", title: subject(c.message) }, subject(c.message)),
-    c.branch && run.lines === 1 ? broughtByLink(at, c.branch, false) : null, h("span", { class: "blame-when", title: whenExactly(c.author.at) }, fromNow(c.author.at))];
-  return i === 1 && c.branch ? [h("span", { class: "blame-indent" }), broughtByLink(at, c.branch)] : [];
-}
-
-// unannotate takes a file's blame from beside its lines.
-function unannotate(code) {
-  code.querySelectorAll(".blame").forEach((el) => el.remove());
-  code.querySelectorAll(".blame-start").forEach((el) => el.classList.remove("blame-start"));
-  code.classList.remove("blamed");
-}
+// unannotate takes a file's blame from beside its rows.
+const unannotate = (rows) => rows.forEach((row) => row.firstChild.remove());
 
 // markdownFile is a Markdown file's views: rendered, or its lines (renderedFile).
-const markdownFile = (f, code, lines, again) => renderedFile(h("div", { class: "file-markdown" }, renderedFrame(f.html)), code, lines, again);
+const markdownFile = (f, code, lines, again) => renderedFile(fileDocument(renderedFrame(f.html)), code, lines, again);
 
 // mdxStyle draws the Console's components that stand in for Starlight's in an MDX page or an issue's MDX description
 // (frames/starlight.js), with their rules as the page has them, read once, and spaced as the document's other blocks
@@ -502,7 +472,8 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
 // says Rendering…, and is busy, until the page shows, and why it can't be shown when it can't. Drawn again, it answers
 // once the page is rendered, so the one shown stays until then.
 async function mdxFile(path, at, ref, f, code, lines, again) {
-  const preview = h("div", { class: "file-markdown", "aria-busy": "true" }, h("p", { class: "caption" }, "Rendering…"));
+  const preview = fileDocument(h("p", { class: "caption" }, "Rendering…"));
+  preview.setAttribute("aria-busy", "true");
   const rendered = mdxPage(path, at, ref, f).then(mdxFrame).then((page) => preview.replaceChildren(page))
     .finally(() => preview.removeAttribute("aria-busy"));
   if (again) await rendered;
@@ -552,17 +523,7 @@ function renderedFile(preview, code, lines, again) {
   return { views, body: [preview, code], source: () => views.lastChild.click() };
 }
 
-// fileLines is a text's lines, each numbered: a click on a line's number picks that line and a shift-click the lines
-// from the one picked before, which lines marks and takes.
-function fileLines(text, lines) {
-  const rows = text.replace(/\n$/, "").split("\n").map((line, i) => h("div", { class: "file-line" },
-    h("span", { class: "file-line-number", "data-line": i + 1 }, String(i + 1)), h("span", { class: "file-line-text" }, line)));
-  const all = h("div", { class: "file-lines-rows" }, rows);
-  lines.attach(rows, all);
-  return h("div", { class: "file-lines" }, all);
-}
-
-// linePicker marks and picks lines of a text file, as fileLines draws them: those the page's anchor names (#L3 or
+// linePicker marks and picks lines of a text file, which its draw(text) draws: those the page's anchor names (#L3 or
 // #L3-L5) when it opens, then those its viewer picks, which the anchor follows so that the page's URL points at
 // them; the first line picked ends in a button that copies that URL. On a branch, panel is the card that starts a
 // thread of the branch's chat on the lines picked, at the commit the page shows, and lists the chat's threads on
@@ -570,43 +531,30 @@ function fileLines(text, lines) {
 function linePicker(path, at, branch, f, can, again) {
   const lineHash = /^#L(\d+)(?:-L(\d+))?$/.exec(location.hash);
   let range = lineHash ? [Math.min(+lineHash[1], +(lineHash[2] || lineHash[1])), Math.max(+lineHash[1], +(lineHash[2] || lineHash[1]))] : null;
-  let rows = [], from = range ? range[0] : 0;
+  let drawn = { rows: [] }, from = range ? range[0] : 0;
   const start = input({ type: "number", name: "startLine", min: 1, required: true, value: range ? range[0] : "" });
   const end = input({ type: "number", name: "endLine", min: 1, required: true, value: range ? range[1] : "" });
-  const link = h("button", { class: "file-line-link", type: "button", "aria-label": "Copy a link to these lines", title: "Copy a link to these lines" }, icon("link"));
-  link.onclick = () => navigator.clipboard.writeText(location.href).then(() => {
-    link.replaceChildren(icon("check"));
-    setTimeout(() => link.replaceChildren(icon("link")), 2000);
-  }, () => {});
-  const mark = () => {
-    rows.forEach((r, i) => r.classList.toggle("picked", !!range && i + 1 >= range[0] && i + 1 <= range[1]));
-    if (range && rows[range[0] - 1]) rows[range[0] - 1].append(link);
-    else link.remove();
-  };
-  const pick = (a, b) => {
-    range = [Math.min(a, b), Math.max(a, b)];
+  // pick picks line n, or with extend the lines from the one picked before to it.
+  const pick = (n, extend) => {
+    if (!extend || !from) from = n;
+    range = [Math.min(from, n), Math.max(from, n)];
     [start.value, end.value] = range;
-    mark();
+    drawn.mark(range);
     history.replaceState(null, "", linesAnchor(...range));
   };
   // The marked lines come into view once the page shows them, which it does only after the calls that draw it: until
   // then, each frame looks again, for up to two seconds.
   const revealPicked = (frames = 120) => requestAnimationFrame(() => {
-    const row = range && rows[range[0] - 1];
+    const row = range && drawn.rows[range[0] - 1];
     if (row && row.isConnected) reveal(row, "center");
     else if (row && frames) revealPicked(frames - 1);
   });
   return {
     picked: () => range,
-    attach(lines, all) {
-      rows = lines;
-      mark();
-      all.addEventListener("click", (e) => {
-        const n = +((e.target.dataset && e.target.dataset.line) || 0);
-        if (!n) return;
-        if (!e.shiftKey || !from) from = n;
-        pick(from, n);
-      });
+    draw(text) {
+      drawn = codeLines(text.replace(/\n$/, "").split("\n"), { pick, copy: () => navigator.clipboard.writeText(location.href) });
+      drawn.mark(range);
+      return drawn;
     },
     panel: () => {
       if (!again) revealPicked();

@@ -25,6 +25,7 @@ import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
+import { fileDocument } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
@@ -653,7 +654,7 @@ async function renderedPages(page, layout, status) {
   const shown = async (side) => {
     const frame = await mdxFrame(await page(side));
     if (frame.tagName === "IFRAME") frame.title = sideTitles[side];
-    return h("div", { class: "file-markdown" }, frame);
+    return fileDocument(frame);
   };
   if (layout !== "split") return { element: await shown(status === "deleted" ? "old" : "new"), frames: [] };
   const sides = await Promise.all(splitSides(status).map((side) => (side ? shown(side) : h("div", { class: "diff-filler" }))));

@@ -23,6 +23,7 @@ test("no builder loads the REST API's client", () => {
 // draws with React, in a worker that can't import these (frames/starlight.js).
 const drawn = [
   ["statusWord", "badge-quiet"], ["pill", "badge"], ["banner", "banner"], ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
+  ["fileCard", "file-card(?:-[a-z]+)?"], ["codeLines", "code-line(?:s|-[a-z]+)?"], ["blameCell", "blame-[a-z]+"], ["treeRow", "tree-row(?:-[a-z]+)?"],
 ].map(([builder, classes]) => [builder, new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]")]);
 
 // waiting are the modules that still write one: lib/icons.js its badgeOf, which nothing calls and which goes once its
