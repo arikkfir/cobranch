@@ -14,7 +14,7 @@
 .diff-added { color: var(--color-status-success-fg); font-variant-numeric: tabular-nums; }
 .diff-removed { color: var(--color-status-danger-fg); font-variant-numeric: tabular-nums; }
 .diff-cards { display: grid; gap: var(--space-24); }
-.diff-left-out { color: var(--color-fg-muted); font: var(--text-body-small); }
+.diff-left-out { margin: 0; color: var(--color-fg-muted); font: var(--text-body-small); }
 /* Viewed X / Y: how many files a branch's viewer marked Viewed, in fg/muted, 8px past what the diff adds and removes.
    Not viewed hides the files they marked: their cards, and their rows in Files. With comments hides the files without
    unresolved comments in the same way, but not a card that holds the message the page's address names. */

@@ -16,11 +16,11 @@ export async function showWelcome() {
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   const sections = [h("div", { class: "row" }, h("h2", { class: "section-header-title" }, "Welcome, " + me.displayName),
     h("div", {}, h("a", { class: "btn btn-sm", href: base + "settings", "data-nav": "" }, "Your settings"), " ", h("button", { class: "btn btn-sm", type: "button", onclick: signOut }, "Sign out"))), error];
-  if (orgs.length) sections.push(h("p", {}, "You belong to ", orgs.map((o, i) => [i ? ", " : "", h("a", { href: base + o.slug, "data-nav": "" }, o.name)]), "."));
+  if (orgs.length) sections.push(h("p", { class: "paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", h("a", { href: base + o.slug, "data-nav": "" }, o.name)]), "."));
   else sections.push(usernameSection(fail));
   if (invitations.length) {
     sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Invitations"), ...invitations.map((inv) => h("div", { class: "row" },
-      h("div", {}, h("strong", {}, inv.orgName), h("p", {}, "as " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + when(inv.expiresAt))),
+      h("div", {}, h("strong", {}, inv.orgName), h("p", { class: "paragraph" }, "as " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + when(inv.expiresAt))),
       h("div", {}, h("button", { class: "btn btn-primary btn-sm", type: "button", onclick: () => api("POST", "/me/invitations/" + inv.id + "/accept").then(reloadTo).catch(fail) }, "Accept"), " ",
         h("button", { class: "btn btn-sm", type: "button", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }, "Decline"))))));
   }
@@ -30,7 +30,7 @@ export async function showWelcome() {
   sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Ask to join"),
     h("form", { class: "welcome-form welcome-form-tall", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
       h("label", { class: "field" }, "Organization slug", joinSlug), h("label", { class: "field" }, "Note", note), h("div", {}, h("button", { class: "btn", type: "submit" }, "Ask to join"))),
-    requests.length ? h("p", {}, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
+    requests.length ? h("p", { class: "paragraph" }, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
   showCard(...sections);
 }
 
@@ -45,7 +45,7 @@ function usernameSection(fail) {
     await showWelcome();
   };
   return h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Choose your username"),
-    h("p", {}, "People and agents name you by it, as a required reviewer for one. We made one from your email: keep it or pick another."),
+    h("p", { class: "paragraph" }, "People and agents name you by it, as a required reviewer for one. We made one from your email: keep it or pick another."),
     h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, username.el, h("div", {}, h("button", { class: "btn btn-primary", type: "submit" }, "Save username"))));
 }
 

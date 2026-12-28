@@ -39,7 +39,7 @@ body.app-body-shell { height: 100vh; overflow: hidden; }
 .nav-sub-items:empty { display: none; }
 .app-sidebar-nav[aria-busy="true"] { visibility: hidden; }
 .app-sidebar-flex { flex: 1; }
-.app-sidebar-credit { flex: none; padding: var(--space-8) 0 var(--space-4) var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption); }
+.app-sidebar-credit { margin: 0; flex: none; padding: var(--space-8) 0 var(--space-4) var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption); }
 
 /* Nav item: a place, with its icon, label and, for a section, its count. */
 .nav-item { display: flex; align-items: center; gap: var(--space-8); flex: none; height: var(--size-control-md); padding: 0 var(--space-8); border-radius: var(--radius-md);
@@ -134,11 +134,11 @@ code.app-pane-subject { font: var(--text-code-small); color: var(--color-fg-mute
   border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-fg-subtle); font: var(--text-caption); cursor: pointer; }
 .app-pane-mode:hover, .app-pane-mode[aria-expanded="true"] { background: var(--color-bg-hover); color: var(--color-fg-default); }
 .app-pane-mode .icon svg { width: var(--space-12); height: var(--space-12); }
-.app-pane-scope { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption); }
+.app-pane-scope { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption); }
 .app-pane-body, .app-pane-conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .app-pane-conversation > .banner { margin: var(--space-12) var(--space-12) 0; }
 .app-pane-close { display: none; }
-.app-pane-none { padding: var(--space-16); color: var(--color-fg-subtle); font: var(--text-body-small); }
+.app-pane-none { margin: 0; padding: var(--space-16); color: var(--color-fg-subtle); font: var(--text-body-small); }
 .app-pane-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-12); }
 .app-pane-messages > .btn { align-self: center; }
 .app-pane-messages > .app-pane-none { padding: var(--space-4); }
@@ -158,7 +158,7 @@ span.app-thread-lines { color: var(--color-fg-muted); font: var(--text-caption);
 .app-thread-lines code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: var(--text-code-small); }
 .app-thread-lines .icon svg, .app-thread-resolved .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
 a.app-thread-lines:hover code { text-decoration: underline; }
-.app-thread-note { color: var(--color-fg-muted); font: var(--text-caption); }
+.app-thread-note { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); }
 .app-thread-resolved { display: flex; align-items: center; gap: var(--space-6); min-width: 0; padding-left: var(--space-8); color: var(--color-fg-muted); font: var(--text-caption); }
 .app-thread-resolved .icon { color: var(--color-status-success-fg); }
 .app-thread-folded .icon { color: var(--color-fg-muted); }
@@ -183,9 +183,9 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 /* The message a link names stays marked (Chat message, State=Linked), pointed at or not. */
 .chat-message-linked { border-radius: var(--radius-md); background: var(--color-status-info-bg); }
 @media (hover: none) { .chat-message-actions { visibility: visible; } }
-.chat-message-body { color: var(--color-fg-default); font: var(--text-body-small); overflow-wrap: anywhere; }
+.chat-message-body { margin: 0; color: var(--color-fg-default); font: var(--text-body-small); overflow-wrap: anywhere; }
 /* Under a message that asked an agent: the agent, and the task it asked for. */
-.chat-message-asked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); color: var(--color-fg-muted); font: var(--text-body-small); }
+.chat-message-asked { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); color: var(--color-fg-muted); font: var(--text-body-small); }
 .chat-message-asked-state { display: inline-flex; align-items: center; gap: var(--space-6); }
 .chat-message-asked > .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
 .chat-message-asked a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
@@ -218,7 +218,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .app-pane-composer[aria-disabled="true"] { border-color: var(--color-border-subtle); }
 /* The read-only note that takes the composer's place for a visitor: who writes here, beside a lock. */
 .app-pane-note { flex: none; padding: var(--space-8) var(--space-12) var(--space-12); }
-.app-pane-note p { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: var(--radius-md);
+.app-pane-note p { margin: 0; display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-radius: var(--radius-md);
   background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-body-small); }
 .app-pane-note .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
 .app-pane-composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
@@ -239,7 +239,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .app-ask-menu-text { display: grid; min-width: 0; }
 .app-ask-menu-text strong { color: var(--color-fg-default); font: var(--text-body-medium); }
 .app-ask-menu-text span { overflow: hidden; text-overflow: ellipsis; color: var(--color-fg-muted); font: var(--text-body-small); }
-.app-ask-menu-none { padding: var(--space-8) var(--space-12); color: var(--color-fg-muted); font: var(--text-body-small); }
+.app-ask-menu-none { margin: 0; padding: var(--space-8) var(--space-12); color: var(--color-fg-muted); font: var(--text-body-small); }
 /* The @ menu (lib/mentionmenu.js), drawn as Ask's: Agents, then People, each heading over its rows, which show their
    @username under their name; the row Enter picks shows as hovered while the text box keeps the focus. */
 .app-ask-menu .menu-item + .app-ask-menu-heading { border-top: 1px solid var(--color-border-subtle); }

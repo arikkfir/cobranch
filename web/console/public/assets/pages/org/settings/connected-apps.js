@@ -28,7 +28,7 @@ async function showConnectedApps(org, main) {
     h("td", { class: "cell-muted" }, when(a.createdAt)),
     h("td", { class: "cell-muted" }, a.lastUsedAt ? fromNow(a.lastUsedAt) : "never"));
   const rows = apps.map(row);
-  const none = h("p", { class: "cell-muted", hidden: true }, "No app matches.");
+  const none = h("p", { class: "paragraph", hidden: true }, "No app matches.");
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["App", "Person", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)))), h("tbody", {}, rows));
   const filter = h("input", { type: "search", placeholder: "Filter apps", "aria-label": "Filter apps", oninput: () => {
     const q = filter.value.trim().toLowerCase();

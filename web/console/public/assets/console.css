@@ -11,12 +11,12 @@ body {
   letter-spacing: var(--text-body-medium-tracking);
 }
 body.centered { display: grid; place-items: center; }
-/* Text outside the components: a title in the Display text style, the small uppercase heading of a card's part, and a
-   muted line in Caption. */
+/* Text outside the components: a title in the Display text style, the small uppercase heading of a card's part, a muted
+   paragraph, and a muted line in Caption. */
 .display-title { margin: 0; font: var(--text-display); letter-spacing: var(--text-display-tracking); }
 .overline { margin: 0; color: var(--color-fg-muted); font: var(--text-label-small); letter-spacing: var(--text-label-small-tracking); text-transform: uppercase; }
+.paragraph { margin: 0; color: var(--color-fg-muted); }
 .caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); }
-p { margin: 0; color: var(--color-fg-muted); }
 a { color: var(--color-fg-link); }
 /* A commit's short SHA in running text links its page (commitLink in lib/format.js), underlined on hover. */
 a.commit-link { text-decoration: none; }

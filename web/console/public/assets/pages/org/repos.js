@@ -87,7 +87,7 @@ const orders = [
 export function repositoriesTable(org, list, withVisibility = true) {
   const rows = new Map(list.map((r) => [r, repositoryRow(org, r, withVisibility)]));
   const tbody = h("tbody", {});
-  const none = h("p", { class: "cell-muted", hidden: true }, "No repository matches.");
+  const none = h("p", { class: "paragraph", hidden: true }, "No repository matches.");
   const table = h("table", { class: "table repositories-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), withVisibility ? h("th", {}, "Visibility") : null, h("th", {}, "Default branch"),
     h("th", {}, "Open branches"), h("th", {}, "Status"), h("th", {}, "Last push"))), tbody);
   let order = 0;

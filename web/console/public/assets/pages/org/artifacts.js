@@ -61,7 +61,7 @@ async function showArtifacts(org, main) {
   }
   const refilter = (q) => go(listPath(org, q), true);
   const tbody = h("tbody", {});
-  const none = h("p", { class: "cell-muted", hidden: true }, "No artifact matches.");
+  const none = h("p", { class: "paragraph", hidden: true }, "No artifact matches.");
   const filter = search("Filter artifacts", () => draw());
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Name", "Repository", "Produced by", "Access", "Updated"].map((t) => h("th", {}, t)))), tbody);
   const row = (a) => h("tr", {}, nameCell(org, a, "file", [formats[a.mediaType], kinds[a.kind].word].filter(Boolean).join(" · ")),
