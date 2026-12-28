@@ -5,14 +5,34 @@
 import { h } from "../dom.js";
 
 // A document draws with the rules that name a class of its own, and with those of the Console's components that one may
-// hold, which start with the component's class: a mention, a link to a branch or an issue with its status, and those that
-// stand in for Starlight's (frames/starlight.js).
+// hold, where the component's class starts the selector or one of the selectors it lists, in :is() too: a mention, a link
+// to a branch or an issue with its status, and those that stand in for Starlight's (frames/starlight.js).
 const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+)(?![\w-])/;
 const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)?|icon(-spin)?|branch-link|status-icon|tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|steps|tab(-bar)?)(?![\w-])/;
 
+// listed are the selectors that selectorText lists: those between its commas, and those of the :is() or :where() that one
+// starts with.
+function listed(selectorText) {
+  const selectors = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i <= selectorText.length; i++) {
+    const c = selectorText[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (c === undefined || (c === "," && depth === 0)) { selectors.push(selectorText.slice(start, i).trim()); start = i + 1; }
+  }
+  return selectors.flatMap((selector) => {
+    const inner = /^:(?:is|where)\(/.exec(selector);
+    if (!inner) return [selector];
+    let end = inner[0].length;
+    for (let open = 1; open > 0 && end < selector.length; end++) open += selector[end] === "(" ? 1 : selector[end] === ")" ? -1 : 0;
+    return listed(selector.slice(inner[0].length, end - 1));
+  });
+}
+
 // isDocumentRule says whether a document draws with rule: one that names such a class, the turn of an In progress icon,
 // or a media query for what the reader prefers, less motion, whose rules are all a document's.
-const isDocumentRule = (rule) => rule.selectorText ? ownClasses.test(rule.selectorText) || componentClasses.test(rule.selectorText)
+const isDocumentRule = (rule) => rule.selectorText ? ownClasses.test(rule.selectorText) || listed(rule.selectorText).some((selector) => componentClasses.test(selector))
   : rule.name === "icon-spin" || Boolean(rule.media?.mediaText.includes("prefers-")) && [...rule.cssRules].every(isDocumentRule);
 
 // documentRules are the rules of the page's own stylesheets that every document draws with, read once, so that it looks
