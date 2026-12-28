@@ -22,9 +22,8 @@ test("no builder loads the REST API's client", () => {
 // drawn are the classes that tell what a builder draws, by the builder a page calls instead of writing them. A frame
 // draws with React, in a worker that can't import these (frames/starlight.js).
 const drawn = [
-  ["statusWord", /["\s]badge-quiet[\s"]/], ["pill", /["\s]badge[\s"]/], ["banner", /["\s]banner[\s"]/],
-  ["emptyState", /["\s]empty-(?:icon|title|description)[\s"]/], ["cardNote", /["\s]card-note[\s"]/],
-];
+  ["statusWord", "badge-quiet"], ["pill", "badge"], ["banner", "banner"], ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
+].map(([builder, classes]) => [builder, new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]")]);
 
 // waiting are the modules that still write one: lib/icons.js its badgeOf, which nothing calls and which goes once its
 // owner says so (docs/cobranch/designs/flow/functions.mdx, S83).
@@ -33,7 +32,7 @@ const waiting = { "lib/icons.js": ["pill"] };
 test("only a builder writes the classes it draws", () => {
   const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
   for (const module of modules) {
-    const strings = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, "").match(/"[^"\n]*"/g) || [];
+    const strings = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, "").match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g) || [];
     const byHand = drawn.filter(([, classes]) => strings.some((written) => classes.test(written))).map(([builder]) => builder);
     assert.deepEqual(byHand, waiting[module] || [], module + " writes by hand what these draw");
   }
