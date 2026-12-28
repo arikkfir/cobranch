@@ -3,6 +3,7 @@
 // conversation that is gone. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
 import { api, asked, boardOf, builder, noa, omer, said, settled, threadOf } from "./support/threads.js";
 import { orgPages } from "../public/assets/lib/assets.js";
 import { conversation } from "../public/assets/lib/chat.js";
@@ -77,6 +78,18 @@ test("what a message shows of an agent", async (t) => {
       assert.deepEqual(asks && [asks.textContent, asks.children.at(-2).getAttribute("href")], c.asks && [c.asks[0], "/acme" + c.asks[1]]);
     });
   }
+});
+
+test("whom a message asked and how its task stands are laid out alike, on the line of their row", async () => {
+  const rules = rulesOf(sourceOf("ui/conversation.css"));
+  // layoutOf is how the sheet lays out what item, one of the row's, holds.
+  const layoutOf = (item) => {
+    const { display, "align-items": alignment } = Object.assign({}, ...rules.filter(({ selectorText }) => item.matches(selectorText.replace(".message-asked > ", ""))).map(({ declarations }) => declarations));
+    return [display, alignment];
+  };
+  api.task = { number: 7, version: 1, state: "succeeded", agent: builder };
+  const { view } = await boardOf(threadOf([asked(omer)])), [agent, , state] = view.list.querySelector(".message-asked").children;
+  assert.deepEqual([agent, state].map((item) => [item.textContent, ...layoutOf(item)]), [["Asked Builder", "inline-flex", "center"], ["Done", "inline-flex", "center"]]);
 });
 
 test("the card of an artifact that a message brought", async (t) => {
