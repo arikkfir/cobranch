@@ -316,8 +316,9 @@ function offset(at, from) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
-// rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is.
-const rendered = (html) => h("div", { class: "chat-message-body" }, messageBody(html));
+// rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is (lib/chat.js messageBody,
+// which options are for).
+const rendered = (html, options) => h("div", { class: "chat-message-body" }, messageBody(html, options));
 
 // stepItem draws a step of the transcript (Terminal step): a command, what the model thought, a subagent's name, what
 // someone said and another tool's call. opened holds the IDs of the calls the viewer opened, and the keys of the
@@ -383,7 +384,7 @@ const grouped = (n) => Number(n).toLocaleString("en-US");
 // isn't the task's agent, its Markdown rendered.
 function saidItem(s, came, t, at) {
   const [glyph, tone, name, note, text] = stepParts(s, t, at);
-  return terminalSaid(came, { glyph, tone, label: s.kind === "say" ? s.subagent || t.agent.displayName : null }, name ? { name, note } : null, text, s.html ? rendered(s.html) : null);
+  return terminalSaid(came, { glyph, tone, label: s.kind === "say" ? s.subagent || t.agent.displayName : null }, name ? { name, note } : null, text, s.html ? rendered(s.html, { onCanvas: true }) : null);
 }
 
 // callItem draws another tool's call: its name, what it asked in one line and how it went. It opens to all it asked, when
