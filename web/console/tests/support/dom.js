@@ -44,9 +44,12 @@ class Element {
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
   dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(event); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
-  before(...nodes) {
+  before(...nodes) { this.replaceWith(...nodes, this); }
+  after(...nodes) { this.replaceWith(this, ...nodes); }
+  replaceWith(...nodes) {
     const { parentElement } = this;
-    parentElement.replaceChildren(...parentElement.childNodes.flatMap((node) => (node === this ? [...nodes, node] : [node])));
+    this.parentElement = null;
+    parentElement?.replaceChildren(...parentElement.childNodes.flatMap((node) => (node === this ? nodes : [node])));
   }
   prepend(...nodes) { this.replaceChildren(...nodes, ...this.childNodes); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
