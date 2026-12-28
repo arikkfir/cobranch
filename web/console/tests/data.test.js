@@ -79,8 +79,8 @@ for (const { name, drawn, markup } of [
   { name: "a Table, whose columns are names, a figure's, a sorted one and that of its rows' actions", drawn: table("Runs", ["Job", null, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Started", sorted: "ascending" }, actionsColumn], tableBody([tableRow([cell("test")])])),
     markup: `<div class="table"><table aria-label="Runs"><thead><tr><th>Job</th><th class="cell-number">Tasks</th><th class="cell-number" aria-sort="descending">Spend<span class="table-sorted" aria-hidden="true">\u2193</span></th>` +
       `<th aria-sort="ascending">Started<span class="table-sorted" aria-hidden="true">\u2191</span></th><th aria-label="Actions"></th></tr></thead><tbody><tr><td>test</td></tr></tbody></table></div>` },
-  { name: "a Table whose columns keep their widths, move, resize and sort", drawn: table("Issues", ["Issue", { name: "Status", width: "120px", draggable: "true", resize: () => null }, { name: "Spend", sort: () => null }], [tableBody(), tableBody()], { fixed: true, class: "issues", hidden: true }),
-    markup: `<div class="table table-fixed issues" hidden><table aria-label="Issues"><colgroup><col></col><col style="width: 120px"></col><col></col></colgroup><thead><tr><th>Issue</th>` +
+  { name: "a Table whose columns keep their widths, move, resize and sort", drawn: table("Issues", ["Issue", { name: "Status", width: "120px", draggable: "true", resize: () => null }, { name: "Spend", sort: () => null }], [tableBody(), tableBody()], { fixed: true, cut: true, class: "issues", hidden: true }),
+    markup: `<div class="table table-fixed table-cut issues" hidden><table aria-label="Issues"><colgroup><col></col><col style="width: 120px"></col><col></col></colgroup><thead><tr><th>Issue</th>` +
       `<th draggable="true">Status<span class="table-resize" aria-hidden="true"></span></th><th><button class="table-sort" type="button">Spend</button></th></tr></thead><tbody></tbody><tbody></tbody></table></div>` },
   { name: "a Table row", drawn: tableRow([cell("test")], { "data-filter": "test" }), markup: `<tr data-filter="test"><td>test</td></tr>` },
   { name: "the Table row that a pane shows", drawn: tableRow([cell("test")], { selected: true, class: "issues-row" }), markup: `<tr class="row-selected issues-row"><td>test</td></tr>` },
@@ -88,6 +88,7 @@ for (const { name, drawn, markup } of [
   ...[["words", cell, ""], ["a time", mutedCell, "cell-muted"], ["a name in code", codeCell, "cell-mono"], ["a figure", numberCell, "cell-number"], ["a value that changes in place", menuCell, "cell-menu"], ["its row's actions", actionsCell, "cell-actions"]]
     .map(([what, build, kind]) => ({ name: "a Table cell of " + what, drawn: build("35", { title: "Whole" }), markup: `<td${kind && ` class="${kind}"`} title="Whole">35</td>` })),
   { name: "a Table cell that takes the width there is", drawn: codeCell("api", { wide: true, class: "name" }), markup: `<td class="cell-mono cell-wide name">api</td>` },
+  { name: "a Table cell whose words end where its column does", drawn: cell("api", { cut: true }), markup: `<td class="cell-cut">api</td>` },
   { name: "a dash for nothing in a cell", drawn: cellNothing(), markup: `<span class="cell-unassigned">\u2013</span>` },
   { name: "words for nobody in a cell", drawn: cellNothing("Unassigned", { title: "Nobody" }), markup: `<span class="cell-unassigned" title="Nobody">Unassigned</span>` },
   { name: "two lines in a cell", drawn: cellLines("deploy", "Pushes tags"), markup: `<span class="cell-lines"><span class="cell-line">deploy</span> <span class="cell-line-more">Pushes tags</span></span>` },

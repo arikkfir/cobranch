@@ -45,7 +45,7 @@ async function showAgents(org, main) {
     return follow();
   }
   const rows = agents.map(row);
-  const listing = table("Agents", ["Agent", "Model", "Status", "Working on", { name: "Tasks", number: true }], tableBody(rows), { fixed: true, class: "agents-table" });
+  const listing = table("Agents", ["Agent", "Model", "Status", "Working on", { name: "Tasks", number: true }], tableBody(rows), { fixed: true, cut: true, class: "agents-table" });
   const none = h("p", { class: "filters-count", hidden: true }, "No agent matches.");
   const filter = h("input", { type: "search", "aria-label": "Filter agents", placeholder: "Filter agents", oninput: () => {
     const q = filter.value.trim().toLowerCase();

@@ -180,6 +180,7 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .table .cell-actions > * + * { margin-left: var(--space-8); }
 .table td a:where(:not(.link, .button)) { color: inherit; text-decoration: none; }
 .table td a:where(:not(.link, .button)):hover { text-decoration: underline; }
+.table .cell-cut, .table .cell-wide, .table-cut td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .table .cell-wide { width: 100%; min-width: 10rem; max-width: 0; }
 .table .cell-wide ~ td { white-space: nowrap; }
 /* What cuts a line leaves room around it for the ring of a link in it. */

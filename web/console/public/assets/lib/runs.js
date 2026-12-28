@@ -140,7 +140,7 @@ export const tookInAllKept = (runs) =>
 // it, or null when it failed or a later load overtook it.
 export function runsTable(path, at, fail) {
   const body = tableBody();
-  const listing = table("Runs", ["Job", "Branch", "Commit", "Status", "Started", "Waited", "Duration", "By"], body, { fixed: true, class: "runs-table" });
+  const listing = table("Runs", ["Job", "Branch", "Commit", "Status", "Started", "Waited", "Duration", "By"], body, { fixed: true, cut: true, class: "runs-table" });
   const more = secondaryButton("Older runs", { size: "xs", hidden: true });
   let next = null;
   let loadCount = 0;

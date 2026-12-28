@@ -65,7 +65,7 @@ const heads = () => {
   return drawn;
 };
 // cells are the Table cell in each of its kinds, by the kind's name.
-const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
+const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Cut", cell("Rotate the signing keys, then tell each repository that takes a delivery from the old ones when they stop working, and what its next delivery needs so that nobody waits for one that can no longer start", { cut: true })], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
   ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
   ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
   ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
@@ -117,7 +117,7 @@ export const dataSpecimens = (section) => [
     [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), menuCell(), actionsCell()"], ["Table group", "groupHead(), groupRow()"]],
     repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
     h("section", { class: "card specimens-wide" }, h("header", { class: "card-header" }, h("h3", { class: "card-title" }, "By repository"), h("span", { class: "card-meta" }, "this month")), repositories("By repository")),
-    heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { class: "specimens-wide" }),
+    heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),
     table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" }),
     groupHead(...inReview()), table("Groups", ["Group", "Assignee"], tableBody(groups(2)), { class: "specimens-wide" })),
 ];

@@ -73,7 +73,7 @@ export const agentCell = (org, a, line, attrs) => cell(opensCard(cellLed(avatar(
   cellLines(a.name || a.displayName, line), { href: agentPage(org, a.id), "data-nav": "" }), a, { agent: true, org }), attrs);
 // heldCell is the cell beside it for what the agent holds, such as its secrets, in code on one line: nothing, a dash
 // unless it says it better, when it holds none.
-export const heldCell = (held, nothing) => (held ? codeCell(held, { class: "agent-held" }) : cell(cellNothing(nothing)));
+export const heldCell = (held, nothing) => (held ? codeCell(held, { cut: true }) : cell(cellNothing(nothing)));
 // taskPage is the address of a task's page, under its agent's: t's own agent's, or agent's for a task that doesn't name
 // it (TaskCost).
 export const taskPage = (org, t, agent) => agentPage(org, t.agent ? t.agent.id : agent) + "/tasks/" + t.number;

@@ -192,7 +192,7 @@ function objectsTable(objects) {
   if (!objects.length) return [section("Objects"), cardNote("Nothing applied yet.", "environment-note")];
   const latestDelivery = Math.max(...objects.map((o) => o.delivery || 0));
   const row = (o) => tableRow([
-    codeCell(o.name, { title: (o.namespace ? o.namespace + "/" : "") + o.name }),
+    codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }),
     mutedCell(o.kind),
     cell([healthBadge(o.health), o.message ? h("p", { class: "environment-message" + (o.health === "degraded" ? " tone-danger" : "") }, o.message) : null]),
     cell(o.readiness || cellNothing()),
@@ -221,7 +221,7 @@ function releasesTable(releases) {
     cell(r.status ? releaseBadge(r.status) : cellNothing()),
     actionsCell(r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null)]);
   return [section("Releases", plural(releases.length, "release")),
-    table("Releases", ["Release", "Namespace", "Chart", "Revision", "Status", actionsColumn], tableBody(releases.map(row)), { fixed: true, class: "environment-releases" })];
+    table("Releases", ["Release", "Namespace", "Chart", "Revision", "Status", actionsColumn], tableBody(releases.map(row)), { fixed: true, cut: true, class: "environment-releases" })];
 }
 
 // deliveryAside is the end of a Delivery row: when it ended and how long it waited, then ran, why it failed, or what
@@ -401,7 +401,7 @@ export function targetsCard(at, targets, visitor) {
   const delivers = (t) => (t.tags.length ? "tags " + t.tags.join(", ") + (t.reachableFrom ? " on " + t.reachableFrom : "") : t.branches.join(", "));
   const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(delivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace), codeCell(t.url || cellNothing(), { title: t.url || null })]);
   return h("section", { class: "card targets-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Targets")),
-    table("Targets", ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"], tableBody(targets.map(row)), { fixed: true, class: "targets-table" + (visitor ? " targets-table-public" : "") }),
+    table("Targets", ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"], tableBody(targets.map(row)), { fixed: true, cut: true, class: "targets-table" + (visitor ? " targets-table-public" : "") }),
     cardNote(h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));
 }
 

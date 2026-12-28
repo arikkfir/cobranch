@@ -83,7 +83,7 @@ function imageCard(r, image, look) {
   const replacedCount = destinations.filter((d) => d.replacedDigest).length;
   const changeCount = destinations.filter((d) => d.state !== "present").length;
   const would = (d) => (d.state === "differs" ? "Replace it" : d.state === "missing" ? "Copy it" : cellNothing());
-  const row = (d) => tableRow([codeCell(d.reference, { title: d.reference }), cell(badge(destinationStates, d.state)),
+  const row = (d) => tableRow([codeCell(d.reference, { cut: true, title: d.reference }), cell(badge(destinationStates, d.state)),
     dry ? mutedCell(would(d), { title: d.state === "differs" ? "It holds " + d.digest : null })
       : d.replacedDigest ? codeCell(shortDigest(d.replacedDigest), { title: d.replacedDigest }) : cell(cellNothing())]);
   return card("Image", badge(imageStates, image.state), image.reportedAt,
@@ -112,7 +112,7 @@ function bucketCard(r, bucket) {
   const changed = (bucket.objects || []).filter((o) => o.state !== "unchanged");
   const row = (o) => {
     const st = objectStates[o.state] || { tone: "neutral", word: capitalized(o.state) };
-    return tableRow([codeCell(o.key, { title: o.key }), cell(statusWord(st.tone, st.word)), dry ? mutedCell(st.would || cellNothing()) : null]);
+    return tableRow([codeCell(o.key, { cut: true, title: o.key }), cell(statusWord(st.tone, st.word)), dry ? mutedCell(st.would || cellNothing()) : null]);
   };
   const body = tableBody(changed.slice(0, shownObjectCount).map(row));
   const more = changed.length > shownObjectCount ? cardNote([
@@ -145,7 +145,7 @@ export const resultsSentence = (resources) => [resources.length + " planned", ..
 const resultCell = (res) => cell(res.error ? cellLines(badge(resourceResults, res.result), res.error) : res.result ? badge(resourceResults, res.result) : cellNothing());
 
 // outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
-const outputsTable = (outputs) => rootTable("Outputs", "root-outputs", ["Output", "Value"], tableBody(outputs.map((o) => tableRow([codeCell(o.name, { title: o.name }),
+const outputsTable = (outputs) => rootTable("Outputs", "root-outputs", ["Output", "Value"], tableBody(outputs.map((o) => tableRow([codeCell(o.name, { cut: true, title: o.name }),
   o.sensitive ? cell(statusWord("neutral", "Sensitive")) : codeCell(o.value || cellNothing())]))));
 
 // terraformCard is a Terraform root's card: why it failed, its plan's counts, each resource the plan touches with what
@@ -157,7 +157,7 @@ function terraformCard(r, terraform) {
   const outputs = terraform.outputs || [];
   const failed = terraform.state === "failed";
   const ended = resources.some((res) => res.result);
-  const row = (res) => tableRow([codeCell(res.address, { title: res.address }), cell(badge(resourceActions, resourceAction(res.actions || []))),
+  const row = (res) => tableRow([codeCell(res.address, { cut: true, title: res.address }), cell(badge(resourceActions, resourceAction(res.actions || []))),
     codeCell(res.attributes && res.attributes.length ? res.attributes.join(", ") : cellNothing()), ended ? resultCell(res) : null]);
   const meta = !resources.length ? "none touched" : failed && ended ? resultsSentence(resources)
     : failed ? resources.length + " planned · which of them were applied is only in the log"
@@ -193,7 +193,7 @@ export const objectsSentence = (objects) => [objects.length + " applied", ...wor
 // a torn-down environment's last inventory still holds what it last read of it.
 const objectsTable = (objects) => rootTable("Objects", "root-objects", ["Object", "Kind", "Apply", "Health", "Ready"], tableBody(objects.map((o) => {
   const pruned = o.action === "pruned";
-  return tableRow([codeCell(o.name, { title: (o.namespace ? o.namespace + "/" : "") + o.name }), mutedCell(o.kind), cell(o.action ? badge(objectActions, o.action) : cellNothing()),
+  return tableRow([codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }), mutedCell(o.kind), cell(o.action ? badge(objectActions, o.action) : cellNothing()),
     cell(pruned ? cellNothing() : healthBadge(o.health), { title: pruned ? null : o.message || null }), cell(pruned ? cellNothing() : o.readiness || cellNothing())]);
 })));
 

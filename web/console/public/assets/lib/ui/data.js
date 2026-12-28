@@ -146,10 +146,10 @@ export const tableHead = (columns) => h("thead", {}, h("tr", {}, shownColumns(co
 
 // table is a Table, which label names, of the columns, each its name or what headCell takes, and body, a tableBody or
 // several, one for each group of its rows. fixed keeps the columns at the widths their page gives them, or at their
-// own, whatever they hold. Narrower than its columns, it scrolls sideways.
-export function table(label, columns, body, { fixed = false, class: layoutClass, ...attrs } = {}) {
+// own, whatever they hold, and cut makes each of its cells a cut one. Narrower than its columns, it scrolls sideways.
+export function table(label, columns, body, { fixed = false, cut = false, class: layoutClass, ...attrs } = {}) {
   const shown = shownColumns(columns);
-  return h("div", { class: classes("table", fixed && "table-fixed", layoutClass), ...attrs }, h("table", { "aria-label": label },
+  return h("div", { class: classes("table", fixed && "table-fixed", cut && "table-cut", layoutClass), ...attrs }, h("table", { "aria-label": label },
     shown.some(({ width }) => width) ? h("colgroup", {}, shown.map(({ width }) => h("col", { style: width ? "width: " + width : null }))) : null,
     tableHead(shown), body));
 }
@@ -161,8 +161,9 @@ export const tableRow = (cells, { selected = false, muted = false, class: layout
 
 // The Table cells, by kind: cell holds words or a part below; mutedCell what only says when or where; codeCell a name in
 // code; numberCell a figure, under a column of numbers; menuCell a Value button, whose menu changes the value in place;
-// and actionsCell the row's own actions. A wide one takes the width that the other columns leave, and cuts its words.
-const cellOf = (kind) => (content, { wide = false, class: layoutClass, ...attrs } = {}) => h("td", { class: classes(kind, wide && "cell-wide", layoutClass) || null, ...attrs }, content);
+// and actionsCell the row's own actions. A cut one keeps its words on one line, which ends in an ellipsis where its
+// column does. A wide one is cut too, and takes the width that the other columns leave.
+const cellOf = (kind) => (content, { wide = false, cut = false, class: layoutClass, ...attrs } = {}) => h("td", { class: classes(kind, wide && "cell-wide", cut && "cell-cut", layoutClass) || null, ...attrs }, content);
 export const cell = cellOf(null);
 export const mutedCell = cellOf("cell-muted");
 export const codeCell = cellOf("cell-mono");
