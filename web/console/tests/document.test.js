@@ -7,9 +7,14 @@ import "./support/dom.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const sheet = rulesOf(sourceOf("ui/document.css"));
-// The page has the documents' sheet, two rules of other components' and a sheet of another origin, which gives none.
-const button = { selectorText: ".btn .icon", cssText: ".btn .icon { color: inherit }" }, card = { selectorText: ".card-title", cssText: ".card-title { margin: 0 }" };
-document.styleSheets.push({ cssRules: [...sheet, button, card, { cssText: "@media print {}" }] }, { get cssRules() { throw new Error("another origin's"); } });
+// The page has the documents' sheet, rules of other components' and a sheet of another origin, which gives none.
+const styleRule = (selectorText, declaration) => ({ selectorText, cssText: `${selectorText} { ${declaration} }` });
+const media = (mediaText, rule) => ({ media: { mediaText }, cssRules: [rule], cssText: `@media ${mediaText} { ${rule.cssText} }` });
+const keyframes = (name) => ({ name, cssRules: [{ keyText: "100%", cssText: "100% { rotate: 360deg; }" }], cssText: `@keyframes ${name} { 100% { rotate: 360deg; } }` });
+const spinning = styleRule(".icon-spin svg", "animation: none"), button = styleRule(".btn .icon", "color: inherit"), card = styleRule(".card-title", "margin: 0");
+const lessMotion = media("(prefers-reduced-motion: reduce)", spinning);
+const otherRules = [button, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
+document.styleSheets.push({ cssRules: [...sheet, card, keyframes("icon-spin"), lessMotion, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
 const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -41,8 +46,8 @@ test("a document's frame runs nothing, and loads only images and the Console's t
 
 test("a document draws with the rules of the page around it, then with its own", () => {
   const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
-  for (const { cssText } of [...sheet, card]) assert.ok(source.includes(cssText), cssText);
-  assert.ok(!source.includes(button.cssText), "a rule that only holds a component's icon isn't the icon's own");
+  for (const { cssText } of [...sheet, card, keyframes("icon-spin"), lessMotion]) assert.ok(source.includes(cssText), cssText);
+  for (const { cssText } of otherRules) assert.ok(!source.includes(cssText), cssText);
   assert.ok(source.indexOf(style) > source.indexOf(sheet.at(-1).cssText));
 });
 

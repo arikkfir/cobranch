@@ -10,16 +10,17 @@ import { h } from "../dom.js";
 const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+|component-content|card-grid|tab-panel)(?![\w-])/;
 const componentClasses = /^\.(principal(-name)?|avatar(-[a-z0-9]+)?|icon(-spin)?|branch-link|status-icon|tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|steps|tab(-bar)?)(?![\w-])/;
 
-// spinRules turn an In progress icon as components.css does: a rule without a selector can't be taken from the page.
-const spinRules = "@keyframes icon-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.icon-spin svg{animation:none}}";
+// isDocumentRule says whether a document draws with rule: one that names such a class, the turn of an In progress icon,
+// or a media query for what the reader prefers, less motion, whose rules are all a document's.
+const isDocumentRule = (rule) => rule.selectorText ? ownClasses.test(rule.selectorText) || componentClasses.test(rule.selectorText)
+  : rule.name === "icon-spin" || Boolean(rule.media?.mediaText.includes("prefers-")) && [...rule.cssRules].every(isDocumentRule);
 
 // documentRules are the rules of the page's own stylesheets that every document draws with, read once, so that it looks
 // as the page around it does.
 let rules = null;
 const documentRules = () => rules ??= [...document.styleSheets]
   .flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }) // another origin's sheet keeps its rules
-  .filter((rule) => rule.selectorText && (ownClasses.test(rule.selectorText) || componentClasses.test(rule.selectorText)))
-  .map((rule) => rule.cssText).join("") + spinRules;
+  .filter(isDocumentRule).map((rule) => rule.cssText).join("");
 
 // fonts is the Console's typefaces' stylesheet, which a frame loads from where the Console's modules come from.
 const fonts = new URL("../../fonts.css", import.meta.url);
