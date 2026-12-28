@@ -13,7 +13,6 @@ import { h } from "./dom.js";
 import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, shownTask, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
-import { logText } from "./logtext.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { go } from "./router.js";
@@ -21,6 +20,7 @@ import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -183,7 +183,7 @@ export function transcriptCard(t, org) {
   let readable = null;
   let following = activeTask(t);
   let stopWatching = null; // stops watchScroll, while it watches
-  const list = h("ol", { class: "task-steps" });
+  const list = terminal();
   const meta = h("span", { class: "card-meta" });
   const toggle = h("button", { class: "btn btn-sm", type: "button", onclick: () => {
     setFollowing(!following);
@@ -198,7 +198,7 @@ export function transcriptCard(t, org) {
   setFollowing(following);
   // Whoever opens a step reads it, so the page stays there as more come.
   const body = h("div", { class: "task-transcript", onclick: (e) => {
-    if (e.target.closest("summary, .log-more")) setFollowing(false);
+    if (e.target.closest("summary, button")) setFollowing(false);
   } }, list);
   const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);
   // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
@@ -319,74 +319,56 @@ function offset(at, from) {
 // rendered is Markdown's rendered HTML as the page's elements, drawn as a chat message's body is.
 const rendered = (html) => h("div", { class: "chat-message-body" }, messageBody(html));
 
-// timeOf is when step s came, as its line or its card starts.
-const timeOf = (s) => h("span", { class: "log-time", title: whenExactly(s.at) }, s.offset);
-
-// stepItem draws a step of the transcript: a command, what the model thought and a subagent's name as a terminal's
-// lines, and anything else as a card. A subagent's steps stand further in than the agent's own. opened holds the IDs of
-// the calls the viewer opened, and the keys of the thoughts, which stay open while the page draws again.
+// stepItem draws a step of the transcript (Terminal step): a command, what the model thought, a subagent's name, what
+// someone said and another tool's call. opened holds the IDs of the calls the viewer opened, and the keys of the
+// thoughts, which stay open while the page draws again.
 function stepItem(s, t, opened, at) {
-  const item = s.kind === "subagent" ? subagentItem(s) : s.kind === "think" ? thoughtItem(s, opened)
-    : s.kind === "call" && s.call.name === shell ? commandItem(s, t, opened) : cardItem(s, t, opened, at);
-  if (s.subagent) item.classList.add("task-inner");
-  return item;
+  const came = { words: s.offset, exactly: whenExactly(s.at), inner: Boolean(s.subagent) };
+  if (s.kind === "subagent") return terminalSubagent(came, s.name);
+  if (s.kind === "think") return thoughtItem(s, came, opened);
+  if (s.kind === "call") return s.call.name === shell ? commandItem(s, came, t, opened) : callItem(s, came, t, opened);
+  return saidItem(s, came, t, at);
 }
 
-// aiIcon is icon glyph in the colour of an agent's work, named label for assistive technology.
-const aiIcon = (glyph, label) => {
-  const el = icon(glyph, label);
-  el.classList.add("tone-ai");
-  return el;
-};
-
-// subagentItem names the subagent whose steps follow (Log/Subagent).
-const subagentItem = (s) => h("li", { class: "log-subagent" }, timeOf(s), aiIcon("bot"), h("span", { class: "log-subagent-name" }, s.name), h("span", { class: "log-subagent-note" }, "subagent"));
-
-// thoughtItem draws what the model thought before what it said and called in a turn (Log/Thought), as it was written.
-// Long thoughts show their first part, over a button that shows them all.
-function thoughtItem(s, opened) {
-  const text = h("div", { class: "log-thought-text" });
+// thoughtItem draws what the model thought before what it said and called in a turn, as it was written. Long thoughts
+// show their first part, over a button that shows them all.
+function thoughtItem(s, came, opened) {
+  const thought = terminalThought(came);
   const draw = () => {
     const { lead, hiddenWordCount } = opened.has(s.key) ? { lead: s.text, hiddenWordCount: 0 } : thoughtsLead(s.text);
-    text.replaceChildren(h("div", { class: "log-thoughts" }, lead), hiddenWordCount
-      ? h("button", { class: "log-more", type: "button", onclick: () => { opened.add(s.key); draw(); } }, "Show " + plural(hiddenWordCount, "more word"))
-      : s.size ? h("span", { class: "log-cut" }, cutNote(s, grouped(new TextEncoder().encode(s.text).length) + " bytes")) : "");
+    thought.show(lead, hiddenWordCount ? terminalMore("Show " + plural(hiddenWordCount, "more word"), () => { opened.add(s.key); draw(); })
+      : s.size ? terminalNote(cutNote(s, grouped(new TextEncoder().encode(s.text).length) + " bytes")) : null);
   };
   draw();
-  return h("li", { class: "log-thought" }, timeOf(s), aiIcon("brain", "Thought"), text);
+  return thought.el;
 }
 
-// terminalLine is a line of the terminal (Log/Line, without the space between lines): its time, if it says, and its text.
-const terminalLine = (time, text) => h("div", { class: "task-line" }, time || h("span", { class: "log-time" }), text);
-
-// commandItem draws a command its agent ran: the prompt with the command, a cursor while it runs, then what it
-// printed, as its ANSI codes style it, and why it failed. A long output shows its last lines, under a button that shows
-// those before them.
-function commandItem(s, t, opened) {
+// commandItem draws a command its agent ran, a cursor while it runs, then what it printed, as its ANSI codes style it,
+// and why it failed. A long output shows its last lines, under a button that shows those before them.
+function commandItem(s, came, t, opened) {
   const running = !s.result && activeTask(t);
   const command = s.call.arguments && typeof s.call.arguments.command === "string" ? s.call.arguments.command : callLine(s.call.arguments).line;
-  const item = h("li", { class: "task-command" }, terminalLine(timeOf(s), h("span", { class: "log-text task-prompt" }, h("span", { class: "task-prompt-sign" }, "$ "), command,
-    running ? h("span", { class: "task-cursor", role: "img", "aria-label": "Running" }) : "")));
+  const item = terminalCommand(came, command, running);
   if (!s.result) {
-    if (!running) item.append(terminalLine(null, h("span", { class: "log-text log-muted" }, "No answer")));
+    if (!running) item.append(terminalLine(terminalNote("No answer")));
     return item;
   }
   const { text, failure } = commandOutput(s.result);
   // A line draws only once it shows, since an output may hold thousands.
   const lines = text ? ansiLines(text) : [];
-  const drawLines = (some) => some.map((runs) => terminalLine(null, logText(runs)));
+  const drawLines = (some) => some.map((runs) => terminalLine(logText(runs)));
   const id = s.call.id || String(s.seq);
   const hiddenCount = opened.has(id) ? 0 : earlierCount(lines.length);
   if (hiddenCount) {
-    const more = terminalLine(null, h("button", { class: "log-more", type: "button", onclick: () => {
+    const more = terminalLine(terminalMore("Show " + plural(hiddenCount, "earlier line"), () => {
       opened.add(id);
       more.replaceWith(...drawLines(lines.slice(0, hiddenCount)));
-    } }, "Show " + plural(hiddenCount, "earlier line")));
+    }));
     item.append(more);
   }
   item.append(...drawLines(lines.slice(hiddenCount)));
-  if (s.result.cut) item.append(terminalLine(null, h("span", { class: "log-text log-muted" }, cutNote(s.result))));
-  if (failure) item.append(terminalLine(null, h("span", { class: "log-text" }, h("span", { class: "tone-danger" }, capitalized(failure)))));
+  if (s.result.cut) item.append(terminalLine(terminalNote(cutNote(s.result))));
+  if (failure) item.append(terminalLine(terminalNote(capitalized(failure), true)));
   return item;
 }
 
@@ -397,44 +379,35 @@ const cutNote = (r, keptSize = "64 KiB") => "Cut to its first " + keptSize + ", 
 // grouped is number n as the page writes it, its thousands apart.
 const grouped = (n) => Number(n).toLocaleString("en-US");
 
-// cardItem draws a step that isn't a command (Turn) as a card between the terminal's lines: when it came, its icon,
-// and what it says, with who said it when that isn't the task's agent, its Markdown rendered. Another tool's call takes
-// one line: its name, what it asked and how it went. It opens to all it asked, when the line leaves some out, and what
-// it answered.
-function cardItem(s, t, opened, at) {
+// saidItem draws a step that is neither a command nor a call: its icon and what it says, with who said it when that
+// isn't the task's agent, its Markdown rendered.
+function saidItem(s, came, t, at) {
   const [glyph, tone, name, note, text] = stepParts(s, t, at);
-  const lead = [timeOf(s), h("span", { class: "task-step-icon tone-" + tone }, icon(glyph, s.kind === "say" ? s.subagent || t.agent.displayName : null))];
-  if (s.kind !== "call") {
-    const said = s.html ? h("div", { class: "task-step-body task-step-markdown chat-message-body" }, messageBody(s.html)) : "";
-    return h("li", { class: "task-card" }, h("div", { class: "task-step" }, lead, h("div", { class: "task-step-text" },
-      name ? h("span", { class: "task-step-head" }, h("span", { class: "task-step-name" }, name), note ? h("span", { class: "task-step-note" }, note) : "") : "",
-      text ? h("span", { class: "task-step-body" }, text) : "", said)));
-  }
+  return terminalSaid(came, { glyph, tone, label: s.kind === "say" ? s.subagent || t.agent.displayName : null }, name ? { name, note } : null, text, s.html ? rendered(s.html) : null);
+}
+
+// callItem draws another tool's call: its name, what it asked in one line and how it went. It opens to all it asked, when
+// the line leaves some out, and what it answered.
+function callItem(s, came, t, opened) {
   const { line, cut } = callLine(s.call.arguments);
-  const row = (tag) => h(tag, { class: "task-step task-call" }, lead, h("span", { class: "task-call-name" }, name), h("span", { class: "task-call-line" }, line),
-    h("span", { class: "task-step-note" + (s.result && s.result.error ? " tone-danger" : "") }, note));
-  if (!s.result && !cut) return h("li", { class: "task-card" }, row("div"));
   const id = s.call.id || String(s.seq);
-  return h("li", { class: "task-card" }, h("details", { open: opened.has(id) || null, ontoggle: (e) => { if (e.currentTarget.open) opened.add(id); else opened.delete(id); } },
-    row("summary"), h("div", { class: "task-step-more" },
-      cut ? h("pre", { class: "task-step-output" }, callText(s.call.arguments)) : "",
-      s.result ? h("pre", { class: "task-step-output" }, s.result.text || "No output.") : "",
-      s.result && s.result.cut ? h("span", { class: "task-step-cut" }, cutNote(s.result)) : "")));
+  const answer = !s.result && !cut ? null : { open: opened.has(id), toggle: (open) => { if (open) opened.add(id); else opened.delete(id); }, note: s.result?.cut ? cutNote(s.result) : "",
+    texts: [cut ? callText(s.call.arguments) : "", s.result ? s.result.text || "No output." : ""].filter(Boolean) };
+  return terminalCall(came, { name: String(s.call.name || "?"), asked: line, went: callNote(s, t), failed: Boolean(s.result?.error) }, answer);
 }
 
 // stateWords are what a state entry says its task did: started, or went on after an answer, waited, finished or failed.
 const stateWords = { running: ["clock", "neutral", "Started"], waiting: ["circle-pause", "warning", "Waiting for an answer"],
   succeeded: ["circle-check", "success", "Finished"], failed: ["circle-x", "danger", "Failed"] };
 
-// stepParts are what the card of step s shows: its icon and the icon's tone, its name and note, and its text. What the
-// agent said and a move of its task have no name, since the page is the task's. There is no text where the step's
+// stepParts are what the box of step s shows (saidItem): its icon and the icon's tone, its name and note, and its text.
+// What the agent said and a move of its task have no name, since the page is the task's. There is no text where the step's
 // rendered Markdown says it all, and only the move of a state entry whose summary it renders.
 // A state entry's commit links its page through at.
 function stepParts(s, t, at) {
   const b = s.body;
   const plain = (text) => s.html ? "" : text;
   if (s.kind === "say") return ["sparkles", "ai", "", "", plain(s.text)];
-  if (s.kind === "call") return ["command", "neutral", String(s.call.name || "?"), callNote(s, t)];
   if (s.kind === "input" && b.by === "harness") return ["info", "neutral", "Cobranch", "told it", plain(b.text)];
   if (s.kind === "input") return s.first ? ["user", "neutral", t.assignedBy ? assigner(t) : "Its assigner", "assigned", plain(b.text)]
     : ["message-square", "neutral", "Its thread", "answered", plain(b.text)];

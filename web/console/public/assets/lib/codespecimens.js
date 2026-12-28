@@ -7,7 +7,8 @@ import { h } from "./dom.js";
 import { textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSplitLine, diffStat, diffThread,
-  fileCard, fileLink, filePicture, threadCount, threadDraft, threadForm, tree, treeRow } from "./ui/code.js";
+  fileCard, fileLink, filePicture, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent,
+  terminalThought, threadCount, threadDraft, threadForm, tree, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 
 // states are a component's states: each a name, then what the component's builder draws in it.
@@ -97,6 +98,34 @@ function writtenThread() {
   return diffDraft(threadForm(field, [ghost("Cancel"), h("button", { class: "btn btn-sm btn-primary", type: "submit" }, "Add comment")], (e) => e.preventDefault()));
 }
 
+// printed is a command and what it printed, after how long its task had run.
+function printed(at, command, ...lines) {
+  const step = terminalCommand(at, command, !lines.length);
+  step.append(...lines.map(terminalLine));
+  return step;
+}
+
+function thought(at, text, after) {
+  const { el, show } = terminalThought(at);
+  show(text, after);
+  return el;
+}
+
+// agentSteps are an agent's work on its task, each Terminal step in the order Figma lists them.
+function agentSteps() {
+  const at = (words, inner) => ({ words, inner }), more = (words) => terminalMore(words, () => {});
+  const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" }, answer = { texts: ['{\n  "resolved": false,\n  "messages": 2\n}'], toggle() {} };
+  const list = terminal();
+  list.append(printed(at("0:14"), "go test ./internal/services/apikeys", more("Show 86 earlier lines"), logText([{ text: "ok   cobranch.dev/internal/services/apikeys  1.204s" }])),
+    printed(at("0:31"), "go vet ./..."), printed(at("0:40"), "golangci-lint run", terminalNote("Exit code 1", true)), printed(at("0:52"), "go build ./cmd/cobranch", terminalNote("No answer")),
+    thought(at("0:55"), "No table is shared, so annotations get their own: one row for each commit and context.", more("Show 164 more words")),
+    terminalSaid(at("1:02"), { glyph: "sparkles", tone: "ai", label: "Builder" }, null, "The hashes now compare in constant time, and a test fails without it."),
+    terminalSaid(at("1:08"), { glyph: "message-square", tone: "neutral" }, { name: "Its thread", note: "answered" }, "Then rotate the old keys too."),
+    terminalCall(at("1:10"), tool, answer), terminalCall(at("1:12"), tool, { ...answer, open: true }), terminalCall(at("1:15"), { ...tool, asked: "number: 420", went: "failed", failed: true }),
+    terminalSubagent(at("1:20"), "Find who writes a status"), printed(at("1:21", true), "grep -rn RecordStatus internal", terminalNote("No answer")));
+  return list;
+}
+
 // codeSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
@@ -121,4 +150,13 @@ export const codeSpecimens = (section) => [
       ["Diff card", changeCard("rotate.go", "", diffLines(changeRows()))], ["Folded", changeCard("rotate_test.go", "diff-card-folded", diffLines(changeRows()))], ["Without lines", changeCard("after.webp", "", diffNote("A binary file: its lines don’t show."))],
       ["Diff thread", ground(diffLines([thread(false)]))], ["Resolved", ground(diffLines([thread(true)]))], ["Being written", ground(diffLines([writtenThread()]))],
       ["Draft", ground(diffLines([diffDraft(threadDraft(avatar("You", false, 24), "Say why an hour, where the grace is set.", [ghost("Edit"), ghost("Remove")]))]))])),
+  section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
+    [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
+    states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
+      logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
+      logLine("1:32", [{ text: "--- FAIL: TestAcknowledgeAfterStatus (0.42s)", style: { tone: "danger", bold: true } }]),
+      logLine("1:32", [{ text: "    worker_test.go:88: the push was acknowledged 214 ms before its status was recorded, want after: the client saw a branch that had not moved yet" }])))],
+      ["Numbered", ground(logBlock(logLine(128, [{ text: "google_cloud_run_v2_service.web: Modifying... [id=projects/acme/web]" }])))],
+      ["No log", ground(logBlock(logNote("This installation keeps no logs: it has no object store for them.")))],
+      ["Terminal step", ground(agentSteps())])),
 ];

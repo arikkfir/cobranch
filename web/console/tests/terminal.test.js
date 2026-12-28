@@ -164,19 +164,19 @@ test("a transcript draws commands as a terminal and other steps as cards", async
   for (const c of cases) {
     await t.test(c.name, async () => {
       const el = await drawn("succeeded", c.entries);
-      const lines = named(el, "task-command").map((x) => named(x, "task-line").map((line) => textOf(line.children[1])));
+      const lines = named(el, "terminal-command").map((x) => named(x, "terminal-row").map((line) => textOf(line.children[1])));
       assert.deepEqual(lines, c.commands);
-      assert.equal(named(el, "task-card").length, c.cards);
+      assert.equal([...named(el, "terminal-said"), ...named(el, "terminal-call")].length, c.cards);
     });
   }
   await t.test("a long output shows its last lines, and the others when asked", async () => {
     const el = await drawn("succeeded", [call("a", "shell", { command: "make" }), result("a", numbered(20))]);
-    const [button] = named(el, "log-more");
+    const [button] = named(el, "terminal-more");
     assert.equal(textOf(button), "Show 8 earlier lines");
-    assert.equal(textOf(named(el, "task-line")[2].children[1]), "line 9");
+    assert.equal(textOf(named(el, "terminal-row")[2].children[1]), "line 9");
     button.listeners.click();
-    assert.equal(named(el, "log-more").length, 0);
-    assert.deepEqual(named(el, "task-line").slice(1).map((line) => textOf(line.children[1])).join("\n"), numbered(20));
+    assert.equal(named(el, "terminal-more").length, 0);
+    assert.deepEqual(named(el, "terminal-row").slice(1).map((line) => textOf(line.children[1])).join("\n"), numbered(20));
   });
 });
 
@@ -184,33 +184,33 @@ test("a transcript draws what the model thought before what it did", async (t) =
   const long = Array.from({ length: 100 }, () => "word").join(" ");
   const thinking = (thoughts, more = {}) => ({ kind: "turn", body: { thoughts, text: "Reading it.", calls: [{ id: "a", name: "shell", arguments: { command: "ls" } }], ...more } });
   // stepsOf are a card's steps in order, each by what it is, how far in it stands and what it says after its time.
-  const stepsOf = (el) => named(el, "task-steps")[0].children.map((x) => x.className + ": " + textOf(x).replace(/^\d+:\d\d/, ""));
+  const stepsOf = (el) => named(el, "terminal")[0].children.map((x) => x.className.replace("terminal-step terminal-", "") + ": " + textOf(x).replace(/^\d+:\d\d/, ""));
   await t.test("its thoughts, its text and its calls, in order", async () => {
     assert.deepEqual(stepsOf(await drawn("succeeded", [thinking("It is **small**.\n\nRead it."), result("a", "x")])),
-      ["log-thought: It is **small**.\n\nRead it.", "task-card: Reading it.", "task-command: $ lsx"]);
+      ["thought: It is **small**.\n\nRead it.", "said: Reading it.", "command: $ lsx"]);
   });
   await t.test("no thoughts, no line", async () => {
     for (const thoughts of ["", undefined, { text: "Read it." }]) {
-      assert.equal(named(await drawn("succeeded", [thinking(thoughts)]), "log-thought").length, 0);
+      assert.equal(named(await drawn("succeeded", [thinking(thoughts)]), "terminal-thought").length, 0);
     }
   });
   await t.test("long thoughts show their first part, and the rest when asked", async () => {
     const { card, task } = await drawnCard("running", [thinking(long)]);
-    assert.match(textOf(named(card.el, "log-thought")[0]), /word …Show 36 more words$/);
-    named(card.el, "log-more")[0].listeners.click();
-    assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
-    assert.equal(named(card.el, "log-more").length, 0);
+    assert.match(textOf(named(card.el, "terminal-thought")[0]), /word …Show 36 more words$/);
+    named(card.el, "terminal-more")[0].listeners.click();
+    assert.equal(textOf(named(card.el, "terminal-thoughts-text")[0]), long);
+    assert.equal(named(card.el, "terminal-more").length, 0);
     // The task starts again later, so every step draws again.
     card.redraw({ ...task, startedAt: "2026-12-25T09:59:00Z" });
-    assert.equal(textOf(named(card.el, "log-thoughts")[0]), long);
+    assert.equal(textOf(named(card.el, "terminal-thoughts-text")[0]), long);
   });
   await t.test("thoughts longer than the transcript keeps say so once they all show", async () => {
-    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "log-thought")[0]), /Say hello\.Cut to its first 10 bytes, of 91,204 bytes\.$/);
+    assert.match(textOf(named(await drawn("succeeded", [thinking("Say hello.", { thoughtsSize: 91204 })]), "terminal-thought")[0]), /Say hello\.Cut to its first 10 bytes, of 91,204 bytes\.$/);
   });
   await t.test("a subagent's steps stand under its name", async () => {
     const el = await drawn("succeeded", [thinking("Mine."), result("a", "x"), thinking("Its own.", { subagent: "Look around" }), result("a", "y", { subagent: "Look around" }), { kind: "turn", body: { thoughts: "Mine again." } }]);
-    assert.deepEqual(stepsOf(el), ["log-thought: Mine.", "task-card: Reading it.", "task-command: $ lsx", "log-subagent: Look aroundsubagent",
-      "log-thought task-inner: Its own.", "task-card task-inner: Reading it.", "task-command task-inner: $ lsy", "log-thought: Mine again."]);
+    assert.deepEqual(stepsOf(el), ["thought: Mine.", "said: Reading it.", "command: $ lsx", "subagent: Look aroundsubagent",
+      "thought terminal-inner: Its own.", "said terminal-inner: Reading it.", "command terminal-inner: $ lsy", "thought: Mine again."]);
   });
 });
 
@@ -224,7 +224,7 @@ test("a task that works opens at its newest step, and one that ended at its top"
       open(1000);
       const el = await drawn(c.state, [call("a", "shell", { command: "make" })]);
       assert.equal(el.scrollCount, c.scrollCount);
-      assert.equal(named(el, "task-cursor").length, c.cursorCount);
+      assert.equal(named(el, "terminal-cursor").length, c.cursorCount);
     });
   }
 });

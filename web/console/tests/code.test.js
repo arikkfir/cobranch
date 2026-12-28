@@ -6,7 +6,8 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
+  fileCard, fileDocument, fileLink, filePicture, fileText, logBlock, logLine, logNote, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
 import { pill } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -31,6 +32,13 @@ const removed = { kind: "removed", text: "b := 2", oldLine: 4 };
 const added = { kind: "added", text: "b := 3", newLine: 4 };
 const marked = (digit) => words(`b := <span class="diff-change">${digit}</span>`);
 const gapWords = `<span class="diff-gap-text">@@ -31,8 +31,8 @@</span>`;
+const at = { words: "0:14", exactly: "Dec 28, 2026" };
+const row = (parts, came = ` title="Dec 28, 2026"`, when = "0:14") => `<div class="terminal-row"><span class="terminal-time"${came}>${when}</span>${parts}</div>`;
+const step = (kind, parts) => `<li class="terminal-step terminal-${kind}">${row(parts)}</li>`;
+const stepIcon = (name, tone, label) => `<span class="terminal-icon tone-${tone}">${icon(name, label).outerHTML}</span>`;
+const thoughts = (inner, ...shown) => { const thought = terminalThought({ ...at, inner }); thought.show(...shown); return thought.el; };
+const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
+const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
 
 for (const { name, drawn, markup } of [
   { name: "a file's card", drawn: fileCard("file-code", "rotate.go", "2 lines · Go", [button()], h("p", {}, "body")),
@@ -106,6 +114,32 @@ for (const { name, drawn, markup } of [
   { name: "a draft that waits for its review", drawn: threadDraft(face(), "Say why.", [button("Edit")]),
     markup: `<div class="diff-thread-box diff-thread-draft"><div class="diff-thread-draft-head">${face().outerHTML}<strong>You</strong>Sent with your review</div><p class="diff-thread-draft-text">Say why.</p>` +
       `<div class="diff-thread-actions">${button("Edit").outerHTML}</div></div>` },
+  { name: "a log's lines, timed", drawn: logBlock(logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "  auth " }, { text: "(cached)", style: { tone: "muted", italic: true } }], "Dec 28, 2026")),
+    markup: `<div class="log"><div class="log-line"><span class="log-label" title="Dec 28, 2026">0:27</span><span class="log-text"><span class="tone-success">ok</span>  auth <span class="log-muted log-italic">(cached)</span></span></div></div>` },
+  { name: "a log's line, numbered", drawn: logLine(128, [{ text: "FAIL", style: { tone: "danger", bold: true, underline: true } }]),
+    markup: `<div class="log-line"><span class="log-label">128</span><span class="log-text"><span class="tone-danger log-bold log-underline">FAIL</span></span></div>` },
+  { name: "a step without a log", drawn: logBlock(logNote("It logged nothing.")), markup: `<div class="log"><p class="log-note">It logged nothing.</p></div>` },
+  { name: "a terminal", drawn: terminal(), markup: `<ol class="terminal"></ol>` },
+  { name: "a command", drawn: terminalCommand(at, "go vet ./..."), markup: step("command", `<span class="terminal-prompt"><span class="terminal-sign">$ </span>go vet ./...</span>`) },
+  { name: "a command that is running", drawn: terminalCommand(at, "go vet ./...", true),
+    markup: step("command", `<span class="terminal-prompt"><span class="terminal-sign">$ </span>go vet ./...<span class="terminal-cursor" role="img" aria-label="Running"></span></span>`) },
+  { name: "a line under a command", drawn: terminalLine(terminalNote("No answer")), markup: row(`<span class="terminal-note">No answer</span>`, "", "") },
+  { name: "why a command failed", drawn: terminalNote("Exit code 1", true), markup: `<span class="terminal-note terminal-note-failed">Exit code 1</span>` },
+  { name: "what shows more", drawn: terminalMore("Show 86 earlier lines", () => {}), markup: `<button class="terminal-more" type="button">Show 86 earlier lines</button>` },
+  { name: "a thought", drawn: thoughts(false, "Small."), markup: step("thought", `${stepIcon("brain", "ai", "Thought")}<div class="terminal-thoughts"><div class="terminal-thoughts-text">Small.</div></div>`) },
+  { name: "a subagent's thought that goes on", drawn: thoughts(true, "Small.", terminalNote("Cut.")),
+    markup: step("thought", `${stepIcon("brain", "ai", "Thought")}<div class="terminal-thoughts"><div class="terminal-thoughts-text">Small.</div><span class="terminal-note">Cut.</span></div>`).replace("terminal-thought\"", "terminal-thought terminal-inner\"") },
+  { name: "a subagent's name", drawn: terminalSubagent(at, "Look around"), markup: step("subagent", `${stepIcon("bot", "ai")}<span class="terminal-subagent-name">Look around<span>subagent</span></span>`) },
+  { name: "what the agent says", drawn: terminalSaid(at, { glyph: "sparkles", tone: "ai", label: "Builder" }, null, "Done."),
+    markup: step("said", `<div class="terminal-box">${stepIcon("sparkles", "ai", "Builder")}<div class="terminal-said-text">Done.</div></div>`) },
+  { name: "what someone else says", drawn: terminalSaid(at, { glyph: "user", tone: "neutral" }, { name: "Ines", note: "assigned" }, "Fix it."),
+    markup: step("said", `<div class="terminal-box">${stepIcon("user", "neutral")}<div class="terminal-said-text"><div class="terminal-said-who"><strong>Ines</strong>assigned</div>Fix it.</div></div>`) },
+  { name: "a call without an answer", drawn: terminalCall(at, tool), markup: step("call", `<div class="terminal-box"><div class="terminal-call-line">${callLine()}</div></div>`) },
+  { name: "a call that answered", drawn: terminalCall(at, tool, { texts: ["{}"], toggle() {} }),
+    markup: step("call", `<details class="terminal-box"><summary class="terminal-call-line">${callLine()}${glyph("chevron-right")}</summary><pre class="terminal-answer">{}</pre></details>`) },
+  { name: "a call that failed, opened", drawn: terminalCall(at, { ...tool, went: "failed", failed: true }, { open: true, texts: ["number: 419", "none"], note: "Cut.", toggle() {} }),
+    markup: step("call", `<details class="terminal-box" open="true"><summary class="terminal-call-line">${callLine(`<span class="terminal-call-went terminal-call-failed">failed</span>`)}${glyph("chevron-right")}</summary>` +
+      `<pre class="terminal-answer">number: 419</pre><pre class="terminal-answer">none</pre><span class="terminal-note">Cut.</span></details>`) },
   { name: "a thread's drafted replies", drawn: threadDrafts(), markup: `<div class="diff-thread-drafts"></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
@@ -181,4 +215,14 @@ test("a line's comment button hands over the row its box goes under", () => {
   const unified = diffLine(added, [], { ...comment, press }), split = diffSplitLine({ line: removed, comment: { ...comment, press } }, { line: added });
   for (const row of [unified, split]) row.querySelector(".diff-comment").dispatchEvent({ type: "click" });
   assert.deepEqual(pressed, [unified, split]);
+});
+
+test("a log's lines take new labels, and a call says when it opens", () => {
+  const log = logBlock(logLine("59:59", [{ text: "a" }]), logLine("60:00", [{ text: "b" }]));
+  relabelLog(log, ["0:59:59", "1:00:00"]);
+  assert.deepEqual(log.querySelectorAll(".log-label").map((label) => label.textContent), ["0:59:59", "1:00:00"]);
+  const heard = [];
+  const details = terminalCall(at, tool, { texts: ["{}"], toggle: (open) => heard.push(open) }).querySelector("details");
+  for (const open of [true, false]) details.dispatchEvent({ type: "toggle", currentTarget: { open } });
+  assert.deepEqual(heard, [true, false]);
 });

@@ -27,6 +27,7 @@ const drawn = [
   ["diffStat", "diff-stat(?:-[a-z]+)?"], ["changedFile", "changed-files?(?:-(?:path|check|binary))?"], ["diffCard", "diff-card(?:-(?:header|path))?"], ["diffNote", "diff-note"],
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],
   ["diffGap", "diff-gap(?:-[a-z]+)?"], ["diffThread", "diff-threads?(?:-[a-z-]+)?"],
+  ["logLine", "log-(?:line|label|text|note|muted|bold|italic|underline)"], ["terminalStep", "terminal-[a-z-]+"],
 ].map(([builder, classes]) => [builder, new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]")]);
 
 // waiting are the modules that still write one: lib/icons.js its badgeOf, which nothing calls and which goes once its

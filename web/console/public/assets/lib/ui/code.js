@@ -215,3 +215,71 @@ export const threadForm = (field, buttons, submit) => h("form", { class: "diff-t
 // threadDraft is a Diff thread that waits for its writer's review: face is their avatar.
 export const threadDraft = (face, text, buttons) => h("div", { class: "diff-thread-box diff-thread-draft" }, h("div", { class: "diff-thread-draft-head" }, face, h("strong", {}, "You"), "Sent with your review"),
   h("p", { class: "diff-thread-draft-text" }, text), h("div", { class: "diff-thread-actions" }, buttons));
+
+// spanClass is the class of a run of text in a log's line, by its style (lib/ansi.js): its tone and how it's emphasised,
+// or none for plain text.
+export function spanClass(style = {}) {
+  const classes = [];
+  if (style.tone === "muted" || (style.dim && !style.tone)) classes.push("log-muted");
+  else if (style.tone) classes.push("tone-" + style.tone);
+  if (style.bold) classes.push("log-bold");
+  if (style.italic) classes.push("log-italic");
+  if (style.underline) classes.push("log-underline");
+  return classes.join(" ");
+}
+
+// logBlock is a log's block, of its lines, or of logNote, which says why it has none. logLine is a Log line: label is how long
+// after its step started it came, whose exact time exactly says, or its number; runs are its text (logText).
+export const logBlock = (...lines) => h("div", { class: "log" }, lines);
+export const logLine = (label, runs, exactly) => h("div", { class: "log-line" }, h("span", { class: "log-label", title: exactly }, String(label)), logText(runs));
+export const logNote = (words) => h("p", { class: "log-note" }, words);
+
+// relabelLog gives the lines of a log's block these labels instead, one for each from the first.
+export const relabelLog = (el, labels) => el.querySelectorAll(".log-label").forEach((label, i) => { label.textContent = labels[i]; });
+
+// logText is the text of a line of a log or of a terminal, as runs of it, each { text, style }.
+export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ text, style }) => {
+  const className = spanClass(style);
+  return className ? h("span", { class: className }, text) : text;
+}));
+
+// terminal is the list of what an agent did in its task, and each function after it a Terminal step. at says when the
+// step came, { words, exactly }, and inner whether a subagent took it.
+export const terminal = () => h("ol", { class: "terminal" });
+const terminalStep = (kind, at, ...parts) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, terminalRow(at, parts));
+const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, h("span", { class: "terminal-time", title: at?.exactly }, at?.words), parts);
+const terminalIcon = (glyph, tone, label) => h("span", { class: "terminal-icon tone-" + tone }, icon(glyph, label));
+
+// terminalCommand is a command, with a cursor while it is running; its caller appends what it printed, a terminalLine
+// each. A line holds a logText, a terminalNote, or terminalMore's button, which shows more of what the step leaves out.
+export const terminalCommand = (at, command, running) => terminalStep("command", at, h("span", { class: "terminal-prompt" }, h("span", { class: "terminal-sign" }, "$ "), command,
+  running ? h("span", { class: "terminal-cursor", role: "img", "aria-label": "Running" }) : null));
+export const terminalLine = (content) => terminalRow(null, content);
+export const terminalMore = (words, press) => h("button", { class: "terminal-more", type: "button", onclick: press }, words);
+export const terminalNote = (words, failed) => h("span", { class: failed ? "terminal-note terminal-note-failed" : "terminal-note" }, words);
+
+// terminalThought is what the agent thought. It answers the step, and show(text, after), which shows text with after it
+// what terminalMore or terminalNote says of the rest.
+export function terminalThought(at) {
+  const thoughts = h("div", { class: "terminal-thoughts" });
+  return { el: terminalStep("thought", at, terminalIcon("brain", "ai", "Thought"), thoughts),
+    show: (text, after) => thoughts.replaceChildren(...[h("div", { class: "terminal-thoughts-text" }, text), after].filter(Boolean)) };
+}
+
+// terminalSubagent names the subagent whose steps follow.
+export const terminalSubagent = (at, name) => terminalStep("subagent", at, terminalIcon("bot", "ai"), h("span", { class: "terminal-subagent-name" }, name, h("span", {}, "subagent")));
+
+// terminalSaid is what someone said, in a box: said is its text and elements, after an icon, { glyph, tone, label }. With
+// who, { name, note }, the box starts with who said it, for anyone but the task's agent.
+export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalStep("said", at, h("div", { class: "terminal-box" }, terminalIcon(glyph, tone, label),
+  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said)));
+
+// terminalCall is a call of another tool than the shell: its name, what it asked in one line, and how it went. With
+// answer, { texts, note, open, toggle }, the box opens to texts, with note after them, and tells toggle whether it is open.
+export function terminalCall(at, { name, asked, went, failed }, answer) {
+  const line = [terminalIcon("command", "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
+    h("span", { class: failed ? "terminal-call-went terminal-call-failed" : "terminal-call-went" }, went)];
+  if (!answer) return terminalStep("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-call-line" }, line)));
+  return terminalStep("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
+    h("summary", { class: "terminal-call-line" }, line, icon("chevron-right")), answer.texts.map((text) => h("pre", { class: "terminal-answer" }, text)), answer.note ? terminalNote(answer.note) : null));
+}
