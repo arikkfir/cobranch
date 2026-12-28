@@ -1,6 +1,6 @@
 // The issues table (Figma "Issues · View" and "Issues · View · Tree"): a view's issues as a grid of the columns its
 // properties name, after the Issue column, which holds each issue's identifier, subject line and Blocked by mark. Its
-// groups show as separate grids, each under its Table/Group header, or as one grid whose groups are Table/Group rows
+// groups show as separate grids, each under its Table group, or as one grid whose groups are Table groups
 // that open and close, the second grouping nested in the first; a second grouping in separate grids nests the same way
 // in each grid. lib/issuegroups.js reads and follows the groups, and draws again only the rows whose issue changed.
 // Status, priority, estimate, assignee and labels edit in place, from a cell's menu, for a viewer with issues.write. A
@@ -83,14 +83,14 @@ async function sync(t, first = false) {
   await placeLeaves(t, wanted, first);
 }
 
-// setHead puts a group's Table/Group row at the top of its rows, in place of the one before.
+// setHead puts a group's Table group at the top of its rows, in place of the one before.
 function setHead(leaf, row) {
   if (leaf.head) leaf.head.replaceWith(row); else leaf.box.prepend(row);
   leaf.head = row;
 }
 
-// gridBlocks are the table's groups as separate grids: each of the first grouping under its Table/Group header, an
-// empty one with no grid, and each of the second as a Table/Group row in its grid.
+// gridBlocks are the table's groups as separate grids: each of the first grouping under its Table group, an
+// empty one with no grid, and each of the second as a Table group in its grid.
 function gridBlocks(t, wanted) {
   const [first, second] = t.shown.groupBy;
   return shownGroups(t.answer, t.shown, t.choices, { meID: me?.id, repositoryID: t.repository?.id }).map((g) => {
@@ -105,7 +105,7 @@ function gridBlocks(t, wanted) {
   });
 }
 
-// treeBlocks are the table's groups as one grid of Table/Group rows, those of the second grouping under each of the
+// treeBlocks are the table's groups as one grid of Table groups, those of the second grouping under each of the
 // first, while that one is open.
 function treeBlocks(t, wanted) {
   const [first, second] = t.shown.groupBy;
@@ -189,7 +189,7 @@ export function groupLeading(property, g) {
   return null;
 }
 
-// issueGroupRow is a group's Table/Group row at level 1 or 2, by its key, which opens and closes it. A group without
+// issueGroupRow is a group's Table group at level 1 or 2, by its key, which opens and closes it. A group without
 // issues stays closed.
 function issueGroupRow(t, key, level, property, g) {
   const toggle = () => {
@@ -250,7 +250,7 @@ export function cellOf(t, i, p) {
   return cell(null);
 }
 
-// propertyCell is a Table/Cell Kind=Menu: value as an XS Value button that opens the items build(choose) answers, for a
+// propertyCell is a Table cell Kind=Menu: value as an XS Value button that opens the items build(choose) answers, for a
 // viewer with issues.write on the issue, and saves the one picked, showing it saving (showSaving); for anyone else, the value alone.
 function propertyCell(t, i, label, value, build) {
   const write = t.can("issues.write", i);
@@ -268,7 +268,7 @@ function propertyCell(t, i, label, value, build) {
 // agents.assign, beside the one it is assigned to now.
 const agentsFor = (t, i) => t.choices.agents.filter((a) => (t.can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id);
 
-// labelsCell is an issue's labels as a Table/Cell Kind=Tags, which a viewer with issues.write changes from a check
+// labelsCell is an issue's labels as a Table cell Kind=Tags, which a viewer with issues.write changes from a check
 // menu of the organization's labels; it saves them all once the menu closes.
 function labelsCell(t, i) {
   const tags = (labels) => (labels.length ? cellTags(labels.map(labelTag)) : cellNothing());

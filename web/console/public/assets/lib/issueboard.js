@@ -80,7 +80,7 @@ async function sync(t, first = false) {
   await placeLeaves(t, wanted, first);
 }
 
-// boardHead is a column's or a lane's Table/Group header: what leads its name, its name and how many cards it holds.
+// boardHead is a column's or a lane's Table group: what leads its name, its name and how many cards it holds.
 const boardHead = (property, g) => groupHead(groupLeading(property, g), groupWord(property, g), g.count, { class: "issues-board-head" });
 
 // issueCard is an issue's Issue card: an epic's icon, its identifier, which opens it, its Blocked by mark, that its agent

@@ -4,8 +4,7 @@ import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
 import { emptyState } from "../../../lib/ui/containers.js";
-import { cell, cellLed, codeCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
-import { meter, shareMeter } from "../../../lib/ui/data.js";
+import { cell, cellLed, codeCell, meter, numberCell, shareMeter, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Usage", order: 70 };
 export const view = "organization.usage";

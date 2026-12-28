@@ -39,8 +39,8 @@ export function lineOfStops(label, stops, { size = "large", class: layoutClass }
     h("ol", {}, stops.map((stop) => h("li", {}, lineStop(size, stop)))));
 }
 
-// numberedSteps are what to do in order, each a Step: its number beside what it says. An MDX page's Steps are the same
-// markup, built where its document is (frames/starlight.js).
+// numberedSteps are what to do in order, each a Step: its number beside what it says. They are the catalogue's: the
+// worker that renders an MDX page can load no builder, and writes the same markup itself (frames/starlight.js).
 export const numberedSteps = (steps, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("steps", layoutClass), ...attrs }, h("ol", {}, steps.map((step) => h("li", {}, step))));
 
 // The tone of a branch on a rail, by what it does now, and the icon and the tone of how main's last delivery went.

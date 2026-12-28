@@ -8,7 +8,7 @@
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--pane-width); }
 .issue-assign { width: 100%; }
 /* A view of the issues: the view bar, 8px between its controls and a 1x20 divider after the views menu; the filters, 12px
-   apart, the search 320px wide; then the groups, 24px apart, each a Table/Group header 8px over its grid. */
+   apart, the search 320px wide; then the groups, 24px apart, each a Table group 8px over its grid. */
 .issues-view-bar, .issues-filters, .issues-view-actions, .issues-conditions { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .issues-filters { gap: var(--space-12); }
 .issues-filters > .input { flex: 0 1 320px; }

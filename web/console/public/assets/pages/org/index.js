@@ -8,8 +8,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
-import { cellLed, codeCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
-import { bars, figure } from "../../lib/ui/data.js";
+import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
 // allowed keeps the Overview, its spend among it, to members: a visitor's home is the repositories (lib/organization.js).
