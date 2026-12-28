@@ -7,7 +7,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, select, selectBox, textField } from "./ui/forms.js";
+import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -150,7 +150,7 @@ function webhookForm(w, listed, inRepository) {
   counted();
   const body = [
     formField("Receiver URL", url, "HTTPS only, and never an address inside the cluster Cobranch runs in."),
-    groupField("Events", h("div", { class: "webhook-kinds" }, boxes.map((box, i) => option(box, eventKinds[i][1]))),
+    optionsField("Events", h("div", { class: "webhook-kinds" }, boxes.map((box, i) => option(box, eventKinds[i][1]))),
       "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API."),
     h("div", { class: "webhook-watches" }, formField("Branches", branches), formField("Issues", issues), h("div", { class: "caption" }, watchHelp(inRepository))),
     groupField("Body", formats, "Wrapped as text posts {\"text\": \"…\"} with the event inside, as a Claude routine’s API trigger takes it."),

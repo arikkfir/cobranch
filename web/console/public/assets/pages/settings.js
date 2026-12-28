@@ -8,7 +8,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../lib/ui/containers.js";
-import { checkbox, copyField, dateField, formField, groupField, option, select, textArea, textField } from "../lib/ui/forms.js";
+import { checkbox, copyField, dateField, formField, option, optionsField, select, textArea, textField } from "../lib/ui/forms.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -230,7 +230,7 @@ function newToken(refresh) {
   dialog("New personal token", [
     h("p", {}, "A token acts as you, with only what both its permissions and your roles give. Every token ends within a year."),
     formField("Name", name, "What it's for, so you know which to revoke."),
-    groupField("Permissions", picks.el, "Reading and pushing to repositories is what Git needs."),
+    optionsField("Permissions", picks.el, "Reading and pushing to repositories is what Git needs."),
     lifetime.el,
   ], "Make the token", () => {
     if (!name.value.trim()) throw new Error("Name the token, so you know which to revoke.");

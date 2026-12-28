@@ -17,7 +17,7 @@ import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
-import { checkbox, formField, groupField, option, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
+import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -353,7 +353,7 @@ export async function newAgent(org, can = () => false) {
   });
   openDialog({ title: "New agent", action: "Make the agent",
     body: [formField("Name", name), username.el, formField("Description", description), formField("Instructions", markCode(instructions), "It starts on the organization's default model, which Settings · Agents changes."),
-      groupField("Roles", h("div", { class: "agent-picks" }, picks.map((box, i) => option(box, roles[i].name))),
+      optionsField("Roles", h("div", { class: "agent-picks" }, picks.map((box, i) => option(box, roles[i].name))),
         "Only roles whose every permission you hold. With none that sees the organization, it gets Guest, so it can talk in conversations."),
       groupField("A role on a repository", h("div", { class: "agent-pair" }, selectBox(repo), selectBox(repoRole)))],
     submit: async () => {
