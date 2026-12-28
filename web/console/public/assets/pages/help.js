@@ -5,6 +5,7 @@ import { h } from "../lib/dom.js";
 import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
+import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { copyField, radioOption, textarea } from "../lib/forms.js";
 import { icon } from "../lib/icons.js";
 import { checkButton } from "../lib/menu.js";
@@ -68,8 +69,8 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
+    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -140,9 +141,9 @@ function tags() {
 
 function avatars() {
   const kinds = [["User", "avatar", icon("user")], ["Unclaimed", "avatar avatar-unclaimed", icon("user")], ["Agent", "avatar avatar-agent", icon("bot")], ["Machine", "avatar avatar-machine", icon("cog")]];
-  const sizes = [["16", " avatar-16"], ["20", ""], ["24", " avatar-24"], ["32", " avatar-32"], ["40", " avatar-40"]];
+  const sizes = [["16", " avatar-16"], ["20", ""], ["24", " avatar-24"], ["28", " avatar-28"], ["32", " avatar-32"], ["40", " avatar-40"]];
   return section("Avatars", "People are circles with the person glyph, until they have pictures; machines are rounded squares. Agents are violet with the bot glyph, until they have images; jobs, API keys, OAuth apps and workload identities are ink squares with a glyph (cog, key-round, server). A commit author with no account yet is a dashed circle until someone claims it.",
-    [["Avatar", ".avatar"], ["Kind", ".avatar-unclaimed .avatar-agent .avatar-machine"], ["Size", ".avatar-16 .avatar-24 .avatar-32 .avatar-40"]],
+    [["Avatar", ".avatar"], ["Kind", ".avatar-unclaimed .avatar-agent .avatar-machine"], ["Size", ".avatar-16 .avatar-24 .avatar-28 .avatar-32 .avatar-40"]],
     grid(["Kind", ...sizes.map(([s]) => s)], kinds.map(([name, cls, content]) => [name, ...sizes.map(([, size]) => h("span", { class: cls + size, role: "img", "aria-label": name },
       content instanceof Node ? content.cloneNode(true) : content))])),
     h("div", { class: "specimens-row" }, [["cog", "A job"], ["key-round", "An API key"], ["server", "An app or a workload"]].map(([glyph, label]) =>

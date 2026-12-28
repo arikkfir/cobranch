@@ -1,0 +1,160 @@
+// Tests of what people and agents say to each other (lib/ui/conversation.js): the markup of each builder in each of its
+// states, with the names and roles that assistive technology hears, and what its keys and presses do. Run with
+// `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
+import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
+import { answering, artifactCard, asMention, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
+  conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "../public/assets/lib/ui/conversation.js";
+import { statusWord } from "../public/assets/lib/ui/status.js";
+
+const glyph = (name) => icon(name).outerHTML;
+const named = () => h("a", { class: "principal", href: "/@builder" }, "Builder");
+const noa = () => ({ avatar: h("i", {}, "NL"), name: "Noa Levi", label: "Noa Levi", when: h("time", {}, "yesterday") });
+const linkedMessage = () => {
+  const el = message(noa(), "Hi.");
+  markLinked(el, true);
+  return el;
+};
+const header = (rest = "") => `<div class="message-header"><span class="message-author">Noa Levi</span>${rest}</div>`;
+const lines = () => threadLines("worker.go:142", { href: "/worker.go#L142", title: "graph/worker.go:142 at 9f3c2e1" });
+const linesMarkup = `<a class="thread-lines" href="/worker.go#L142" title="graph/worker.go:142 at 9f3c2e1">${glyph("file")}<code>worker.go:142</code></a>`;
+const textMarkup = `<textarea class="composer-text" rows="1" placeholder="Message Acme" aria-label="New thread"></textarea>`;
+// asking is a Composer whose message asks the agents called names, one after the other.
+const asking = (...names) => {
+  const form = composer(composerText("New thread", "Message Acme"), { end: [composerSend("Send")] });
+  names.forEach((name) => showAsked(form, name, () => {}));
+  return form;
+};
+const foldButton = (word, open) => `<button class="button button-ghost button-xs" type="button" aria-expanded="${open}">${word}</button>`;
+
+for (const { name, drawn, markup } of [
+  { name: "a Mention of a person", drawn: asMention(named(), false), markup: `<a class="mention principal" href="/@builder">Builder</a>` },
+  { name: "a Mention of an agent", drawn: asMention(named(), true), markup: `<a class="mention mention-agent principal" href="/@builder">Builder</a>` },
+  { name: "a Message body of Markdown's elements", drawn: messageBody([h("p", {}, "One."), h("p", {}, "Two.")]), markup: `<div class="message-body"><p>One.</p><p>Two.</p></div>` },
+  { name: "a Message body of plain words", drawn: messageBody("One.\nTwo.", { plain: true }), markup: `<p class="message-body message-body-plain">One.\nTwo.</p>` },
+  { name: "a small Message body that its page lays out", drawn: messageBody("One.", { small: true, class: "fact-row-clamp", title: "One." }),
+    markup: `<div class="message-body message-body-small fact-row-clamp" title="One.">One.</div>` },
+  { name: "a Message of a person", drawn: message(noa(), messageBody("Hi.", { plain: true })),
+    markup: `<article class="message" aria-label="Noa Levi"><i>NL</i><div class="message-words">${header("<time>yesterday</time>")}<p class="message-body message-body-plain">Hi.</p></div></article>` },
+  { name: "a Message of an agent, whose mark leads to its task", drawn: message({ ...noa(), agent: { href: "/tasks/7", title: "Task #7" } }, "Hi."),
+    markup: `<article class="message" aria-label="Noa Levi"><i>NL</i><div class="message-words">${header(`<a class="message-agent" href="/tasks/7" title="Task #7">${glyph("sparkles")}Agent</a><time>yesterday</time>`)}Hi.</div></article>` },
+  { name: "a Message of an agent that worked no task", drawn: message({ ...noa(), agent: {} }, "Hi."),
+    markup: `<article class="message" aria-label="Noa Levi"><i>NL</i><div class="message-words">${header(`<span class="message-agent">${glyph("sparkles")}Agent</span><time>yesterday</time>`)}Hi.</div></article>` },
+  { name: "a Message that was edited, with what the viewer may do with it", drawn: message({ ...noa(), edited: "Edited 12 December", actions: [ghostButton("Copy"), ghostButton("Edit")] }, "Hi."),
+    markup: `<article class="message" aria-label="Noa Levi"><i>NL</i><div class="message-words">${header(`<time>yesterday</time><span title="Edited 12 December">edited</span>` +
+      `<span class="message-actions">${ghostButton("Copy").outerHTML}${ghostButton("Edit").outerHTML}</span>`)}Hi.</div></article>` },
+  { name: "a Message that a link names", drawn: linkedMessage(), markup: `<article class="message message-linked" aria-label="Noa Levi"><i>NL</i><div class="message-words">${header("<time>yesterday</time>")}Hi.</div></article>` },
+  { name: "a Message on a line of a change, with nothing under it", drawn: message({ ...noa(), onLine: true, id: "message-1" }, "Hi.", null),
+    markup: `<article class="message message-on-line" aria-label="Noa Levi" id="message-1"><i>NL</i><div class="message-words">${header("<time>yesterday</time>")}Hi.</div></article>` },
+  { name: "a deleted Message's words", drawn: messageDeleted("Deleted by Noa Levi."), markup: `<p class="message-deleted">Deleted by Noa Levi.</p>` },
+  { name: "a Message being edited", drawn: messageForm(h("textarea"), [ghostButton("Cancel"), primaryButton("Save")], () => {}),
+    markup: `<form class="message-form"><textarea></textarea><div class="message-form-actions">${ghostButton("Cancel").outerHTML}${primaryButton("Save").outerHTML}</div></form>` },
+  { name: "whom a Message asked", drawn: messageAsked(named(), h("a", { href: "/7" }, "#7"), statusWord("info", "Working")),
+    markup: `<p class="message-asked"><span class="message-asked-agent">${glyph("sparkles")}Asked <a class="principal" href="/@builder">Builder</a></span><a href="/7">#7</a><span class="badge-quiet tone-info">Working</span></p>` },
+  { name: "an Artifact card, for whom may open it", drawn: artifactCard("Two secrets share a limit", "Markdown · only you", "/artifacts/1"),
+    markup: `<div class="artifact-card">${glyph("file")}<div class="artifact-card-words"><span class="artifact-card-title" title="Two secrets share a limit">Two secrets share a limit</span>` +
+      `<span class="artifact-card-note">Markdown · only you</span></div>${secondaryButton("Open", { size: "xs", href: "/artifacts/1", "data-nav": "", "aria-label": "Open Two secrets share a limit" }).outerHTML}</div>` },
+  { name: "an Artifact card, for whom may not", drawn: artifactCard("Notes", "Document"),
+    markup: `<div class="artifact-card">${glyph("file")}<div class="artifact-card-words"><span class="artifact-card-title" title="Notes">Notes</span><span class="artifact-card-note">Document</span></div></div>` },
+  { name: "Answering, whose dots say nothing", drawn: answering(h("i", {}, "B"), "Builder is answering you"),
+    markup: `<div class="answering"><span class="answering-face"><i>B</i></span><span class="answering-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="answering-words">Builder is answering you</span></div>` },
+  { name: "a Status reply where nobody was asked", drawn: statusReply("unasked", "Nobody will answer this."),
+    markup: `<div class="status-reply">${glyph("info")}<p class="status-reply-words">Nobody will answer this.</p></div>` },
+  { name: "a Status reply on a task that failed, and when", drawn: statusReply("failed", ["Task ", h("a", { href: "/7" }, "#7"), " failed."], h("time", {}, "2 minutes ago")),
+    markup: `<div class="status-reply status-reply-failed">${glyph("circle-alert")}<p class="status-reply-words">Task <a href="/7">#7</a> failed. <time>2 minutes ago</time></p></div>` },
+  { name: "a Status reply on a task that was cancelled", drawn: statusReply("cancelled", "It was cancelled."),
+    markup: `<div class="status-reply">${glyph("circle-slash")}<p class="status-reply-words">It was cancelled.</p></div>` },
+  { name: "a Status reply on a task that ended without an answer", drawn: statusReply("succeeded", "It ended."),
+    markup: `<div class="status-reply">${glyph("info")}<p class="status-reply-words">It ended.</p></div>` },
+  { name: "a Thread, whose end reads out what comes there", drawn: thread({ label: "Thread", id: "thread-1" }, threadMessages(), threadEnd(), threadFoot(ghostButton("Reply"), null)),
+    markup: `<article class="thread" aria-label="Thread" id="thread-1"><div class="thread-messages"></div><div class="thread-end" role="status"></div><div class="thread-foot">${ghostButton("Reply").outerHTML}</div></article>` },
+  { name: "a Thread on a line of a change", drawn: thread({ label: "Thread on worker.go:142", onLine: true }, threadMessages()),
+    markup: `<article class="thread thread-on-line" aria-label="Thread on worker.go:142"><div class="thread-messages"></div></article>` },
+  { name: "the lines a Thread is on, from a review", drawn: threadAnchor({ lines: lines(), inReview: true }),
+    markup: `<div class="thread-anchor">${linesMarkup}<span title="A comment of a review, which opened this thread.">From a review</span></div>` },
+  { name: "the lines a Thread is on, which changed since", drawn: threadAnchor({ lines: lines(), outdated: true, note: "The lines changed." }),
+    markup: `<div class="thread-anchor">${linesMarkup}<span class="badge-quiet tone-warning">Outdated</span><p class="thread-note">The lines changed.</p></div>` },
+  { name: "a resolved Thread, folded", drawn: threadFold({ resolved: true, words: "Resolved by Noa · 2 messages", anchor: threadAnchor({ lines: lines() }), open: false, toggle() {} }),
+    markup: `<div class="thread-fold thread-fold-resolved">${glyph("circle-check")}<div class="thread-fold-words"><span>Resolved by Noa · 2 messages</span><div class="thread-anchor">${linesMarkup}</div></div>${foldButton("Show", false)}</div>` },
+  { name: "a Thread on lines that a diff doesn't show, open", drawn: threadFold({ resolved: false, words: "Outdated · 1 message", open: true, toggle() {} }),
+    markup: `<div class="thread-fold">${glyph("clock")}<div class="thread-fold-words"><span>Outdated · 1 message</span></div>${foldButton("Hide", true)}</div>` },
+  { name: "a Composer that asks an agent", drawn: composer(composerText("New thread", "Message Acme"), { end: [composerAsk()] }),
+    markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">` +
+      `${aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents" }).outerHTML}</div></form>` },
+  { name: "a Composer that can't be written in", drawn: composer(composerText("New thread", "Read-only", { disabled: true }), { "aria-disabled": "true" }),
+    markup: `<form class="composer" aria-disabled="true"><div class="composer-field"><textarea class="composer-text" rows="1" placeholder="Read-only" aria-label="New thread" disabled></textarea></div></form>` },
+  { name: "what sends a Composer's message, and says how", drawn: composerSend("Send"),
+    markup: `<button class="icon-button icon-button-inverse icon-button-32 composer-send" type="submit" aria-label="Send" title="Send (Enter), in Markdown; Shift+Enter starts a new line">${glyph("arrow-up")}</button>` },
+  { name: "the last agent a Composer's message asks, alone", drawn: asking("Reviewer", "Builder"),
+    markup: `<form class="composer"><div class="composer-asked"><span class="composer-asked-agent">${glyph("sparkles")}<span>Builder</span>${iconButton("x", "Ask nobody", { size: 24 }).outerHTML}</span></div>` +
+      `<div class="composer-field">${textMarkup}</div><div class="composer-end">${composerSend("Send").outerHTML}</div></form>` },
+  { name: "a Composer whose message asks nobody again", drawn: asking("Builder", null),
+    markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">${composerSend("Send").outerHTML}</div></form>` },
+  { name: "a note in a Composer's place", drawn: composerNote("Only members write here."), markup: `<p class="composer-note">${glyph("lock")}<span>Only members write here.</span></p>` },
+  { name: "an Ask menu's heading", drawn: askMenuHeading("Agents"), markup: `<div class="ask-menu-heading" role="presentation">Agents</div>` },
+  { name: "an item of an Ask menu", drawn: askMenuRow(h("i", {}, "B"), "Builder", "Writes changes"),
+    markup: `<button class="menu-item ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong><span>Writes changes</span></span></button>` },
+  { name: "an item of an Ask menu for an agent without a description", drawn: askMenuRow(h("i", {}, "B"), "Builder", ""),
+    markup: `<button class="menu-item ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong></span></button>` },
+  { name: "an option of an Ask menu, for a text that keeps the focus", drawn: askMenuRow(h("i", {}, "NL"), "Noa Levi", "@noa", { role: "option", id: "o1", "aria-selected": "true" }),
+    markup: `<div class="menu-item ask-menu-row" role="option" id="o1" aria-selected="true"><i>NL</i><span class="ask-menu-words"><strong>Noa Levi</strong><span>@noa</span></span></div>` },
+  { name: "an Ask menu's note", drawn: askMenuNote("No agents yet."), markup: `<p class="ask-menu-note">No agents yet.</p>` },
+  { name: "a Conversation", drawn: conversationFrame([h("p", {}, "Reconnecting…"), null], conversationMessages(conversationThreads()), composerNote("Members write here.")),
+    markup: `<div class="conversation"><div class="conversation-notices"><p>Reconnecting…</p></div><div class="conversation-messages"><div class="conversation-threads"></div></div>` +
+      `<div class="conversation-foot">${composerNote("Members write here.").outerHTML}</div></div>` },
+  { name: "a Conversation without threads, where nobody writes", drawn: conversationFrame([], conversationMessages(conversationEmpty("Nothing yet.")), null),
+    markup: `<div class="conversation"><div class="conversation-notices"></div><div class="conversation-messages"><div class="conversation-empty">Nothing yet.</div></div></div>` },
+]) {
+  test(name, () => assert.equal(drawn.outerHTML, markup));
+}
+
+test("a Message loses its mark once no link names it", () => {
+  const el = linkedMessage();
+  markLinked(el, false);
+  assert.equal(el.className, "message");
+});
+
+test("Show opens a folded Thread", () => {
+  let toggleCount = 0;
+  threadFold({ resolved: true, words: "Resolved", open: false, toggle: () => { toggleCount++; } }).querySelector("button").click();
+  assert.equal(toggleCount, 1);
+});
+
+test("a Composer's keys", async (t) => {
+  const cases = [
+    { name: "Enter sends", key: { key: "Enter" }, want: ["kept from the text", "sent"] },
+    { name: "Shift and Enter start a line", key: { key: "Enter", shiftKey: true }, want: [] },
+    { name: "Enter that ends a composed word sends nothing", key: { key: "Enter", isComposing: true }, want: [] },
+    { name: "Escape closes one that closes", key: { key: "Escape" }, want: ["closed"] },
+    { name: "Escape leaves one that doesn't", key: { key: "Escape" }, stays: true, want: [] },
+    { name: "another key is the text's", key: { key: "a" }, want: [] },
+  ];
+  for (const { name, key, stays, want } of cases) {
+    await t.test(name, () => {
+      const done = [], text = composerText("Reply", "Reply");
+      const form = composer(text, { cancel: stays ? null : () => done.push("closed") });
+      form.requestSubmit = () => done.push("sent");
+      text.dispatchEvent({ type: "keydown", preventDefault: () => done.push("kept from the text"), ...key });
+      assert.deepEqual(done, want);
+    });
+  }
+});
+
+test("a Composer's text grows with what is written", () => {
+  const text = composerText("Reply", "Reply");
+  text.scrollHeight = 56;
+  text.dispatchEvent({ type: "input" });
+  assert.equal(text.style.height, "56px");
+});
+
+test("the × beside the agent a message asks clears it", () => {
+  const form = asking();
+  let clearedCount = 0;
+  showAsked(form, "Builder", () => { clearedCount++; });
+  form.querySelector(".icon-button-24").click();
+  assert.equal(clearedCount, 1);
+});

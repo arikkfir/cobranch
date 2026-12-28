@@ -13,10 +13,11 @@ import { chromium, open, pageSets, schemes, signIn, viewerContext } from "./stac
 const kinds = ["figma", "before", "after"];
 
 // shoot takes the picture of path into file, in a browser context of its own, so that no picture depends on another. A
-// page that fails leaves no file, so that no sheet shows an earlier run's picture as this one's.
-async function shoot(browser, storageState, viewport, colorScheme, path, file) {
+// page that fails leaves no file, so that no sheet shows an earlier run's picture as this one's. viewer is who sees the
+// page and how (viewerContext).
+async function shoot(browser, viewer, path, file) {
   rmSync(file, { force: true });
-  const context = await viewerContext(browser, { storageState, viewport, colorScheme });
+  const context = await viewerContext(browser, viewer);
   try {
     const page = await context.newPage();
     const errors = [];
@@ -50,7 +51,7 @@ if (!["before", "after", "sheet"].includes(step) || !Object.hasOwn(pageSets, set
   console.error("usage: shots.js before|after|sheet " + Object.keys(pageSets).join("|") + " [--width 1440] [--height 900]");
   process.exit(2);
 }
-const { user, paths } = pageSets[setName];
+const { user, paneOpen, paths } = pageSets[setName];
 const directory = join(import.meta.dirname, "pictures", setName);
 mkdirSync(directory, { recursive: true });
 
@@ -62,7 +63,7 @@ try {
     const pictureOf = (scheme, kind) => join(directory, `${name}-${scheme}-${kind}.png`);
     for (const scheme of step === "sheet" ? [] : schemes) {
       try {
-        await shoot(browser, storageState, viewport, scheme, path, pictureOf(scheme, step));
+        await shoot(browser, { storageState, viewport, colorScheme: scheme, paneOpen }, path, pictureOf(scheme, step));
       } catch (err) {
         console.error(`${path}, ${scheme}: ${err.message}`);
         process.exitCode = 1;

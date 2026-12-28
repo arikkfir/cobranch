@@ -3,7 +3,7 @@
 // to tasks as events, the month's spend report, and the dialogs that make an agent and give one a task.
 
 import { api } from "./api.js";
-import { messageBody } from "./chat.js";
+import { messageNodes } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
@@ -18,6 +18,7 @@ import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
+import { messageBody } from "./ui/conversation.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -276,11 +277,11 @@ function factsCard(a, providers, report) {
 function activityCard(a, tasks) {
   const latest = events(tasks).slice(0, 5);
   const rendered = (e) => e.kind === "succeeded" && e.task.summaryHTML;
-  const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageBody(e.task.summaryHTML)]
+  const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageNodes(e.task.summaryHTML)]
     : eventParts(e, true, (p) => principal(p, { machine: e.task.kind === "job" }));
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
-  const event = (e) => h("span", { class: "fact-row-clamp chat-message-body", title: title(e) }, parts(e));
+  const event = (e) => messageBody(parts(e), { small: true, class: "fact-row-clamp", title: title(e) });
   return card("Activity", "", latest.length ? h("div", { class: "agent-facts agent-activity" }, latest.map((e) => fact(ago(e.at), event(e))))
     : emptyState("activity", "No activity yet", a.name + " has not run a task."));
 }
