@@ -1,6 +1,6 @@
 /* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
-   Field, Text area, Form field, Search field, Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write
-   these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+   Field, Text area, Form field, Search field, Copy field, Checkbox, Radio, Switch and Option. The builders of
+   lib/ui/forms.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
 
 /* Field and Text area: a text or a choice, filled rather than outlined, so its outline is free to say its state. In a
    mode that forces colours, the transparent one is drawn. A select stands under its chevron, which takes no press. */
@@ -59,6 +59,13 @@
 .search-field > input::-webkit-search-cancel-button { display: none; }
 .search-field-clear { margin: 0 calc((var(--space-14) - var(--size-control-xs)) / 2); }
 .search-field > input:placeholder-shown + .search-field-clear { display: none; }
+
+/* Copy field: a value to copy, cut where it is longer than its box, and the button that copies it. */
+.copy-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14); border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); }
+.copy-field > * { --fill-bg: var(--color-bg-surface); }
+.copy-field > code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
+.copy-field-l > code { font: var(--text-code-regular); }
+.copy-field-s > code { font: var(--text-code-small-regular); }
 
 /* Checkbox, Radio and Switch: while one is off its outline alone draws it, in border/control. A pointer over the words
    beside it is over it too, as the browser has it for a label. */

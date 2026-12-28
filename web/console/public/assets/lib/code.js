@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, failure } from "./ui/containers.js";
-import { formField, groupField, searchField, textArea, textField } from "./ui/forms.js";
+import { copyField, formField, groupField, searchField, textArea, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -206,7 +206,7 @@ function marked(path, at) {
 export function cloneMenu(anchor, org, repo, push) {
   const path = "/" + org.slug + "/" + repo.slug + ".git";
   const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
-  const way = (label, url) => groupField(label, h("div", { class: "clone-url" }, h("code", { title: url }, url), copyButton(url)));
+  const way = (label, url) => groupField(label, copyField(url, { size: "s" }));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
   popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", { class: "section-header-title" }, "Clone " + repo.slug),
     ways.length ? ways : h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
@@ -222,17 +222,7 @@ function noFiles(org, repo) {
   return h("div", { class: "empty-centred files-empty" }, emptyState("folder-git-2", "No files yet",
     command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
       : "Push a branch and its files show here; main becomes the default branch with the first push."),
-    command ? groupField("Clone", h("div", { class: "clone-url" }, h("code", { title: command }, command), copyIcon(command, "Copy the clone command")), null, { class: "files-clone" }) : null);
-}
-
-// copyButton copies text, and says Copied for two seconds once it has.
-export function copyButton(text, label = "Copy") {
-  const button = ghostButton("Copy", { size: "xs", title: label });
-  button.onclick = () => navigator.clipboard.writeText(text).then(() => {
-    button.textContent = "Copied";
-    setTimeout(() => { button.textContent = "Copy"; }, 2000);
-  }, () => {});
-  return button;
+    command ? groupField("Clone", copyField(command, { size: "s" }), null, { class: "files-clone" }) : null);
 }
 
 // copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.

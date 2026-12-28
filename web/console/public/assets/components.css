@@ -123,14 +123,6 @@ a.tag:hover { text-decoration: underline; }
 .principal-card-kind .icon svg { width: 14px; height: 14px; }
 .principal-card-description { margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
 
-/* Copy field: a read-only value to copy (a key shown once, a clone URL) in Code/Regular, truncating, on bg/sunken, with a
-   28px Ghost copy Icon button inside; never editable. Label and help as on Input. */
-.copy-field {
-  display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-6) var(--space-12);
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface);
-}
-.copy-field > code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-regular); text-overflow: ellipsis; white-space: nowrap; }
-
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. Rendered Markdown's code
    outside a block takes it too. */

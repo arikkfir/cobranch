@@ -8,7 +8,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../lib/ui/containers.js";
-import { checkbox, formField, groupField, option, select, textArea, textField } from "../lib/ui/forms.js";
+import { checkbox, copyField, formField, groupField, option, select, textArea, textField } from "../lib/ui/forms.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -254,14 +254,8 @@ function addKey(refresh) {
 }
 
 // revealToken shows a personal token just made, which the API never shows again.
-function revealToken(createdToken) {
-  const code = h("code", {}, createdToken.secret);
-  const copy = ghostButton("Copy", { size: "xs", onclick: () => {
-    navigator.clipboard.writeText(createdToken.secret).then(() => { copy.textContent = "Copied"; }).catch(() => { getSelection().selectAllChildren(code); });
-  } });
-  return banner("success", "Copy " + createdToken.token.name + " now",
-    ["It is shown here and never again. Give it to Git as your password, with any user name: ", code], copy);
-}
+const revealToken = (createdToken) => banner("success", "Copy " + createdToken.token.name + " now",
+  "It is shown here and never again. Give it to Git as your password, with any user name.", copyField(createdToken.secret, { name: "Token", class: "account-token" }));
 
 // tokenLifetime chooses when a personal token ends: in 30 days (the default), 7 or 90 days, a year, or on a date
 // within a year.

@@ -67,8 +67,6 @@
 .file-symlink-target:hover { text-decoration: underline; }
 .file-symlink-hint { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .files-empty .files-clone { padding: 0 var(--space-32) var(--space-32); }
-.files-clone .clone-url { padding: var(--space-6) var(--space-8) var(--space-6) var(--space-12); border: 1px solid var(--color-border-default); }
-.files-clone .clone-url code { font: var(--text-code-regular); }
 
 .file-threads { margin: 0; padding: 0; list-style: none; }
 .file-thread { display: flex; align-items: center; gap: var(--space-12); min-height: 40px; padding: 0 var(--space-16); border-bottom: 1px solid var(--color-border-default); }
@@ -84,5 +82,3 @@
 
 /* The Clone popover, until components.css draws it. */
 .clone-menu { display: grid; gap: var(--space-12); width: min(400px, calc(100vw - var(--space-32))); padding: var(--space-12); }
-.clone-url { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-12); border-radius: var(--radius-xl); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.clone-url code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }

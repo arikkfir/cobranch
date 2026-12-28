@@ -1,12 +1,12 @@
 // What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text or a choice, and a
 // Text area; a Form field, which names one, says what it is for and what is wrong with it; a Search field; a Checkbox,
-// a Radio, a Switch, and the Option that says what one of them picks. Every page draws them here, so a change to their
-// markup is one change. The attributes a builder takes are its control's own, such as name, checked or onchange, and
-// class for what its page's layout says of it.
+// a Radio, a Switch, and the Option that says what one of them picks; and a Copy field, for a value to take away. Every
+// page draws them here, so a change to their markup is one change. The attributes a builder takes are its control's
+// own, such as name, checked or onchange, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { iconButton } from "./actions.js";
+import { iconButton, secondaryButton, setIcon } from "./actions.js";
 
 // classes are the names that hold, those a condition leaves out aside.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -68,6 +68,27 @@ export function clearSearch(el) {
   const input = el.querySelector("input");
   input.value = "";
   input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+// copyField is a Copy field: value, which nobody changes here, and a button that copies it and says so for two seconds.
+// Where the clipboard refuses, the button selects the value instead, for the viewer to copy. name says what the value
+// is where no label does. size is l, for a secret shown once, or s, for an address in a menu. copied has it say so from
+// the start, for as long as nobody presses it.
+export function copyField(value, { size = "l", name, copied, class: layoutClass } = {}) {
+  const text = h("code", { title: value }, value);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      return getSelection().selectAllChildren(text);
+    }
+    say("check", "Copied");
+    setTimeout(() => say("copy", "Copy"), 2000);
+  };
+  const button = size === "l" ? secondaryButton("Copy", { glyph: "copy", onclick: copy }) : iconButton("copy", "Copy", { onclick: copy });
+  const say = (glyph, word) => (size === "l" ? button.replaceChildren(icon(glyph), word) : setIcon(button, glyph, word));
+  if (copied) say("check", "Copied");
+  return h("div", { class: classes("copy-field", "copy-field-" + size, layoutClass), role: name ? "group" : null, "aria-label": name }, text, button);
 }
 
 // box builds what is on or off, by its type and role: a checkbox and a switch by itself, a radio as one of its name's.

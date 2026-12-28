@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, clearSearch, formField, groupField, option, optionsField, radio, searchField, select, selectBox, showChoices, showError, showHelp, switchControl, textArea, textField } from "../public/assets/lib/ui/forms.js";
+import { checkbox, clearSearch, copyField, formField, groupField, option, optionsField, radio, searchField, select, selectBox, showChoices, showError, showHelp, switchControl, textArea, textField } from "../public/assets/lib/ui/forms.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
 function markupOf(el) {
@@ -23,6 +23,11 @@ for (const { name, drawn, markup } of [
   { name: "a select of choices, some under a label, without the label that has none", drawn: select([["", "Nobody"], null, { label: "Members", choices: [["m1", "Max"]] }, { label: "Agents", choices: [] }], { size: "l", name: "who", class: "issue-who" }),
     markup: `<select class="field field-l issue-who" name="who"><option value="">Nobody</option><optgroup label="Members"><option value="m1">Max</option></optgroup></select>` },
   { name: "a select under its chevron", drawn: selectBox(select([])), markup: `<div class="field-select"><select class="field field-s"></select><span class="icon" aria-hidden="true">…</span></div>` },
+  { name: "a Copy field, which its label names", drawn: copyField("cbk_1"), markup: `<div class="copy-field copy-field-l"><code title="cbk_1">cbk_1</code><button class="button button-secondary button-s" type="button"><span class="icon" aria-hidden="true">…</span>Copy</button></div>` },
+  { name: "a Copy field at S that says itself what it holds", drawn: copyField("/acme.git", { size: "s", name: "HTTPS", class: "clone-way" }),
+    markup: `<div class="copy-field copy-field-s clone-way" role="group" aria-label="HTTPS"><code title="/acme.git">/acme.git</code><button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Copy" title="Copy"><span class="icon" aria-hidden="true">…</span></button></div>` },
+  { name: "a Copy field that was copied", drawn: copyField("/acme.git", { size: "s", copied: true }),
+    markup: `<div class="copy-field copy-field-s"><code title="/acme.git">/acme.git</code><button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Copied" title="Copied"><span class="icon" aria-hidden="true">…</span></button></div>` },
   { name: "a Form field, whose label and help are its control's", drawn: formField("Name", input({ name: "name" }), "Unique here."),
     markup: `<div class="form-field"><label class="form-field-label" for="form-1">Name</label><input name="name" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2">Unique here.</div></div>` },
   { name: "a Form field without help, of a control in a box that has an ID, which its page lays out", drawn: formField("Title", h("span", {}, input({ id: "title" })), null, { class: "issue-title" }),
@@ -59,6 +64,27 @@ test("a box starts on when it is said to be, and tells of a change", () => {
     el.dispatchEvent({ type: "change" });
     assert.equal(changeCount, 1);
   }
+});
+
+test("a Copy field copies its value and says so for two seconds, or selects it where the clipboard refuses", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const clipboard = { writeText: async (text) => { clipboard.text = text; } };
+  let selected = null;
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true });
+  globalThis.getSelection = () => ({ selectAllChildren: (el) => { selected = el.textContent; } });
+  const press = async (el) => { el.querySelector("button").click(); await new Promise(setImmediate); };
+  for (const size of ["l", "s"]) {
+    const el = copyField("cbk_1", { size });
+    const says = () => { const button = el.querySelector("button"); return button.getAttribute("aria-label") || button.textContent; };
+    await press(el);
+    assert.deepEqual([clipboard.text, says(), selected], ["cbk_1", "Copied", null], size);
+    t.mock.timers.tick(2000);
+    assert.equal(says(), "Copy", size);
+    delete clipboard.text;
+  }
+  clipboard.writeText = async () => { throw new Error("denied"); };
+  await press(copyField("cbk_2"));
+  assert.equal(selected, "cbk_2");
 });
 
 test("a Text area starts as its value, which is its default until its viewer types", () => {

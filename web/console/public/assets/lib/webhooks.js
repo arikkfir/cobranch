@@ -7,7 +7,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { checkbox, formField, groupField, option, select, selectBox, textField } from "./ui/forms.js";
+import { checkbox, copyField, formField, groupField, option, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -91,13 +91,11 @@ export async function webhooksSections(org, path, { actions, description, fail, 
 // reveal shows a signing secret the API just answered in a Card (Tone=Success), with Copy, as the API never shows it
 // again; I copied it forgets it.
 function reveal(shown) {
-  const copy = secondaryButton("Copy", { size: "xs", onclick: () => navigator.clipboard.writeText(shown.secret).then(() => { copy.textContent = "Copied"; }).catch(() => getSelection().selectAllChildren(text)) });
-  const text = h("code", {}, shown.secret);
   return h("section", { class: "card card-success" },
     h("div", { class: "card-body" },
       h("p", { class: "webhook-secret-title" }, icon("circle-check"),
         (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now: it is shown this once."),
-      h("div", { class: "copy-field" }, text, copy),
+      copyField(shown.secret, { name: "Signing secret" }),
       h("p", { class: "webhook-secret-note" }, "Each post carries X-Cobranch-Signature: sha256= and the HMAC-SHA256 of its body with this secret. A lost secret can’t be recovered; make a new one with Change.")),
     h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } })));
 }

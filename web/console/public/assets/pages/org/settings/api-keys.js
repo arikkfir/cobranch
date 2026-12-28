@@ -1,7 +1,6 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { copyField } from "../../../lib/forms.js";
 import { ago, plural, when } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -10,7 +9,7 @@ import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
-import { checkbox, formField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
+import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -97,8 +96,8 @@ function reveal(newKey, done) {
   const roleNames = newKey.apiKey.roles.map((r) => r.name);
   return h("section", { class: "card card-success" },
     h("header", { class: "card-header" }, icon("circle-check"), h("h2", { class: "card-title" }, "Key \"" + newKey.apiKey.name + "\" made. Copy its secret now: it is shown this once.")),
-    h("div", { class: "card-body" }, copyField("Secret", newKey.secret, "Shown once. Copy it now; Cobranch keeps only its hash."),
-      h("p", { class: "card-meta" }, (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") +
+    h("div", { class: "card-body" }, groupField("Secret", copyField(newKey.secret), "Shown once. Copy it now; Cobranch keeps only its hash."),
+      h("p", { class: "caption" }, (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") +
         " · scripts send it as a Bearer token; a lost secret can't be recovered, so rotate the key instead.")),
     h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: done })));
 }
