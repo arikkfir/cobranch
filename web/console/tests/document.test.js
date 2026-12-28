@@ -131,9 +131,26 @@ test("every rule of the documents' sheet can be taken from the page", async (t) 
   });
 });
 
-test("every mark that the API writes has its look", () => {
+test("every mark that the API writes has its look", async (t) => {
   const written = ["diff", "diff_fold"].flatMap((file) => [...readFileSync(new URL(`../../../internal/adapters/markdown/${file}.go`, import.meta.url), "utf8").matchAll(/^\s*(?:const )?class\w+\s*= "(md-[a-z]+)"/gm)].map(([, name]) => name));
   assert.deepEqual(written, ["md-added", "md-removed", "md-changed", "md-fold"]);
-  const looks = (selector) => sheet.some(({ selectorText }) => selectorText.split(/,\s*(?![^(]*\))/).includes(selector));
-  for (const selector of [".md-added", ".md-removed", ".md-changed", "a.md-changed", "ins.md-added", ".md-fold > summary", ".md-fold[open] > summary", ".document-old .md-added", ".document-new .md-removed"]) assert.ok(looks(selector), selector);
+  // lookOf is what the rules of selector declare together.
+  const lookOf = (selector) => Object.assign({}, ...sheet.filter(({ selectorText }) => selectorText.split(/,\s*(?![^(]*\))/).includes(selector)).map(({ declarations }) => declarations));
+  const tones = (tone, tint) => ({ "--mark-fg": `var(--color-status-${tone}-fg)`, "--mark-bg": tint });
+  const cases = [
+    { name: "what a change added is on green", selector: ".md-added", look: tones("success", "var(--color-status-success-bg)") },
+    { name: "an added word is not underlined, as a browser's ins is", selector: "ins.md-added", look: { "text-decoration": "none" } },
+    { name: "what a change removed is on red, struck through", selector: ".md-removed", look: { ...tones("danger", "var(--color-status-danger-bg)"), "text-decoration": "line-through" } },
+    { name: "a block changed inside has the bar alone", selector: ".md-changed", look: tones("info", "transparent") },
+    { name: "a link whose address changed is on blue", selector: "a.md-changed", look: { "--mark-bg": "var(--color-status-info-bg)" } },
+    { name: "the document before a change hides what it added", selector: ".document-old .md-added", look: { display: "none" } },
+    { name: "the document after a change hides what it removed", selector: ".document-new .md-removed", look: { display: "none" } },
+    { name: "what didn't change folds to a row", selector: ".md-fold > summary", look: { display: "flex", cursor: "pointer" } },
+  ];
+  for (const { name, selector, look } of cases) {
+    await t.test(name, () => {
+      const declared = lookOf(selector);
+      assert.deepEqual(Object.fromEntries(Object.keys(look).map((property) => [property, declared[property]])), look);
+    });
+  }
 });
