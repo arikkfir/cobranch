@@ -102,15 +102,16 @@ type target struct {
 
 func (t target) API() (*url.URL, http.RoundTripper) { return t.api, credentials{} }
 
-// routes is the Routes of one Helm root, whose pod holds token, until deadline; open says whether it still runs, and
-// why why its environment's cluster can't be reached. Each look fails with lookErr, or, when looks hang, once its
-// context ends.
+// routes is the Routes of one Helm root, whose pod holds token, until deadline; open says whether the root still runs,
+// expired whether its token has expired, and why why its environment's cluster can't be reached. Each look fails with
+// lookErr, or, when looks hang, once its context ends.
 type routes struct {
 	token   string
 	route   deliverer.Route
 	why     string
 	mu      sync.Mutex
 	open    bool
+	expired bool
 	lookErr error
 	hangs   bool
 }
@@ -164,13 +165,20 @@ func (r *routes) hang() {
 func (r *routes) isOpen() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.open
+	return r.open && !r.expired
 }
 
 func (r *routes) end() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.open = false
+}
+
+// expire has the token expire, as its deadline passing would.
+func (r *routes) expire() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.expired = true
 }
 
 // fixture is the route in front of a cluster, for one Helm root's token.
@@ -375,7 +383,7 @@ func TestRouteCutsWatches(t *testing.T) {
 		end    func(*routes)
 	}{
 		{name: "its root ends", end: (*routes).end},
-		{name: "its token expires", change: func(r *routes) { r.route.Deadline = time.Now().Add(100 * time.Millisecond) }},
+		{name: "its token expires", end: (*routes).expire},
 		{name: "a look at its root fails", end: (*routes).failLooks},
 		{name: "a look at its root takes too long", end: (*routes).hang},
 	}
