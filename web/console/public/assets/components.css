@@ -763,6 +763,8 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .banner-text p { color: inherit; }
 /* Only its own paragraphs: an aside of an MDX document is a Banner too (lib/code.js), and keeps its text's margins. */
 .banner-text > p { margin: 0; }
+/* Plain: words alone in their tone, without an icon. Figma has no such variant yet. */
+.banner-plain { display: block; margin: 0; border-radius: var(--radius-lg); color: var(--tone-fg); }
 
 /* Empty state: what a list, table or page shows with nothing in it: an icon in a sunken circle, a title, a sentence on
    what would fill it, and the action that does, centred. */

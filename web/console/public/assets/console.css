@@ -55,8 +55,6 @@ main.card .btn { height: auto; padding-block: var(--space-6); font: var(--text-b
 main.card .btn-sm { padding-block: var(--space-2); font: var(--text-body-small-strong); }
 main.card .btn-primary { border: 1px solid var(--color-action-primary-bg); }
 main.card .btn-primary:hover { border-color: var(--color-action-primary-bg-hover); }
-/* A Banner of words alone, without its icon, in its tone. */
-.banner.banner-plain { display: block; margin: 0; border-radius: var(--radius-lg); color: var(--tone-fg); }
 .notice {
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-lg);
