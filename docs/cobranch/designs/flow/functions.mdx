@@ -27,9 +27,9 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Issues                   | 83      | 27      | 56         | 0     |
 | Agents and conversations | 59      | 20      | 39         | 0     |
 | Artifacts                | 23      | 9       | 14         | 0     |
-| Settings                 | 66      | 26      | 40         | 0     |
-| Sign-in and public       | 38      | 17      | 21         | 0     |
-| **All**                  | **600** | **235** | **358**    | **7** |
+| Settings                 | 66      | 27      | 39         | 0     |
+| Sign-in and public       | 38      | 18      | 20         | 0     |
+| **All**                  | **600** | **237** | **356**    | **7** |
 
 ## Waiting for the owner's yes
 
@@ -815,7 +815,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | --- | ------------------------------------------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------- |
 | O1  | Tabs, each at its address and for who may open it                                                                  | Keep       | Tiles; captions wait for Settings summaries                             | every settings slice                 | `pages/org/settings.js`, `lib/tabs.js`                    |
 | O2  | Reading a page one may not change                                                                                  | Draw first | Not drawn; a word that can't change is no button                        | every settings slice                 | `pages/org/settings/index.js`                             |
-| O3  | Saving, Saved, and a save refused, with why                                                                        | Draw first | What a dashed word opens, saves and refuses is not drawn                | Restyle: forms, every settings slice | `pages/org/settings/index.js`, `lib/forms.js`             |
+| O3  | Saving, Saved, and a save refused, with why                                                                        | Keep       | Drawn: Editable word and Word panel, Saving, Saved and Refused          | Restyle: forms, every settings slice | `pages/org/settings/index.js`, `lib/ui/forms.js`          |
 | O4  | General: name, slug, issue key, join requests, default role                                                        | Keep       | Sentences; the default role is missing: draw it                         | General and Publication              | `pages/org/settings/index.js`                             |
 | O5  | What a changed slug or issue key does to old links; a slug taken or reserved                                       | Draw first | Not drawn                                                               | General and Publication              | `pages/org/settings/index.js`                             |
 | O6  | Private or public, with what each opens and the typed name                                                         | Keep       | The sentence and its dialog                                             | General and Publication              | `pages/org/settings/index.js`, `lib/visibility.js`        |
@@ -947,10 +947,10 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Shared behaviour of forms and dialogs
 
-| #   | Function                                                                         | Fate       | In the new design                                      | Slice            | Where today                      |
-| --- | -------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------ | ---------------- | -------------------------------- |
-| P34 | A dialog's failure at its top, kept open to try again; its action busy           | Draw first | Failure and busy are not drawn                         | Restyle: overlay | `lib/dialog.js`                  |
-| P35 | Fields: help, error, disabled, read-only, Copy field                             | Draw first | Disabled, read-only and an error's words are not drawn | Restyle: forms   | `lib/forms.js`                   |
-| P36 | What can't be undone asks for the name typed                                     | Keep       | Drawn                                                  | Restyle: overlay | `lib/danger.js`                  |
-| P37 | Buttons disabled, with why on hover; busy                                        | Keep       | Drawn: Button and Icon button, Disabled and Busy       | Restyle: actions | `lib/ui/actions.js`              |
-| P38 | Menus of several choices, saved on closing; the last one locked, with why; Mixed | Draw first | Not drawn                                              | Restyle: overlay | `lib/menu.js`                    |
+| #   | Function                                                                         | Fate       | In the new design                                     | Slice            | Where today         |
+| --- | -------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------- | ---------------- | ------------------- |
+| P34 | A dialog's failure at its top, kept open to try again; its action busy           | Draw first | Failure and busy are not drawn                        | Restyle: overlay | `lib/dialog.js`     |
+| P35 | Fields: help, error, disabled, read-only, Copy field                             | Keep       | Drawn: Form field and Field in each state, Copy field | Restyle: forms   | `lib/ui/forms.js`   |
+| P36 | What can't be undone asks for the name typed                                     | Keep       | Drawn                                                 | Restyle: overlay | `lib/danger.js`     |
+| P37 | Buttons disabled, with why on hover; busy                                        | Keep       | Drawn: Button and Icon button, Disabled and Busy      | Restyle: actions | `lib/ui/actions.js` |
+| P38 | Menus of several choices, saved on closing; the last one locked, with why; Mixed | Draw first | Not drawn                                             | Restyle: overlay | `lib/menu.js`       |
