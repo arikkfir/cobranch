@@ -12,12 +12,15 @@ const tokens = "web/console/public/assets/tokens.css";
 // matches are what pattern's group matches in text.
 const matches = (text, pattern) => [...text.matchAll(pattern)].map(([, name]) => name);
 
+// withoutComments is text without its block comments, which neither draw nor set anything.
+const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+
 // uses are the custom properties text draws with, once each: in a var(), whether or not it has a fallback, which would
 // hide a wrong name, or as a script reads one's value.
-const uses = (text) => [...new Set(matches(text.replace(/\/\*[\s\S]*?\*\//g, ""), /(?:\bvar\(|\btoken\("|\bgetPropertyValue\(")\s*(--[a-z][\w-]*)/g))];
+const uses = (text) => [...new Set(matches(withoutComments(text), /(?:\bvar\(|\btoken\("|\bgetPropertyValue\(")\s*(--[a-z][\w-]*)/g))];
 
 // definitions are the custom properties texts set, in a rule or an inline style, or from a script.
-const definitions = (...texts) => new Set(texts.flatMap((text) => [...matches(text, /(?<![\w-])(--[a-z][\w-]*)\s*:/g), ...matches(text, /\bsetProperty\("(--[a-z][\w-]*)"/g)]));
+const definitions = (...texts) => new Set(texts.map(withoutComments).flatMap((text) => [...matches(text, /(?<![\w-])(--[a-z][\w-]*)\s*:/g), ...matches(text, /\bsetProperty\("(--[a-z][\w-]*)"/g)]));
 
 // undefinedIn are the custom properties text draws with that aren't among defined.
 const undefinedIn = (text, defined) => uses(text).filter((name) => !defined.has(name));
@@ -35,6 +38,7 @@ test("undefinedIn", async (t) => {
     { name: "a property a script sets", text: `el.style.setProperty("--top", y); ".menu{top:var(--top)}"`, want: [] },
     { name: "a property a script reads", text: `token("--ink"); token("--paper"); style.getPropertyValue("--line");`, want: ["--paper", "--line"] },
     { name: "a comment", text: "/* var(--paper) */ p { color: var(--ink); }", want: [] },
+    { name: "a property only a comment sets", text: "/* --paper: white */ p { background: var(--paper); }", want: ["--paper"] },
     { name: "a class with two dashes", text: ".menu--open:hover { color: var(--open); }", want: ["--open"] },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(undefinedIn(c.text, definitions(css, c.text)), c.want));
