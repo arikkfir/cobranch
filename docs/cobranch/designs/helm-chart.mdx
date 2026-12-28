@@ -174,8 +174,9 @@ A demo installation holds two sets of demo data, because they have two readers. 
   Steps 2 to 8 run in the transaction, the Git server's requests included, so a repository is there for no other connection before the commit.
 </Sequence>
 
-- **Through the services.** An issue's activity, a branch's status and a delivery's releases are what the product writes, so they stay true as it changes, and a change that breaks the story fails its test. Only what a worker would do goes to a store: a run, a delivery or a task starts and ends there, with no pod behind it.
-- **No worker finds work.** Everything queued has ended before the commit. What a worker looks at by itself is settled too: the environment holds no render to compare with a cluster, the mirror is paused, the repositories' icons are picked, and the webhooks come last, when nothing is left to post. A test claims work as each worker does, and fails when one finds any.
+- **Through the services.** An issue's activity, a branch's status and a delivery's releases are what the product writes, so they stay true as it changes. A change that breaks the story fails its test, which signs Rosa in and reads each kind of data back, a run's log included. Only what a worker would do goes to a store: a run, a delivery or a task starts and ends there, with no pod behind it.
+- **No worker finds work.** Everything queued has ended before the commit. What a worker looks at by itself is settled too: the environment holds no render to compare with a cluster, the mirror is paused, the repositories' icons are picked, and the webhooks come last, when nothing is left to post. A test claims work as each worker does, and fails when one finds any, or when any work hasn't ended.
+- **Beside whatever is there.** The story does the workers' part for its own pushes, runs, deliveries and tasks, and leaves every other organization's to the workers. A test seeds an installation in use, where a push waits, and finds every row as it was. A name someone took doesn't stop the story: the organization takes the next free slug, such as `orchard-2`, and its people and agents a username that is free. Only the storefront's own agent can't, since `cobranch.yaml` names it: where another principal is called `orchard-link-checker`, the Job fails until they take another username.
 - **Relative to the seeding.** The story starts 21 days before it is told and ends hours before. `Backdate` moves every column of every table whose value is the transaction's `now()`, so a new table needs nothing; the audit log keeps when its rows really changed. A test fails for any time within the seeding.
 - **People of its own.** Rosa owns Orchard, Theo and Ines are members, and Sam asks to join. The sign-in page offers them with the other seeded users, and only while `COBRANCH_SEED` is on: without it, a database that holds them offers nobody and signs nobody in, which a test checks. `cobranch seed` refuses to run without it.
 - **All or nothing, once.** A story that fails leaves no row, only objects in the store that no repository names, and the Job tries again. An installation that has Rosa has the story, and what people changed since stays. An upgrade therefore never refreshes it: a demo installation that should tell a newer story starts from an empty database.
@@ -185,10 +186,12 @@ Rejected: more rows in `db/seeds/`, which the tests count; SQL that inserts rows
 
 These screens stay empty, on purpose:
 
-| Screen                            | Why                                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Running and queued work, anywhere | A worker would take it, or show it stuck                                                                                        |
-| Publication checks                | A check is a worker's scan of the whole history. An invented one would say something false, and **Start check** runs a true one |
+| Screen                                                                                 | Why                                                                                                                             |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Running and queued work, anywhere                                                      | A worker would take it, or show it stuck                                                                                        |
+| The handbook's jobs, delivery, agents, reviewers, secrets, mirrors and webhooks        | It holds documents alone. The storefront has each of them                                                                       |
+| The environment of any branch but the storefront's `main`                              | The storefront delivers `main` alone, to production                                                                             |
+| Publication checks                                                                     | A check is a worker's scan of the whole history. An invented one would say something false, and **Start check** runs a true one |
 
 ## Decisions
 
