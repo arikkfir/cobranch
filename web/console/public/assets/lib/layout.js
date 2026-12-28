@@ -25,7 +25,7 @@ export function signOut() {
 }
 
 export function notFound(slug) {
-  showCard(h("h2", {}, "No such organization"), h("p", {}, "There is no organization ", h("code", {}, slug), " that you may see."), h("a", { class: "button", href: base, "data-nav": "" }, "Back"));
+  showCard(h("h2", { class: "section-header-title" }, "No such organization"), h("p", { class: "muted-paragraph" }, "There is no organization ", h("code", {}, slug), " that you may see."), h("a", { class: "btn", href: base, "data-nav": "" }, "Back"));
 }
 
 // themeNames name the themes lib/theme.js knows.

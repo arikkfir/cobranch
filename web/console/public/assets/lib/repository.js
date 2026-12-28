@@ -14,10 +14,6 @@ import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 
-// A repository's slug in a form: 1 to 100 lowercase letters, digits, dots, underscores and hyphens, from a letter
-// or digit. The API refuses the rest: a slug ending in .git, and the organization's own pages.
-export const repoSlugInput = (value) => h("input", { name: "slug", required: true, value, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", maxlength: 100 });
-
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
 // viewer's own, private to them, where the agents they ask work in the repository.
 const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "/" + repo.slug, repo.slug, true, "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", orgCan);
@@ -44,7 +40,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   } catch (err) {
     if (err.status !== 404) throw err;
     const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: slug }], subject: visiting(org) ? null : orgSubject });
-    return main.replaceChildren(h("h1", {}, "No such repository"), h("p", {}, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
+    return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "muted-paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
       h("div", {}, h("a", { class: "btn", href: base + org.slug, "data-nav": "" }, "Back to " + org.name)));
   }
   if (repo.slug !== slug) return go("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"), true);
@@ -97,7 +93,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
   const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: repo.slug, href: root }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
-  const error = h("p", { class: "alert", hidden: true });
+  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
   if (carried) {
     fail(carried);

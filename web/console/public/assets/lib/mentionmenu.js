@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { h } from "./dom.js";
 import { avatar } from "./icons.js";
 import { mentionAt, mentionChoices, withMention } from "./mentiondata.js";
+import { showPopover } from "./popovers.js";
 import { agents, agentsOrg } from "./state.js";
 
 // The @ menu (Figma "Branch · Chat · Mentions"): typing @ at the start of a word in a Markdown text box opens, above
@@ -76,7 +77,7 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
     if (!el) {
       el = h("div", { class: "menu app-popover app-ask-menu app-mention-menu", role: "listbox", id, "aria-label": "Mention" });
       // A text box in a dialog keeps its menu in the dialog, which the browser draws over the page.
-      (text.closest("dialog") || document.body).append(el);
+      showPopover(el, text, text.closest("dialog") || document.body);
       addEventListener("scroll", place, true);
     }
     el.replaceChildren(...(found.agents.length ? [heading("Agents"), ...found.agents.map(row)] : []),

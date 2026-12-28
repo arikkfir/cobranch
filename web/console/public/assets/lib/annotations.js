@@ -56,5 +56,5 @@ export function commitAnnotations(path, c, can, fail, pageOf = () => null, at = 
   return h("section", { class: "card", id: "annotations" },
     h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Annotations"), h("code", { class: "card-meta" }, "on ", commitLink(at, c.sha))),
     c.annotations.length ? h("ul", { class: "list" }, c.annotations.map(row))
-      : h("div", { class: "card-body" }, h("p", { class: "muted" }, "None yet. Principals holding annotations.write set them through the API, such as a CI system's verdict on this commit.")));
+      : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet. Principals holding annotations.write set them through the API, such as a CI system's verdict on this commit.")));
 }

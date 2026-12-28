@@ -67,7 +67,7 @@ export function draftForm(body, placeholder, label, done, cancel) {
 export function draftCard(list, d, changed, removed) {
   const card = h("div", {});
   const shown = () => card.replaceChildren(h("div", { class: "draft-comment" },
-    h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "muted" }, "Sent with your review"),
+    h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "caption" }, "Sent with your review"),
       h("span", { class: "spacer" }), h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: edit }, "Edit"),
       h("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: remove }, "Remove")),
     h("p", { class: "draft-comment-text" }, d.body)));

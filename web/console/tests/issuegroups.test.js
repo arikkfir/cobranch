@@ -37,8 +37,9 @@ class Element {
   focus() { document.activeElement = this; }
 }
 
+const popovers = []; // the popovers open
 const plain = () => ({ children: [], style: { setProperty() {} }, classList: { add() {}, toggle() {} }, setAttribute() {}, addEventListener() {}, append() {} });
-globalThis.document = { getElementById: () => null, createElement: plain, createElementNS: plain, addEventListener() {}, querySelector: () => null, hidden: false, activeElement: null };
+globalThis.document = { getElementById: () => null, createElement: plain, createElementNS: plain, addEventListener() {}, querySelector: (selector) => (selector.includes(".app-popover") && popovers[0]) || null, querySelectorAll: () => popovers, hidden: false, activeElement: null };
 globalThis.window = globalThis;
 globalThis.location = new URL("https://cobranch.test/acme/issues");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -56,6 +57,7 @@ globalThis.IntersectionObserver = class {
 };
 const setInSight = (target, isIntersecting) => sights.get(target)([{ target, isIntersecting }]);
 
+const { showPopover } = await import("../public/assets/lib/popovers.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, putChildren, showGroups, shownNumbers } = await import("../public/assets/lib/issuegroups.js");
 setConfig({ restURL: "https://api.cobranch.test" });
@@ -299,4 +301,32 @@ test("a change waits while the layout is busy", async () => {
   layout.busyCount--;
   await until(() => shownNumbers(layout.root).join() === "2", "the change shows once the layout is idle");
   layout.stop.abort();
+});
+
+test("a change waits for a menu of the page, and for none of the shell's", async (t) => {
+  const cases = [
+    { name: "the page's", part: "main.page", wantWaits: true },
+    { name: "the shell's", part: ".app-pane", wantWaits: false },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      const server = fakeAPI([issue(1), issue(2)]);
+      const { t: layout } = layoutOf();
+      await showGroups(layout, shown, "");
+      const [leaf] = layout.leaves.values();
+      setInSight(leaf.box, true);
+      await until(() => server.held.size === 2, "the layout follows its counts and its group");
+      showPopover({}, { isConnected: true, closest: (selector) => (selector.split(", ").includes(c.part) ? {} : null) }, { append: (el) => popovers.push(el) });
+      try {
+        server.change([issue(2)]);
+        await wait(600);
+        assert.deepEqual(shownNumbers(layout.root), c.wantWaits ? ["1", "2"] : ["2"]);
+        popovers.length = 0;
+        await until(() => shownNumbers(layout.root).join() === "2", "the change shows once no menu is open");
+      } finally {
+        popovers.length = 0;
+        layout.stop.abort();
+      }
+    });
+  }
 });
