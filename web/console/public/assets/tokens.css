@@ -120,11 +120,11 @@
   --color-action-primary-bg-hover: var(--blue-700); /* action/primary/bg under the pointer. */
   --color-action-danger-bg-hover: var(--red-700); /* action/danger/bg under the pointer. */
   --color-action-danger-fg: var(--gray-0); /* The label and icon of a Destructive button. */
-  --color-avatar-machine-bg: var(--gray-700); /* A job, an API key, an app, an unknown author. */
+  --color-avatar-machine-bg: var(--gray-700); /* A job, an API key or an app: a rounded square. */
   --color-avatar-machine-fg: var(--gray-0); /* The icon of a machine. */
   --color-status-success-mark: var(--green-alpha-26); /* Added words inside an added line. */
   --color-status-danger-mark: var(--red-500-alpha-26); /* Removed words inside a removed line. */
-  --color-status-merged-fg: var(--violet-700); /* A merged branch’s icon, the one violet that isn’t an agent’s. */
+  --color-status-merged-fg: var(--gray-900); /* A merged or archived branch: final, so ink. Text and icon. */
   --color-bg-veil: var(--gray-alpha-ink-9); /* Over a control’s own ground: under the pointer where no hovered ground is named, and while it’s pressed. */
   --color-bg-veil-inverse: var(--gray-alpha-white-10); /* bg/veil, on bg/inverse. */
   --color-border-control: var(--gray-500); /* The outline of a control that nothing else draws, such as a tick box: 3:1 or more on every ground. */
@@ -341,7 +341,7 @@
     --color-avatar-machine-fg: var(--gray-0);
     --color-status-success-mark: var(--green-400-alpha-26);
     --color-status-danger-mark: var(--red-400-alpha-26);
-    --color-status-merged-fg: var(--violet-300);
+    --color-status-merged-fg: var(--gray-50);
     --color-bg-veil: var(--gray-alpha-white-10);
     --color-bg-veil-inverse: var(--gray-alpha-ink-9);
     --color-border-control: var(--gray-500);
@@ -398,7 +398,7 @@
   --color-avatar-machine-fg: var(--gray-0);
   --color-status-success-mark: var(--green-400-alpha-26);
   --color-status-danger-mark: var(--red-400-alpha-26);
-  --color-status-merged-fg: var(--violet-300);
+  --color-status-merged-fg: var(--gray-50);
   --color-bg-veil: var(--gray-alpha-white-10);
   --color-bg-veil-inverse: var(--gray-alpha-ink-9);
   --color-border-control: var(--gray-500);
