@@ -159,6 +159,7 @@ flowchart LR
   - The focus stays where its viewer works. A message, a row or a button that is drawn again as it is now hands the focus to its counterpart (`lib/keepstate.js`). One that its own press takes away hands it to what follows: Save to Edit, Resolve to Show, and a reply that is sent or closed to Reply.
   - A message pointed at, or one that a link names, has a ground. What stands on it (a face, code, the lines of a file) then takes `bg/surface`, through `--fill-bg`, as on every tinted ground.
   - On a line of a change everything is a size smaller, and the box around the thread, a Diff thread, gives it its room. That box is `bg/canvas`, so the composer in it is `bg/surface`.
+  - What cuts its content short, a row of one line, a table that scrolls or the threads themselves, leaves room for the 4px of a focus ring in it.
   - A composer's buttons stay at its foot while its text grows. Its placeholder keeps the words of its subject, and ends in an ellipsis where the pane is too narrow for them.
 
 ### The shell

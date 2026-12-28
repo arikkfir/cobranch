@@ -29,7 +29,8 @@
 .message-body code { font: var(--text-code-regular); font-variant-ligatures: none; }
 .message-body :not(pre) > code { line-height: 1; padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
 .message-body pre { padding: var(--space-12) var(--space-14); overflow-x: auto; tab-size: 4; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
-.message-body table { display: block; overflow-x: auto; border-collapse: collapse; }
+/* It stands 4px out on the left, and its rows as far in, so that it doesn't cut the ring of what a first cell holds. */
+.message-body table { display: block; margin-left: calc(-1 * var(--space-4)); padding-left: var(--space-4); overflow-x: auto; border-collapse: collapse; }
 .message-body :is(th, td) { padding: var(--space-6) var(--space-12) var(--space-6) 0; border-bottom: 1px solid var(--color-border-default); }
 .message-body th { color: var(--color-fg-muted); font: var(--text-caption-medium); text-align: left; }
 .message-body img { max-width: 100%; border-radius: var(--radius-xl); }
@@ -115,7 +116,8 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-fold-resolved > .icon { color: var(--color-status-success-fg); }
 .thread-fold-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .thread-fold > button { margin-block: calc(-1 * var(--space-4)); }
-/* On a line of a change, its box gives it its space, and its row is one line. */
+/* On a line of a change, its box gives it its space, and its row is one line, with 4px over and under the words, so that
+   what cuts them short doesn't cut the ring of whom they name. */
 .thread-on-line { gap: var(--space-12); }
 .thread-on-line > .thread-messages { gap: var(--space-12); }
 .thread-on-line > .thread-end:empty { display: none; }
@@ -126,7 +128,7 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-on-line > .thread-fold > button { margin-block: 0; }
 .thread-on-line > .thread-fold > .icon { width: auto; padding: 0; }
 .thread-on-line > .thread-fold > .icon svg { width: var(--space-14); height: var(--space-14); }
-.thread-on-line > .thread-fold > .thread-fold-words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-on-line > .thread-fold > .thread-fold-words { margin-block: calc(-1 * var(--space-4)); padding-block: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-on-line > .thread-fold-resolved > .thread-fold-words { color: var(--color-status-success-fg); }
 
 /* Composer: the text grows, and its buttons stay at its foot. On a line of a change it stands on the surface, since the
