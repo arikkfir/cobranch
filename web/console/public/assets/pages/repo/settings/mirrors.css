@@ -1,6 +1,6 @@
 /* A repository's Settings · Mirrors: the table's columns at the widths the screen draws them, Remote taking the rest,
    and the lines of a plan and of a history in their dialogs. Layout only: the wrapper leaves its sections to the page's
-   own grid, and the table, the badges and the dialog are components.css's. */
+   own grid, the table and the dialog are components.css's, and the Status words ui/'s. */
 .repo-mirrors { display: contents; }
 .repo-mirrors .table { table-layout: fixed; }
 .repo-mirrors .table th:nth-child(2) { width: 132px; }

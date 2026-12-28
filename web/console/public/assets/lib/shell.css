@@ -1,7 +1,7 @@
 /* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
    organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane with its Chat
    messages, and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
-   components inside them are components.css's (menus, avatars, tags, tabs) and ui/'s (buttons, icon buttons, the
+   components inside them are components.css's (menus, tabs) and ui/'s (avatars, pills, buttons, icon buttons, the
    segmented control). */
 
 /* The frame: the sidebar, then the top bar over the content, which alone scrolls, and the pane beside it. */
@@ -117,7 +117,7 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-user-menu-theme { display: grid; gap: var(--space-6); padding: var(--space-4) calc(var(--space-8) + var(--space-2)) var(--space-8); }
 .app-user-menu-theme > span { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
-/* The heading a group of pages shares (a repository's, Settings'): B's Page header, a tag beside its title, and its
+/* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
    tabs under it, with a preview's banner between them (lib/preview.js). */
 .app-page-heading { display: grid; }
 /* A heading whose counts were never read yet (lib/repository.js) keeps its place hidden, so it draws once, with them. */
@@ -173,7 +173,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 .app-pane-form { display: grid; gap: var(--space-8); padding-top: var(--space-4); padding-bottom: var(--space-8); }
 .app-pane-form-actions { display: flex; justify-content: flex-end; gap: var(--space-4); }
 
-/* Chat message: its author's avatar, their name, the Agent tag of an agent's, when, and the message. */
+/* Chat message: its author's avatar, their name, the Agent pill of an agent's, when, and the message. */
 .chat-message { position: relative; display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) var(--space-16); scroll-margin-top: var(--space-12); }
 .chat-message-text-column { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
 .chat-message-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
@@ -224,7 +224,7 @@ a.app-thread-lines:hover code { text-decoration: underline; }
   background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .app-pane-note .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
 .app-pane-composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
-/* Ask, at the composer's end, opens the organization's agents; the agent picked shows as its AI tag at the start, in
+/* Ask, at the composer's end, opens the organization's agents; the agent picked shows as its AI pill at the start, in
    Ask's place, whose × asks nobody again. A thread's reply is the same box, under its actions. */
 .app-pane-ask { display: inline-flex; align-items: center; gap: var(--space-4); flex: none; align-self: center; padding: 0; border: 0; background: none;
   color: var(--color-status-ai-fg); font: var(--text-small-medium); cursor: pointer; }
