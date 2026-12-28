@@ -173,9 +173,9 @@ a.tag:hover { text-decoration: underline; }
 .textarea:disabled::placeholder { color: var(--color-fg-disabled); }
 
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
-   space/4 either side, radius/md; never in a file's code view, where every line is code. Rendered Markdown's code
-   outside a block takes it too. */
-.inline-code, .chat-message-body :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
+   space/4 either side, radius/md; never in a file's code view, where every line is code. A message's has it from
+   ui/conversation.css. */
+.inline-code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
 .inline-code { font: var(--text-code-regular); }
 
 /* Branch link: a branch cited by its number in written text (lib/branchlinks.js), a link after icon/git-branch at 14px in

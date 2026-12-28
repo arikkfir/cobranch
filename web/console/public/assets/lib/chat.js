@@ -6,7 +6,7 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { avatar, icon, machineAvatar } from "./icons.js";
+import { avatar, icon } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
 import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
@@ -15,8 +15,9 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
-import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
+import { messageBody, statusReply } from "./ui/conversation.js";
 import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -26,7 +27,7 @@ export const linesAnchor = (start, end) => "#L" + start + (end > start ? "-L" + 
 // linkedMessage is the ID of the message the page's address names (#message-<id>), as a message's link does, or "".
 export const linkedMessage = () => location.hash.startsWith("#message-") ? location.hash.slice("#message-".length) : "";
 
-// The elements a chat message's HTML keeps, of those the API's sanitizer lets through: messageBody copies these
+// The elements a chat message's HTML keeps, of those the API's sanitizer lets through: messageNodes copies these
 // alone, with the few attributes Markdown writes, into the page's own elements, so a message draws as written and
 // runs nothing.
 const messageTags = new Set(["P", "BR", "HR", "EM", "STRONG", "DEL", "S", "CODE", "PRE", "BLOCKQUOTE", "UL", "OL", "LI", "H1", "H2", "H3", "H4", "H5",
@@ -42,11 +43,11 @@ function diagramFrame(source, onCanvas) {
   return renderedFrame("<pre>" + code.outerHTML + "</pre>", { onCanvas });
 }
 
-// messageBody is a chat message's rendered HTML as the page's elements: links to the Console's pages stay in the
+// messageNodes are a chat message's rendered HTML as the page's elements: links to the Console's pages stay in the
 // Console, other links open in a new tab, each with its title, and a link that cites a branch by its number shows the
 // branch's status (lib/branchlinks.js). Only web addresses are followed or shown. A mention draws as the person or agent it names, and a mermaid block as
 // its diagram, in a frame of its own. onCanvas says that the message stands on the canvas, not on the surface.
-export function messageBody(html, { onCanvas = false } = {}) {
+export function messageNodes(html, { onCanvas = false } = {}) {
   const copy = (node) => {
     if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.data);
     if (node.nodeType !== Node.ELEMENT_NODE) return null;
@@ -280,21 +281,20 @@ export function threadBoard(s, o) {
   };
   // byAgent says whether an agent posted m.
   const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
-  // statusRow is a reply of Cobranch's own under a thread's messages (Figma "Pane · Status replies"), which says why
-  // nobody answers: drawn from how things stand, never stored, and gone once they change.
-  const statusRow = (at, ...body) => h("div", { class: "chat-message chat-message-status", role: "status" }, machineAvatar("Cobranch", avatarSize),
-    h("div", { class: "chat-message-text-column" },
-      h("div", { class: "chat-message-header" }, h("strong", {}, "Cobranch"), at ? h("time", { datetime: at, title: whenExactly(at) }, ago(at)) : null),
-      h("p", { class: "chat-message-body" }, body)));
-  // ending is why the task a message asked for ended without its agent answering in the thread, or null.
+  // timeOf is when something at was, as the conversation shows a time.
+  const timeOf = (at) => h("time", { datetime: at, title: whenExactly(at) }, ago(at));
+  // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
+  // finds its agent.
+  const taskAt = (agent, number) => base + org + (agent ? "/agents/" + agent.id : "") + "/tasks/" + number;
+  // ending is why the task a message asked for ended without its agent answering in the thread.
   const ending = (t) => {
     const who = t.agent ? principal(t.agent, { agent: true }) : "The agent";
     // A person's cancel records "Cancelled" as its reason, which says nothing the sentence doesn't.
     const why = t.reason && t.reason.toLowerCase() !== t.state ? ": " + t.reason.replace(/\.?$/, ".") : ".";
-    if (t.state === "failed") return [who, " couldn't answer: task #" + t.number + " failed" + why];
-    if (t.state === "cancelled") return [who, " won't answer: task #" + t.number + " was cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null, why];
-    if (t.state === "succeeded") return [who, " ended task #" + t.number + " without answering here."];
-    return null;
+    const task = link("#" + t.number, taskAt(t.agent, t.number), { inSentence: true, "data-nav": "" });
+    if (t.state === "failed") return [who, " couldn't answer: task ", task, " failed" + why];
+    if (t.state === "cancelled") return [who, " won't answer: task ", task, " was cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null, why];
+    return [who, " ended task ", task, " without answering here."];
   };
   // nobody is why a message the viewer wrote in their private conversation, asking no agent, gets no answer: they may
   // not ask one, the organization has none, or it asked none, with what to do; null while the organization's agents
@@ -303,7 +303,7 @@ export function threadBoard(s, o) {
     if (!s.ask) return ["Nobody will answer this: only you read this conversation, and asking an agent takes the Assign tasks permission."];
     if (!agentRoster) return null;
     if (!agentRoster.length) return ["Nobody will answer this: the organization has no agents yet. ",
-      orgPages.has("agents") ? h("a", { href: base + org + "/agents", "data-nav": "" }, "Create one") : "An admin creates one", " to ask it here."];
+      orgPages.has("agents") ? link("Create one", base + org + "/agents", { inSentence: true, "data-nav": "" }) : "An admin creates one", " to ask it here."];
     return ["Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread."];
   };
   // statusOf is the status a thread's end shows, if any: why the task its last ask started ended without answering, or,
@@ -319,18 +319,19 @@ export function threadBoard(s, o) {
       if (!t || !ended(t)) return null;
       // A task that failed or was cancelled says so whatever its agent posted first; one that succeeded, only when its
       // agent posted nothing after the ask.
-      const why = t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent) ? ending(t) : null;
-      if (why) return statusRow(t.endedAt, why);
+      if (t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent)) return statusReply(t.state, ending(t), t.endedAt ? timeOf(t.endedAt) : null);
     }
     if (byAgent(last) || !s.alone || last.askedTaskNumber || !last.author || last.author.id !== me.id) return null;
     if (s.ask && !agentRoster) agentsToAsk().then(() => settle(v), () => {});
     const why = nobody();
-    return why ? statusRow(last.createdAt, why) : null;
+    return why ? statusReply("unasked", why) : null;
   };
-  // settle draws the status at a thread's end again, as its messages and the tasks they asked for now stand.
+  // settle draws the status at a thread's end again, as its messages and the tasks they asked for now stand. One that
+  // says the same stays, so that assistive technology doesn't read it out again.
   const settle = (v) => {
-    const row = statusOf(v);
-    v.status.replaceChildren(...(row ? [row] : []));
+    const status = statusOf(v);
+    if (status && status.textContent === v.status.textContent) return;
+    v.status.replaceChildren(...(status ? [status] : []));
   };
   // taskState shows task t's state in askedState, on the row of a message that asked for it.
   const taskState = (askedState, t) => {
@@ -338,15 +339,12 @@ export function threadBoard(s, o) {
     askedState.replaceChildren("·", statusWord(tone, word, t.reason));
     askedState.hidden = false;
   };
-  // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
-  // finds its agent.
-  const taskAt = (agent, number) => base + org + (agent ? "/agents/" + agent.id : "") + "/tasks/" + number;
   const messageView = (v, m) => {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
     const target = chat + "/threads/" + v.t.id + "/messages/" + m.id;
     const content = m.deletedAt ? h("p", { class: "caption" }, "Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + ".")
-      : m.html ? h("div", { class: "chat-message-body" }, messageBody(m.html, { onCanvas: o.inline })) : h("p", { class: "chat-message-body chat-message-text" }, m.body);
+      : m.html ? messageBody(messageNodes(m.html, { onCanvas: o.inline }), { small: o.inline }) : messageBody(m.body, { plain: true, small: o.inline });
     const edit = () => {
       const entry = v.messages.get(m.id);
       entry.editing = true;
@@ -400,7 +398,7 @@ export function threadBoard(s, o) {
     return h("div", { class: m.id === linkedMessage() ? "chat-message chat-message-linked" : "chat-message", id: idOf("message-" + m.id) }, who.avatar,
       h("div", { class: "chat-message-text-column" },
         h("div", { class: "chat-message-header" }, who.name, tag,
-          h("time", { datetime: m.createdAt, title: whenExactly(m.createdAt) }, ago(m.createdAt)),
+          timeOf(m.createdAt),
           m.editedAt ? h("span", { title: "Edited " + whenExactly(m.editedAt) }, "edited") : null,
           actions.length ? h("span", { class: "chat-message-actions" }, actions) : null),
         content, m.taskNumber ? planAnswer(m, v) : null, askedNote),
@@ -511,7 +509,7 @@ export function threadBoard(s, o) {
   const place = (t, older) => {
     let v = threadViews.get(t.id);
     if (!v) {
-      v = { t, list: h("div", { class: "app-thread-messages" }), status: h("div", { class: "app-thread-status" }), messages: new Map(), reply: null, open: false,
+      v = { t, list: h("div", { class: "app-thread-messages" }), status: h("div", { class: "app-thread-status", role: "status" }), messages: new Map(), reply: null, open: false,
         row: h("span", { hidden: true }) };
       v.head = head(t) || h("span", { hidden: true });
       v.foot = foot(v) || h("span", { hidden: true });

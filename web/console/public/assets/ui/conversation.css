@@ -1,0 +1,44 @@
+/* Conversation: what people and agents say to each other, one class for each component of the section Conversation on the
+   Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/conversation.js
+   draw. Each block names its Figma component. */
+
+/* Mention: a person or an agent that a text names, its face and its name (lib/principal.js), an agent's name in violet. It
+   is as high as the text's line, in a message as in a rendered document. */
+.mention { font: var(--text-body-medium); vertical-align: top; }
+.mention-agent { color: var(--color-status-ai-fg); }
+.mention:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
+
+/* Message body: the blocks a writer's Markdown makes, in the size of a conversation, or a size smaller on a line of a
+   change. A block that is too wide for its message scrolls. A task's box is drawn as a document's (ui/document.css). */
+.message-body { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.message-body-small { font: var(--text-small-regular); }
+.message-body-plain { white-space: pre-wrap; }
+.message-body :is(p, ul, ol, blockquote, pre, table, hr) { margin: 0 0 var(--space-8); }
+.message-body :is(h1, h2, h3, h4, h5, h6) { margin: 0 0 var(--space-4); font: var(--text-body-semibold); letter-spacing: var(--text-body-semibold-tracking); }
+.message-body h1 { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+:where(.message-body) a { color: var(--color-fg-link); }
+.message-body-small .mention { font: var(--text-small-medium); }
+.message-body :is(ul, ol) { padding-left: var(--space-24); }
+.message-body ul { padding-left: var(--space-20); }
+.message-body :is(li + li, li > :is(ul, ol)) { margin-top: var(--space-2); }
+.message-body li::marker { color: var(--color-fg-muted); }
+.message-body :is(li, blockquote) > :is(p, ul, ol):last-child { margin-bottom: 0; }
+.message-body blockquote { padding-left: var(--space-12); border-left: 2px solid var(--color-border-strong); color: var(--color-fg-muted); }
+.message-body hr { height: 0; border: 0; border-top: 1px solid var(--color-border-default); }
+.message-body code { font: var(--text-code-regular); font-variant-ligatures: none; }
+.message-body :not(pre) > code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
+.message-body pre { padding: var(--space-12) var(--space-14); overflow-x: auto; tab-size: 4; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
+.message-body table { display: block; overflow-x: auto; border-collapse: collapse; }
+.message-body :is(th, td) { padding: var(--space-6) var(--space-12) var(--space-6) 0; border-bottom: 1px solid var(--color-border-default); }
+.message-body th { color: var(--color-fg-muted); font: var(--text-caption-medium); text-align: left; }
+.message-body img { max-width: 100%; border-radius: var(--radius-xl); }
+/* A diagram's frame has 4px of its own around it (ui/document.css). */
+.message-body iframe:not(:last-child) { margin-bottom: var(--space-4); }
+.message-body > :last-child:not(iframe) { margin-bottom: 0; }
+
+/* Status reply: the icon stands where a message has a face (Message), and the time after the words. */
+.status-reply { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.status-reply > .icon { flex: none; justify-content: center; width: var(--space-28); padding-block: var(--space-2); color: var(--color-fg-subtle); }
+.status-reply-failed > .icon { color: var(--color-status-danger-fg); }
+.status-reply-words { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.status-reply-words time { color: var(--color-fg-subtle); font: var(--text-caption-regular); }

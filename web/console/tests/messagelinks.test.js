@@ -132,7 +132,7 @@ globalThis.fetch = (url) => {
   if (u.pathname.endsWith("/archived-branches")) return answer({ branches: archivedBranches });
   return new Promise(() => {}); // the chat's updates, a Markdown file's preview and a page drawn after a redirect, which never come
 };
-const { conversation, messageBody } = await import("../public/assets/lib/chat.js");
+const { conversation, messageNodes } = await import("../public/assets/lib/chat.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
@@ -361,7 +361,7 @@ test("a link in a message keeps its title", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       globalThis.DOMParser = class { parseFromString() { return { body: { childNodes: [parsed(c.attributes)] } }; } };
-      const [link] = messageBody("");
+      const [link] = messageNodes("");
       assert.equal(link.title, c.want);
     });
   }
@@ -390,7 +390,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
     await t.test(c.name, () => {
       setConfig(c.config);
       globalThis.DOMParser = class { parseFromString() { return { body: { childNodes: [parsed({ href: c.href })] } }; } };
-      const [link] = messageBody("");
+      const [link] = messageNodes("");
       assert.equal(link.getAttribute("data-nav") !== null, c.console);
       assert.equal(link.target === "_blank", !c.console);
       if (!c.console) assert.equal(link.href, c.href);

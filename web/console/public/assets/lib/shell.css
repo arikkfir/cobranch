@@ -188,17 +188,12 @@ a.app-thread-lines:hover code { text-decoration: underline; }
 /* The message a link names stays marked (Chat message, State=Linked), pointed at or not. */
 .chat-message-linked { border-radius: var(--radius-2xl); background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
 @media (hover: none) { .chat-message-actions { visibility: visible; } }
-.chat-message-body { margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
 /* Under a message that asked an agent: the agent, and the task it asked for. */
 .chat-message-asked { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .chat-message-asked-state { display: inline-flex; align-items: center; gap: var(--space-6); }
 .chat-message-asked > .icon svg { width: calc(var(--space-12) + var(--space-2)); height: calc(var(--space-12) + var(--space-2)); }
 .chat-message-asked a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
 .chat-message-asked a:not(.principal):hover { text-decoration: underline; }
-.chat-message-text { white-space: pre-wrap; }
-/* Pane · Status replies: Cobranch's own reply under a thread, saying why nobody answers; drawn, never stored. */
-.chat-message-status .chat-message-body { color: var(--color-fg-muted); }
-.chat-message-status .chat-message-body a { color: var(--color-fg-link); }
 .chat-message:has(> .artifact-card) { flex-wrap: wrap; }
 .artifact-card { display: flex; flex-basis: 100%; min-width: 0; align-items: center; gap: var(--space-8); margin-top: var(--space-8); padding: var(--space-8) var(--space-12); border: 1px solid var(--color-border-default);
   border-radius: var(--radius-2xl); background: var(--color-bg-surface); --fill-bg: initial; }

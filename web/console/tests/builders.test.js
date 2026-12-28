@@ -30,6 +30,7 @@ const drawn = [
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],
   ["diffGap", "diff-gap(?:-[a-z]+)?"], ["diffThread", "diff-threads?(?:-[a-z-]+)?"],
   ["logLine", "log-(?:line|label|text|note|muted|bold|italic|underline)", "log"], ["terminalCommand", "terminal-[a-z-]+", "terminal"],
+  ["asMention", "mention-agent"], ["messageBody", "message-body(?:-[a-z]+)?"], ["statusReply", "status-reply(?:-[a-z]+)?"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error|dialog(?:-body)?))?"],
 ].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 

@@ -8,7 +8,7 @@ import { h } from "../dom.js";
 // hold, which start with the component's class: a mention, a link to a branch or an issue with its status, and those that
 // stand in for Starlight's (frames/starlight.js).
 const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+)(?![\w-])/;
-const componentClasses = /^\.(principal(-name)?|avatar(-[a-z0-9]+)?|icon(-spin)?|branch-link|status-icon|tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|steps|tab(-bar)?)(?![\w-])/;
+const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)?|icon(-spin)?|branch-link|status-icon|tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|steps|tab(-bar)?)(?![\w-])/;
 
 // isDocumentRule says whether a document draws with rule: one that names such a class, the turn of an In progress icon,
 // or a media query for what the reader prefers, less motion, whose rules are all a document's.

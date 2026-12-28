@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { messageBody } from "./chat.js";
+import { messageNodes } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { draftedNote, draftsOf } from "./drafts.js";
@@ -10,6 +10,7 @@ import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
+import { messageBody } from "./ui/conversation.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -72,7 +73,7 @@ function reviewItem(at, c, r, older) {
     h("div", { class: "review-header" }, reviewer ? principal(reviewer, { size: 24, agent, machine: !r.byPerson })
       : h("strong", { class: "review-who" }, "A principal since gone"), kind,
       h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewBadge(r.state)),
-    r.html ? h("div", { class: "review-body chat-message-body" }, messageBody(r.html)) : r.body ? h("pre", { class: "review-body" }, r.body) : null);
+    r.html ? messageBody(messageNodes(r.html), { class: "review-body" }) : r.body ? h("pre", { class: "review-body" }, r.body) : null);
 }
 
 // reviewForm submits the viewer's review of commit c: Approve, Request changes or Comment, with what they write and
