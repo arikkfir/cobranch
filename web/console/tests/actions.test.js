@@ -76,12 +76,12 @@ for (const { name, drawn, markup } of [
 
 const pressed = (control) => control.children.map((segment) => segment.getAttribute("aria-pressed"));
 
-test("pressing a Segment chooses it and tells its value, once", () => {
+test("pressing a Segment chooses it and tells its value, the chosen one again too", () => {
   const picked = [];
   const control = segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], "-", (value) => picked.push(value));
   control.children[1].click();
   control.children[1].click();
-  assert.deepEqual([picked, pressed(control)], [[""], ["false", "true"]]);
+  assert.deepEqual([picked, pressed(control)], [["", ""], ["false", "true"]]);
 });
 
 test("chooseSegment shows a choice made elsewhere, and tells nobody", () => {

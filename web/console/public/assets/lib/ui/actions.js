@@ -80,12 +80,11 @@ export const link = (content, href, { inSentence = false, class: layoutClass, ..
 const counted = (className, count) => (count === undefined || count === null ? null : h("span", { class: className }, count.toLocaleString()));
 
 // segmentedControl is a Segmented control that name says the purpose of: a Segment for each of choices, { value, words,
-// glyph, count } and its button's own attributes, the one at value chosen. Pressing another chooses it and tells pick
-// its value. size is m, or s in a menu, a panel or a card's header.
+// glyph, count } and its button's own attributes, the one at value chosen. Pressing one chooses it and tells pick
+// its value, the chosen one again too: that is how a choice that failed is tried again. size is m, or s in a menu, a panel or a card's header.
 export function segmentedControl(name, choices, value, pick, { size = "m", class: layoutClass } = {}) {
   const segment = ({ value: own, words, glyph, count, ...attrs }) => {
     const el = h("button", { class: "segment segment-" + size, type: "button", value: String(own), "aria-pressed": String(own === value), ...attrs, onclick: () => {
-      if (el.getAttribute("aria-pressed") === "true") return;
       chooseSegment(control, own);
       pick(own);
     } }, glyph ? icon(glyph) : null, words, counted("segment-count", count));
