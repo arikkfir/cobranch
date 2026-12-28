@@ -27,7 +27,7 @@ import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure } from "./ui/containers.js";
-import { checkbox, clearSearch, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
+import { checkbox, clearSearch, dateField, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -428,7 +428,7 @@ function conditionValues(v, state, apply, draw) {
     return [keys];
   }
   if (["before", "after"].includes(state.operator)) {
-    const day = textField({ type: "date", "aria-label": "Day", value: state.values[0] ? localDay(state.values[0]) : "" });
+    const day = dateField({ "aria-label": "Day", value: state.values[0] ? localDay(state.values[0]) : "" });
     day.addEventListener("change", () => { state.values = day.value ? [new Date(day.value + "T00:00").toISOString()] : []; apply(); });
     return [day];
   }

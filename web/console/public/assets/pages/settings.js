@@ -8,7 +8,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../lib/ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, select, textArea, textField } from "../lib/ui/forms.js";
+import { checkbox, copyField, dateField, formField, groupField, option, select, textArea, textField } from "../lib/ui/forms.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -261,7 +261,7 @@ const revealToken = (createdToken) => banner("success", "Copy " + createdToken.t
 // within a year.
 function tokenLifetime() {
   const local = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-  const date = textField({ type: "date", "aria-label": "Expiry date", hidden: true, min: local(Date.now() + day), max: local(Date.now() + 365 * day) });
+  const date = dateField({ "aria-label": "Expiry date", hidden: true, min: local(Date.now() + day), max: local(Date.now() + 365 * day) });
   const pick = select([["30", "In 30 days"], ["7", "In 7 days"], ["90", "In 90 days"], ["365", "In a year"], ["date", "On a date…"]],
     { onchange: () => { date.hidden = pick.value !== "date"; } });
   const el = formField("Expires", [pick, date]);

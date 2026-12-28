@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, clearSearch, copyField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
+import { checkbox, clearSearch, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it, and its icons left out.
@@ -19,6 +19,7 @@ const input = (attrs) => h("input", attrs);
 for (const { name, drawn, markup } of [
   { name: "a Field, which is as high as today's pages", drawn: textField({ name: "slug", required: true, value: "website" }), markup: `<input class="field field-s" name="slug" required="true" value="website"></input>` },
   { name: "a Field at L that holds code, of a type of its own", drawn: textField({ size: "l", code: true, type: "url", disabled: true, class: "mirror-url" }), markup: `<input class="field field-l field-code mirror-url" type="url" disabled></input>` },
+  { name: "a Field for a day that holds none yet, and says so", drawn: dateField({ "aria-label": "Expires on", hidden: true }), markup: `<input class="field field-s" type="date" aria-label="Expires on" data-empty="true" hidden></input>` },
   { name: "a Text area", drawn: textArea({ rows: 4, placeholder: "What should change?" }), markup: `<textarea class="text-area text-area-s" rows="4" placeholder="What should change?"></textarea>` },
   { name: "a Text area at L that holds code", drawn: textArea({ size: "l", code: true, readonly: true, class: "reviewer-paths" }), markup: `<textarea class="text-area text-area-l text-area-code reviewer-paths" readonly="true"></textarea>` },
   { name: "a select of choices, some under a label, without the label that has none", drawn: select([["", "Nobody"], null, { label: "Members", choices: [["m1", "Max"]] }, { label: "Agents", choices: [] }], { size: "l", name: "who", class: "issue-who" }),
@@ -180,6 +181,16 @@ test("the Sentence says why a change is refused whose Word panel was closed mean
 test("a Text area starts as its value, which is its default until its viewer types", () => {
   assert.equal(textArea({ value: "First." }).defaultValue, "First.");
   assert.equal(textArea({}).defaultValue, "");
+});
+
+test("a Field for a day says whether it is empty, as it is drawn and each time that changes", () => {
+  const el = dateField({ value: "2026-12-28" });
+  const empty = [el.getAttribute("data-empty")];
+  for (const value of ["", "2027-01-01"]) {
+    showValue(el, value);
+    empty.push(el.getAttribute("data-empty"));
+  }
+  assert.deepEqual(empty, ["false", "true", "false"]);
 });
 
 test("a select picks its value among its choices, and those that take their place", () => {

@@ -1,4 +1,4 @@
-// What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text or a choice, and a
+// What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text, a date or a choice, and a
 // Text area; a Form field, which names one, says what it is for and what is wrong with it; a Search field; a Checkbox,
 // a Radio, a Switch, and the Option that says what one of them picks; a Copy field, for a value to take away; and a
 // Sentence, a setting read as words, whose Editable words open what changes them. Every page draws them here, so a
@@ -24,10 +24,20 @@ function identified(el) {
 // names has el named, or described, by part, as attribute says: aria-labelledby or aria-describedby.
 const names = (el, attribute, part) => el.setAttribute(attribute, identified(part).getAttribute("id"));
 
-// textField is a Field, for one line of text, or for a date or a number where its type says so. size is s, the height of
-// the pages that still have today's layout, or l; code sets a value that is read as code, such as a key or a path.
+// textField is a Field, for one line of text, or for a number where its type says so. size is s, the height of the pages
+// that still have today's layout, or l; code sets a value that is read as code, such as a key or a path.
 export const textField = ({ size = "s", code, class: layoutClass, ...attrs } = {}) =>
   h("input", { class: classes("field", "field-" + size, code && "field-code", layoutClass), ...attrs });
+
+// dateField is a Field for a day, which is typed or picked in the browser's calendar. It says itself whether it is empty,
+// since a date has no placeholder that CSS could ask for.
+export function dateField(attrs) {
+  const el = textField({ type: "date", ...attrs });
+  const showEmpty = () => el.setAttribute("data-empty", String(!el.value));
+  el.addEventListener("input", showEmpty);
+  showEmpty();
+  return el;
+}
 
 // textArea is a Text area, for several lines, which start as value; its size and code are a Field's. A textarea takes
 // that as its default, as an input takes its value attribute, so what differs from it is what the viewer typed.

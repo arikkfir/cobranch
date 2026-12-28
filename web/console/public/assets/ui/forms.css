@@ -33,6 +33,16 @@
 .field-select > .field-l + .icon { right: var(--space-14); }
 .field-select > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
 .field-select:has(> :disabled) { color: var(--color-fg-disabled); }
+/* A date's calendar is icon/calendar in place of the browser's own, which opens it. A number is typed, or stepped by the
+   arrow keys, without the browser's arrows. Only some browsers have these parts, so each has a rule of its own. */
+.field[data-empty="true"]:enabled::-webkit-datetime-edit { color: var(--color-fg-subtle); }
+.field[type="date"]::-webkit-calendar-picker-indicator {
+  width: var(--size-icon-sm); height: var(--size-icon-sm); margin: 0 0 0 var(--space-8); padding: 0; background: var(--color-fg-subtle); cursor: pointer;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.field[type="date"]:disabled::-webkit-calendar-picker-indicator { visibility: visible; background: var(--color-fg-disabled); cursor: default; }
+.field[type="number"] { appearance: textfield; }
+.field[type="number"]::-webkit-inner-spin-button { display: none; }
 
 /* Form field: a label over its control, or over Options, and its help under them, whose place its error takes. */
 .form-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); min-width: 0; }

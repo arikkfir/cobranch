@@ -9,7 +9,7 @@ import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
+import { checkbox, copyField, dateField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -18,7 +18,7 @@ export default ({ org, main, can, actions }) => showAPIKeys(org, main, can, acti
 
 // expiryPicker chooses when a new secret stops working: in a year (the default), never, or on a date.
 function expiryPicker() {
-  const date = textField({ type: "date", hidden: true, "aria-label": "Expires on" });
+  const date = dateField({ hidden: true, "aria-label": "Expires on" });
   const pick = select([["year", "Expires in a year"], ["never", "Never expires"], ["date", "Expires on a date…"]],
     { onchange: () => { date.hidden = pick.value !== "date"; date.required = !date.hidden; } });
   const value = () => pick.value === "never" ? { neverExpires: true } : pick.value === "date" ? { expiresAt: new Date(date.value + "T00:00:00").toISOString() } : {};
