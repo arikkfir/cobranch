@@ -16,9 +16,6 @@ import (
 	"cobranch.dev/internal/system/telemetry"
 )
 
-// runHookCommands are the subcommands that the chart's hooks run, before and after an install or an upgrade.
-var runHookCommands = map[string]func(context.Context, config.Lookup, io.Writer) error{"migrate": runMigrate, "seed": runSeed}
-
 // runSeed adds the demo data that fills the Console's screens (package demo) to a demo installation that lacks it, and
 // exits. It needs the schema at this build's version, and refuses an installation that doesn't seed. The chart's seed
 // Job runs it after an install or an upgrade.
