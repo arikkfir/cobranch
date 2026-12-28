@@ -81,6 +81,7 @@ export default [
   ] },
   { label: 'Console and operations', designs: [
     ['Console', 'console'],
+    ['Flow', 'flow'],
     ['Homepage', 'homepage'],
     ['Back-office', 'back-office'],
     ['Monitoring', 'monitoring'],
