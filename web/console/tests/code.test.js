@@ -56,7 +56,7 @@ for (const { name, drawn, markup } of [
   { name: "a file's text", drawn: fileText("a <b>"), markup: `<pre class="file-card-text">a &lt;b></pre>` },
   { name: "a file's picture", drawn: filePicture(h("img", { alt: "logo.png" })), markup: `<div class="file-card-picture"><img alt="logo.png"></img></div>` },
   { name: "the file a link leads to", drawn: fileLink("/notes", "notes.md", "In the same commit"),
-    markup: `<div class="file-card-link">${glyph("arrow-right")}<a href="/notes" data-nav="">notes.md</a>In the same commit</div>` },
+    markup: `<div class="file-card-link">${glyph("arrow-right")}<a class="link" href="/notes" data-nav="">notes.md</a>In the same commit</div>` },
   { name: "lines without a way to pick them", drawn: codeLines(["a", ""]).el,
     markup: `<div class="code-lines"><div class="code-lines-rows"><div class="code-line"><span class="code-line-number">1</span><span class="code-line-text">a</span></div>` +
       `<div class="code-line"><span class="code-line-number">2</span><span class="code-line-text"></span></div></div></div>` },

@@ -5,10 +5,12 @@
 import { h } from "../dom.js";
 import { plural } from "../format.js";
 import { icon } from "../icons.js";
+import { link } from "./actions.js";
 import { pill } from "./status.js";
 
-// link is a link within the Console to href, or without one the same words alone.
-const link = (className, href, words, title) => h(href ? "a" : "span", { class: className, href, "data-nav": href ? "" : null, title }, words);
+// nameLink is a name that leads to href within the Console, in the look of its own component, or without an address the
+// same words alone.
+const nameLink = (className, href, words, title) => h(href ? "a" : "span", { class: className, href, "data-nav": href ? "" : null, title }, words);
 
 // fileCard is a File card: the icon glyph names and a file's name, which may be a link, over body. facts says what the
 // file is, "128 lines · Go", and actions are the header's buttons.
@@ -21,7 +23,7 @@ export const fileCard = (glyph, name, facts, actions, ...body) => h("section", {
 export const fileDocument = (content) => h("div", { class: "file-card-document" }, content);
 export const fileText = (text) => h("pre", { class: "file-card-text" }, text);
 export const filePicture = (img) => h("div", { class: "file-card-picture" }, img);
-export const fileLink = (href, target, note) => h("div", { class: "file-card-link" }, icon("arrow-right"), link(null, href, target), note);
+export const fileLink = (href, target, note) => h("div", { class: "file-card-link" }, icon("arrow-right"), link(target, href, { "data-nav": "" }), note);
 
 // codeLines are the Code lines of texts, numbered from 1. With picking, { pick, copy }, each number is a button: a press
 // calls pick(number, extend), extend with Shift held, and the numbers are one stop of the Tab key, between which the
@@ -86,7 +88,7 @@ function copiedButton(className, glyph, label, copy) {
 export function blameCell(strength, { face, title, branch, when } = {}) {
   const age = h("span", { class: "blame-age", style: "opacity: " + strength.toFixed(2) });
   if (!title) return h("span", { class: "blame" }, age, branch ? h("span", { class: "blame-branch" }, branch) : null);
-  return h("span", { class: "blame blame-first" }, age, face, link(face ? "blame-title" : "blame-title blame-title-sha", title.href, title.words, title.words), branch,
+  return h("span", { class: "blame blame-first" }, age, face, nameLink(face ? "blame-title" : "blame-title blame-title-sha", title.href, title.words, title.words), branch,
     when ? h("span", { class: "blame-when", title: when.exactly }, when.words) : null);
 }
 
@@ -96,11 +98,11 @@ export const tree = (rows) => h("ul", { class: "tree" }, rows);
 // treeRow is a Tree row, by its kind: up, folder, file or submodule. message, { href, words }, is the title of the commit
 // that last changed it, and when, { words, exactly }, says how long ago; title says the whole of name, which may be cut.
 export function treeRow(kind, { href, name, title = kind === "up" ? "Up a directory" : name, message, when }) {
-  const named = link("tree-row-name", href, name, title);
+  const named = nameLink("tree-row-name", href, name, title);
   if (kind === "up") named.setAttribute("aria-label", title);
   return h("li", { class: kind === "folder" ? "tree-row tree-row-folder" : "tree-row" },
     icon({ up: "arrow-left", folder: "folder", file: "file", submodule: "folder-git-2" }[kind], { folder: "Folder", submodule: "Submodule" }[kind]), named,
-    link("tree-row-message", message?.href, message?.words, message?.words), h("span", { class: "tree-row-when", title: when?.exactly }, when?.words));
+    nameLink("tree-row-message", message?.href, message?.words, message?.words), h("span", { class: "tree-row-when", title: when?.exactly }, when?.words));
 }
 
 // diffStat is a Diff stat: how many lines a change adds and removes.

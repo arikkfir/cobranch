@@ -26,8 +26,7 @@
 .file-card-picture img { max-width: 100%; max-height: 60vh; }
 .file-card-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); padding: var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .file-card-link > .icon { color: var(--color-fg-subtle); }
-.file-card-link > a { color: var(--color-fg-link); font: var(--text-code-regular); text-decoration: none; overflow-wrap: anywhere; }
-.file-card-link > a:hover { text-decoration: underline; }
+.file-card-link > a { font: var(--text-code-regular); overflow-wrap: anywhere; }
 
 /* Code line: a line of a file, its number before its text. The lines scroll together, so none is cut, and show each
    character as it is written, never two as one sign. State=Picked is a line its reader picked; the first of those holds
