@@ -41,7 +41,7 @@ export const messageDeleted = (words) => h("p", { class: "message-deleted" }, wo
 export const messageForm = (field, buttons, submit) => h("form", { class: "message-form", onsubmit: submit }, field, h("div", { class: "message-form-actions" }, buttons));
 
 // messageAsked goes under a Message that asked an agent: who, the link to the task it asked for, and how that stands.
-export const messageAsked = (agent, task, state) => h("p", { class: "message-asked" }, icon("sparkles"), h("span", {}, "Asked ", agent), task, state);
+export const messageAsked = (agent, task, state) => h("p", { class: "message-asked" }, h("span", { class: "message-asked-agent" }, icon("sparkles"), "Asked ", agent), task, state);
 
 // artifactCard is an Artifact card, for the artifact called title that a message brought: note is its format and who
 // reads it, and href its page, for a viewer who may open it.

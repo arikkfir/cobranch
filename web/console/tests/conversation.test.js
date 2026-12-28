@@ -54,7 +54,7 @@ for (const { name, drawn, markup } of [
   { name: "a Message being edited", drawn: messageForm(h("textarea"), [ghostButton("Cancel"), primaryButton("Save")], () => {}),
     markup: `<form class="message-form"><textarea></textarea><div class="message-form-actions">${ghostButton("Cancel").outerHTML}${primaryButton("Save").outerHTML}</div></form>` },
   { name: "whom a Message asked", drawn: messageAsked(named(), h("a", { href: "/7" }, "#7"), statusWord("info", "Working")),
-    markup: `<p class="message-asked">${glyph("sparkles")}<span>Asked <a class="principal" href="/@builder">Builder</a></span><a href="/7">#7</a><span class="badge-quiet tone-info">Working</span></p>` },
+    markup: `<p class="message-asked"><span class="message-asked-agent">${glyph("sparkles")}Asked <a class="principal" href="/@builder">Builder</a></span><a href="/7">#7</a><span class="badge-quiet tone-info">Working</span></p>` },
   { name: "an Artifact card, for whom may open it", drawn: artifactCard("Two secrets share a limit", "Markdown · only you", "/artifacts/1"),
     markup: `<div class="artifact-card">${glyph("file")}<div class="artifact-card-words"><span class="artifact-card-title" title="Two secrets share a limit">Two secrets share a limit</span>` +
       `<span class="artifact-card-note">Markdown · only you</span></div>${secondaryButton("Open", { size: "xs", href: "/artifacts/1", "data-nav": "", "aria-label": "Open Two secrets share a limit" }).outerHTML}</div>` },
