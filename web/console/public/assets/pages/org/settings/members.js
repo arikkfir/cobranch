@@ -47,7 +47,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   actions.replaceChildren(manage ? primaryButton("Invite people", { glyph: "plus", onclick: () => invite(org, refresh) }) : "");
   const membership = roles.find((r) => r.id === org.membershipRoleID);
 
-  // rolesButton is a member's roles, a ghost button that opens them as a menu to grant and revoke for a viewer with
+  // rolesButton is a member's roles, a Value button that opens them as a menu to grant and revoke for a viewer with
   // org.grants.manage, and their names otherwise.
   const rolesButton = (m) => {
     if (!grants) return h("span", { class: "row-aside" }, m.roles.map((r) => r.name).join(", ") || "No role");

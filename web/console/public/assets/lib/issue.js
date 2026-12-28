@@ -26,7 +26,7 @@ import { principal, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
-import { aiButton, ghostButton, iconButton, link, segmentedControl } from "./ui/actions.js";
+import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -76,10 +76,10 @@ export const propertyChoices = { status: issueStatuses, priority: issuePrioritie
 // factRow is a Fact row: a property's label, then its value.
 export const factRow = (label, ...value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value));
 
-// factMenu is a Fact row whose value is a Small Ghost button that opens a Menu of the items build(choose) returns;
+// factMenu is a Fact row whose value is an XS Value button that opens a Menu of the items build(choose) returns;
 // choose(value, patch) closes it and saves patch with save, the button showing value saving meanwhile (showSaving).
 export function factMenu(label, value, build, save) {
-  const button = ghostButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
+  const button = valueButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((picked, patch) => { close(); showSaving(button, picked, save(patch)); })));
   return factRow(label, button);
 }
@@ -104,7 +104,7 @@ export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, na
 // issueFacts are an issue's properties as Fact rows: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
 // and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
-// one, which keeps the values in line. For a viewer with issues.write each of the first is a Small Ghost button that
+// one, which keeps the values in line. For a viewer with issues.write each of the first is an XS Value button that
 // opens a Menu of its choices, each with its icon, checked as the issue stands, and saves a pick at once, showing it
 // saving (showSaving); its labels open a check menu (checkButton), which saves them all once it closes. The Status
 // menu's Duplicate asks first which issue it duplicates (duplicateDialog), and the Repository menu, of those the viewer

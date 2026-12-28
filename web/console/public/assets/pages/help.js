@@ -15,7 +15,7 @@ import { branchStatusIcon, branchStatusOf, issueStatuses, statusIcon } from "../
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  showBusy, softButton, tile } from "../lib/ui/actions.js";
+  showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
@@ -397,7 +397,7 @@ function patterns() {
         h("span", { class: "tag tone-info" }, "Git"), h("span", { class: "row-branch" }, icon("git-branch"), "feature/push-worker"), h("span", { class: "avatar" }, icon("user")))),
     h("ul", { class: "list" },
       h("li", { class: "member-row" }, h("span", { class: "avatar avatar-32" }, icon("user")), text("Noa Levi", "noa@example.com"), h("span", { class: "row-aside" }, "Joined Oct 2026"),
-        ghostButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
+        valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Section title"),
       h("p", { class: "section-header-description" }, "One line on what the section holds.")), secondaryButton("Action", { glyph: "pencil" })),
     h("div", { class: "filters" }, h("div", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter by name", "aria-label": "Filter by name" })),
@@ -442,7 +442,7 @@ function patterns() {
     h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", { draggable: "true" }, "Issue", h("span", { class: "table-resize", "aria-hidden": "true" })), h("th", {}, "Status"), h("th", {}, "Labels"))),
       h("tbody", {}, groupRow(1, true, "Todo", 1), groupRow(2, true, "Noa Levi", 1),
         h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, keyLink("KF-55"), h("span", { class: "cell-issue-subject" }, "CLI login"))),
-          h("td", { class: "cell-menu" }, ghostButton([statusIcon(issueStatuses.todo), h("span", {}, "Todo")], { size: "xs" })),
+          h("td", { class: "cell-menu" }, valueButton([statusIcon(issueStatuses.todo), h("span", {}, "Todo")], { size: "xs" })),
           h("td", {}, h("span", { class: "cell-tags" }, h("span", { class: "tag tone-info" }, "cli"), h("span", { class: "tag tone-neutral" }, "docs")))),
         groupRow(1, false, "Backlog", 2))),
     h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
@@ -452,8 +452,8 @@ function patterns() {
         h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
       h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " drop-line-after"))),
     h("section", { class: "card" }, h("div", { class: "facts" },
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Status"), h("div", { class: "fact-value" }, ghostButton([statusIcon(issueStatuses.in_progress), "In progress"], { size: "xs", menu: true }))),
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Priority"), h("div", { class: "fact-value" }, ghostButton(h("span", { class: "fact-mixed" }, "Mixed"), { size: "xs", glyph: "ellipsis", menu: true }))),
+      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Status"), h("div", { class: "fact-value" }, valueButton([statusIcon(issueStatuses.in_progress), "In progress"], { size: "xs", menu: true }))),
+      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Priority"), h("div", { class: "fact-value" }, valueButton(h("span", { class: "fact-mixed" }, "Mixed"), { size: "xs", glyph: "ellipsis", menu: true }))),
       h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Created"), h("div", { class: "fact-value" }, "Oct 27, 2026 by Arik Kfir")),
       h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "Name"), h("div", { class: "fact-value" }, h("span", { class: "avatar avatar-32" }, icon("user")),
         h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, "Noa Levi"), h("span", { class: "fact-person-email" }, "noa@example.com")))),

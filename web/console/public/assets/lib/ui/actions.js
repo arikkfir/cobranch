@@ -16,14 +16,15 @@ const pressable = (classes, { class: layoutClass, ...attrs }, ...children) => h(
 const button = (type) => (content, { size = "s", glyph, menu = false, ...attrs } = {}) => pressable(`button button-${type} button-${size}`,
   { ...(menu ? { "aria-haspopup": "menu" } : {}), ...attrs }, glyph ? icon(glyph) : null, content, menu ? icon("chevron-down") : null);
 
-// The Buttons, by type: primary is the one blue action of a view, ai asks an agent for work, danger ends what runs, such
-// as a task, and destructive takes away what can't be had back.
+// The Buttons, by type: primary is the one blue action of a view, ai asks an agent for work, value is a value that opens
+// what changes it, danger ends what runs, such as a task, and destructive takes away what can't be had back.
 export const primaryButton = button("primary");
 export const aiButton = button("ai");
 export const inverseButton = button("inverse");
 export const secondaryButton = button("secondary");
 export const softButton = button("soft");
 export const ghostButton = button("ghost");
+export const valueButton = button("value");
 export const dangerButton = button("danger");
 export const destructiveButton = button("destructive");
 

@@ -7,7 +7,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  setIcon, showBusy, showReady, softButton, tile } from "../public/assets/lib/ui/actions.js";
+  setIcon, showBusy, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const removeButton = `<button class="icon-button icon-button-ghost icon-button-24" type="button" aria-label="Remove this filter" title="Remove this filter">${glyph("x")}</button>`;
@@ -19,6 +19,7 @@ for (const { name, drawn, markup } of [
   { name: "a Secondary button", drawn: secondaryButton("Save"), markup: `<button class="button button-secondary button-s" type="button">Save</button>` },
   { name: "a Soft button", drawn: softButton("Save"), markup: `<button class="button button-soft button-s" type="button">Save</button>` },
   { name: "a Ghost button", drawn: ghostButton("Save"), markup: `<button class="button button-ghost button-s" type="button">Save</button>` },
+  { name: "a Value button", drawn: valueButton("Todo"), markup: `<button class="button button-value button-s" type="button">Todo</button>` },
   { name: "a Danger button", drawn: dangerButton("Delete"), markup: `<button class="button button-danger button-s" type="button">Delete</button>` },
   { name: "a Destructive button", drawn: destructiveButton("Delete"), markup: `<button class="button button-destructive button-s" type="button">Delete</button>` },
   ...["l", "m", "s", "xs"].map((size) => ({ name: "a button of size " + size, drawn: primaryButton("Save", { size }), markup: `<button class="button button-primary button-${size}" type="button">Save</button>` })),

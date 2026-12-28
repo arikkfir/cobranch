@@ -380,12 +380,11 @@ a.tag:hover { text-decoration: underline; }
   .cell-issue-subject { flex-shrink: 1; }
 }
 .cell-unassigned { color: var(--color-fg-subtle); }
-/* Table/Cell Kind=Menu (.cell-menu): a property that changes in place, as a Ghost Small button that opens its menu,
+/* Table/Cell Kind=Menu (.cell-menu): a property that changes in place, as an XS Value button that opens its menu,
    4px from the row's divider and 8px in, so its label lines up with its column's header. A reader's button is
    disabled, and reads as the plain value rather than faded. Kind=Tags (.cell-tags): labels as Tags, 4px apart. */
 .table td.cell-menu { padding: var(--space-4) var(--space-8); }
 .table td.cell-menu > button { max-width: 100%; }
-.table td.cell-menu > button:is(:enabled, :disabled) { color: var(--color-fg-default); }
 /* Its row is hovered with it, so the button is on bg/surface. */
 .table td.cell-menu > button:hover > * { --fill-bg: initial; }
 .table td.cell-menu > button > span:not(.icon, .tag, .avatar) { overflow: hidden; text-overflow: ellipsis; }
@@ -542,9 +541,9 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 
 /* Fact row: one property of an object, in a card of them (an issue's, beside it): its label in Small/Regular muted in a
    104px column, then its value, which wraps. Kind=Text is the value as text; Kind=Editable, for whoever may change
-   it, a Small Ghost button holding the value as text and a chevron, which opens a menu. The value's own icon leads it
-   in either, 16px, where it has one (an issue's status, a person's avatar). The card pads its rows by 8px above and
-   below. */
+   it, an XS Value button holding the value and a chevron, which opens a menu. The value's own icon leads it
+   in either, 16px beside text and 12px in the button, where it has one (an issue's status, a person's avatar). The
+   card pads its rows by 8px above and below. */
 .facts { display: flex; flex-direction: column; padding: var(--space-8) 0; }
 .fact-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16); }
 .fact-label { flex: none; width: 104px; color: var(--color-fg-muted); font: var(--text-small-regular); }
@@ -814,7 +813,7 @@ a.row-title:hover { text-decoration: underline; }
 .row-branch .icon svg { width: var(--space-12); height: var(--space-12); }
 a.row-branch { text-decoration: none; }
 a.row-branch:hover { text-decoration: underline; }
-/* Member row: avatar, name over email, when they joined, their role (a ghost button that opens a menu) and more
+/* Member row: avatar, name over email, when they joined, their role (a Value button that opens a menu) and more
    actions (a ghost icon button): nothing of its own beyond the row. */
 /* Pattern/Agent row: an agent at work, its Avatar Agent 24, its name over what it does now, which wraps, and its
    status Tag: Working (Info), Watching (AI) or Idle (Neutral). */

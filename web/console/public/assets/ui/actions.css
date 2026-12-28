@@ -45,7 +45,7 @@
 }
 .button-secondary, .icon-button-outlined { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); border: 1px solid var(--color-border-strong); }
 .button-soft, .icon-button-soft { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); }
-.button-ghost, .icon-button-ghost { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
+.button-ghost, .button-value, .icon-button-ghost { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
 .button-ghost, .icon-button-soft { color: var(--color-fg-muted); }
 .icon-button-ghost { color: var(--color-fg-subtle); }
 :is(.button-ghost, .icon-button-soft, .icon-button-ghost):hover:not([aria-busy="true"]) { color: var(--color-fg-default); }
@@ -57,10 +57,11 @@
 .button-ghost[aria-pressed="true"] { color: var(--color-fg-default); }
 .icon-button-ghost[aria-pressed="true"] { color: var(--color-fg-muted); }
 
-/* Disabled, which its title says why. */
+/* Disabled, which its title says why; a Value that its reader can't change stays the text it is. */
 :is(.button, .icon-button, .segment):disabled:not([aria-busy="true"]) { color: var(--color-fg-disabled); cursor: default; }
 :is(.button-primary, .button-ai, .button-inverse, .button-danger, .button-destructive, .icon-button-primary, .icon-button-inverse):disabled:not([aria-busy="true"]) { --action-ground: var(--fill-bg, var(--color-bg-sunken)); }
 :is(.button-secondary, .icon-button-outlined):disabled:not([aria-busy="true"]) { border-color: var(--color-border-default); }
+.button-value:disabled:not([aria-busy="true"]) { color: var(--color-fg-default); }
 
 /* Busy (showBusy in lib/ui/actions.js): disabled too, in the colours it had. Where it has no icon for the loader to stand
    in for, the loader lies over its words, which go on holding its width and its name. */

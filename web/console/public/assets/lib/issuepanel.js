@@ -23,7 +23,7 @@ import { checkMenu, saving, showSaving } from "./menu.js";
 import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
-import { ghostButton, iconButton } from "./ui/actions.js";
+import { iconButton, valueButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
@@ -256,7 +256,7 @@ function labelsRow(p, issues) {
   const shared = issues.every((i) => labelIDs(i).every((id) => carried(id) === issues.length));
   const value = shared ? [issues[0].labels.map((l) => l.name).join(", ") || "None"] : mixed();
   if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return factRow("Labels", value);
-  const button = ghostButton(value, { size: "xs", menu: true, "aria-label": "Labels: change them" });
+  const button = valueButton(value, { size: "xs", menu: true, "aria-label": "Labels: change them" });
   button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
     labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
     (added, removed) => showSaving(button, value, changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added.map((l) => l.id), removed.map((l) => l.id))))));

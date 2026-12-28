@@ -7,7 +7,7 @@ import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
-import { ghostButton, iconButton, secondaryButton } from "../lib/ui/actions.js";
+import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
@@ -77,7 +77,7 @@ function profile(refresh) {
   return card("Profile", null, secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }),
     fact("Name", "person", avatar(me.displayName, false, 32),
       h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, me.displayName), email ? h("span", { class: "fact-person-email" }, email) : null)),
-    fact("Username", null, ghostButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
+    fact("Username", null, valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
     fact("Member of", null, member));
 }
 
