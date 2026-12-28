@@ -38,7 +38,7 @@ test("bareSelectors", async (t) => {
   const cases = [
     { name: "a tag", css: "p { margin: 0; }", want: ["p"] },
     { name: "tags in a list", css: "input, .input,\ntextarea { width: 100%; }", want: ["input", "textarea"] },
-    { name: "a tag in another", css: "label span { font: var(--text-caption); }", want: ["label span"] },
+    { name: "a tag in another", css: "label span { font: var(--text-caption-regular); }", want: ["label span"] },
     { name: "a tag's state, part or attribute", css: "a:hover, input::placeholder, input[type=text] { color: red; }", want: ["a:hover", "input::placeholder", "input[type=text]"] },
     { name: "a tag without a class", css: "a:not(.btn), a:not(:is(.btn, .tab)) { color: red; }", want: ["a:not(.btn)", "a:not(:is(.btn, .tab))"] },
     { name: "a tag whose attribute holds a dot or a hash", css: `a[href^="#"], a[href$=".pdf"] { color: red; }`, want: [`a[href^="#"]`, `a[href$=".pdf"]`] },

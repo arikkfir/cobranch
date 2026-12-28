@@ -10,11 +10,11 @@
 .webhook-events { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .webhook-watch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-6); }
 .webhook-last { display: grid; justify-items: start; gap: var(--space-2); }
-.webhook-last > .cell-muted { font: var(--text-body-small); }
+.webhook-last > .cell-muted { font: var(--text-small-regular); }
 
-.webhook-secret-title { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--color-fg-default); font: var(--text-body-medium-strong); }
+.webhook-secret-title { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
 .webhook-secret-title > .icon { color: var(--tone-fg); }
-.webhook-secret-note { margin: 0; color: var(--color-fg-muted); font: var(--text-body-small); }
+.webhook-secret-note { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 
 /* The Add and Change dialog is the Dialog component at the width its screens draw it. */
 .webhook-dialog { --dialog-width: 560px; }
@@ -26,7 +26,7 @@
 .webhook-header { display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; align-items: center; gap: var(--space-8); }
 .webhook-header-buttons { display: flex; gap: var(--space-8); }
 
-.webhook-deliveries { display: grid; gap: var(--space-12); color: var(--color-fg-muted); font: var(--text-body-small); }
+.webhook-deliveries { display: grid; gap: var(--space-12); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .webhook-deliveries p { margin: 0; }
 .webhook-delivery { display: grid; gap: var(--space-4); }
 .webhook-delivery-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }

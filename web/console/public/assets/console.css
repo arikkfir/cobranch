@@ -3,26 +3,29 @@
    a table takes its look from a class, never from its tag (tests/bareelements.test.js). A page's or a module's own
    styles sit beside it, as a stylesheet of the same name (lib/assets.js). */
 * { box-sizing: border-box; }
+/* The measures of the app shell and of a table's row, which the design system has no token for: the shell it draws next
+   has neither a top bar nor a sidebar, and they go with this one. */
+:root { --topbar-height: 48px; --sidebar-width: 240px; --pane-width: 320px; --row-height: 36px; }
 body {
   margin: 0;
   min-height: 100vh;
   background: var(--color-bg-canvas);
   color: var(--color-fg-default);
-  font: var(--text-body-medium);
-  letter-spacing: var(--text-body-medium-tracking);
+  font: var(--text-body-regular);
+  letter-spacing: var(--text-body-regular-tracking);
 }
 body.centered { display: grid; place-items: center; }
-/* Text outside the components: a title in the Display text style, the small uppercase heading of a card's part, a muted
+/* Text outside the components: a title in the Title large text style, the small uppercase heading of a card's part, a muted
    paragraph, a muted line in Caption, and a link. */
-.display-title { margin: 0; font: var(--text-display); letter-spacing: var(--text-display-tracking); }
-.overline { margin: 0; color: var(--color-fg-muted); font: var(--text-label-small); letter-spacing: var(--text-label-small-tracking); text-transform: uppercase; }
+.display-title { margin: 0; font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.overline { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-medium); letter-spacing: var(--text-caption-medium-tracking); text-transform: uppercase; }
 .muted-paragraph { margin: 0; color: var(--color-fg-muted); }
-.caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption); }
+.caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .link, .commit-link { color: var(--color-fg-link); }
 /* A commit's short SHA in running text links its page (commitLink in lib/format.js), underlined on hover. */
 a.commit-link { text-decoration: none; }
 a.commit-link:hover { text-decoration: underline; }
-code { font: var(--text-code-medium); letter-spacing: var(--text-code-medium-tracking); color: var(--color-fg-default); }
+code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }
 [hidden] { display: none !important; }
 main.card {
   width: min(440px, calc(100vw - var(--space-32)));
@@ -30,35 +33,34 @@ main.card {
   gap: var(--space-16);
   padding: var(--space-32);
   border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-sunken);
+  border-radius: var(--radius-5xl);
+  background: var(--color-bg-surface);
 }
 .brand { display: flex; margin: 0; }
 .status {
   justify-self: start;
   padding: var(--space-2) var(--space-8);
   border-radius: var(--radius-full);
-  border: 1px solid var(--color-status-warning-border);
+  border: 1px solid transparent;
   background: var(--color-status-warning-bg);
   color: var(--color-status-warning-fg);
-  font: var(--text-label-small);
+  font: var(--text-caption-medium);
 }
 .status[data-state="ready"] {
-  border-color: var(--color-status-success-border);
   background: var(--color-status-success-bg);
   color: var(--color-status-success-fg);
 }
 .buttons { display: grid; gap: var(--space-8); }
-/* On a card outside the app shell a button is in Body/Medium Strong, or Body/Small Strong when Small, and as tall as its
+/* On a card outside the app shell a button is in Body/Medium, or Small/Medium when Small, and as tall as its
    words, which wrap: these screens' own look, until they are drawn as Figma draws them. */
-main.card .btn { height: auto; padding-block: var(--space-6); font: var(--text-body-medium-strong); text-align: center; white-space: normal; }
-main.card .btn-sm { padding-block: var(--space-2); font: var(--text-body-small-strong); }
+main.card .btn { height: auto; padding-block: var(--space-6); font: var(--text-body-medium); text-align: center; white-space: normal; }
+main.card .btn-sm { padding-block: var(--space-2); font: var(--text-small-medium); }
 main.card .btn-primary { border: 1px solid var(--color-action-primary-bg); }
 main.card .btn-primary:hover { border-color: var(--color-action-primary-bg-hover); }
 .notice {
   padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-status-success-border);
+  border-radius: var(--radius-2xl);
+  border: 1px solid transparent;
   background: var(--color-status-success-bg);
   color: var(--color-status-success-fg);
 }
@@ -72,18 +74,18 @@ main.page { width: min(880px, 100%); margin: 0 auto; padding: var(--space-24); d
 td.actions { text-align: right; white-space: nowrap; }
 @media (max-width: 640px) { td.actions { white-space: normal; } }
 th.number, td.number { text-align: right; white-space: nowrap; }
-.chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption); margin-right: var(--space-4); }
+.chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption-regular); margin-right: var(--space-4); }
 .perms { display: flex; flex-wrap: wrap; gap: var(--space-4); }
-.perms code { font: var(--text-code-small); padding: 0 var(--space-6); border-radius: var(--radius-sm); background: var(--color-bg-sunken); border: 1px solid var(--color-border-default); }
+.perms code { font: var(--text-code-small-regular); padding: 0 var(--space-6); border-radius: var(--radius-md); background: var(--fill-bg); border: 1px solid var(--color-border-default); }
 .chip button { all: unset; cursor: pointer; margin-left: var(--space-4); color: var(--color-fg-muted); }
 .chip button:hover { color: var(--color-status-danger-fg); }
 .grant { display: inline-flex; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }
-.grant select { padding: var(--space-2) var(--space-6); font: var(--text-body-small); }
+.grant select { padding: var(--space-2) var(--space-6); font: var(--text-small-regular); }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-4) var(--space-12); }
-.picks label { display: flex; gap: var(--space-6); align-items: center; font: var(--text-body-small); }
-.picks label code { font: var(--text-code-small); }
+.picks label { display: flex; gap: var(--space-6); align-items: center; font: var(--text-small-regular); }
+.picks label code { font: var(--text-code-small-regular); }
 .scroll { overflow-x: auto; }
-pre.message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-code-medium); color: var(--color-fg-default); }
+pre.message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--text-code-regular); color: var(--color-fg-default); }
 dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-6) var(--space-16); margin: 0; }
 dl.facts dt { color: var(--color-fg-muted); }
 dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -91,8 +93,8 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .annotations td { vertical-align: top; }
 .annotations td.state, .runs td.state, .environments td.state, .deliveries td.state { width: 1%; white-space: nowrap; }
 .title { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
-.title h2 code { font: var(--text-code-large); overflow-wrap: anywhere; }
-.why { display: flex; gap: var(--space-8); align-items: flex-start; padding: var(--space-12); border-radius: var(--radius-lg); border: 1px solid var(--tone-border); background: var(--tone-bg); color: var(--tone-fg); }
+.title h2 code { font: var(--text-code-heading-medium); overflow-wrap: anywhere; }
+.why { display: flex; gap: var(--space-8); align-items: flex-start; padding: var(--space-12); border-radius: var(--radius-2xl); border: 1px solid var(--tone-border); background: var(--tone-bg); color: var(--tone-fg); }
 .why strong { font-weight: 600; }
 .spacer { flex: 1; }
 .tabs { display: flex; gap: var(--space-4); }

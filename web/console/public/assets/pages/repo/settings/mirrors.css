@@ -11,6 +11,6 @@
 .mirror-lines { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
 .mirror-line { display: flex; align-items: center; gap: var(--space-12); }
 .mirror-line > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mirror-line > code, .mirror-sync > code { font: var(--text-code-medium); }
-.mirror-sync { display: grid; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-body-small); }
+.mirror-line > code, .mirror-sync > code { font: var(--text-code-regular); }
+.mirror-sync { display: grid; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .mirror-host { width: 240px; }

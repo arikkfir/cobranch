@@ -11,21 +11,21 @@ import { onThemeChange } from "./theme.js";
 // frameStyle draws a rendered document with the design system's tokens, which the frame takes from the page (tokens), as
 // the File · Markdown screen draws one, its inline code as Figma's Inline code does. An anchor brought into view shows 16
 // pixels under the top of what scrolls.
-const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--color-fg-default);font:var(--text-body-medium);overflow-wrap:break-word}" +
+const frameStyle = "html,body{margin:0;background:transparent}body{color:var(--color-fg-default);font:var(--text-body-regular);overflow-wrap:break-word}" +
   "body>:first-child{margin-top:0}body>:last-child{margin-bottom:0}a{color:var(--color-fg-link)}img{max-width:100%}" +
-  "h1{font:var(--text-heading-medium);letter-spacing:var(--text-heading-medium-tracking)}" +
-  "h2{font:var(--text-heading-small);letter-spacing:var(--text-heading-small-tracking)}" +
-  "h3,h4,h5,h6{font:var(--text-body-medium-strong);letter-spacing:var(--text-body-medium-strong-tracking)}" +
+  "h1{font:var(--text-heading-semibold);letter-spacing:var(--text-heading-semibold-tracking)}" +
+  "h2{font:var(--text-body-large-semibold);letter-spacing:var(--text-body-large-semibold-tracking)}" +
+  "h3,h4,h5,h6{font:var(--text-body-medium);letter-spacing:var(--text-body-medium-tracking)}" +
   "h1,h2,h3,h4,h5,h6,p,ul,ol,table,pre,blockquote,details,figure{margin:0 0 var(--space-12)}ul,ol{padding-left:var(--space-20)}li+li{margin-top:var(--space-4)}" +
-  "code{font:var(--text-code-medium);padding:0 var(--space-4);border-radius:var(--radius-sm);background:var(--color-bg-code)}" +
-  "pre{padding:var(--space-12);overflow:auto;border-radius:var(--radius-md);background:var(--color-bg-sunken);font:var(--text-code-small)}" +
-  "pre code{padding:0;font:var(--text-code-small);background:none}" +
+  "code{font:var(--text-code-regular);padding:0 var(--space-4);border-radius:var(--radius-md);background:var(--color-bg-sunken)}" +
+  "pre{padding:var(--space-12);overflow:auto;border-radius:var(--radius-xl);background:var(--color-bg-sunken);font:var(--text-code-small-regular)}" +
+  "pre code{padding:0;font:var(--text-code-small-regular);background:none}" +
   "table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}th,td{padding:var(--space-6) var(--space-12);border:1px solid var(--color-border-default)}" +
   "blockquote{margin-left:0;padding:0 var(--space-16);color:var(--color-fg-muted);border-left:4px solid var(--color-border-default)}" +
-  "hr{border:0;border-top:1px solid var(--color-border-default)}li>input[type=checkbox]{margin:0 .4em 0 -1.3em}kbd{font:var(--text-code-small);" +
+  "hr{border:0;border-top:1px solid var(--color-border-default)}li>input[type=checkbox]{margin:0 .4em 0 -1.3em}kbd{font:var(--text-code-small-regular);" +
   "padding:0 var(--space-4);border:1px solid var(--color-border-default);border-radius:var(--radius-sm)}[id]{scroll-margin-top:var(--space-16)}" +
   "figure.diagram{overflow:auto;text-align:center}figure.diagram svg{max-width:100%;height:auto;vertical-align:top}p.diagram-error{color:var(--color-status-danger-fg)}" +
-  "figure.diagram-shrunk{cursor:zoom-in;border-radius:var(--radius-sm)}figure.diagram-shrunk:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}";
+  "figure.diagram-shrunk{cursor:zoom-in;border-radius:var(--radius-md)}figure.diagram-shrunk:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}";
 
 // pageRules are the rules of the page's stylesheets whose selectors match pattern, as the page has them, which a
 // document draws the Console's components with.

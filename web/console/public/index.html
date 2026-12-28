@@ -7,7 +7,7 @@
   {{- /* The Console's root: the path of its URL, without its trailing slash, where its files are. */ -}}
   {{- $root := regexReplaceAll "(?i)^[a-z][a-z0-9+.-]*://[^/]*|/$" (env "COBRANCH_CONSOLE_URL") "" }}
   <!-- The small mark (lib/brand.js) in the theme's colours, as the design system's tokens name them: gray/0 on
-       gray/900, and gray/950 on gray/50 in dark mode (favicon.svg); and in its light colours, at 16 to 64 pixels, for
+       gray/900, and gray/850 on gray/50 in dark mode (favicon.svg); and in its light colours, at 16 to 64 pixels, for
        whatever reads no SVG, such as the favicon services that show a site's icon beside a link to it (favicon.ico).
        Files rather than a data: URL, which those services don't read. -->
   <link rel="icon" href="{{ $root }}/favicon.ico" sizes="16x16 32x32 48x48 64x64">

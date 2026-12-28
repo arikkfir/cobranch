@@ -9,7 +9,7 @@
 .overview-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16); }
 .overview-repositories th.cell-number { width: 136px; }
 .overview-repository { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.overview-empty { padding-block: var(--space-64); }
+.overview-empty { padding-block: var(--space-56); }
 .overview-repository > a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1199px) {
   .overview-repositories th.cell-number { width: 96px; }

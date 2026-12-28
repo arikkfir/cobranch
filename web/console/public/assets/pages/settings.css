@@ -7,5 +7,5 @@
 .listing td { padding-block: var(--space-8); }
 .listing td:last-child { text-align: right; }
 .preference { display: flex; align-items: center; gap: var(--space-16); padding: var(--space-12) var(--space-16); }
-.preference .segmented { flex: none; width: var(--size-sidebar); }
+.preference .segmented { flex: none; width: var(--sidebar-width); }
 .dialog .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -2,11 +2,11 @@
 .commits-toolbar { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .commits-parents, .commits-filter { flex: none; width: 240px; }
 .commits-filter > input::-webkit-search-cancel-button { display: none; }
-.commits-count { color: var(--color-fg-muted); font: var(--text-caption); white-space: nowrap; }
+.commits-count { color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 .commits-path { display: grid; gap: var(--space-2); }
-.commits-path-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-small); letter-spacing: var(--text-heading-small-tracking); }
-.commits-path-title code { min-width: 0; overflow: hidden; font: var(--text-code-medium); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
-.commits-path-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-small); }
+.commits-path-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+.commits-path-title code { min-width: 0; overflow: hidden; font: var(--text-code-regular); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.commits-path-description { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .commits-days { display: grid; gap: var(--space-24); }
 .commits-more { display: flex; justify-content: flex-end; }
 .commits-more:has(> [hidden]) { display: none; }
@@ -33,20 +33,20 @@
 /* A commit's header: its subject beside Browse files and its SHA, its body, the meta line and the Jobs line. */
 .commit-header { display: grid; gap: var(--space-8); min-width: 0; }
 .commit-title-line { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.commit-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); overflow-wrap: anywhere; }
+.commit-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
 .commit-title-line > .btn { flex: none; text-decoration: none; }
 .commit-sha-icon { display: inline-flex; }
-.commit-body { margin: 0; color: var(--color-fg-muted); font: var(--text-body-medium); white-space: pre-wrap; overflow-wrap: anywhere; }
-.commit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin: 0; color: var(--color-fg-muted); font: var(--text-body-medium); }
+.commit-body { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
+.commit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .commit-meta-part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }
-.commit-meta :is(strong, .principal) { color: var(--color-fg-default); font: var(--text-body-medium-strong); }
+.commit-meta :is(strong, .principal) { color: var(--color-fg-default); font: var(--text-body-medium); }
 .commit-meta a:not(.principal) { color: var(--color-fg-link); text-decoration: none; }
 .commit-meta a:not(.principal):hover { text-decoration: underline; }
 .commit-meta > .commit-meta-part > .icon { color: var(--color-fg-link); }
-.commit-meta-shas { font: var(--text-code-small); }
-.commit-jobs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 18px; }
+.commit-meta-shas { font: var(--text-code-small-regular); }
+.commit-jobs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 20px; }
 .commit-annotation { border: 0; background: none; cursor: pointer; }
 .commit-annotation:hover { text-decoration: underline; }
 .commit-annotation-menu { width: 220px; }
-.commit-jobs-link { color: var(--color-fg-link); font: var(--text-body-small); text-decoration: none; }
+.commit-jobs-link { color: var(--color-fg-link); font: var(--text-small-regular); text-decoration: none; }
 .commit-jobs-link:hover { text-decoration: underline; }
