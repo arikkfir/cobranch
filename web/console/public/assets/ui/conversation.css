@@ -48,11 +48,10 @@
 a.message-agent:hover { text-decoration: underline; }
 .message-agent > .icon svg { width: var(--space-12); height: var(--space-12); }
 /* What the viewer may do with it floats over its corner while they point at it or work in it, and stays there on a
-   screen that can't be pointed at. */
-.message-actions { position: absolute; top: var(--space-4); right: var(--space-4); display: flex; gap: var(--space-2); padding: var(--space-2); visibility: hidden; border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
-.message:is(:hover, :focus-within) .message-actions { visibility: visible; }
-@media (hover: none) { .message-actions { visibility: visible; } }
-.message-on-line .message-actions { top: 0; }
+   screen that can't be pointed at. The keyboard reaches it at any time. */
+.message-actions { position: absolute; top: 0; right: var(--space-4); display: flex; gap: var(--space-2); padding: var(--space-2); opacity: 0; border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
+.message:is(:hover, :focus-within) .message-actions { opacity: 1; }
+@media (hover: none) { .message-actions { opacity: 1; } }
 .message:has(.message-actions):not(.message-linked):is(:hover, :focus-within) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 /* The message a link names stays marked, pointed at or not. */
 .message-linked { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); }
@@ -163,7 +162,8 @@ a.message-agent:hover { text-decoration: underline; }
 .ask-menu-words > span { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .ask-menu-note { margin: 0; padding: var(--space-4) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
-/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll. */
+/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll. The first message
+   starts at its top, where what scrolls is cut, so its actions float 4px lower, for a button's focus ring to be whole. */
 .conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12); }
 .conversation-notices:not(:has(> :not([hidden]))) { display: none; }
@@ -171,5 +171,6 @@ a.message-agent:hover { text-decoration: underline; }
 .conversation-messages > button { align-self: center; margin-top: var(--space-8); }
 .conversation-empty { margin: auto calc(-1 * var(--space-12)); }
 .conversation-threads { display: flex; flex-direction: column; gap: var(--space-12); }
+.conversation-threads > .thread:first-child .message:first-child > .message-words .message-actions { top: var(--space-4); }
 .conversation-threads > .thread + .thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
 .conversation-foot { flex: none; padding: 0 var(--space-12) var(--space-12); }
