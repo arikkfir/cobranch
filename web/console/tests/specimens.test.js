@@ -1,4 +1,4 @@
-// Test of the families' specimens on /help/components (lib/codespecimens.js, lib/conversationspecimens.js): they draw every
+// Test of the families' specimens on /help/components (lib/codespecimens.js and its like): they draw every
 // class that the family's stylesheet styles, so that a state with a rule of its own is seen there. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -17,14 +17,15 @@ Object.assign(document, { createTextNode: (text) => text, createElementNS: (name
 const { h } = await import("../public/assets/lib/dom.js");
 const { codeSpecimens } = await import("../public/assets/lib/codespecimens.js");
 const { conversationSpecimens } = await import("../public/assets/lib/conversationspecimens.js");
+const { dataSpecimens } = await import("../public/assets/lib/dataspecimens.js");
 
 // styledClasses are the classes that the stylesheet of family styles.
 const styledClasses = (family) => new Set([...readFileSync(new URL(`../public/assets/ui/${family}.css`, import.meta.url), "utf8").replace(/\/\*.*?\*\//gs, "").matchAll(/\.([a-z][a-z0-9-]*)/g)].map((found) => found[1]));
 
 // drawnClasses are the classes of every family's specimens: a thread on a line of a change shows in a Diff thread.
-const page = h("div", {}, [codeSpecimens, conversationSpecimens].map((specimens) => specimens((title, says, names, ...drawn) => h("section", {}, drawn))));
+const page = h("div", {}, [codeSpecimens, conversationSpecimens, dataSpecimens].map((specimens) => specimens((title, says, names, ...drawn) => h("section", {}, drawn))));
 const drawnClasses = new Set([...page.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" ")));
 
-for (const family of ["code", "conversation"]) {
+for (const family of ["code", "conversation", "data"]) {
   test(`the specimens draw every class that ui/${family}.css styles`, () => assert.deepEqual([...styledClasses(family)].filter((name) => !drawnClasses.has(name)), []));
 }

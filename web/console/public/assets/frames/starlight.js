@@ -1,6 +1,6 @@
 // Starlight's components, as an MDX page that the Console renders imports them from @astrojs/starlight/components
 // (frames/mdx-worker.js), and as an issue's MDX description uses them: Starlight's are Astro components, which only
-// Astro builds, so Cobranch's own stand in for them, drawn as the Console's components (components.css): a Badge as a
+// Astro builds, so Cobranch's own stand in for them, drawn as the Console's components (components.css and ui/): a Badge as a
 // Tag, an Aside as a Banner, a Card as a Card, Steps as Steps and Tabs as a Tab bar over each tab's content. A class of
 // the document's own on each stands it among the document's blocks (ui/document.css). A component of Starlight's that
 // isn't here renders only its children.

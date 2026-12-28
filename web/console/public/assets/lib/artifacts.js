@@ -10,6 +10,7 @@ import { visibilityTag } from "./organization.js";
 import { base, me } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { cell, cellLed, cellLines, cellNothing } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
 // kinds are what an artifact is for, each with its word and the icon its row leads with (Figma "Repository ·
@@ -53,7 +54,7 @@ export const isPublic = (a, repository) => a.publicAccess === "view" && !!reposi
 
 // accessCell is an artifact's row's Access cell: its widest audience as a quiet badge, then the Public tag while
 // everyone reads it (isPublic); a visitor, who lists only what everyone reads, sees the tag alone.
-export const accessCell = (a, repository, visitor) => h("td", {}, h("div", { class: "artifact-access" }, visitor ? null : audienceBadge(a),
+export const accessCell = (a, repository, visitor) => cell(h("div", { class: "artifact-access" }, visitor ? null : audienceBadge(a),
   visitor || isPublic(a, repository) ? visibilityTag("public") : null));
 
 // updatedLabel is how long ago a moment was, as a list of artifacts says it: 14 minutes ago, yesterday, last week.
@@ -78,18 +79,16 @@ export const whence = (a) => [a.taskNumber ? "#" + a.taskNumber : null, a.branch
 // hold, its owner.
 export function producer(org, a) {
   const by = a.agent || a.createdBy || (listedOnly(a) ? a.owner : null);
-  if (!by) return h("span", { class: "cell-muted" }, listedOnly(a) ? "" : "Someone since gone");
+  if (!by) return cellNothing(listedOnly(a) ? undefined : "Someone since gone");
   const who = principalParts(by, { agent: !!a.agent, org });
-  return h("div", { class: "cell-person" }, who.avatar,
-    h("div", { class: "cell-two-lines" }, who.name, whence(a) ? h("span", {}, whence(a)) : null));
+  return cellLed(who.avatar, cellLines(who.name, whence(a)));
 }
 
 // nameCell is an artifact's row's first cell: the icon it leads with, its title, which opens it unless the viewer may
 // only list it, and the line under it.
 export function nameCell(org, a, glyph, under) {
   const title = listedOnly(a) ? h("span", {}, a.title) : h("a", { href: artifactHref(org, a), "data-nav": "" }, a.title);
-  return h("td", { class: "cell-two-lines" }, h("div", { class: "artifact-name" }, icon(glyph),
-    h("div", { class: "cell-two-lines" }, title, h("span", {}, listedOnly(a) ? "Shared for listing only" : under))));
+  return cell(cellLed(icon(glyph), cellLines(title, listedOnly(a) ? "Shared for listing only" : under)));
 }
 
 // choice is one of a filter menu's items: its word, checked when it is the one chosen.

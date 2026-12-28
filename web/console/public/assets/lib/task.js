@@ -24,6 +24,7 @@ import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.j
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
+import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
@@ -153,17 +154,12 @@ function factsCard(org, t) {
 // spendCard is what t spent (Spend): against its agent's cap on a Meter, warning from 80% of it and danger once
 // reached, which fails the task; then the tokens its model read, those of them it read from and wrote to its provider's
 // cache, and those it wrote, and the tools it called and the turns it took, which only its transcript's readers know.
-function spendCard(t, turns, calls) {
-  const spentMicros = micros(t.spentUSD);
-  const cap = t.cap ? micros(t.cap) : 0;
-  const share = cap ? spentMicros / cap : 0;
-  const tone = !cap ? "" : share >= 1 ? " meter-danger" : share >= 0.8 ? " meter-warning" : "";
+export function spendCard(t, turns, calls) {
+  const share = t.cap ? micros(t.spentUSD) / micros(t.cap) : null;
   const row = (key, value) => h("div", { class: "task-spend-row" }, h("dt", {}, key), h("dd", {}, value));
   const count = (n) => n === null ? "–" : n.toLocaleString("en-US");
   return card("Spend", "",
-    h("div", { class: "task-spend meter" + tone }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, "Spend"),
-      h("span", { class: "meter-value" }, cap ? dollars(t.spentUSD) + " of " + dollars(t.cap) : dollars(t.spentUSD) + " · no cap")),
-    cap ? h("span", { class: "meter-track", title: Math.round(share * 100) + "% of its cap" }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, share * 100).toFixed(1) + "%" })) : ""),
+    h("div", { class: "task-spend" }, meter("Spend", dollars(t.spentUSD), t.cap ? " of " + dollars(t.cap) : ", without a cap", share, { tone: limitTone(share, "ai") })),
     h("dl", { class: "task-spend-facts" }, row("Input tokens", count(t.inputTokens)), row("Read from the cache", count(t.cacheReadTokens)),
       row("Written to the cache", count(t.cacheWriteTokens)), row("Output tokens", count(t.outputTokens)),
       row("Tool calls", count(calls)), row("Turns", count(turns))));

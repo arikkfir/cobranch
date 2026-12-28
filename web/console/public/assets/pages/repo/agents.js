@@ -1,15 +1,15 @@
-import { agentPage, declaredIn, spendReport } from "../../lib/agent.js";
+import { agentCell, declaredIn, heldCell, spendReport } from "../../lib/agent.js";
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago } from "../../lib/format.js";
-import { avatar, icon } from "../../lib/icons.js";
+import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
-import { opensCard } from "../../lib/principal.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { iconButton, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cellNothing, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
 // declares.
@@ -39,26 +39,21 @@ async function showAgents(org, repo, follow) {
   follow(path, list.tag);
   return repoAgents.length ? [h("div", { class: "filters" }, h("p", { class: "repo-agents-note" },
     "Declared in main's /cobranch.yaml, and changed only by a push to main. Each works in this repository alone, within its jobs' ceiling."), open),
-  table(org, repoAgents, report)]
+  agentsTable(org, repoAgents, report)]
     : [h("div", { class: "card" }, emptyState("bot", "No agents yet", "Declare one under agents: in main's /cobranch.yaml, and it shows here once main has it.", open))];
 }
 
-// table lists agents: what each is for, or when it was retired, the model it runs on, its image, the secrets its tasks
+// agentsTable lists agents: what each is for, or when it was retired, the model it runs on, its image, the secrets its tasks
 // receive, the permissions it declares, its tasks this month, and its menu.
-function table(org, agents, report) {
+function agentsTable(org, agents, report) {
   const monthly = new Map((report ? report.agents : []).map((s) => [s.agent.id, s.tasks]));
-  const muted = (text) => h("td", { class: "cell-muted" }, text);
-  const mono = (text, none) => text ? h("td", { class: "cell-mono" }, text) : muted(none);
-  const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
-      h("span", { class: "cell-two-lines" }, h("span", {}, a.name),
-        a.retiredAt ? h("span", {}, "Retired " + ago(a.retiredAt)) : a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
-    ...(a.retiredAt ? [muted("—"), muted("—"), muted("—"), muted("—")]
-      : [mono(a.model, "Not set"), mono(a.image, "The installation's"), mono(Object.keys(a.secrets).join(", "), "—"), mono(a.permissions.join(", "), "None")]),
-    h("td", {}, report ? String(monthly.get(a.id) || 0) : "–"),
-    h("td", { class: "cell-actions" }, menu(org, a)));
-  return h("table", { class: "table repo-agents" }, h("thead", {}, h("tr", {}, ["Agent", "Model", "Image", "Secrets", "Permissions", "Tasks"].map((t) => h("th", {}, t)),
-    h("th", { "aria-label": "Actions" }))), h("tbody", {}, agents.map(row)));
+  const row = (a) => tableRow([
+    agentCell(org, a, a.retiredAt ? "Retired " + ago(a.retiredAt) : a.description),
+    ...(a.retiredAt ? [heldCell(), heldCell(), heldCell(), heldCell()]
+      : [heldCell(a.model, "Not set"), heldCell(a.image, "The installation's"), heldCell(Object.keys(a.secrets).join(", ")), heldCell(a.permissions.join(", "), "None")]),
+    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
+    actionsCell(menu(org, a))], { muted: !!a.retiredAt });
+  return table("Agents", ["Agent", "Model", "Image", "Secrets", "Permissions", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)));
 }
 
 // menu is an agent's menu: open its page, and its lines of main's /cobranch.yaml while main declares it.

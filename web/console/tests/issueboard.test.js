@@ -227,9 +227,9 @@ test("an issue dropped beside another of its epic takes its place there", async 
           choices: { members: [], agents: [], labels: [], epics: [], repositories: [] }, can: (p, i) => p === "issues.write" && (c.writable || [70, 1, 2, 3, 8, 9]).includes(i?.number), onCount() {},
           empty: () => new Element("p"), fail: (err) => failures.push(err) });
         await view.show({ filter: { match: "all", conditions: [] }, groupBy: ["status"], groupLayout: "grids", sort: [], properties: [], ...c.shown }, "");
-        // The groups' boxes by their names, and the issues in each.
+        // The groups' boxes by the names that assistive technology hears, and the issues in each.
         const boxes = () => Object.fromEntries((layout === "board" ? view.el.querySelectorAll(".board-cell").map((el) => [el.attributes["aria-label"], el])
-          : view.el.querySelectorAll(".issues-group").map((el) => [el.querySelectorAll(".table-group-label")[0].textContent, el.querySelectorAll("tbody")[0]]))
+          : view.el.querySelectorAll("table").map((el) => [el.attributes["aria-label"].replace("Issues, ", ""), el.querySelectorAll("tbody")[0]]))
           .filter(([, el]) => el.children.length));
         const shownIssues = () => Object.fromEntries(Object.entries(boxes()).map(([name, el]) => [name, el.children.map((x) => x.dataset.number).join(" ")]));
         await until(() => Object.keys(shownIssues()).length === 2, "the issues show");

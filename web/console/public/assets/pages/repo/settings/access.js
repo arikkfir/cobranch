@@ -8,6 +8,7 @@ import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
+import { actionsCell, actionsColumn, cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Access", order: 10 };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
@@ -32,18 +33,16 @@ async function showAccess(org, repo, path, manage, listsKeys, fail, follow) {
   follow(path + "/access", answer.tag);
   const through = (g) => g.through === "repository" ? "Direct" : org.name + " · " + (g.role.id === org.membershipRoleID ? "default role" : g.role.name);
   const revoke = (a, g) => ghostButton("Revoke", { size: "xs", onclick: () => api("DELETE", path + "/access/" + a.principalID + "/roles/" + g.role.id).then(render).catch(fail) });
-  const row = (a, g) => h("tr", {},
-    h("td", {}, principal(a, { org })),
-    h("td", {}, g.role.name),
-    h("td", { class: g.through === "repository" ? null : "cell-muted" }, through(g)),
-    h("td", { class: "cell-muted", title: g.since ? new Date(g.since).toLocaleString() : null }, g.since ? since(g.since) : ""),
-    h("td", { class: "cell-actions" }, manage && g.through === "repository" && a.principalID !== me.id ? revoke(a, g) : null));
+  const row = (a, g) => tableRow([
+    cell(principal(a, { org })),
+    cell(g.role.name),
+    (g.through === "repository" ? cell : mutedCell)(through(g)),
+    mutedCell(g.since ? since(g.since) : cellNothing(), { title: g.since ? new Date(g.since).toLocaleString() : null }),
+    actionsCell(manage && g.through === "repository" && a.principalID !== me.id ? revoke(a, g) : null)]);
   const grant = manage ? primaryButton("Grant role", { glyph: "plus", onclick: () => grantRole(org, path, listsKeys) }) : null;
   return [
     sectionHeader("Access", "Who holds this repository's roles: granted here, or through a role at " + org.name + ", which changes on its Members page.", grant),
-    h("div", { class: "card" }, h("table", { class: "table access-table" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Who"), h("th", {}, "Role"), h("th", {}, "Through"), h("th", {}, "Since"), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, access.flatMap((a) => grantsOf(a).map((g) => row(a, g)))))),
+    h("div", { class: "card" }, table("Access", ["Who", "Role", "Through", "Since", actionsColumn], tableBody(access.flatMap((a) => grantsOf(a).map((g) => row(a, g)))), { fixed: true, class: "access-table" })),
   ];
 }
 

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
+import * as data from "../public/assets/lib/ui/data.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -126,6 +127,9 @@ test("no module's or page's stylesheet names a component's class", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
+// ruledElsewhere are the classes that others rule, whose components the builders of a family draw in their own.
+const ruledElsewhere = sheets.filter(({ path }) => path === "components.css" || path === "ui/actions.css").flatMap((sheet) => sheet.ruled);
+
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here in every type, size, tone and state that changes its classes. Classes that others rule are the parts of
 // other components that a builder draws in its own.
@@ -161,6 +165,19 @@ test("ui/conversation.css rules each class its builders write, at rest too, and 
   rulesWhatItDraws("ui/conversation.css", [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
     answering("", "Builder is answering you"), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
-    asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)],
-  sheets.filter(({ path }) => path === "components.css" || path === "ui/actions.css").flatMap((sheet) => sheet.ruled));
+    asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)], ruledElsewhere);
+});
+
+test("ui/data.css rules each class its builders write, at rest too, and no other", () => {
+  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table,
+    tableBody, tableRow } = data;
+  const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
+  rulesWhatItDraws("ui/data.css", [...["large", "medium", "vertical", "mini"].map((size) => lineOfStops("Steps", states, { size })),
+    rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]),
+    meter("Storage", "43", " of 50 GiB", 0.86), shareMeter("Storage", 0.86, "86%", { fill: true }), figure("Open issues", "9", "2 blocked"),
+    ...[[1, 0, 2], [0, 0, 3]].map((amounts) => bars("Tasks", "3", "in 3 days", amounts.map((amount) => ({ name: "Today", amount, says: amount + " tasks" })))),
+    bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
+    table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
+    ...[actionsCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
+    groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, open: true, toggle() {} })], ruledElsewhere);
 });

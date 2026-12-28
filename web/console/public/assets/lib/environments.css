@@ -27,22 +27,17 @@
 .environment-section-ruled { border-bottom: 1px solid var(--color-border-default); }
 .environment-section-ruled, .environment-objects + .environment-section { border-top: 1px solid var(--color-border-default); }
 .environment-card > .environment-note { padding-block: 0 var(--space-12); }
-.environment-objects { table-layout: fixed; }
 .environment-objects th:nth-child(2) { width: 172px; }
 .environment-objects th:nth-child(3) { width: 252px; }
 .environment-objects th:nth-child(4) { width: 88px; }
 .environment-objects th:nth-child(5) { width: 122px; }
-.environment-objects td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.environment-objects td:nth-child(2) { overflow-wrap: anywhere; }
+.environment-objects td:nth-child(2) { overflow-wrap: break-word; }
 .environment-objects td:has(> .environment-message) { padding-block: var(--space-12); }
-.environment-releases { table-layout: fixed; }
 .environment-releases th:nth-child(2) { width: 276px; }
 .environment-releases th:nth-child(3) { width: 176px; }
 .environment-releases th:nth-child(4) { width: 80px; }
 .environment-releases th:nth-child(5) { width: 126px; }
 .environment-releases th:nth-child(6) { width: 96px; }
-.environment-releases td { padding-block: var(--space-8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.environment-releases td.environment-release-notes { text-align: right; }
 .environment-releases + .environment-section { border-top: 1px solid var(--color-border-default); }
 .release-dialog { --dialog-width: 720px; }
 .environment-message { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
@@ -65,7 +60,6 @@ a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underlin
 .environment-row .card-row-title > .icon { color: var(--color-fg-muted); }
 .environment-meta { display: flex; align-items: center; gap: var(--space-6); }
 .environment-meta > .environment-sha { padding-top: 0; }
-.targets-table { table-layout: fixed; }
 .targets-table th:nth-child(1) { width: 162px; }
 .targets-table th:nth-child(2) { width: 232px; }
 .targets-table th:nth-child(3) { width: 232px; }
@@ -73,8 +67,6 @@ a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underlin
 /* As the public reads it, without Cluster: Namespace takes its width. */
 .targets-table-public th:nth-child(3) { width: 282px; }
 .targets-table-public th:nth-child(4) { width: auto; }
-.targets-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.targets-table td.environment-target { color: var(--color-fg-default); font: var(--text-body-medium); }
 .targets-card > .card-note { padding-block: calc(var(--space-8) + var(--space-2)) var(--space-12); border-top: 1px solid var(--color-border-default); }
 /* Narrower, as beside the conversation pane, the objects' table narrows Kind and Health, and Targets drops URL. */
 @container (max-width: 1000px) {
@@ -97,8 +89,6 @@ a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underlin
 .root-card > .card-note { padding-top: 0; }
 .root-card > :is(.environment-section, .root-table) + .card-note { padding-top: var(--space-12); }
 .root-card > .card-note.root-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding-block: var(--space-8); border-top: 1px solid var(--color-border-default); }
-.root-table { table-layout: fixed; }
-.root-table td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .root-table td:last-child { overflow-wrap: anywhere; }
 .root-table + .environment-section { border-top: 1px solid var(--color-border-default); }
 .root-destinations th:nth-child(2) { width: 166px; }

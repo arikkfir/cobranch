@@ -1,0 +1,213 @@
+// What a page counts, and what goes through it stop by stop, as the section Data of Figma's Components page draws it
+// (ui/data.css): a function for each component, which every page calls in place of writing its markup. They answer
+// elements and know nothing of the API. The attributes a builder takes are its element's own, and class is what its
+// page's layout says of it.
+
+import { h } from "../dom.js";
+import { icon } from "../icons.js";
+
+// classes joins those of names that hold.
+const classes = (...names) => names.filter(Boolean).join(" ");
+
+// What a stop of a line can be: its icon, and what assistive technology says of it unless its page says it better.
+const stopStates = {
+  done: { glyph: "check", says: "Done" },
+  live: { glyph: "check", says: "Live" },
+  now: { glyph: "loader-circle", says: "Under way" },
+  agent: { glyph: "bot", says: "An agent works on it" },
+  "needs-you": { glyph: "user", says: "Needs you" },
+  failed: { glyph: "x", says: "Failed" },
+  next: { glyph: "circle", says: "Not started" },
+};
+
+// lineStop is a Line stop: its disc, which says its state, its word and an optional note, as a link where it has an href,
+// to what it stands for. glyph is another icon for its state, such as a skipped stop's.
+const lineStop = (size, { state, word, note, says = stopStates[state].says, glyph = stopStates[state].glyph, selected = false, ...attrs }) =>
+  h(attrs.href ? "a" : "div", { class: `line-stop line-stop-${size} line-stop-${state}`, "aria-current": selected ? "true" : null, ...attrs },
+    h("span", { class: "line-stop-disc" }, icon(glyph, says)), " ", h("span", { class: "line-stop-word" }, word), note ? [" ", h("span", { class: "line-stop-note" }, note)] : null);
+
+// lineOfStops is a Line of stops, which label names: steps in their order, and how far they are. Each of stops is a Line
+// stop's state, word, note, whether it is selected, and its link's attributes. size is large for a page's own line,
+// medium in a card, vertical down a narrow one, and mini for a row of a list, one picture of dots that says them all.
+export function lineOfStops(label, stops, { size = "large", class: layoutClass } = {}) {
+  const className = classes("line-of-stops", "line-of-stops-" + size, layoutClass);
+  if (size === "mini") {
+    return h("span", { class: className, role: "img", "aria-label": label + ": " + stops.map(({ word, state, says = stopStates[state].says }) => word + ", " + says).join("; ") },
+      stops.map(({ state }) => h("span", { class: "line-stop line-stop-mini line-stop-" + state })));
+  }
+  return h(stops.some(({ href }) => href) ? "nav" : "div", { class: className, role: stops.some(({ href }) => href) ? null : "group", "aria-label": label },
+    h("ol", {}, stops.map((stop) => h("li", {}, lineStop(size, stop)))));
+}
+
+// numberedSteps are what to do in order, each a Step: its number beside what it says. They are the catalogue's: the
+// worker that renders an MDX page can load no builder, and writes the same markup itself (frames/starlight.js).
+export const numberedSteps = (steps, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("steps", layoutClass), ...attrs }, h("ol", {}, steps.map((step) => h("li", {}, step))));
+
+// The tone of a branch on a rail, by what it does now, and the icon and the tone of how main's last delivery went.
+const branchTones = { now: "info", "needs-you": "warning", ready: "success", failed: "danger" };
+const mainStates = { live: { glyph: "circle-check", tone: "success" }, delivering: { glyph: "loader-circle", tone: "info" }, failed: { glyph: "circle-x", tone: "danger" } };
+
+// rail is a Rail, which label names: a repository's open branches on their way to main. Each of stages has a name and its
+// branches, a link each: its name, why it stands there, its state, one of branchTones, and whether an agent holds it.
+// main is how its last delivery went, one of mainStates, and the words that say so.
+export const rail = (label, stages, main, { class: layoutClass } = {}) =>
+  h("div", { class: classes("rail", layoutClass), role: "group", "aria-label": label, style: "--rail-column-count: " + (stages.length + 1) },
+    stages.map(({ name, branches }) => h("ul", { class: "rail-stage", "aria-label": name }, branches.map(({ name: branchName, reason, state, agent = false, ...attrs }) => h("li", {},
+      h("a", { class: classes("rail-branch", agent && "rail-branch-agent", "tone-" + branchTones[state]), "aria-label": branchName + ": " + reason, ...attrs },
+        h("span", { class: "rail-card" }, branchName, h("span", { class: "rail-reason" }, reason))))))),
+    h("span", { class: "rail-main tone-" + mainStates[main.state].tone }, icon(mainStates[main.state].glyph), main.words));
+
+// limitTone is the tone of a meter that shows a share of a limit: its own, amber from 80% of the limit, and red once the
+// limit is reached.
+export const limitTone = (share, tone = "inverse") => (share >= 1 ? "danger" : share >= 0.8 ? "warning" : tone);
+
+// meterTrack is a Meter's track, which label names to assistive technology, filled as far as share says, in tone. whole
+// is what it says the share is of, where label doesn't.
+const meterTrack = (label, share, tone, whole) => h("span", { class: "meter-track tone-" + tone, role: "meter", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100",
+  "aria-valuenow": String(Math.round(100 * Math.min(1, share))), "aria-valuetext": Math.round(100 * share) + "%" + (whole ? " of " + whole : "") }, h("span", { class: "meter-bar", style: "width: " + Math.min(100, 100 * share).toFixed(1) + "%" }));
+
+// meter is a Meter, Kind=Labelled: label, and amount with rest, what it is out of, over the track of how much of that
+// share is, as a link where it has an href. Without a share, as nothing limits the amount, it has no track. Its tone is
+// limitTone's unless its page gives one: ai for what agents spend, success for what is done. whole is meterTrack's.
+export const meter = (label, amount, rest, share = null, { tone = limitTone(share), whole, class: layoutClass, ...attrs } = {}) =>
+  h(attrs.href ? "a" : "div", { class: classes("meter", layoutClass), ...attrs }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), " ", h("span", { class: "meter-value" }, h("span", { class: "meter-amount" }, amount), rest)),
+    share === null ? null : meterTrack(label, share, tone, whole));
+
+// shareMeter is a Meter, Kind=Share: a track, which label names, with words beside it that say its share, unless its page
+// says that already. It is for a table's cell, or a card that says the rest. fill makes the track take the width there is.
+export const shareMeter = (label, share, words, { tone = "inverse", fill = false, class: layoutClass, ...attrs } = {}) =>
+  h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);
+
+// figure is a Figure: value, one number of a page, under label, which says what it counts, with note beside it: what it
+// is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it. Its label
+// is a heading of headingLevel where it titles a part of its page.
+export const figure = (label, value, note = null, { tone, headingLevel, class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: classes("figure", layoutClass), ...attrs }, h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
+    note ? [" ", h("span", { class: classes("figure-note", tone && "tone-" + tone) }, note)] : null));
+
+// Which way a key moves between the days of Bars.
+const daySteps = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
+// moveDay moves the focus from the day that has it to the one that a key asks for. With Alt, Control or Command the key
+// is the browser's, as Alt and the left arrow go back a page.
+function moveDay(e) {
+  const days = [...e.currentTarget.children], step = daySteps[e.key];
+  if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  days[Math.min(days.length - 1, Math.max(0, days.indexOf(e.target) + step))].focus();
+}
+// keepDay makes the day that takes the focus, from a key or a press, the plot's one stop of Tab.
+function keepDay(e) {
+  for (const day of e.currentTarget.children) day.setAttribute("tabindex", day === e.target ? "0" : "-1");
+}
+
+// bars is Bars: a value by day, under the Figure of label, its total and its note. Each of days, one at least, has its
+// name, its amount, and says, the amount in words, which a tooltip shows with the name while the day is pointed at or
+// focused. The bars are in tone: ai for agents' work and money, inverse for machines'. While at most one day has an
+// amount, one bar would say nothing that a number doesn't, so that day's words stand in the bars' place.
+// Stacked, a day has amounts, one for each of stack: a tone, and words with its total, which the legend shows after a
+// person's round mark or an agent's square one. headingLevel is the figure's.
+export function bars(label, total, note, days, { tone = "inverse", stack = null, headingLevel, class: layoutClass, ...attrs } = {}) {
+  const all = days.map(({ amount, amounts = [amount], ...day }) => ({ ...day, amounts, sum: amounts.reduce((sum, n) => sum + n, 0) }));
+  const valued = all.filter(({ sum }) => sum), most = Math.max(...all.map(({ sum }) => sum)), last = all.length - 1;
+  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note, { headingLevel }), parts);
+  if (valued.length < 2) {
+    const [{ says, name }] = valued.length ? valued : all;
+    return frame(h("div", { class: "bars-lone" }, h("span", { class: "bars-lone-value" }, says), " ", h("span", {}, valued.length || !last ? name : name + " \u2013 " + all[last].name)));
+  }
+  const height = (amount) => (100 * amount / most).toFixed(1) + "%";
+  const part = (amount, i, tone) => (amount ? h("span", { class: classes("bars-part", !stack && i < last && "bars-part-past", "tone-" + tone), style: "height: " + height(amount) }) : null);
+  const drawn = all.map(({ name, says, amounts, sum, ...more }, i) => h("span", { class: "bars-day", role: "img", "aria-label": name + " \u00b7 " + says, "data-tooltip": name + " \u00b7 " + says,
+    tabindex: i === last ? "0" : "-1", style: "--day-height: " + height(sum), ...more }, sum ? amounts.map((amount, k) => part(amount, i, stack ? stack[k].tone : tone)) : h("span", { class: "bars-part bars-part-none" })));
+  return frame(h("div", { class: "bars-days" }, h("div", { class: "bars-plot", onkeydown: moveDay, onfocusin: keepDay }, drawn), h("div", { class: "bars-axis" }, h("span", {}, all[0].name), h("span", {}, all[last].name)),
+    stack ? h("div", { class: "bars-legend" }, stack.map(({ tone, words, agent = false }) => h("span", { class: classes("bars-key", agent && "bars-key-agent", "tone-" + tone) }, words))) : null));
+}
+
+// The classes of a row that a page changes as it goes: of the one that a pane shows or a person picked, and of the one
+// that is dragged. dropLineClasses are those of the row, or of the card on a board, before or after which it would land.
+export const selectedRowClass = "row-selected", draggedRowClass = "row-dragging";
+export const dropLineClasses = { before: "drop-line-before", after: "drop-line-after" };
+
+// actionsColumn is the column of a table that holds its rows' actions, which only assistive technology names.
+export const actionsColumn = { says: "Actions" };
+
+// headCell is a Table header cell: a column's name, or what it says where it shows none. number is for counts, sizes and
+// shares. sorted, ascending or descending, is for the column that the table is sorted by, and sort hears a press that
+// asks for its order. resize hears a press on the edge that sizes it. The other attributes are the cell's own.
+function headCell({ name, says, number = false, sorted, sort, resize, width, ...attrs }) {
+  const words = [name, sorted ? h("span", { class: "table-sorted", "aria-hidden": "true" }, sorted === "ascending" ? "\u2191" : "\u2193") : null];
+  return h("th", { class: number ? "cell-number" : null, "aria-label": says, "aria-sort": sorted, ...attrs }, sort ? h("button", { class: "table-sort", type: "button", onclick: sort }, words) : words,
+    resize ? h("span", { class: "table-resize", "aria-hidden": "true", onpointerdown: resize }) : null);
+}
+
+// shownColumns are the columns that a page gives, each its name or what headCell takes, without those it leaves out.
+const shownColumns = (columns) => columns.filter(Boolean).map((column) => (typeof column === "string" ? { name: column } : column));
+// tableHead is the head of a Table of columns, which a page that sorts its table draws again for another order.
+export const tableHead = (columns) => h("thead", {}, h("tr", {}, shownColumns(columns).map(headCell)));
+
+// table is a Table, which label names, of the columns, each its name or what headCell takes, and body, a tableBody or
+// several, one for each group of its rows. fixed keeps the columns at the widths their page gives them, or at their
+// own, whatever they hold, and cut makes each of its cells a cut one. Narrower than its columns, it scrolls sideways.
+// While it scrolls and holds nothing that takes the focus, it takes the focus itself, under its name, so that the
+// keyboard reaches the columns past its edge.
+export function table(label, columns, body, { fixed = false, cut = false, class: layoutClass, ...attrs } = {}) {
+  const shown = shownColumns(columns);
+  const rows = h("table", { "aria-label": label },
+    shown.some(({ width }) => width) ? h("colgroup", {}, shown.map(({ width }) => h("col", { style: width ? "width: " + width : null }))) : null,
+    tableHead(shown), body);
+  const box = h("div", { class: classes("table", fixed && "table-fixed", cut && "table-cut", layoutClass), ...attrs }, rows);
+  if (!("tabindex" in attrs) && typeof ResizeObserver === "function") {
+    const sized = new ResizeObserver(() => reachScrolled(box, label));
+    sized.observe(box);
+    sized.observe(rows);
+  }
+  return box;
+}
+const focusable = "a[href], button, input, select, textarea, [tabindex]";
+function reachScrolled(box, label) {
+  const reached = box.scrollWidth > box.clientWidth && !box.querySelector(focusable);
+  for (const [name, value] of [["tabindex", "0"], ["role", "group"], ["aria-label", label]]) {
+    if (reached) box.setAttribute(name, value);
+    else box.removeAttribute(name);
+  }
+}
+export const tableBody = (rows = []) => h("tbody", {}, rows);
+
+// tableRow is a Table row of cells: selected is for the one that a pane shows, muted for one that no longer counts.
+export const tableRow = (cells, { selected = false, muted = false, class: layoutClass, ...attrs } = {}) =>
+  h("tr", { class: classes(selected && selectedRowClass, muted && "row-muted", layoutClass) || null, ...attrs }, cells);
+
+// The Table cells, by kind: cell holds words or a part below; mutedCell what only says when or where; codeCell a name in
+// code; numberCell a figure, under a column of numbers; menuCell a Value button, whose menu changes the value in place;
+// and actionsCell the row's own actions. A cut one keeps its words on one line, which ends in an ellipsis where its
+// column does. A wide one is cut too, and takes the width that the other columns leave.
+const cellOf = (kind) => (content, { wide = false, cut = false, class: layoutClass, ...attrs } = {}) => h("td", { class: classes(kind, wide && "cell-wide", cut && "cell-cut", layoutClass) || null, ...attrs }, content);
+export const cell = cellOf(null);
+export const mutedCell = cellOf("cell-muted");
+export const codeCell = cellOf("cell-mono");
+export const numberCell = cellOf("cell-number");
+export const menuCell = cellOf("cell-menu");
+export const actionsCell = cellOf("cell-actions");
+
+// What a cell holds besides words. cellNothing stands for nobody, or for nothing: a dash unless words say it better.
+export const cellNothing = (words = "\u2013", attrs = {}) => h("span", { class: "cell-unassigned", ...attrs }, words);
+// cellLines are a cell's lines: what the row is about, words or code, over one or two more of what else there is to say
+// of it. One that says nothing isn't drawn.
+export const cellLines = (first, ...more) => h("span", { class: "cell-lines" }, h("span", { class: "cell-line" }, first), more.filter(Boolean).map((line) => [" ", h("span", { class: "cell-line-more" }, line)]));
+// cellLed is content after an avatar or an icon, a link where it has an href.
+export const cellLed = (lead, content, { class: layoutClass, ...attrs } = {}) => h(attrs.href ? "a" : "span", { class: classes("cell-led", layoutClass), ...attrs }, lead, content);
+// cellIssue is an issue in one line: its icons, the link of its key, its subject, which is cut before the rest, and marks.
+export const cellIssue = (icons, key, subject, marks = []) => h("span", { class: "cell-issue" }, icons, key, h("span", { class: "cell-issue-subject" }, subject), marks);
+// cellBranch is a branch: its icon, the link of its name, which is cut before the rest, and what follows it.
+export const cellBranch = (...parts) => h("span", { class: "cell-branch" }, parts);
+export const cellTags = (tags) => h("span", { class: "cell-tags" }, tags);
+
+// What a Table group shows: its icon or its person, its name, and how many rows it has.
+const groupWords = (lead, name, count) => [lead, h("span", { class: "table-group-label" }, name), " ", h("span", { class: "table-group-count" }, String(count))];
+// groupHead is a Table group, Kind=Loose: what heads a table, or a column of a board, of its own.
+export const groupHead = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("table-group-header", layoutClass), ...attrs }, groupWords(lead, name, count));
+// groupRow is a Table group as a row of the table, across its columnCount columns, over the rows it opens and closes:
+// toggle hears a press anywhere on it. One without rows can't open. attrs are its button's.
+export function groupRow(lead, name, count, columnCount, { level = 1, open, toggle, ...attrs }) {
+  const button = h("button", { class: "table-group-toggle", type: "button", "aria-expanded": String(open), disabled: !count, ...attrs }, icon(open ? "chevron-down" : "chevron-right"), groupWords(lead, name, count));
+  return h("tr", { class: classes("table-group-row", level === 2 && "table-group-row-level-2"), onclick: () => (count ? toggle() : null) }, h("td", { colspan: String(columnCount) }, button));
+}

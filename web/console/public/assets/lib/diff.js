@@ -28,6 +28,7 @@ import { reveal } from "./scroll.js";
 import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, foldDiffCard, threadCount } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
+import { shareMeter } from "./ui/data.js";
 import { documentTitles } from "./ui/document.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
@@ -196,16 +197,15 @@ function whitespaceBox(whitespace) {
 }
 
 // viewedProgress shows how far a signed-in viewer has read a diff's files, as marks keeps their Viewed marks. It answers
-// two parts. count is "Viewed X / Y": the files they marked, out of the files the diff shows. meter is the same share
-// as a bar, which count already says to assistive technology. Each part redraws as a mark changes.
+// two parts. count is "Viewed X / Y": the files they marked, out of the files the diff shows. meter holds the same
+// share as a Meter. Each part redraws as a mark changes.
 function viewedProgress(files, marks) {
   const count = h("span", { class: "diff-stats-viewed" });
-  const bar = h("span", { class: "meter-bar" });
-  const meter = h("span", { class: "meter-share meter-success diff-stats-meter", "aria-hidden": "true" }, bar);
+  const meter = h("div", { class: "diff-stats-meter" });
   const paint = () => {
     const viewed = files.filter((f) => marks.has(f)).length;
     count.replaceChildren("Viewed " + viewed + " / " + files.length);
-    bar.style.width = (viewed / files.length * 100).toFixed(1) + "%";
+    meter.replaceChildren(shareMeter("Files viewed", viewed / files.length, null, { tone: "success", fill: true }));
   };
   marks.listen(paint);
   paint();

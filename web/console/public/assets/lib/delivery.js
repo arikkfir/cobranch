@@ -18,19 +18,20 @@ import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
 import { logBlock, logLine, logNote } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
+import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
 // A delivery's page (Delivery · Dry run, Delivery · Root failed): what it delivered and how it went, and its roots
 // beside the selected one's card, made for its kind (lib/deliveryroots.js), and its log.
 
-// rootStates are how a root's state draws in its row: its icon, its tone, and, for one that hasn't run, quiet.
+// rootStates are how a root's state shows at its stop, and what it says there.
 const rootStates = {
-  waiting: { word: "Not started", icon: "circle-dashed", quiet: true },
-  running: { word: "Running", icon: "loader-circle", tone: "info" },
-  applying: { word: "Applying", icon: "loader-circle", tone: "info" },
-  succeeded: { word: "Succeeded", icon: "circle-check", tone: "success" },
-  failed: { word: "Failed", icon: "circle-x", tone: "danger" },
-  skipped: { word: "Skipped", icon: "circle-dashed", quiet: true },
+  waiting: { state: "next", says: "Not started" },
+  running: { state: "now", says: "Running" },
+  applying: { state: "now", says: "Applying" },
+  succeeded: { state: "done", says: "Succeeded" },
+  failed: { state: "failed", says: "Failed" },
+  skipped: { state: "next", says: "Skipped", glyph: "minus" },
 };
 const rootKinds = { terraform: "Terraform", kubernetes: "Kubernetes", helm: "Helm", image: "Image", bucket: "Bucket" };
 // rootName is a root's name as the page says it: a delivery to a target that lists no roots has one, named *.
@@ -220,11 +221,11 @@ function deliveryBody(path, view, visitor, select) {
 // pickedRoot is the root whose log a delivery's page shows: the one the address names, else pick's.
 const pickedRoot = (roots) => roots.find((r) => r.name === new URLSearchParams(location.search).get("root")) || pick(roots);
 
-// rootsCard is a delivery's Roots card: a row for each root, picked's selected, and how long the delivery took.
-function rootsCard(d, roots, picked, select) {
-  const rows = roots.map((r) => rootRow(r, r === picked, () => select(r.name)));
+// rootsCard is a delivery's Roots card: a stop for each root, picked's selected, and how long the delivery took.
+export function rootsCard(d, roots, picked, select) {
   return h("section", { class: "card delivery-roots" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Roots"),
-    d.startedAt ? h("span", { class: "card-meta" }, took(d.startedAt, d.endedAt)) : null), h("nav", { "aria-label": "Roots" }, rows));
+    d.startedAt ? h("span", { class: "card-meta" }, took(d.startedAt, d.endedAt)) : null),
+  lineOfStops("Roots", roots.map((r) => rootStop(r, r === picked, () => select(r.name))), { size: "vertical", class: "run-line" }));
 }
 
 // cardOf is the card of root r that a delivery's page shows above its log, or null for one with none.
@@ -254,15 +255,12 @@ function noRoots(d) {
 // else the first.
 const pick = (roots) => roots.find((r) => r.state === "failed") || roots.find((r) => r.state === "running" || r.state === "applying") || roots[0];
 
-// rootRow is a root in the Roots card (Run/Step row): its state's icon, its name, and, once it started, what runs it
-// and for how long; a link to its log.
-function rootRow(r, selected, open) {
-  const st = rootStates[r.state] || rootStates.waiting;
-  const glyph = icon(st.icon, st.word + (r.reason ? ": " + plainText(r.reason) : ""));
-  if (st.tone) glyph.classList.add("tone-" + st.tone);
-  return h("a", { class: "step-row" + (st.quiet ? " step-row-quiet" : ""), href: "?root=" + encodeURIComponent(r.name), "aria-current": String(selected),
-    onclick: (e) => { e.preventDefault(); open(); } },
-  glyph, h("span", { class: "step-row-name" }, rootName(r)), r.startedAt ? h("span", { class: "step-row-time" }, rootKinds[r.kind] + " · " + duration(r)) : null);
+// rootStop is a root in the Roots card (Line stop): its state, which says why it failed, its name, and, once it started,
+// what runs it and for how long; a link to its log.
+function rootStop(r, selected, open) {
+  const { state, says, glyph } = rootStates[r.state] || rootStates.waiting;
+  return { state, glyph, says: says + (r.reason ? ": " + plainText(r.reason) : ""), word: rootName(r), note: r.startedAt ? rootKinds[r.kind] + " · " + duration(r) : null, selected,
+    href: "?root=" + encodeURIComponent(r.name), onclick: (e) => { e.preventDefault(); open(); } };
 }
 
 // rootLog is the card of a root's log (Log line): its header, and each line with its number. It shows the log of the

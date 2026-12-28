@@ -6,6 +6,7 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 class Element {
   constructor(tagName) {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    if (tagName === "input") this.value = "";
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }
@@ -20,6 +21,7 @@ class Element {
     return {
       [Symbol.iterator]: () => names[Symbol.iterator](),
       contains: (name) => names.includes(name),
+      add: (...more) => keep([...new Set([...names, ...more])]),
       remove,
       toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
     };
@@ -57,13 +59,21 @@ class Element {
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
   // querySelectorAll finds elements by a tag, by classes, or by a tag and its classes: "form", ".dialog", "p.card-note".
+  // Either may end in an attribute that the element has, "a[href]", and a comma parts selectors of which one is enough.
   querySelectorAll(selector) {
-    const [tag, ...classes] = selector.split(".");
-    const matches = (el) => (!tag || el.tagName === tag.toUpperCase()) && classes.every((name) => el.className.split(" ").includes(name));
+    const parts = selector.split(",").map((part) => {
+      const [, names, attribute] = part.trim().match(/^([^[]*)(?:\[([\w-]+)\])?$/);
+      const [tag, ...classes] = names.split(".");
+      return (el) => (!tag || el.tagName === tag.toUpperCase()) && classes.every((name) => el.className.split(" ").includes(name)) && (!attribute || el.attributes.has(attribute));
+    });
+    const matches = (el) => parts.some((part) => part(el));
     return this.children.flatMap((el) => [...(matches(el) ? [el] : []), ...el.querySelectorAll(selector)]);
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
-  focus() { document.activeElement = this; }
+  focus() {
+    document.activeElement = this;
+    for (let el = this; el; el = el.parentElement) el.dispatchEvent({ type: "focusin", target: this });
+  }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }

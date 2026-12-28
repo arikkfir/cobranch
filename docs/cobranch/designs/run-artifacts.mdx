@@ -224,7 +224,7 @@ sequenceDiagram
 
 ## The Console
 
-A run's page shows an Artifacts card under its Steps card when the run kept any: a row per artifact, a link that downloads its archive, its size in the link's title, with [when it expires](#retention) at its end: "expires in 23 h", or "kept while delivered" while a delivery holds it, and nothing where the installation keeps it. The card is a Card of Step rows in their Definition variant with the archive icon (`.step-row.step-row-quiet`), the expiry in the row's Duration (`.step-row-time`): no new component. Figma's screens are `Run · Artifacts` and `Run · Artifacts · Dark`; each pair below is Figma, then the Console's stylesheets drawing the card's markup, at 1440 wide.
+A run's page shows an Artifacts card under its Steps card when the run kept any: a row per artifact, a link that downloads its archive, its size in the link's title, with [when it expires](#retention) at its end: "expires in 23 h", or "kept while delivered" while a delivery holds it, and nothing where the installation keeps it. The card is a Card of rows (`.card-row`), each with the archive icon, the artifact's name, which is cut where the row has no more room, and the expiry in the row's meta (`.card-meta`): no new component. Figma's screens are `Run · Artifacts` and `Run · Artifacts · Dark`; each pair below is Figma, then the Console's stylesheets drawing the card's markup, at 1440 wide, as they were before [Flow](./flow.mdx).
 
 [![The run page's Artifacts card, light: Figma, then the Console](./run-artifacts/run-artifacts-light.png)](./run-artifacts/run-artifacts-light.png)
 

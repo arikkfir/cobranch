@@ -17,6 +17,7 @@ import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
@@ -189,20 +190,18 @@ const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class
 // findingsCard lists the check's findings, in the order it found them: what found each, where it sits, and what
 // someone decided of it, with the decisions it takes.
 function findingsCard(findings, whereOf, whoIs, decide) {
-  const row = (f) => h("tr", {},
-    h("td", { class: "cell-two-lines" }, ...found(f)),
-    h("td", { class: "cell-two-lines" }, ...whereOf(f)),
-    h("td", {}, decisionBadge(f, whoIs)),
-    h("td", { class: "cell-actions" }, f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
+  const row = (f) => tableRow([
+    cell(found(f)),
+    cell(cellLines(...whereOf(f))),
+    cell(decisionBadge(f, whoIs)),
+    actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
       : [ghostButton("Mark fixed", { size: "xs", title: "It's gone from what would be published, or rotated, so publishing it harms nobody", onclick: () => decide(f, "fixed") }),
-        ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })]));
-  return h("div", { class: "card" }, findingsTable(h("tbody", {}, findings.map(row))));
+        ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })])]);
+  return h("div", { class: "card" }, findingsTable(tableBody(findings.map(row))));
 }
 
 // findingsTable is the table of findings, a check's or a repository's logs', over body, their rows.
-const findingsTable = (body) => h("table", { class: "table publication-findings" },
-  h("thead", {}, h("tr", {}, h("th", {}, "Found"), h("th", {}, "Where"), h("th", {}, "Decision"), h("th", { "aria-label": "Actions" }))), body);
-
+const findingsTable = (body) => table("Findings", ["Found", "Where", "Decision", actionsColumn], body, { fixed: true, class: "publication-findings" });
 
 // foundName names what f found: a stored secret by its name, a file no check reads, or what people call what a pattern
 // finds.
@@ -212,7 +211,7 @@ const foundName = (f) => f.kind === "secret" ? f.secretName : f.kind === "unscan
 const foundBy = (f) => f.kind === "secret" ? "A stored secret's value" : f.kind === "unscanned" ? "Look at it yourself" : "Pattern " + f.rule;
 
 // found is what found f, over what kind of finding it is.
-const found = (f) => [h("span", {}, foundName(f)), h("span", {}, foundBy(f))];
+const found = (f) => cellLines(foundName(f), foundBy(f));
 
 // decisionBadge is f's Decision, with who decided it and when in its tooltip.
 function decisionBadge(f, whoIs) {
@@ -223,27 +222,30 @@ function decisionBadge(f, whoIs) {
 // logFindingsPath is where the API keeps what a repository's runs' logs held that looks like a secret.
 export const logFindingsPath = (org, repo) => "/orgs/" + org.slug + "/repos/" + repo.slug + "/log-findings";
 
+// logFindingRow is the row of f, a log finding that list's page shows: what found it, the log that holds it over why it
+// was decided, once it is, and its decision, with Mark fixed and Dismiss, which ask why, or Reopen.
+export const logFindingRow = (f, { list, at, whoIs, fail }) => tableRow([
+  cell(found(f)),
+  cell(cellLines(h("a", { href: at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), "data-nav": "" }, "Run #" + f.runNumber),
+    h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
+    f.reason ? "Why: " + f.reason : null)),
+  cell(decisionBadge(f, whoIs)),
+  actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
+    : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })])]);
+
 // logFindingsSection is Settings · Publication's section of a public repository's log findings, from first, the newest
-// page: what its runs' logs held that looks like a secret since it turned public, newest first, each with the log that
-// holds it, why it was decided, and Mark fixed and Dismiss, which ask why, or Reopen; Older findings lists the next
-// page, and stops the page following what it shows, which a draw would drop.
+// page: what its runs' logs held that looks like a secret since it turned public, newest first; Older findings lists the
+// next page, and stops the page following what it shows, which a draw would drop.
 function logFindingsSection(list, first, at, whoIs, fail) {
-  const row = (f) => h("tr", {},
-    h("td", { class: "cell-two-lines" }, ...found(f)),
-    h("td", { class: "cell-two-lines" }, h("a", { href: at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), "data-nav": "" }, "Run #" + f.runNumber),
-      h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
-      f.reason ? h("span", {}, "Why: " + f.reason) : null),
-    h("td", {}, decisionBadge(f, whoIs)),
-    h("td", { class: "cell-actions" }, f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
-      : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })]));
-  const rows = h("tbody", {}, first.data.findings.map(row));
+  const row = (f) => logFindingRow(f, { list, at, whoIs, fail });
+  const body = tableBody(first.data.findings.map(row));
   let next = first.next;
   const older = ghostButton("Older findings", { size: "xs", class: "publication-older", hidden: !next, onclick: async () => {
     follows(null);
     showBusy(older);
     try {
       const page = await apiPage(next);
-      rows.append(...page.data.findings.map(row));
+      body.append(...page.data.findings.map(row));
       next = page.next;
       older.hidden = !next;
     } catch (err) {
@@ -255,7 +257,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
   return h("section", { class: "publication-since" },
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Since it turned public"),
       h("p", { class: "section-header-description" }, "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."))),
-    first.data.findings.length ? h("div", { class: "card" }, findingsTable(rows))
+    first.data.findings.length ? h("div", { class: "card" }, findingsTable(body))
       : h("div", { class: "card" }, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
     older);
 }
