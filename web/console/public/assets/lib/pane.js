@@ -22,6 +22,7 @@ import { popover } from "./menu.js";
 import { paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
 import { iconButton } from "./ui/actions.js";
 import { plainBanner } from "./ui/containers.js";
+import { conversationEmpty, conversationMessages } from "./ui/conversation.js";
 
 const openKey = "cobranch.pane";
 const opened = () => { try { return localStorage.getItem(openKey) === "open"; } catch { return false; } };
@@ -30,7 +31,7 @@ let shownSubject = null; // the subject the pane shows, or will once it opens
 let page = null; // the subject of the page on screen, which Following shows
 let pageSubject = null; // what converse was last given, which converseOn returns to
 let pinned = false; // whether it stays on its subject while the viewer moves to another page's
-let drawn = null; // { key, stop } of the conversation drawn, while the pane is open
+let drawn = null; // { key, stop, el } of the conversation drawn, while the pane is open: el is it, once it is read
 let draft = null; // the text compose leaves for the composer of the page's conversation, until the pane draws it
 const pane = h("aside", { class: "app-pane", "aria-label": "Conversation", hidden: !opened() });
 const toggle = iconButton("message-square", "Conversation", { type: "outlined", size: 32, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()), onclick: () => setOpen(pane.hidden) });
@@ -103,7 +104,7 @@ function give(subject, ask) {
     if (s.chat && /^#(thread|message)-/.test(location.hash)) return openLinked();
     if (!pane.hidden) draw();
     // A conversation drawn already forgets the message a link named, once the address names none.
-    pane.querySelector(".app-pane-conversation")?.reveal();
+    drawn?.el?.reveal();
   });
 }
 
@@ -143,10 +144,15 @@ function draw() {
   pane.replaceChildren(header(s), body);
   if (!s.chat) {
     draft = null;
-    return void body.append(h("div", { class: "app-pane-messages" }, noConversation(s)));
+    return void body.append(conversationMessages(conversationEmpty(noConversation(s))));
   }
-  conversation(s, signal.signal).then((el) => { if (!signal.signal.aborted) { body.replaceWith(el); fill(); } },
-    (err) => { if (!signal.signal.aborted) body.replaceChildren(plainBanner(err.message)); });
+  conversation(s, signal.signal).then((el) => {
+    if (signal.signal.aborted) return;
+    body.replaceWith(el);
+    // One that is gone has nothing to reveal.
+    if (el.reveal) drawn.el = el;
+    fill();
+  }, (err) => { if (!signal.signal.aborted) body.replaceChildren(plainBanner(err.message)); });
 }
 
 // compose opens the pane on the page's conversation with text in its composer, for the viewer to finish and send, and,
@@ -188,7 +194,7 @@ function openLinked() {
     if (head) head.replaceWith(header(shownSubject));
   }
   if (pane.hidden) return setOpen(true);
-  const open = drawn && shownSubject && drawn.key === shownSubject.key ? pane.querySelector(".app-pane-conversation") : null;
+  const open = drawn && shownSubject && drawn.key === shownSubject.key ? drawn.el : null;
   // A conversation still loading, or drawn anew, opens what the address names itself.
   if (open) open.reveal();
   else draw();
@@ -196,14 +202,8 @@ function openLinked() {
 
 // fill puts the text compose left in the composer that starts a thread, once the pane shows one.
 function fill() {
-  const box = draft === null ? null : pane.querySelector(".app-pane-conversation > .app-pane-composer textarea:not(:disabled)");
-  if (!box) return;
+  if (!draft || !drawn?.el?.compose) return;
   const { text, pick } = draft;
   draft = null;
-  box.value = text;
-  box.dispatchEvent(new Event("input"));
-  box.focus();
-  box.setSelectionRange(text.length, text.length);
-  const ask = pick ? box.form.querySelector(".app-pane-ask:not([hidden])") : null;
-  if (ask) ask.click();
+  drawn.el.compose(text, pick);
 }

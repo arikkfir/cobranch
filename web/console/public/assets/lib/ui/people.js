@@ -51,13 +51,13 @@ export const principalFace = (face, attrs = {}) => h(attrs.href ? "a" : "span", 
 // asPrincipal makes a, a link that a rendered document already holds, a Principal: face, then name.
 export function asPrincipal(a, face, name) {
   const drawn = principal(face, name);
-  a.className += " " + drawn.className;
+  a.className = drawn.className;
   a.replaceChildren(...drawn.childNodes);
 }
 
 // agentPill is the Pill beside an agent's name that says that it is one, so that words nobody but an agent wrote are told
-// apart. It is a link where attrs hold an href.
-export const agentPill = (attrs) => pill("Agent", { tone: "ai", glyph: "sparkles", ...attrs });
+// apart.
+export const agentPill = () => pill("Agent", { tone: "ai", glyph: "sparkles" });
 
 // principalCard is a Principal card: face, an avatar of 40, name over username, and what it is, a person or an agent
 // with isAgent; words say more of it, if there is more to say.

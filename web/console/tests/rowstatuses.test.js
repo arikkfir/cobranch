@@ -59,7 +59,7 @@ test("a task says how it stands, in violet while it works, on its agent's page a
       threadBoard({ chat: "/orgs/acme/agents/a1/conversation" }, { signal: new AbortController().signal, fail: assert.fail, attach: (view) => thread.append(view.el) })
         .place({ id: "t1", version: 1, messages: [{ id: "m1", version: 1, body: "Go", author: noa, createdAt: moment, askedTaskNumber: 7 }] });
       await settled();
-      assert.deepEqual(standingOf(thread.querySelector(".chat-message-asked-state").querySelector(".status-word")), wantInChat);
+      assert.deepEqual(standingOf(thread.querySelector(".message-asked").querySelector(".status-word")), wantInChat);
     });
   }
 });

@@ -20,10 +20,10 @@
 .text-area-s { padding: var(--space-6) var(--space-12); }
 .field-code, .text-area-code { font: var(--text-code-regular); }
 :is(.field, .text-area)::placeholder { color: var(--color-fg-subtle); opacity: 1; }
-:is(.field, .text-area):hover:not(:disabled, [readonly]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
+:is(.field, .text-area):hover:not(:disabled, [readonly], :focus-visible) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
 :is(.field, .text-area)[aria-invalid="true"] { outline-color: var(--color-status-danger-solid); }
 :is(.field, .text-area)[readonly] { background-color: transparent; outline-color: var(--color-border-default); }
-:is(.field, .text-area):focus-visible { background-image: none; box-shadow: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+:is(.field, .text-area):focus-visible { box-shadow: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
 :is(.field, .text-area):disabled { color: var(--color-fg-disabled); opacity: 1; cursor: default; }
 :is(.field, .text-area):disabled::placeholder { color: var(--color-fg-disabled); }
 .field-select { position: relative; min-width: 0; color: var(--color-fg-subtle); }

@@ -2,6 +2,7 @@ import { h } from "./dom.js";
 import { showPopover } from "./popovers.js";
 import { cardPlace, cardWords, mentioned, principalPath, shownPrincipal } from "./principaldata.js";
 import { agents, agentsOrg, base } from "./state.js";
+import { asMention } from "./ui/conversation.js";
 import * as ui from "./ui/people.js";
 
 // A person or an agent wherever the Console names one (lib/ui/people.js principal): its avatar and its name, the whole a
@@ -82,9 +83,12 @@ export const authorParts = (person, opts = {}, nameClass = "") => isClaimed(pers
   : { avatar: ui.unclaimedAvatar(person.name, { size: opts.size }), name: h("span", { class: nameClass || null }, person.name) };
 export const authorFace = (person, opts = {}) => isClaimed(person) ? principalFace(person.principal, opts) : ui.unclaimedAvatar(person.name, { size: opts.size, alone: true });
 
-// mention is a mention in a message's rendered HTML (lib/chat.js messageBody) as the page names a principal: the link
+// mention is a mention in a message's rendered HTML (lib/chat.js messageNodes) as the page names a principal: the link
 // the API wrote for it (a, of class mention) as principal draws who it names.
-export const mention = (a) => principal(mentioned(a.dataset, a.textContent));
+export function mention(a) {
+  const p = mentioned(a.dataset, a.textContent);
+  return asMention(principal(p), shownOf(p).shown.kind === "agent");
+}
 
 // mentionsIn draws the mentions in a rendered document's frame (lib/markdown.js) as principal draws one: each link the
 // API wrote for one gets the avatar before its name and Principal's class, whose rules the frame takes from the page,
@@ -93,6 +97,7 @@ export function mentionsIn(frame) {
   frame.contentDocument.querySelectorAll("a.mention").forEach((a) => {
     const s = shownOf(mentioned(a.dataset, a.textContent));
     ui.asPrincipal(a, face(s), s.shown.name);
+    asMention(a, s.shown.kind === "agent");
     if (s.href) a.setAttribute("href", s.href);
     carded(a, s, frame);
   });

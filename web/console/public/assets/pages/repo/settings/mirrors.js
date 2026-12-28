@@ -8,6 +8,7 @@ import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
 import { banner, emptyState } from "../../../lib/ui/containers.js";
+import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
@@ -82,21 +83,19 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
     manage && m.state !== "deleting" ? ghostButton("Delete", { size: "xs", onclick: () => ask("Delete the mirror of " + remoteName(m) + "?", deletes(m), "Delete",
       () => api("DELETE", item(m), undefined, ifMatch(m)).then(render)) }) : null,
   ];
-  const row = (m) => h("tr", {},
-    h("td", { class: "cell-two-lines" }, h("code", {}, m.url), h("span", {}, summary(m))),
-    h("td", {}, statusWord(...standings[standingOf(m)])),
-    h("td", {}, statusWord(...(m.protection === "broken" && m.protectionReason ? [...protections.broken.slice(0, 3), { title: m.protectionReason }] : protections[m.protection]))),
-    h("td", { class: "cell-muted", title: m.syncedAt ? new Date(m.syncedAt).toLocaleString() : null },
-      m.syncedAt ? (m.state === "active" && m.sync === "in_sync" && m.checkedAt ? capitalized(fromNow(m.checkedAt)) : capitalized(fromNow(m.syncedAt))) : "Never"),
-    h("td", { class: "cell-actions" }, actions(m)));
+  const row = (m) => tableRow([
+    cell(cellLines(h("code", {}, m.url), summary(m))),
+    cell(statusWord(...standings[standingOf(m)])),
+    cell(statusWord(...(m.protection === "broken" && m.protectionReason ? [...protections.broken.slice(0, 3), { title: m.protectionReason }] : protections[m.protection]))),
+    mutedCell(m.syncedAt ? (m.state === "active" && m.sync === "in_sync" && m.checkedAt ? capitalized(fromNow(m.checkedAt)) : capitalized(fromNow(m.syncedAt))) : "Never",
+      { title: m.syncedAt ? new Date(m.syncedAt).toLocaleString() : null }),
+    actionsCell(actions(m))]);
   const add = manage ? primaryButton("Add mirror", { glyph: "plus", onclick: () => addMirror(org, repo, path, publish).catch(fail) }) : null;
   return [h("div", { class: "repo-mirrors" },
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Mirrors"),
       h("p", { class: "section-header-description" }, "Exact, read-only copies of this repository on other Git hosts. Cobranch pushes every change there and puts back what anyone else writes.")),
     add),
-    mirrors.length ? h("div", { class: "card" }, h("table", { class: "table" },
-      h("thead", {}, h("tr", {}, h("th", {}, "Remote"), h("th", {}, "Status"), h("th", {}, "Protection"), h("th", {}, "In sync"), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, mirrors.map(row))))
+    mirrors.length ? h("div", { class: "card" }, table("Mirrors", ["Remote", "Status", "Protection", "In sync", actionsColumn], tableBody(mirrors.map(row)), { fixed: true, class: "mirrors-table" }))
       : h("div", { class: "card empty-centred" }, emptyState("copy", "No mirrors yet",
         "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository.")))];
 };

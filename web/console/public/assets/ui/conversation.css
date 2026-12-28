@@ -1,0 +1,182 @@
+/* Conversation: what people and agents say to each other, one class for each component of the section Conversation on the
+   Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/conversation.js
+   draw. Each block names its Figma component. */
+
+/* Mention: a person or an agent that a text names, its face and its name (lib/principal.js), an agent's name in violet.
+   Its name stands on the line that the text's words stand on, in a message as in a rendered document. It is a Principal
+   too, whose type and colour these rules replace in whatever order the sheets come, by naming two classes. */
+.mention.mention { font: var(--text-body-medium); vertical-align: baseline; }
+.mention > :last-child { align-self: baseline; }
+.mention.mention-agent { color: var(--color-status-ai-fg); }
+.mention:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
+
+/* Message body: the blocks a writer's Markdown makes, in the size of a conversation, or a size smaller on a line of a
+   change. A block that is too wide for its message scrolls. A task's box is drawn as a document's (ui/document.css). */
+.message-body { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-regular); overflow-wrap: anywhere; }
+.message-body-small { font: var(--text-small-regular); }
+.message-body-plain { white-space: pre-wrap; }
+.message-body :is(p, ul, ol, blockquote, pre, table, hr) { margin: 0 0 var(--space-8); }
+.message-body :is(h1, h2, h3, h4, h5, h6) { margin: 0 0 var(--space-4); font: var(--text-body-semibold); letter-spacing: var(--text-body-semibold-tracking); }
+.message-body h1 { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+:where(.message-body) a { color: var(--color-fg-link); }
+.message-body-small .mention { font: var(--text-small-medium); }
+.message-body :is(ul, ol) { padding-left: var(--space-24); }
+.message-body ul { padding-left: var(--space-20); }
+.message-body :is(li + li, li > :is(ul, ol)) { margin-top: var(--space-2); }
+.message-body li::marker { color: var(--color-fg-muted); }
+.message-body :is(li, blockquote) > :is(p, ul, ol):last-child { margin-bottom: 0; }
+.message-body blockquote { padding-left: var(--space-12); border-left: 2px solid var(--color-border-strong); color: var(--color-fg-muted); }
+.message-body hr { height: 0; border: 0; border-top: 1px solid var(--color-border-default); }
+.message-body code { font: var(--text-code-regular); font-variant-ligatures: none; }
+.message-body :not(pre) > code { line-height: 1; padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
+.message-body pre { padding: var(--space-12) var(--space-14); overflow-x: auto; tab-size: 4; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
+/* It stands 4px out on the left, and its rows as far in, so that it doesn't cut the ring of what a first cell holds. */
+.message-body table { display: block; margin-left: calc(-1 * var(--space-4)); padding-left: var(--space-4); overflow-x: auto; border-collapse: collapse; }
+.message-body :is(th, td) { padding: var(--space-6) var(--space-12) var(--space-6) 0; border-bottom: 1px solid var(--color-border-default); }
+.message-body th { color: var(--color-fg-muted); font: var(--text-caption-medium); text-align: left; }
+.message-body img { max-width: 100%; border-radius: var(--radius-xl); }
+/* A diagram's frame has 4px of its own around it (ui/document.css). */
+.message-body iframe:not(:last-child) { margin-bottom: var(--space-4); }
+.message-body > :last-child:not(iframe) { margin-bottom: 0; }
+
+/* Message: its writer's face, and beside it who said it, when, and their words with what goes under them. On a line of a
+   change it is a size smaller, and as wide as the box it stands in. */
+.message { position: relative; display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); border-radius: var(--radius-xl); scroll-margin-top: var(--space-12); }
+.message-on-line { gap: var(--space-10); margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-8)); padding: var(--space-4) var(--space-8); }
+.message-words { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
+.message-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.message-author { min-width: 0; color: var(--color-fg-default); font: var(--text-small-semibold); }
+.message-header .message-author > * { font: inherit; vertical-align: top; }
+.message-agent { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-status-ai-fg); font: var(--text-caption-medium); text-decoration: none; }
+a.message-agent:hover { text-decoration: underline; }
+.message-agent > .icon svg { width: var(--space-12); height: var(--space-12); }
+/* What the viewer may do with it floats over its corner while they point at it or work in it, and stays there on a
+   screen that can't be pointed at. The keyboard reaches it at any time. */
+.message-actions { position: absolute; top: 0; right: var(--space-4); display: flex; gap: var(--space-2); padding: var(--space-2); opacity: 0; border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
+.message:is(:hover, :focus-within) .message-actions { opacity: 1; }
+@media (hover: none) { .message-actions { opacity: 1; } }
+.message:has(.message-actions):not(.message-linked):is(:hover, :focus-within) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+/* The message a link names stays marked, pointed at or not. */
+.message-linked { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
+.message-deleted { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.message-form { display: grid; gap: var(--space-8); padding-top: var(--space-4); }
+.message-form-actions { display: flex; justify-content: flex-end; gap: var(--space-4); }
+.message-asked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: 0; padding-top: var(--space-4); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.message-asked-agent { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 100%; }
+.message-asked-agent > .icon { color: var(--color-status-ai-fg); }
+.message-asked-agent > .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Artifact card. On a line of a change it stands on the surface, since the box there is the canvas. */
+.artifact-card { display: flex; align-items: center; gap: var(--space-10); margin-top: var(--space-4); padding: var(--space-10) var(--space-12); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); --fill-bg: initial; }
+.message-on-line .artifact-card { background: var(--color-bg-surface); }
+.artifact-card > .icon { color: var(--color-fg-muted); }
+.artifact-card > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); }
+.artifact-card-words { display: grid; flex: 1; min-width: 0; }
+.artifact-card-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artifact-card-title { color: var(--color-fg-default); font: var(--text-body-medium); }
+.artifact-card-note { color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* Answering: the agent's face glows, and three dots beat one after the other, still for whoever asks for less motion. */
+.answering { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-8); color: var(--color-status-ai-fg); font: var(--text-small-medium); }
+.answering-face { display: inline-flex; margin-right: var(--space-2); border-radius: var(--radius-md); box-shadow: 0 0 0 3px var(--color-status-ai-bg); }
+.answering-dots { display: inline-flex; flex: none; gap: var(--space-2); }
+.answering-dots > span { width: 5px; height: 5px; border-radius: var(--radius-full); background: currentColor; animation: answering-dot var(--duration-dot) var(--easing-in-out) infinite; }
+.answering-dots > span:nth-child(2) { animation-delay: calc(var(--duration-dot) / 6); }
+.answering-dots > span:nth-child(3) { animation-delay: calc(var(--duration-dot) / 3); }
+@keyframes answering-dot { 0%, 60%, 100% { opacity: 1; } 30% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .answering-dots > span { animation: none; } }
+.answering-words { min-width: 0; overflow-wrap: anywhere; }
+
+/* Status reply: the icon stands where a message has a face (Message), and the time after the words. */
+.status-reply { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.status-reply > .icon { flex: none; justify-content: center; width: var(--space-28); padding-block: var(--space-2); color: var(--color-fg-subtle); }
+.status-reply-failed > .icon { color: var(--color-status-danger-fg); }
+.status-reply-words { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.status-reply-words time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+
+/* Who a line of these names stands as a Mention does, so that the line keeps its height. */
+:is(.status-reply-words, .thread-fold-words > span) > * { vertical-align: baseline; }
+:is(.status-reply-words, .thread-fold-words > span) > * > :last-child { align-self: baseline; }
+
+/* Thread: its messages, how it stands at its end, and what the viewer may do, whose words line up with the messages'. */
+.thread { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: var(--space-12); }
+.thread-messages { display: flex; flex-direction: column; }
+.thread-foot { display: flex; flex-wrap: wrap; gap: var(--space-4); padding-left: calc(var(--space-8) + var(--space-28) + var(--space-12) - var(--space-10)); }
+/* The lines it is on, under its first message, or in the row it folds into. */
+.thread-anchor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-8); padding-top: var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.thread-lines { display: inline-flex; align-items: center; gap: var(--space-6); box-sizing: border-box; max-width: 100%; padding: var(--space-2) var(--space-8); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-canvas)); color: var(--color-fg-default); text-decoration: none; }
+.thread-lines > .icon { color: var(--color-fg-muted); }
+.thread-lines > .icon svg { width: var(--space-12); height: var(--space-12); }
+.thread-lines > code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-code-small-regular); }
+.thread-lines:hover > code { text-decoration: underline; }
+.thread-note { flex-basis: 100%; margin: 0; color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.thread-note code { font: var(--text-code-small-regular); }
+/* The row it folds into: the icon stands where a message has a face, and Show where its actions float. */
+.thread-fold { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.thread-fold > .icon { justify-content: center; width: var(--space-28); padding-block: var(--space-2); }
+.thread-fold-resolved > .icon { color: var(--color-status-success-fg); }
+.thread-fold-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.thread-fold > button { margin-block: calc(-1 * var(--space-4)); }
+/* On a line of a change, its box gives it its space, and its row is one line, with 4px over and under the words, so that
+   what cuts them short doesn't cut the ring of whom they name. */
+.thread-on-line { gap: var(--space-12); }
+.thread-on-line > .thread-messages { gap: var(--space-12); }
+.thread-on-line > .thread-end:empty { display: none; }
+.thread-on-line > .thread-end > * { gap: var(--space-10); padding: 0; }
+.thread-on-line .status-reply > .icon { width: var(--space-24); }
+.thread-on-line > .thread-foot { justify-content: flex-end; gap: var(--space-6); padding: 0; }
+.thread-on-line > .thread-fold { align-items: center; gap: var(--space-6); padding: 0; font: var(--text-caption-regular); }
+.thread-on-line > .thread-fold > button { margin-block: 0; }
+.thread-on-line > .thread-fold > .icon { width: auto; padding: 0; }
+.thread-on-line > .thread-fold > .icon svg { width: var(--space-14); height: var(--space-14); }
+.thread-on-line > .thread-fold > .thread-fold-words { margin-block: calc(-1 * var(--space-4)); padding-block: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-on-line > .thread-fold-resolved > .thread-fold-words { color: var(--color-status-success-fg); }
+
+/* Composer: the text grows, and its buttons stay at its foot. On a line of a change it stands on the surface, since the
+   box there is the canvas. */
+.composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--space-8); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-16); border-radius: var(--radius-4xl); background: var(--color-bg-canvas); }
+.composer:has(.composer-text:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+.thread > .composer { margin-top: var(--space-4); }
+.thread-on-line > .composer { margin-top: 0; background: var(--color-bg-surface); }
+.thread-on-line .composer-text { font: var(--text-small-regular); }
+.composer-field { flex: 1 1 0; min-width: 0; }
+.composer-text { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-height: calc(10lh + 2 * var(--space-8)); padding: var(--space-8) 0; border: 0; border-radius: 0; background: none; color: var(--color-fg-default); font: var(--text-body-regular); resize: none; }
+.composer-text:focus-visible { outline: none; box-shadow: none; }
+.composer-text::placeholder { color: var(--color-fg-subtle); }
+.composer-text:disabled::placeholder { color: var(--color-fg-disabled); }
+/* A placeholder too long for the line ends in an ellipsis, which it takes from both of them. */
+.composer-text:placeholder-shown, .composer-text::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-end { display: flex; align-items: center; gap: var(--space-8); min-height: var(--size-control-md); }
+.composer-send { margin-right: var(--space-2); }
+.composer-asked { flex: 0 0 100%; min-width: 0; padding-top: var(--space-6); }
+.composer-asked-agent { display: inline-flex; align-items: center; gap: var(--space-4); box-sizing: border-box; max-width: 100%; padding-left: var(--space-8); border-radius: var(--radius-full); background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); font: var(--text-caption-medium); }
+.composer-asked-agent > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-asked-agent > button { color: inherit; }
+.composer-asked-agent > .icon svg { width: var(--space-12); height: var(--space-12); }
+.composer-note { display: flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-4xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.composer-note > .icon svg { width: var(--space-14); height: var(--space-14); }
+
+/* Ask menu: over the composer and as wide. The row that Enter picks is marked, in an @ menu while the text keeps the
+   focus. */
+.ask-menu { gap: 0; box-sizing: border-box; max-width: var(--pane-width); padding: var(--space-6); border: 0; }
+.ask-menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-medium); }
+.ask-menu-row { gap: var(--space-10); height: auto; padding: var(--space-6) var(--space-10); border-radius: var(--radius-xl); }
+.ask-menu-row:is(:hover, :focus-visible, [aria-selected="true"]) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.ask-menu-words { display: grid; min-width: 0; }
+.ask-menu-words > * { overflow: hidden; text-overflow: ellipsis; }
+.ask-menu-words > strong { font: var(--text-body-medium); }
+.ask-menu-words > span { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.ask-menu-note { margin: 0; padding: var(--space-4) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll. The first message
+   starts at its top, where what scrolls is cut, so its actions float 4px lower, for a button's focus ring to be whole. */
+.conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12); }
+.conversation-notices:not(:has(> :not([hidden]))) { display: none; }
+.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: 0 var(--space-12) var(--space-12); overflow-y: auto; }
+.conversation-messages > button { align-self: center; margin-top: var(--space-8); }
+.conversation-empty { margin: auto calc(-1 * var(--space-12)); }
+.conversation-threads { display: flex; flex-direction: column; gap: var(--space-12); }
+.conversation-threads > .thread:first-child .message:first-child > .message-words .message-actions { top: var(--space-4); }
+.conversation-threads > .thread + .thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
+.conversation-foot { flex: none; padding: 0 var(--space-12) var(--space-12); }

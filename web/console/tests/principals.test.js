@@ -182,15 +182,15 @@ test("a mention in a document's frame becomes a Principal, which opens its card 
   t.mock.timers.enable({ apis: ["setTimeout"] });
   setAgents(acme, [builder], true);
   const cases = [
-    { name: "a person", data: { username: "noa", kind: "user", id: "u1" }, text: "Noa Levi", href: "/@noa", face: personAvatar("Noa Levi") },
-    { name: "an agent of the organization shown", data: { username: "builder", kind: "agent", id: "a1" }, text: "Builder", href: "/acme/agents/a1", face: agentAvatar("Builder") },
+    { name: "a person", data: { username: "noa", kind: "user", id: "u1" }, text: "Noa Levi", href: "/@noa", names: "mention principal", face: personAvatar("Noa Levi") },
+    { name: "an agent of the organization shown", data: { username: "builder", kind: "agent", id: "a1" }, text: "Builder", href: "/acme/agents/a1", names: "mention mention-agent principal", face: agentAvatar("Builder") },
   ];
-  for (const { name, data, text, href, face } of cases) {
+  for (const { name, data, text, href, names, face } of cases) {
     const a = Object.assign(h("a", { class: "mention", href: "https://elsewhere.test/" }, text), { dataset: data });
     const rendered = h("div", {}, a), frame = Object.assign(h("iframe"), { contentDocument: { querySelectorAll: () => [a] } });
     document.body.append(rendered, frame);
     mentionsIn(frame);
-    assert.equal(a.outerHTML, `<a class="mention principal" href="${href}">${face.outerHTML}<span class="principal-name">${text}</span></a>`, name);
+    assert.equal(a.outerHTML, `<a class="${names}" href="${href}">${face.outerHTML}<span class="principal-name">${text}</span></a>`, name);
     a.dispatchEvent({ type: "focus" });
     t.mock.timers.tick(0);
     assert.equal(document.body.querySelector(".principal-card-name").textContent, text, name + ": its card");

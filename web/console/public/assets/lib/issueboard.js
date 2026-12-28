@@ -15,7 +15,7 @@ import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, putChildren, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, progressWords, propertyIcon } from "./issues.js";
+import { agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
 import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { principalAvatar } from "./principal.js";
@@ -24,6 +24,7 @@ import { reveal } from "./scroll.js";
 import { me } from "./state.js";
 import { branchIcon, issueStatuses } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
+import { groupHead } from "./ui/data.js";
 
 // shownBranchCount is how many of an issue's branches its card shows, before it says how many more there are.
 const shownBranchCount = 3;
@@ -72,17 +73,16 @@ async function sync(t, first = false) {
     leaf.box.setAttribute("aria-label", leaf.place.map((g, n) => groupWord(t.shown.groupBy[n], g)).join(", "));
     return leaf.box;
   });
-  const rows = lanes ? lanes.map((lane) => [h("div", { class: "issues-board-lane" }, groupHeader(lanesProperty, lane)), row(lane)]) : [row(null)];
+  const rows = lanes ? lanes.map((lane) => [h("div", { class: "issues-board-lane" }, boardHead(lanesProperty, lane)), row(lane)]) : [row(null)];
   t.grid.style.setProperty("--issues-board-columns", String(columns.length));
   t.grid.classList.toggle("issues-board-lanes", Boolean(lanes));
-  putChildren(t.grid, [...columns.map((column) => groupHeader(columnsProperty, column)), ...rows.flat(Infinity)]);
+  putChildren(t.grid, [...columns.map((column) => boardHead(columnsProperty, column)), ...rows.flat(Infinity)]);
   putChildren(t.root, [t.grid]);
   await placeLeaves(t, wanted, first);
 }
 
-// groupHeader is a column's or a lane's Table/Group header: what leads its name, its name and how many cards it holds.
-const groupHeader = (property, g) => h("div", { class: "table-group-header" }, groupLeading(property, g),
-  h("span", { class: "table-group-label" }, groupWord(property, g)), h("span", { class: "table-group-count" }, String(g.count)));
+// boardHead is a column's or a lane's Table group: what leads its name, its name and how many cards it holds.
+const boardHead = (property, g) => groupHead(groupLeading(property, g), groupWord(property, g), g.count, { class: "issues-board-head" });
 
 // issueCard is an issue's Issue card: an epic's icon, its identifier, which opens it, its Blocked by mark, that its agent
 // waits for a person and whom it is assigned to, its subject line, then its epic, or an epic's progress, its other properties, its labels and its
@@ -98,7 +98,7 @@ export function issueCard(t, i, saving = false) {
   head.length ? h("div", { class: "issue-card-head" }, head) : null,
   h("span", { class: "issue-card-title" }, subjectLine(i.title)),
   shows("epic") && i.epic ? h("div", { class: "issue-card-epic" }, propertyIcon("epic"), subjectLine(i.epic.title)) : null,
-  shows("progress") && i.progress ? h("div", { class: "issue-card-progress" }, progressMeter(i.progress), progressWords(i.progress)) : null,
+  shows("progress") && i.progress ? progressMeter(i.progress) : null,
   properties.length ? h("div", { class: "issue-card-properties" }, properties) : null,
   shows("labels") && i.labels.length ? h("div", { class: "issue-card-labels" }, i.labels.map(labelPill)) : null,
   branches.slice(0, shownBranchCount).map((b) => cardBranch(t, b)),

@@ -19,6 +19,10 @@
 .run-meta-text { flex: 1; min-width: 0; }
 .run-columns { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: var(--space-24); }
 .run-side { display: grid; gap: var(--space-16); min-width: 0; }
+.run-line { padding: var(--space-8); }
+.run-line:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+.run-side-row { text-decoration: none; }
+.run-side-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 760px) {
   .run-columns { grid-template-columns: minmax(0, 1fr); }
 }
@@ -26,7 +30,6 @@
 /* The Jobs screen: its filters over its table, and the table's columns at the widths the screen draws them; the
    components draw everything else. */
 .runs-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
-.runs-table { table-layout: fixed; }
 .runs-table th:nth-child(2) { width: 240px; }
 .runs-table th:nth-child(3) { width: 90px; }
 .runs-table th:nth-child(4) { width: 140px; }
@@ -34,7 +37,6 @@
 .runs-table th:nth-child(6) { width: 90px; }
 .runs-table th:nth-child(7) { width: 190px; }
 .runs-table th:nth-child(8) { width: 56px; }
-.runs-table td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runs-menu { width: 260px; max-height: 360px; overflow-y: auto; }
 /* Narrower, as beside the conversation pane, the table drops its Commit column and narrows Branch, then drops Branch
    and Started and narrows Duration, which cuts how long a run has left, and on a phone drops Waited and Duration, so a

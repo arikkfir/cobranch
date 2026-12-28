@@ -3,9 +3,10 @@ import { h } from "./dom.js";
 import { mentionAt, mentionChoices, withMention } from "./mentiondata.js";
 import { showPopover } from "./popovers.js";
 import { agents, agentsOrg } from "./state.js";
+import { askMenuClass, askMenuHeading, askMenuRow } from "./ui/conversation.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
-// The @ menu (Figma "Branch · Chat · Mentions"): typing @ at the start of a word in a Markdown text box opens, above
+// The @ menu (Ask menu, Agents and people): typing @ at the start of a word in a Markdown text box opens, above
 // it, the agents and the people of the organization shown whom what follows may name, narrowed as it is typed, and
 // picking one writes @username and a space (docs/cobranch/designs/mentions.mdx, "Writing one"). The text box keeps the
 // focus throughout: Up and Down move through the choices, Enter or Tab picks one, Escape closes it until the next @.
@@ -66,22 +67,20 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
     row.setAttribute("aria-selected", String(i === active));
     if (i === active) text.setAttribute("aria-activedescendant", row.id);
   });
-  const heading = (label) => h("div", { class: "app-ask-menu-heading", role: "presentation" }, label);
-  const row = (c) => h("div", { class: "menu-item", role: "option", id: id + "-" + choices.indexOf(c),
-    onpointerdown: (e) => e.preventDefault(), onclick: () => pick(c) },
-  (c.kind === "agent" ? agentAvatar : personAvatar)(c.name, { size: 24 }), h("span", { class: "app-ask-menu-text" }, h("strong", {}, c.name), h("span", {}, "@" + c.username)));
+  const row = (c) => askMenuRow((c.kind === "agent" ? agentAvatar : personAvatar)(c.name, { size: 24 }), c.name, "@" + c.username,
+    { role: "option", id: id + "-" + choices.indexOf(c), onpointerdown: (e) => e.preventDefault(), onclick: () => pick(c) });
   const draw = (found) => {
     choices = [...found.agents, ...found.people];
     if (!choices.length) return close();
     active = Math.min(active, choices.length - 1);
     if (!el) {
-      el = h("div", { class: "menu app-popover app-ask-menu app-mention-menu", role: "listbox", id, "aria-label": "Mention" });
+      el = h("div", { class: "menu app-popover " + askMenuClass, role: "listbox", id, "aria-label": "Mention" });
       // A text box in a dialog keeps its menu in the dialog, which the browser draws over the page.
       showPopover(el, text, text.closest("dialog") || document.body);
       addEventListener("scroll", place, true);
     }
-    el.replaceChildren(...(found.agents.length ? [heading("Agents"), ...found.agents.map(row)] : []),
-      ...(found.people.length ? [heading("People"), ...found.people.map(row)] : []));
+    el.replaceChildren(...(found.agents.length ? [askMenuHeading("Agents"), ...found.agents.map(row)] : []),
+      ...(found.people.length ? [askMenuHeading("People"), ...found.people.map(row)] : []));
     text.setAttribute("aria-expanded", "true");
     text.setAttribute("aria-controls", id);
     mark();

@@ -19,16 +19,16 @@ import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
 import { banner, cardNote } from "./ui/containers.js";
-import { pill, statusIcon, statusWord } from "./ui/status.js";
+import { lineOfStops } from "./ui/data.js";
+import { pill, statusWord } from "./ui/status.js";
 
-// stepStates are how a step's state draws in its row and its log's header: its icon, its tone, and, for a step that
-// hasn't started, quiet.
+// stepStates are how a step's state shows at its stop, and what it says there.
 const stepStates = {
-  succeeded: { word: "Succeeded", icon: "circle-check", tone: "success" },
-  failed: { word: "Failed", icon: "circle-x", tone: "danger" },
-  running: { word: "Running", icon: "loader-circle", tone: "info" },
-  waiting: { word: "Not started", icon: "circle-dashed", tone: "neutral", quiet: true },
-  unknown: { word: "Ran before runs kept their steps' states", icon: "circle", tone: "neutral", quiet: true },
+  succeeded: { state: "done", says: "Succeeded" },
+  failed: { state: "failed", says: "Failed" },
+  running: { state: "now", says: "Running" },
+  waiting: { state: "next", says: "Not started" },
+  unknown: { state: "next", says: "Ran before runs kept their steps' states" },
 };
 // active are the states of a run that hasn't ended, whose page reads it again until it does.
 const active = ["waiting", "queued", "running"];
@@ -230,9 +230,8 @@ export function expiry(a, now = Date.now()) {
 // artifactsCard is a run's Artifacts card: a row for each artifact it kept, a link that downloads its archive, with
 // when it expires.
 export function artifactsCard(path, r, artifacts) {
-  const rows = artifacts.map((a) => h("a", { class: "step-row step-row-quiet", download: a.name + ".tar", title: "Download " + a.name + ", a tar of " + size(a.sizeBytes),
-    href: config.restURL + "/v1" + path + "/runs/" + r.number + "/artifacts/" + encodeURIComponent(a.name) + "/content" },
-  icon("archive"), h("span", { class: "step-row-name" }, a.name), expiry(a) ? h("span", { class: "step-row-time" }, expiry(a)) : null));
+  const rows = artifacts.map((a) => sideRow("archive", a.name, expiry(a), { download: a.name + ".tar", title: "Download " + a.name + ", a tar of " + size(a.sizeBytes),
+    href: config.restURL + "/v1" + path + "/runs/" + r.number + "/artifacts/" + encodeURIComponent(a.name) + "/content" }));
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Artifacts")), h("nav", { "aria-label": "Artifacts" }, rows));
 }
 
@@ -243,14 +242,20 @@ function shownStep(steps) {
   return params.has("definition") ? null : steps.find((s) => s.name === params.get("step")) || pick(steps);
 }
 
-// stepsCard is a run's Steps card: a row for each step, picked's selected, and Definition, selected when picked is
+// sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition. A name that
+// is longer than the row leaves ends in an ellipsis, before note.
+const sideRow = (glyph, name, note, attrs) => h("a", { class: "card-row run-side-row", ...attrs }, icon(glyph),
+  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, h("span", { class: "run-side-name" }, name))), note ? h("span", { class: "card-meta" }, note) : null);
+
+// definitionRow is the row that shows a run's definition, selected while the page does.
+const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", "aria-current": String(selected), onclick: (e) => { e.preventDefault(); select(null); } });
+
+// stepsCard is a run's Steps card: a stop for each step, picked's selected, and Definition, selected when picked is
 // null. Its header says how long the run ran once its first step started.
-function stepsCard(r, steps, picked, select) {
-  const rows = steps.map((s) => stepRow(s, s === picked, () => select(s.name)));
-  rows.push(h("a", { class: "step-row step-row-quiet", href: "?definition", "aria-current": String(picked === null),
-    onclick: (e) => { e.preventDefault(); select(null); } }, icon("file-code"), h("span", { class: "step-row-name" }, "Definition")));
+export function stepsCard(r, steps, picked, select) {
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Steps"),
-    began(r, steps) ? h("span", { class: "card-meta" }, ran(r, steps)) : null), h("nav", { "aria-label": "Steps" }, rows));
+    began(r, steps) ? h("span", { class: "card-meta" }, ran(r, steps)) : null),
+  lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), definitionRow(picked === null, select));
 }
 
 // runTask is the task an agent's run started, as {t, transcript}, its transcript read; null for another run, one
@@ -269,7 +274,7 @@ async function runTask(org, r) {
 // for an answer still runs.
 const taskSteps = { queued: "waiting", running: "running", waiting: "running", succeeded: "succeeded", failed: "failed", cancelled: "failed" };
 
-// agentBody is an agent's run under its header (Run · Agent): its Task card, with its task's row and Definition,
+// agentBody is an agent's run under its header (Run · Agent): its Task card, with its task's stop and Definition,
 // beside the task's transcript, with Open task, or the run's definition; an Empty state while the run has no task.
 function agentBody(org, view, select) {
   const { r, task } = view;
@@ -286,16 +291,14 @@ function agentBody(org, view, select) {
   return [h("div", { class: "run-columns" }, card, transcript.el)];
 }
 
-// taskCard is an agent's run's Task card: its task's row, selected while the page shows the transcript, and Definition.
-function taskCard(view, select) {
+// taskCard is an agent's run's Task card: its task's stop, selected while the page shows the transcript, and Definition.
+export function taskCard(view, select) {
   const { t } = view.task;
   const picked = !new URLSearchParams(location.search).has("definition");
-  const row = stepRow({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt, reason: "" }, picked, () => select(""));
-  row.href = "?";
-  const rows = [row, h("a", { class: "step-row step-row-quiet", href: "?definition", "aria-current": String(!picked),
-    onclick: (e) => { e.preventDefault(); select(null); } }, icon("file-code"), h("span", { class: "step-row-name" }, "Definition"))];
+  const stop = stepStop({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt }, picked, () => select(""));
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Task"),
-    t.startedAt ? h("span", { class: "card-meta" }, duration(t)) : null), h("nav", { "aria-label": "Task" }, rows));
+    t.startedAt ? h("span", { class: "card-meta" }, duration(t)) : null),
+  lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), definitionRow(!picked, select));
 }
 
 // noTask is the Empty state of an agent's run with no task to show: it waits for a member or the controller, it ended
@@ -319,12 +322,12 @@ const keptSteps = (logs) => (Array.isArray(logs) ? logs.map((l) => ({ name: l.co
 const pick = (steps) => steps.find((s) => s.state === "failed") || steps.find((s) => s.state === "running") ||
   [...steps].reverse().find((s) => s.startedAt) || steps[0];
 
-// stepRow is a step in the Steps card (Run/Step row): its state's icon, its name and how long it ran; a link to its log.
-function stepRow(s, selected, open) {
-  const st = stepStates[s.state] || stepStates.unknown;
-  return h("a", { class: "step-row" + (st.quiet ? " step-row-quiet" : ""), href: "?step=" + encodeURIComponent(s.name), "aria-current": String(selected),
-    onclick: (e) => { e.preventDefault(); open(); } },
-  statusIcon(st.tone, st.icon, st.word + (s.reason ? ": " + s.reason : "")), h("span", { class: "step-row-name" }, s.name), s.startedAt ? h("span", { class: "step-row-time" }, duration(s)) : null);
+// stepStop is a step in the Steps card (Line stop): its state, which says why it failed, its name and how long it ran; a
+// link to its log.
+function stepStop(s, selected, open) {
+  const { state, says } = stepStates[s.state] || stepStates.unknown;
+  return { state, says: says + (s.reason ? ": " + s.reason : ""), word: s.name, note: s.startedAt ? duration(s) : null, selected, href: "?step=" + encodeURIComponent(s.name),
+    onclick: (e) => { e.preventDefault(); open(); } };
 }
 
 // notStarted is the Empty state of a run with no steps yet: it waits for a member, for the cluster or for its pod, it

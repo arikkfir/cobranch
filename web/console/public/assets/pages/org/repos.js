@@ -7,6 +7,7 @@ import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../li
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
+import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
 
@@ -75,10 +76,11 @@ const nothingPublic = (org) => emptyState("globe", "Nothing public yet", org.nam
 // lastPush is when a repository's last push was recorded, as the table sorts it: never pushed last.
 const lastPush = (r) => (r.summary?.lastPushAt ? Date.parse(r.summary.lastPushAt) : 0);
 
-// The orders the sort button steps through, each with its label and how it compares two repositories.
+// The orders the sort button steps through, each with its label, the column it sorts by, which way, and how it compares
+// two repositories.
 const orders = [
-  { label: "Last push", compare: (a, b) => lastPush(b) - lastPush(a) || a.slug.localeCompare(b.slug) },
-  { label: "Name", compare: (a, b) => a.slug.localeCompare(b.slug) },
+  { label: "Last push", column: "Last push", sorted: "descending", compare: (a, b) => lastPush(b) - lastPush(a) || a.slug.localeCompare(b.slug) },
+  { label: "Name", column: "Repository", sorted: "ascending", compare: (a, b) => a.slug.localeCompare(b.slug) },
 ];
 
 // repositoriesTable is the repositories in list as Filters over a Table: by its last push first, or by name, filtered
@@ -86,24 +88,29 @@ const orders = [
 // repository is public.
 export function repositoriesTable(org, list, withVisibility = true) {
   const rows = new Map(list.map((r) => [r, repositoryRow(org, r, withVisibility)]));
-  const tbody = h("tbody", {});
+  const body = tableBody();
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No repository matches.");
-  const table = h("table", { class: "table repositories-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), withVisibility ? h("th", {}, "Visibility") : null, h("th", {}, "Default branch"),
-    h("th", {}, "Open branches"), h("th", {}, "Status"), h("th", {}, "Last push"))), tbody);
   let order = 0;
   let words = "";
-  const sort = secondaryButton([], { size: "xs", title: "Change the order", onclick: () => { order = (order + 1) % orders.length; draw(); } });
+  const columns = () => ["Repository", withVisibility ? "Visibility" : null, "Default branch", "Open branches", "Status", "Last push"]
+    .map((name) => (name === orders[order].column ? { name, sorted: orders[order].sorted } : name));
+  const listing = table("Repositories", columns(), body, { class: "repositories-table" });
+  const sort = secondaryButton([], { size: "xs", title: "Change the order", onclick: () => {
+    order = (order + 1) % orders.length;
+    listing.querySelector("thead").replaceWith(tableHead(columns()));
+    draw();
+  } });
   const filter = searchField("Filter repositories", (typed) => { words = typed.toLowerCase(); draw(); }, { class: "filters-search" });
   const draw = () => {
     const shownRepos = [...rows.keys()].filter((r) => [r.slug, r.name, r.description].some((t) => t.toLowerCase().includes(words))).sort(orders[order].compare);
-    tbody.replaceChildren(...shownRepos.map((r) => rows.get(r)));
+    body.replaceChildren(...shownRepos.map((r) => rows.get(r)));
     sort.replaceChildren(icon("arrow-up-down"), orders[order].label);
-    table.hidden = !shownRepos.length;
+    listing.hidden = !shownRepos.length;
     none.hidden = !!shownRepos.length;
   };
   draw();
   return [h("div", { class: "filters" }, filter, sort, h("span", { class: "filters-count" }, plural(list.length, "repository").replace(/ys$/, "ies"))),
-    table, none];
+    listing, none];
 }
 
 // repositoryRow is one repository's row: its slug over its description, its visibility (with withVisibility), its
@@ -111,12 +118,11 @@ export function repositoriesTable(org, list, withVisibility = true) {
 function repositoryRow(org, r, withVisibility) {
   const s = r.summary || { openBranches: 0, readyBranches: 0, mainStatus: "none" };
   const main = mainStatuses[s.mainStatus] || mainStatuses.none;
-  return h("tr", {},
-    h("td", { class: "cell-two-lines" }, icon("folder-git-2"), h("code", {}, h("a", { href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug)),
-      r.description ? h("span", {}, r.description) : null),
-    withVisibility ? h("td", {}, visibilityPill(r.visibility)) : null,
-    h("td", { class: "cell-mono" }, "main"),
-    h("td", {}, s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
-    h("td", {}, statusWord(main.tone, main.icon, main.word)),
-    h("td", { class: "cell-muted" }, s.lastPushAt ? since(s.lastPushAt) : "never"));
+  return tableRow([
+    cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, h("a", { href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug)), r.description)), { wide: true }),
+    withVisibility ? cell(visibilityPill(r.visibility)) : null,
+    codeCell("main"),
+    cell(s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
+    cell(statusWord(main.tone, main.icon, main.word)),
+    mutedCell(s.lastPushAt ? since(s.lastPushAt) : "never")]);
 }

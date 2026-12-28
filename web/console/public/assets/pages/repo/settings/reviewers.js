@@ -1,4 +1,3 @@
-import { h } from "../../../lib/dom.js";
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine } from "../../../lib/reviewerdata.js";
@@ -6,6 +5,7 @@ import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers
 import { base } from "../../../lib/state.js";
 import { link } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { cell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Reviewers", order: 37 };
@@ -32,8 +32,7 @@ export default async ({ org, repo, path, follow }) => {
     const name = r.agent ? principal(r.agent, { agent: true, org }) : r.agentName;
     const marks = [r.required ? pill("Required") : null, r.agent ? null : pill("No such agent", { tone: "warning", glyph: "triangle-alert" })];
     const line = r.agent ? instructionsLine(r) : "No agent of the repository or the organization is named " + r.agentName + ", so nothing reviews for it.";
-    return h("tr", {}, reviewerCell(name, marks, line), reviewsCell(r), h("td", {}, defined(r)));
+    return tableRow([reviewerCell(name, marks, line), reviewsCell(r), cell(defined(r))]);
   };
-  return [header, h("table", { class: "table reviewers-table reviewers-table-repo" },
-    h("thead", {}, h("tr", {}, h("th", {}, "Reviewer"), h("th", {}, "Reviews"), h("th", {}, "Defined in"))), h("tbody", {}, list.map(row)))];
+  return [header, table("Reviewers", ["Reviewer", "Reviews", "Defined in"], tableBody(list.map(row)), { fixed: true, class: "reviewers-table reviewers-table-repo" })];
 };

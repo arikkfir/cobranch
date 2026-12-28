@@ -11,6 +11,7 @@ import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
+import { cell, cellBranch, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { machineAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
@@ -143,9 +144,8 @@ export const tookInAllKept = (runs) =>
 // adding the next under those shown. load shows the page at from, in place of those shown unless adding, and answers
 // it, or null when it failed or a later load overtook it.
 export function runsTable(path, at, fail) {
-  const rows = h("tbody");
-  const table = h("table", { class: "table runs-table" },
-    h("thead", {}, h("tr", {}, ["Job", "Branch", "Commit", "Status", "Started", "Waited", "Duration", "By"].map((t) => h("th", {}, t)))), rows);
+  const body = tableBody();
+  const listing = table("Runs", ["Job", "Branch", "Commit", "Status", "Started", "Waited", "Duration", "By"], body, { fixed: true, cut: true, class: "runs-table" });
   const more = secondaryButton("Older runs", { size: "xs", hidden: true });
   let next = null;
   let loadCount = 0;
@@ -155,8 +155,8 @@ export function runsTable(path, at, fail) {
     try {
       const page = await apiPage(from);
       if (generation !== loadCount) return null;
-      if (!adding) rows.replaceChildren();
-      rows.append(...page.data.runs.map((r) => runRow(at, r)));
+      if (!adding) body.replaceChildren();
+      body.append(...page.data.runs.map((r) => runRow(at, r)));
       next = page.next;
       more.hidden = !next;
       return page;
@@ -168,7 +168,7 @@ export function runsTable(path, at, fail) {
     }
   }
   more.addEventListener("click", () => load(next, true));
-  return { table, more, load };
+  return { table: listing, more, load };
 }
 
 // branchJobs is b's Jobs tab: its pushes, newest first by when their first run was queued, each a card of the runs
@@ -319,17 +319,18 @@ export const noRuns = (glyph, title, text, action = null) => h("section", { clas
 const runRow = (at, r) => {
   const ref = r.ref.replace(/^refs\/(heads|tags)\//, "");
   const candidate = candidateFor(r.candidate, r.ref.startsWith("refs/heads/") ? ref : null);
-  return h("tr", {},
-    h("td", { class: "cell-mono" }, h("a", { href: at.run(r.number), "data-nav": "" }, r.job.displayName + " #" + r.number)),
-    candidate ? h("td", { class: "cell-mono", title: candidateName(candidate) }, candidateBranch(at, candidate))
-      : h("td", { class: "cell-mono", title: r.ref.startsWith("refs/tags/") ? "Tag " + ref : ref },
-        r.ref.startsWith("refs/heads/") ? h("span", { class: "cell-branch" }, at.branchIcon({ name: ref }), h("a", { href: at.branchPage(ref), "data-nav": "" }, ref), copyBranchName(ref)) : ref),
-    h("td", { class: "cell-mono" }, h("a", { href: at.commit(r.sha), "data-nav": "", title: r.sha }, shortSHA(r.sha))),
-    h("td", {}, runStatus(r)),
-    h("td", { class: "cell-muted", title: whenExactly(r.startedAt || r.queuedAt) }, since(r.startedAt || r.queuedAt)),
-    h("td", {}, keptCurrent(() => waited(r), !r.endedAt)),
-    h("td", {}, keptCurrent(() => [began(r) ? ran(r) : null, runLeft(r)].filter(Boolean).join(" · ") || "—", !r.endedAt)),
-    h("td", {}, causer(r)));
+  const lasts = () => [began(r) ? ran(r) : null, runLeft(r)].filter(Boolean).join(" · ");
+  return tableRow([
+    codeCell(h("a", { href: at.run(r.number), "data-nav": "" }, r.job.displayName + " #" + r.number)),
+    candidate ? codeCell(cellBranch(...candidateParts(at, candidate)), { title: candidateName(candidate) })
+      : codeCell(r.ref.startsWith("refs/heads/") ? cellBranch(at.branchIcon({ name: ref }), h("a", { href: at.branchPage(ref), "data-nav": "" }, ref), copyBranchName(ref)) : ref,
+        { title: r.ref.startsWith("refs/tags/") ? "Tag " + ref : ref }),
+    codeCell(h("a", { href: at.commit(r.sha), "data-nav": "", title: r.sha }, shortSHA(r.sha))),
+    cell(runStatus(r)),
+    mutedCell(since(r.startedAt || r.queuedAt), { title: whenExactly(r.startedAt || r.queuedAt) }),
+    cell(keptCurrent(() => waited(r), !r.endedAt)),
+    cell(lasts() ? keptCurrent(lasts, !r.endedAt) : cellNothing()),
+    cell(causer(r))]);
 };
 
 // candidateParts show the branch that a merge queue candidate's run tests: the queued branch's live status icon and
@@ -339,14 +340,12 @@ const runRow = (at, r) => {
 export const candidateParts = (at, candidate) => [candidate.branch
   ? [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch), { class: "run-meta-code", "data-nav": "" })] : h("span", {}, "merge queue"),
   h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
-// candidateBranch is the branch cell of a candidate's run in the Jobs table.
-const candidateBranch = (at, candidate) => h("span", { class: "cell-branch" }, candidateParts(at, candidate));
 
 // causer is the avatar of who caused a run, by its kind, opening its card: a person, an agent, a job or an API key; its
 // job's for a schedule's run; or a dash once whoever caused it is gone.
 const causer = (r) => r.causedBy ? principalFace(r.causedBy)
   : r.trigger.kind === "schedule" ? machineAvatar(r.job.displayName + ", on its schedule", { alone: true })
-  : h("span", { class: "cell-unassigned", title: "Someone since gone" }, "–");
+  : cellNothing(undefined, { title: "Someone since gone" });
 
 // runActions are, for a viewer holding jobs.run, Start for a waiting run, Cancel for one that hasn't ended, which
 // asks first, and Re-run for one that has, which opens the new run.

@@ -6,6 +6,7 @@ import { drawAgain, followLists } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Activity", order: 10 };
 export const view = "organization.agents-activity";
@@ -50,19 +51,19 @@ async function showActivity(org, main) {
       "When an agent's task is queued, starts or ends, it shows here.")));
     return follow();
   }
-  const row = (e) => h("tr", { "data-filter": [e.task.agent.displayName, eventText(e), "#" + e.task.number, taskTitle(e.task)].join(" ").toLowerCase() },
-    h("td", { class: "cell-muted" }, ago(e.at)),
-    h("td", {}, principal(e.task.agent, { agent: true, org })),
-    h("td", {}, h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, principal)))),
-    h("td", {}, taskTitleLink(org, e.task, "activity-task")),
-    h("td", { class: "cell-number cell-mono" }, ended(e) ? dollars(e.task.spentUSD) : "–"));
+  const row = (e) => tableRow([
+    mutedCell(ago(e.at), { cut: true }),
+    cell(principal(e.task.agent, { agent: true, org })),
+    cell(h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, principal)))),
+    cell(taskTitleLink(org, e.task, "activity-task")),
+    numberCell(ended(e) ? dollars(e.task.spentUSD) : cellNothing())],
+  { "data-filter": [e.task.agent.displayName, eventText(e), "#" + e.task.number, taskTitle(e.task)].join(" ").toLowerCase() });
   const rows = all.map(row);
-  const table = h("table", { class: "table activity-table" }, h("thead", {}, h("tr", {}, h("th", {}, "When"), h("th", {}, "Agent"), h("th", {}, "Event"),
-    h("th", {}, "Task"), h("th", { class: "cell-number" }, "Spend"))), h("tbody", {}, rows));
+  const listing = table("Activity", ["When", "Agent", "Event", "Task", { name: "Spend", number: true }], tableBody(rows), { class: "activity-table" });
   const none = h("p", { class: "filters-count", hidden: true }, "No event matches.");
-  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter events", rows, table, none),
+  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter events", rows, listing, none),
     h("span", { class: "filters-count", title: "What the tasks that ended in the last 24 hours spent in all" },
       "Last 24 hours · " + plural(all.length, "event") + " · " + usd(total))),
-  table, none);
+  listing, none);
   follow();
 }

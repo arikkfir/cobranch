@@ -50,7 +50,6 @@ for (const { name, drawn, markup } of [
   { name: "a Principal's face, apart from its name", drawn: principalFace(personAvatar("Noa Levi"), { href: "/@noa", "aria-label": "Noa Levi" }), markup: `<a class="principal-face" href="/@noa" aria-label="Noa Levi">${noa}</a>` },
   { name: "a Principal's face without a page", drawn: principalFace(personAvatar("Noa Levi"), { role: "img", "aria-label": "Noa Levi" }), markup: `<span class="principal-face" role="img" aria-label="Noa Levi">${noa}</span>` },
   { name: "an agent's Pill", drawn: agentPill(), markup: `<span class="pill pill-ai">${glyph("sparkles")}Agent</span>` },
-  { name: "an agent's Pill that leads to its task", drawn: agentPill({ href: "/tasks/4", title: "Working task #4" }), markup: `<a class="pill pill-ai" href="/tasks/4" title="Working task #4">${glyph("sparkles")}Agent</a>` },
   { name: "a person's card", drawn: principalCard(personAvatar("Noa Levi", { size: 40 }), "Noa Levi", { username: "noa", id: "card", class: "app-popover" }),
     markup: `<div class="principal-card app-popover" role="tooltip" id="card"><div class="principal-card-head"><span class="avatar avatar-40 avatar-person" data-initials="NL" aria-hidden="true"></span>` +
       `<div class="principal-card-names"><span class="principal-card-name">Noa Levi</span><span class="principal-card-username">@noa</span></div><span class="pill pill-neutral">Person</span></div></div>` },
@@ -75,5 +74,5 @@ for (const { name, drawn, words } of [
 test("a link that a document holds becomes a Principal, and stays the link", () => {
   const a = h("a", { class: "mention", href: "/@noa" }, "@noa");
   asPrincipal(a, personAvatar("Noa Levi"), "Noa Levi");
-  assert.equal(a.outerHTML, `<a class="mention principal" href="/@noa">${noa}<span class="principal-name">Noa Levi</span></a>`);
+  assert.equal(a.outerHTML, `<a class="principal" href="/@noa">${noa}<span class="principal-name">Noa Levi</span></a>`);
 });

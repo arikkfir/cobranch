@@ -4,6 +4,7 @@ import { fromNow, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { cell, cellLed, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
 export const tab = { label: "Connected apps", order: 35 };
@@ -21,20 +22,19 @@ async function showConnectedApps(org, main) {
   const list = await readTagged(path);
   const apps = list.data.connectedApps;
   const orgNames = new Map([[org.id, org.name]]);
-  const twoLines = (first, second) => h("td", { class: "cell-two-lines" }, h("span", {}, first), h("span", {}, second));
-  const row = (a) => h("tr", { "data-filter": (a.app.name + " " + appFrom(a) + " " + (a.person ? a.person.displayName : "")).toLowerCase() },
-    twoLines(a.app.name, appFrom(a)),
-    h("td", {}, a.person ? h("div", { class: "cell-person" }, personAvatar(a.person.displayName), h("span", {}, a.person.displayName)) : h("span", { class: "cell-muted" }, "Someone since gone")),
-    twoLines(accessWords[a.access] || a.access, appReach(a, orgNames)),
-    h("td", { class: "cell-muted" }, when(a.createdAt)),
-    h("td", { class: "cell-muted" }, a.lastUsedAt ? fromNow(a.lastUsedAt) : "never"));
+  const row = (a) => tableRow([
+    cell(cellLines(a.app.name, appFrom(a))),
+    cell(a.person ? cellLed(personAvatar(a.person.displayName), h("span", {}, a.person.displayName)) : cellNothing("Someone since gone")),
+    cell(cellLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
+    mutedCell(when(a.createdAt)),
+    mutedCell(a.lastUsedAt ? fromNow(a.lastUsedAt) : "never")], { "data-filter": (a.app.name + " " + appFrom(a) + " " + (a.person ? a.person.displayName : "")).toLowerCase() });
   const rows = apps.map(row);
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No app matches.");
-  const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["App", "Person", "Access", "Approved", "Last acted"].map((t) => h("th", {}, t)))), h("tbody", {}, rows));
+  const listing = table("Connected apps", ["App", "Person", "Access", "Approved", "Last acted"], tableBody(rows));
   main.replaceChildren(error.el,
     h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Connected apps"),
       h("p", { class: "section-header-description" }, "Apps that members let act as them. An app acts as its person, within what they allowed, in the organizations they chose. A member ends an app's access from their account."))),
-    ...(apps.length ? [h("div", { class: "filters" }, rowSearch("Filter apps", rows, table, none), h("span", { class: "filters-count" }, appsCount(apps))), table, none]
+    ...(apps.length ? [h("div", { class: "filters" }, rowSearch("Filter apps", rows, listing, none), h("span", { class: "filters-count" }, appsCount(apps))), listing, none]
       : [h("div", { class: "card empty-centred" }, emptyState("link", "No connected apps",
         "Apps that members let act as them show here, with who let them and what they may do."))]));
   const still = () => error.el.isConnected;

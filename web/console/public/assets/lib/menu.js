@@ -19,8 +19,9 @@ export function closeMenu() {
 // class for it, if any, or without the menu's own look where kind is null, for a panel that has its own (Word panel),
 // and answers it; the anchor's button opens it again once closed, and a second click on it
 // closes it (answering null). It reports itself to assistive technology through the anchor's aria-expanded. closed,
-// when given, runs once the menu closes, however it does, told whether Escape closed it.
-export function popover(anchor, align, build, kind = "", onClose = null) {
+// when given, runs once the menu closes, however it does, told whether Escape closed it. box, when given, is what the
+// menu stands by in place of the anchor, and is as wide as: the field that a button in it opens the menu for.
+export function popover(anchor, align, build, kind = "", onClose = null, box = null) {
   const again = open && open.anchor === anchor;
   closeMenu();
   if (again) return null;
@@ -49,8 +50,9 @@ export function popover(anchor, align, build, kind = "", onClose = null) {
     }
   };
   el.append(...build(close).flat(Infinity).filter(Boolean));
+  if (box) el.style.width = box.offsetWidth + "px";
   showPopover(el, anchor);
-  const r = anchor.getBoundingClientRect();
+  const r = (box || anchor).getBoundingClientRect();
   el.style.top = Math.round(r.bottom + 4) + "px";
   if (align === "end") el.style.right = Math.round(document.documentElement.clientWidth - r.right) + "px";
   else el.style.left = Math.round(r.left) + "px";

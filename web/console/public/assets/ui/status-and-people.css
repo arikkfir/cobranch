@@ -64,7 +64,7 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .avatar-32 { --avatar-size: var(--space-32); --avatar-glyph: 18px; --avatar-corner: var(--radius-lg); font: var(--text-caption-semibold); }
 .avatar-36 { --avatar-size: 36px; --avatar-glyph: var(--space-20); --avatar-corner: var(--radius-lg); font: var(--text-small-semibold); }
 .avatar-40 { --avatar-size: var(--space-40); --avatar-glyph: 22px; --avatar-corner: var(--radius-xl); font: var(--text-body-semibold); }
-.avatar-person { background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--color-avatar-person-fg); }
+.avatar-person { background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--row-fg, var(--color-avatar-person-fg)); }
 .avatar-unclaimed { border: 1px dashed var(--color-fg-subtle); color: var(--color-fg-muted); }
 .avatar-agent, .avatar-machine { border-radius: var(--avatar-corner); }
 .avatar-machine { background: var(--color-avatar-machine-bg); color: var(--color-avatar-machine-fg); }

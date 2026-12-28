@@ -6,6 +6,7 @@
 import { api } from "./api.js";
 import { moveItem } from "./issuegroups.js";
 import { placeAmong } from "./issueviews.js";
+import { dropLineClasses } from "./ui/data.js";
 
 // handOrdered is whether the viewer may drag the issues layout t shows into an order: those of an epic, without a sort,
 // for a viewer with issues.write on the epic.
@@ -51,7 +52,7 @@ export function takeDrags(t, { boxSelector, draggingClass, targetIn, showOver = 
     showOver(target?.leaf ?? null);
     const { beforeNumber, afterNumber } = target?.place ?? {};
     line?.[0].classList.remove(line[1]);
-    line = target?.place ? [target.leaf.items.get(beforeNumber ?? afterNumber).el, beforeNumber ? "drop-line-before" : "drop-line-after"] : null;
+    line = target?.place ? [target.leaf.items.get(beforeNumber ?? afterNumber).el, dropLineClasses[beforeNumber ? "before" : "after"]] : null;
     line?.[0].classList.add(line[1]);
   };
   const targetOf = (e) => {

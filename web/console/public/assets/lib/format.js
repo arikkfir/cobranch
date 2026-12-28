@@ -4,6 +4,14 @@ import { link } from "./ui/actions.js";
 
 export const when = (at) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 export const whenExactly = (at) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+// calendarDay is a date of the browser's calendar as the API writes days, such as 2026-11-05, and dayLabel names one of
+// those days as a chart does: Today when it is, else such as 5 Nov.
+export const calendarDay = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+export function dayLabel(date) {
+  if (date === calendarDay(new Date())) return "Today";
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
 export const shortSHA = (sha) => sha.slice(0, 7);
 // commitLink is a commit's short SHA in running text, linking the commit's page through at.commit. It keeps the
 // text's own type. Without at.commit, for a viewer who may not read the commit, it is the SHA alone.

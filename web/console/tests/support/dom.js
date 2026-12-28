@@ -6,6 +6,7 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 class Element {
   constructor(tagName) {
     Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    if (tagName === "input") this.value = "";
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }
@@ -22,6 +23,7 @@ class Element {
     return {
       [Symbol.iterator]: () => names[Symbol.iterator](),
       contains: (name) => names.includes(name),
+      add: (...added) => keep([...new Set([...names, ...added])]),
       remove,
       toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
     };
@@ -67,18 +69,20 @@ class Element {
   contains(node) { return node === this || this.children.some((child) => child.contains(node)); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
   // matches says whether selector finds the element: by a tag, by classes, by a tag and its classes, or by one of
-  // several of those: "form", ".dialog", "p.card-note", "input, select".
+  // several of those: "form", ".dialog", "p.card-note", "input, select". Each may end in an attribute that the
+  // element has: "a[href]". Any other selector finds nothing.
   matches(selector) {
-    return selector.split(", ").some((one) => {
-      const [tag, ...classes] = one.split(".");
-      return (!tag || this.tagName === tag.toUpperCase()) && classes.every((name) => this.className.split(" ").includes(name));
+    return selector.split(",").some((one) => {
+      const [, names, attribute] = one.trim().match(/^([^[]*)(?:\[([\w-]+)\])?$/) ?? [null, "none"];
+      const [tag, ...classes] = names.split(".");
+      return (!tag || this.tagName === tag.toUpperCase()) && classes.every((name) => this.className.split(" ").includes(name)) && (!attribute || this.attributes.has(attribute));
     });
   }
   closest(selector) { return this.matches(selector) ? this : this.parentElement && this.parentElement.closest(selector); }
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   get isConnected() { return document.body.contains(this); }
-  focus() { document.activeElement = this; }
+  focus() { document.activeElement = this; this.dispatchEvent({ type: "focusin", bubbles: true }); }
   getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }

@@ -32,8 +32,20 @@ const drawn = [
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],
   ["diffGap", "diff-gap(?:-[a-z]+)?"], ["diffThread", "diff-threads?(?:-[a-z-]+)?"],
   ["logLine", "log-(?:line|label|text|note|muted|bold|italic|underline)", "log"], ["terminalCommand", "terminal-[a-z-]+", "terminal"],
+  ["asMention", "mention-agent"], ["messageBody", "message-body(?:-[a-z]+)?"], ["message", "message-(?:on-line|linked|words|header|author|agent|actions)", "message"], ["messageDeleted", "message-deleted"],
+  ["messageForm", "message-form(?:-actions)?"], ["messageAsked", "message-asked"], ["artifactCard", "artifact-card(?:-[a-z]+)?"], ["answering", "answering-[a-z]+", "answering"], ["statusReply", "status-reply(?:-[a-z]+)?"],
+  ["thread", "thread-on-line", "thread"], ["threadMessages", "thread-messages"], ["threadEnd", "thread-end"], ["threadFoot", "thread-foot"], ["threadLines", "thread-lines"], ["threadAnchor", "thread-(?:anchor|note)"],
+  ["threadFold", "thread-fold(?:-[a-z]+)?"], ["composerText", "composer-text"], ["composer", "composer-(?:field|end)", "composer"], ["composerSend", "composer-send"], ["showAsked", "composer-asked(?:-agent)?"],
+  ["composerNote", "composer-note"], ["askMenuHeading", "ask-menu(?:-heading)?"], ["askMenuRow", "ask-menu-(?:row|words)"], ["askMenuNote", "ask-menu-note"],
+  ["conversationFrame", "conversation-(?:notices|foot)", "conversation"], ["conversationMessages", "conversation-messages"], ["conversationThreads", "conversation-threads"], ["conversationEmpty", "conversation-empty"],
+  ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
+  ["numberedSteps", "(?!)", "steps"], ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
+  ["figure", "figure-(?:label|line|value|note)", "figure"], ["bars", "bars-(?:days?|plot|part(?:-[a-z]+)?|axis|legend|key(?:-agent)?|lone(?:-value)?)", "bars"],
+  ["table", "table-(?:fixed|sorted|sort|resize)", "table"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
+  ["cellNothing", "cell-unassigned"], ["cellLines", "cell-line(?:s|-more)?"], ["cellLed", "cell-led"], ["cellIssue", "cell-issue(?:-subject)?"], ["cellBranch", "cell-branch"], ["cellTags", "cell-tags"],
+  ["groupHead", "table-group-(?:header|label|count)"], ["groupRow", "table-group-(?:row(?:-level-2)?|toggle)"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error|dialog(?:-body)?))?"],
-].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s]" + classes + "[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
+].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s](?:" + classes + ")[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 
 test("each of them is a builder that a page can call", async () => {
   const exported = (await Promise.all(builders.map((module) => import(new URL(module, assets))))).flatMap(Object.keys);
@@ -51,7 +63,7 @@ test("only a builder writes the classes it draws", () => {
 });
 
 test("only a builder writes a control", () => {
-  // The conversation's composer and a label's colours wait for their own slices, and nobody sees the file picker.
+  // A label's colours wait for their own slice, and nobody sees the file picker.
   const byHand = modules.filter((module) => /h\("(input|select|textarea)"/.test(readFileSync(new URL(module, assets), "utf8"))).sort();
-  assert.deepEqual(byHand, ["lib/chat.js", "lib/issuefiles.js", "pages/org/issues.js"]);
+  assert.deepEqual(byHand, ["lib/issuefiles.js", "pages/org/issues.js"]);
 });

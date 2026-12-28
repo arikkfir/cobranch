@@ -9,6 +9,7 @@ import { go } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { emptyState, failure } from "../lib/ui/containers.js";
+import { cell, cellLed, cellLines, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 
 // The Console's home, at its root, for everyone (the homepage design,
 // docs/cobranch/designs/homepage.mdx): the repositories the viewer reads through a grant of their own,
@@ -57,13 +58,13 @@ const nothingPublic = () => h("div", { class: "card" }, emptyState("globe", "Not
 function group(title, parameter, first, key, empty, fail) {
   const heading = h("div", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title)));
   if (!first.repositories.length) return h("section", { class: "home-group" }, heading, empty());
-  const tbody = h("tbody", {}, first.repositories.map(row));
+  const body = tableBody(first.repositories.map(row));
   let next = first.next;
   const more = secondaryButton("Show more", { size: "xs", hidden: !next, onclick: async () => {
     showBusy(more);
     try {
       const page = (await api("GET", "/home?" + new URLSearchParams({ [parameter]: next })))[key];
-      tbody.append(...page.repositories.map(row));
+      body.append(...page.repositories.map(row));
       next = page.next;
       more.hidden = !next;
     } catch (err) {
@@ -73,15 +74,15 @@ function group(title, parameter, first, key, empty, fail) {
     }
   } });
   return h("section", { class: "home-group" }, heading,
-    h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), h("th", {}, "Visibility"), h("th", {}, "Last push"))), tbody), h("div", {}, more));
+    table(title, ["Repository", "Visibility", "Last push"], body), h("div", {}, more));
 }
 
 // row is one repository's row: its organization's slug and its own, each a link to its page, over its description; its
 // visibility; and when its last push was recorded.
-const row = (r) => h("tr", {},
-  h("td", { class: "cell-two-lines" }, icon("folder-git-2"),
+const row = (r) => tableRow([
+  cell(cellLed(icon("folder-git-2"), cellLines(
     h("code", {}, h("a", { href: base + r.organization.slug, "data-nav": "", title: r.organization.name }, r.organization.slug), "/",
       h("a", { href: base + r.organization.slug + "/" + r.repository.slug, "data-nav": "", title: r.repository.name }, r.repository.slug)),
-    r.repository.description ? h("span", {}, r.repository.description) : null),
-  h("td", {}, visibilityPill(r.repository.visibility)),
-  h("td", { class: "cell-muted" }, r.pushedAt ? since(r.pushedAt) : "never"));
+    r.repository.description)), { wide: true }),
+  cell(visibilityPill(r.repository.visibility)),
+  mutedCell(r.pushedAt ? since(r.pushedAt) : "never")]);

@@ -11,6 +11,7 @@ import { issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
+import { shareMeter } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
@@ -92,10 +93,11 @@ export function epicIcon(issue) {
 // epicMark is the mark of an issue in an epic: a Pill that names the epic and opens it; null in none.
 export const epicMark = (org, { epic }) => (epic ? pill(h("span", { class: "issue-mark-words" }, plainSubject(epic.title)),
   { glyph: issueKinds.epic.icon, href: base + issuePath(org, epic).slice(1), "data-nav": "", title: "In epic " + epic.identifier, class: "issue-mark" }) : null);
-// progressWords say how many of an epic's issues are delivered, and progressMeter shows it as a Meter, a bar without words.
+// progressWords say how many of an epic's issues are delivered, and progressMeter shows it as a Meter, with words beside
+// it unless the page says them already; attrs are its attributes.
 export const progressWords = ({ deliveredCount, issueCount }) => deliveredCount + " of " + issueCount;
-export const progressMeter = ({ deliveredCount, issueCount }) => h("span", { class: "meter-share meter-success", "aria-hidden": "true" },
-  h("span", { class: "meter-bar", style: "width: " + (100 * deliveredCount / issueCount).toFixed(1) + "%" }));
+export const progressMeter = (progress, words = progressWords(progress), attrs = {}) =>
+  shareMeter("Issues delivered", progress.deliveredCount / progress.issueCount, words, { tone: "success", fill: true, ...attrs });
 
 // closedStatuses are the statuses that close an issue: Delivered, Canceled and Duplicate.
 const closedStatuses = ["delivered", "canceled", "duplicate"];

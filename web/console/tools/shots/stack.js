@@ -10,7 +10,8 @@ export const { chromium } = createRequire(import.meta.url)("playwright");
 
 export const consoleURL = "https://localhost:" + (process.env.STACK_PORT || 8443);
 export const schemes = ["light", "dark"];
-// pageSets are the pages by set: their paths, and the demo user who sees them, or null for a visitor.
+// pageSets are the pages by set: their paths, the demo user who sees them, or null for a visitor, and with paneOpen, that
+// they show with the conversation pane open.
 export const pageSets = JSON.parse(readFileSync(join(import.meta.dirname, "pages.json"), "utf8"));
 const drawTimeoutMs = 30000;
 
@@ -43,9 +44,10 @@ export async function open(page, path) {
 }
 
 // viewerContext answers a browser context for a page's viewer, in which the scheme alone picks the colours: a theme the
-// demo user saved would draw light and dark the same.
-export async function viewerContext(browser, options) {
+// demo user saved would draw light and dark the same. With paneOpen, the viewer left the conversation pane open.
+export async function viewerContext(browser, { paneOpen = false, ...options }) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", ...options });
+  if (paneOpen) await context.addInitScript(() => { if (window === top) localStorage.setItem("cobranch.pane", "open"); });
   await context.route("**/v1/me/preferences", (route) => route.request().method() === "GET" ? route.fulfill({ json: { theme: "system", version: 1 } }) : route.continue());
   return context;
 }

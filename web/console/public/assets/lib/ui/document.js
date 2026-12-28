@@ -8,7 +8,7 @@ import { h } from "../dom.js";
 // hold, where the component's class starts the selector or one of the selectors it lists, in :is() too: a mention, a link
 // to a branch or an issue with its status, and those that stand in for Starlight's (frames/starlight.js).
 const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+)(?![\w-])/;
-const componentClasses = /^\.(principal(-name)?|avatar(-[a-z0-9]+)*|icon(-spin)?|branch-link|status-icon(-[a-z0-9]+)*|pill(-[a-z]+)?|banner(-[a-z]+)?|card(-[a-z]+)?|steps|tab(-bar)?)(?![\w-])/;
+const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)*|icon(-spin)?|branch-link|status-icon(-[a-z0-9]+)*|pill(-[a-z]+)?|banner(-[a-z]+)?|card(-[a-z]+)?|steps|tab(-bar)?)(?![\w-])/;
 
 // listed are the selectors that selectorText lists: those between its commas, and those of the :is() or :where() that one
 // starts with.

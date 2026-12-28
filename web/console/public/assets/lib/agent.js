@@ -3,19 +3,21 @@
 // to tasks as events, the month's spend report, and the dialogs that make an agent and give one a task.
 
 import { api } from "./api.js";
-import { messageBody } from "./chat.js";
+import { messageNodes } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
-import { principal, principalFace } from "./principal.js";
+import { opensCard, principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
+import { messageBody } from "./ui/conversation.js";
+import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
 import { agentAvatar, agentPill } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
@@ -29,9 +31,8 @@ export const usd = (m) => "$" + (m / 1e6).toLocaleString("en-US", { minimumFract
 // dollars and providerName are lib/modeldata.js's, which the pages that draw spend take from here.
 export { dollars, providerName };
 
-// tokens is a count of tokens as a column of them shows it: millions from a tenth of one, thousands, or a dash for none.
+// tokens is a count of tokens as a column of them shows it: millions from a tenth of one, or thousands.
 export function tokens(n) {
-  if (!n) return "–";
   if (n >= 100000) return (n / 1e6).toFixed(1) + " M";
   return n >= 1000 ? Math.round(n / 1000) + " K" : String(n);
 }
@@ -65,6 +66,14 @@ export const retiredWord = (a) => a.retiredAt ? statusWord("neutral", "archive",
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
+
+// agentCell is the cell of a table that names agent a of org: its avatar beside its name over line, all a link to its
+// page that opens its card. state is its avatar's, on a page that shows who works.
+export const agentCell = (org, a, line, { state, ...attrs } = {}) => cell(opensCard(cellLed(agentAvatar(a.name || a.displayName, { size: 32, state }),
+  cellLines(a.name || a.displayName, line), { href: agentPage(org, a.id), "data-nav": "" }), a, { agent: true, org }), attrs);
+// heldCell is the cell beside it for what the agent holds, such as its secrets, in code on one line: nothing, a dash
+// unless it says it better, when it holds none.
+export const heldCell = (held, nothing) => (held ? codeCell(held, { cut: true }) : cell(cellNothing(nothing)));
 // taskPage is the address of a task's page, under its agent's: t's own agent's, or agent's for a task that doesn't name
 // it (TaskCost).
 export const taskPage = (org, t, agent) => agentPage(org, t.agent ? t.agent.id : agent) + "/tasks/" + t.number;
@@ -277,11 +286,11 @@ function factsCard(a, providers, report) {
 function activityCard(a, tasks) {
   const latest = events(tasks).slice(0, 5);
   const rendered = (e) => e.kind === "succeeded" && e.task.summaryHTML;
-  const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageBody(e.task.summaryHTML)]
+  const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageNodes(e.task.summaryHTML)]
     : eventParts(e, true, principal);
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
-  const event = (e) => h("span", { class: "fact-row-clamp chat-message-body", title: title(e) }, parts(e));
+  const event = (e) => messageBody(parts(e), { small: true, class: "fact-row-clamp", title: title(e) });
   return card("Activity", "", latest.length ? h("div", { class: "agent-facts agent-activity" }, latest.map((e) => fact(ago(e.at), event(e))))
     : emptyState("activity", "No activity yet", a.name + " has not run a task."));
 }

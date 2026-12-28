@@ -2,11 +2,12 @@ import { annotationStatuses } from "../lib/annotations.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { branchStatuses } from "../lib/branchdata.js";
 import { h } from "../lib/dom.js";
-import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
+import { conversationSpecimens } from "../lib/conversationspecimens.js";
+import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateWord, blockedByMark, propertyIcon } from "../lib/issues.js";
+import { agentStateWord, blockedByMark, progressMeter, propertyIcon } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
 import { visibilityPill } from "../lib/organization.js";
 import { answerLine } from "../lib/plan.js";
@@ -19,10 +20,11 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
+import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
-import { agentAvatar, machineAvatar, personAvatar, unclaimedAvatar } from "../lib/ui/people.js";
-import { key, pill, statusIcon, statusWord } from "../lib/ui/status.js";
+import { agentAvatar, machineAvatar, personAvatar } from "../lib/ui/people.js";
+import { key, pill, statusIcon } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
@@ -71,8 +73,8 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -214,12 +216,6 @@ function tabs() {
     h("div", { class: "tab-bar", role: "tablist" }, tab("Overview", true), tab("Commits", false, "12"), tab("Files"), tab("Chat", false, "3")));
 }
 
-function steps() {
-  return section("Steps", "Steps number what to do in order, in an MDX page or an issue's description. Each step's number sits in a circle, with a line down to the next step.",
-    [["Steps, Steps/Item", ".steps"]],
-    h("div", { class: "steps" }, h("ol", {}, ["Push the branch.", "Wait for its jobs to pass.", "Turn on auto-merge."].map((step) => h("li", {}, step)))));
-}
-
 function menus() {
   const item = (glyph, label, extra = {}, ...after) => h("button", { class: "menu-item", type: "button", role: "menuitem", ...extra }, icon(glyph), label, ...after);
   // several is a check button over three roles whose save only pauses, so the specimen shows its saving state.
@@ -251,23 +247,8 @@ h("div", { class: "issue-card-labels" }, pill("security", { tone: "warning" }), 
 h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" }, "feature/push-worker"), h("span", {}, "Reviewed")));
 // epicLine leads an epic's key with the icon that tells it from an issue.
 const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " epic-icon"; return [el, keyLink(key)]; };
-// progress is how far an epic is, as a cell and a card show it: a Meter, percent of it full, then the words for it.
-const progress = (percent, words) => [h("span", { class: "meter-share meter-success" }, h("span", { class: "meter-bar", style: "width: " + percent + "%" })), h("span", {}, words)];
-// groupRow is a Table/Group row specimen: a group of a tree table at level 1 or 2, open or closed.
-const groupRow = (level, open, label, count) => h("tr", { class: "table-group-row" + (level === 2 ? " table-group-row-level-2" : "") }, h("td", { colspan: "3" },
-  h("button", { class: "table-group-toggle", type: "button", "aria-expanded": String(open) }, icon(open ? "chevron-down" : "chevron-right"),
-    h("span", { class: "table-group-label" }, label), h("span", { class: "table-group-count" }, String(count)))));
-
-function tables() {
-  const rows = [["feature/push-worker", branchStatuses.processing, personAvatar("Noa Levi"), "Noa Levi", "2 minutes ago"],
-    ["agent/eng-212-annotations", branchStatuses.ready, agentAvatar("Reviewer"), "Reviewer", "1 hour ago"],
-    ["fix/sign-in-redirect", branchStatuses.blocked, unclaimedAvatar("Dana Mor"), "Dana Mor", "Yesterday"]];
-  return section("Tables", "Tables list objects of one kind: branches, commits, members. Header cells sit on bg/sunken; body rows are divided by border/default and hovered. SHAs, paths and branch names are mono. A cell may hold a Pill, an avatar or a button instead of text.",
-    [["Table/Header cell, Table/Cell", ".table"], ["Kind=Muted", ".cell-muted"], ["Kind=Mono", ".cell-mono"]],
-    h("table", { class: "table" }, h("thead", {}, h("tr", {}, ["Branch", "Status", "Author", "Updated"].map((t) => h("th", {}, t)))),
-      h("tbody", {}, rows.map(([branch, status, avatar, who, when]) => h("tr", {}, h("td", { class: "cell-mono" }, branch), h("td", {}, statusPill(status)),
-        h("td", {}, h("span", { class: "cell-person" }, avatar, who)), h("td", { class: "cell-muted" }, when))))));
-}
+// progress is how far an epic is, as a card shows it.
+const progress = progressMeter({ deliveredCount: 2, issueCount: 5 });
 
 function surfaces() {
   const close = () => iconButton("x", "Close");
@@ -300,30 +281,6 @@ function surfaces() {
     h("header", { class: "page-header" }, h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, "Page title"),
       h("p", { class: "page-header-description" }, "One line on what the page holds or where it stands.")),
       h("div", { class: "page-header-actions" }, secondaryButton("Secondary"), primaryButton("Primary", { glyph: "plus" }))));
-}
-
-// figures are a Stat in each tone a counter takes, and a Chart/Bars of the last fortnight in each of its tones.
-function figures() {
-  const fortnight = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - 13 + i);
-    return { date: day(d), value: [3, 6, 4, 8, 7, 10, 5, 12, 9, 14, 10, 7, 12, 16][i] };
-  });
-  const chart = (title, tone) => {
-    const card = bars(title, tone, fortnight.reduce((n, d) => n + d.value, 0) + " in 14 days", fortnight, (d) => d.value, (d) => d.value + " tasks");
-    card.classList.add("specimens-card");
-    return card;
-  };
-  const today = fortnight.map((d, i) => ({ ...d, value: i === fortnight.length - 1 ? 7 : 0 }));
-  const single = bars("Tasks per day", "ai", "7 in 14 days", today, (d) => d.value, (d) => d.value + " tasks");
-  single.classList.add("specimens-card");
-  return section("Figures", "Counters and charts of what an organization did. A Stat is a counter on the surface: its label with an icon, its value, and words that say more, a Status word when they ask for attention. A Chart/Bars is a card of a value by day, a bar a day in Info, AI or Accent, its total in the header; pointing at a bar or focusing it turns it fg/default and says its day and value. While at most one day has a value, it shows a counter of it over its day instead of a lone bar.",
-    [["Stat", ".stat .stat-label .stat-value .stat-said"], ["Chart/Bars", ".chart-bars .chart-bars-plot .chart-bars-bar .chart-bars-axis .chart-bars-tooltip .chart-bars-counter .chart-bars-counter-value .tone-ai .tone-accent"]],
-    h("div", { class: "specimens-fields" }, stat("Open issues", "circle-dot", "24", "+3 this month"),
-      stat("Branches ready", "git-branch", "3", statusWord(branchStatuses.blocked.tone, branchStatuses.blocked.icon, "2 blocked", { size: "s" })),
-      stat("Agents working", "bot", "2 of 3", statusWord("ai", "clock", "5 tasks queued", { size: "s" }))),
-    h("div", { class: "specimens-row" }, chart("Tasks per day", "ai"), chart("Spend per day", "accent"), chart("Job minutes per day", "info")),
-    h("div", { class: "specimens-row" }, single));
 }
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
@@ -359,24 +316,17 @@ function patterns() {
   return section("Patterns", "Rows that recur across screens, composed from the components above. Lists are rows on bg/surface inside a border/default card with radius/4xl; each row is divided by border/default.",
     [["Commit row", ".commit-row .row-branch"], ["Annotation row", ".annotation-row"], ["Branch row", ".branch-row .row-name"], ["Archived branch row", ".archived-branch-row .row-name"], ["Repository row", ".repository-row"], ["Issue row", ".issue-row"], ["Member row", ".member-row"], ["the list", ".list .row-text .row-title .row-meta"],
       ["Section header", ".section-header .section-header-title .section-header-description"], ["Filters", ".filters .filters-count"], ["Card/Row", ".card-row .card-row-wrapped .card-row-text .card-row-title .card-row-meta .card-row-actions .card-row-label"],
-      ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Meter", ".meter .meter-share .meter-bar .meter-warning .meter-danger .meter-success"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["Table/Cell Number, Actions, Two lines", ".cell-number .cell-actions .cell-two-lines"], ["Table/Cell Issue, Person, Unassigned, Branch", ".cell-issue .issue-key-link .cell-issue-subject .cell-person .cell-unassigned .cell-branch"],
-      ["Table/Cell Menu, Pills, Progress", ".cell-menu .cell-pills .cell-progress"], ["an epic's icon", ".epic-icon"], ["Table/Group header", ".table-group-header .table-group-label .table-group-count"],
-      ["Table/Group row", ".table-group-row .table-group-row-level-2 .table-group-toggle"], ["a column's resize edge", ".table-resize"],
-      ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-progress .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
-      ["Table/Row Muted, Selected, Dragging", ".row-muted .row-selected .row-dragging"], ["Drop line", ".drop-line-before .drop-line-after"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
+      ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Resize handle", ".resize-handle .resize-handle-grip"],
+      ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
+      ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
+      ["Drop line", "dropLineClasses"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
-      ["Run/Step row", ".step-row .step-row-name .step-row-time .step-row-quiet"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     h("ul", { class: "list" },
       h("li", { class: "commit-row" }, personAvatar("Noa Levi", { size: 24 }), text("Hand pushes to the push worker before returning", "Noa Levi committed 12 minutes ago"),
         h("a", { class: "row-branch", href: "#" }, icon("archive"), "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker"), h("span", { class: "row-icons" }, [annotationStatuses.successful, annotationStatuses.successful, annotationStatuses.in_progress].map((s) => statusIcon(s.tone, s.icon, s.word))),
         h("code", { class: "row-mono" }, "9f3c2e1"), iconButton("copy", "Copy the SHA"))),
     h("ul", { class: "list" }, Object.values(annotationStatuses).map(annotation)),
-    h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Steps"), h("span", { class: "card-meta" }, "4m 12s")),
-      [["circle-check", "success", "cobranch-checkout", "6s"], ["circle-x", "danger", "test", "2m 40s", true], ["loader-circle", "info", "build", "17s"], ["circle-dashed", null, "deploy"], ["file-code", null, "Definition"]]
-        .map(([glyph, tone, name, time, selected]) => h("a", { class: "step-row" + (tone ? "" : " step-row-quiet"), href: "#", "aria-current": String(Boolean(selected)) },
-          tone ? statusIcon(tone, glyph) : icon(glyph), h("span", { class: "step-row-name" }, name), time ? h("span", { class: "step-row-time" }, time) : null))),
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
     h("div", { class: "specimens-row" }, [["merged", "#398"], ["success", "kfirs/website#87"], ["danger", "#412"], ["info", "#415"], ["neutral", "#416"]].map(([tone, reference]) =>
@@ -416,41 +366,13 @@ function patterns() {
       h("footer", { class: "card-footer" }, secondaryButton("Discard"), primaryButton("Save"))),
     ["success", "danger"].map((t) => h("section", { class: "card card-" + t }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, t === "success" ? "Key made" : "Danger zone")),
       h("div", { class: "card-body" }, t === "success" ? "A card that announces a thing done, shown once." : "Steps that can't be undone."))),
-    h("section", { class: "card" }, [["", 0.41, "1,240 of 3,000"], [" meter-warning", 0.87, "2,610 of 3,000"], [" meter-danger", 1, "3,000 of 3,000"], [" meter-success", 1 / 3, "1 of 3", "Files viewed"]].map(([t, share, value, label = "Job minutes"]) =>
-      h("div", { class: "card-row" }, h("div", { class: "meter" + t }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), h("span", { class: "meter-value" }, value)),
-        h("div", { class: "meter-track" }, h("span", { class: "meter-bar", style: "width: " + share * 100 + "%" })), h("div", { class: "meter-share" + t }, h("span", { class: "meter-bar", style: "width: " + share * 100 + "%" })))))),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
-    h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), h("th", { class: "cell-number" }, "Total"), h("th", { "aria-label": "Actions" }))),
-      h("tbody", {}, h("tr", {}, h("td", { class: "cell-two-lines" }, h("span", {}, "deploy-bot"), h("code", {}, "cbk_…3hWH")), h("td", { class: "cell-number" }, "1.2 GiB"),
-        h("td", { class: "cell-actions" }, ghostButton("Rotate", { size: "xs" }), ghostButton("Revoke", { size: "xs" }))),
-        h("tr", { class: "row-muted" }, h("td", { class: "cell-two-lines" }, h("span", {}, "old-bot"), h("code", {}, "cbk_…9QxA")), h("td", { class: "cell-number" }, "revoked yesterday"), h("td", {})),
-        h("tr", {}, h("td", { class: "cell-two-lines" }, icon("folder-git-2"), h("code", {}, "website"), h("span", {}, "The project's website and its docs, which a two-line cell with an icon truncates.")),
-          h("td", { class: "cell-number" }, "4 · 2 ready"), h("td", {})),
-        h("tr", { class: "row-selected" }, h("td", {}, "The row a pane shows"), h("td", { class: "cell-number" }, "340 MiB"), h("td", {})),
-        h("tr", { class: "drop-line-before" }, h("td", {}, "The row a dragged one would come before"), h("td", { class: "cell-number" }, "12 MiB"), h("td", {})),
-        h("tr", { class: "row-dragging" }, h("td", {}, "The row being dragged"), h("td", { class: "cell-number" }, "7 MiB"), h("td", {})))),
-    h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Issue"), h("th", {}, "Assignee"), h("th", {}, "Branch"))),
-      h("tbody", {}, h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, issueStatusIcon(issueStatuses.in_review), keyLink("KF-42"),
-        h("span", { class: "cell-issue-subject" }, "Show pushes in the UI before the Git client returns"), pill("Git", { tone: "info" }))),
-        h("td", {}, h("span", { class: "cell-person" }, personAvatar("Noa Levi"), "Noa Levi")), h("td", { class: "cell-mono" }, h("span", { class: "cell-branch" }, h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))),
-        h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, issueStatusIcon(issueStatuses.canceled), keyLink("KF-51"), h("span", { class: "cell-issue-subject" }, "Public repositories"))),
-          h("td", {}, h("span", { class: "cell-unassigned" }, "Unassigned")), h("td", {}, h("span", { class: "cell-unassigned" }, "–"))))),
-    h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Issue"), h("th", { style: "min-width: 160px" }, "Progress"))),
-      h("tbody", {}, h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, epicLine("KF-70"), h("span", { class: "cell-issue-subject" }, "Sign in with a passkey"))),
-        h("td", {}, h("span", { class: "cell-progress" }, progress(40, "2 of 5")))))),
-    h("div", { class: "table-group-header" }, issueStatusIcon(issueStatuses.in_progress), h("span", { class: "table-group-label" }, "In progress"), h("span", { class: "table-group-count" }, "2")),
-    h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", { draggable: "true" }, "Issue", h("span", { class: "table-resize", "aria-hidden": "true" })), h("th", {}, "Status"), h("th", {}, "Labels"))),
-      h("tbody", {}, groupRow(1, true, "Todo", 1), groupRow(2, true, "Noa Levi", 1),
-        h("tr", {}, h("td", {}, h("span", { class: "cell-issue" }, keyLink("KF-55"), h("span", { class: "cell-issue-subject" }, "CLI login"))),
-          h("td", { class: "cell-menu" }, valueButton([propertyIcon("status", "todo", 14), h("span", {}, "Todo")], { size: "xs" })),
-          h("td", {}, h("span", { class: "cell-pills" }, pill("cli", { tone: "info" }), pill("docs")))),
-        groupRow(1, false, "Backlog", 2))),
     h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
       h("div", { class: "board-cell" }, h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, epicLine("KF-70"), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, "Sign in with a passkey"),
-        h("div", { class: "issue-card-progress" }, progress(40, "2 of 5"))),
+        progress),
       h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, keyLink("KF-71")), h("span", { class: "issue-card-title" }, "Keep a passkey for each person"),
         h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
-      h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " drop-line-after"))),
+      h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " " + dropLineClasses.after))),
     h("section", { class: "card" }, h("div", { class: "facts" },
       h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Status"), h("div", { class: "fact-value" }, valueButton([propertyIcon("status", "in_progress", 14), "In progress"], { size: "xs", menu: true }))),
       h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Priority"), h("div", { class: "fact-value" }, valueButton(h("span", { class: "fact-mixed" }, "Mixed"), { size: "xs", glyph: "ellipsis", menu: true }))),
@@ -469,8 +391,8 @@ function patterns() {
       h("div", { class: "file-row-text" }, h("a", { class: "file-row-name", href: "#" }, name), h("span", { class: "file-row-meta" }, meta)),
       h("div", { class: "file-row-actions" }, pill(open ? "Everyone who reads this issue" : "Its own access", { glyph: open ? "users" : "lock" }),
         open ? null : ghostButton("Open to readers", { size: "xs" }), iconButton("ellipsis", "More for " + name))))),
-    h("ul", { class: "list" }, [["Builder", "Implementing KF-57 on agent/kf-57-annotation-api", "working", "ai", "loader-circle", "Working"], ["Researcher", "Waiting for a task", "free", "neutral", "circle", "Idle"]]
-      .map(([name, does, state, tone, glyph, word]) => h("li", { class: "agent-row" }, agentAvatar(name, { size: 24, state }), text(name, does), statusWord(tone, glyph, word)))),
+    h("ul", { class: "list" }, [["Builder", "Implementing KF-57 on agent/kf-57-annotation-api", "working", "ai", "loader-circle", "Working"], ["Reviewer", "Reviews every push", "present", "ai", "eye", "Watching"],
+      ["Researcher", "Waiting for a task", "free", "neutral", "circle", "Idle"]].map(([name, does, state, tone, glyph, word]) => h("li", { class: "agent-row" }, agentAvatar(name, { size: 24, state }), text(name, does), pill(word, { tone, glyph })))),
     agentAtWork(), h("section", { class: "card" }, h("div", { class: "card-body" }, planAnswers())),
     h("ul", { class: "list" }, [["circle-x", "danger", "dana", true, ["Hasn’t reviewed ", commitSample("9f3c2e1")], null],
       ["circle-alert", "warning", "Security", true, ["Changes requested on ", commitSample("9f3c2e1"), " · task #14"], "Review again"],

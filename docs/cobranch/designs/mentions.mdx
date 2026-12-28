@@ -38,7 +38,7 @@ Usernames are live ([usernames](./usernames.mdx)): every person and every agent 
 
 - **Written** as `@` and a username at the start of a word, in any case (`@Dana` is `@dana`): not inside a word (`dana@example.com` is an email), a link, inline code or a code block.
 - **Names** a member of the text's organization or one of its agents, an organization's or a repository's. Any other username stays as written, so a text never says who holds a name outside the organization, nor whether anyone does.
-- **Shows** as every person and agent shows in the Console: its avatar and name, a link to its address, opening its card on hover or focus. The stored text keeps `@dana`, which the API returns as written; the rendered HTML carries the mention.
+- **Shows** as every person and agent shows in the Console: its avatar and name, an agent's name in violet, a link to its address, opening its card on hover or focus. The stored text keeps `@dana`, which the API returns as written; the rendered HTML carries the mention.
 - **Resolved when read.** A rename shows at once; an old `@name` then names whoever in the organization holds it now, or nobody.
 - **Read by everyone who reads the text,** visitors to a public repository included: they already read the names of the organization's members and agents ([public access](./public-access.mdx#who-sees-what)).
 - **Can't be forged.** The server finds mentions in the text of the HTML it has already sanitized, outside links and code, so a writer's own HTML can't make something look like one.

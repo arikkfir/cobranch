@@ -1,5 +1,5 @@
 // A branch's chat's threads on the lines of its diff, as Branch · Files changed draws them: each thread about a line
-// shows under that line (Comment), drawn as the conversation pane draws it (lib/chat.js threadBoard): its messages
+// shows under that line (Diff thread), drawn as the conversation pane draws it (lib/chat.js threadBoard): its messages
 // oldest first, then Reply, Resolve and Open in conversation. A resolved thread folds to a row. A thread is drawn where
 // the API says its lines are in the branch's diff now (its position), which follows them from the commit it names
 // through every push. One whose lines were rewritten since shows under the lines that took their place, folded as

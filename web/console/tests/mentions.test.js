@@ -1,7 +1,12 @@
+// Tests of mentions: finding and writing one as it is typed (lib/mentiondata.js), and drawing one that a text holds, on
+// the page and in a rendered document's frame (lib/principal.js). Run with `node --test web/console/tests/`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-
+import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
 import { mentionAt, mentionChoices, withMention } from "../public/assets/lib/mentiondata.js";
+import { mention, mentionsIn } from "../public/assets/lib/principal.js";
+import { setAgents } from "../public/assets/lib/state.js";
 
 test("mentionAt finds the mention being typed before the caret, where the API would find one", () => {
   const cases = [
@@ -60,4 +65,24 @@ test("withMention writes the mention out as @username and a space, caret after i
     { name: "the rest of the word replaced", value: "@rxyz, hi", start: 0, caret: 2, want: { value: "@ron , hi", caret: 5 } },
   ];
   for (const c of cases) assert.deepEqual(withMention(c.value, c.start, c.caret, "ron"), c.want, c.name);
+});
+
+test("a mention draws whom it names, an agent in violet", async (t) => {
+  setAgents({ slug: "acme" }, [{ id: "a1", name: "Builder", username: "builder" }], true);
+  // written is the link that the API writes for a mention.
+  const written = ({ id, name, username, kind }) => Object.assign(h("a", { class: "mention", href: "https://console.test/@" + username }, name), { dataset: { id, username, kind } });
+  const cases = [
+    { name: "a person", who: { id: "p1", name: "Noa Levi", username: "noa", kind: "user" }, want: { names: "mention principal", href: "/@noa", face: "avatar avatar-20 avatar-person", name: "Noa Levi" } },
+    { name: "an agent of the organization", who: { id: "a1", name: "Builder", username: "builder", kind: "agent" }, want: { names: "mention mention-agent principal", href: "/acme/agents/a1", face: "avatar avatar-20 avatar-agent avatar-agent-present", name: "Builder" } },
+    { name: "an agent of another", who: { id: "a9", name: "Scout", username: "scout", kind: "agent" }, want: { names: "mention mention-agent principal", href: "/@scout", face: "avatar avatar-20 avatar-agent avatar-agent-present", name: "Scout" } },
+  ];
+  const drawn = (el) => ({ names: el.className, href: el.getAttribute("href"), face: el.children[0].className, name: el.children[1].textContent });
+  for (const { name, who, want } of cases) {
+    await t.test(name + ", on the page", () => assert.deepEqual(drawn(mention(written(who))), want));
+    await t.test(name + ", in a document's frame", () => {
+      const a = written(who), body = h("body", {}, h("p", {}, "Thanks ", a));
+      mentionsIn({ contentDocument: { querySelectorAll: (selector) => body.querySelectorAll(selector), createElement: (tagName) => h(tagName), importNode: (node) => node } });
+      assert.deepEqual(drawn(a), want);
+    });
+  }
 });

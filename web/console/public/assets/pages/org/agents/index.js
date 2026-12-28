@@ -1,13 +1,12 @@
 import { api } from "../../../lib/api.js";
-import { agentPage, agentWord, spendReport, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
+import { agentCell, agentWord, spendReport, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural, shownTask } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
-import { opensCard } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { recount } from "../../../lib/tabs.js";
 import { emptyState } from "../../../lib/ui/containers.js";
-import { agentAvatar } from "../../../lib/ui/people.js";
+import { cell, cellNothing, codeCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Agents", order: 0 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt).length);
@@ -33,24 +32,23 @@ async function showAgents(org, main) {
   const monthly = new Map((report ? report.agents : []).map((s) => [s.agent.id, s.tasks]));
   const row = (a) => {
     const t = on.get(a.id);
-    return h("tr", { "data-filter": (a.name + " " + a.description).toLowerCase() },
-      h("td", {}, opensCard(h("a", { class: "agents-agent", href: agentPage(org, a.id), "data-nav": "" }, agentAvatar(a.name, { size: 32, state: t ? "working" : "free" }),
-        h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
-      h("td", { class: a.model ? "cell-mono" : "cell-muted" }, a.model || "Not set"),
-      h("td", {}, agentWord(!!t)),
-      h("td", {}, t ? taskLink(org, t, "", "#" + t.number + " " + taskTitle(t)) : h("span", { class: "cell-muted" }, "—")),
-      h("td", { title: "Tasks it was given this month" }, report ? String(monthly.get(a.id) || 0) : "–"));
+    return tableRow([
+      agentCell(org, a, a.description, { state: t ? "working" : "free", wide: true }),
+      a.model ? codeCell(a.model) : cell(cellNothing("Not set")),
+      cell(agentWord(!!t)),
+      cell(t ? taskLink(org, t, "", "#" + t.number + " " + taskTitle(t)) : cellNothing()),
+      numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing(), { title: "Tasks it was given this month" })],
+    { "data-filter": (a.name + " " + a.description).toLowerCase() });
   };
   if (!agents.length) {
     main.replaceChildren(h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent.")));
     return follow();
   }
   const rows = agents.map(row);
-  const table = h("table", { class: "table agents-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Agent"), h("th", {}, "Model"), h("th", {}, "Status"),
-    h("th", {}, "Working on"), h("th", {}, "Tasks"))), h("tbody", {}, rows));
+  const listing = table("Agents", ["Agent", "Model", "Status", "Working on", { name: "Tasks", number: true }], tableBody(rows), { fixed: true, cut: true, class: "agents-table" });
   const none = h("p", { class: "filters-count", hidden: true }, "No agent matches.");
-  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter agents", rows, table, none),
+  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter agents", rows, listing, none),
     h("span", { class: "filters-count" }, plural(agents.length, "agent") + " · " + on.size + " working")),
-  table, none);
+  listing, none);
   follow();
 }

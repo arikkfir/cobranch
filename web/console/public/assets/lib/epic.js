@@ -15,6 +15,7 @@ import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
 import { cardNote } from "./ui/containers.js";
+import { selectedRowClass } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 
 // everyIssue is the definition of the list of an epic's issues: every one, in the epic's own order.
@@ -33,7 +34,7 @@ export function epicHead(page, kind, words = null) {
   const meta = progress ? progressWords(progress) + " delivered" : words;
   const title = h("h2", { class: kind === "card" ? "card-title" : "section-header-title" }, "Issues");
   return [h("header", { class: kind + "-header" }, title, meta ? h("span", { class: "card-meta" }, meta) : null, holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null),
-    ...(progress ? [h("div", { class: "epic-meter" }, progressMeter(progress))] : [])];
+    ...(progress ? [progressMeter(progress, null, { class: "epic-meter" })] : [])];
 }
 
 // epicIssues is the Issues card of page's issue, an epic (lib/issue.js issueContext), in the side panel, scroller, which
@@ -43,7 +44,7 @@ export function epicHead(page, kind, words = null) {
 export function epicIssues({ org, can, choices, issue: { number } }, scroller) {
   const head = h("div", {});
   const t = createGroups({ org, can, choices, epic: { number }, fail: (err) => page.fail(err), scroller, followKind: "epic", root: h("div", { class: "epic-issues" }), box: () => h("div", {}),
-    itemOf: (_, i) => issueCardRow(org, i), selectedClass: "row-selected", onCount: () => null, sync: (_, first) => sync(first) });
+    itemOf: (_, i) => issueCardRow(org, i), selectedClass: selectedRowClass, onCount: () => null, sync: (_, first) => sync(first) });
   const el = h("section", { class: "card" }, head, t.root);
   let page = null;
 
