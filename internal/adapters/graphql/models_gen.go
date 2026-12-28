@@ -1617,7 +1617,7 @@ type IssueInput struct {
 	Priority *IssuePriority `json:"priority,omitempty"`
 	// NONE when left out.
 	Estimate *IssueEstimate `json:"estimate,omitempty"`
-	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing.
+	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly), and an issue in BACKLOG or TODO moves to IN_PROGRESS. An agent an epic is assigned to starts nothing.
 	AssigneeID *string `json:"assigneeID,omitempty"`
 	// The repository it belongs to, one of the organization's where the viewer holds issues.write, or that they read for an import. Whoever reads the repository's issues reads it.
 	RepositoryID string `json:"repositoryID"`
@@ -1659,7 +1659,7 @@ type IssuePatch struct {
 	Status   *IssueStatus   `json:"status,omitempty"`
 	Priority *IssuePriority `json:"priority,omitempty"`
 	Estimate *IssueEstimate `json:"estimate,omitempty"`
-	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
+	// One of the organization's members who reads the issues of its repository (BAD_USER_INPUT, assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (issueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (BAD_USER_INPUT, assignee.readonly), and an issue in BACKLOG or TODO moves to IN_PROGRESS. An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
 	AssigneeID graphql.Omittable[*string] `json:"assigneeID,omitempty"`
 	// The repository it moves to, one of the organization's where the viewer holds issues.write. null is refused (BAD_USER_INPUT, repository.required), since every issue belongs to one.
 	RepositoryID graphql.Omittable[*string] `json:"repositoryID,omitempty"`

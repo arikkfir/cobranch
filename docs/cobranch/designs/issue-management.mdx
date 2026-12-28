@@ -199,7 +199,7 @@ The sidebars and the facts differ because the local installation has other data.
 ```mermaid
 flowchart TD
   backlog(["Backlog"]) --> todo(["Todo"])
-  todo -->|"a branch<br/>is pushed"| prog(["In progress"])
+  todo -->|"a branch is pushed, or<br/>an agent is assigned"| prog(["In progress"])
   prog -->|"every branch left has<br/>a review, or is merged"| rev(["In review"])
   rev -->|"every branch left is merged,<br/>and one of them fixes it"| merged(["Merged"])
   merged -->|"every branch left<br/>is delivered"| delivered(["Delivered"])
@@ -210,7 +210,7 @@ flowchart TD
   class delivered,canceled,duplicate closed
 ```
 
-The diagram draws the usual path only. "Every branch left" leaves out the branches archived unmerged. A branch moves an issue from Backlog as it does from Todo. Branches cancel an issue from In review too. A person marks an issue a duplicate, or Blocked, from any status. [Branches drive the status](#branches-drive-the-status) has the whole rule.
+The diagram draws the usual path only. "Every branch left" leaves out the branches archived unmerged. A branch, and [an agent's assignment](./issues.mdx#agents), move an issue from Backlog as they do from Todo. Branches cancel an issue from In review too. A person marks an issue a duplicate, or Blocked, from any status. [Branches drive the status](#branches-drive-the-status) has the whole rule.
 
 The three statuses with a thick border close an issue. Solid arrows are the usual path. Dashed arrows are the two other ways an issue closes, and the way into Blocked and out of it.
 
@@ -218,7 +218,7 @@ The three statuses with a thick border close an issue. Solid arrows are the usua
 | ----------- | ------------- | --------------------------------------------- | ------ | -------------- |
 | Backlog     | `backlog`     | Known, not planned                            | Open   | A person       |
 | Todo        | `todo`        | Planned, not started                          | Open   | A person       |
-| In progress | `in_progress` | A branch works on it                          | Open   | Its branches   |
+| In progress | `in_progress` | A branch or an agent works on it              | Open   | Its branches   |
 | Blocked     | `blocked`     | Its work waits for something else             | Open   | A person       |
 | In review   | `in_review`   | Every branch left has a review, or is merged  | Open   | Its branches   |
 | Merged      | `merged`      | Its work is in `main` and waits for delivery  | Open   | Its branches   |

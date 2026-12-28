@@ -16318,7 +16318,7 @@ components:
         assigneeID:
           type: string
           format: uuid
-          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (400 assignee.readonly). An agent an epic is assigned to starts nothing.
+          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads. The agent then plans, which takes issues.write on the issue (400 assignee.readonly), and an issue in backlog or todo moves to in_progress. An agent an epic is assigned to starts nothing.
         repositoryID:
           type: string
           format: uuid
@@ -16426,7 +16426,7 @@ components:
         assigneeID:
           type: [string, "null"]
           format: uuid
-          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (400 assignee.readonly). An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
+          description: One of the organization's members who reads the issues of its repository (400 assignee.unreadable), or one of its agents that does, which takes agents.assign too and starts the agent's drive (getIssueDrive), in its repository, which the viewer then reads; or null for nobody. The agent then plans, which takes issues.write on the issue (400 assignee.readonly), and an issue in backlog or todo moves to in_progress. An agent an epic is assigned to starts nothing. Moving the issue from an agent, or closing it, ends the agent's drive; naming the agent again, once the issue is open, starts another.
         repositoryID:
           type: [string, "null"]
           format: uuid
