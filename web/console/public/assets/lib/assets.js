@@ -30,13 +30,13 @@ const tabsDir = /^pages\/(?:org|repo)\/[a-z0-9-]+\/$/;
 // load links the Console's stylesheets, fonts.css, tokens.css, console.css and components.css first and then each
 // directory's in turn, so the order of their rules is the same on every load, and imports every page, so a session runs
 // one release's modules throughout. filesByDir holds the files of each directory, by its path under assets, as the
-// Console's page names them: the four below, and every directory of a page's tabs, which the page names without a
+// Console's page names them: the five below, and every directory of a page's tabs, which the page names without a
 // list here.
 export async function load(filesByDir) {
   const filesOf = (dir, extension) => (filesByDir[dir] || []).filter((f) => f.endsWith(extension)).sort();
   const tabDirs = Object.keys(filesByDir).filter((dir) => tabsDir.test(dir)).sort();
   const sheets = ["fonts.css", "tokens.css", "console.css", "components.css",
-    ...["lib/", "pages/", "pages/org/", "pages/repo/", ...tabDirs].flatMap((dir) => filesOf(dir, ".css").map((f) => dir + f))];
+    ...["lib/", "lib/ui/", "pages/", "pages/org/", "pages/repo/", ...tabDirs].flatMap((dir) => filesOf(dir, ".css").map((f) => dir + f))];
   const pages = (dir, into) => Promise.all(filesOf(dir, ".js").map(async (f) => [f === "index.js" ? "" : f.slice(0, -3), await import(new URL(dir + f, assets).href)]))
     .then((loaded) => loaded.forEach(([part, module]) => into.set(part, module)));
   const consoleModules = new Map();

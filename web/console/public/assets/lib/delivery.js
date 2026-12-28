@@ -17,6 +17,7 @@ import { candidateParts, duration, ratesLine } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
+import { pill, statusWord } from "./ui/status.js";
 
 // A delivery's page (Delivery · Dry run, Delivery · Root failed): what it delivered and how it went, and its roots
 // beside the selected one's card, made for its kind (lib/deliveryroots.js), and its log.
@@ -113,11 +114,11 @@ export async function deliveryPage(ctx) {
   return [h("div", { class: "run-page" }, header, body)];
 }
 
-// stateBadge is a delivery's state as a Badge draws it, why in its tooltip.
+// stateBadge is a delivery's state as a pill, why in its tooltip.
 function stateBadge(d) {
   const [glyph, tone, word] = d.kind === "teardown" && !ended(d) ? ["trash-2", "info", "Deleting"] : deliveryGlyphs[d.state];
   const said = capitalized(doing(d));
-  return h("span", { class: "badge tone-" + (tone || "neutral"), title: d.reason && !said ? capitalized(plainText(d.reason)) : null }, icon(glyph), said || word);
+  return pill(tone || "neutral", glyph, said || word, d.reason && !said ? capitalized(plainText(d.reason)) : null);
 }
 
 // metaLine is the line under a delivery's title: its branch, or the tag it delivers, and its commit, linked, then the
@@ -290,7 +291,7 @@ function rootLogHeader(path, d, r, log, streamed) {
   const hasText = streamed ? Boolean(log && log.count) : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, rootName(r)),
     meta ? h("span", { class: "card-meta" }, meta) : null,
-    live ? h("span", { class: "badge-quiet tone-info" }, "Live") : null,
+    live ? statusWord("info", "Live") : null,
     hasText ? h("a", { class: "btn btn-ghost btn-sm", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }, "Raw") : null);
 }
 

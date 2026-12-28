@@ -6,6 +6,7 @@ import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
 // maxHeaders is the most headers a webhook's posts carry, as the API holds them.
@@ -40,9 +41,8 @@ const newestDelivery = (path) => readTagged(path).catch((err) => ([403, 404].inc
 // lastDelivery is a webhook's Last delivery cell: how its newest delivery stands and when, or that it has none.
 function lastDelivery(d) {
   if (!d) return h("td", { class: "cell-muted" }, "None yet");
-  const [word, tone] = standingOf(d);
   const at = d.state === "pending" ? (d.attemptCount ? "next at " + clock(d.dueAt) : "queued " + fromNow(d.queuedAt)) : fromNow(d.endedAt || d.queuedAt);
-  return h("td", {}, h("div", { class: "webhook-last" }, h("span", { class: "badge-quiet tone-" + tone }, word), h("span", { class: "cell-muted" }, at)));
+  return h("td", {}, h("div", { class: "webhook-last" }, statusWord(...standingOf(d)), h("span", { class: "cell-muted" }, at)));
 }
 
 // webhooksSections lists the webhooks at path, an organization's or a repository's, each with its receiver, how it
@@ -211,13 +211,10 @@ function changeWebhook(item, w, ifMatch, listed, inRepository) {
 // answered its tries.
 async function showDeliveries(item, w) {
   const page = await api("GET", item + "/deliveries?limit=" + deliveryPageSize);
-  const rows = page.deliveries.map((d) => {
-    const [word, tone] = standingOf(d);
-    return h("div", { class: "webhook-delivery" },
-      h("div", { class: "webhook-delivery-head" }, h("span", { class: "webhook-delivery-when" }, capitalized(fromNow(d.queuedAt)) + " · " + (kindLabels.get(d.eventKind) || d.eventKind)),
-        h("span", { class: "badge-quiet tone-" + tone }, word)),
-      h("p", {}, deliveryLine(d)));
-  });
+  const rows = page.deliveries.map((d) => h("div", { class: "webhook-delivery" },
+    h("div", { class: "webhook-delivery-head" }, h("span", { class: "webhook-delivery-when" }, capitalized(fromNow(d.queuedAt)) + " · " + (kindLabels.get(d.eventKind) || d.eventKind)),
+      statusWord(...standingOf(d))),
+    h("p", {}, deliveryLine(d))));
   openDialog({ title: "Deliveries to " + hostOf(w.url),
     body: h("div", { class: "webhook-deliveries" }, rows.length ? rows : h("p", {}, "Nothing posted yet."),
       h("p", {}, (page.deliveries.length === deliveryPageSize ? "The newest " + deliveryPageSize + " of them. " : "") + "Deliveries are kept for 30 days.")) });

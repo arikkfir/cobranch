@@ -12,15 +12,16 @@ import { writtenFrame } from "./markdown.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
+import { pill } from "./ui/status.js";
 
 // branchNumber starts the line under a branch's name with its running number in the repository, live or archived; empty
 // from an API that numbers none yet.
 export const branchNumber = (b) => b.number ? "#" + b.number + " · " : "";
 
-// branchBadge is a branch's status as a badge, as annotationBadge draws an annotation's.
+// branchBadge is a branch's status as a pill.
 export function branchBadge(status) {
   const s = branchStatuses[status];
-  return h("span", { class: "badge tone-" + s.tone }, icon(s.icon), s.word);
+  return pill(s.tone, s.icon, s.word);
 }
 
 // checkShort names an unmet check in a few words, as a merge card's title and a branch row say it.

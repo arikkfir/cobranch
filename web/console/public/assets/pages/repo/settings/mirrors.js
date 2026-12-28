@@ -7,6 +7,7 @@ import { continueOnGitHub, mirrorConnection } from "../../../lib/github.js";
 import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
+import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Mirrors", order: 30 };
 
@@ -14,8 +15,8 @@ export const tab = { label: "Mirrors", order: 30 };
 // deleted, checking while a public one waits for a clean publication check, and otherwise where its remote stands
 // against the repository.
 const standings = {
-  waiting: ["Waiting", "warning"], paused: ["Paused", "neutral"], deleting: ["Deleting", "neutral"], checking: ["Checking", "info"],
-  in_sync: ["In sync", "success"], pending: ["Pending", "info"], syncing: ["Syncing", "info"], failed: ["Failed", "danger"],
+  waiting: ["warning", "Waiting"], paused: ["neutral", "Paused"], deleting: ["neutral", "Deleting"], checking: ["info", "Checking"],
+  in_sync: ["success", "In sync"], pending: ["info", "Pending"], syncing: ["info", "Syncing"], failed: ["danger", "Failed"],
 };
 // waitsForCheck is whether a mirror syncs nothing until its repository's newest publication check is clean: an active,
 // public one whose check isn't. A paused or deleted one waits for more than the check.
@@ -24,18 +25,17 @@ const waitsForCheck = (m) => m.state === "active" && !m.publicationCleared;
 const standingOf = (m) => waitsForCheck(m) ? "checking" : m.state === "active" ? m.sync : m.state;
 // protections is how a mirror's Protection reads, in which tone, and what it means; a Broken one says why instead.
 const protections = {
-  enforced: ["Enforced", "success", "The remote's host refuses every write but Cobranch's."],
-  unverified: ["Unverified", "neutral", "Cobranch can't tell whether anyone else may write to the remote; it puts back what they do."],
-  broken: ["Broken", "danger", "The remote's host no longer keeps it read-only."],
+  enforced: ["success", "Enforced", "The remote's host refuses every write but Cobranch's."],
+  unverified: ["neutral", "Unverified", "Cobranch can't tell whether anyone else may write to the remote; it puts back what they do."],
+  broken: ["danger", "Broken", "The remote's host no longer keeps it read-only."],
 };
 // hosts names the kinds of Git host; triggers what made a mirror due a sync, as its history says it.
 const hosts = { git: "Any Git host", github: "GitHub" };
 const triggers = { push: "A push", reconcile: "The scheduled check", request: "Sync now", change: "A change to the mirror" };
-const results = { synced: ["Synced", "success"], failed: ["Failed", "danger"], waiting: ["Waiting", "warning"] };
+const results = { synced: ["success", "Synced"], failed: ["danger", "Failed"], waiting: ["warning", "Waiting"] };
 
 // text is a text node, whose words a dialog changes as its fields do.
 const text = (words) => document.createTextNode(words);
-const quiet = ([word, tone, title]) => h("span", { class: "badge-quiet tone-" + tone, title: title || null }, word);
 const ifMatch = (m) => ({ "If-Match": '"' + m.version + '"' });
 // remoteName is a mirror's remote without its scheme and the user it signs in as, as a title names it.
 const remoteName = (m) => m.url.replace(/^[a-z]+:\/\/([^@/]*@)?/, "");
@@ -82,8 +82,8 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
   ];
   const row = (m) => h("tr", {},
     h("td", { class: "cell-two-lines" }, h("code", {}, m.url), h("span", {}, summary(m))),
-    h("td", {}, quiet(standings[standingOf(m)])),
-    h("td", {}, quiet(m.protection === "broken" && m.protectionReason ? [...protections.broken.slice(0, 2), m.protectionReason] : protections[m.protection])),
+    h("td", {}, statusWord(...standings[standingOf(m)])),
+    h("td", {}, statusWord(...(m.protection === "broken" && m.protectionReason ? [...protections.broken.slice(0, 2), m.protectionReason] : protections[m.protection]))),
     h("td", { class: "cell-muted", title: m.syncedAt ? new Date(m.syncedAt).toLocaleString() : null },
       m.syncedAt ? (m.state === "active" && m.sync === "in_sync" && m.checkedAt ? capitalized(fromNow(m.checkedAt)) : capitalized(fromNow(m.syncedAt))) : "Never"),
     h("td", { class: "cell-actions" }, actions(m)));
@@ -218,7 +218,7 @@ function githubChoice(path, url) {
 }
 
 // planned is how a plan's change reads and in which tone: a ref the remote holds elsewhere is overwritten.
-const planned = { create: ["Created", "neutral"], move: ["Overwritten", "warning"], delete: ["Deleted", "danger"] };
+const planned = { create: ["neutral", "Created"], move: ["warning", "Overwritten"], delete: ["danger", "Deleted"] };
 
 // reviewPlan shows what a waiting mirror's sync would do to its remote, the refs it overwrites and deletes first, and
 // confirms that plan, by its ID: a remote that changed meanwhile leaves the mirror waiting, with its new plan.
@@ -228,7 +228,7 @@ async function reviewPlan(item, m) {
   const changes = [...plan.changes].sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
   const shown = changes.slice(0, 12);
   const line = (c) => h("li", { class: "mirror-line" },
-    h("code", {}, c.ref, " ", c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA)), quiet(planned[c.action]));
+    h("code", {}, c.ref, " ", c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA)), statusWord(...planned[c.action]));
   openDialog({ title: "Review the sync", action: "Sync and overwrite", danger: true,
     body: [h("p", {}, remoteName(m) + " holds refs this repository doesn't. Syncing makes it an exact copy of the repository, so it changes what is there:"),
       h("ul", { class: "mirror-lines" }, shown.map(line)),
@@ -246,7 +246,7 @@ async function showHistory(item, m) {
   const what = (s) => s.reason || [did(s), s.drift.length ? (s.result === "synced" ? "Put back " : "Found ") + plural(s.drift.length, "ref") + " someone else wrote" : ""].filter(Boolean).join(". ") + ".";
   const drifted = (d) => h("code", {}, d.ref, " ", d.foundSHA ? "found " + shortSHA(d.foundSHA) : "found deleted", ", ", d.expectedSHA ? "left at " + shortSHA(d.expectedSHA) : "not the mirror's");
   const entry = (s) => h("li", { class: "mirror-sync" },
-    h("div", { class: "mirror-line" }, h("span", { title: new Date(s.finishedAt).toLocaleString() }, capitalized(fromNow(s.finishedAt)) + " · " + (triggers[s.trigger] || s.trigger)), quiet(results[s.result])),
+    h("div", { class: "mirror-line" }, h("span", { title: new Date(s.finishedAt).toLocaleString() }, capitalized(fromNow(s.finishedAt)) + " · " + (triggers[s.trigger] || s.trigger)), statusWord(...results[s.result])),
     h("span", {}, what(s)), s.drift.map(drifted));
   openDialog({ title: "History of " + remoteName(m),
     body: syncs.length ? h("ul", { class: "mirror-lines" }, syncs.map(entry)) : h("p", {}, "No sync of this mirror did or found anything yet.") });

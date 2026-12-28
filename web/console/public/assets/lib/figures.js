@@ -3,6 +3,7 @@
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
+import { statusWord } from "./ui/status.js";
 
 // day is a date of the browser's calendar as the API writes days, such as 2026-11-05.
 export const day = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -14,7 +15,7 @@ const dayName = (date) => {
 
 // stat is a Stat: its label and icon, its value, and the Badge/Quiet under it in tone.
 export const stat = (label, glyph, value, sub, tone) => h("div", { class: "stat" }, h("span", { class: "stat-label" }, label, icon(glyph)),
-  h("span", { class: "stat-value" }, value), h("span", { class: "badge-quiet tone-" + tone }, sub));
+  h("span", { class: "stat-value" }, value), statusWord(tone, sub));
 
 // dayLabel is one of the API's days as a chart's axis or counter names it: Today when it is, else its day.
 const dayLabel = (date) => (date === day(new Date()) ? "Today" : dayName(date));

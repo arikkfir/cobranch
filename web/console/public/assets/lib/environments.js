@@ -4,7 +4,7 @@ import { copyBranchName, copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fact, healthBadge, notesLog, quiet, releaseBadge, section } from "./facts.js";
+import { fact, healthBadge, notesLog, releaseBadge, section } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
@@ -13,12 +13,13 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
+import { statusWord } from "./ui/status.js";
 
 // An environment as the Figma file's Branch · Environment and Repository · Delivery screens draw it: its health and
 // how it stands as Badge/Quiet, its facts as Fact rows, its objects in a table, and its deliveries, resyncs left out.
 
 // dryBadge marks an environment in dry mode, and a delivery that ran in it: it observed its roots and applied nothing.
-export const dryBadge = () => h("span", { class: "badge-quiet tone-info", title: "Plans and compares, and applies nothing" }, "Dry run");
+export const dryBadge = () => statusWord("info", "Dry run", "Plans and compares, and applies nothing");
 
 // wouldChange is what a dry delivery that succeeded found: what would change, or that nothing would.
 export const wouldChange = (d) => (d.reason ? plainText(d.reason).replace(/^dry run: /i, "") : "nothing would change");
@@ -33,7 +34,7 @@ const states = {
 };
 // stateBadge is how e stands; Can't start in its place while d, its delivery that hasn't ended, has failed to start for
 // ten minutes.
-const stateBadge = (e, d) => [cantStart(d) ? quiet("warning", "Can't start") : quiet(...(states[e.state] || states.drift)), e.dryRun ? dryBadge() : null];
+const stateBadge = (e, d) => [cantStart(d) ? statusWord("warning", "Can't start") : statusWord(...(states[e.state] || states.drift)), e.dryRun ? dryBadge() : null];
 
 // tries is when the controller tries e again after a failed delivery, in minutes from now, or null when it doesn't.
 export const tries = (e) => (e.state === "drift" && e.retryAt ? Math.ceil((new Date(e.retryAt) - Date.now()) / 60000) : null);
@@ -143,7 +144,7 @@ function statusLines(at, e, list, head) {
   const teardown = list[0] && list[0].kind === "teardown" && !ended(list[0]) ? list[0] : null;
   const url = e.url ? h("p", { class: "environment-line" }, icon("globe"), h("a", { href: e.url, target: "_blank", rel: "noopener" }, e.url)) : null;
   if (teardown) {
-    return [h("p", { class: "environment-line" }, quiet("info", "Deleting"), h("span", { class: "environment-text" }, "Teardown #" + teardown.number +
+    return [h("p", { class: "environment-line" }, statusWord("info", "Deleting"), h("span", { class: "environment-text" }, "Teardown #" + teardown.number +
       " deletes what the environment holds · " + (teardown.startedAt ? "started " + fromNow(teardown.startedAt) : "queued " + fromNow(teardown.queuedAt))))];
   }
   const [text, danger] = statusText(at, e, list, head);

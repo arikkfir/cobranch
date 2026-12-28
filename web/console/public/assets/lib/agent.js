@@ -16,6 +16,7 @@ import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
+import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
 
@@ -42,16 +43,14 @@ export function lasted(from, to) {
   return Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min";
 }
 
-// taskWords are the words and tones a task's state shows in (Badge/Quiet), as the agent's screens name them.
-export const taskWords = { queued: ["Queued", "neutral"], running: ["Working", "ai"], waiting: ["Waiting", "warning"],
-  succeeded: ["Done", "success"], failed: ["Failed", "danger"], cancelled: ["Cancelled", "neutral"] };
+// taskWords are the tones and words a task's state shows in (Badge/Quiet), as the agent's screens name them.
+export const taskWords = { queued: ["neutral", "Queued"], running: ["ai", "Working"], waiting: ["warning", "Waiting"],
+  succeeded: ["success", "Done"], failed: ["danger", "Failed"], cancelled: ["neutral", "Cancelled"] };
 export const activeTask = (t) => ["queued", "running", "waiting"].includes(t.state);
 export const workingTask = (t) => t.state === "running" || t.state === "waiting";
-// quiet is a quiet badge (Badge/Quiet): a dot in the tone, then the word.
-export const quiet = (word, tone) => h("span", { class: "badge-quiet tone-" + tone }, word);
-export const stateBadge = (state) => quiet(...(taskWords[state] || [state, "neutral"]));
+export const stateBadge = (state) => statusWord(...(taskWords[state] || ["neutral", state]));
 // statusBadge is an agent's status: Working while one of its tasks runs or waits for an answer, Idle otherwise.
-export const statusBadge = (working) => working ? quiet("Working", "ai") : quiet("Idle", "neutral");
+export const statusBadge = (working) => working ? statusWord("ai", "Working") : statusWord("neutral", "Idle");
 
 // declaredIn is where a repository's agent a is declared: the lines of main's /cobranch.yaml that name it, as a
 // repository's Files show them.
@@ -60,7 +59,7 @@ export const declaredIn = (org, a) => base + org.slug + "/" + a.repositorySlug +
 // organization's agent works anywhere, a repository's in its repository alone, and a retired one nowhere.
 export const worksIn = (a, repoID) => !a.retiredAt && (!a.repositoryID || a.repositoryID === repoID);
 // retiredBadge is a retired agent's status (Badge/Quiet), Retired; none for one main's /cobranch.yaml declares.
-export const retiredBadge = (a) => a.retiredAt ? quiet("Retired", "neutral") : null;
+export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "Retired") : null;
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;

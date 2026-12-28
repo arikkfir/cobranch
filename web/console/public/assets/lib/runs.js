@@ -9,6 +9,7 @@ import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
+import { statusWord } from "./ui/status.js";
 
 // The run states, drawn as the annotation statuses are.
 export const runStates = {
@@ -30,9 +31,9 @@ export const runStatuses = {
 // runStatus is a run's status as Badge/Quiet draws it in a table, its state and why in its tooltip; Can't start, as a
 // warning, for a run that can't.
 export function runStatus(r) {
-  if (cantStart(r)) return h("span", { class: "badge-quiet tone-warning", title: runStates[r.state].word + ": " + r.startProblem.reason }, "Can't start");
+  if (cantStart(r)) return statusWord("warning", "Can't start", runStates[r.state].word + ": " + r.startProblem.reason);
   const s = Object.values(runStatuses).find((v) => v.states.includes(r.state));
-  return h("span", { class: "badge-quiet tone-" + s.tone, title: runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : "") }, s.word);
+  return statusWord(s.tone, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
 }
 
 // clock is how long from one moment to another, or to now, as the Jobs table says it: 38s, 4m 12s, 1h 05m.

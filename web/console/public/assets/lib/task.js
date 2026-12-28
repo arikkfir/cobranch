@@ -5,7 +5,7 @@
 
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, card, dollars, emptyState, fact, micros, quiet, stateBadge } from "./agent.js";
+import { activeTask, agentPage, card, dollars, emptyState, fact, micros, stateBadge } from "./agent.js";
 import { messageBody } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
@@ -22,6 +22,7 @@ import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { statusWord } from "./ui/status.js";
 
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's
 // principals, while it hasn't ended.
@@ -45,7 +46,7 @@ const whenOf = (t) => [[t.startedAt ? "started " + ago(t.startedAt) : "queued " 
 // waitsOf is what t's pod waits for, said in its header beside when it was queued, until it is stalled, which its banner says.
 const waitsOf = (t) => t.startProblem && !cantStart(t) ? t.startProblem.reason : "";
 // badge is t's state (Badge/Quiet); a task's page says a task that succeeded finished.
-const badge = (t) => t.state === "succeeded" ? quiet("Finished", "success") : stateBadge(t.state);
+const badge = (t) => t.state === "succeeded" ? statusWord("success", "Finished") : stateBadge(t.state);
 // turnsOf is how many turns t's model took, as the page says it: the turn it is on while t runs, how many once it ended.
 const turnsOf = (t, turns) => turns === null ? "" : activeTask(t) ? "turn " + turns : plural(turns, "turn");
 

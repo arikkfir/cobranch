@@ -14,6 +14,7 @@ import { visiting } from "../../lib/organization.js";
 import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
+import { statusWord } from "../../lib/ui/status.js";
 
 export const nav = { label: "Branches", order: 0 };
 export const view = "repository.branches";
@@ -127,7 +128,7 @@ function branchRow({ org, path, at, can }, b) {
 function autoMergeBadge(b) {
   const a = b.autoMerge;
   if (!a) return null;
-  const badge = (title, label) => h("span", { class: "badge-quiet tone-info", title: title + ", for " + a.holder.displayName }, label);
+  const badge = (title, label) => statusWord("info", label, title + ", for " + a.holder.displayName);
   if (a.queue) return badge("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
   return badge("Joins the merge queue once Ready", "Queues once Ready");
 }

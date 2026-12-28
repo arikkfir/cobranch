@@ -16,6 +16,7 @@ import { author, authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
+import { statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
 // and the path, a directory's latest commit, its entries beside the commits that last changed them, and its README;
@@ -634,8 +635,8 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   const row = (t) => h("li", { class: "file-thread" },
     h("a", { class: "file-thread-lines", href: at.branchPage(branch) + "#thread-" + t.id, "data-nav": "" }, lines(t.anchor)),
     h("span", { class: "file-thread-title" }, firstWords(t)),
-    t.anchor.sha !== f.commitSHA ? h("span", { class: "badge-quiet tone-neutral" }, "at ", commitLink(at, t.anchor.sha)) : null,
-    t.resolvedAt ? h("span", { class: "badge-quiet tone-success" }, "Resolved") : null,
+    t.anchor.sha !== f.commitSHA ? statusWord("neutral", ["at ", commitLink(at, t.anchor.sha)]) : null,
+    t.resolvedAt ? statusWord("success", "Resolved") : null,
     t.startedBy ? principal(t.startedBy) : null,
     h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
   let form = null;

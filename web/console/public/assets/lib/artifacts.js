@@ -8,6 +8,7 @@ import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
 import { visibilityTag } from "./organization.js";
 import { base, me } from "./state.js";
+import { statusWord } from "./ui/status.js";
 
 // kinds are what an artifact is for, each with its word and the icon its row leads with (Figma "Repository ·
 // Artifacts").
@@ -39,9 +40,9 @@ export const artifactHref = (org, a, n) => base + org.slug + "/artifacts/" + a.i
 
 // audienceBadge is an artifact's widest audience as a quiet badge.
 function audienceBadge(a) {
-  if (listedOnly(a)) return h("span", { class: "badge-quiet tone-neutral", title: "You may see that it exists, not open it" }, "Listed");
+  if (listedOnly(a)) return statusWord("neutral", "Listed", "You may see that it exists, not open it");
   const s = a.audience === "private" && me && a.owner && a.owner.id === me.id ? { word: "Only you", tone: "neutral" } : audiences[a.audience] || audiences.private;
-  return h("span", { class: "badge-quiet tone-" + s.tone }, s.word);
+  return statusWord(s.tone, s.word);
 }
 
 // isPublic is whether everyone reads an artifact, signed in or not: its public audience can view it, and repository, the

@@ -6,6 +6,7 @@ import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
+import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
 // The viewer's own pages, which the avatar menu opens: Account at /settings, and Preferences at
@@ -105,7 +106,7 @@ function tokensCard(tokens, refresh, fail) {
   const scope = (t) => permissions.length && permissions.every((p) => t.permissions.includes(p)) ? "full access" : t.permissions.join(", ");
   const ends = (t) => {
     const remainingMillis = new Date(t.expiresAt).getTime() - Date.now();
-    return remainingMillis <= 0 ? h("span", { class: "badge-quiet tone-danger" }, "Expired") : remainingMillis < day ? "within a day" : "in " + Math.floor(remainingMillis / day) + " days";
+    return remainingMillis <= 0 ? statusWord("danger", "Expired") : remainingMillis < day ? "within a day" : "in " + Math.floor(remainingMillis / day) + " days";
   };
   const revoke = (t) => ask("Revoke " + t.name + "?", "Whatever uses it stops working at once. This can't be undone.", "Revoke",
     () => api("DELETE", "/me/tokens/" + t.id).then(() => refresh()));

@@ -9,6 +9,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
+import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
 export const reviewStates = {
@@ -16,10 +17,10 @@ export const reviewStates = {
   changes_requested: { word: "Changes requested", icon: "circle-alert", tone: "warning", count: "change request" },
   neutral: { word: "Neutral", icon: "message-square", tone: "neutral", count: "comment" },
 };
-// reviewBadge is a review's state as a badge, the same way.
+// reviewBadge is a review's state as a pill, the same way.
 function reviewBadge(state) {
   const s = reviewStates[state];
-  return h("span", { class: "badge tone-" + s.tone }, icon(s.icon), s.word);
+  return pill(s.tone, s.icon, s.word);
 }
 
 // reviewDrafting is the drafting of comments on branch b's changes and replies to its threads, for a viewer who may

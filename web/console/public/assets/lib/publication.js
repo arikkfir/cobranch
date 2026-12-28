@@ -15,6 +15,7 @@ import { previewButton } from "./preview.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
+import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
 // content ({ org }).
@@ -34,9 +35,9 @@ const scopeName = ({ org, repo }) => repo ? repo.slug : org.name;
 const unfinished = (c) => c.state === "pending" || c.state === "scanning";
 
 // states is how an unfinished or failed check's Status reads, and in which tone; a done one reads by its findings.
-const states = { pending: ["Waiting to scan", "info"], scanning: ["Scanning", "info"], failed: ["Failed", "danger"] };
+const states = { pending: ["info", "Waiting to scan"], scanning: ["info", "Scanning"], failed: ["danger", "Failed"] };
 // decisions is how a finding's Decision reads, and in which tone: none yet reads To decide.
-const decisions = { open: ["To decide", "warning"], fixed: ["Fixed", "success"], dismissed: ["Dismissed", "neutral"] };
+const decisions = { open: ["warning", "To decide"], fixed: ["success", "Fixed"], dismissed: ["neutral", "Dismissed"] };
 // rules names the credential patterns a check matches, as people call what each finds.
 const rules = {
   "cobranch-token": "Cobranch token", "private-key": "Private key", "aws-access-key-id": "AWS access key", "github-token": "GitHub token",
@@ -46,7 +47,6 @@ const rules = {
   "hashicorp-vault-token": "Vault token", "azure-storage-key": "Azure storage key",
 };
 
-const quiet = ([word, tone], title) => h("span", { class: "badge-quiet tone-" + tone, title: title || null }, word);
 const count = (n) => n.toLocaleString();
 // many is a count of things in words, "1,204 files", as plural says it with the count grouped, or with words for a
 // word whose plural isn't its own with an s.
@@ -57,9 +57,9 @@ const remoteName = (m) => m.url.replace(/^[a-z]+:\/\/([^@/]*@)?/, "");
 // standing is where a check stands, as its Status badge says it: unfinished or failed as its state says, and done as
 // its findings say, too many to be clean, some still to decide, changed since it read what it read, or clean.
 const standing = (c) => c.state !== "done" ? states[c.state]
-  : c.truncated ? ["Too many findings", "danger"]
-    : c.openFindingCount ? [count(c.openFindingCount) + " to decide", "warning"]
-      : c.stale ? ["Changed since", "warning"] : ["Clean", "success"];
+  : c.truncated ? ["danger", "Too many findings"]
+    : c.openFindingCount ? ["warning", count(c.openFindingCount) + " to decide"]
+      : c.stale ? ["warning", "Changed since"] : ["success", "Clean"];
 
 // sectionHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
 // visitor, when previewable, and action.
@@ -159,7 +159,7 @@ function checkCard(c, whoIs) {
       : c.state === "failed" ? [fact("Started", started)] : [];
   return h("section", { class: "card publication-check" },
     h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Newest check")),
-    h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, quiet(standing(c)), h("span", {}, status)),
+    h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
     facts.length ? h("div", { class: "facts" }, facts)
       : h("p", { class: "card-body card-note" }, c.repositoryID
         ? "It reads the whole history, every file, commit message and annotated tag its refs reach, and everything else a visitor would see. Its findings show once the scan ends."
@@ -220,7 +220,7 @@ const found = (f) => [h("span", {}, foundName(f)), h("span", {}, foundBy(f))];
 // decisionBadge is f's Decision, with who decided it and when in its tooltip.
 function decisionBadge(f, whoIs) {
   const decidedBy = f.decidedByID && whoIs(f.decidedByID);
-  return quiet(decisions[f.decision || "open"], f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null);
+  return statusWord(...decisions[f.decision || "open"], f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null);
 }
 
 // logFindingsPath is where the API keeps what a repository's runs' logs held that looks like a secret.

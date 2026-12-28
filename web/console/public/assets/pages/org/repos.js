@@ -6,6 +6,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { banner } from "../../lib/forms.js";
 import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
+import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
 // the word and the tone; one without pipelines has no dot.
@@ -117,6 +118,6 @@ function repositoryRow(org, r, withVisibility) {
     withVisibility ? h("td", {}, visibilityTag(r.visibility)) : null,
     h("td", { class: "cell-mono" }, "main"),
     h("td", {}, s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
-    h("td", {}, h("span", { class: "badge-quiet tone-" + main.tone }, main.word)),
+    h("td", {}, statusWord(main.tone, main.word)),
     h("td", { class: "cell-muted" }, s.lastPushAt ? since(s.lastPushAt) : "never"));
 }

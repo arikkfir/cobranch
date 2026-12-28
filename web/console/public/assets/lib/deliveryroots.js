@@ -1,7 +1,8 @@
 import { h } from "./dom.js";
-import { fact, healthBadge, healths, notesLog, quiet, releaseBadge, section } from "./facts.js";
+import { fact, healthBadge, healths, notesLog, releaseBadge, section } from "./facts.js";
 import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
+import { statusWord } from "./ui/status.js";
 
 // The card a delivery's page shows above the selected root's log, made for the root's kind (Delivery · Root · Image,
 // Bucket, Terraform, Kubernetes and Helm): what the root's pod reported of it, or, for a root that applies objects,
@@ -42,7 +43,7 @@ const objectActions = { created: ["success", "Created"], configured: ["info", "C
 // worstFirst are an object's healths, the one a root's card takes first.
 const worstFirst = ["degraded", "missing", "progressing", "unknown", "healthy"];
 
-const badge = (states, state) => quiet(...(states[state] || ["neutral", capitalized(state)]));
+const badge = (states, state) => statusWord(...(states[state] || ["neutral", capitalized(state)]));
 const none = () => h("span", { class: "cell-muted" }, "—");
 // shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
 const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
@@ -111,7 +112,7 @@ function bucketCard(r, bucket) {
   const changed = (bucket.objects || []).filter((o) => o.state !== "unchanged");
   const row = (o) => {
     const st = objectStates[o.state] || { tone: "neutral", word: capitalized(o.state) };
-    return h("tr", {}, h("td", { class: "cell-mono", title: o.key }, o.key), h("td", {}, quiet(st.tone, st.word)),
+    return h("tr", {}, h("td", { class: "cell-mono", title: o.key }, o.key), h("td", {}, statusWord(st.tone, st.word)),
       dry ? h("td", { class: "cell-muted" }, st.would || none()) : null);
   };
   const rows = h("tbody", {}, changed.slice(0, shownObjectCount).map(row));
@@ -149,7 +150,7 @@ const resultCell = (res) => (res.error ? h("td", { class: "cell-two-lines" }, h(
 
 // outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
 const outputsTable = (outputs) => table("root-outputs", ["Output", "Value"], outputs.map((o) => h("tr", {}, h("td", { class: "cell-mono", title: o.name }, o.name),
-  o.sensitive ? h("td", {}, quiet("neutral", "Sensitive")) : h("td", { class: "cell-mono" }, o.value || none()))));
+  o.sensitive ? h("td", {}, statusWord("neutral", "Sensitive")) : h("td", { class: "cell-mono" }, o.value || none()))));
 
 // terraformCard is a Terraform root's card: why it failed, its plan's counts, each resource the plan touches with what
 // it does to it, the names of the attributes it changes and, once its apply ended, how it ended for the resource, and

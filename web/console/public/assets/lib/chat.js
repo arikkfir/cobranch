@@ -16,6 +16,7 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
+import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
 export const lineLabel = (a) => a.path + ":" + a.startLine + (a.endLine > a.startLine ? "–" + a.endLine : "");
@@ -171,7 +172,7 @@ export function threadBoard(s, o) {
   const agentsToAsk = () => roster || (roster = api("GET", "/orgs/" + org + "/agents").then((d) => (agentRoster = d.agents.filter(worksHere)),
     (err) => { roster = null; throw err; }));
 
-  // The tasks the conversation's messages asked for, by number: each task as last read, the badges on its asked rows
+  // The tasks the conversation's messages asked for, by number: each task as last read, the states on its asked rows
   // that show its state, and the threads whose status follows it. A task that has yet to end is read again every few
   // seconds while its row shows, until it ends or the conversation stops.
   const askedTasks = new Map();
@@ -181,14 +182,14 @@ export function threadBoard(s, o) {
     const changed = !e.task || e.task.version !== t.version || e.task.state !== t.state;
     e.task = t;
     if (!changed) return;
-    e.badges.forEach((b) => taskState(b, t));
+    e.askedStates.forEach((asked) => taskState(asked, t));
     e.threads.forEach(settle);
   }, () => {});
   const follow = (n, v) => {
     let e = askedTasks.get(n);
     if (!e) {
       if (!askedTasks.size) readTasks();
-      askedTasks.set(n, e = { task: null, badges: new Set(), threads: new Set() });
+      askedTasks.set(n, e = { task: null, askedStates: new Set(), threads: new Set() });
       readTask(n);
     }
     e.threads.add(v);
@@ -199,8 +200,8 @@ export function threadBoard(s, o) {
     while (!signal.aborted) {
       await new Promise((resolve) => setTimeout(resolve, 5000));
       for (const [n, e] of askedTasks) {
-        e.badges.forEach((b) => { if (!b.isConnected) e.badges.delete(b); });
-        if (e.task && !ended(e.task) && e.badges.size && !document.hidden) readTask(n);
+        e.askedStates.forEach((asked) => { if (!asked.isConnected) e.askedStates.delete(asked); });
+        if (e.task && !ended(e.task) && e.askedStates.size && !document.hidden) readTask(n);
       }
     }
   };
@@ -330,13 +331,11 @@ export function threadBoard(s, o) {
     const row = statusOf(v);
     v.status.replaceChildren(...(row ? [row] : []));
   };
-  // taskState shows task t's state in badge, on the row of a message that asked for it.
-  const taskState = (badge, t) => {
+  // taskState shows task t's state in askedState, on the row of a message that asked for it.
+  const taskState = (askedState, t) => {
     const [tone, word] = taskStates[t.state] || ["neutral", t.state];
-    badge.className = "badge-quiet tone-" + tone;
-    badge.textContent = word;
-    badge.title = t.reason || "";
-    badge.parentElement.hidden = false;
+    askedState.replaceChildren("·", statusWord(tone, word, t.reason));
+    askedState.hidden = false;
   };
   // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
   // finds its agent.
@@ -389,14 +388,13 @@ export function threadBoard(s, o) {
     const tag = !agent ? null : m.taskNumber ? h("a", { class: "tag tone-ai", href: taskAt(m.author, m.taskNumber), "data-nav": "",
       title: "An agent posted it, working task #" + m.taskNumber + "." }, icon("sparkles"), "Agent") : h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent");
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
-    const state = h("span", { class: "badge-quiet tone-neutral" });
+    const askedState = h("span", { class: "chat-message-asked-state", hidden: true });
     const askedNote = m.askedTaskNumber ? h("p", { class: "chat-message-asked" }, icon("sparkles"), h("span", {}, "Asked ", m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone"),
-      "·", h("a", { href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber),
-      h("span", { class: "chat-message-asked-state", hidden: true }, "·", state)) : null;
+      "·", h("a", { href: taskAt(m.askedAgent, m.askedTaskNumber), "data-nav": "" }, "#" + m.askedTaskNumber), askedState) : null;
     if (askedNote && !m.deletedAt) {
       const e = follow(m.askedTaskNumber, v);
-      e.badges.add(state);
-      if (e.task) taskState(state, e.task);
+      e.askedStates.add(askedState);
+      if (e.task) taskState(askedState, e.task);
     }
     // The message a link names is marked, wherever it shows.
     return h("div", { class: m.id === linkedMessage() ? "chat-message chat-message-linked" : "chat-message", id: idOf("message-" + m.id) }, who.avatar,
@@ -415,7 +413,7 @@ export function threadBoard(s, o) {
     const a = t.anchor;
     const outdated = t.outdated && (!t.position || t.position.changed);
     if (o.inline || (!a && !t.reviewID && !outdated && !t.resolvedAt)) return null;
-    const state = t.resolvedAt ? h("span", { class: "badge-quiet tone-success" }, "Resolved") : outdated ? h("span", { class: "badge-quiet tone-warning" }, "Outdated") : null;
+    const state = t.resolvedAt ? statusWord("success", "Resolved") : outdated ? statusWord("warning", "Outdated") : null;
     return h("div", { class: "app-thread-head" },
       h("div", { class: "app-thread-anchor" },
         a ? h("a", { class: "app-thread-lines", href: s.at.blob(a.sha, a.path) + linesAnchor(a.startLine, a.endLine), "data-nav": "", title: "At " + shortSHA(a.sha) },

@@ -19,6 +19,7 @@ import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
+import { pill, statusWord } from "./ui/status.js";
 
 // stepStates are how a step's state draws in its row and its log's header: its icon, its tone, and, for a step that
 // hasn't started, quiet.
@@ -123,7 +124,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
 function statusBadge(r) {
   const status = Object.entries(runStatuses).find(([, v]) => v.states.includes(r.state))[0];
   const s = annotationStatuses[status];
-  return h("span", { class: "badge tone-" + s.tone, title: runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : "") }, icon(s.icon), s.word);
+  return pill(s.tone, s.icon, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
 }
 
 // metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
@@ -366,7 +367,7 @@ function stepLogHeader(path, r, s, log, streamed) {
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
     s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
-    streamed || (log && log.live) ? h("span", { class: "badge-quiet tone-info" }, "Live") : null,
+    streamed || (log && log.live) ? statusWord("info", "Live") : null,
     hasText ? h("a", { class: "btn btn-ghost btn-sm", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }, "Raw") : null);
 }
 
