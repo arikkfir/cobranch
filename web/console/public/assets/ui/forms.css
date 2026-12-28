@@ -3,6 +3,9 @@
    Word panel. The builders of lib/ui/forms.js write these classes, and no page does. Heights, paddings and icons are
    each component's own measures, from Figma. */
 
+/* What they share: an icon of their own, of 14 to 16, has the lines of one of 16. */
+:is(.field-select, .search-field, .sentence-refusal, .editable-word) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+
 /* Field and Text area: a text or a choice, filled rather than outlined, so its outline is free to say its state. In a
    mode that forces colours, the transparent one is drawn. A select stands under its chevron, which takes no press. */
 .field, .text-area {
@@ -31,7 +34,6 @@
 .field-select > .field :is(option, optgroup) { background-color: var(--color-bg-surface); color: var(--color-fg-default); }
 .field-select > .icon { position: absolute; inset: 0 var(--space-12) 0 auto; align-items: center; pointer-events: none; }
 .field-select > .field-l + .icon { right: var(--space-14); }
-.field-select > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
 .field-select:has(> :disabled) { color: var(--color-fg-disabled); }
 /* A date's calendar is icon/calendar in place of the browser's own, which opens it. A number is typed, or stepped by the
    arrow keys, without the browser's arrows. Only some browsers have these parts, so each has a rule of its own. */
@@ -59,7 +61,7 @@
 .search-field:has(> input:focus-visible) { background-image: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
 .search-field-m { height: var(--size-control-md); padding: 0 var(--space-14); }
 .search-field-s { height: var(--size-control-sm); padding: 0 var(--space-12); }
-.search-field > .icon svg { width: var(--space-14); height: var(--space-14); stroke-width: calc(var(--size-icon-sm) / 12); }
+.search-field > .icon svg { width: var(--space-14); height: var(--space-14); }
 .search-field-m > .icon svg { width: 15px; height: 15px; }
 .search-field > input {
   appearance: none; flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--color-fg-default);
