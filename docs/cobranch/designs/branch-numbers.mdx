@@ -76,7 +76,7 @@ A small branch icon stands before every such link in the Console, in the colour 
 
 | Icon   | The branch is                              |
 | ------ | ------------------------------------------ |
-| Purple | Merged or archived                         |
+| Ink    | Merged or archived                         |
 | Green  | Ready                                      |
 | Red    | Blocked                                    |
 | Blue   | In progress: Processing, or in the queue   |
@@ -85,7 +85,7 @@ A small branch icon stands before every such link in the Console, in the colour 
 <Flow
   id="fig-status"
   title="The Console colours the icon from the lists it already reads"
-  label="A link's text and address name a branch. The Console draws its icon gray at once, then reads the repository's list of live branches as the reader and waits on it for changes. A number that is not in the list is looked up once, and an archived branch is purple. A repository the reader may not read leaves the icon gray."
+  label="A link's text and address name a branch. The Console draws its icon gray at once, then reads the repository's list of live branches as the reader and waits on it for changes. A number that is not in the list is looked up once, and an archived branch is in ink. A repository the reader may not read leaves the icon gray."
   nodes={[
       { id: 'link', x: 16, y: 84, w: 168, h: 64, title: 'A link', lines: ['`#412`, gray at first'] },
       { id: 'list', kind: 'store', x: 248, y: 84, w: 200, h: 64, title: '`GET …/branches`', lines: ['read again as it changes'], tone: 'accent' },
