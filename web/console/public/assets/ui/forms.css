@@ -71,9 +71,10 @@
 .search-field-clear { margin: 0 calc((var(--space-14) - var(--size-control-xs)) / 2); }
 .search-field > input:placeholder-shown + .search-field-clear { display: none; }
 
-/* Copy field: a value to copy, cut where it is longer than its box, and the button that copies it. */
+/* Copy field: a value to copy, cut where it is longer than its box, and the button that copies it, which lays bg/veil
+   on whichever ground the field has. */
 .copy-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14); border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); }
-.copy-field > * { --fill-bg: var(--color-bg-surface); }
+.copy-field > * { --fill-bg: var(--color-bg-veil); }
 .copy-field > code { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); text-overflow: ellipsis; white-space: nowrap; }
 .copy-field-l > code { font: var(--text-code-regular); }
 .copy-field-s > code { font: var(--text-code-small-regular); }

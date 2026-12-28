@@ -195,6 +195,12 @@ function fields() {
     if (held) el.dataset.held = held;
     return el;
   };
+  const secret = "cbk_live_3f9a2c7e1b4d8e60f1a2b3c4d5e6f7a8";
+  const copyStates = (copyable, attrs) => [{}, { held: "hover" }, { copied: true }].map(({ held, copied }) => {
+    const el = copyField(copyable, { ...attrs, copied });
+    if (held) el.querySelector("button").dataset.held = held;
+    return el;
+  });
   return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows, and stands on the page rather than on a card. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
     [["Field", "textField() dateField() select() showChoices() selectBox() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
     grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
@@ -205,8 +211,9 @@ function fields() {
     h("div", { class: "specimens-fields" }, formField("What it holds", textField({ value }), "What it is for"), refused,
       formField("What it holds", textField({ value, disabled: true }), "Why it can't be changed"),
       optionsField("Who may read it", [["Everyone", true], ["Its members", false]].map(([words, checked]) => option(radio({ name: "form-field-readers", checked }), words)), "What it is for", { role: "radiogroup" }),
-      [false, true].map((copied) => groupField("Its secret", copyField("cbk_live_3f9a2c7e1b4d8e60f1a2b3c4d5e6f7a8", { copied }), "What it is for")),
-      [false, true].map((copied) => groupField("Its address", copyField("https://git.example.com/acme/website.git", { size: "s", copied })))));
+      copyStates(secret).map((el) => groupField("Its secret", el, "What it is for")),
+      copyStates("https://git.example.com/acme/website.git", { size: "s" }).map((el) => groupField("Its address", el, "What it is for"))),
+    h("div", { class: "specimens-stack specimens-banners" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => banner("success", "Copy it now", "What it is for", el))));
 }
 
 // sentences draws a Sentence whose words can be changed, for as long as the page is open: its name is kept, and its
