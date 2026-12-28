@@ -1,13 +1,15 @@
-// The family Code on /help/components (pages/help.js): each builder of lib/ui/code.js in each state that the section Code
-// of Figma's Components page draws, under Figma's names and with its words, so that the two are held side by side.
+// The family Code on /help/components (pages/help.js): each builder of lib/ui/code.js and lib/ui/document.js in each
+// state that the section Code of Figma's Components page draws, under Figma's names and with its words, so that the two
+// are held side by side.
 
 import { mark } from "./brand.js";
 import { threadBoard } from "./chat.js";
 import { h } from "./dom.js";
 import { textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
+import { renderedFrame } from "./markdown.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSplitLine, diffStat, diffThread,
-  fileCard, fileLink, filePicture, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent,
+  fileCard, fileDocument, fileLink, filePicture, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent,
   terminalThought, threadCount, threadDraft, threadForm, tree, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 
@@ -126,6 +128,47 @@ function agentSteps() {
   return list;
 }
 
+// writtenDocument has every block a document may hold, as the API renders it.
+const writtenDocument = `<h1>API key rotation</h1>
+<p>Stopping the old secret takes <strong>one click</strong>, and keeps <a href="#">the key's ID</a>. Pass <code>--grace</code> for another, or press <kbd>⌘K</kbd>.</p>
+<h2>Decisions</h2>
+<ul><li>The successor keeps the key's roles</li><li>Both secrets are stored as hashes<ul><li>with a salt of their own</li></ul></li></ul>
+<h3>The grace</h3>
+<ol><li>Rotate the key</li><li>Give every caller its successor</li></ol>
+<h4>How long it lasts</h4>
+<ul><li><input type="checkbox" checked disabled> Compare the hashes in constant time</li><li><input type="checkbox" disabled> Say why an hour</li></ul>
+<h2>Pass <code>--grace</code></h2>
+<pre><code>helm install cobranch oci://registry.example/charts/cobranch \\
+  --set urls.console=https://cobranch.example
+</code></pre>
+<table><thead><tr><th>Path</th><th>What it holds</th></tr></thead><tbody><tr><td><code>cmd/cobranch</code></td><td>The one binary, with a subcommand for each workload</td></tr>
+<tr><td><code>web/console</code></td><td>The Console, with no build step</td></tr></tbody></table>
+<blockquote><p>Nothing that names the key has to change.</p></blockquote>
+<hr>
+<p>The blocks stand 14 pixels apart, and a heading 16 further.</p>`;
+const codeOnCanvas = "<pre><code>helm install cobranch oci://registry.example/charts/cobranch</code></pre>";
+
+// changedDocument is a document with each mark that the API gives a change (internal/adapters/markdown/diff.go).
+const changedDocument = `<p class="md-added">Both secrets are stored as hashes.</p>
+<p class="md-removed">The old secret stops at once.</p>
+<p class="md-changed">The grace is <del class="md-removed">a day</del><ins class="md-added">an hour</ins> unless <a class="md-changed" href="#">the owner</a> picks another.</p>
+<ul><li>The successor keeps the key's roles</li><li class="md-added">Rotating twice ends the first grace</li></ul>
+<pre class="md-changed"><code><del class="md-removed">grace: 24h
+</del><ins class="md-added">grace: 1h
+</ins></code></pre>
+<pre class="md-added"><code>cobranch keys rotate --grace 1h</code></pre>
+<table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody><tr><td class="md-changed">Grace, <ins class="md-added">at most</ins></td><td>An hour</td></tr><tr class="md-added"><td>Owner</td><td>Who created it</td></tr></tbody></table>
+<details class="md-fold"><summary>4 unchanged blocks</summary><p>Nothing that names the key has to change.</p></details>
+<details class="md-fold" open><summary>1 unchanged block</summary><p>Nothing that names the key has to change.</p></details>`;
+
+// diagramOf is a document of one diagram, drawn from source.
+const diagramOf = (source) => {
+  const code = h("code", { class: "language-mermaid" }, source);
+  return renderedFrame(h("pre", {}, code).outerHTML);
+};
+const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor secret B", "Both work for an hour", "A stops", "B alone works", "The next rotation", "Its successor"]
+  .map((name, i) => "  N" + i + "[" + name + "]" + (i ? "\n  N" + (i - 1) + " --> N" + i : "")).join("\n");
+
 // codeSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
@@ -159,4 +202,12 @@ export const codeSpecimens = (section) => [
       ["Numbered", ground(logBlock(logLine(128, [{ text: "google_cloud_run_v2_service.web: Modifying... [id=projects/acme/web]" }])))],
       ["No log", ground(logBlock(logNote("This installation keeps no logs: it has no object store for them.")))],
       ["Terminal step", ground(agentSteps())])),
+  section("Documents", "A written document, in a frame of its own that runs nothing: a README, a page, an artifact, the description of an issue or a branch. A change marks what it did on the document itself, and a mermaid block shows as its diagram, which opens at full size when its document shrinks it.",
+    [["Document", "documentFrame()"], ["Document mark", "documentFrame(html, { change: true })"], ["Diagram", "diagram() diagramError() diagramDialog()"]],
+    states(["Document", ground(fileDocument(renderedFrame(writtenDocument)))], ["On the canvas", renderedFrame(codeOnCanvas, { onCanvas: true })],
+      ["Document mark", ground(renderedFrame(changedDocument, { change: true }))],
+      ["Before the change", ground(renderedFrame(changedDocument, { change: true, side: "old" }))], ["After the change", ground(renderedFrame(changedDocument, { change: true, side: "new" }))],
+      ["Diagram", ground(fileDocument(diagramOf("flowchart LR\n  A[Key secret A] --> R[Rotate] --> B[Successor secret B]")))],
+      ["With a note", ground(fileDocument(diagramOf("sequenceDiagram\n  participant C as Caller\n  participant K as Keys\n  C->>K: Rotate\n  Note over C,K: A works for an hour\n  K-->>C: Secret B")))],
+      ["Shrunk", ground(fileDocument(diagramOf(wideDiagram)))], ["Can't be drawn", ground(fileDocument(diagramOf("flowchart LR\n  A[Key secret A] --> B{Rotate")))])),
 ];

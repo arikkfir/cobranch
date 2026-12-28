@@ -1,0 +1,135 @@
+// Tests of written documents: the frame that holds one, its tables and its diagrams (lib/ui/document.js), and the rules
+// of theirs that a frame takes from the page (ui/document.css). Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import "./support/dom.js";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
+
+const sheet = rulesOf(sourceOf("ui/document.css"));
+// The page has the documents' sheet, two rules of other components' and a sheet of another origin, which gives none.
+const button = { selectorText: ".btn .icon", cssText: ".btn .icon { color: inherit }" }, card = { selectorText: ".card-title", cssText: ".card-title { margin: 0 }" };
+document.styleSheets.push({ cssRules: [...sheet, button, card, { cssText: "@media print {}" }] }, { get cssRules() { throw new Error("another origin's"); } });
+globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
+const { diagram, diagramDialog, diagramError, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
+const { h } = await import("../public/assets/lib/dom.js");
+
+test("documentFrame", async (t) => {
+  const cases = [
+    { name: "a document", options: {}, title: "Rendered document", body: "document" },
+    { name: "one on the canvas", options: { onCanvas: true }, title: "Rendered document", body: "document document-on-canvas" },
+    { name: "one with a change's marks", options: { change: true }, title: "Rendered document", body: "document document-change" },
+    { name: "a changed one, before the change", options: { change: true, side: "old" }, title: "Rendered document, before", body: "document document-change document-old" },
+    { name: "a changed one, after the change", options: { change: true, side: "new" }, title: "Rendered document, after", body: "document document-change document-new" },
+    { name: "one that its caller names", options: { title: "Diagram at full size" }, title: "Diagram at full size", body: "document" },
+    { name: "one whose caller has no name for it", options: { title: undefined, style: undefined }, title: "Rendered document", body: "document" },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const frame = documentFrame("<p>Hi</p>", c.options), source = frame.getAttribute("srcdoc");
+      assert.deepEqual([frame.tagName, frame.className, frame.getAttribute("title")], ["IFRAME", "document-frame", c.title]);
+      assert.ok(source.endsWith(`<body class="${c.body}"><p>Hi</p>`), source.slice(-120));
+    });
+  }
+});
+
+test("a document's frame runs nothing, and loads only images and the Console's typefaces", () => {
+  const frame = documentFrame("<p>Hi</p>"), source = frame.getAttribute("srcdoc");
+  assert.equal(frame.getAttribute("sandbox"), "allow-same-origin");
+  assert.match(source, /^<!doctype html><html data-theme="dark"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src \* data:; style-src 'unsafe-inline' [^;]+; font-src [^;"]+">/);
+});
+
+test("a document draws with the rules of the page around it, then with its own", () => {
+  const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
+  for (const { cssText } of [...sheet, card]) assert.ok(source.includes(cssText), cssText);
+  assert.ok(!source.includes(button.cssText), "a rule that only holds a component's icon isn't the icon's own");
+  assert.ok(source.indexOf(style) > source.indexOf(sheet.at(-1).cssText));
+});
+
+test("a document's frame defines the tokens it draws with", async (t) => {
+  const cases = [
+    { name: "one the page's rules name", html: "<p>Hi</p>", token: "--color-fg-default", defined: true },
+    { name: "one its own style names", html: "<p>Hi</p>", style: ".ramp{color:var(--gray-300)}", token: "--gray-300", defined: true },
+    { name: "one only its markup names", html: '<span style="background:var(--gray-25)"></span>', token: "--gray-25", defined: true },
+    { name: "one it doesn't name", html: "<p>Hi</p>", token: "--gray-25", defined: false },
+    { name: "one the page has no value for", html: '<span style="background:var(--unset,red)"></span>', token: "--unset", defined: false },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const tokens = documentFrame(c.html, { style: c.style }).getAttribute("srcdoc").match(/<style id="tokens">(.*?)<\/style>/)[1];
+      assert.equal(tokens.includes(c.token + ":"), c.defined);
+      assert.equal(tokens.includes(c.token + ":the page's " + c.token + ";"), c.defined);
+    });
+  }
+});
+
+test("drawInTheme gives a loaded document the page's tokens and theme as they are now", () => {
+  const frame = documentFrame("<p>Hi</p>"), tokens = h("style"), root = h("html");
+  frame.contentDocument = { getElementById: (id) => (id === "tokens" ? tokens : null), documentElement: root };
+  document.documentElement.dataset.theme = "light";
+  drawInTheme(frame);
+  delete document.documentElement.dataset.theme;
+  assert.equal(root.dataset.theme, "light");
+  assert.match(tokens.textContent, /^:root\{.*--color-fg-default:the page's --color-fg-default;.*color-scheme:dark\}$/);
+});
+
+test("documentTables gives each table a box to scroll in, which takes the marks of a table that a change added or removed", () => {
+  const doc = h("body", {}, h("p", {}, "Paths"), h("table", { class: "md-added" }, h("tr", {}, h("td", {}, "web"))), h("table", {}, h("tr", { class: "md-removed" })));
+  documentTables(doc);
+  assert.equal(doc.innerHTML, '<p>Paths</p><div class="document-table md-added"><table><tr><td>web</td></tr></table></div><div class="document-table"><table><tr class="md-removed"></tr></table></div>');
+});
+
+test("a diagram, and the line that says why one can't be drawn", () => {
+  assert.equal(diagram(h("svg")).outerHTML, '<figure class="diagram"><svg></svg></figure>');
+  assert.equal(diagram(h("svg"), ["md-removed"]).outerHTML, '<figure class="diagram md-removed"><svg></svg></figure>');
+  assert.equal(diagramError("parse error on line 2").outerHTML, '<p class="diagram-error">This diagram can\'t be drawn: parse error on line 2.</p>');
+});
+
+test("markShrunk makes a diagram a button while it is narrower than its drawing", () => {
+  const figure = Object.assign(diagram(h("svg")), { clientWidth: 800 });
+  markShrunk(figure, 1512);
+  assert.deepEqual([figure.className, figure.tabIndex, figure.getAttribute("role"), figure.getAttribute("aria-label")], ["diagram diagram-shrunk", 0, "button", "Diagram. Open it at full size"]);
+  markShrunk(figure, 800);
+  assert.deepEqual([figure.className, figure.getAttribute("role"), figure.getAttribute("aria-label")], ["diagram", null, null]);
+});
+
+test("diagramDialog is named after its frame, and closes on a click outside its panel alone", () => {
+  let closedCount = 0;
+  const frame = documentFrame("", { title: "Diagram at full size" }), dialog = diagramDialog(frame, () => closedCount++);
+  assert.deepEqual([dialog.tagName, dialog.className, dialog.getAttribute("aria-label")], ["DIALOG", "dialog diagram-dialog", "Diagram at full size"]);
+  dialog.dispatchEvent({ type: "click", target: dialog.firstChild });
+  assert.equal(closedCount, 0);
+  dialog.dispatchEvent({ type: "click", target: dialog });
+  assert.equal(closedCount, 1);
+});
+
+test("a side's frame is named after it", () => assert.deepEqual(Object.keys(documentTitles), ["", "old", "new"]));
+
+// partsOf are the properties that set a part of what property, a shorthand, sets.
+const partsOf = { font: /^(font-|line-height$)/, background: /^background-/, margin: /^margin-/, padding: /^padding-/, "border-radius": /^border-.*-radius$/, outline: /^outline-(color|style|width)$/ };
+
+test("every rule of the documents' sheet can be taken from the page", async (t) => {
+  const css = sourceOf("ui/document.css");
+  await t.test("each stands by itself", () => {
+    assert.doesNotMatch(css, /@/);
+    assert.equal(css.replace(/[^{}]+\{[^{}]*\}/g, "").trim(), "");
+  });
+  // A browser writes a rule without a shorthand's var() when the rule sets a part of the shorthand again.
+  await t.test("none sets a shorthand from a token and a part of it again", () => {
+    for (const { selectorText, declarations } of sheet) {
+      for (const [property, part] of Object.entries(partsOf)) {
+        if (declarations[property]?.includes("var(")) assert.deepEqual(Object.keys(declarations).filter((name) => part.test(name)), [], selectorText);
+      }
+    }
+  });
+  await t.test("each draws with tokens alone", () => {
+    for (const { selectorText, declarations } of sheet) assert.doesNotMatch(Object.values(declarations).join(" ").replace(/url\("[^"]*"\)/g, ""), /#[0-9a-f]{3,8}\b|\b(rgb|hsl)a?\(/i, selectorText);
+  });
+});
+
+test("every mark that the API writes has its look", () => {
+  const written = ["diff", "diff_fold"].flatMap((file) => [...readFileSync(new URL(`../../../internal/adapters/markdown/${file}.go`, import.meta.url), "utf8").matchAll(/^\s*(?:const )?class\w+\s*= "(md-[a-z]+)"/gm)].map(([, name]) => name));
+  assert.deepEqual(written, ["md-added", "md-removed", "md-changed", "md-fold"]);
+  const looks = (selector) => sheet.some(({ selectorText }) => selectorText.split(/,\s*(?![^(]*\))/).includes(selector));
+  for (const selector of [".md-added", ".md-removed", ".md-changed", "a.md-changed", "ins.md-added", ".md-fold > summary", ".md-fold[open] > summary", ".document-old .md-added", ".document-new .md-removed"]) assert.ok(looks(selector), selector);
+});

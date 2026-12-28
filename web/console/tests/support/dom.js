@@ -5,14 +5,20 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [] });
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
     this.style = { setProperty() {} };
   }
   // classList changes className's names.
   get classList() {
     const names = this.className.split(" ").filter(Boolean);
     const keep = (kept) => { this.className = kept.join(" "); };
-    return { contains: (name) => names.includes(name), toggle: (name, on = !names.includes(name)) => keep(on ? [...new Set([...names, name])] : names.filter((kept) => kept !== name)) };
+    const remove = (...gone) => keep(names.filter((name) => !gone.includes(name)));
+    return {
+      [Symbol.iterator]: () => names[Symbol.iterator](),
+      contains: (name) => names.includes(name),
+      remove,
+      toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
+    };
   }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
@@ -30,9 +36,14 @@ class Element {
   }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
+  removeAttribute(name) { this.attributes.delete(name); }
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
   dispatchEvent(event) { for (const [type, listener] of this.listeners) if (type === event.type) listener(event); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
+  before(...nodes) {
+    const { parentElement } = this;
+    parentElement.replaceChildren(...parentElement.childNodes.flatMap((node) => (node === this ? [...nodes, node] : [node])));
+  }
   prepend(...nodes) { this.replaceChildren(...nodes, ...this.childNodes); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
@@ -48,5 +59,5 @@ class Element {
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
 
-globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), createElement: (tagName) => new Element(tagName),
+globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
   getElementById: () => null, querySelector: () => null, addEventListener() {} };

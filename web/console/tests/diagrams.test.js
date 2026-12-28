@@ -2,7 +2,8 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clean, diagramSource, drawer, drawingWidth, look, markShrunk, markShrunkDiagrams, reason, shrunkDiagram } from "../public/assets/lib/diagrams.js";
+import "./support/dom.js";
+import { clean, diagramSource, drawer, drawingWidth, look, markShrunkDiagrams, reason, shrunkDiagram } from "../public/assets/lib/diagrams.js";
 
 // fakeTimers are timers a test fires by hand: fire(ms) runs the pending timeout that waits ms.
 function fakeTimers() {
@@ -220,8 +221,8 @@ test("shrunkDiagram", async (t) => {
   }
 });
 
-// fakeFigure is a diagram's figure as markShrunk reads and marks it: clientWidth wide, holding a drawing whose viewBox
-// is viewBox (none when null), with the classes and attributes it was given.
+// fakeFigure is a diagram's figure as markShrunkDiagrams reads and marks it: clientWidth wide, holding a drawing whose
+// viewBox is viewBox (none when null), with the classes and attributes it was given.
 function fakeFigure(clientWidth, viewBox, shrunkBefore = false) {
   const classes = new Set(shrunkBefore ? ["diagram", "diagram-shrunk"] : ["diagram"]);
   const attributes = new Map(shrunkBefore ? [["tabindex", "0"], ["role", "button"], ["aria-label", "Diagram. Open it at full size"]] : []);
@@ -235,7 +236,7 @@ function fakeFigure(clientWidth, viewBox, shrunkBefore = false) {
   };
 }
 
-test("markShrunk", async (t) => {
+test("markShrunkDiagrams marks a diagram by how wide its drawing is at full size", async (t) => {
   const button = { tabindex: "0", role: "button", "aria-label": "Diagram. Open it at full size" };
   const cases = [
     { name: "a drawing wider than its figure is shrunk", figure: fakeFigure(800, "0 0 1512 200"), shrunk: true },
@@ -249,7 +250,7 @@ test("markShrunk", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      markShrunk(c.figure);
+      markShrunkDiagrams({ contentDocument: { querySelectorAll: () => [c.figure] } });
       assert.equal(c.figure.classes.has("diagram-shrunk"), c.shrunk);
       assert.equal(c.figure.classes.has("diagram"), true);
       assert.deepEqual(Object.fromEntries(c.figure.attributes), c.shrunk ? button : {});

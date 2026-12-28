@@ -99,7 +99,7 @@ async function preview(f, layout, then) {
   const card = all(parts).find((el) => el.className === "diff-card");
   const pane = card.children.find((el) => el.className === "diff-preview");
   const pages = pane.hidden ? [] : all(pane).filter((el) => el.tagName === "IFRAME" || el.className === "diff-sides-empty" || el.className.split(" ").includes("banner"))
-    .map((el) => (el.tagName === "IFRAME" ? (el.title ?? el.getAttribute("title")) + ": " + el.getAttribute("srcdoc").split("<body>")[1] : el.className === "diff-sides-empty" ? "filler" : textOf(el)));
+    .map((el) => (el.tagName === "IFRAME" ? (el.title ?? el.getAttribute("title")) + ": " + el.getAttribute("srcdoc").split(/<body class="[^"]*">/)[1] : el.className === "diff-sides-empty" ? "filler" : textOf(el)));
   const failed = card.children.find((el) => el.tagName === "P" && el.className === "diff-note" && !el.hidden);
   const notes = pane.hidden ? [] : all(pane).filter((el) => el.className === "diff-note").map(textOf);
   const folds = all(card).some((el) => el.tagName === "BUTTON" && (el.title || el.getAttribute("title")) === "Show full file" && !el.hidden);

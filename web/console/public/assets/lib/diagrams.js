@@ -5,6 +5,8 @@
 // source and the theme's colours, takes back an SVG or an error, cleans the SVG and places it in the document's frame,
 // which still runs no script.
 
+import { diagram, diagramError, markShrunk, marksOf } from "./ui/document.js";
+
 // assets is where the Console's files came from, under their release, which the renderer frame loads Mermaid, its
 // script and the typefaces from.
 const assets = new URL("../", import.meta.url);
@@ -174,27 +176,14 @@ export function drawingWidth(viewBox) {
   return parts.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 ? parts[2] : 0;
 }
 
-// markShrunk marks a diagram's figure as shrunk (class diagram-shrunk) while its document shows the drawing narrower
-// than its full size, and then lets a click or Enter open it at full size: it is a button to assistive technology
-// and takes the keyboard's focus. A drawing that fits is only a drawing.
-export function markShrunk(figure) {
-  const svg = figure.querySelector("svg");
-  const shrunk = Boolean(svg) && drawingWidth(svg.getAttribute("viewBox")) > figure.clientWidth + 1;
-  figure.classList.toggle("diagram-shrunk", shrunk);
-  if (shrunk) {
-    figure.tabIndex = 0;
-    figure.setAttribute("role", "button");
-    figure.setAttribute("aria-label", "Diagram. Open it at full size");
-  } else {
-    for (const name of ["tabindex", "role", "aria-label"]) figure.removeAttribute(name);
-  }
-}
+// markIfShrunk marks a diagram's figure as shrunk or not, by how wide its drawing is at full size.
+const markIfShrunk = (figure) => markShrunk(figure, drawingWidth(figure.querySelector("svg")?.getAttribute("viewBox")));
 
 // markShrunkDiagrams marks each diagram of a rendered document's frame as shrunk or not, as the frame's width now
 // makes it.
 export function markShrunkDiagrams(frame) {
   const doc = frame.contentDocument;
-  if (doc) doc.querySelectorAll("figure.diagram").forEach(markShrunk);
+  if (doc) doc.querySelectorAll("figure.diagram").forEach(markIfShrunk);
 }
 
 // shrunkDiagram is the shrunk diagram a click or a key press in a rendered document asks to open at full size, or
@@ -226,18 +215,14 @@ export async function drawDiagrams(frame, fit) {
     const svg = answer.svg ? parse(answer.svg, doc) : null;
     if (!block.isConnected) continue;
     if (svg) {
-      const figure = block.localName === "figure" ? block : doc.createElement("figure");
-      figure.className = ["diagram", ...[...block.classList].filter((c) => c.startsWith("md-"))].join(" ");
-      figure.replaceChildren(svg);
+      const figure = block.localName === "figure" ? block : diagram(svg, marksOf(block));
+      if (figure === block) figure.replaceChildren(svg);
+      else block.replaceWith(figure);
       sources.set(figure, source);
-      if (figure !== block) block.replaceWith(figure);
-      markShrunk(figure);
+      markIfShrunk(figure);
     } else if (block.localName === "pre") {
-      const note = doc.createElement("p");
-      note.className = "diagram-error";
-      note.textContent = "This diagram can't be drawn: " + reason(answer.error || "Mermaid gave no drawing") + ".";
       block.dataset.diagram = "failed";
-      block.before(note);
+      block.before(diagramError(reason(answer.error || "Mermaid gave no drawing")));
     }
     fit();
   }

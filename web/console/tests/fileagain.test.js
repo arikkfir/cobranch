@@ -83,14 +83,14 @@ test("an MDX page says Rendering…, and is busy, when it opens, and shows only 
   render("<p>one</p>");
   await settled();
   assert.equal(byClass(shown, "file-card-document").getAttribute("aria-busy"), null);
-  assert.match(byClass(shown, "markdown").getAttribute("srcdoc"), /<body><p>one<\/p>$/);
+  assert.match(byClass(shown, "document-frame").getAttribute("srcdoc"), /<body class="document"><p>one<\/p>$/);
   let drawnAgain = null;
   const drawing = file("a.mdx", true).then((sections) => { drawnAgain = sections; });
   await settled();
   assert.equal(drawnAgain, null);
   render("<p>two</p>");
   await drawing;
-  assert.match(byClass(drawnAgain, "markdown").getAttribute("srcdoc"), /<body><p>two<\/p>$/);
+  assert.match(byClass(drawnAgain, "document-frame").getAttribute("srcdoc"), /<body class="document"><p>two<\/p>$/);
 });
 
 test("a file drawn again keeps the view its reader picked", async (t) => {

@@ -9,7 +9,7 @@
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";
 import { keptChoice, keptText } from "./choice.js";
-import { copyIcon, mdxFrame, mdxPage, mdxStyle, untextual } from "./code.js";
+import { copyIcon, mdxFrame, mdxPage, untextual } from "./code.js";
 import { fileGaps, fileLines, gapControls, hiddenLines, rowShows, showLines, shownLines, sizeEnd, step } from "./context.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
@@ -20,13 +20,14 @@ import { checkbox } from "./forms.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
-import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, markStyle, pageMarkStyle, previewable, previewURL, sidesOf, sideStyle, splitSides } from "./mdview.js";
+import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, previewable, previewURL, sidesOf, splitSides } from "./mdview.js";
 import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
 import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, threadCount } from "./ui/code.js";
 import { banner } from "./ui/containers.js";
+import { documentTitles } from "./ui/document.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
 // layoutKey is where this browser keeps how its viewer last read a diff, split or unified, on every page.
@@ -591,29 +592,21 @@ function viewSwitch(f, d, preview, card, source, comments, layout) {
   return [switcher, fullButton];
 }
 
-// renderedChange is change, a rendered change ({ html, changed }), in the frames that draw its marks with style, laid
-// out as layout says: one document with everything the change added and removed, or, split, the old document beside the
-// new. A file the change added has no old document, and one it deleted no new one: status (the file's) leaves that side
-// empty, as a split's lines do. It answers the element that holds them, the frames, and whether the document has folds,
-// or null for a change that leaves the document as it was.
-function renderedChange({ html, changed }, layout, status, style = markStyle) {
+// renderedChange is change, a rendered change ({ html, changed }, and the document's own style when it has one), in the
+// frames that draw its marks, laid out as layout says: one document with everything the change added and removed, or,
+// split, the old document beside the new. A file the change added has no old document, and one it deleted no new one:
+// status (the file's) leaves that side empty, as a split's lines do. It answers the element that holds them, the frames,
+// and whether the document has folds, or null for a change that leaves the document as it was.
+function renderedChange({ html, changed, style }, layout, status) {
   if (!changed) return null;
   const folds = hasFolds(html);
   if (layout !== "split") {
-    const frame = renderedFrame(html, style);
+    const frame = renderedFrame(html, { style, change: true });
     return { element: frame, frames: [frame], folds };
   }
-  const sides = splitSides(status).map((side) => {
-    if (!side) return null;
-    const frame = renderedFrame(html, style + sideStyle(side));
-    frame.title = sideTitles[side];
-    return frame;
-  });
+  const sides = splitSides(status).map((side) => side && renderedFrame(html, { style, change: true, side }));
   return { element: diffSides(sides), frames: sides.filter(Boolean), folds };
 }
-
-// sideTitles name the frame of a document's side before the change and after it.
-const sideTitles = { old: "Rendered document, before", new: "Rendered document, after" };
 
 // mdxDocuments are what an MDX page's Preview shows of its change (mdx, mdxPages), laid out as layout says: a page the
 // change left on both sides with its marks and folds, as renderedChange draws them, or null when it renders the same;
@@ -623,18 +616,14 @@ async function mdxDocuments(mdx, layout, status) {
   if (splitSides(status).includes(null)) return renderedPages(mdx.page, layout, status);
   const change = await mdx.change();
   if (change.unmarked) return { ...await renderedPages(mdx.page, layout, status), note: "The change isn't marked: " + change.unmarked };
-  return renderedChange(change, layout, status, mdxStyle() + change.style + pageMarkStyle);
+  return renderedChange(change, layout, status);
 }
 
 // renderedPages are an MDX page's pages (page, mdxPages) as its file's page shows them, in its own padding, laid out as
 // layout says: the page after the change, or before it for a file the change deleted, or, split, the old page beside
 // the new, with the side the file lacks left empty, as renderedChange does.
 async function renderedPages(page, layout, status) {
-  const shown = async (side) => {
-    const frame = await mdxFrame(await page(side));
-    if (frame.tagName === "IFRAME") frame.title = sideTitles[side];
-    return fileDocument(frame);
-  };
+  const shown = async (side) => fileDocument(await mdxFrame(await page(side), documentTitles[side]));
   if (layout !== "split") return { element: await shown(status === "deleted" ? "old" : "new"), frames: [] };
   const sides = await Promise.all(splitSides(status).map((side) => (side ? shown(side) : null)));
   return { element: diffSides(sides), frames: [] };

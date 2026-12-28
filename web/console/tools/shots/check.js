@@ -16,10 +16,10 @@ const undrawnPagesLimit = 8;
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
 
 // For a document the Console draws in a frame: its elements, each with a property that only the Console's styles set. A
-// frame gets the rules of the classes the Console names (lib/markdown.js pageRules), so a class renamed in one place
+// frame gets the rules of the classes the Console names (lib/ui/document.js documentRules), so a class renamed in one place
 // leaves its element with the browser's own look, and logs nothing.
 const styledElements = {
-  "/acme/website/blob/main/README.md": { h1: "font-size", code: "background-color", td: "padding-left", blockquote: "border-left-width" },
+  "/acme/website/blob/main/README.md": { h1: "font-size", pre: "background-color", td: "padding-right", blockquote: "padding-left" },
   "/acme/website/blob/main/docs/brand.mdx": { "[role=note]": "background-color", section: "border-top-width", "ol > li": "counter-increment", "[role=tab]": "cursor" },
 };
 
@@ -49,7 +49,7 @@ const movedPaths = {
 // unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
 // browser itself would have it.
 function unstyledElements(properties) {
-  const doc = document.querySelector("iframe.markdown")?.contentDocument;
+  const doc = document.querySelector("iframe.document-frame")?.contentDocument;
   return Object.entries(properties).filter(([selector, property]) => {
     const element = doc?.querySelector(selector);
     if (!element) return true;
@@ -61,7 +61,7 @@ function unstyledElements(properties) {
 
 // styleVariables runs in the page: the custom properties that it and the documents in its frames define, and those they
 // use without a fallback, each with where. One with no value isn't defined: a frame gets every token its style names
-// (lib/markdown.js tokens), empty when the Console has none of that name. It reads the styles as they are written, since
+// (lib/ui/document.js tokens), empty when the Console has none of that name. It reads the styles as they are written, since
 // a rule's cssText leaves out the var() of a shorthand that a later property of the rule overrides in part.
 async function styleVariables() {
   const definedNames = [], uses = [];
@@ -74,7 +74,7 @@ async function styleVariables() {
       for (const [, name] of rules.matchAll(/(?<![\w-])(--[\w-]+)\s*:\s*[^\s;}]/g)) definedNames.push(name);
       for (const [, name] of rules.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) uses.push([name, source]);
     }
-    for (const frame of doc.querySelectorAll("iframe.markdown")) await read(frame.contentDocument);
+    for (const frame of doc.querySelectorAll("iframe.document-frame")) await read(frame.contentDocument);
   };
   await read(document);
   return { definedNames, uses };

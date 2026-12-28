@@ -8,7 +8,7 @@ import { failure, field, input, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { followingBranch } from "./listchange.js";
 import { readTagged } from "./live.js";
-import { pageRules, renderedFrame } from "./markdown.js";
+import { renderedFrame } from "./markdown.js";
 import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
@@ -451,15 +451,6 @@ const unannotate = (rows) => rows.forEach((row) => row.firstChild.remove());
 // markdownFile is a Markdown file's views: rendered, or its lines (renderedFile).
 const markdownFile = (f, code, lines, again) => renderedFile(fileDocument(renderedFrame(f.html)), code, lines, again);
 
-// mdxStyle draws the Console's components that stand in for Starlight's in an MDX page or an issue's MDX description
-// (frames/starlight.js), with their rules as the page has them, read once, and spaced as the document's other blocks
-// are.
-let mdxRules = null;
-export const mdxStyle = () => mdxRules ??= pageRules(/\.(tag|banner(-[a-z]+)?|card(-[a-z]+)?|tone-[a-z]+|icon|steps|tab(-bar)?)(?![\w-])/) +
-  ".banner,.card,.card-grid,.steps,.tabs{margin:0 0 var(--space-12)}" +
-  ".component-content>:last-child,.tab-panel>:last-child{margin-bottom:0}.tab-panel{padding-top:var(--space-12)}" +
-  ".card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--space-16)}";
-
 // designStyle answers the design pages' stylesheet, which draws an issue description's Flow and Sequence diagrams
 // as a design page does (frames/designs.js), from the Console's copy of it, read once. It answers none when it
 // can't be read, and reads it again next time.
@@ -501,11 +492,11 @@ export async function mdxPage(path, at, ref, f) {
 // pageFailure is what a page that failed with err answers in its place: why it can't be shown.
 const pageFailure = (err) => ({ error: String((err && err.message) || err) });
 
-// mdxFrame is page, a rendered MDX page (mdxPage), as its Preview shows it: its frame, or a danger Banner that says why
-// it can't be shown.
-export async function mdxFrame(page) {
+// mdxFrame is page, a rendered MDX page (mdxPage), as its Preview shows it: its frame, which title names, or a danger
+// Banner that says why it can't be shown.
+export async function mdxFrame(page, title) {
   const shown = page.error === undefined ? await documentOf(page).catch(pageFailure) : page;
-  return shown.error === undefined ? renderedFrame(shown.html, mdxStyle() + shown.style) : banner("danger", "This page can't be shown", sentence(shown.error));
+  return shown.error === undefined ? renderedFrame(shown.html, { style: shown.style, title }) : banner("danger", "This page can't be shown", sentence(shown.error));
 }
 
 // renderedFile is a rendered file's views: preview, or code, its lines, which it shows first when the page's anchor
