@@ -37,7 +37,7 @@ export const themeNames = { light: "Light", dark: "Dark", system: "System" };
 // with the person; onSaved hears how each save ended, null or its error, which the avatar menu's switch leaves to
 // Preferences to report.
 export function themeSwitch({ size = "m", onSaved = () => {} } = {}) {
-  return segmentedControl("Theme", themes.map((value) => ({ value, words: themeNames[value] })), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved), { size });
+  return segmentedControl("Theme", themes.map((value) => ({ value, words: themeNames[value] })), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved), { size, repeatable: true });
 }
 
 // userMenu opens the avatar menu (App/User menu): who is signed in, their Account, the theme, their Preferences and
