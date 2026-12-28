@@ -2,12 +2,12 @@ import { api, apiPage } from "../../lib/api.js";
 import { branchSubject } from "../../lib/chat.js";
 import { empty, refPicker } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
-import { banner } from "../../lib/forms.js";
 import { commitLink, plural, shortSHA } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
+import { banner } from "../../lib/ui/containers.js";
 
 export const under = "";
 export const crumbs = () => [{ label: "Commits" }];

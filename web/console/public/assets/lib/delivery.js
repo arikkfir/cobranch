@@ -6,7 +6,6 @@ import { cantStart, cantStartText, capitalized, doing, fromNow, plural, subject,
 import { rootCard } from "./deliveryroots.js";
 import { awaitedRuns, busyDelivery, rootWaitNote, waitParts, waitReason } from "./deliverywaits.js";
 import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryBadge, emptyCentred, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
-import { banner } from "./forms.js";
 import { icon } from "./icons.js";
 import { newLines, shownLog } from "./livelog.js";
 import { logText } from "./logtext.js";
@@ -17,6 +16,7 @@ import { candidateParts, duration, ratesLine } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
+import { banner } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
 // A delivery's page (Delivery · Dry run, Delivery · Root failed): what it delivered and how it went, and its roots

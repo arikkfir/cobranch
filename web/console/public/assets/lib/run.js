@@ -5,7 +5,6 @@ import { api } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
 import { icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { newLines } from "./livelog.js";
@@ -19,6 +18,7 @@ import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
+import { banner } from "./ui/containers.js";
 import { pill, statusWord } from "./ui/status.js";
 
 // stepStates are how a step's state draws in its row and its log's header: its icon, its tone, and, for a step that

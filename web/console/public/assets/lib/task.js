@@ -11,7 +11,6 @@ import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, shownTask, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
 import { icon } from "./icons.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
 import { logText } from "./logtext.js";
@@ -22,6 +21,7 @@ import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { banner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // mayCancel is whether the viewer may cancel t: its assigner may, and so may whoever manages the organization's

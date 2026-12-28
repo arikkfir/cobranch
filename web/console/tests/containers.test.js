@@ -1,0 +1,35 @@
+// Tests of what holds a page's words (lib/ui/containers.js): the markup of a banner in each tone, with and without a
+// title, a text and actions, and what assistive technology hears of it. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
+import { banner, bannerLedBy, plainBanner } from "../public/assets/lib/ui/containers.js";
+
+const glyph = (name) => icon(name).outerHTML;
+const retry = () => h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Retry");
+const words = `<div class="banner-text"><span class="banner-title">Not saved</span><p>Try again.</p></div>`;
+
+for (const { name, drawn, markup } of [
+  { name: "an info banner", drawn: banner("info", "Not saved", "Try again."), markup: `<div class="banner banner-info" role="status">${glyph("info")}${words}</div>` },
+  { name: "a success banner", drawn: banner("success", "Not saved", "Try again."), markup: `<div class="banner banner-success" role="status">${glyph("circle-check")}${words}</div>` },
+  { name: "a warning banner", drawn: banner("warning", "Not saved", "Try again."), markup: `<div class="banner banner-warning" role="status">${glyph("triangle-alert")}${words}</div>` },
+  { name: "a danger banner, which interrupts", drawn: banner("danger", "Not saved", "Try again."), markup: `<div class="banner banner-danger" role="alert">${glyph("circle-x")}${words}</div>` },
+  { name: "a banner without a title", drawn: banner("info", null, "Try again."),
+    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><p>Try again.</p></div></div>` },
+  { name: "a banner of a title alone", drawn: banner("info", "Not saved"),
+    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><span class="banner-title">Not saved</span></div></div>` },
+  { name: "a banner whose text holds a link", drawn: banner("info", null, ["See ", h("a", { href: "/a" }, "why"), "."]),
+    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><p>See <a href="/a">why</a>.</p></div></div>` },
+  { name: "a banner's actions, but for one that isn't there", drawn: banner("info", "Not saved", "Try again.", null, retry()),
+    markup: `<div class="banner banner-info" role="status">${glyph("info")}${words}${retry().outerHTML}</div>` },
+  { name: "a banner led by another icon", drawn: bannerLedBy(icon("eye"), "info", "Not saved", "Try again.", retry()),
+    markup: `<div class="banner banner-info" role="status">${glyph("eye")}${words}${retry().outerHTML}</div>` },
+  { name: "a danger banner led by another icon interrupts too", drawn: bannerLedBy(icon("octagon-alert"), "danger", "Not saved", "Try again."),
+    markup: `<div class="banner banner-danger" role="alert">${glyph("octagon-alert")}${words}</div>` },
+  { name: "a plain banner", drawn: plainBanner("Not saved."), markup: `<p class="banner banner-danger banner-plain">Not saved.</p>` },
+  { name: "a plain banner without text yet", drawn: plainBanner(), markup: `<p class="banner banner-danger banner-plain" hidden></p>` },
+]) {
+  test(name, () => assert.equal(drawn.outerHTML, markup));
+}

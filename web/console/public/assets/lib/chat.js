@@ -6,7 +6,6 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
 import { avatar, icon, machineAvatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
 import { renderedFrame } from "./markdown.js";
@@ -16,6 +15,7 @@ import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
+import { banner, plainBanner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -557,9 +557,10 @@ export async function conversation(s, signal) {
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return h("p", { class: "app-pane-none" }, "This conversation is gone.");
   const post = s.post && !gone, moderate = s.moderate && !gone;
-  const error = h("p", { class: "banner banner-danger banner-plain", hidden: true });
+  const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
-  const live = h("div", { class: "banner banner-warning app-pane-live", role: "status", hidden: true }, icon("triangle-alert"), h("div", { class: "banner-text" }, h("p", {})));
+  const live = banner("warning", null, "Reconnecting…");
+  live.hidden = true;
   const list = h("div", { class: "app-pane-threads" });
   const empty = gone ? goneState(s) : emptyState(s);
   const more = h("button", { class: "btn btn-ghost btn-sm", type: "button", hidden: true }, "Older threads");
@@ -647,8 +648,8 @@ export const emptyState = (s) => h("div", { class: "empty app-pane-empty" }, h("
 // read. The archived branch's own page carries it on.
 const goneState = (s) => h("div", { class: "empty app-pane-empty" }, h("div", { class: "empty-icon" }, icon("circle-x")),
   h("h2", { class: "empty-title" }, "This branch was archived"), h("p", { class: "empty-description" }, h("code", {}, s.title), " was archived. Its conversation carries on from its page, under the archived branches."));
-const goneBanner = (s) => h("div", { class: "banner app-pane-live", role: "status" }, icon("info"),
-  h("div", { class: "banner-text" }, h("p", {}, h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches.")));
+const goneBanner = (s) => banner("info", null,
+  [h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches."]);
 
 // followChat applies a chat's updates after cursor after as they come, until signal stops it (the pane stops it when it
 // closes, shows another conversation or a card replaces the shell) or the chat is gone; its banner, live, says when it doesn't follow, and it tries again,

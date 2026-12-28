@@ -8,13 +8,14 @@ import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, capitalized, plural, shortSHA, whenExactly } from "./format.js";
-import { banner, field, textarea } from "./forms.js";
+import { field, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { previewButton } from "./preview.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
+import { banner, bannerLedBy } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
@@ -131,16 +132,14 @@ function waitingBanner(waiting, running, failed) {
     : waiting.length === 1 ? "A public mirror waits for this check" : plural(waiting.length, "public mirror") + " wait for this check";
   const message = failed ? remotes + verb + " once a newer check is clean."
     : remotes + verb + (running ? " once the scan ends and every finding is fixed or dismissed." : " once every finding is fixed or dismissed.");
-  return h("div", { class: "banner banner-" + (failed ? "danger" : "warning"), role: "status" }, icon(failed ? "circle-x" : "triangle-alert"),
-    h("div", { class: "banner-text" }, h("p", { class: "banner-title" }, title), h("p", {}, message)));
+  return banner(failed ? "danger" : "warning", title, message);
 }
 
 // staleBanner says that what the newest check read changed since, so it no longer lets scope be made public, though a
 // repository's public mirrors, which a clean check lets sync, keep syncing.
-const staleBanner = (scope) => h("div", { class: "banner banner-warning", role: "status" }, icon("triangle-alert"),
-  h("div", { class: "banner-text" }, h("p", { class: "banner-title" }, scopeName(scope) + " changed since this check"),
-    h("p", {}, "What it read changed since, so it no longer vouches for making " + scopeName(scope) + " public. Start a check to read it as it is now." +
-      (scope.repo ? " Public mirrors keep syncing while it is clean." : ""))));
+const staleBanner = (scope) => banner("warning", scopeName(scope) + " changed since this check",
+  "What it read changed since, so it no longer vouches for making " + scopeName(scope) + " public. Start a check to read it as it is now." +
+    (scope.repo ? " Public mirrors keep syncing while it is clean." : ""));
 
 // checkCard is the newest check: where it stands, when, and what it read, or why it failed.
 function checkCard(c, whoIs) {
@@ -411,22 +410,18 @@ function gateBanner(scope, c, start) {
   const name = scopeName(scope);
   const button = (label) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: start }, label);
   const report = h("a", { class: "btn btn-ghost btn-sm", href: reportHref(scope), "data-nav": "", onclick: (e) => e.currentTarget.closest("dialog")?.close() }, "Open report");
-  if (!c) return gateBannerOf("info", "shield-check", "No publication check yet", "Cobranch first reads everything " + name + " would publish for what looks like a secret.", button("Start check"));
-  if (unfinished(c)) return gateBannerOf("info", "loader-circle", "The publication check is running", "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean.");
-  if (c.state === "failed") return gateBannerOf("danger", "circle-x", "The newest publication check failed", c.reason || "Check again.", button("Check again"));
+  if (!c) return bannerLedBy(icon("shield-check"), "info", "No publication check yet", "Cobranch first reads everything " + name + " would publish for what looks like a secret.", button("Start check"));
+  if (unfinished(c)) return bannerLedBy(icon("loader-circle"), "info", "The publication check is running", "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean.");
+  if (c.state === "failed") return banner("danger", "The newest publication check failed", c.reason || "Check again.", button("Check again"));
   if (c.truncated) {
-    return gateBannerOf("danger", "circle-x", "Too many findings to be clean", "It recorded the first " + count(c.findingCount) + " findings. Take them out of what " + name + " would publish, then check again.", report);
+    return banner("danger", "Too many findings to be clean", "It recorded the first " + count(c.findingCount) + " findings. Take them out of what " + name + " would publish, then check again.", report);
   }
-  if (c.openFindingCount) return gateBannerOf("warning", "triangle-alert", many(c.openFindingCount, "finding") + " to decide", "Mark each fixed or dismiss it, then make " + name + " public.", report);
-  if (c.stale) return gateBannerOf("warning", "triangle-alert", name + " changed since its check", "The newest check was clean, but what it read changed since.", button("Check again"));
-  if (!c.cleared) return gateBannerOf("warning", "triangle-alert", "The newest check read only part of " + name, "It's from before checks read everything " + name + " would publish.", button("Check again"));
-  return gateBannerOf("success", "circle-check", "The newest publication check is clean", "Done " + fromNow(c.finishedAt) + " · " +
+  if (c.openFindingCount) return banner("warning", many(c.openFindingCount, "finding") + " to decide", "Mark each fixed or dismiss it, then make " + name + " public.", report);
+  if (c.stale) return banner("warning", name + " changed since its check", "The newest check was clean, but what it read changed since.", button("Check again"));
+  if (!c.cleared) return banner("warning", "The newest check read only part of " + name, "It's from before checks read everything " + name + " would publish.", button("Check again"));
+  return banner("success", "The newest publication check is clean", "Done " + fromNow(c.finishedAt) + " · " +
     (!c.findingCount ? "nothing found." : many(c.findingCount, "finding") + ", each fixed or dismissed."));
 }
 
-// gateBannerOf is a Banner in tone with glyph, a title over text, and an optional action at its end.
-const gateBannerOf = (tone, glyph, title, text, action) => h("div", { class: "banner banner-" + tone, role: tone === "danger" ? "alert" : "status" },
-  icon(glyph), h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, title), h("p", {}, text)), action || null);
-
 // gateFailure is the gate's banner when it can't tell: what it couldn't do, and why.
-const gateFailure = (title, err) => gateBannerOf("danger", "circle-x", title, err.message || String(err));
+const gateFailure = (title, err) => banner("danger", title, err.message || String(err));

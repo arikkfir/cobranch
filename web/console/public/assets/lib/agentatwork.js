@@ -6,13 +6,13 @@ import { taskPage } from "./agent.js";
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
-import { banner } from "./forms.js";
 import { icon } from "./icons.js";
 import { factRow } from "./issue.js";
 import { agentStateBadge } from "./issues.js";
 import { agentStateOf } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
+import { banner } from "./ui/containers.js";
 
 // planWords say what became of an issue's newest plan, after its version, on the agent's card.
 const planWords = { waiting: "waits for a yes", approved: "approved", changes_asked: "changes asked" };

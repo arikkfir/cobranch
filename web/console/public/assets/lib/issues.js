@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { banner, field, input } from "./forms.js";
+import { field, input } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { closeMenu } from "./menu.js";
@@ -10,6 +10,7 @@ import { visiting } from "./organization.js";
 import { base } from "./state.js";
 import { issueIcon, issueStatuses, statusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
+import { banner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // issueStatuses are the issue statuses, as lib/statusicons.js draws them.

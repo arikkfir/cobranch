@@ -14,6 +14,7 @@ import { base } from "../lib/state.js";
 import { branchStatusIcon, branchStatusOf, issueStatuses, statusIcon } from "../lib/statusicons.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
+import { banner } from "../lib/ui/containers.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of components.css
@@ -228,10 +229,8 @@ function surfaces() {
     h("button", { class: "btn btn-danger", type: "button" }, "Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  const banners = [["info", "info"], ["success", "circle-check"], ["warning", "triangle-alert"], ["danger", "circle-x"]].map(([tone, glyph]) =>
-    h("div", { class: "banner banner-" + tone, role: tone === "danger" ? "alert" : "status" }, icon(glyph),
-      h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Banner title"), h("p", {}, "What happened and what to do about it, in a sentence.")),
-      tone === "warning" ? h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Action") : null, close()));
+  const banners = ["info", "success", "warning", "danger"].map((tone) => banner(tone, "Banner title", "What happened and what to do about it, in a sentence.",
+    tone === "warning" ? h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Action") : null, close()));
   return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, banners for inline messages, the empty state, the tooltip and the page header. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
     [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Banner", ".banner .banner-info .banner-success .banner-warning .banner-danger"],
       ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"], ["Page header", ".page-header .page-header-title .page-header-description .page-header-actions"]],

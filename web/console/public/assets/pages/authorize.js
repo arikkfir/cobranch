@@ -1,10 +1,11 @@
 import { logo } from "../lib/brand.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { app, h } from "../lib/dom.js";
-import { radioOption } from "../lib/forms.js";
-import { avatar, icon } from "../lib/icons.js";
+import { failure, radioOption } from "../lib/forms.js";
+import { avatar } from "../lib/icons.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
+import { banner } from "../lib/ui/containers.js";
 import { showSignIn } from "./sign-in.js";
 
 // The consent page (Authorize): where the Auth server sends a person whom an app, such as Claude, asks to act as,
@@ -65,7 +66,7 @@ const whoFact = () => h("div", { class: "fact-row fact-row-person" }, h("span", 
 // showConsent asks the viewer about the request the token names: the app, and what it may do where.
 function showConsent(token, request) {
   const name = request.client.name;
-  const error = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"), h("div", { class: "banner-text" }, h("p", {})));
+  const error = failure();
   const picks = orgs.map((o) => h("label", { class: "checkbox" }, h("input", { type: "checkbox", value: o.id }), o.name));
   const picked = h("div", { class: "consent-picked", hidden: true }, picks);
   const deny = h("button", { class: "btn", type: "button" }, "Deny");
@@ -94,13 +95,12 @@ function showConsent(token, request) {
   update();
   const send = async (allowed) => {
     deny.disabled = allow.disabled = true;
-    error.hidden = true;
+    error.el.hidden = true;
     const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? chosen() : null));
     if (next.redirectURL) return location.assign(next.redirectURL);
     if (next.status === 401) return showSignIn(path(token));
     if (next.status === 404) return showCantAsk("expired");
-    error.querySelector("p").textContent = next.message;
-    error.hidden = false;
+    error.fail(next);
     deny.disabled = false;
     update();
   };
@@ -108,9 +108,8 @@ function showConsent(token, request) {
   allow.addEventListener("click", () => send(true));
   showScreen(title(name + " wants to act as you", "If you allow it, " + name + " uses Cobranch as you, within what you choose below."),
     h("div", { class: "card" }, fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), whoFact()),
-    onThisComputer(request.redirectURI) ? h("div", { class: "banner banner-warning", role: "note" }, icon("triangle-alert"),
-      h("div", { class: "banner-text" }, h("p", {}, name + " gets your approval on this computer. Allow it only if you started it here just now."))) : null,
-    error, form, h("div", { class: "consent-actions consent-answer" }, deny, allow),
+    onThisComputer(request.redirectURI) ? banner("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
+    error.el, form, h("div", { class: "consent-actions consent-answer" }, deny, allow),
     h("p", { class: "consent-note" }, "You can end its access at any time in your account, under Connected apps."));
 }
 

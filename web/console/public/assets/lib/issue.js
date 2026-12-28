@@ -10,7 +10,7 @@ import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
-import { banner, field, input, selectBox, textarea } from "./forms.js";
+import { field, input, selectBox, textarea } from "./forms.js";
 import { avatar, icon, principalAvatar } from "./icons.js";
 import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusTag, item, labelTag, linkEventWords,
   linkOrigins, linkVerbs, mayMove, moveDialog, needsYouTag, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
@@ -26,6 +26,7 @@ import { principal, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
+import { banner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches

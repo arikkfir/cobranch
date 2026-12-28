@@ -9,7 +9,6 @@ import { confirmByName, dangerCard } from "../../lib/danger.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { archivedDeliveries } from "../../lib/environments.js";
-import { banner } from "../../lib/forms.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { branchIssueLinks } from "../../lib/issues.js";
@@ -22,6 +21,7 @@ import { go } from "../../lib/router.js";
 import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { countTabs } from "../../lib/tabs.js";
+import { banner } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 

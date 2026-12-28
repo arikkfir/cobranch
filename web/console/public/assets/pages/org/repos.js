@@ -3,9 +3,9 @@ import { plural, since } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { banner } from "../../lib/forms.js";
 import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
+import { banner } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:

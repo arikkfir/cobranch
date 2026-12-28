@@ -16,7 +16,7 @@ import { h } from "./dom.js";
 import { draftCard, draftForm } from "./drafts.js";
 import { lineChanges } from "./inlinechanges.js";
 import { plural } from "./format.js";
-import { banner, checkbox } from "./forms.js";
+import { checkbox } from "./forms.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
@@ -25,6 +25,7 @@ import { popover } from "./menu.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
+import { banner } from "./ui/containers.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
 
 // layoutKey is where this browser keeps how its viewer last read a diff, split or unified, on every page.

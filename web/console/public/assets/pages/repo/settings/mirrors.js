@@ -1,12 +1,13 @@
 import { api } from "../../../lib/api.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { banner, field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { field, input, selectBox, textarea } from "../../../lib/forms.js";
 import { capitalized, fromNow, plural, shortSHA } from "../../../lib/format.js";
 import { continueOnGitHub, mirrorConnection } from "../../../lib/github.js";
 import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
+import { banner } from "../../../lib/ui/containers.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Mirrors", order: 30 };

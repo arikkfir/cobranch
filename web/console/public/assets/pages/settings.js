@@ -2,10 +2,12 @@ import { api } from "../lib/api.js";
 import { accessWords, appFrom, appReach } from "../lib/apps.js";
 import { ask, dialog, openDialog } from "../lib/dialog.js";
 import { h } from "../lib/dom.js";
+import { failure } from "../lib/forms.js";
 import { avatar, icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
+import { banner } from "../lib/ui/containers.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -43,10 +45,9 @@ function ago(at) {
 // as the avatar menu's switch does; a save that fails is said above it (Preferences · Save failed), the choice still
 // drawn here, and choosing again retries it.
 function showPreferences(main) {
-  const error = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"),
-    h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Your theme wasn't saved"),
-      h("p", {}, "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.")),
+  const error = banner("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
     h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Dismiss", title: "Dismiss", onclick: () => { error.hidden = true; } }, icon("x")));
+  error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
   main.replaceChildren(pageHeader({ title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
     card("Appearance", null, null, h("div", { class: "preference" },
@@ -59,13 +60,12 @@ function showPreferences(main) {
 // or a bearer token goes, the apps they let act as them, their SSH keys, which act as them over SSH, and who lists or
 // reads all their artifacts. made is a token just made, whose secret it shows once.
 async function showAccount(main, createdToken = null) {
-  const error = h("div", { class: "banner banner-danger", role: "alert", hidden: true }, icon("circle-x"), h("div", { class: "banner-text" }, h("p", {})));
-  const fail = (err) => { error.querySelector("p").textContent = err.message; error.hidden = false; };
+  const error = failure(), fail = error.fail;
   const refresh = (freshToken) => showAccount(main, freshToken || null).catch(fail);
   const [tokens, apps, keys, access] = await Promise.all([api("GET", "/me/tokens").then((d) => d.tokens), api("GET", "/me/connected-apps").then((d) => d.connectedApps),
     api("GET", "/me/ssh-keys").then((d) => d.sshKeys), api("GET", "/me/artifact-access").then((d) => d.grants).then(withAgents)]);
   main.replaceChildren(pageHeader({ title: "Account", description: "Who you are to Cobranch, the tokens and apps that act as you, the keys that push as you, and who sees all your artifacts. Your name and email come from sign-in; your username is yours to change." }),
-    ...[error, createdToken ? revealToken(createdToken) : null, profile(refresh), tokensCard(tokens, refresh, fail), appsCard(apps, refresh, fail),
+    ...[error.el, createdToken ? revealToken(createdToken) : null, profile(refresh), tokensCard(tokens, refresh, fail), appsCard(apps, refresh, fail),
       keysCard(keys, refresh, fail), accessCard(access, refresh, fail)].filter(Boolean));
 }
 
@@ -269,9 +269,8 @@ function revealToken(createdToken) {
   const copy = h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => {
     navigator.clipboard.writeText(createdToken.secret).then(() => { copy.textContent = "Copied"; }).catch(() => { getSelection().selectAllChildren(code); });
   } }, "Copy");
-  return h("div", { class: "banner banner-success", role: "status" }, icon("circle-check"),
-    h("div", { class: "banner-text" }, h("span", { class: "banner-title" }, "Copy " + createdToken.token.name + " now"),
-      h("p", {}, "It is shown here and never again. Give it to Git as your password, with any user name: ", code)), copy);
+  return banner("success", "Copy " + createdToken.token.name + " now",
+    ["It is shown here and never again. Give it to Git as your password, with any user name: ", code], copy);
 }
 
 // tokenLifetime chooses when a personal token ends: in 30 days (the default), 7 or 90 days, a year, or on a date
