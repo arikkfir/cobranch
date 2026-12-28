@@ -1,10 +1,11 @@
 // Tests of what a thread shows of its messages and of the lines it is on (lib/chat.js threadBoard), and of where the
-// focus goes as a viewer works in it; what its end says is in threadstatus.test.js. Run with
-// `node --test web/console/tests/`.
+// focus goes as a viewer works in it; what its end says is in threadstatus.test.js. And of what stands in the place of a
+// conversation that is gone. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { api, asked, boardOf, builder, noa, omer, said, settled, threadOf } from "./support/threads.js";
 import { orgPages } from "../public/assets/lib/assets.js";
+import { conversation } from "../public/assets/lib/chat.js";
 
 const anchor = { sha: "9f3c2e1d00", path: "graph/worker.go", startLine: 142, endLine: 144 };
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z", resolvedBy: omer };
@@ -185,4 +186,10 @@ test("the focus goes to what follows the control that a viewer used, which its u
     await press(buttonIn(view.foot, "Reopen"));
     assert.equal(document.activeElement, buttonIn(view.foot, "Resolve"));
   });
+});
+
+test("a conversation that is gone says so, with nowhere to write", async () => {
+  const el = await conversation({ chat: "/orgs/acme/issues/9/chat", post: true }, AbortSignal.abort());
+  assert.equal(el.querySelector(".conversation-empty").textContent, "This conversation is goneWhat it was about was deleted, or you can't see it any more.");
+  assert.equal(el.querySelector("form"), null);
 });

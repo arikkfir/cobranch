@@ -548,7 +548,7 @@ export async function conversation(s, signal) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
-  if (!page) return conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
+  if (!page) return conversationGone();
   const post = s.post && !gone, moderate = s.moderate && !gone;
   const error = plainBanner();
   const fail = (err) => { error.textContent = err.message; error.hidden = false; };
@@ -637,6 +637,10 @@ export async function conversation(s, signal) {
 export const noConversation = (s) => emptyState("sparkles",
   s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
   s.chat ? s.none : "The Console's own pages have none; every page of an organization has one.");
+
+// conversationGone is what the pane shows of a conversation that the API doesn't answer: its subject went, or its viewer
+// can't see it any more.
+export const conversationGone = () => conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
 
 // goneState is what the pane shows of an archived branch's conversation that had no threads, on the pages that name the
 // branch by its name; goneBanner tops one that had: the branch isn't live, and its conversation shows as it was, to be
