@@ -82,6 +82,34 @@ test("reveal scrolls all that el scrolls in, and revealInPart only the nearest",
   }
 });
 
+test("revealInPart leaves the page where it is, in a browser that scrolls every part too", async (t) => {
+  // Each el is asked to show while the page is at 300. A browser that knows container reads it and moves no page; one
+  // that doesn't moves the page to 900 as well.
+  const list = { scrollHeight: 4000, clientHeight: 500, overflowY: "auto" };
+  const row = { scrollHeight: 40, clientHeight: 40, overflowY: "visible" };
+  const cases = [
+    { name: "a browser that scrolls the nearest part alone", readsContainer: true, parents: [row, list], want: 300 },
+    { name: "a message in a list beside the page", parents: [row, list], want: 300 },
+    { name: "a message in a list inside the page", parents: [row, list, "page"], want: 300 },
+    { name: "a part outside the page that nothing scrolls", parents: [row], want: 300 },
+    { name: "a part that the page alone scrolls", parents: [row, "page"], want: 900 },
+    { name: "a list short enough to show whole, in the page", parents: [{ ...list, scrollHeight: 500 }, "page"], want: 900 },
+  ];
+  globalThis.getComputedStyle = (part) => ({ overflowY: part.overflowY });
+  t.after(() => { delete globalThis.getComputedStyle; });
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      const page = new ScrolledPage();
+      setScrollTop(300);
+      let parentElement = null;
+      for (const part of [...c.parents].reverse()) parentElement = part === "page" ? page : { ...part, parentElement };
+      const el = { parentElement, scrollIntoView: (options) => { if (!c.readsContainer || options.container !== "nearest") page.scrollTo({ top: 900 }); } };
+      revealInPart(el, "start");
+      assert.equal(scrollTop(), c.want);
+    });
+  }
+});
+
 test("onScroll tells its listener of each scroll until it is stopped", () => {
   const page = new ScrolledPage();
   const heard = [];

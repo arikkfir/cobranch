@@ -8,6 +8,9 @@
 // and opens in the Console only when it names one of its pages. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ScrolledPage } from "./support/scrolledpage.js";
+
+new ScrolledPage();
 
 // Element is as much of a DOM element as lib/chat.js, lib/diff.js and the helpers they call use here.
 class Element {

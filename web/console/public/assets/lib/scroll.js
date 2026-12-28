@@ -32,9 +32,22 @@ export const showEnd = () => setScrollTop(scroller.scrollHeight);
 // of a rendered document's frame shows too, in the page and the part that hold the frame.
 export const reveal = (el, block, behavior = "auto") => el.scrollIntoView({ block, behavior });
 
+// scrollsItself is whether part scrolls what it holds up and down.
+const scrollsItself = (part) =>
+  part.scrollHeight > part.clientHeight && /auto|scroll/.test(getComputedStyle(part).overflowY);
+
 // revealInPart does what reveal does in the part around el that scrolls by itself, and leaves the page where it is: a
-// message shows in its conversation's list, whatever page is beside it.
-export const revealInPart = (el, block) => el.scrollIntoView({ block, container: "nearest" });
+// message shows in its conversation's list, whatever page is beside it. A browser that scrolls the nearest part
+// alone reads container; any other scrolls the page too, which then goes back, unless the page is that nearest part.
+export function revealInPart(el, block) {
+  let nearestAlone = false;
+  const top = scroller.scrollTop;
+  el.scrollIntoView({ block, get container() { nearestAlone = true; return "nearest"; } });
+  if (nearestAlone) return;
+  let part = el.parentElement;
+  while (part && part !== scroller && !scrollsItself(part)) part = part.parentElement;
+  if (part !== scroller) setScrollTop(top);
+}
 
 // onScroll calls listener after the page scrolls, whoever scrolled it, and answers what stops that.
 export function onScroll(listener) {
