@@ -5,7 +5,7 @@ import { copyBranchName } from "../../lib/code.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { foldedFiles } from "../../lib/folds.js";
-import { fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
+import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
@@ -85,7 +85,7 @@ function shaButton(sha) {
 // and the people its message names as co-authors.
 function commitMeta(at, c) {
   const samePerson = (a, b) => (a.principal && b.principal ? a.principal.id === b.principal.id : a.name === b.name && a.email === b.email);
-  const parents = c.parents.map((p, i) => [i ? ", " : null, link(shortSHA(p), at.commit(p), { "data-nav": "" })]);
+  const parents = c.parents.map((p, i) => [i ? ", " : null, commitLink(at, p)]);
   const pusher = c.push.pusher ? principal(c.push.pusher) : "a user since gone";
   const how = c.push.transport === "api" ? " through the API" : " over " + c.push.transport.toUpperCase();
   const coAuthors = c.message.split("\n").map((line) => line.match(coAuthor)).filter((m) => m && m[1]).map((m) => m[1]);

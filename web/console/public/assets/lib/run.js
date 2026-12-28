@@ -153,7 +153,7 @@ function metaLine(at, r, steps, commit, first) {
     parts.push([h("span", { title: whenExactly(r.startedAt) }, "started " + fromNow(r.startedAt) + waits), starter], waitedThenRan(r, steps));
   }
   if (r.rerunOf) {
-    parts.push("attempt " + r.attempt, ["re-run of ", link("#" + r.rerunOf, at.run(r.rerunOf), { "data-nav": "" }), r.startedBy ? [" by ", principal(r.startedBy)] : null]);
+    parts.push("attempt " + r.attempt, ["re-run of ", link("#" + r.rerunOf, at.run(r.rerunOf), { inSentence: true, "data-nav": "" }), r.startedBy ? [" by ", principal(r.startedBy)] : null]);
   }
   if (r.idTokensIssued) {
     // The audiences are the members' to see: a visitor reads the count alone.

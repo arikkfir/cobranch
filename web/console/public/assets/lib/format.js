@@ -8,7 +8,7 @@ export const shortSHA = (sha) => sha.slice(0, 7);
 // commitLink is a commit's short SHA in running text, linking the commit's page through at.commit. It keeps the
 // text's own type. Without at.commit, for a viewer who may not read the commit, it is the SHA alone.
 export const commitLink = (at, sha) => at && at.commit
-  ? link(shortSHA(sha), at.commit(sha), { "data-nav": "", title: sha }) : shortSHA(sha);
+  ? link(shortSHA(sha), at.commit(sha), { inSentence: true, "data-nav": "", title: sha }) : shortSHA(sha);
 export const subject = (message) => message.split("\n")[0] || "(no message)";
 // who is a commit's author or committer by the name the commit gives, with the user behind them when they differ.
 export const who = (person) => person.principal && person.principal.displayName !== person.name

@@ -7,7 +7,7 @@ import { api, apiPage } from "./api.js";
 import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fromNow, capitalized, plural, shortSHA, whenExactly } from "./format.js";
+import { fromNow, capitalized, commitLink, plural, shortSHA, whenExactly } from "./format.js";
 import { field, textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
@@ -295,10 +295,9 @@ function askWhy(list, f, decision) {
 // line.
 function where(f, at, org) {
   const line = f.line ? ", line " + f.line : "";
-  const commit = (sha) => link(shortSHA(sha), at.commit(sha), { "data-nav": "" });
   if (f.object === "file") {
     return [f.commitSHA ? h("a", { href: at.blob(f.commitSHA, f.path), "data-nav": "" }, h("code", {}, f.path)) : h("code", {}, f.path),
-      h("span", {}, "A file" + line, f.commitSHA ? [" · brought in by ", commit(f.commitSHA)] : null, f.occurrenceCount > 1 ? ", in " + f.occurrenceCount + " versions" : "")];
+      h("span", {}, "A file" + line, f.commitSHA ? [" · brought in by ", commitLink(at, f.commitSHA)] : null, f.occurrenceCount > 1 ? ", in " + f.occurrenceCount + " versions" : "")];
   }
   if (f.object === "commit") {
     const sha = f.commitSHA || f.objectSHA;
@@ -307,12 +306,12 @@ function where(f, at, org) {
   if (f.object === "tag") return [h("code", {}, f.path || shortSHA(f.objectSHA)), h("span", {}, "An annotated tag's message" + line)];
   if (f.object === "ref") {
     // A branch names a commit, which the finding links; a tag alone may name an annotated tag, which has no page.
-    return [f.commitSHA ? commit(f.commitSHA) : h("code", {}, shortSHA(f.objectSHA)),
+    return [f.commitSHA ? link(shortSHA(f.commitSHA), at.commit(f.commitSHA), { "data-nav": "" }) : h("code", {}, shortSHA(f.objectSHA)),
       h("span", {}, "The name of " + (f.occurrenceCount > 1 ? count(f.occurrenceCount) + " refs that point" : "a branch or tag that points") + " at it")];
   }
   const [name, what] = rowPlace(f, at, org);
   const among = f.object === "artifact" ? " of its versions" : " of its job's runs";
-  return [name, h("span", {}, what + line, f.commitSHA && f.object !== "review" ? [" · on ", commit(f.commitSHA)] : null,
+  return [name, h("span", {}, what + line, f.commitSHA && f.object !== "review" ? [" · on ", commitLink(at, f.commitSHA)] : null,
     f.occurrenceCount > 1 ? ", in " + count(f.occurrenceCount) + among : "")];
 }
 

@@ -34,7 +34,7 @@ export default function show({ main, rest }) {
     holdStates();
     return main.append(...components());
   }
-  main.append(h("h1", { class: "display-title" }, "Help"), h("ul", {}, h("li", {}, link("Components", base + "help/components", { "data-nav": "" }),
+  main.append(h("h1", { class: "display-title" }, "Help"), h("ul", {}, h("li", {}, link("Components", base + "help/components", { inSentence: true, "data-nav": "" }),
     ": the design system's components and marks, as the Console draws them.")));
 }
 
@@ -332,7 +332,7 @@ function patterns() {
   const toned = (el, tone) => { el.classList.add("tone-" + tone); return el; };
   const text = (title, meta, cls = "row-title") => h("div", { class: "row-text" }, h("span", { class: cls }, title), h("span", { class: "row-meta" }, meta));
   // commitSample is a short SHA in running text, which links its commit's page (commitLink in lib/format.js).
-  const commitSample = (sha) => link(sha, "#");
+  const commitSample = (sha) => link(sha, "#", { inSentence: true });
   // named is a branch row's text: its name with Copy branch name, over its meta.
   const named = (name, meta) => h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("span", { class: "row-title" }, name), iconButton("copy", "Copy branch name " + name)),
     h("span", { class: "row-meta" }, meta));

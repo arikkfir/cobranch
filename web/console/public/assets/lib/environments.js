@@ -341,7 +341,7 @@ function shortStanding(at, e) {
   const d = e.latestDelivery;
   let text = d ? [" ", standing(at, d)[0]] : ["nothing delivered yet"];
   if (e.paused && e.sync === "out_of_sync" && (!d || ended(d))) text = [text, " · a push since waits until resumed"];
-  return [d ? link("#" + d.number, at.delivery(e.id, d.number), { "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }) : null, text];
+  return [d ? link("#" + d.number, at.delivery(e.id, d.number), { inSentence: true, "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }) : null, text];
 }
 
 // environmentName is an environment's target and the branch it delivers, as text, or the tag an environment of tags

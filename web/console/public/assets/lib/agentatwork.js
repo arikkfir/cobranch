@@ -25,8 +25,8 @@ const directsAgents = (can) => can("issues.write") && can("agents.assign");
 // before it was done.
 const waitsForResume = (drive) => Boolean(drive.pausedAt) || drive.needs === "resume";
 
-// messageLink is a link to a message of the page's conversation, which opens the pane at it.
-const messageLink = (id, words) => link(words, "#message-" + id, { onclick: (e) => { e.preventDefault(); openMessage(id); } });
+// messageLink is a link in a sentence to a message of the page's conversation, which opens the pane at it.
+const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: true, onclick: (e) => { e.preventDefault(); openMessage(id); } });
 
 // agentAtWork is an issue's Agent at work card, from page, its issueContext, and drive, its agent's work on it: where it
 // stands, its newest plan, which opens the message that holds it, its newest task, who assigned it and who paused it. Its
