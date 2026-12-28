@@ -501,11 +501,12 @@ export const designStyle = () => designRules ??= fetch(new URL("../frames/design
   .catch(() => { designRules = null; return ""; });
 
 // mdxFile is an MDX page's views, as a Markdown file's (renderedFile): its page (mdxFrame), or its lines. Its Preview
-// says Rendering… until the page shows, and why it can't be shown when it can't. Drawn again, it answers once the page
-// is rendered, so the one shown stays until then.
+// says Rendering…, and is busy, until the page shows, and why it can't be shown when it can't. Drawn again, it answers
+// once the page is rendered, so the one shown stays until then.
 async function mdxFile(path, at, ref, f, code, lines, again) {
-  const preview = h("div", { class: "file-markdown" }, h("p", { class: "muted" }, "Rendering…"));
-  const rendered = mdxPage(path, at, ref, f).then(mdxFrame).then((page) => preview.replaceChildren(page));
+  const preview = h("div", { class: "file-markdown", "aria-busy": "true" }, h("p", { class: "muted" }, "Rendering…"));
+  const rendered = mdxPage(path, at, ref, f).then(mdxFrame).then((page) => preview.replaceChildren(page))
+    .finally(() => preview.removeAttribute("aria-busy"));
   if (again) await rendered;
   return renderedFile(preview, code, lines, again);
 }

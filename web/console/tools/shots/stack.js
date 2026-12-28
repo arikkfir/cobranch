@@ -15,8 +15,9 @@ export const pageSets = JSON.parse(readFileSync(join(import.meta.dirname, "pages
 const drawTimeoutMs = 30000;
 
 // pageDrawn runs in the page: whether the Console has drawn it whole. Its main part holds something, the line of a move
-// to it is gone (lib/progress.js), no part is hidden until its read answers (lib/reads.js), no MDX renders
-// (lib/mdx.js), and each document it shows in a frame is whole, its diagrams drawn (lib/diagrams.js).
+// to it is gone (lib/progress.js), no part is busy, hidden until its read answers (lib/reads.js) or MDX that still
+// renders (lib/code.js mdxFile, lib/issue.js mdxDescription), and each document it shows in a frame is whole, its
+// diagrams drawn (lib/diagrams.js).
 function pageDrawn() {
   const unfinished = '.app-page-progress, [aria-busy="true"], iframe[hidden], pre:not([data-diagram]) > code.language-mermaid';
   const whole = (doc) => doc.readyState === "complete" && doc.fonts.status === "loaded" && !doc.querySelector(unfinished)
