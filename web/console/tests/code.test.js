@@ -10,7 +10,7 @@ import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, d
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
 import { pill } from "../public/assets/lib/ui/status.js";
 
-const glyph = (name) => icon(name).outerHTML;
+const glyph = (name, label) => icon(name, label).outerHTML;
 const face = () => h("span", { class: "avatar" }, "NL");
 const branch = () => h("a", { href: "/b" }, "rotate-keys");
 const button = (label = "Raw") => h("button", { class: "btn", type: "button" }, label);
@@ -70,12 +70,12 @@ for (const { name, drawn, markup } of [
     markup: `<span class="blame blame-first">${age("0.15")}<a class="blame-title blame-title-sha" href="/c1" data-nav="" title="9f3c2e1">9f3c2e1</a></span>` },
   { name: "a directory's list", drawn: tree([h("li", {}, "a")]), markup: `<ul class="tree"><li>a</li></ul>` },
   { name: "the way up", drawn: treeRow("up", { href: "/up", name: ".." }),
-    markup: `<li class="tree-row">${glyph("arrow-left")}<a class="tree-row-name" href="/up" data-nav="" aria-label="Up a directory">..</a><span class="tree-row-message"></span><span class="tree-row-when"></span></li>` },
-  { name: "a folder", drawn: treeRow("folder", { href: "/d", name: "docs/", ...change }),
-    markup: `<li class="tree-row tree-row-folder">${glyph("folder")}<a class="tree-row-name" href="/d" data-nav="">docs/</a>${changed}</li>` },
-  { name: "a file", drawn: treeRow("file", { href: "/f", name: "README.md", ...change }), markup: `<li class="tree-row">${glyph("file")}<a class="tree-row-name" href="/f" data-nav="">README.md</a>${changed}</li>` },
-  { name: "a submodule, which leads nowhere", drawn: treeRow("submodule", { name: "theme @ 9f3c2e1", title: "A submodule at 9f3c2e1d", ...change }),
-    markup: `<li class="tree-row">${glyph("folder-git-2")}<span class="tree-row-name" title="A submodule at 9f3c2e1d">theme @ 9f3c2e1</span>${changed}</li>` },
+    markup: `<li class="tree-row">${glyph("arrow-left")}<a class="tree-row-name" href="/up" data-nav="" title="Up a directory" aria-label="Up a directory">..</a><span class="tree-row-message"></span><span class="tree-row-when"></span></li>` },
+  { name: "a folder", drawn: treeRow("folder", { href: "/d", name: "docs", ...change }),
+    markup: `<li class="tree-row tree-row-folder">${glyph("folder", "Folder")}<a class="tree-row-name" href="/d" data-nav="" title="docs">docs</a>${changed}</li>` },
+  { name: "a file", drawn: treeRow("file", { href: "/f", name: "README.md", ...change }), markup: `<li class="tree-row">${glyph("file")}<a class="tree-row-name" href="/f" data-nav="" title="README.md">README.md</a>${changed}</li>` },
+  { name: "a submodule, which leads nowhere", drawn: treeRow("submodule", { name: "theme @ 9f3c2e1", title: "theme, a submodule at 9f3c2e1d", ...change }),
+    markup: `<li class="tree-row">${glyph("folder-git-2", "Submodule")}<span class="tree-row-name" title="theme, a submodule at 9f3c2e1d">theme @ 9f3c2e1</span>${changed}</li>` },
   { name: "how much a change adds and removes", drawn: diffStat(74, 12), markup: stat },
   { name: "a file without threads", drawn: counted(0, 0), markup: `<span role="img" aria-label="0 open threads, 0 resolved threads" hidden>${pill("neutral", "message-square", "0 / 0", "0 open threads, 0 resolved threads").outerHTML}</span>` },
   { name: "a file with an open thread", drawn: counted(1, 2), markup: `<span role="img" aria-label="1 open thread, 2 resolved threads">${pill("warning", "message-square", "1 / 2", "1 open thread, 2 resolved threads").outerHTML}</span>` },

@@ -38,7 +38,7 @@ function blamedLines() {
 }
 
 const treeRows = () => tree([treeRow("up", { href: "#", name: ".." }),
-  treeRow("folder", { href: "#", name: "console/", message: { href: "#", words: "Keep a page's scroll when it draws again" }, when: { words: "yesterday" } }),
+  treeRow("folder", { href: "#", name: "console", message: { href: "#", words: "Keep a page's scroll when it draws again" }, when: { words: "yesterday" } }),
   treeRow("file", { href: "#", name: "README.md", message: { href: "#", words: "Say where the pages live" }, when: { words: "2 weeks ago" } }),
   treeRow("submodule", { name: "theme @ 41d0b6e", message: { href: "#", words: "Pin the docs' theme" }, when: { words: "3 weeks ago" } })]);
 

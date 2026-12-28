@@ -67,16 +67,23 @@ button.code-line-number { cursor: pointer; }
 .blame-branch .icon svg { width: var(--space-14); height: var(--space-14); }
 .blame-branch > a { color: var(--color-fg-link); }
 
-/* Tree row: a folder or a file of a directory, with the commit that last changed it and when. */
-.tree { display: grid; margin: 0; padding: var(--space-8); list-style: none; }
-.tree-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; min-height: 40px; padding: 0 var(--space-8); border-radius: var(--radius-xl); }
+/* Tree row: a folder or a file of a directory, with the commit that last changed it and when. The rows share their
+   columns: the names' is 200px, and as wide as its longest name needs up to two fifths of the row. */
+.tree { display: grid; grid-template-columns: auto fit-content(40%) minmax(0, 1fr) auto; column-gap: var(--space-12); margin: 0; padding: var(--space-8); list-style: none; }
+.tree-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 40px; padding: 0 var(--space-8); border-radius: var(--radius-xl); }
 .tree-row:hover { background: var(--color-bg-sunken); }
 .tree-row > .icon { color: var(--color-fg-subtle); }
 .tree-row-folder > .icon { color: var(--color-fg-link); }
-.tree-row-name { flex: 0 1 200px; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.tree-row-message { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row-name { min-width: 200px; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-medium); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row-message { overflow: hidden; color: var(--color-fg-subtle); font: var(--text-small-regular); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row :is(a.tree-row-name, a.tree-row-message):hover { text-decoration: underline; }
-.tree-row-when { flex: none; min-width: 92px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
+.tree-row-when { min-width: 92px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
+/* On a phone the name takes the room of the commit's title. */
+@media (max-width: 640px) {
+  .tree { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tree-row-name { min-width: 0; }
+  .tree-row-message { display: none; }
+}
 
 /* Diff card: one file of a change. Its header stays at the top of the content while its lines scroll under it, so the card
    clips what overflows it instead of hiding it, which would make the card what the header sticks to. State=Hover has the

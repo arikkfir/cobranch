@@ -94,12 +94,12 @@ export function blameCell(strength, { face, title, branch, when } = {}) {
 export const tree = (rows) => h("ul", { class: "tree" }, rows);
 
 // treeRow is a Tree row, by its kind: up, folder, file or submodule. message, { href, words }, is the title of the commit
-// that last changed it, and when, { words, exactly }, says how long ago; title is what name leaves out.
-export function treeRow(kind, { href, name, title, message, when }) {
+// that last changed it, and when, { words, exactly }, says how long ago; title says the whole of name, which may be cut.
+export function treeRow(kind, { href, name, title = kind === "up" ? "Up a directory" : name, message, when }) {
   const named = link("tree-row-name", href, name, title);
-  if (kind === "up") named.setAttribute("aria-label", "Up a directory");
+  if (kind === "up") named.setAttribute("aria-label", title);
   return h("li", { class: kind === "folder" ? "tree-row tree-row-folder" : "tree-row" },
-    icon({ up: "arrow-left", folder: "folder", file: "file", submodule: "folder-git-2" }[kind]), named,
+    icon({ up: "arrow-left", folder: "folder", file: "file", submodule: "folder-git-2" }[kind], { folder: "Folder", submodule: "Submodule" }[kind]), named,
     link("tree-row-message", message?.href, message?.words, message?.words), h("span", { class: "tree-row-when", title: when?.exactly }, when?.words));
 }
 

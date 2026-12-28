@@ -320,8 +320,8 @@ function latestCommit(at, ref, dir, commit, last, commits) {
 // changed it, and when.
 function entryRow(at, ref, e, c) {
   const changed = c ? { message: { href: at.commit(c.sha), words: subject(c.message) }, when: { words: fromNow(c.author.at), exactly: whenExactly(c.author.at) } } : {};
-  if (e.kind === "tree") return treeRow("folder", { href: at.tree(ref, e.path), name: e.name + "/", ...changed });
-  if (e.kind === "submodule") return treeRow("submodule", { name: e.name + " @ " + shortSHA(e.sha), title: "A submodule at " + e.sha, ...changed });
+  if (e.kind === "tree") return treeRow("folder", { href: at.tree(ref, e.path), name: e.name, ...changed });
+  if (e.kind === "submodule") return treeRow("submodule", { name: e.name + " @ " + shortSHA(e.sha), title: e.name + ", a submodule at " + e.sha, ...changed });
   return treeRow("file", { href: at.blob(ref, e.path), name: e.name, ...changed });
 }
 
