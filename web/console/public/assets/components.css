@@ -568,7 +568,8 @@ a.file-row-name:hover { text-decoration: underline; }
 :is(.commit-row, .annotation-row, .branch-row, .archived-branch-row, .repository-row, .issue-row, .member-row, .agent-row):last-child { border-bottom: 0; }
 .row-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
 .row-title { overflow: hidden; color: var(--color-fg-default); font: var(--text-small-medium); text-overflow: ellipsis; white-space: nowrap; }
-.row-meta { overflow: hidden; color: var(--color-fg-muted); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
+/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
+.row-meta { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; color: var(--color-fg-muted); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
 .row-mono { color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
 .row-aside { color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 a.row-title { text-decoration: none; }

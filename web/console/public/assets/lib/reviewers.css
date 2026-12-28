@@ -8,7 +8,8 @@
 .reviewers-table-org th:nth-child(3):not(:last-child) { width: 266px; }
 .reviewers-table-repo th:nth-child(2) { width: 416px; }
 .reviewers-table td { vertical-align: top; padding-block: var(--space-12); }
-.reviewers-table td.cell-two-lines > * { overflow: hidden; }
+/* A reviewer's name cuts itself short, and nothing cuts its focus ring. */
+.reviewers-table td.cell-two-lines > :not(.reviewer-name) { overflow: hidden; }
 /* A reviewer's line under its name wraps, to two lines at most. */
 .reviewers-table td.cell-two-lines > .reviewer-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .reviewers-table td.cell-actions { vertical-align: top; }
