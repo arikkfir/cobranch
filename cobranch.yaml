@@ -338,8 +338,10 @@ jobs:
   # fails when one logs an error or draws without its styles (ci/test-console.sh).
   test-console:
     on:
-      # By hand, until it has shown it passes whenever the Console is right (docs/cobranch/designs/repository.mdx).
-      manual: {}
+      # Not required yet: a week of pushes first shows that it fails only when the Console is wrong
+      # (docs/cobranch/designs/repository.mdx).
+      push:
+        branches: ["**", "!main"]
     artifacts:
       - {artifactName: cobranch, target: /images/cobranch}
       - {artifactName: cobranch-console, target: /images/cobranch-console}

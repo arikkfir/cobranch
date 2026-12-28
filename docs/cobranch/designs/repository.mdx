@@ -110,7 +110,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 ## Continuous integration
 
-`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs nine jobs side by side, each in a pod of its own, whose steps are its init containers, in order. `main` requires all nine, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
+`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` runs ten jobs side by side, each in a pod of its own, whose steps are its init containers, in order. `main` requires nine of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
 
 | Job | What it does |
 | --- | --- |
@@ -121,7 +121,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 | `images` | Builds the four images with kaniko, side by side, and keeps each as an artifact, an OCI image layout: `cobranch`, `cobranch-console`, `cobranch-back-office` and `cobranch-opencode`, which holds [OpenCode](./agents.mdx#opencode) as `opencode/fetch.sh` fetches and checks it. Pushes nothing |
 | `links` | Checks the links of `docs/` against the docs site as it would be with them |
 | `pages` | Keeps `docs/` as an artifact |
-| `test-console`, started by hand for now | Opens every page of the Console in Chromium, on what `images` kept ([below](#the-console-in-a-browser)) |
+| `test-console`, not required yet | Opens every page of the Console in Chromium, on what `images` kept, so it starts once `images` ends ([below](#the-console-in-a-browser)) |
 
 The Go jobs start from `main`'s Go caches, so a run downloads and compiles only what its commit changed. They are six archives of bucket `arikkfir-cobranch-ci-cache`, `main/go/<cache>.tar.zst`: `mod`, the modules; Go's build caches of the generators (`generate`), the static binaries (`build`), the tests with the race detector (`race`) and golangci-lint with `go vet` (`lint`); and golangci-lint's own (`golangci`). Each job restores only those its steps use (`ci/go-cache-restore.sh`), and image `cobranch`'s build finds `mod` and `build` mounted where its Dockerfile keeps Go's caches. Without an archive, a cache starts cold. Nightly, at `main`'s tip, job `warm` compiles what the jobs compile, as they compile it, and saves the archives (`ci/go-cache-save.sh`).
 
@@ -221,8 +221,8 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 - A missing, unreadable or corrupt archive leaves its cache cold, never the run failed; a save that fails keeps the last one, and without a push to `main` it expires after 14 days.
 - A commit's jobs gate its delivery, and a delivery's annotation triggers no job yet ([ENG-624](https://linear.app/arikkfir/issue/ENG-624)). So job `chart` runs on `main`'s push, before the delivery: an installation that follows `main` rolls the chart out, and its new pods wait a few minutes for their images. If `chart` fails, the delivery fails, and the old pods serve: rerun it, or merge the fix. Job `warm` would hold the delivery for up to an hour, so it runs nightly at `main`'s tip, and by hand: the caches are up to a day behind `main`. A run that starts while `main`'s tip is still being delivered joins that commit's jobs, and holds or fails its delivery as any of them would: a merge in the minutes before 02:00 UTC, or a start by hand before `main` is delivered.
 - Job `test-console` runs a branch's own pages in Chromium without a sandbox, which a container can't give it, as a user that isn't root and holds no capability. It holds no credential but the run's own token. Of the job's own steps, only `images` runs as root: kaniko writes its layers for root alone.
-- Started by hand at `main`'s tip before it is delivered, `test-console` holds or fails that delivery, as `warm` does.
-- `test-console` takes what job `images` kept for the commit, which expires [after a day by default](./run-artifacts.mdx#retention). Started later, it fails without a pod, which says nothing of the Console: start it within a day of the push, or rerun `images` first.
+- `test-console` isn't required, but a run of it that fails in the merge queue takes its branch out, as any job's does.
+- `test-console` takes what job `images` kept for the commit, which expires [after a day by default](./run-artifacts.mdx#retention). Rerun later, it fails without a pod, which says nothing of the Console: rerun `images` first.
 - `test-console` finds a server's error as the page's, which names the address that failed; the servers' logs, artifact `stack-logs` of the failed run, say why.
 - A chart that lints but breaks on install is first seen on cobranch.app ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)), where Helm rolls it back by hand ([runbook](https://cobranch.app/kfirs/infra/blob/main/docs/runbooks/cobranch-app.md)).
 - A job that fails or is cancelled in the merge queue takes its branch out of the queue.
@@ -235,8 +235,8 @@ Job `test-console` becomes required in three steps, each a branch of its own, so
 
 | Step | What `cobranch.yaml` says | It moves on once |
 | --- | --- | --- |
-| 1. By hand, today | `on: {manual: {}}` | It passed on branches that touch the Console, each run within `lint`'s time, and every step's requests and limits match what it took there |
-| 2. On every push | `on: {push: …}`, as the other jobs | A week of pushes shows no failure that isn't the Console's |
+| 1. By hand, until 2026-12-28 | `on: {manual: {}}` | It passed on branches that touch the Console, each run within `lint`'s time, and every step's requests and limits match what it took there |
+| 2. On every push, today | `on: {push: …}`, as the other jobs | A week of pushes shows no failure that isn't the Console's |
 | 3. Required | Its name among `main`'s `annotations` | |
 
 ## Open questions
