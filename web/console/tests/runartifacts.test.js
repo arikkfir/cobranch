@@ -38,11 +38,11 @@ test("artifactsCard links each artifact's archive", () => {
   ];
   for (const c of cases) {
     assert.equal(c.row.tagName, "A", c.name);
-    assert.equal(c.row.className, "step-row step-row-quiet", c.name);
+    assert.equal(c.row.className, "card-row run-side-row", c.name);
     assert.ok(c.row.getAttribute("href").endsWith(c.href), c.name + ": " + c.row.getAttribute("href"));
     assert.equal(c.row.getAttribute("download"), c.download, c.name);
     assert.equal(c.row.getAttribute("title"), c.title, c.name);
-    assert.equal(c.row.children[1].children[0], c.label, c.name);
+    assert.equal(c.row.children[1].children[0].children[0], c.label, c.name);
   }
 });
 
@@ -62,7 +62,7 @@ test("expiry says when an artifact goes", () => {
 test("artifactsCard says when each artifact expires", () => {
   const nav = artifactsCard("/orgs/acme/repos/api", { number: 7 }, [{ name: "dist", sizeBytes: 1, held: true }, { name: "report", sizeBytes: 1, held: false }]).children[1];
   const [time] = nav.children[0].children.slice(2);
-  assert.equal(time.className, "step-row-time");
+  assert.equal(time.className, "card-meta");
   assert.equal(time.children[0], "kept while delivered");
   assert.equal(nav.children[1].children.slice(2).filter(Boolean).length, 0);
 });

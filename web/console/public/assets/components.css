@@ -572,22 +572,6 @@ label.swatch > .tag > :not(.icon) { color: var(--color-fg-muted); font: var(--te
 .event-row > :first-child { flex: 1; min-width: 0; }
 .event-row > time { flex: none; white-space: nowrap; }
 
-/* Run/Step row: a step of a run in its Steps card, a link to its log: its status icon in its tone (Successful,
-   Failed, Running), its name in Code small/Regular and how long it took in Small/Regular fg/muted. A step not started, and the
-   Definition row (.step-row-quiet), have their icon and name in fg/muted and no duration. Selected is status/info/bg;
-   rows divide with border/default. */
-.step-row {
-  display: flex; align-items: center; gap: var(--space-12); min-width: 0;
-  padding: calc(var(--space-8) + var(--space-2)) var(--space-16); border-bottom: 1px solid var(--color-border-default);
-  background: var(--color-bg-surface); color: var(--color-fg-default); text-decoration: none;
-}
-.step-row:last-child { border-bottom: 0; }
-.step-row:hover { background: var(--color-bg-sunken); }
-.step-row[aria-current="true"] { background: var(--color-status-info-bg); }
-.step-row-quiet { color: var(--color-fg-muted); }
-.step-row-name { flex: 1; min-width: 0; overflow: hidden; font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
-.step-row-time { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
-
 /* Resize handle: the 24px gap between two parts side by side, which its viewer drags to give one more room, as tall as
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
 .resize-handle { width: var(--space-24); cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }

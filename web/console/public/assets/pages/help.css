@@ -18,4 +18,7 @@
 .specimens-card { width: calc(1.5 * var(--sidebar-width)); }
 .specimens-pane { box-sizing: border-box; width: var(--pane-width); max-width: 100%; }
 .specimens-pane-inset { padding: var(--space-12); }
+.specimens-ground { padding: var(--space-16); }
+/* What is pointed at shows a card over itself. */
+.specimens-tipped { padding-top: var(--space-72); }
 .specimens .dialog[open]:not(:modal) { position: static; margin: 0; }

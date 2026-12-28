@@ -1,0 +1,77 @@
+/* Data: what a page counts, and what goes through it stop by stop, one class for each component of the section Data on
+   the Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/data.js
+   draw. Each block names its Figma component. */
+
+/* Line stop, by its state: what fills its disc, what its icon and its word are drawn in, and the line that leads on from
+   it, in ink once it is done. */
+.line-stop { --stop-ground: transparent; --stop-glyph: var(--color-fg-on-solid); --stop-word: var(--color-fg-default); --stop-line: var(--color-border-strong); }
+.line-stop-done { --stop-ground: var(--color-bg-inverse); --stop-glyph: var(--color-fg-inverse); --stop-line: var(--color-bg-inverse); }
+.line-stop-live { --stop-ground: var(--color-status-success-solid); --stop-line: var(--color-bg-inverse); }
+.line-stop-now { --stop-ground: var(--color-status-info-solid); --stop-word: var(--color-status-info-fg); }
+.line-stop-agent { --stop-ground: var(--color-status-ai-solid); --stop-word: var(--color-status-ai-fg); }
+.line-stop-needs-you { --stop-ground: var(--color-status-warning-solid); --stop-word: var(--color-status-warning-fg); }
+.line-stop-failed { --stop-ground: var(--color-status-danger-solid); --stop-word: var(--color-status-danger-fg); }
+.line-stop-next { --stop-glyph: var(--color-fg-subtle); --stop-word: var(--color-fg-subtle); }
+/* Its disc, its word and its note, under each other in a line that runs across. */
+.line-stop { position: relative; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; min-width: 0; height: 100%; color: var(--color-fg-default); text-decoration: none; }
+.line-stop:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.line-stop-disc { display: grid; flex: none; place-items: center; box-sizing: border-box; width: var(--stop-size); height: var(--stop-size); border-radius: var(--radius-full); background: var(--stop-ground); color: var(--stop-glyph); }
+.line-stop-next > .line-stop-disc { border: 1px dashed var(--color-border-strong); }
+.line-stop-disc > .icon { color: inherit; }
+.line-stop-disc > .icon svg { width: calc(var(--stop-size) / 2); height: calc(var(--stop-size) / 2); stroke-width: calc(var(--stop-size) / 24); }
+.line-stop-word, .line-stop-note { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-stop-word { color: var(--stop-word); }
+.line-stop-note { margin-top: var(--space-2); color: var(--color-fg-subtle); }
+a.line-stop:hover > .line-stop-word { text-decoration: underline; }
+.line-stop::after { content: ""; position: absolute; border-radius: var(--radius-full); background: var(--stop-line); }
+li:last-child > .line-stop::after { content: none; }
+/* Large, a page's own line, whose shown stop's word is in ink; Medium and Vertical, in a card. */
+.line-stop-large { --stop-size: 36px; border-radius: var(--radius-lg); }
+.line-stop-large > .line-stop-disc { margin-left: var(--space-10); }
+.line-stop-large > .line-stop-word { margin-top: var(--space-8); padding: var(--space-2) var(--space-10); border-radius: var(--radius-full); font: var(--text-body-semibold); }
+.line-stop-large[aria-current="true"] > .line-stop-word { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
+.line-stop-large > .line-stop-note { padding: 0 var(--space-10); font: var(--text-small-regular); }
+.line-stop-large.line-stop-failed > .line-stop-note { color: var(--color-status-danger-fg); }
+.line-stop-large::after { top: 17px; right: 0; left: 56px; height: 2px; }
+.line-stop-medium { --stop-size: 32px; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-2xl); }
+.line-stop-medium > .line-stop-word { margin-top: var(--space-8); }
+.line-stop-medium::after { top: 25px; right: 0; left: 52px; height: 2px; }
+.line-stop-vertical { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-12); padding: var(--space-6) var(--space-8); border-radius: var(--radius-2xl); }
+.line-stop-vertical > .line-stop-disc { grid-row: span 2; }
+.line-stop-vertical > .line-stop-word { padding-top: var(--space-6); }
+.line-stop-vertical > :last-child { padding-bottom: var(--space-6); }
+.line-stop-vertical::after { top: 42px; bottom: calc(-1 * var(--space-10)); left: 23px; width: 2px; }
+:is(.line-stop-medium, .line-stop-vertical) > .line-stop-word { font: var(--text-code-bold); }
+:is(.line-stop-medium, .line-stop-vertical) > .line-stop-note { font: var(--text-caption-regular); }
+:is(.line-stop-medium, .line-stop-vertical)[aria-current="true"] { background: var(--color-bg-canvas); }
+/* Mini, in a row of a list: a dot for each stop, larger where the line stands, and nothing to press. */
+.line-stop-mini { flex-direction: row; align-items: center; gap: var(--space-2); height: auto; }
+.line-stop-mini::before { content: ""; box-sizing: border-box; width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--stop-ground); }
+:is(.line-stop-mini.line-stop-done, .line-stop-mini.line-stop-next)::before { width: 7px; height: 7px; }
+.line-stop-mini.line-stop-next::before { border: 1px solid var(--color-border-strong); }
+.line-stop-mini::after { position: static; width: var(--space-8); height: 2px; margin-right: var(--space-2); }
+.line-stop-mini:last-child::after { content: none; }
+
+/* Line of stops. */
+.line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
+.line-of-stops > ol > li { min-width: 0; }
+.line-of-stops-large > ol > li, .line-of-stops-medium > ol > li { flex: 1 1 0; }
+.line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
+.line-of-stops-mini { display: inline-flex; align-items: center; vertical-align: middle; }
+
+/* Rail: a repository's open branches, each in the column of its stage, on a line that ends at main. What stands on the
+   line breaks it with a gap of the ground around it, the page's canvas. */
+.rail { position: relative; display: grid; grid-template-columns: repeat(var(--rail-column-count), minmax(0, 1fr)); align-items: center; height: var(--size-control-xs); }
+.rail::before { content: ""; position: absolute; right: 0; left: 0; height: 2px; border-radius: var(--radius-full); background: var(--color-border-default); }
+.rail-stage { display: flex; margin: 0; padding: 0; list-style: none; }
+.rail-branch { position: relative; display: block; padding: var(--space-2); border-radius: var(--radius-full); background: var(--color-bg-canvas); }
+.rail-branch::before { content: ""; display: block; width: var(--space-14); height: var(--space-14); border-radius: var(--radius-full); background: var(--tone-solid); }
+.rail-branch-agent { border-radius: var(--radius-sm); }
+.rail-branch-agent::before { border-radius: var(--radius-xs); }
+.rail-branch:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.rail-main { position: relative; display: inline-flex; align-items: center; grid-column: -2 / -1; gap: var(--space-6); justify-self: end; padding: var(--space-4) 0 var(--space-4) var(--space-6); background: var(--color-bg-canvas); color: var(--tone-fg); font: var(--text-small-medium); white-space: nowrap; }
+.rail-main > .icon svg { width: 15px; height: 15px; stroke-width: 1.25; }
+/* The card of the branch that is pointed at or focused, over it: its name, and why it stands there in its tone. */
+.rail-card { position: absolute; bottom: calc(100% + var(--space-6)); left: calc(-1 * var(--space-40)); z-index: 1; display: none; gap: var(--space-2); width: max-content; max-width: 280px; padding: var(--space-10) var(--space-14); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); color: var(--color-fg-default); font: var(--text-code-bold); }
+.rail-branch:is(:hover, :focus-visible) > .rail-card { display: grid; }
+.rail-reason { color: var(--tone-fg); font: var(--text-caption-regular); }
