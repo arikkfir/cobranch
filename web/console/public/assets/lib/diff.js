@@ -126,7 +126,7 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
     // The file that a message's link showed stays shown, folded or not as it was.
     const linked = [...cards.children].findIndex((c) => c.classList.contains("diff-file-linked"));
     const viewed = linked >= 0 && cards.children[linked].classList.contains("diff-file-viewed");
-    cards.replaceChildren(...d.files.map((f, i) => fileCard(f, i, at, d, drafting, threads, layout, marks, folds,
+    cards.replaceChildren(...d.files.map((f, i) => changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds,
       f.hunks.length ? expansionOf(f, i) : null, previewFor(f, i))));
     if (linked < 0) return;
     cards.children[linked].classList.add("diff-file-linked");
@@ -462,14 +462,14 @@ function copyPath(f, className) {
   return button;
 }
 
-// fileCard is d's i-th file's change (Diff card): Collapse with folds, its path, Copy path, what it adds and removes, Full file
+// changedFileCard is d's i-th file's change (Diff card): Collapse with folds, its path, Copy path, what it adds and removes, Full file
 // with ex, a menu to its file, and Viewed with marks, last, over its hunks, laid out as layout says, or why it shows none;
 // threads draws the threads on its lines under them. With ex (expansion), each hunk's header row, and a row after the
 // last hunk while the file goes on, show more of the unchanged lines around the changes, and Full file shows them all,
 // or the changes alone again. With preview (a Markdown file's rendered change and its viewer's chosen view), its header
 // has Source and Preview, and Preview shows the document in place of the lines, the old beside the new when layout is
 // split, with a Full file of its own, which opens the document's folds.
-function fileCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
+function changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds, ex, preview) {
   const file = f.status === "deleted" ? (d.base ? at.blob(d.base, f.path) : null) : at.blob(d.head, f.path);
   const more = h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "More for " + f.path, title: "More", "aria-haspopup": "menu",
     onclick: () => fileMenu(more, f, file) }, icon("ellipsis"));
