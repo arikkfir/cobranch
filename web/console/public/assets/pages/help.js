@@ -188,8 +188,10 @@ function fields() {
   const choice = ({ placeholder, ...attrs }) => selectBox(select([["", "Pick a value"], [value, value]], { required: true, ...attrs }));
   const date = ({ placeholder, ...attrs }) => dateField({ ...attrs, value: placeholder ? null : "2026-12-28" });
   const row = (build, shown = states) => (size) => shown.map((state) => build({ "aria-label": "What it holds", size, ...state }));
-  const refused = formField("What it holds", textField({ value }), "What it is for");
-  showError(refused, "What is wrong, and what to do");
+  const readers = (picked) => optionsField("Who may read it", ["Everyone", "Its members"].map((words) => option(radio({ name: "form-field-readers-" + picked, checked: words === picked }), words)),
+    "What it is for", { role: "radiogroup" });
+  const refused = [formField("What it holds", textField({ value }), "What it is for"), readers(null)];
+  for (const el of refused) showError(el, "What is wrong, and what to do");
   const search = (attrs, held) => {
     const el = searchField("Find a repository", () => {}, attrs);
     if (held) el.dataset.held = held;
@@ -206,11 +208,12 @@ function fields() {
     grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
     grid(["Select", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(choice, states.slice(0, 6))(size)])),
     grid(["Date", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(date, states.slice(0, 6))(size)])),
-    grid(["Text area", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textArea)(size)])),
+    grid(["Text area", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only", "Inline code"], sizes.map((size) => [size.toUpperCase(), ...row(textArea)(size),
+      markCode(textArea({ "aria-label": "What it holds", size, value: "Its `value`" }))])),
     grid(["Search field", "Empty", "Filled", "Hover", "Focus"], ["m", "s"].map((size) => [size.toUpperCase(), search({ size }), search({ size, value: "website" }), search({ size }, "hover"), search({ size, "data-held": "focus" })])),
-    h("div", { class: "specimens-fields" }, formField("What it holds", textField({ value }), "What it is for"), refused,
+    h("div", { class: "specimens-fields" }, formField("What it holds", textField({ value }), "What it is for"), refused[0],
       formField("What it holds", textField({ value, disabled: true }), "Why it can't be changed"),
-      optionsField("Who may read it", [["Everyone", true], ["Its members", false]].map(([words, checked]) => option(radio({ name: "form-field-readers", checked }), words)), "What it is for", { role: "radiogroup" }),
+      readers("Everyone"), refused[1],
       copyStates(secret).map((el) => groupField("Its secret", el, "What it is for")),
       copyStates("https://git.example.com/acme/website.git", { size: "s" }).map((el) => groupField("Its address", el, "What it is for"))),
     h("div", { class: "specimens-stack specimens-banners" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => banner("success", "Copy it now", "What it is for", el))));
