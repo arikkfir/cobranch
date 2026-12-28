@@ -154,7 +154,7 @@ function factsCard(org, t) {
 // spendCard is what t spent (Spend): against its agent's cap on a Meter, warning from 80% of it and danger once
 // reached, which fails the task; then the tokens its model read, those of them it read from and wrote to its provider's
 // cache, and those it wrote, and the tools it called and the turns it took, which only its transcript's readers know.
-function spendCard(t, turns, calls) {
+export function spendCard(t, turns, calls) {
   const share = t.cap ? micros(t.spentUSD) / micros(t.cap) : null;
   const row = (key, value) => h("div", { class: "task-spend-row" }, h("dt", {}, key), h("dd", {}, value));
   const count = (n) => n === null ? "–" : n.toLocaleString("en-US");

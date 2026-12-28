@@ -222,7 +222,7 @@ function deliveryBody(path, view, visitor, select) {
 const pickedRoot = (roots) => roots.find((r) => r.name === new URLSearchParams(location.search).get("root")) || pick(roots);
 
 // rootsCard is a delivery's Roots card: a stop for each root, picked's selected, and how long the delivery took.
-function rootsCard(d, roots, picked, select) {
+export function rootsCard(d, roots, picked, select) {
   return h("section", { class: "card delivery-roots" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Roots"),
     d.startedAt ? h("span", { class: "card-meta" }, took(d.startedAt, d.endedAt)) : null),
   lineOfStops("Roots", roots.map((r) => rootStop(r, r === picked, () => select(r.name))), { size: "vertical", class: "run-line" }));

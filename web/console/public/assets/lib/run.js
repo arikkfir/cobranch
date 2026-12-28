@@ -257,7 +257,7 @@ const definitionRow = (selected, select) => sideRow("file-code", "Definition", n
 
 // stepsCard is a run's Steps card: a stop for each step, picked's selected, and Definition, selected when picked is
 // null. Its header says how long the run ran once its first step started.
-function stepsCard(r, steps, picked, select) {
+export function stepsCard(r, steps, picked, select) {
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Steps"),
     began(r, steps) ? h("span", { class: "card-meta" }, ran(r, steps)) : null),
   lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), definitionRow(picked === null, select));
@@ -297,7 +297,7 @@ function agentBody(org, view, select) {
 }
 
 // taskCard is an agent's run's Task card: its task's stop, selected while the page shows the transcript, and Definition.
-function taskCard(view, select) {
+export function taskCard(view, select) {
   const { t } = view.task;
   const picked = !new URLSearchParams(location.search).has("definition");
   const stop = stepStop({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt }, picked, () => select(""));

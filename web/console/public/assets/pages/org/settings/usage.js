@@ -19,7 +19,7 @@ const sectionHeader = (title, description) => h("header", { class: "section-head
   h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
 
 // limitRow is one limit's row: a Meter of what is used against the limit; a limit of 0 caps nothing.
-const limitRow = (label, { amount, limit }, format) => h("div", { class: "card-row" },
+export const limitRow = (label, { amount, limit }, format) => h("div", { class: "card-row" },
   limit ? meter(label, format(amount), " of " + format(limit), amount / limit) : meter(label, format(amount), ", without a limit"));
 
 // showUsage is what the organization takes of what its limits cap, for anyone who reads it, and the Git data of each
