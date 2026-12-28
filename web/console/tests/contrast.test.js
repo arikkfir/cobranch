@@ -1,6 +1,6 @@
 // Tests that a change reads: what a diff and a changed document write on a tint passes WCAG AA on it, light and dark,
-// whatever ground the tint is laid on. The colours are those the stylesheets give, as tokens.css has them. Run with
-// `node --test web/console/tests/`.
+// whatever ground the tint is laid on, and each tint tells what happened to what stands on it. The colours are those the
+// stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
@@ -31,12 +31,25 @@ function contrast(...colours) {
 
 const sheets = { diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")) };
 
-// tokenOf is the token that a rule of sheet, by its selector, gives property.
-function tokenOf(sheet, selector, property) {
+// tokenOf is the token that a rule of sheet, by its selector, gives property; for one that inherits it, the token of
+// around, the rule of what the element stands in.
+function tokenOf(sheet, selector, property, around) {
   const value = sheets[sheet].find((rule) => rule.selectorText === selector && rule.declarations[property])?.declarations[property];
   assert.ok(value, selector + " sets " + property);
-  return value.slice(4, -1);
+  return value === "inherit" ? tokenOf(...around) : value.slice(4, -1);
 }
+
+// The rules that tell a change, each as tokenOf takes it: a line's, by its kind, its changed words' and its sign's, and
+// those of a line that was replaced, in two columns.
+const line = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind})`, "background"];
+const mark = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind}) .diff-change`, "background"];
+const sign = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind}) > .diff-sign`, "color"];
+const replaced = ["diff", ".diff-split-line-replaced > .diff-half", "background"];
+// A document's: a block, words or a link that a change added, removed or changed; and in two columns a changed block, and
+// its words on the side before the change and on the one after it.
+const added = ["document", ".md-added", "--mark-bg"], removed = ["document", ".md-removed", "--mark-bg"], changed = ["document", "a.md-changed", "--mark-bg"];
+const block = ["document", ":is(.document-old, .document-new) .md-changed", "--mark-bg"];
+const wordsBefore = ["document", ".document-old .md-changed :is(.md-removed, .md-changed)", "--mark-bg"], wordsAfter = ["document", ".document-new .md-changed :is(.md-added, .md-changed)", "--mark-bg"];
 
 test("light and dark are two themes", () => {
   for (const name of ["--color-bg-surface", "--color-fg-default", "--color-status-success-bg"]) assert.notDeepEqual(colour(name, light), colour(name, dark), name);
@@ -48,18 +61,27 @@ test("contrast", () => {
   assert.deepEqual(laidOn([255, 0, 0, 0.5], [255, 255, 255]), [255, 127.5, 127.5]);
 });
 
+test("a change's tint tells what happened", async (t) => {
+  const cases = [
+    { name: "a removed line is red", rule: line("removed"), token: "--color-status-danger-bg" },
+    { name: "an added line is green", rule: line("added"), token: "--color-status-success-bg" },
+    { name: "a removed line's changed words are marked red", rule: mark("removed"), token: "--color-status-danger-mark" },
+    { name: "an added line's changed words are marked green", rule: mark("added"), token: "--color-status-success-mark" },
+    { name: "a replaced line is blue on both sides", rule: replaced, token: "--color-status-info-bg" },
+    { name: "a document's changed block is blue on both sides", rule: block, token: "--color-status-info-bg" },
+    { name: "a changed block's words are marked red before the change", rule: wordsBefore, token: "--color-status-danger-mark" },
+    { name: "a changed block's words are marked green after the change", rule: wordsAfter, token: "--color-status-success-mark" },
+  ];
+  for (const { name, rule, token } of cases) await t.test(name, () => assert.equal(tokenOf(...rule), token));
+});
+
 test("a change's text passes AA on its line and on its mark", async (t) => {
-  const line = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind})`, "background"];
-  const mark = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind}) .diff-change`, "background"];
-  const sign = (kind) => ["diff", `:is(.diff-line-${kind}, .diff-half-${kind}) > .diff-sign`, "color"];
-  const replaced = ["diff", ".diff-split-line-replaced > .diff-half", "background"];
   // A line's number stands on the card or a gap of it, never on a sunken ground.
   const number = ["diff", ".diff-number", "color"];
   const text = ["diff", ".diff-line, .diff-half", "color"], written = ["document", ":where(.document)", "color"], link = ["document", ":where(.document) a", "color"];
-  const added = ["document", ".md-added", "--mark-bg"], removed = ["document", ".md-removed", "--mark-bg"], changed = ["document", "a.md-changed", "--mark-bg"];
-  // A document in two columns: a changed block, and its words on the side before the change and on the one after it.
-  const block = ["document", ":is(.document-old, .document-new) .md-changed", "--mark-bg"];
-  const wordsBefore = ["document", ".document-old .md-changed :is(.md-removed, .md-changed)", "--mark-bg"], wordsAfter = ["document", ".document-new .md-changed :is(.md-added, .md-changed)", "--mark-bg"];
+  const removedText = ["document", ".md-removed", "color"];
+  // A marked link of a changed block in two columns has the colour of what it stands in: the document's, or its words'.
+  const markedLink = (around) => ["document", ":is(.document-old, .document-new) .md-changed :is(a.md-changed, :is(.md-added, .md-removed) a)", "color", around];
   const cases = [
     { name: "an added line", text, tints: [line("added")] },
     { name: "an added line's changed words", text, tints: [line("added"), mark("added")] },
@@ -78,12 +100,15 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
     { name: "a document's added words", text: written, tints: [added] },
     { name: "an added link of a document", text: link, tints: [added] },
     { name: "a link of a document whose address changed", text: link, tints: [changed] },
-    { name: "a document's removed words", text: ["document", ".md-removed", "color"], tints: [removed] },
+    { name: "a document's removed words", text: removedText, tints: [removed] },
     { name: "a document's changed block in two columns", text: written, tints: [block] },
     { name: "a link of a document's changed block in two columns", text: link, tints: [block] },
-    { name: "a changed block's words, before", text: ["document", ".md-removed", "color"], tints: [block, wordsBefore] },
+    { name: "a changed block's words, before", text: removedText, tints: [block, wordsBefore] },
     { name: "a changed block's words, after", text: written, tints: [block, wordsAfter] },
-    { name: "a changed block's link whose address changed, before", text: written, tints: [block, wordsBefore] },
+    { name: "a changed block's link whose address changed, before", text: markedLink(written), tints: [block, wordsBefore] },
+    { name: "a changed block's link whose address changed, after", text: markedLink(written), tints: [block, wordsAfter] },
+    { name: "a link among a changed block's words, before", text: markedLink(removedText), tints: [block, wordsBefore] },
+    { name: "a link among a changed block's words, after", text: markedLink(written), tints: [block, wordsAfter] },
   ];
   for (const c of cases) {
     for (const [themeName, theme] of Object.entries({ light, dark })) {

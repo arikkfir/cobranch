@@ -165,6 +165,8 @@ test("every mark that the API writes has its look", async (t) => {
     { name: "a link whose address changed is on blue", selector: "a.md-changed", look: { "--mark-bg": "var(--color-status-info-bg)" } },
     { name: "the document before a change hides what it added", selector: ".document-old .md-added", look: { display: "none" } },
     { name: "the document after a change hides what it removed", selector: ".document-new .md-removed", look: { display: "none" } },
+    { name: "a changed cell of a table is on its tint in two columns", selector: ":is(.document-old, .document-new) :is(td, th).md-changed", look: { background: "var(--mark-bg)" } },
+    { name: "a changed code block shows its tint in two columns, not its own ground", selector: ":is(.document-old, .document-new) pre.md-changed", look: { background: "none" } },
     { name: "what didn't change folds to a row", selector: ".md-fold > summary", look: { display: "flex", cursor: "pointer" } },
   ];
   for (const { name, selector, look } of cases) {
