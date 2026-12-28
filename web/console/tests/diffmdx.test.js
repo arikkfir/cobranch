@@ -93,7 +93,7 @@ async function preview(f, layout, then) {
   const [parts] = await diffView("/orgs/acme/repos/web/diff?base=b0&head=h1", at, null, null, null, null, null);
   await settle();
   if (then) {
-    all(parts).find((el) => el.className.includes("diff-layout")).children.find((b) => (b.value ?? b.getAttribute("value")) === then).click();
+    all(parts).find((el) => el.getAttribute("aria-label") === "Layout").children.find((b) => (b.value ?? b.getAttribute("value")) === then).click();
     await settle();
   }
   const card = all(parts).find((el) => el.className === "card diff-card");

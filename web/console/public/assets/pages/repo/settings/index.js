@@ -7,6 +7,7 @@ import { readTagged } from "../../../lib/live.js";
 import { visibilityTag } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
+import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner } from "../../../lib/ui/containers.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -48,11 +49,11 @@ function showGeneral(org, repo, path, manage, paused, publishable) {
   const slug = input({ name: "slug", required: true, value: repo.slug, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", maxlength: 100, disabled: !manage });
   const description = textarea({ name: "description", maxlength: 500, rows: 4, disabled: !manage });
   description.defaultValue = repo.description || "";
-  const save = h("button", { class: "btn btn-primary", type: "submit" }, "Save");
+  const save = primaryButton("Save", { type: "submit" });
   const submit = async (e) => {
     e.preventDefault();
     error.el.hidden = savedBanner.hidden = true;
-    save.disabled = true;
+    showBusy(save);
     try {
       const updatedRepo = await api("PATCH", path, { slug: slug.value, name: name.value, description: description.value });
       if (updatedRepo.slug !== repo.slug) return go("/" + org.slug + "/" + updatedRepo.slug + "/settings");
@@ -61,7 +62,7 @@ function showGeneral(org, repo, path, manage, paused, publishable) {
       document.querySelector("main .banner-success").hidden = false;
     } catch (err) {
       error.fail(err);
-      save.disabled = false;
+      showReady(save);
     }
   };
   return [error.el, savedBanner,
@@ -118,11 +119,11 @@ async function issuesText(org, repo, readable) {
 // the version they read, and then opens the organization's page in its place. A repository that changed meanwhile, or
 // whose environments hold Terraform roots, shows why in the dialog's banner and keeps it open.
 function dangerZone(org, repo, path, tag, issuesReadable) {
-  const open = async () => {
-    const button = card.querySelector(".btn-danger");
-    button.disabled = true;
+  const open = async (e) => {
+    const button = e.currentTarget;
+    showBusy(button);
     const issues = await issuesText(org, repo, issuesReadable);
-    button.disabled = false;
+    showReady(button);
     confirmByName({ title: "Delete " + repo.slug + "?", action: "Delete repository", name: repo.slug, placeholder: repo.slug,
       text: repo.slug + " goes for everyone at once, with its code and history, branches and their chats, jobs, deliveries, artifacts, agents, secrets and webhooks. " + issues +
         "Its environments are torn down, and its mirrors on GitHub archived there; other mirrors keep what they hold. This can’t be undone.",

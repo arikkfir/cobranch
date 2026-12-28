@@ -22,7 +22,7 @@ function selectorsOf(list) {
 }
 
 // optionsOf are the selectors a selector stands for, one for each option of its :is(), each without what only narrows
-// the elements it names: an attribute, or another function, as in :not(.btn) and :has(.icon).
+// the elements it names: an attribute, or another function, as in :not(.button) and :has(.icon).
 function optionsOf(selector) {
   const plain = selector.replace(/\[[^\]]*\]/g, "");
   const [call, name, options] = plain.match(/:([\w-]+)\(([^()]*)\)/) || [];
@@ -40,7 +40,7 @@ test("bareSelectors", async (t) => {
     { name: "tags in a list", css: "input, .input,\ntextarea { width: 100%; }", want: ["input", "textarea"] },
     { name: "a tag in another", css: "label span { font: var(--text-caption-regular); }", want: ["label span"] },
     { name: "a tag's state, part or attribute", css: "a:hover, input::placeholder, input[type=text] { color: red; }", want: ["a:hover", "input::placeholder", "input[type=text]"] },
-    { name: "a tag without a class", css: "a:not(.btn), a:not(:is(.btn, .tab)) { color: red; }", want: ["a:not(.btn)", "a:not(:is(.btn, .tab))"] },
+    { name: "a tag without a class", css: "a:not(.button), a:not(:is(.button, .tab)) { color: red; }", want: ["a:not(.button)", "a:not(:is(.button, .tab))"] },
     { name: "a tag whose attribute holds a dot or a hash", css: `a[href^="#"], a[href$=".pdf"] { color: red; }`, want: [`a[href^="#"]`, `a[href$=".pdf"]`] },
     { name: "a tag around a class", css: "p:has(.icon), label:has(> .icon) { margin: 0; }", want: ["p:has(.icon)", "label:has(> .icon)"] },
     { name: "tags in :is", css: ":is(h1, h2) { margin: 0; }", want: [":is(h1, h2)"] },

@@ -125,8 +125,10 @@
   is made in Figma first; a value that isn't a token is a Figma change, never a CSS one. `web/console/public/assets/tokens.css` is generated
   from the first file's export (`web/console/tools/`): never edit it by hand, and a pull request that changes it names
   the Figma change it carries.
-  Each Figma component maps to one class of the Console's component stylesheet, named after it (`Badge/Quiet` is
-  `.badge-quiet`); a page composes those classes and writes no component CSS of its own. A page group is done when
+  Each Figma component maps to one class named after it (`Badge/Quiet` is `.badge-quiet`), in the Console's component
+  stylesheet or, once its family has moved, in the family's own under `assets/ui/`. A component with a builder in
+  `lib/ui/` is drawn by calling it, and a test fails a page that writes its class; a page composes the classes of
+  those that have none yet, and writes no component CSS of its own. A page group is done when
   the Console matches its Figma screen at 1440 wide, light and dark, shown side by side in the pull request. Every
   screenshot, there or in any Artifact or page, opens at full size when clicked
   (https://docs.dev.kfirs.com/CONTRIBUTING.md, "Images at full size"). When

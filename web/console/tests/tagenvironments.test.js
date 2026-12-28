@@ -63,7 +63,7 @@ test("an environment's row names its branch, or the tag it runs, or neither befo
       assert.deepEqual(glyphs(row), c.glyph);
       assert.deepEqual(copyLabels(row), c.copy);
       assert.doesNotMatch(textOf(row), /undefined/);
-      const link = all(row).find((el) => el.className === "environment-branch");
+      const link = all(row).find((el) => el.className === "link environment-branch");
       assert.equal(link && textOf(link), c.text);
       assert.equal(link && link.getAttribute("href"), c.href);
     });

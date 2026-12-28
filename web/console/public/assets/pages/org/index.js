@@ -7,6 +7,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
+import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
@@ -40,7 +41,7 @@ export const heading = ({ org }) => {
 
 // periodButton opens the Menu of the periods, the one shown checked; picking one shows the Overview over it.
 function periodButton(org, period) {
-  const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, icon("calendar"), period.label, icon("chevron-down"));
+  const button = secondaryButton(period.label, { glyph: "calendar", menu: true });
   button.addEventListener("click", () => popover(button, "end", (close) => periods.map((p) => h("button", {
     class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(p === period),
     onclick: () => { close(); go("/" + org.slug + (p.key ? "?period=" + p.key : ""), true); } }, h("span", {}, p.label)))));
@@ -74,7 +75,7 @@ export default async function show({ org, main, can, head }) {
 // with New repository for a viewer who may make one.
 const nothingYet = (org, can) => h("section", { class: "card empty-centred overview-empty" }, emptyState("folder-git-2", "Nothing to count yet",
   "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will.",
-  can("repos.create") ? h("a", { class: "btn btn-primary", href: base + org.slug + "/new", "data-nav": "" }, "New repository") : null));
+  can("repos.create") ? primaryButton("New repository", { href: base + org.slug + "/new", "data-nav": "" }) : null));
 
 // stats are the Overview's counters: open issues, for a viewer who reads them, with those opened in the period; the
 // branches Ready and Blocked; the agents at work and the tasks queued; and the period's spend and job minutes.

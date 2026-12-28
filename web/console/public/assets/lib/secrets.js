@@ -6,6 +6,7 @@ import { ago, plural } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
+import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
@@ -30,17 +31,16 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const ifMatch = (s) => ({ "If-Match": '"' + s.version + '"' });
   const kinds = { api_key: "API key", job: "Job", agent: "Agent" };
   const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...agents.map((a) => [a.id, a.name + " (agent)"]), ...keys.map((k) => [k.id, k.name + " (API key)"])]);
-  const add = h("button", { class: "btn btn-primary", type: "button", onclick: () => addSecret(path) }, icon("plus"), "Add secret");
+  const add = primaryButton("Add secret", { glyph: "plus", onclick: () => addSecret(path) });
   if (actions) actions.replaceChildren(add);
-  const ghost = (label, onclick) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick }, label);
   const row = (s, i) => h("tr", { "data-filter": s.name.toLowerCase() },
     h("td", { class: "cell-two-lines" }, h("code", {}, s.name), h("span", {}, "Value set")),
     readers ? h("td", {}, access[i].length ? access[i].map((a) => h("span", { class: "tag", title: kinds[a.kind] || "Member" }, a.displayName))
       : h("span", { class: "tag tone-warning", title: "Only those who read every secret here, by a role, read it" }, "Nobody yet")) : null,
     h("td", { class: "cell-muted" }, ago(s.updatedAt) + (names.has(s.updatedBy) ? " by " + names.get(s.updatedBy) : "")),
-    h("td", { class: "cell-actions" }, ghost("Change", () => changeSecret(item(s), s, ifMatch(s), grants ? { access: access[i], members, keys, agents, jobs } : null, fail)),
-      ghost("Delete", () => openDialog({ title: "Delete " + s.name + "?", action: "Delete", danger: true, body: h("p", {}, "Jobs and agents that name it get no value from their next run on."),
-        submit: () => api("DELETE", item(s), undefined, ifMatch(s)).then(render) }))));
+    h("td", { class: "cell-actions" }, ghostButton("Change", { size: "xs", onclick: () => changeSecret(item(s), s, ifMatch(s), grants ? { access: access[i], members, keys, agents, jobs } : null, fail) }),
+      ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete " + s.name + "?", action: "Delete", danger: true, body: h("p", {}, "Jobs and agents that name it get no value from their next run on."),
+        submit: () => api("DELETE", item(s), undefined, ifMatch(s)).then(render) }) })));
   const rows = list.map(row);
   const table = h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Name"), readers ? h("th", {}, "Readable by") : null, h("th", {}, "Changed"), h("th", { "aria-label": "Actions" }))),
     h("tbody", {}, rows));
@@ -88,8 +88,7 @@ function changeSecret(item, s, ifMatch, who, fail) {
       agents.length ? h("optgroup", { label: "Agents" }, agents.map((a) => h("option", { value: a.id }, a.name))) : null);
     readers.push(h("div", { class: "field" }, h("span", { class: "field-label" }, "Readable by"),
       access.length ? access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
-        h("div", { class: "card-row-actions" }, h("button", { class: "btn btn-ghost btn-sm", type: "button",
-          onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) }, "Revoke"))))
+        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) }))))
         : h("span", { class: "field-help" }, "Nobody on this secret alone; those who read every secret here, by a role, read it too.")),
     field("Grant to", selectBox(principal), "Secret reader on this secret alone. Only a secret you may read yourself."));
   }

@@ -10,6 +10,7 @@ import { visiting } from "./organization.js";
 import { base } from "./state.js";
 import { issueIcon, issueStatuses, statusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
+import { link } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -31,7 +32,7 @@ export const linkOrigins = { name: "by its name", description: "by its descripti
 export const branchIssueLinks = (org, issues) => Object.keys(linkVerbs).map((verb) => {
   const linked = issues.filter((i) => i.verb === verb);
   return linked.length ? [" · " + linkVerbs[verb] + " ", linked.flatMap((i, n) => [n ? ", " : null, issueIcon(org.slug, i), "\u00a0",
-    h("a", { class: "link", href: base + org.slug + "/issues/" + i.identifier, "data-nav": "", title: plainSubject(i.title) }, i.identifier)])] : null;
+    link(i.identifier, base + org.slug + "/issues/" + i.identifier, { inSentence: true, "data-nav": "", title: plainSubject(i.title) })])] : null;
 });
 
 // linkHow says what made a branch's link to issue i, and what set its verb where that was something else: a person, or

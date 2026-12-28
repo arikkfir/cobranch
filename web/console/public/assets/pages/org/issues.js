@@ -19,6 +19,7 @@ import { visiting } from "../../lib/organization.js";
 import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
+import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
@@ -83,8 +84,7 @@ export const heading = ({ org, sub, rest }) => {
 };
 export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, can, sub, rest, head);
 
-const newIssueButton = (org, kind) => h("a", { class: "btn btn-primary", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" },
-  icon("plus"), "New " + kind);
+const newIssueButton = (org, kind) => primaryButton("New " + kind, { glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
 
 // issueItem is an issue as the sidebar's Issues lists it: its status's icon, its identifier and subject line, with its
 // status and the time it last changed, by which the sidebar orders it.
@@ -135,10 +135,10 @@ async function showNewIssue(org, main, can) {
   offer();
   repository.addEventListener("change", offer);
   const labelsInput = input({ name: "labels", placeholder: labels.slice(0, 2).map((l) => l.name).join(", ") || "bug, docs", autocomplete: "off" });
-  const create = h("button", { class: "btn btn-primary", type: "submit" }, "Create " + kind);
+  const create = primaryButton("Create " + kind, { type: "submit" });
   main.replaceChildren(error.el, h("form", { class: "card new-issue", onsubmit: async (e) => {
     e.preventDefault();
-    create.disabled = true;
+    showBusy(create);
     try {
       const labelIDs = await labelsNamed(org, labels, labelsInput.value, can("issues.manage"));
       const i = await api("POST", "/orgs/" + org.slug + "/issues", { kind, epicNumber: Number(epic?.value) || undefined, title: title.value, description: description.value,
@@ -146,7 +146,7 @@ async function showNewIssue(org, main, can) {
       go(issuePath(org, i));
     } catch (err) {
       error.fail(err);
-      create.disabled = false;
+      showReady(create);
     }
   } },
   h("div", { class: "card-body" },
@@ -158,7 +158,7 @@ async function showNewIssue(org, main, can) {
     field("Assignee", selectBox(assignee), (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
       : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent plans it first." : ""))),
     field("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")),
-  h("footer", { class: "card-footer" }, h("a", { class: "btn", href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }, "Cancel"), create)));
+  h("footer", { class: "card-footer" }, secondaryButton("Cancel", { href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }), create)));
   title.focus();
 }
 
@@ -198,8 +198,8 @@ async function showIssue(org, main, can, identifier, { viewID = "all", notice = 
     if (err.status !== 404) throw err;
     return main.replaceChildren(h("div", { class: "card" }, emptyState("circle-dot", "No such issue",
       "There is no " + (visiting(org) ? "public issue " : "issue ") + identifier + " in " + org.name + ".",
-      visiting(org) ? h("a", { class: "btn", href: base + org.slug, "data-nav": "" }, "Back to its repositories")
-        : h("a", { class: "btn", href: base + org.slug + "/issues", "data-nav": "" }, "Back to the issues"))));
+      visiting(org) ? secondaryButton("Back to its repositories", { href: base + org.slug, "data-nav": "" })
+        : secondaryButton("Back to the issues", { href: base + org.slug + "/issues", "data-nav": "" }))));
   }
   const { issue } = read;
   if (issue.identifier !== identifier) return go(viewHref(org, { epic: issue }, viewID) + location.search, true);
@@ -243,17 +243,17 @@ async function showLabels(org, main, can, head) {
   const remove = (l) => ask("Delete " + l.name + "?", l.issues ? "It comes off " + (l.issues === 1 ? "its issue." : "its " + l.issues + " issues.") : "No issue carries it.", "Delete",
     () => api("DELETE", path + "/" + l.id, undefined, { "If-Match": '"' + l.version + '"' }).then(refresh));
   const actions = head?.querySelector(".page-header-actions");
-  if (actions) actions.replaceChildren(manage ? h("button", { class: "btn btn-primary", type: "button", onclick: () => labelDialog(path, null, refresh) }, icon("plus"), "New label") : "");
+  if (actions) actions.replaceChildren(manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
   const row = (l) => h("tr", {}, h("td", {}, labelTag(l)), h("td", { class: "cell-muted" }, l.description),
-    h("td", { class: "cell-number" }, h("a", { href: base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" }, String(l.issues))),
-    manage ? h("td", { class: "cell-actions" }, h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => labelDialog(path, l, refresh) }, "Edit"),
-      h("button", { class: "btn btn-ghost btn-sm tone-danger", type: "button", onclick: () => remove(l) }, "Delete")) : null);
+    h("td", { class: "cell-number" }, link(String(l.issues), base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), { "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" })),
+    manage ? h("td", { class: "cell-actions" }, ghostButton("Edit", { size: "xs", onclick: () => labelDialog(path, l, refresh) }),
+      ghostButton("Delete", { size: "xs", onclick: () => remove(l) })) : null);
   main.replaceChildren(error.el, labels.length
     ? h("table", { class: "table labels-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Label"), h("th", {}, "Description"), h("th", {}, "Issues"), manage ? h("th", {}, "") : null)),
       h("tbody", {}, labels.map(row)))
     : h("div", { class: "card" }, emptyState("circle-dot", "No labels yet",
       manage ? "A label tags issues to find them by. Make the first." : "Nobody has made a label yet.",
-      manage ? h("button", { class: "btn btn-primary", type: "button", onclick: () => labelDialog(path, null, refresh) }, icon("plus"), "New label") : null)));
+      manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : null)));
 }
 
 // labelDialog makes a label, or changes l from the version shown, in a dialog: its name, in lower case, its colour

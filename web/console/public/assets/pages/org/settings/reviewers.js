@@ -2,12 +2,12 @@ import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { checkbox, failure, field, input, selectBox, textarea } from "../../../lib/forms.js";
-import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
 import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
 import { render } from "../../../lib/router.js";
+import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "Reviewers", order: 45 };
@@ -24,10 +24,8 @@ async function showReviewers(org, main, can, actions) {
   const error = failure();
   const { data, tag } = await readTagged(path);
   const list = data.reviewers;
-  const add = () => h("button", { class: "btn btn-primary", type: "button", onclick: () => reviewerDialog(org, path, null).catch(error.fail) },
-    icon("plus"), "Add reviewer");
+  const add = () => primaryButton("Add reviewer", { glyph: "plus", onclick: () => reviewerDialog(org, path, null).catch(error.fail) });
   if (actions) actions.replaceChildren(manage ? add() : "");
-  const ghost = (label, onclick) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick }, label);
   const item = (r) => path + "/" + r.id;
   const row = (r) => {
     const [count, slugs] = takesWords(r);
@@ -35,8 +33,8 @@ async function showReviewers(org, main, can, actions) {
       reviewerCell(principal(r.agent, { agent: true, org }), r.required ? h("span", { class: "tag" }, "Required") : null, instructionsLine(r)),
       reviewsCell(r),
       h("td", { class: "cell-two-lines" }, h("span", {}, count), slugs ? h("span", { class: "cell-mono", title: r.takes.join(", ") }, slugs) : null),
-      manage ? h("td", { class: "cell-actions" }, ghost("Change", () => reviewerDialog(org, item(r), r).catch(error.fail)),
-        ghost("Delete", () => deleteReviewer(item(r), r))) : null);
+      manage ? h("td", { class: "cell-actions" }, ghostButton("Change", { size: "xs", onclick: () => reviewerDialog(org, item(r), r).catch(error.fail) }),
+        ghostButton("Delete", { size: "xs", onclick: () => deleteReviewer(item(r), r) })) : null);
   };
   main.replaceChildren(error.el,
     sectionHeader("Reviewers", "Each reviewer has one of the organization’s agents review the pushes its patterns take in, and its approval counts toward merging. " +

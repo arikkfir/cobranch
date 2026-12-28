@@ -8,6 +8,7 @@ import { lastOrganization, visibilityTag } from "../lib/organization.js";
 import { publicAccessAllowed } from "../lib/publication.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
+import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { emptyState } from "../lib/ui/containers.js";
 
 // The Console's home, at its root, for everyone (the homepage design,
@@ -41,7 +42,7 @@ export async function showHome() {
 // nowhere is the card of a viewer who belongs to no organization: the way to the page that creates or joins one.
 const nowhere = () => h("div", { class: "card" }, emptyState("folder-git-2", "You don't belong to an organization yet",
   "Create one to host your repositories, or ask to join one you work with.",
-  h("a", { class: "btn btn-primary", href: base + "new", "data-nav": "" }, icon("plus"), "Create or join an organization")));
+  primaryButton("Create or join an organization", { glyph: "plus", href: base + "new", "data-nav": "" })));
 
 // noneOfYours is the card of a member who reads no repository of their organizations yet.
 const noneOfYours = () => h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet", "None of your organizations hosts a repository you may read yet."));
@@ -59,8 +60,8 @@ function group(title, parameter, first, key, empty, fail) {
   if (!first.repositories.length) return h("section", { class: "home-group" }, heading, empty());
   const tbody = h("tbody", {}, first.repositories.map(row));
   let next = first.next;
-  const more = h("button", { class: "btn btn-sm", type: "button", hidden: !next, onclick: async () => {
-    more.disabled = true;
+  const more = secondaryButton("Show more", { size: "xs", hidden: !next, onclick: async () => {
+    showBusy(more);
     try {
       const page = (await api("GET", "/home?" + new URLSearchParams({ [parameter]: next })))[key];
       tbody.append(...page.repositories.map(row));
@@ -69,9 +70,9 @@ function group(title, parameter, first, key, empty, fail) {
     } catch (err) {
       fail(err);
     } finally {
-      more.disabled = false;
+      showReady(more);
     }
-  } }, "Show more");
+  } });
   return h("section", { class: "home-group" }, heading,
     h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), h("th", {}, "Visibility"), h("th", {}, "Last push"))), tbody), h("div", {}, more));
 }

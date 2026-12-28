@@ -5,6 +5,7 @@ import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
+import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
@@ -47,7 +48,7 @@ export const crumbs = [{ label: "Repositories" }];
 export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, tag: visibilityTag("public"),
   description: "The repositories " + org.name + " makes public. Anyone may read them; its members change them." }) : pageHeading({ title: "Repositories",
   description: "Every repository " + org.name + " hosts. Push to one and Cobranch runs its pipelines, reviews the push and keeps the branch status current.",
-  actions: can("repos.create") ? [h("a", { class: "btn btn-primary", href: base + org.slug + "/new", "data-nav": "" }, icon("plus"), "New repository")] : [] });
+  actions: can("repos.create") ? [primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
 
 // The organization's repositories that the viewer may read, as a table under its filters, followed while it shows. A
 // visitor signed in as someone else is told whose organization they visit first.
@@ -65,7 +66,7 @@ export default async function show({ org, main, can }) {
 // noRepositories is the card a viewer who reads no repository sees, with New repository for one who may make one.
 const noRepositories = (org, can) => h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet",
   can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
-  can("repos.create") ? h("a", { class: "btn btn-primary", href: base + org.slug + "/new", "data-nav": "" }, icon("plus"), "New repository") : null));
+  can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 
 // nothingPublic is the card a visitor sees of an organization that makes no repository public yet.
 const nothingPublic = (org) => emptyState("globe", "Nothing public yet", org.name + " hasn't made a repository public. Its members see the rest once they sign in.");
@@ -89,7 +90,7 @@ export function repositoriesTable(org, list, withVisibility = true) {
   const table = h("table", { class: "table repositories-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Repository"), withVisibility ? h("th", {}, "Visibility") : null, h("th", {}, "Default branch"),
     h("th", {}, "Open branches"), h("th", {}, "Status"), h("th", {}, "Last push"))), tbody);
   let order = 0;
-  const sort = h("button", { class: "btn btn-sm", type: "button", title: "Change the order", onclick: () => { order = (order + 1) % orders.length; draw(); } });
+  const sort = secondaryButton([], { size: "xs", title: "Change the order", onclick: () => { order = (order + 1) % orders.length; draw(); } });
   const filter = h("input", { type: "search", placeholder: "Filter repositories", "aria-label": "Filter repositories", oninput: () => draw() });
   const draw = () => {
     const q = filter.value.trim().toLowerCase();

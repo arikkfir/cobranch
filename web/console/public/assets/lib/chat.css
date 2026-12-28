@@ -1,26 +1,23 @@
 /* Messages in Markdown: a chat message's (lib/shell.css draws the rest of it) and a review's. */
-.message { display: grid; gap: var(--space-4); min-width: 0; }
-.message + .message { padding-top: var(--space-8); border-top: 1px solid var(--color-border-default); }
-.message .body, .chat-message-body { overflow-wrap: anywhere; }
+.chat-message-body { overflow-wrap: anywhere; }
 .chat-message-body a:not(.principal) { color: var(--color-fg-link); }
-.message .body > :first-child, .chat-message-body > :first-child { margin-top: 0; }
-.message .body > :last-child, .chat-message-body > :last-child { margin-bottom: 0; }
-.message .body p, .message .body ul, .message .body ol, .message .body blockquote, .message .body pre, .message .body table, .chat-message-body p, .chat-message-body ul, .chat-message-body ol, .chat-message-body blockquote, .chat-message-body pre, .chat-message-body table { margin: 0 0 var(--space-8); }
-.message .body blockquote, .chat-message-body blockquote { padding-left: var(--space-12); border-left: 3px solid var(--color-border-default); color: var(--color-fg-muted); }
-.message .body pre, .chat-message-body pre { padding: var(--space-8) var(--space-12); overflow-x: auto; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
-.message .body code, .chat-message-body code { font: var(--text-code-regular); }
-.message .body img, .chat-message-body img { max-width: 100%; }
+.chat-message-body > :first-child { margin-top: 0; }
+.chat-message-body > :last-child { margin-bottom: 0; }
+.chat-message-body p, .chat-message-body ul, .chat-message-body ol, .chat-message-body blockquote, .chat-message-body pre, .chat-message-body table { margin: 0 0 var(--space-8); }
+.chat-message-body blockquote { padding-left: var(--space-12); border-left: 3px solid var(--color-border-default); color: var(--color-fg-muted); }
+.chat-message-body pre { padding: var(--space-8) var(--space-12); overflow-x: auto; border-radius: var(--radius-xl); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
+.chat-message-body code { font: var(--text-code-regular); }
+.chat-message-body img { max-width: 100%; }
 /* A message's headings fit its text, not the page's: h1 a Body large/Semibold, the rest Body/Medium. */
-.message .body :is(h1, h2, h3, h4, h5, h6), .chat-message-body :is(h1, h2, h3, h4, h5, h6) {
+.chat-message-body :is(h1, h2, h3, h4, h5, h6) {
   margin: 0 0 var(--space-4); font: var(--text-body-medium); letter-spacing: var(--text-body-medium-tracking);
 }
-.message .body h1, .chat-message-body h1 { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+.chat-message-body h1 { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
 /* A message's Mermaid diagram, in its own frame (messageBody). */
-.message .body iframe.markdown, .chat-message-body iframe.markdown { margin: 0 0 var(--space-8); }
-.message .body table, .chat-message-body table { border-collapse: collapse; display: block; overflow-x: auto; }
-.message .body th, .message .body td, .chat-message-body th, .chat-message-body td { padding: var(--space-4) var(--space-8); border: 1px solid var(--color-border-default); }
+.chat-message-body iframe.markdown { margin: 0 0 var(--space-8); }
+.chat-message-body table { border-collapse: collapse; display: block; overflow-x: auto; }
+.chat-message-body th, .chat-message-body td { padding: var(--space-4) var(--space-8); border: 1px solid var(--color-border-default); }
 .chat-message-body th { color: var(--color-fg-muted); font: var(--text-caption-medium); text-align: left; }
 /* A task's box takes a line of its own, above the task, where a document's stands before it (lib/markdown.js): a
    message's own look, until its tasks are drawn as a document's. */
 .chat-message-body input { width: 100%; }
-.message .text { white-space: pre-wrap; overflow-wrap: anywhere; }

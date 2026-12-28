@@ -14,6 +14,7 @@ import { closeMenu, popover } from "./menu.js";
 import { base } from "./state.js";
 import { issueStatuses, statusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
+import { ghostButton } from "./ui/actions.js";
 import { cardNote } from "./ui/containers.js";
 
 // everyIssue is the definition of the list of an epic's issues: every one, in the epic's own order.
@@ -71,7 +72,7 @@ const emptyNote = (org) => cardNote(holdsIssues(org, "issues.write")
 
 // addIssueButton is Add issue, which opens a menu: a new issue in the epic of page, or one that exists.
 function addIssueButton(page) {
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu" }, icon("plus"), "Add issue");
+  const button = ghostButton("Add issue", { size: "xs", glyph: "plus", "aria-haspopup": "menu" });
   button.addEventListener("click", () => popover(button, "end", (close) => [
     h("a", { class: "menu-item", href: base + page.org.slug + "/issues/new?epic=" + page.issue.number, "data-nav": "", role: "menuitem", onclick: () => closeMenu() },
       icon("plus"), h("span", {}, "New issue")),

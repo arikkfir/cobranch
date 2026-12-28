@@ -5,7 +5,7 @@ import { copyBranchName } from "../../lib/code.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { foldedFiles } from "../../lib/folds.js";
-import { fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
+import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
@@ -14,6 +14,7 @@ import { author, principal } from "../../lib/principal.js";
 import { commitReviews } from "../../lib/reviews.js";
 import { render } from "../../lib/router.js";
 import { me } from "../../lib/state.js";
+import { link, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
 import { statusWord } from "../../lib/ui/status.js";
 
@@ -46,11 +47,11 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
   const jobs = commitJobs(path, at, c, can, fail);
   const header = h("header", { class: "commit-header" },
     h("div", { class: "commit-title-line" }, h("h1", { class: "commit-title" }, first || "(no message)"),
-      h("a", { class: "btn", href: at.tree(c.sha, ""), "data-nav": "" }, icon("folder"), "Browse files"), shaButton(c.sha)),
+      secondaryButton("Browse files", { glyph: "folder", href: at.tree(c.sha, ""), "data-nav": "" }), shaButton(c.sha)),
     body ? h("p", { class: "commit-body" }, body) : null, commitMeta(at, c), jobs.line);
   const branch = (c.push.branches || [])[0]; // a REST server of the release before answers none, mid-upgrade
   const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail, null) : null;
-  if (reviews && branch) reviews.querySelector(".card-header").append(h("a", { class: "card-meta", href: at.changes(branch), "data-nav": "" }, "Review on " + branch));
+  if (reviews && branch) reviews.querySelector(".card-header").append(link("Review on " + branch, at.changes(branch), { "data-nav": "" }));
   const folds = foldedFiles(foldsKeyPrefix + path + "/commits/" + c.sha);
   // The page draws once its jobs are counted too, so its jobs line draws with them.
   const [diff] = await Promise.all([diffView(path + "/commits/" + c.sha + "/diff", at, null, null, null, null, folds), jobs.counted]);
@@ -70,11 +71,11 @@ const coAuthor = /^co-authored-by:\s*(.*?)\s*(<[^>]*>)?\s*$/i;
 // shaButton is the button that shows a commit's short SHA and copies the whole, showing a check for two seconds once
 // it has.
 function shaButton(sha) {
-  const glyph = h("span", { class: "commit-sha-icon" }, icon("copy"));
-  const button = h("button", { class: "btn", type: "button", title: "Copy " + sha, "aria-label": "Copy the commit's SHA, " + sha }, glyph, shortSHA(sha));
+  const button = secondaryButton(shortSHA(sha), { glyph: "copy", title: "Copy " + sha, "aria-label": "Copy the commit's SHA, " + sha });
+  const show = (glyph) => button.firstElementChild.replaceWith(icon(glyph));
   button.onclick = () => navigator.clipboard.writeText(sha).then(() => {
-    glyph.replaceChildren(icon("check"));
-    setTimeout(() => glyph.replaceChildren(icon("copy")), 2000);
+    show("check");
+    setTimeout(() => show("copy"), 2000);
   }, () => {});
   return button;
 }
@@ -84,7 +85,7 @@ function shaButton(sha) {
 // and the people its message names as co-authors.
 function commitMeta(at, c) {
   const samePerson = (a, b) => (a.principal && b.principal ? a.principal.id === b.principal.id : a.name === b.name && a.email === b.email);
-  const parents = c.parents.map((p, i) => [i ? ", " : null, h("a", { href: at.commit(p), "data-nav": "" }, shortSHA(p))]);
+  const parents = c.parents.map((p, i) => [i ? ", " : null, commitLink(at, p)]);
   const pusher = c.push.pusher ? principal(c.push.pusher) : "a user since gone";
   const how = c.push.transport === "api" ? " through the API" : " over " + c.push.transport.toUpperCase();
   const coAuthors = c.message.split("\n").map((line) => line.match(coAuthor)).filter((m) => m && m[1]).map((m) => m[1]);
@@ -103,8 +104,8 @@ function commitMeta(at, c) {
 // broughtBy is b, the branch that brought a commit, on its meta line: its live status icon and its name, which links
 // its page, or for an archived branch the Archived icon, its name, which links its archived page, and Archived.
 // Copy branch name follows the name.
-const broughtBy = (at, b) => b.archived ? [at.branchIcon(b), h("a", { href: at.archived(b.id), "data-nav": "" }, b.name), copyBranchName(b.name), h("span", { class: "tag" }, "Archived")]
-  : [at.branchIcon(b), h("a", { href: at.branchPage(b.name), "data-nav": "" }, b.name), copyBranchName(b.name)];
+const broughtBy = (at, b) => b.archived ? [at.branchIcon(b), link(b.name, at.archived(b.id), { "data-nav": "" }), copyBranchName(b.name), h("span", { class: "tag" }, "Archived")]
+  : [at.branchIcon(b), link(b.name, at.branchPage(b.name), { "data-nav": "" }), copyBranchName(b.name)];
 
 // annotationWords are what a commit's Jobs line says of each annotation's status, after its name.
 const annotationWords = { pending: "pending", in_progress: "running", failed: "failed", successful: "passed" };
@@ -130,7 +131,7 @@ function commitJobs(path, at, c, can, fail) {
       ?.classList.add("commit-annotation-menu");
     return button;
   };
-  const jobs = h("a", { class: "commit-jobs-link", href: at.runs(c.sha), "data-nav": "", hidden: true });
+  const jobs = link("", at.runs(c.sha), { class: "commit-jobs-count", "data-nav": "", hidden: true });
   const line = h("div", { class: "commit-jobs", hidden: !c.annotations.length }, c.annotations.map(badge), jobs);
   // A count that fails to arrive leaves the line without one.
   const counted = apiPage(path + "/runs?" + new URLSearchParams({ sha: c.sha })).then((page) => {

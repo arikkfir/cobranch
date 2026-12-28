@@ -5,6 +5,7 @@ import { failure, radioOption } from "../lib/forms.js";
 import { avatar } from "../lib/icons.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
+import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { banner } from "../lib/ui/containers.js";
 import { showSignIn } from "./sign-in.js";
 
@@ -52,7 +53,7 @@ const title = (text, line) => h("div", { class: "consent-title" }, h("h1", { cla
 // showCantAsk says why Cobranch can't ask the viewer about an app, by the Auth server's code.
 function showCantAsk(code, clientID) {
   showScreen(title("Cobranch can't ask you about this app", cantAsk(code, clientID)),
-    h("div", { class: "consent-actions" }, h("a", { class: "btn", href: base, "data-nav": "" }, "Go to Cobranch")));
+    h("div", { class: "consent-actions" }, secondaryButton("Go to Cobranch", { size: "l", href: base, "data-nav": "" })));
 }
 
 // fact is a Fact row of the app's card: a label and its value.
@@ -69,8 +70,8 @@ function showConsent(token, request) {
   const error = failure();
   const picks = orgs.map((o) => h("label", { class: "checkbox" }, h("input", { type: "checkbox", value: o.id }), o.name));
   const picked = h("div", { class: "consent-picked", hidden: true }, picks);
-  const deny = h("button", { class: "btn", type: "button" }, "Deny");
-  const allow = h("button", { class: "btn btn-primary", type: "button" }, "Allow");
+  const deny = secondaryButton("Deny", { size: "l" });
+  const allow = primaryButton("Allow", { size: "l" });
   const form = h("form", { class: "consent-form", onsubmit: (e) => e.preventDefault() },
     h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, h("h2", { class: "section-header-title", id: "consent-access" }, "What it may do"),
       radioOption("access", "read", "Read only", true, "Reads what you may read: code, branches, issues, conversation and runs."),
@@ -94,13 +95,15 @@ function showConsent(token, request) {
   form.addEventListener("change", update);
   update();
   const send = async (allowed) => {
-    deny.disabled = allow.disabled = true;
+    showBusy(allowed ? allow : deny);
+    (allowed ? deny : allow).disabled = true;
     error.el.hidden = true;
     const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? chosen() : null));
     if (next.redirectURL) return location.assign(next.redirectURL);
     if (next.status === 401) return showSignIn(path(token));
     if (next.status === 404) return showCantAsk("expired");
     error.fail(next);
+    showReady(allowed ? allow : deny);
     deny.disabled = false;
     update();
   };

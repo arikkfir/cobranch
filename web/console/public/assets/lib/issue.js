@@ -26,6 +26,7 @@ import { principal, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
+import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -75,10 +76,10 @@ export const propertyChoices = { status: issueStatuses, priority: issuePrioritie
 // factRow is a Fact row: a property's label, then its value.
 export const factRow = (label, ...value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value));
 
-// factMenu is a Fact row whose value is a Small Ghost button that opens a Menu of the items build(choose) returns;
+// factMenu is a Fact row whose value is an XS Value button that opens a Menu of the items build(choose) returns;
 // choose(value, patch) closes it and saves patch with save, the button showing value saving meanwhile (showSaving).
 export function factMenu(label, value, build, save) {
-  const button = h("button", { class: "btn btn-ghost btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": label + ": change it" }, value, icon("chevron-down"));
+  const button = valueButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((picked, patch) => { close(); showSaving(button, picked, save(patch)); })));
   return factRow(label, button);
 }
@@ -103,7 +104,7 @@ export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, na
 // issueFacts are an issue's properties as Fact rows: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
 // and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
-// one, which keeps the values in line. For a viewer with issues.write each of the first is a Small Ghost button that
+// one, which keeps the values in line. For a viewer with issues.write each of the first is an XS Value button that
 // opens a Menu of its choices, each with its icon, checked as the issue stands, and saves a pick at once, showing it
 // saving (showSaving); its labels open a check menu (checkButton), which saves them all once it closes. The Status
 // menu's Duplicate asks first which issue it duplicates (duplicateDialog), and the Repository menu, of those the viewer
@@ -126,7 +127,7 @@ export function issueFacts(page) {
     listMenu("Priority", "priority"),
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
-    !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", h("a", { class: "issue-task", href: taskPage(org, issue.task, issue.assignee.id), "data-nav": "" }, "#" + issue.task.number),
+    !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
       statusWord(taskAtWork[issue.task.state].tone, taskAtWork[issue.task.state].word)) : null,
     write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
@@ -169,11 +170,10 @@ export function descriptionField(org, description, identifier, help) {
   const box = markCode(mentionMenu(description));
   const preview = h("div", { class: "issue-description", hidden: true });
   let asked = 0;
-  const view = (word, previewing) => h("button", { type: "button", "aria-pressed": String(!previewing), onclick: (e) => {
-    e.currentTarget.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
-    box.hidden = previewing;
-    preview.hidden = !previewing;
-    if (!previewing) return description.focus();
+  const views = segmentedControl("View", [{ value: "write", words: "Write" }, { value: "preview", words: "Preview" }], "write", (view) => {
+    box.hidden = view === "preview";
+    preview.hidden = view !== "preview";
+    if (view === "write") return description.focus();
     const draft = description.value, mine = ++asked;
     preview.replaceChildren(h("p", { class: "caption" }, "Rendering…"));
     // An answer to an earlier Preview draws nothing, so the browser doesn't render an MDX draft nobody will see.
@@ -181,10 +181,9 @@ export function descriptionField(org, description, identifier, help) {
     api("POST", "/orgs/" + org.slug + "/issues/preview", { description: draft }).then(
       latest((rendered) => descriptionView(org, { ...rendered, description: draft, identifier }, "Nothing to preview yet.")),
       latest((err) => banner("danger", "This draft can't be previewed", err.message)));
-  } }, word);
+  }, { size: "s", repeatable: true });
   description.setAttribute("aria-label", "Description");
-  return h("div", { class: "field" }, h("div", { class: "issue-description-label" }, h("span", { class: "field-label" }, "Description"),
-    h("div", { class: "segmented issue-description-views", role: "group", "aria-label": "View" }, view("Write", false), view("Preview", true))),
+  return h("div", { class: "field" }, h("div", { class: "issue-description-label" }, h("span", { class: "field-label" }, "Description"), views),
   box, preview, h("span", { class: "field-help" }, help));
 }
 
@@ -211,7 +210,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
   const epic = issue.kind === "epic";
   const copy = (word, glyph, text) => h("button", { class: "menu-item", type: "button", role: "menuitem", title: text,
     onclick: () => { closeMenu(); navigator.clipboard.writeText(text).catch(fail); } }, icon(glyph), h("span", {}, word));
-  const more = visiting(org) ? null : h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-haspopup": "menu", "aria-label": "More", title: "More" }, icon("ellipsis"));
+  const more = visiting(org) ? null : iconButton("ellipsis", "More", { "aria-haspopup": "menu" });
   more?.addEventListener("click", () => popover(more, "end", (close) => [epic ? null : copy("Copy branch name", "git-branch", name),
     copy("Copy link", "link", location.origin + base + issuePath(org, issue).slice(1)),
     can("issues.manage") ? [h("hr", { class: "menu-divider" }), h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem", onclick: () => {
@@ -227,8 +226,8 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
     openDialog({ title: "Edit " + issue.identifier, action: "Save", body: [field("Subject line", title, subjectHelp), descriptionField(org, description, issue.identifier, descriptionHelp)],
       submit: () => save({ title: title.value, description: description.value }) });
   };
-  const editButton = compact ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Edit", title: "Edit", onclick: edit }, icon("pencil"))
-    : h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: edit }, icon("pencil"), "Edit");
+  const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
+    : ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: edit });
   return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", { class: "row-mono" }, issue.identifier), copyIssueKey(issue.identifier)],
     issueStatusTag(issue.status), blockedByMark(issue), needsYouTag(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
 }
@@ -286,10 +285,10 @@ export function relationsCard(page, relations) {
     h("a", { class: "card-row-title", href: base + issuePath(org, r.issue).slice(1), "data-nav": "" }, issueIcon(org.slug, r.issue),
       h("span", {}, r.issue.identifier, " ", subjectLine(r.issue.title))),
     h("span", { class: "card-row-meta" }, relationKinds[r.kind].word)),
-  write ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => remove(r) }, "Remove") : null);
+  write ? ghostButton("Remove", { size: "xs", onclick: () => remove(r) }) : null);
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Relations"),
     h("span", { class: "card-meta" }, relations.length === 1 ? "1 issue" : relations.length + " issues"),
-    write ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => relateDialog(page) }, icon("plus"), "Add relation") : null),
+    write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null),
     relations.length ? relations.map(row)
       : cardNote("No relation yet. A relation links another issue: one this one blocks, one that blocks it, one it duplicates, or one about the same thing."));
 }
@@ -337,11 +336,10 @@ export function sharedCard(page, grants) {
   const row = (g) => {
     const named = principalParts(g, { agent: g.kind === "agent", size: 24 }, "row-title");
     return h("div", { class: "card-row" }, named.avatar, h("div", { class: "row-text" }, named.name), h("span", { class: "row-aside" }, issueRoles[g.role]),
-      manage ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Stop sharing with " + g.displayName, title: "Stop sharing",
-        onclick: () => unshare(g) }, icon("x")) : null);
+      manage ? iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g) }) : null);
   };
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Shared with"),
-    manage ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => shareDialog(page) }, icon("users"), "Share") : null),
+    manage ? ghostButton("Share", { size: "xs", glyph: "users", onclick: () => shareDialog(page) }) : null),
   grants.length ? grants.map(row) : cardNote("Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
 }
 
@@ -404,7 +402,7 @@ export function eventWords(issue, e) {
 // assign it, for an epic, on which no agent works, while an agent works on it, and where none works on what it is about.
 export function assignToAgent({ issue, can, choices, save }) {
   if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign") || !choices.agents.some((a) => worksIn(a, issue.repository?.id))) return null;
-  const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, icon("sparkles"), "Assign to an agent");
+  const button = aiButton("Assign to an agent", { glyph: "sparkles", class: "issue-assign", "aria-haspopup": "menu" });
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => choices.agents.filter((a) => worksIn(a, issue.repository?.id)).map((a) =>
     item(a.name, a.id === issue.assignee?.id, () => { close(); showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })); }, avatar(a.name, true)))));
   return button;

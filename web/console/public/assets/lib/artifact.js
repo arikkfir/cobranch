@@ -21,6 +21,7 @@ import { go } from "./router.js";
 import { visibilityTag, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config, me } from "./state.js";
+import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -99,7 +100,7 @@ function body(org, a, v) {
   if (a.kind === "file" && v.mediaType === "application/octet-stream") return emptyCard("No preview", "Cobranch shows images and text. Download the file to open it.");
   if (v.mediaType === "text/markdown") return h("div", { class: "card card-body artifact-document" }, renderedFrame(v.html || ""));
   if (v.mediaType.startsWith("image/")) return h("div", { class: "card card-body artifact-image" }, h("img", { src: rawHref(org, a, v.number), alt: a.title }));
-  return h("div", { class: "card artifact-page" }, h("iframe", { class: "artifact-frame", sandbox: "", src: rawHref(org, a, v.number), title: a.title }));
+  return h("div", { class: "card" }, h("iframe", { class: "artifact-frame", sandbox: "", src: rawHref(org, a, v.number), title: a.title }));
 }
 
 // fact is one of the About card's Fact rows: its muted label and its value, which wraps; kind names its Kind, code or
@@ -136,8 +137,7 @@ function access(org, a, who, repo, manage, share, refresh, fail) {
   const person = (p, agent, role, unshare) => {
     const named = principalParts(p, { agent, size: 24 }, "row-title");
     return row(named.avatar, named.name, h("span", { class: "row-aside" }, role),
-      unshare ? h("button", { class: "icon-btn icon-btn-ghost icon-btn-sm", type: "button", "aria-label": "Stop sharing with " + p.displayName,
-        title: "Stop sharing", onclick: unshare }, icon("x")) : null);
+      unshare ? iconButton("x", "Stop sharing with " + p.displayName, { title: "Stop sharing", onclick: unshare }) : null);
   };
   const unshare = (g) => () => api("DELETE", "/orgs/" + org.slug + "/artifacts/" + a.id + "/access/" + g.principalID).then(refresh, fail);
   const grants = who.grants.filter((g) => !a.owner || g.principalID !== a.owner.id)
@@ -151,7 +151,7 @@ function access(org, a, who, repo, manage, share, refresh, fail) {
     a.repository ? audience("Everyone · public", who.publicAccess, "globe", isPublic(who, repo) ? null : "Counts while " + a.repository.slug + " is public") : null]
     .filter(Boolean);
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Access"),
-    manage ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: share }, "Manage") : null),
+    manage ? ghostButton("Manage", { size: "xs", onclick: share }) : null),
   a.owner ? person(a.owner, agentOf(a, a.owner), "Owner") : null, ...grants,
   row(null, h("span", { class: "row-meta" }, "Audiences")),
   ...(audiences.length ? audiences : [row(null, h("span", { class: "row-meta" }, "Nobody else reaches it"))]));
@@ -244,8 +244,8 @@ const people = (org) => Promise.all([api("GET", "/orgs/" + org.slug + "/members"
 // gone is the page of an artifact that isn't there, or that the viewer may not read; a visitor goes back to the
 // organization's repositories, since they have no list of its artifacts.
 const gone = (org, main) => main.replaceChildren(visiting(org) ? emptyCard("No such artifact", "It was deleted, or it isn't public.",
-  h("a", { class: "btn", href: base + org.slug, "data-nav": "" }, "Back to its repositories")) : emptyCard("No such artifact", "It was deleted, or it isn't shared with you.",
-  h("a", { class: "btn", href: base + org.slug + "/artifacts", "data-nav": "" }, "Back to the artifacts")));
+  secondaryButton("Back to its repositories", { href: base + org.slug, "data-nav": "" })) : emptyCard("No such artifact", "It was deleted, or it isn't shared with you.",
+  secondaryButton("Back to the artifacts", { href: base + org.slug + "/artifacts", "data-nav": "" })));
 
 // showArtifact draws an artifact's page into main, with the version the page's query names, or its newest.
 export async function showArtifact(org, main, can, id) {
@@ -278,9 +278,9 @@ export async function showArtifact(org, main, can, id) {
   const refresh = (newest) => (newest && askedVersion ? go(pathOf(org, a)) : showArtifact(org, main, can, a.id));
   const manage = a.permissions.includes("artifacts.manage");
   const share = () => people(org).then((p) => shareDialog(org, a, who, p, refresh));
-  const actions = [manage ? h("button", { class: "btn", type: "button", onclick: share }, icon("users"), "Share") : null,
-    h("a", { class: "btn", href: rawHref(org, a, v.number, true), download: "" }, icon("external-link"), "Download"),
-    a.permissions.includes("artifacts.write") ? h("button", { class: "btn btn-primary", type: "button", onclick: () => editDialog(org, a, v, refresh) }, icon("pencil"), "Edit") : null];
+  const actions = [manage ? secondaryButton("Share", { glyph: "users", onclick: share }) : null,
+    secondaryButton("Download", { glyph: "external-link", href: rawHref(org, a, v.number, true), download: "" }),
+    a.permissions.includes("artifacts.write") ? primaryButton("Edit", { glyph: "pencil", onclick: () => editDialog(org, a, v, refresh) }) : null];
   const originLine = h("p", { class: "page-header-description artifact-origin" }, origin(a, v.number, visitor));
   const header = h("header", { class: "page-header artifact-header" }, h("div", { class: "page-header-text" },
     h("div", { class: "app-page-heading-title artifact-heading" }, icon(kinds[a.kind].icon), h("h1", { class: "page-header-title" }, a.title),
@@ -288,7 +288,7 @@ export async function showArtifact(org, main, can, id) {
     originLine), h("div", { class: "page-header-actions" }, actions));
   originLine.title = originLine.textContent;
   const older = v.number !== a.head ? banner("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",
-    h("a", { class: "btn btn-ghost btn-sm", href: artifactHref(org, a), "data-nav": "" }, "Show the newest")) : null;
+    ghostButton("Show the newest", { size: "xs", href: artifactHref(org, a), "data-nav": "" })) : null;
   const failureBanner = failure();
   main.replaceChildren(...[header, failureBanner.el, older, h("div", { class: "artifact-columns" }, h("div", { class: "artifact-main" }, body(org, a, v)),
     h("div", { class: "artifact-side" }, about(a, visitor), visitor ? null : access(org, a, who, repo, manage, share, () => refresh(), failureBanner.fail), versions(org, a, list, v.number)))].filter(Boolean));

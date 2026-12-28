@@ -38,11 +38,11 @@ func TestStylesheetEffectStyles(t *testing.T) {
 		{name: "a background blur is half Figma's radius, and no shadow",
 			effectStyles: `{"name": "Glass", "effects": [{"type": "BACKGROUND_BLUR", "radius": 36}]}`,
 			want:         []string{"--blur-glass: blur(18px);"}},
-		{name: "shadows follow their variables, and no blur",
+		{name: "shadows follow their variables, the last one first, since Figma paints it on top as CSS does the first",
 			effectStyles: `{"name": "Focus/Ring", "effects": [
 				{"type": "DROP_SHADOW", "x": 0, "y": 1, "radius": 2, "spread": 3, "color": {"alias": "--ring"}},
 				{"type": "INNER_SHADOW", "x": 0, "y": 0, "radius": 4, "spread": 0, "color": "#0b0d0f80"}]}`,
-			want: []string{"--shadow-focus-ring: 0px 1px 2px 3px var(--ring), inset 0px 0px 4px 0px #0b0d0f80;"}},
+			want: []string{"--shadow-focus-ring: inset 0px 0px 4px 0px #0b0d0f80, 0px 1px 2px 3px var(--ring);"}},
 		{name: "a shadow and a blur are a token each",
 			effectStyles: `{"name": "Glass", "effects": [{"type": "BACKGROUND_BLUR", "radius": 36},
 				{"type": "DROP_SHADOW", "x": 0, "y": 1, "radius": 2, "spread": 0, "color": {"alias": "--ring"}}]}`,

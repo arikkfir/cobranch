@@ -8,6 +8,7 @@ import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
 import { visibilityTag } from "./organization.js";
 import { base, me } from "./state.js";
+import { secondaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { statusWord } from "./ui/status.js";
 
@@ -80,7 +81,7 @@ export function producer(org, a) {
   if (!by) return h("span", { class: "cell-muted" }, listedOnly(a) ? "" : "Someone since gone");
   const who = principalParts(by, { agent: !!a.agent, org });
   return h("div", { class: "cell-person" }, who.avatar,
-    h("div", { class: "cell-two-lines artifact-by" }, who.name, whence(a) ? h("span", {}, whence(a)) : null));
+    h("div", { class: "cell-two-lines" }, who.name, whence(a) ? h("span", {}, whence(a)) : null));
 }
 
 // nameCell is an artifact's row's first cell: the icon it leads with, its title, which opens it unless the viewer may
@@ -102,7 +103,7 @@ export function filterMenu(name, glyph, label, options, go) {
   const query = new URLSearchParams(location.search);
   const current = query.get(name) || "";
   const chosen = options.find((o) => o.value === current);
-  const button = h("button", { class: "btn", type: "button", "aria-haspopup": "menu" }, glyph ? icon(glyph) : null, h("span", {}, chosen && current ? chosen.word : label), icon("chevron-down"));
+  const button = secondaryButton(chosen && current ? chosen.word : label, { glyph, menu: true });
   button.addEventListener("click", () => popover(button, "start", (close) => options.map((o) => o.divider ? h("hr", { class: "menu-divider" })
     : choice(o.word, o.value === current, () => {
       close();

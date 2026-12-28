@@ -62,8 +62,8 @@ function agentTable(org, report, highest) {
     h("td", { class: "cell-mono" }, usd(micros(a.spentUSD))),
     h("td", { class: "cell-mono" }, a.tasks ? usd(micros(a.spentUSD) / a.tasks) : "–"),
     h("td", { class: "cell-mono" }, a.cap ? "$" + a.cap : "None"),
-    h("td", { class: "quota-cell" }, costliestMeter(org, a, highest)));
-  return h("table", { class: "table quota-table" }, h("thead", {}, h("tr", {}, h("th", {}, "Agent"), h("th", {}, "Tasks"), h("th", {}, "Spent"),
+    h("td", {}, costliestMeter(org, a, highest)));
+  return h("table", { class: "table" }, h("thead", {}, h("tr", {}, h("th", {}, "Agent"), h("th", {}, "Tasks"), h("th", {}, "Spent"),
     h("th", {}, "Per task"), h("th", {}, "Cap per task"), h("th", {}, "Highest task against its cap"))), h("tbody", {}, report.agents.map(row)));
 }
 

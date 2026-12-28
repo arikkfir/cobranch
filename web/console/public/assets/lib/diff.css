@@ -7,10 +7,6 @@
 .diff-stats .spacer, .diff-card-header .spacer, .diff-files-row .spacer { flex: 1; }
 /* The row's controls sit at its end. Where they don't fit beside the counts, they take a line of their own. */
 .diff-stats-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); margin-left: auto; }
-.diff-layout { flex: none; width: 240px; }
-/* All, Not viewed or With comments: each option as wide as its label. */
-.diff-shown { flex: none; }
-.diff-shown > button { flex: none; }
 .diff-added { color: var(--color-status-success-fg); font-variant-numeric: tabular-nums; }
 .diff-removed { color: var(--color-status-danger-fg); font-variant-numeric: tabular-nums; }
 .diff-cards { display: grid; gap: var(--space-24); }
@@ -69,7 +65,7 @@
   .diff-body .diff-files-folded > .diff-files-header { justify-content: center; padding: var(--space-8) var(--space-4); }
   .diff-body .diff-files-folded .card-title { display: none; }
   .diff-body .diff-files-row { gap: var(--space-8); min-height: 32px; padding: var(--space-2) var(--space-12); }
-  .diff-body .diff-files-row > .icon-btn { display: none; }
+  .diff-body .diff-files-row > button { display: none; }
   .diff-body .diff-files-path { direction: rtl; text-align: left; }
 }
 .diff-files-binary { flex: none; color: var(--color-fg-muted); font: var(--text-caption-regular); }
@@ -92,8 +88,6 @@
 /* The header of the file under the pointer uses bg/sunken, one step above the usual bg/canvas. So it stands out from
    the headers around it. */
 .diff-card:hover > .diff-card-header { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-/* View: a Markdown file's Source and Preview, a 160px segmented control before the header's buttons. */
-.diff-view { flex: none; width: 160px; }
 /* Preview: the rendered document's frame fills the card; its rows keep the card's sides themselves. */
 .diff-preview > .diff-note:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
 /* Split: the old document beside the new, a line down the card between them as between a split's lines. */

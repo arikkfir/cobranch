@@ -67,7 +67,7 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
     if (i === active) text.setAttribute("aria-activedescendant", row.id);
   });
   const heading = (label) => h("div", { class: "app-ask-menu-heading", role: "presentation" }, label);
-  const row = (c) => h("div", { class: "menu-item app-ask-menu-item", role: "option", id: id + "-" + choices.indexOf(c),
+  const row = (c) => h("div", { class: "menu-item", role: "option", id: id + "-" + choices.indexOf(c),
     onpointerdown: (e) => e.preventDefault(), onclick: () => pick(c) },
   avatar(c.name, c.kind === "agent", 24), h("span", { class: "app-ask-menu-text" }, h("strong", {}, c.name), h("span", {}, "@" + c.username)));
   const draw = (found) => {

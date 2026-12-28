@@ -124,6 +124,8 @@
   --color-status-success-mark: var(--green-alpha-26); /* Added words inside an added line. */
   --color-status-danger-mark: var(--red-500-alpha-26); /* Removed words inside a removed line. */
   --color-status-merged-fg: var(--violet-700); /* A merged branch’s icon, the one violet that isn’t an agent’s. */
+  --color-bg-veil: var(--gray-alpha-ink-9); /* Over a control’s own ground: under the pointer where no hovered ground is named, and while it’s pressed. */
+  --color-bg-veil-inverse: var(--gray-alpha-white-10); /* bg/veil, on bg/inverse. */
 
   /* Space */
   --space-0: 0px;
@@ -279,8 +281,8 @@
   --text-code-lead-regular-tracking: 0px;
 
   /* Effect styles */
-  --shadow-raised: 0px 1px 2px 0px var(--color-shadow-raised-near), 0px 10px 28px -10px var(--color-shadow-raised-far);
-  --shadow-floating: 0px 2px 4px 0px var(--color-shadow-floating-near), 0px 24px 48px -12px var(--color-shadow-floating-far);
+  --shadow-raised: 0px 10px 28px -10px var(--color-shadow-raised-far), 0px 1px 2px 0px var(--color-shadow-raised-near);
+  --shadow-floating: 0px 24px 48px -12px var(--color-shadow-floating-far), 0px 2px 4px 0px var(--color-shadow-floating-near);
   --shadow-focus-ring: 0px 0px 0px 2px var(--color-bg-canvas), 0px 0px 0px 4px var(--color-border-focus);
   --blur-glass: blur(18px);
 }
@@ -338,6 +340,8 @@
     --color-status-success-mark: var(--green-400-alpha-26);
     --color-status-danger-mark: var(--red-400-alpha-26);
     --color-status-merged-fg: var(--violet-300);
+    --color-bg-veil: var(--gray-alpha-white-10);
+    --color-bg-veil-inverse: var(--gray-alpha-ink-9);
   }
 }
 :root[data-theme="dark"] {
@@ -392,4 +396,6 @@
   --color-status-success-mark: var(--green-400-alpha-26);
   --color-status-danger-mark: var(--red-400-alpha-26);
   --color-status-merged-fg: var(--violet-300);
+  --color-bg-veil: var(--gray-alpha-white-10);
+  --color-bg-veil-inverse: var(--gray-alpha-ink-9);
 }

@@ -7,6 +7,7 @@ import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, rolesMenu } from "../../../lib/organization.js";
 import { roles } from "../../../lib/state.js";
+import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState } from "../../../lib/ui/containers.js";
 
 export const tab = { label: "API keys", order: 30 };
@@ -52,8 +53,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const path = "/orgs/" + org.slug + "/api-keys";
   const list = await readTagged(path);
   const keys = list.data.apiKeys;
-  actions.replaceChildren(h("button", { class: "btn btn-primary", type: "button", onclick: () => makeKey(path, refresh) }, icon("plus"), "Make a key"));
-  const ghost = (label, onclick, attrs = {}) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick, ...attrs }, label);
+  actions.replaceChildren(primaryButton("Make a key", { glyph: "plus", onclick: () => makeKey(path, refresh) }));
   const row = (k) => {
     const working = k.secrets.filter(live);
     const hint = (working.at(-1) || k.secrets.at(-1) || {}).hint;
@@ -69,10 +69,10 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
       h("td", { class: "cell-muted" }, when(k.createdAt)),
       h("td", { class: "cell-muted" }, keyGone ? (revokedAt ? "revoked " + ago(revokedAt) : "expired " + ago(newest(k, (s) => s.expiresAt))) : usedAt ? ago(usedAt) : "never"),
       h("td", { class: "cell-actions" }, keyGone
-        ? ghost("Delete", () => openDialog({ title: "Delete " + k.name + "?", action: "Delete", danger: true, body: h("p", {}, "No secret of it works any more; deleting it takes it off this list for good."),
-          submit: () => api("DELETE", path + "/" + k.id).then(() => refresh()) }))
-        : [ghost("Rotate", () => rotate(path + "/" + k.id, k, refresh), { disabled: working.length >= 2, title: working.length >= 2 ? "Two secrets already work; revoke the old one first." : "A new secret beside the one that works" }),
-          ghost("Revoke", () => revoke(path + "/" + k.id, k, working[0], working.length, refresh))]));
+        ? ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete " + k.name + "?", action: "Delete", danger: true, body: h("p", {}, "No secret of it works any more; deleting it takes it off this list for good."),
+          submit: () => api("DELETE", path + "/" + k.id).then(() => refresh()) }) })
+        : [ghostButton("Rotate", { size: "xs", disabled: working.length >= 2, title: working.length >= 2 ? "Two secrets already work; revoke the old one first." : "A new secret beside the one that works", onclick: () => rotate(path + "/" + k.id, k, refresh) }),
+          ghostButton("Revoke", { size: "xs", onclick: () => revoke(path + "/" + k.id, k, working[0], working.length, refresh) })]));
   };
   const rows = keys.map(row);
   const goneCount = keys.filter((k) => !k.secrets.some(live)).length;
@@ -104,7 +104,7 @@ function reveal(newKey, done) {
     h("div", { class: "card-body" }, copyField("Secret", newKey.secret, "Shown once. Copy it now; Cobranch keeps only its hash."),
       h("p", { class: "card-meta" }, (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") +
         " · scripts send it as a Bearer token; a lost secret can't be recovered, so rotate the key instead.")),
-    h("footer", { class: "card-footer" }, h("button", { class: "btn btn-primary", type: "button", onclick: done }, "I copied it")));
+    h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: done })));
 }
 
 // makeKey asks for a key's name, its roles and when its first secret expires, and makes it.

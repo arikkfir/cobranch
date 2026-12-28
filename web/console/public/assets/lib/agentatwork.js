@@ -6,12 +6,12 @@ import { taskPage } from "./agent.js";
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
 import { factRow } from "./issue.js";
 import { agentStateBadge } from "./issues.js";
 import { agentStateOf } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
+import { ghostButton, link, showBusy, showReady } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 
 // planWords say what became of an issue's newest plan, after its version, on the agent's card.
@@ -25,8 +25,8 @@ const directsAgents = (can) => can("issues.write") && can("agents.assign");
 // before it was done.
 const waitsForResume = (drive) => Boolean(drive.pausedAt) || drive.needs === "resume";
 
-// messageLink is a link to a message of the page's conversation, which opens the pane at it.
-const messageLink = (id, words) => h("a", { href: "#message-" + id, onclick: (e) => { e.preventDefault(); openMessage(id); } }, words);
+// messageLink is a link in a sentence to a message of the page's conversation, which opens the pane at it.
+const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: true, onclick: (e) => { e.preventDefault(); openMessage(id); } });
 
 // agentAtWork is an issue's Agent at work card, from page, its issueContext, and drive, its agent's work on it: where it
 // stands, its newest plan, which opens the message that holds it, its newest task, who assigned it and who paused it. Its
@@ -36,16 +36,16 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
   const moment = (label, at, who) => factRow(label, h("span", { title: whenExactly(at) }, capitalized(since(at))), " by ", who ? principal(who) : "someone since gone");
   const { avatar, name } = principalParts(drive.agent, { agent: true, size: 24 });
   const [act, glyph, word] = waitsForResume(drive) ? ["resume", "play", "Resume"] : ["pause", "pause", "Pause"];
-  const button = !directsAgents(can) ? null : h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => {
-    button.disabled = true;
-    api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { button.disabled = false; fail(err); });
-  } }, icon(glyph), word);
+  const button = !directsAgents(can) ? null : ghostButton(word, { size: "xs", glyph, onclick: () => {
+    showBusy(button);
+    api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { showReady(button); fail(err); });
+  } });
   const plan = drive.plans.at(-1);
   return h("section", { class: "card agent-at-work" }, h("header", { class: "card-header" }, avatar, h("h2", { class: "card-title" }, name), button),
     h("div", { class: "facts" },
       factRow("State", agentStateBadge(agentStateOf(drive))),
       factRow("Plan", plan ? h("span", {}, messageLink(plan.messageID, "Version " + plan.number), ", " + planWords[plan.state]) : waitsForResume(drive) ? "None yet" : "Being written"),
-      drive.task ? factRow("Task", h("a", { href: taskPage(org, drive.task, drive.agent.id), "data-nav": "" }, "#" + drive.task.number)) : null,
+      drive.task ? factRow("Task", link("#" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" })) : null,
       moment("Assigned", drive.createdAt, drive.assignedBy),
       drive.pausedAt ? moment("Paused", drive.pausedAt, drive.pausedBy) : null));
 }
@@ -55,12 +55,12 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
 // waits for nobody.
 export function needsYouBanner({ org, can }, drive) {
   if (!drive || agentStateOf(drive) !== "needs_you" || !directsAgents(can)) return null;
-  const show = (words, onclick) => h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick }, words);
+  const show = (words, onclick) => ghostButton(words, { size: "xs", onclick });
   const says = (text, action) => banner("warning", drive.agent.displayName + " needs you", text, action);
   switch (drive.needs) {
     case "approval": return says("Nothing starts until its plan gets a yes.", show("Read the plan", () => openMessage(drive.plans.at(-1).messageID)));
     case "answer": return says("It asked a question, and waits for the answer.", drive.threadID ? show("Read the question", () => openThread(drive.threadID)) : null);
   }
   return says("Its task ended before the work was done. Resume starts another.",
-    drive.task ? h("a", { class: "btn btn-ghost btn-sm", href: taskPage(org, drive.task, drive.agent.id), "data-nav": "" }, "See the task") : null);
+    drive.task ? ghostButton("See the task", { size: "xs", href: taskPage(org, drive.task, drive.agent.id), "data-nav": "" }) : null);
 }

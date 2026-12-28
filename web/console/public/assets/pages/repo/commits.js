@@ -7,6 +7,7 @@ import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
+import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
 
 export const under = "";
@@ -43,9 +44,8 @@ async function repositoryHistory(path, at, ref, fail, follow) {
     const keptParams = new URLSearchParams({ ...(firstOnly ? { parents: "first" } : {}), ...(file ? { path: file } : {}), ...(query ? { q: query } : {}) });
     return at.history(r) + (keptParams.size ? "?" + keptParams : "");
   };
-  const parents = h("div", { class: "segmented commits-parents", role: "group", "aria-label": "Parents" },
-    [[false, "Every parent"], [true, "First parent"]].map(([firstOnly, label]) => h("button", { type: "button", "aria-pressed": String(first === firstOnly),
-      onclick: () => go(link(ref, firstOnly).slice(base.length - 1)) }, label)));
+  const parents = segmentedControl("Parents", [{ value: "every", words: "Every parent" }, { value: "first", words: "First parent" }], first ? "first" : "every",
+    (followed) => go(link(ref, followed === "first").slice(base.length - 1)));
   const input = h("input", { type: "search", value: query, placeholder: "Filter commits", maxlength: "200", "aria-label": "Filter commits by their messages" });
   const count = h("span", { class: "commits-count" });
   const toolbar = h("div", { class: "commits-toolbar" }, refPicker(branches, tags, ref, (r) => link(r, first)), parents, h("span", { class: "spacer" }),
@@ -54,7 +54,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
     h("p", { class: "commits-path-description" }, "Commits on ", refShown(), " that changed it, newest first. Every parent is followed.")) : null;
   const note = h("div", { hidden: true });
   const days = h("div", { class: "commits-days" });
-  const older = h("button", { class: "btn", type: "button", hidden: true }, "Older");
+  const older = secondaryButton("Older", { hidden: true });
   const more = h("div", { class: "commits-more" }, older);
 
   let draw, last, next, shown, generation = 0, gitless = false;
@@ -72,7 +72,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       if (!last || last.day !== day) {
         const header = h("div", { class: "card-header" }, draw ? draw.through() : null, h("h2", { class: "card-title" }, dayName(c.committer.at)));
         last = { day, list: h("ul", { class: "list" }) };
-        days.append(h("section", { class: "card commits-day" }, header, last.list));
+        days.append(h("section", { class: "card" }, header, last.list));
       }
       const row = rowOf(c);
       if (draw) row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));
@@ -84,7 +84,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
   // load adds the page at from, unless the history was drawn afresh meanwhile, and follows the first.
   const load = async (from) => {
     const drawing = generation;
-    older.disabled = true;
+    showBusy(older);
     try {
       const page = await apiPage(from);
       if (drawing !== generation) return;
@@ -94,7 +94,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       older.hidden = !next;
       if (page.data.total !== undefined) count.replaceChildren(plural(page.data.total, "commit") + " on ", refShown(), query ? (page.data.total === 1 ? " matches" : " match") : "");
     } finally {
-      older.disabled = false;
+      showReady(older);
     }
   };
   older.onclick = () => {
@@ -132,7 +132,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
     }
     if (drawing !== generation || shown || next) return;
     if (query) days.append(none("search", "No commit matches “" + query + "”", ["Nothing on ", refShown(), " says that in its message. Try fewer words, or clear the filter."],
-      h("button", { class: "btn", type: "button", onclick: () => { input.value = ""; input.dispatchEvent(new Event("input")); } }, "Clear filter")));
+      secondaryButton("Clear filter", { onclick: () => { input.value = ""; input.dispatchEvent(new Event("input")); } })));
     else if (file) days.append(none("folder", "No commit changed " + file, ["Nothing on ", refShown(), " touched this path. Pick another ref, or a directory above it."]));
     else days.append(none("git-commit-horizontal", "No commits yet", [h("code", {}, refLabel), " is at no commit a push recorded."]));
   };

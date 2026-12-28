@@ -27,6 +27,7 @@ import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.j
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
@@ -122,9 +123,9 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   if (!reviewers.length || !b.commit) return null;
   const required = requiredReviewers(b);
   const ask = (username, button) => {
-    button.disabled = true;
+    showBusy(button);
     api("POST", path + "/branches/" + encodeURIComponent(b.name) + "/review", { agent: username })
-      .then(render, (err) => { button.disabled = false; fail(err); });
+      .then(render, (err) => { showReady(button); fail(err); });
   };
   const row = (item) => {
     const s = reviewerStanding(item, b.commit.reviews, commitLink(at, b.head));
@@ -132,7 +133,7 @@ function reviewersCard({ org, path, at, can, fail }, b) {
     return h("li", { class: "reviewer-row" }, h("span", { class: "tone-" + s.tone }, icon(s.icon)),
       principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), required.has(item.reviewer.id) ? h("span", { class: "tag" }, "Required") : null,
       h("span", { class: "reviewer-row-detail" }, s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null),
-      label && can("repo.push") ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: (e) => ask(item.username, e.currentTarget) }, label) : null);
+      label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
   };
   return h("section", { class: "card", id: "reviewers" },
     h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Reviewers"), h("code", { class: "card-meta" }, "on ", commitLink(at, b.head))),
@@ -177,13 +178,13 @@ function branchHeader(ctx, b, envs) {
   const title = h("div", { class: "branch-title" }, icon("git-branch"), h("h1", {}, b.name), copyBranchName(b.name),
     b.status ? branchBadge(shownStatus(b)) : h("span", { class: "tag" }, "Default branch"));
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
-  const more = visiting(ctx.org) ? null : h("button", { class: "icon-btn", type: "button", "aria-haspopup": "menu", "aria-label": "More", title: "More" }, icon("ellipsis"));
+  const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 32, "aria-haspopup": "menu" });
   if (more) more.onclick = () => branchMenu(more, ctx, b);
   const actions = h("div", { class: "page-header-actions" }, merge, more);
   // Environments that fail to arrive leave the header without the button.
   envs.then((list) => {
     const open = list.filter((e) => e.url);
-    if (open.length === 1) actions.prepend(h("a", { class: "btn", href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }, "Environment", icon("external-link")));
+    if (open.length === 1) actions.prepend(secondaryButton(["Environment", icon("external-link")], { href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
   }, () => {});
   return h("header", { class: "page-header branch-header" }, h("div", { class: "page-header-text" }, title, h("p", { class: "branch-meta" }, branchNumber(b), branchMeta(ctx, b))), actions);
 }
@@ -192,12 +193,11 @@ function branchHeader(ctx, b, envs) {
 // once b is Ready. It turns on only an auto-merge that is off (If-None-Match), so one someone turned on meanwhile stays
 // theirs.
 function addToQueue({ path, fail }, b) {
-  const button = h("button", { class: "btn btn-primary", type: "button", title: b.status === "ready" ? null : "It joins the queue once it is Ready" },
-    icon("list-plus"), "Queue when ready");
+  const button = primaryButton("Queue when ready", { glyph: "list-plus", title: b.status === "ready" ? null : "It joins the queue once it is Ready" });
   button.onclick = () => {
-    button.disabled = true;
+    showBusy(button);
     api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/auto-merge", {}, { "If-None-Match": "*" })
-      .then(render, (err) => { button.disabled = false; fail(err); });
+      .then(render, (err) => { showReady(button); fail(err); });
   };
   return button;
 }
@@ -208,7 +208,7 @@ function branchMeta({ org, at }, b) {
   const author = b.commit && b.commit.author;
   const who = author ? [authorPrincipal(author)] : [];
   const into = [" into ", h("code", {}, b.base)];
-  const head = h("a", { class: "link", href: at.commit(b.head), "data-nav": "" }, h("code", {}, shortSHA(b.head)));
+  const head = link(h("code", {}, shortSHA(b.head)), at.commit(b.head), { inSentence: true, "data-nav": "" });
   const holder = autoMergedFor(b);
   let what;
   if (!b.status) what = [...who, author ? " pushed " : "At ", head, " · updated ", fromNow(b.updatedAt)];
@@ -263,7 +263,7 @@ function mergeStatus(ctx, b, tab, required, parts, headRuns) {
 function statusReason(ctx, b, tab, queued) {
   const { at } = ctx;
   const s = branchStatuses[b.status];
-  const go = (href, label) => h("a", { class: "btn btn-ghost btn-sm", href, "data-nav": href.startsWith("#") ? null : "" }, label);
+  const go = (href, label) => ghostButton(label, { size: "xs", href, "data-nav": href.startsWith("#") ? null : "" });
   if (b.status === "merged") {
     const holder = autoMergedFor(b);
     return ["Merged into " + b.base, [holder ? [autoMergedHow(b).replace(/^./, (c) => c.toUpperCase()) + ", for ", principal(holder)] : ["By ", b.merge && b.merge.by ? principal(b.merge.by) : "a principal since gone"], " · ",
@@ -279,7 +279,7 @@ function statusReason(ctx, b, tab, queued) {
   const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && !["not_reviewing", "missing", "cannot_approve"].includes(c.reviewerState));
   const action = reviewed && (tab === "" || tab === "changes") ? go("#reviews", "View reviews")
     : c.kind === "annotation" && tab === "" ? go("#annotations", "View annotations")
-    : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => linkDialog(ctx, b) }, "Link to an issue") : null;
+    : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? ghostButton("Link to an issue", { size: "xs", onclick: () => linkDialog(ctx, b) }) : null;
   const again = { threads: " Resolving the last one checks the branch again.", issue: " A link checks the branch again, without a push." };
   return [s.word + ": " + checkShort(c), [whyNot(at, b), again[c.kind] || " Every push checks the branch again."], action];
 }
@@ -381,8 +381,7 @@ async function queueParts({ path, follow }, b) {
 // required is the base's requirements, and parts is what queueParts read.
 function queueRows(ctx, b, required, parts) {
   const a = b.autoMerge;
-  const remove = a && mayMerge(ctx, b) ? h("button", { class: "btn btn-sm", type: "button", onclick: (e) => turnOffAutoMerge(ctx, b, e.currentTarget) },
-    "Remove from queue") : null;
+  const remove = a && mayMerge(ctx, b) ? secondaryButton("Remove from queue", { size: "xs", onclick: (e) => turnOffAutoMerge(ctx, b, e.currentTarget) }) : null;
   const added = a ? h("span", { title: whenExactly(a.since) }, "Added " + fromNow(a.since)) : null;
   const standing = queueStanding(b);
   if (standing === "waiting") return checkRow("clock", "neutral", ["Joins the merge queue once Ready, for ", principal(a.holder)], added, remove);
@@ -397,7 +396,7 @@ function queueRows(ctx, b, required, parts) {
   if (!ended) return null;
   const when = h("span", { title: whenExactly(ended.at) }, fromNow(ended.at));
   if (ended.reason === "ejected") {
-    const run = parts && parts.failedRun ? h("a", { class: "btn btn-ghost btn-sm", href: ctx.at.run(parts.failedRun.number), "data-nav": "" }, "View run") : null;
+    const run = parts && parts.failedRun ? ghostButton("View run", { size: "xs", href: ctx.at.run(parts.failedRun.number), "data-nav": "" }) : null;
     return checkRow("list-x", "danger", "Left the merge queue: " + ejectedWhy(ended), when, run);
   }
   const why = ended.reason === "turned_off" ? [ended.by ? principal(ended.by) : "someone since gone", " removed it"] : autoMergeOffParts(ended, (p) => principal(p), (sha) => commitLink(ctx.at, sha));
@@ -418,7 +417,7 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
     const env = a.principal ? environments.get(a.principal.id) : null;
     const href = run ? at.run(run.number) : env ? at.environment(env.id) : null;
     const standing = [isRequired ? "Required" : "Not required", s ? s.word : "Not started", run ? "run #" + run.number : null].filter(Boolean).join(" · ");
-    const row = checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? h("a", { class: "link", href, "data-nav": "" }, a.name) : a.name,
+    const row = checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? link(a.name, href, { "data-nav": "" }) : a.name,
       run ? [standing, " · ", times.shift()] : standing);
     row.classList.add("check-row-candidate");
     return row;
@@ -428,12 +427,12 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
 // turnOffAutoMerge turns b's auto-merge off from button, at the version the page shows: one turned on again since
 // stays on, and the page, drawn again as the branch changes, shows it.
 function turnOffAutoMerge({ path, fail }, b, button) {
-  button.disabled = true;
+  showBusy(button);
   api("DELETE", path + "/branches/" + encodeURIComponent(b.name) + "/auto-merge", undefined, { "If-Match": '"' + b.autoMerge.version + '"' })
-    .then(render, (err) => { button.disabled = false; fail(err); });
+    .then(render, (err) => { showReady(button); fail(err); });
 }
 // reviewTaskLink links an agent's review task.
-const reviewTaskLink = (org, t) => h("a", { class: "link", href: base + org.slug + "/tasks/" + t.taskNumber, "data-nav": "" }, "task #" + t.taskNumber);
+const reviewTaskLink = (org, t) => link("task #" + t.taskNumber, base + org.slug + "/tasks/" + t.taskNumber, { inSentence: true, "data-nav": "" });
 // checkRow is one requirement of a branch's merge (Check row, until the Patterns page draws it): an icon in its tone,
 // what is required, and how it stands; and an action, when it has one.
 const checkRow = (iconName, tone, label, detail, action = null) => h("li", { class: "check-row" }, h("span", { class: "tone-" + tone }, icon(iconName)),
@@ -473,7 +472,7 @@ async function branchCommits({ path, at }, b) {
   const limit = Math.min(b.ahead, 100);
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit }));
   card.append(h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
-  if (b.ahead > limit) card.append(h("div", { class: "card-body" }, h("a", { class: "btn btn-sm", href: at.history(b.name), "data-nav": "" }, "All its history")));
+  if (b.ahead > limit) card.append(h("div", { class: "card-body" }, secondaryButton("All its history", { size: "xs", href: at.history(b.name), "data-nav": "" })));
   return card;
 }
 
@@ -481,7 +480,7 @@ async function branchCommits({ path, at }, b) {
 async function recentCommits({ path, at }, b) {
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: 10 }));
   return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
-    h("a", { class: "card-meta", href: at.history(b.name), "data-nav": "" }, "History")),
+    link("History", at.history(b.name), { "data-nav": "" })),
   h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
 }
 
@@ -495,7 +494,7 @@ export async function noLiveBranch({ path, at, root }, name) {
     return [];
   }
   return [emptyState("git-branch", "No branch " + name, "No branch of this repository has had that name.",
-    h("a", { class: "btn", href: root, "data-nav": "" }, "Branches"), "h1")];
+    secondaryButton("Branches", { href: root, "data-nav": "" }), "h1")];
 }
 
 // mayMerge reports whether the viewer may merge b, Ready, into its base: with repo.merge, while it has commits to merge.
@@ -547,7 +546,7 @@ function mergeDialog({ path, can }, b) {
     if (archive && archive.checked) await archiveBranch(path, b).catch((err) => { if (err.status !== 404) setCarried(new Error("Merged, but the branch was kept: " + err.message)); });
     render();
   };
-  dialog("Merge " + b.name + " now, skipping the queue", [banner("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", "btn-danger", merge);
+  dialog("Merge " + b.name + " now, skipping the queue", [banner("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", merge, true);
 }
 
 // methodChoice is the How field of a merge's dialog, a radio for each of methods with the first picked, and a function
@@ -565,10 +564,10 @@ function methodChoice(methods) {
 function linkDialog({ org, path, fail }, b) {
   const issuesPath = path + "/branches/" + encodeURIComponent(b.name) + "/issues/";
   const settle = (call) => call.then(() => { el.close(); render(); }, (err) => { el.close(); fail(err); });
-  const unlink = (i) => (e) => { e.currentTarget.disabled = true; settle(api("DELETE", issuesPath + i.number)); };
+  const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
   const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, h("code", { class: "inline-code" }, i.identifier), subjectLine(i.title, "small"),
     issueTag(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
-    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: unlink(i) }, "Unlink")), h("span", { class: "field-help" }, linkHow(i)));
+    ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "field-help" }, linkHow(i)));
   const now = b.issues && b.issues.length ? h("div", { class: "linked-issues" }, h("span", { class: "field-label" }, "It works on"), h("ul", {}, b.issues.map(row))) : null;
   const issue = input({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*" });
   let verb = "fixes";
@@ -579,19 +578,10 @@ function linkDialog({ org, path, fail }, b) {
     return api("PUT", issuesPath + number[1], { verb }).then(render);
   };
   const another = h("div", { class: "link-another" }, field("Issue", issue, "Its key or number. A branch links itself to each issue its name or description names."), verbField);
-  const el = dialog("Link " + b.name + " to an issue", [now, another], "Link", "btn-primary", link);
+  const el = dialog("Link " + b.name + " to an issue", [now, another], "Link", link);
   el.classList.add("link-dialog");
 }
 
 // verbChoice is a link's verb as a segmented control, Fixes or Part of, with current pressed; pressing the other one
 // hands it to pick.
-function verbChoice(current, pick) {
-  const words = { fixes: "Fixes", "part-of": "Part of" };
-  const buttons = Object.entries(words).map(([verb, word]) => h("button", { type: "button", "aria-pressed": String(verb === current), onclick: () => {
-    if (verb === current) return;
-    current = verb;
-    buttons.forEach((button, n) => button.setAttribute("aria-pressed", String(Object.keys(words)[n] === verb)));
-    pick(verb);
-  } }, word));
-  return h("div", { class: "segmented", role: "group", "aria-label": "Verb" }, buttons);
-}
+const verbChoice = (current, pick) => segmentedControl("Verb", [{ value: "fixes", words: "Fixes" }, { value: "part-of", words: "Part of" }], current, pick, { size: "s" });

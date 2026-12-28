@@ -6,10 +6,11 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
+import { ghostButton } from "../public/assets/lib/ui/actions.js";
 import { banner, bannerLedBy, cardNote, emptyState, plainBanner } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
-const retry = () => h("button", { class: "btn btn-ghost btn-sm", type: "button" }, "Retry");
+const retry = () => ghostButton("Retry", { size: "xs" });
 const words = `<div class="banner-text"><span class="banner-title">Not saved</span><p>Try again.</p></div>`;
 
 for (const { name, drawn, markup } of [

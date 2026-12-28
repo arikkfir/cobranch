@@ -38,7 +38,7 @@ test("copyBranchName", async (t) => {
       copied.length = 0;
       const button = copyBranchName(c.branch);
       assert.equal(button.tagName, "BUTTON");
-      assert.equal(button.className, "icon-btn icon-btn-ghost icon-btn-sm");
+      assert.equal(button.className, "icon-button icon-button-ghost icon-button-28");
       assert.equal(button.getAttribute("aria-label"), "Copy branch name " + c.branch);
       assert.equal(button.getAttribute("title"), "Copy branch name " + c.branch);
       await button.onclick();

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -43,7 +44,8 @@ func textTokens(styles []textStyle) (string, error) {
 
 // effectTokens are the effect styles' custom properties: --shadow-<name> a box-shadow, its colours the variables
 // they're bound to, so a shadow follows the theme, and --blur-<name> a backdrop-filter's blur. A style with both kinds
-// of effect has both.
+// of effect has both. Figma paints a style's last shadow on top and CSS a list's first, so the list is the style's
+// reversed.
 func effectTokens(styles []effectStyle, kinds map[string]string) (string, error) {
 	var b strings.Builder
 	b.WriteString("\n  /* Effect styles */\n")
@@ -61,7 +63,7 @@ func effectTokens(styles []effectStyle, kinds map[string]string) (string, error)
 			if e.Type == "BACKGROUND_BLUR" {
 				blur = value
 			} else {
-				shadows = append(shadows, value)
+				shadows = slices.Insert(shadows, 0, value)
 			}
 		}
 		if len(shadows) > 0 {

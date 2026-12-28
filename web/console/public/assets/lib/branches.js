@@ -1,4 +1,4 @@
-import { stateBadge, taskLink, taskTitle } from "./agent.js";
+import { stateBadge, taskTitleLink } from "./agent.js";
 import { annotationStatuses } from "./annotations.js";
 import { api } from "./api.js";
 import { branchStatuses } from "./branchdata.js";
@@ -7,11 +7,11 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { field, textarea } from "./forms.js";
 import { plural, shownTask } from "./format.js";
-import { icon } from "./icons.js";
 import { writtenFrame } from "./markdown.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
+import { ghostButton } from "./ui/actions.js";
 import { pill } from "./ui/status.js";
 
 // branchNumber starts the line under a branch's name with its running number in the repository, live or archived; empty
@@ -70,14 +70,14 @@ export async function archiveDialog({ org, path }, b, onArchived) {
       " Its environments are torn down, and it moves to the archived branches with its conversation, changes, jobs and deliveries."),
     cancelTasks ? h("p", {}, (tasks.length === 1 ? "An agent task is" : plural(tasks.length, "agent task") + " are") + " at work on it. Archiving it cancels " + them + ":") : null,
     cancelTasks ? h("ul", { class: "branch-tasks" }, tasks.map((t) => h("li", { class: "branch-task" },
-      taskLink(org, t, "branch-task-title", "#" + t.number + " " + taskTitle(t)), principal(t.agent, { agent: true, org }), stateBadge(t.state)))) : null],
+      taskTitleLink(org, t, "branch-task-title"), principal(t.agent, { agent: true, org }), stateBadge(t.state)))) : null],
     submit: async () => {
       try {
         await archiveBranch(path, b, cancelTasks);
       } catch (err) {
         if (err.code === "branch.tasks_at_work" && !cancelTasks) {
           cancelTasks = true;
-          el.querySelector(".dialog-footer .btn-danger").textContent = "Confirm and archive";
+          el.querySelector('[type="submit"]').textContent = "Confirm and archive";
           err.tone = "warning";
         }
         throw err;
@@ -130,7 +130,7 @@ export function descriptionCard(path, b, can, live, onSaved) {
   const d = b.description;
   const editable = live && can("repo.push");
   if (!d || (!d.description && !editable)) return null;
-  const edit = editable ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => editDescription(path, b, onSaved) }, icon("pencil"), "Edit") : null;
+  const edit = editable ? ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: () => editDescription(path, b, onSaved) }) : null;
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Description"), edit),
     h("div", { class: "card-body" }, d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "muted-paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
 }
