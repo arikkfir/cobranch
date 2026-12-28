@@ -370,6 +370,32 @@ func LoadMigrate(lookup Lookup) (Migrate, error) {
 	return c, nil
 }
 
+// Seed configures the one-off command that adds a demo installation's data once its servers run.
+type Seed struct {
+	// DatabaseURL is PostgreSQL's connection URL, as the servers'.
+	DatabaseURL string `envconfig:"DATABASE_URL"`
+	// Enabled is the migrate Job's Seed: without it the command refuses, as nobody could sign in as whom it adds.
+	Enabled bool `envconfig:"SEED"`
+	// BlobURL names the object store, as the Git server's.
+	BlobURL string `envconfig:"BLOB_URL"`
+	// BlobMoveFromURL names the store objects move from, as the Git server's.
+	BlobMoveFromURL string `envconfig:"BLOB_MOVE_FROM_URL"`
+	// SecretsKey seals the organization's secrets, as the servers'.
+	SecretsKey string `envconfig:"SECRETS_KEY"`
+}
+
+// LoadSeed reads the seed command's configuration through lookup.
+func LoadSeed(lookup Lookup) (Seed, error) {
+	var c Seed
+	if err := Read(lookup, &c); err != nil {
+		return Seed{}, fmt.Errorf("reading the seed command's configuration from the COBRANCH_ variables: %w", err)
+	}
+	if !c.Enabled {
+		return Seed{}, errors.New("COBRANCH_SEED isn't true: the demo data is for a demo installation alone")
+	}
+	return c, nil
+}
+
 // Maintenance configures the maintenance CronJob, which deletes what expired and, given CompactAt, compacts the
 // repositories' packs and deletes those nobody lists any more.
 type Maintenance struct {

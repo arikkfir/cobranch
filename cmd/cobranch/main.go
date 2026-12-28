@@ -16,7 +16,7 @@ import (
 	"cobranch.dev/internal/system/config"
 )
 
-const usage = "usage: cobranch version | migrate | auth-server | rest-server | graphql-server | admin-server | git-server | push-worker | mirror-worker | git-hook | controller | checkout | artifacts | artifacts-check | artifacts-restore | cloud | cloud-sign-in | maintenance | backup | agent | model-proxy | mcp-server | render | release | terraform | image | bucket | install"
+const usage = "usage: cobranch version | migrate | seed | auth-server | rest-server | graphql-server | admin-server | git-server | push-worker | mirror-worker | git-hook | controller | checkout | artifacts | artifacts-check | artifacts-restore | cloud | cloud-sign-in | maintenance | backup | agent | model-proxy | mcp-server | render | release | terraform | image | bucket | install"
 
 // telemetryFlushTimeout bounds how long a workload waits, as it exits, for its last spans to be exported.
 const telemetryFlushTimeout = 5 * time.Second
@@ -45,8 +45,8 @@ func run(ctx context.Context, lookup config.Lookup, args []string, stdout, stder
 		// The version the binary was built as, so CI and operators can tell which build runs.
 		_, _ = fmt.Fprintln(stdout, buildinfo.Version()) // stdout is gone; nothing to tell
 		return 0
-	case "migrate":
-		err = runMigrate(ctx, lookup, stdout)
+	case "migrate", "seed":
+		err = runHookCommands[args[0]](ctx, lookup, stdout)
 	case "auth-server":
 		err = runAuthServer(ctx, lookup, stdout)
 	case "maintenance":
