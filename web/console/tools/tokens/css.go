@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -10,23 +11,37 @@ import (
 // darkModes are the modes, beyond each collection's first, that tokens.css carries, by the theme that turns them on.
 var darkModes = map[string]bool{"Dark": true}
 
-// fallbacks are the families each text style's typeface falls back on, while it loads or where it lacks a glyph.
-var fallbacks = map[string]string{
-	"sans": `system-ui, -apple-system, "Segoe UI", sans-serif`,
-	"mono": `ui-monospace, "SF Mono", Menlo, monospace`,
+// typefaces are the families the Console serves (public/assets/fonts.css), by the kind of text each draws, with the
+// families each falls back on, while it loads or where it lacks a glyph.
+var typefaces = []struct{ kind, family, fallbacks string }{
+	{kind: "sans", family: "Inter", fallbacks: `system-ui, -apple-system, "Segoe UI", sans-serif`},
+	{kind: "mono", family: "JetBrains Mono", fallbacks: `ui-monospace, "SF Mono", Menlo, monospace`},
 }
 
 // weights are the CSS weights of the font styles Figma names.
 var weights = map[string]int{"Thin": 100, "Extra Light": 200, "Light": 300, "Regular": 400, "Medium": 500,
 	"Semi Bold": 600, "Bold": 700, "Extra Bold": 800, "Black": 900}
 
+// unitlessCollection is the collection whose numbers have no unit, such as a line height's ratio, which no scope tells
+// from a length.
+const unitlessCollection = "Number"
+
+// numberFormats are how CSS writes a number of each kind (valueKind): Figma keeps a length in pixels, an opacity as a
+// percentage and a duration in seconds.
+var numberFormats = map[string]func(float64) string{
+	"FLOAT":   px,
+	"NUMBER":  decimal,
+	"OPACITY": func(n float64) string { return decimal(n / 100) },
+	"TIMING":  func(n float64) string { return decimal(n) + "s" },
+}
+
+// easingNames are the CSS names of the curves Figma names as CSS does.
+var easingNames = map[string]string{"LINEAR": "linear", "EASE_IN": "ease-in", "EASE_OUT": "ease-out",
+	"EASE_IN_AND_OUT": "ease-in-out"}
+
 // stylesheet is tokens.css for the export: :root with the fonts, every collection's first mode, the text and effect
 // styles, then the dark mode twice, for the system's dark theme unless the person chose light, and for their choice.
 func stylesheet(e export) (string, error) {
-	fonts, err := fontFamilies(e.TextStyles)
-	if err != nil {
-		return "", err
-	}
 	light, dark, err := modes(e.Collections)
 	if err != nil {
 		return "", err
@@ -45,9 +60,10 @@ func stylesheet(e export) (string, error) {
 		"   Cobranch's design tokens. tokens.json is the export of the Figma file %s, which is their\n"+
 		"   source: a change starts in Figma and is exported, never made here. Every variable under the CSS name the file\n"+
 		"   gives it; light is the default, and dark follows the system unless data-theme on <html> names the person's\n"+
-		"   choice. Text styles are font shorthands, their letter-spacing beside them; effect styles are box-shadows. */\n:root {\n  color-scheme: light;\n", e.File)
-	for _, kind := range []string{"sans", "mono"} {
-		fmt.Fprintf(&b, "  --font-%s: %q, %s;\n", kind, fonts[kind], fallbacks[kind])
+		"   choice. Text styles are font shorthands, their letter-spacing beside them; effect styles are box-shadows, and\n"+
+		"   blurs for backdrop-filter. */\n:root {\n  color-scheme: light;\n", e.File)
+	for _, t := range typefaces {
+		fmt.Fprintf(&b, "  --font-%s: %q, %s;\n", t.kind, t.family, t.fallbacks)
 	}
 	b.WriteString(light + texts + effects + "}\n")
 	if dark != "" {
@@ -57,31 +73,14 @@ func stylesheet(e export) (string, error) {
 	return b.String(), nil
 }
 
-// fontFamilies are the typefaces of the text styles: the family of the Code styles is the monospaced one, and that
-// of the others the sans-serif one; each kind must have exactly one.
-func fontFamilies(styles []textStyle) (map[string]string, error) {
-	fonts := map[string]string{}
-	for _, s := range styles {
-		kind := fontKind(s)
-		if f, ok := fonts[kind]; ok && f != s.Family {
-			return nil, fmt.Errorf("text style %s is in %s, but other %s styles are in %s", s.Name, s.Family, kind, f)
-		}
-		fonts[kind] = s.Family
-	}
-	for _, kind := range []string{"sans", "mono"} {
-		if fonts[kind] == "" {
-			return nil, fmt.Errorf("no text style names the %s typeface", kind)
+// fontKind is the kind of typeface a text style is in, by its family, whatever the style's name.
+func fontKind(s textStyle) (string, error) {
+	for _, t := range typefaces {
+		if t.family == s.Family {
+			return t.kind, nil
 		}
 	}
-	return fonts, nil
-}
-
-// fontKind is the kind of typeface a text style is in: mono for the Code styles, sans for the rest.
-func fontKind(s textStyle) string {
-	if strings.HasPrefix(s.Name, "Code/") {
-		return "mono"
-	}
-	return "sans"
+	return "", fmt.Errorf("text style %s is in %s, a typeface the Console doesn't serve", s.Name, s.Family)
 }
 
 // modes are the custom properties of every collection's first mode, and of its dark mode where it has one.
@@ -112,11 +111,12 @@ func collectionModes(light, dark *strings.Builder, c collection) error {
 		}
 	}
 	for _, v := range c.Variables {
-		if err := declare(light, v, c.Modes[0], true); err != nil {
+		kind := valueKind(c, v)
+		if err := declare(light, v, kind, c.Modes[0], true); err != nil {
 			return err
 		}
 		for _, mode := range c.Modes[1:] {
-			if err := declare(dark, v, mode, false); err != nil {
+			if err := declare(dark, v, kind, mode, false); err != nil {
 				return err
 			}
 		}
@@ -124,12 +124,26 @@ func collectionModes(light, dark *strings.Builder, c collection) error {
 	return nil
 }
 
-// declare writes the custom property of a variable in a mode, and its description when described.
-func declare(b *strings.Builder, v variable, mode string, described bool) error {
+// valueKind is the kind of value cssValue writes for a variable: its Figma type, except for a number that isn't a
+// length. Figma's only number type says no unit, so a variable's scopes and its collection do.
+func valueKind(c collection, v variable) string {
+	switch {
+	case v.Type != "FLOAT":
+		return v.Type
+	case slices.Contains(v.Scopes, "OPACITY"):
+		return "OPACITY"
+	case slices.Contains(v.Scopes, "FONT_WEIGHT") || c.Name == unitlessCollection:
+		return "NUMBER"
+	}
+	return "FLOAT"
+}
+
+// declare writes the custom property of a variable of a kind in a mode, and its description when described.
+func declare(b *strings.Builder, v variable, kind, mode string, described bool) error {
 	if !strings.HasPrefix(v.CSS, "--") {
 		return fmt.Errorf("variable %s has CSS name %q in codeSyntax, which isn't a custom property", v.Name, v.CSS)
 	}
-	value, err := cssValue(v.Values[mode], v.Type)
+	value, err := cssValue(v.Values[mode], kind)
 	if err != nil {
 		return fmt.Errorf("variable %s in mode %s: %w", v.Name, mode, err)
 	}
@@ -141,7 +155,8 @@ func declare(b *strings.Builder, v variable, mode string, described bool) error 
 	return nil
 }
 
-// cssValue is a variable's value as CSS: another variable by its name, a colour, or a number of pixels.
+// cssValue is a value of a kind (valueKind) as CSS: another variable by its name, a colour, an easing curve, or a number
+// in the kind's unit.
 func cssValue(raw json.RawMessage, kind string) (string, error) {
 	var alias struct {
 		Alias string `json:"alias"`
@@ -156,19 +171,48 @@ func cssValue(raw json.RawMessage, kind string) (string, error) {
 			return "", fmt.Errorf("colour %s isn't a hex colour", raw)
 		}
 		return c, nil
-	case "FLOAT":
-		var n float64
-		if err := json.Unmarshal(raw, &n); err != nil {
-			return "", fmt.Errorf("number %s isn't a number: %w", raw, err)
-		}
-		return px(n), nil
+	case "EASING":
+		return easingFunction(raw)
 	}
-	return "", fmt.Errorf("type %s has no CSS value", kind)
+	format, ok := numberFormats[kind]
+	if !ok {
+		return "", fmt.Errorf("type %s has no CSS value", kind)
+	}
+	var n float64
+	if err := json.Unmarshal(raw, &n); err != nil {
+		return "", fmt.Errorf("number %s isn't a number: %w", raw, err)
+	}
+	return format(n), nil
+}
+
+// easingFunction is a Figma easing as CSS: a named curve, or the four numbers of a custom one. A spring, and a curve
+// that overshoots by name, have no such function.
+func easingFunction(raw json.RawMessage) (string, error) {
+	var easing struct {
+		Type        string                            `json:"type"`
+		CubicBezier *struct{ X1, Y1, X2, Y2 float64 } `json:"easingFunctionCubicBezier"`
+	}
+	if err := json.Unmarshal(raw, &easing); err != nil {
+		return "", fmt.Errorf("easing %s isn't an easing: %w", raw, err)
+	}
+	if c := easing.CubicBezier; easing.Type == "CUSTOM_CUBIC_BEZIER" && c != nil {
+		return fmt.Sprintf("cubic-bezier(%s, %s, %s, %s)", decimal(c.X1), decimal(c.Y1), decimal(c.X2), decimal(c.Y2)), nil
+	}
+	if name, ok := easingNames[easing.Type]; ok {
+		return name, nil
+	}
+	return "", fmt.Errorf("easing %s has no CSS curve", raw)
 }
 
 // px is a length in pixels, to the hundredth.
 func px(n float64) string {
 	return strconv.FormatFloat(float64(int64(n*100+sign(n)*0.5))/100, 'f', -1, 64) + "px"
+}
+
+// decimal is a number without a unit, in the fewest digits that name it: Figma keeps 32-bit numbers, so its 1.2 comes
+// as 1.2000000476837158.
+func decimal(n float64) string {
+	return strconv.FormatFloat(n, 'f', -1, 32)
 }
 
 func sign(n float64) float64 {

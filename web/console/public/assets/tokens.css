@@ -2,7 +2,8 @@
    Cobranch's design tokens. tokens.json is the export of the Figma file ZJVoycorwQStSjh89hnSrK, which is their
    source: a change starts in Figma and is exported, never made here. Every variable under the CSS name the file
    gives it; light is the default, and dark follows the system unless data-theme on <html> names the person's
-   choice. Text styles are font shorthands, their letter-spacing beside them; effect styles are box-shadows. */
+   choice. Text styles are font shorthands, their letter-spacing beside them; effect styles are box-shadows, and
+   blurs for backdrop-filter. */
 :root {
   color-scheme: light;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;

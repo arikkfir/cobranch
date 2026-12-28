@@ -1,6 +1,6 @@
 # The Console's design tokens
 
-The Figma file of Cobranch's design system ([design](../../../docs/cobranch/designs/design-system.mdx)) is the source of every colour, size, radius, text style and shadow the Console draws with. They reach the Console in one direction, by export:
+The Figma file of Cobranch's design system ([design](../../../docs/cobranch/designs/design-system.mdx)) is the source of every colour, size, radius, text style, shadow, blur, duration and easing the Console draws with. They reach the Console in one direction, by export:
 
 ```mermaid
 flowchart LR
@@ -25,9 +25,16 @@ flowchart LR
 
 | Figma | CSS |
 |---|---|
-| A variable | `--<codeSyntax>`: a colour, `px` for a number, or `var(--…)` for an alias. A collection's first mode is the default (light); its `Dark` mode applies under the system's dark preference unless `data-theme="light"` is on `<html>`, and always under `data-theme="dark"`. |
-| A text style, such as `Body/Small Strong` | `--text-body-small-strong`, a `font` shorthand (`500 13px/18px var(--font-sans)`), and `--text-body-small-strong-tracking`, its `letter-spacing`. `Code/*` styles are in `--font-mono`, the others in `--font-sans`. |
-| An effect style, such as `Focus/Ring` | `--shadow-focus-ring`, a `box-shadow` whose colours are the variables they're bound to, so it follows the theme. |
+| A variable | `--<codeSyntax>`: its value by its type, below, or `var(--…)` for an alias, which has the unit of the variable it names. A collection's first mode is the default (light); its `Dark` mode applies under the system's dark preference unless `data-theme="light"` is on `<html>`, and always under `data-theme="dark"`. |
+| A colour variable | A hex colour. |
+| A number variable | A length in `px`, except for a number that has no unit: one whose scope is Layer opacity, which Figma keeps as a percentage, is a ratio (`42` is `0.42`), and one whose scope is Font weight, or that is in the collection `Number`, is the number itself (`1.5`). |
+| A timing variable | A duration in seconds (`0.15s`). |
+| An easing variable | `linear`, `ease-in`, `ease-out`, `ease-in-out` or a `cubic-bezier(…)`. |
+| A text style, such as `Body/Small Strong` | `--text-body-small-strong`, a `font` shorthand (`500 13px/18px var(--font-sans)`), and `--text-body-small-strong-tracking`, its `letter-spacing`. The style's typeface decides its font, whatever its name: JetBrains Mono is `--font-mono`, Inter `--font-sans`. |
+| An effect style's shadows, such as `Focus/Ring`'s | `--shadow-focus-ring`, a `box-shadow` whose colours are the variables they're bound to, so it follows the theme. |
+| An effect style's background blur, such as `Glass`'s | `--blur-glass`, the `blur(…)` of a `backdrop-filter`, half Figma's radius, as CSS measures a blur (`36` is `blur(18px)`). Another filter goes beside it: `backdrop-filter: var(--blur-glass) saturate(1.4)`. |
+
+What CSS can't express, or the Console doesn't carry, fails the generator rather than being dropped: a mode other than `Dark` beyond a collection's first, a text or boolean variable, a spring, a layer blur or a progressive one, a text case, or a typeface the Console doesn't serve.
 
 The typefaces themselves, Inter and JetBrains Mono, are served with the Console (`public/assets/fonts.css`).
 

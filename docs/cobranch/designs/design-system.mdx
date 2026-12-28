@@ -899,7 +899,7 @@ Error states are drawn beside the screen they belong to.
 
 The Figma file is the source of truth, and the Console follows it, never leads.
 
-1. **A visual change starts in Figma.** A colour, size, radius, text style, shadow, component or screen changes in the file first, and the file is where it is reviewed. A value that isn't a token is a Figma change, never a CSS one.
+1. **A visual change starts in Figma.** A colour, size, radius, text style, shadow, blur, duration, easing, component or screen changes in the file first, and the file is where it is reviewed. A value that isn't a token is a Figma change, never a CSS one.
 2. **Tokens flow one way, by export.** Every variable carries its CSS name in Figma's `codeSyntax`. [`figma-export.js`](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/figma-export.js) exports the variables and the text and effect styles to `tokens.json`, and `go generate` writes [`tokens.css`](https://github.com/arikkfir-org/cobranch/blob/main/web/console/public/assets/tokens.css) from it; nobody edits `tokens.css` by hand, and CI fails when it differs from the export. A pull request that changes it names the Figma change it carries. Both files count as [generated](./reviews.mdx#generated-files), so reviews leave them out: `tokens.css` says so in its first line, and `.gitattributes` says it of `tokens.json`, because JSON has no comments. The steps are in the tools' [README](https://github.com/arikkfir-org/cobranch/blob/main/web/console/tools/README.md). The Back-office's image takes the Console's `tokens.css`, typefaces and marks when it is built, so one export reaches both.
 3. **Components map one to one.** Each Figma component is one class of the Console's component stylesheet, named after it. A page composes those classes and writes no component CSS of its own, so a component fix reaches every page.
 4. **Screens are the acceptance test.** A page group is done when the Console matches its Figma screen at 1440 wide, light and dark, shown side by side in the pull request.
@@ -925,6 +925,17 @@ The Figma file is the source of truth, and the Console follows it, never leads.
 />
 
 Semantic colours are `--color-*` custom properties (`bg/canvas` is `var(--color-bg-canvas)`), and spacing, sizes, radii and primitives keep their own prefixes (`var(--space-16)`, `var(--radius-lg)`, `var(--gray-900)`). Text styles are `font` shorthands with their tracking beside them (`font: var(--text-body-medium)`, `letter-spacing: var(--text-body-medium-tracking)`), and effect styles `box-shadow` values (`var(--shadow-focus-ring)`). Light applies by default; dark applies with `data-theme="dark"` on the root element, or with the system's dark preference unless `data-theme="light"`.
+
+An effect style's background blur is a function for `backdrop-filter` (style `Glass` is `var(--blur-glass)`), and Figma's timing and easing variables are durations and curves for a transition or an animation. A text style is in the mono font when its typeface is, whatever its name. Figma's number variables name no unit, so the generator reads it from what the file says of them:
+
+| A number variable                                               | In CSS         | Why                                                                                             |
+| --------------------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------- |
+| Its scope is Layer opacity                                      | `42` is `0.42` | Figma binds an opacity as a percentage                                                          |
+| Its scope is Font weight                                        | `500` is `500` | A weight has no unit                                                                            |
+| It is in the collection `Number`, such as a line height's ratio | `1.5` is `1.5` | Its scope can't say so: Figma binds a line height as pixels, and other plain numbers to nothing |
+| Any other                                                       | `16` is `16px` | Lengths are what nearly every number is                                                         |
+
+What the generator can't write, such as a spring, a text variable or a mode other than Light and Dark, fails it, so that a token is never dropped in silence.
 
 ```css
 .card {

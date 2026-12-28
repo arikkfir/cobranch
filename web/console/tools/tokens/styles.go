@@ -31,37 +31,69 @@ func textTokens(styles []textStyle) (string, error) {
 		if tracking == "normal" {
 			tracking = "0px"
 		}
+		font, err := fontKind(s)
+		if err != nil {
+			return "", err
+		}
 		name := "--text-" + slug(s.Name)
-		fmt.Fprintf(&b, "  %s: %d %s/%s var(--font-%s);\n  %s-tracking: %s;\n", name, weight, px(s.Size), line, fontKind(s), name, tracking)
+		fmt.Fprintf(&b, "  %s: %d %s/%s var(--font-%s);\n  %s-tracking: %s;\n", name, weight, px(s.Size), line, font, name, tracking)
 	}
 	return b.String(), nil
 }
 
 // effectTokens are the effect styles' custom properties: --shadow-<name> a box-shadow, its colours the variables
-// they're bound to, so a shadow follows the theme.
+// they're bound to, so a shadow follows the theme, and --blur-<name> a backdrop-filter's blur. A style with both kinds
+// of effect has both.
 func effectTokens(styles []effectStyle) (string, error) {
 	var b strings.Builder
 	b.WriteString("\n  /* Effect styles */\n")
 	for _, s := range styles {
-		shadows := make([]string, 0, len(s.Effects))
-		for _, e := range s.Effects {
-			inset := ""
-			switch e.Type {
-			case "DROP_SHADOW":
-			case "INNER_SHADOW":
-				inset = "inset "
-			default:
-				return "", fmt.Errorf("effect style %s has a %s, which tokens.css doesn't carry", s.Name, e.Type)
-			}
-			color, err := cssValue(e.Color, "COLOR")
-			if err != nil {
-				return "", fmt.Errorf("effect style %s's colour: %w", s.Name, err)
-			}
-			shadows = append(shadows, fmt.Sprintf("%s%s %s %s %s %s", inset, px(e.X), px(e.Y), px(e.Radius), px(e.Spread), color))
+		if len(s.Effects) == 0 {
+			return "", fmt.Errorf("effect style %s has no visible effect", s.Name)
 		}
-		fmt.Fprintf(&b, "  --shadow-%s: %s;\n", slug(s.Name), strings.Join(shadows, ", "))
+		var shadows, blurs []string
+		for _, e := range s.Effects {
+			value, err := effectValue(e)
+			if err != nil {
+				return "", fmt.Errorf("effect style %s: %w", s.Name, err)
+			}
+			if e.Type == "BACKGROUND_BLUR" {
+				blurs = append(blurs, value)
+			} else {
+				shadows = append(shadows, value)
+			}
+		}
+		if len(shadows) > 0 {
+			fmt.Fprintf(&b, "  --shadow-%s: %s;\n", slug(s.Name), strings.Join(shadows, ", "))
+		}
+		if len(blurs) > 0 {
+			fmt.Fprintf(&b, "  --blur-%s: %s;\n", slug(s.Name), strings.Join(blurs, " "))
+		}
 	}
 	return b.String(), nil
+}
+
+// effectValue is an effect as CSS: one of a box-shadow's shadows, or a filter's blur function.
+func effectValue(e effect) (string, error) {
+	inset := ""
+	switch e.Type {
+	case "DROP_SHADOW":
+	case "INNER_SHADOW":
+		inset = "inset "
+	case "BACKGROUND_BLUR":
+		if e.BlurType != "" {
+			return "", fmt.Errorf("its background blur is %s, which has no CSS value", e.BlurType)
+		}
+		// Figma's radius is twice the standard deviation that CSS's blur() takes.
+		return "blur(" + px(e.Radius/2) + ")", nil
+	default:
+		return "", fmt.Errorf("a %s is an effect tokens.css doesn't carry", e.Type)
+	}
+	color, err := cssValue(e.Color, "COLOR")
+	if err != nil {
+		return "", fmt.Errorf("its shadow's colour: %w", err)
+	}
+	return fmt.Sprintf("%s%s %s %s %s %s", inset, px(e.X), px(e.Y), px(e.Radius), px(e.Spread), color), nil
 }
 
 // length is a line height or letter-spacing as CSS: pixels, a percentage, or "normal" (Figma's auto).
