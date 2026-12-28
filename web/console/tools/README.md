@@ -68,15 +68,15 @@ node web/console/tools/shots/shots.js after issues --width 390 --height 844    #
 ```
 
 - **A set** is a line of `shots/pages.json`: the pages' paths, and the demo user who sees them, or `null` for a visitor. A page that needs a picture and has none goes there.
-- **A picture** is taken once the page says it is drawn, in a browser that has seen no other page. A page that isn't drawn within 30 seconds, or that throws an error, fails the run once the others are taken.
+- **A picture** is taken once the page says it is drawn, in a browser that has seen no other page. A page that isn't drawn within 30 seconds, or that throws an error, leaves no picture, and fails the run once the others are taken.
 
 ### Where pictures live
 
 | File in `shots/pictures/<set>/` | What it is |
 |---|---|
-| `<page>-<width>-<light or dark>-before.png`, `-after.png` | The page before the change and after it |
-| `<page>-<width>-<light or dark>-figma.png` | Its Figma screen, exported at 1x under this name; `shots.js sheet <set>` then lays the sheets out again |
-| `<page>-<width>.png` | The sheet: Figma, before and after side by side, light above dark, at full size |
+| `<page>-<width>x<height>-<light or dark>-before.png`, `-after.png` | The page before the change and after it |
+| `<page>-<width>x<height>-<light or dark>-figma.png` | Its Figma screen, exported at 1x under this name; `shots.js sheet <set>` then lays the sheets out again |
+| `<page>-<width>x<height>.png` | The sheet: Figma, before and after side by side, light above dark, at full size |
 
 `<page>` is the path with a hyphen for whatever isn't a letter or a digit, `acme-issues-ACME-2`, and `root` for `/`.
 

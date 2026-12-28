@@ -5,7 +5,7 @@
 //
 // A set, of pages.json, names pages and the demo user who sees them. sheet takes no pictures, and lays out those there
 // are. STACK_PORT is the stack's port, as for dev/stack.sh.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -57,16 +57,18 @@ async function signIn(browser, user) {
   return state;
 }
 
-// shoot takes the picture of path into file, in a browser context of its own, so that no picture depends on another.
+// shoot takes the picture of path into file, in a browser context of its own, so that no picture depends on another. A
+// page that fails leaves no file, so that no sheet shows an earlier run's picture as this one's.
 async function shoot(browser, storageState, viewport, colorScheme, path, file) {
+  rmSync(file, { force: true });
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, viewport, colorScheme });
   try {
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
     await open(page, path);
-    await page.screenshot({ path: file, animations: "disabled" });
     if (errors.length) throw new Error(errors.join("; "));
+    await page.screenshot({ path: file, animations: "disabled" });
   } finally {
     await context.close();
   }
@@ -88,12 +90,13 @@ const { values, positionals: [step, setName] } = parseArgs({ allowPositionals: t
   width: { type: "string", default: "1440" }, height: { type: "string", default: "900" },
 } });
 const sets = JSON.parse(readFileSync(join(import.meta.dirname, "pages.json"), "utf8"));
-if (!["before", "after", "sheet"].includes(step) || !Object.hasOwn(sets, setName)) {
+const viewport = { width: Number(values.width), height: Number(values.height) };
+const validViewport = Object.values(viewport).every((side) => Number.isInteger(side) && side > 0);
+if (!["before", "after", "sheet"].includes(step) || !Object.hasOwn(sets, setName) || !validViewport) {
   console.error("usage: shots.js before|after|sheet " + Object.keys(sets).join("|") + " [--width 1440] [--height 900]");
   process.exit(2);
 }
 const { user, paths } = sets[setName];
-const viewport = { width: Number(values.width), height: Number(values.height) };
 const directory = join(import.meta.dirname, "pictures", setName);
 mkdirSync(directory, { recursive: true });
 
@@ -101,7 +104,7 @@ const browser = await chromium.launch();
 try {
   const storageState = step === "sheet" ? null : await signIn(browser, user);
   for (const path of paths) {
-    const name = (path.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "root") + "-" + viewport.width;
+    const name = (path.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "root") + `-${viewport.width}x${viewport.height}`;
     const pictureOf = (scheme, kind) => join(directory, `${name}-${scheme}-${kind}.png`);
     for (const scheme of step === "sheet" ? [] : schemes) {
       try {
