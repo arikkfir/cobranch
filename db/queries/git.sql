@@ -97,11 +97,11 @@ SELECT pg_notify('cobranch_pushes', @push_id::text);
 LISTEN cobranch_pushes;
 
 -- ClaimPush locks the push that has waited longest for the push worker and may be tried now, skipping those another
--- push worker holds.
+-- push worker holds, of the repository @repo_id names, or of any for null.
 -- name: ClaimPush :one
 SELECT id, org_id, repo_id, pusher_id, received_at, committed_at, attempts, traceparent, merged_heads, ref_updates, peeled,
     tag_settings_blobs FROM pushes
-WHERE processed_at IS NULL AND retry_at <= now()
+WHERE processed_at IS NULL AND retry_at <= now() AND repo_id = coalesce(sqlc.narg(repo_id)::uuid, repo_id)
 ORDER BY retry_at, committed_at
 LIMIT 1
 FOR UPDATE SKIP LOCKED;

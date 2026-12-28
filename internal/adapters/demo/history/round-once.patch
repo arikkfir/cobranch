@@ -1,0 +1,35 @@
+Subject: Round once, at the end
+
+Prices are whole cents already, so only the discount can leave a fraction,
+and it rounds to the nearest cent as the receipt does.
+
+diff --git a/src/basket.js b/src/basket.js
+index 7c0b151..a2ba083 100644
+--- a/src/basket.js
++++ b/src/basket.js
+@@ -2,12 +2,12 @@
+ 
+ /** subtotal is what the lines cost, in cents, before any discount. */
+ export function subtotal(lines) {
+-  return lines.reduce((sum, line) => sum + Math.round(line.price * line.count), 0);
++  return lines.reduce((sum, line) => sum + line.price * line.count, 0);
+ }
+ 
+ /** total is what the lines cost, in cents, with a tenth off from five boxes. */
+ export function total(lines) {
+   const boxes = lines.reduce((count, line) => count + line.count, 0);
+   const discount = boxes >= 5 ? 0.1 : 0;
+-  return Math.floor(subtotal(lines) * (1 - discount));
++  return Math.round(subtotal(lines) * (1 - discount));
+ }
+diff --git a/src/basket.test.js b/src/basket.test.js
+index acd39f6..9bd8bad 100644
+--- a/src/basket.test.js
++++ b/src/basket.test.js
+@@ -16,5 +16,5 @@ test('five boxes take a tenth off', () => {
+ });
+ 
+ test('a discount never leaves a fraction of a cent', () => {
+-  assert.equal(total([{ price: 1895, count: 5 }]), 8527);
++  assert.equal(total([{ price: 1895, count: 5 }]), 8528);
+ });

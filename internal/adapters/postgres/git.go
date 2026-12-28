@@ -29,6 +29,8 @@ import (
 // generates from db/queries.
 type GitStore struct {
 	db *DB
+	// pushedRepoID is the repository whose pushes alone Process claims; uuid.Nil for every repository's.
+	pushedRepoID uuid.UUID
 }
 
 // NewGitStore returns Git hosting's store on pool's database.
@@ -382,7 +384,7 @@ func (s *GitStore) Process(ctx context.Context, retry func(attempts int) time.Du
 	var push queries.ClaimPushRow
 	err := s.db.Everywhere(pushQueue).Transact(ctx, "processing a push", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
 		var err error
-		push, err = q.ClaimPush(ctx)
+		push, err = q.ClaimPush(ctx, nullable(s.pushedRepoID))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

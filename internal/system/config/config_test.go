@@ -380,6 +380,32 @@ func TestLoadMigrate(t *testing.T) {
 	}
 }
 
+func TestLoadSeed(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    Seed
+		wantErr bool
+	}{
+		{name: "a demo installation", env: map[string]string{"COBRANCH_SEED": "true", "COBRANCH_DATABASE_URL": "postgres://db/cobranch",
+			"COBRANCH_BLOB_URL": "s3://objects", "COBRANCH_BLOB_MOVE_FROM_URL": "file:///objects", "COBRANCH_SECRETS_KEY": "key"},
+			want: Seed{Enabled: true, DatabaseURL: "postgres://db/cobranch", BlobURL: "s3://objects", BlobMoveFromURL: "file:///objects", SecretsKey: "key"}},
+		{name: "an installation that seeds nothing", env: map[string]string{"COBRANCH_SEED": "false"}, wantErr: true},
+		{name: "an installation that says nothing of seeds", env: map[string]string{}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := LoadSeed(variables(tt.env))
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("LoadSeed() error = %v, want one: %v", err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("LoadSeed() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadMaintenance(t *testing.T) {
 	catalogURL := "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 	tests := []struct {

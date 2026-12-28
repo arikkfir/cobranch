@@ -60,11 +60,12 @@ services:
   push-worker:
     <<: *server
     command: [cobranch, push-worker]
-  # Pushes the demo repository's history, which the seeds can't hold.
+  # Adds organization Orchard, then pushes the demo repository's history, which the seeds can't hold.
   seed:
-    image: docker.io/library/golang:1.27.1
+    <<: *server
     command: [bash, /dev-scripts/seed.sh]
     volumes:
+      - ../bin/stack/cobranch:/usr/local/bin/cobranch:ro
       - ./seed.sh:/dev-scripts/seed.sh:ro
       - ../chart/cobranch/files/push-website.sh:/dev-scripts/push-website.sh:ro
     depends_on:
@@ -72,6 +73,7 @@ services:
       auth-server: {condition: service_healthy}
       git-server: {condition: service_healthy}
       push-worker: {condition: service_healthy}
+    healthcheck: {disable: true}
   # The Console as its image serves it, with its files straight from the checkout: a browser that loads a page again
   # shows an edit.
   console:

@@ -1,0 +1,50 @@
+Subject: Write down how a box is packed
+
+
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..3eb0a7a
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,6 @@
++# Handbook
++
++How Orchard packs and ships its boxes, for whoever is at the bench today.
++
++- [Packing a box](packing/box.md)
++- [Holidays](packing/holidays.md)
+diff --git a/packing/box.md b/packing/box.md
+new file mode 100644
+index 0000000..7927c8c
+--- /dev/null
++++ b/packing/box.md
+@@ -0,0 +1,15 @@
++# Packing a box
++
++```mermaid
++flowchart LR
++  O[Order] --> P[Pick this morning's fruit]
++  P --> W{Over 6 kg?}
++  W -- no --> B[One box]
++  W -- yes --> T[Two boxes, one label each]
++  B --> S[Shelf by the door]
++  T --> S
++```
++
++1. Heavy fruit goes at the bottom, soft fruit on top.
++2. The gift note, when the order has one, goes on the lid's inside.
++3. Close the box only once its label is on.
+diff --git a/packing/holidays.md b/packing/holidays.md
+new file mode 100644
+index 0000000..db2d350
+--- /dev/null
++++ b/packing/holidays.md
+@@ -0,0 +1,8 @@
++# Holidays
++
++Orders that arrive on a holiday are packed the next working day, and the page says so at the checkout.
++
++| Holiday   | Last order that arrives in time |
++| --------- | ------------------------------- |
++| Christmas | December 21                     |
++| Easter    | The Wednesday before            |

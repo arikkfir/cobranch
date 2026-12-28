@@ -2,7 +2,7 @@ Cobranch {{ .Chart.AppVersion }} is installed as release {{ .Release.Name }}. It
 this version's schema, and the servers turn ready once it is done.
 {{- if .Values.seed.enabled }}
 
-WARNING: seed.enabled is on. The migrate Job adds Cobranch's demo data to this installation's database, and the
+WARNING: seed.enabled is on. The migrate and seed Jobs add Cobranch's demo data to this installation, and the
 sign-in page signs anyone in as one of its users. It is for a demo installation only: never leave it on for a
 real one.
 {{- end }}
