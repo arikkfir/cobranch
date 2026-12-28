@@ -3,6 +3,7 @@
 #
 #   dev/stack.sh up     builds the checkout and starts it, or starts it again on the data it has, and answers once it serves
 #   dev/stack.sh down   stops it and deletes its data
+#   dev/stack.sh logs   shows its logs, or those of the parts named after it, as docker compose logs does
 #
 # STACK_PORT is the port of localhost it answers at, 8443 by default. The checkout's directory names the stack, so
 # checkouts run side by side on ports of their own; COMPOSE_PROJECT_NAME names it otherwise, as the second of two
@@ -30,8 +31,11 @@ case "${1:-}" in
   down)
     docker compose --file dev/compose.yaml down --volumes
     ;;
+  logs)
+    docker compose --file dev/compose.yaml logs "${@:2}"
+    ;;
   *)
-    echo "usage: dev/stack.sh up|down" >&2
+    echo "usage: dev/stack.sh up|down|logs [part...]" >&2
     exit 2
     ;;
 esac

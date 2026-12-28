@@ -63,6 +63,8 @@ async function shoot(browser, storageState, viewport, colorScheme, path, file) {
   rmSync(file, { force: true });
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", storageState, viewport, colorScheme });
   try {
+    // The scheme alone picks the colours: a theme the demo user saved would draw both rows the same.
+    await context.route("**/v1/me/preferences", (route) => route.request().method() === "GET" ? route.fulfill({ json: { theme: "system", version: 1 } }) : route.continue());
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
