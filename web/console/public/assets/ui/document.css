@@ -30,9 +30,9 @@
   padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); color: inherit;
   font: var(--text-code-large-regular);
 }
-:where(.document) h1 code { font: var(--text-code-title-medium); }
-:where(.document) h2 code { font: var(--text-code-heading-medium); }
-:where(.document) :is(h3, h4, h5, h6) code { font: var(--text-code-large-medium); }
+:where(.document) h1 code { font: var(--text-code-title-medium); letter-spacing: var(--text-code-title-medium-tracking); }
+:where(.document) h2 code { font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
+:where(.document) :is(h3, h4, h5, h6) code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
 :where(.document) kbd {
   display: inline-block; padding: 0 var(--space-6); border-radius: var(--radius-sm); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted);
   font: var(--text-caption-regular);
@@ -143,7 +143,7 @@ pre :is(ins, del):is(.md-added, .md-removed) { display: block; padding: 0; borde
 }
 .md-fold > summary::-webkit-details-marker { display: none; }
 .md-fold > summary::before {
-  content: ""; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); background: currentColor;
+  content: ""; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); background: var(--color-fg-subtle);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12H8M12 16v6M12 2v6M16 12h-2M22 12h-2M4 12H2m7 7 3 3 3-3M9 5l3-3 3 3'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .md-fold[open] > summary { margin-bottom: var(--space-14); }
