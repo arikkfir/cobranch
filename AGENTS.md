@@ -125,7 +125,7 @@
   is made in Figma first; a value that isn't a token is a Figma change, never a CSS one. `web/console/public/assets/tokens.css` is generated
   from the first file's export (`web/console/tools/`): never edit it by hand, and a pull request that changes it names
   the Figma change it carries.
-  Each Figma component maps to one class named after it (`Badge/Quiet` is `.badge-quiet`), in the Console's component
+  Each Figma component maps to one class named after it (`Status word` is `.status-word`), in the Console's component
   stylesheet or, once its family has moved, in the family's own under `assets/ui/`. A component with a builder in
   `lib/ui/` is drawn by calling it, and a test fails a page that writes its class; a page composes the classes of
   those that have none yet, and writes no component CSS of its own. A page group is done when
