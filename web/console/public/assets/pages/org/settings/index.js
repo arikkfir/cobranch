@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { field, input, selectBox } from "../../../lib/forms.js";
+import { input, selectBox } from "../../../lib/forms.js";
 import { icon } from "../../../lib/icons.js";
 import { roleSelect, visibilityTag } from "../../../lib/organization.js";
 import { readOrganizations } from "../../../lib/orgs.js";
@@ -10,7 +10,7 @@ import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, failure } from "../../../lib/ui/containers.js";
-import { checkbox, option } from "../../../lib/ui/forms.js";
+import { checkbox, formField, option } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };
@@ -61,8 +61,8 @@ async function showGeneral(org, main, can) {
   };
 
   const name = input({ name: "name", required: true, maxlength: 100, value: org.name, disabled: !manage });
-  const slug = input({ name: "slug", required: true, value: org.slug, pattern: "[a-z0-9]+(-[a-z0-9]+)*", minlength: 2, maxlength: 39, disabled: !manage });
-  const issueKey = input({ name: "issueKey", required: true, value: org.issueKey, pattern: "[A-Z][A-Z0-9]{0,9}", maxlength: 10, disabled: !manage,
+  const slug = input({ name: "slug", required: true, value: org.slug, pattern: "[a-z0-9]+(-[a-z0-9]+)*", title: "Lower case letters and digits, joined by single hyphens.", minlength: 2, maxlength: 39, disabled: !manage });
+  const issueKey = input({ name: "issueKey", required: true, value: org.issueKey, pattern: "[A-Z][A-Z0-9]{0,9}", title: "Capital letters and digits, starting with a letter.", maxlength: 10, disabled: !manage,
     oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } });
   const role = roleSelect(org.membershipRoleID);
   role.disabled = !manage;
@@ -71,13 +71,13 @@ async function showGeneral(org, main, can) {
   main.replaceChildren(error.el, savedBanner,
     sectionHeader("Organization", "How the organization appears across Cobranch."),
     card(h("div", { class: "general-fields" },
-      field("Name", name),
-      field("Slug", slug, "Its address. The old slug keeps pointing here after a change."),
-      field("Issue key", issueKey, "Issues are numbered " + org.issueKey + "-1, " + org.issueKey + "-2, …. A change renames every issue; links to the old identifiers still open them.")),
+      formField("Name", name),
+      formField("Slug", slug, "Its address. The old slug keeps pointing here after a change."),
+      formField("Issue key", issueKey, "Issues are numbered " + org.issueKey + "-1, " + org.issueKey + "-2, …. A change renames every issue; links to the old identifiers still open them.")),
     () => ({ name: name.value, slug: slug.value, issueKey: issueKey.value })),
     ...(visibility ? [sectionHeader("Visibility", "Who reads " + org.name + ". Each repository is made public on its own, in its Settings."), visibility] : []),
     sectionHeader("Membership", "Who gets in, and what they can do when they do."),
-    card([h("div", { class: "general-fields" }, field("Default role", selectBox(role), "Given to everyone who joins, by invitation or request.")),
+    card([h("div", { class: "general-fields" }, formField("Default role", selectBox(role), "Given to everyone who joins, by invitation or request.")),
       option(acceptsInput, "Anyone signed in may request to join", "Anyone who manages members approves the requests, on the Members tab.")],
     () => ({ membershipRoleID: role.value, acceptsJoinRequests: acceptsInput.checked })),
     ...(providers.length ? [sectionHeader("Identity providers", "How members sign in. At least one stays enabled."), providerRows(org, providers, manage, change)] : []),

@@ -1,12 +1,8 @@
-// The pieces of a form, as B's components draw them (components.css): a field's label, control and help (Input, Select,
-// Textarea, Copy field).
+// The controls of a form that ui/forms.css doesn't draw yet (components.css): Input, Select, Textarea and Copy field.
 
 import { h } from "./dom.js";
 import { iconButton, setIcon } from "./ui/actions.js";
-
-// field is a control with its label above it and its help under it.
-export const field = (label, control, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), control,
-  help ? h("span", { class: "field-help" }, help) : null);
+import { groupField } from "./ui/forms.js";
 
 // input is an Input; selectBox puts a select in a Select, with its chevron; textarea is a Textarea.
 export const input = (attrs) => h("input", { class: "input", ...attrs });
@@ -19,6 +15,5 @@ export function copyField(label, value, help) {
   const text = h("code", {}, value);
   const copy = iconButton("copy", "Copy", { onclick: () => navigator.clipboard.writeText(value).then(() => setIcon(copy, "check", "Copy", "Copied"))
       .catch(() => getSelection().selectAllChildren(text)) });
-  return h("div", { class: "field" }, label ? h("span", { class: "field-label" }, label) : null, h("div", { class: "copy-field" }, text, copy),
-    help ? h("span", { class: "field-help" }, help) : null);
+  return groupField(label, h("div", { class: "copy-field" }, text, copy), help);
 }

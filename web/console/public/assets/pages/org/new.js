@@ -1,11 +1,12 @@
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
-import { field, input, textarea } from "../../lib/forms.js";
+import { input, textarea } from "../../lib/forms.js";
 import { pageHeading } from "../../lib/layout.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { failure } from "../../lib/ui/containers.js";
+import { formField } from "../../lib/ui/forms.js";
 
 export const allowed = (can) => can("repos.create");
 export const view = "organization.new-repository";
@@ -18,8 +19,8 @@ export default ({ org, main }) => showNewRepository(org, main);
 function showNewRepository(org, main) {
   const error = failure();
   const where = (slug) => "Lower case letters, digits, dots, underscores and hyphens. It becomes the URL, " + org.slug + "/" + (slug || "website") + ", and the clone path.";
-  const help = h("span", {}, where(""));
-  const slug = input({ name: "slug", required: true, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", maxlength: 100, autocomplete: "off",
+  const help = h("span", { "aria-live": "off" }, where("")); // it follows each letter typed
+  const slug = input({ name: "slug", required: true, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", title: "Lower case letters, digits, dots, underscores and hyphens, starting with a letter or a digit.", maxlength: 100, autocomplete: "off",
     oninput: () => { help.textContent = where(slug.value); } });
   const description = textarea({ name: "description", maxlength: 500, rows: 4 });
   const create = primaryButton("Create repository", { type: "submit" });
@@ -29,7 +30,7 @@ function showNewRepository(org, main) {
     api("POST", "/orgs/" + org.slug + "/repos", { slug: slug.value, description: description.value })
       .then((r) => go("/" + org.slug + "/" + r.slug)).catch((err) => { error.fail(err); showReady(create); });
   } },
-  h("div", { class: "card-body" }, field("Name", slug, help), field("Description", description, "One line, shown in lists.")),
+  h("div", { class: "card-body" }, formField("Name", slug, help), formField("Description", description, "One line, shown in lists.")),
   h("footer", { class: "card-footer" }, secondaryButton("Cancel", { href: base + org.slug + "/repos", "data-nav": "" }), create)));
   slug.focus();
 }

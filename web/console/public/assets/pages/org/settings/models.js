@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { field, selectBox } from "../../../lib/forms.js";
+import { selectBox } from "../../../lib/forms.js";
 import { plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -11,6 +11,7 @@ import { principal } from "../../../lib/principal.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { formField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
@@ -86,10 +87,10 @@ function unconnectedRow(name, connect) {
 function connectProvider(org, keys, unconnected, name, p, refresh) {
   const provider = h("select", { required: true, disabled: !!p }, (p ? [name] : unconnected).map((n) => h("option", { value: n, selected: n === name }, providerName(n))));
   const key = h("select", { required: true }, keys.map((s) => h("option", { value: s.id, selected: p && s.id === p.secretID }, s.name)));
-  const body = [field("Provider", selectBox(provider)),
-    keys.length ? field("Secret", selectBox(key), "One of the organization's secrets, which holds the provider's API key. An agent's tasks run only while the agent may read it.")
+  const body = [formField("Provider", selectBox(provider)),
+    keys.length ? formField("Secret", selectBox(key), "One of the organization's secrets, which holds the provider's API key. An agent's tasks run only while the agent may read it.")
       : h("p", {}, "The key goes in one of the organization's secrets first: add it in ", link("Settings · Secrets", base + org.slug + "/settings/secrets", { inSentence: true, "data-nav": "" }), ".")];
-  if (p) body.push(h("p", { class: "field-help" }, ghostButton("Remove " + providerName(p.name), { size: "xs", glyph: "trash-2", class: "settings-models-remove", onclick: () => removeProvider(org, p, refresh) })));
+  if (p) body.push(h("div", {}, ghostButton("Remove " + providerName(p.name), { size: "xs", glyph: "trash-2", onclick: () => removeProvider(org, p, refresh) })));
   openDialog({ title: p ? providerName(p.name) : "Connect a provider", action: p ? "Save" : "Connect", body,
     submit: () => keys.length ? api("PUT", providerPath(org, provider.value), { secretID: key.value }, p ? { "If-Match": `"${p.version}"` } : { "If-None-Match": "*" }).then(refresh)
       : Promise.reject(new Error("Add the provider's key as one of the organization's secrets first.")) });

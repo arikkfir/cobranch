@@ -1,10 +1,11 @@
-// Tests of what a person fills in (lib/ui/forms.js): the markup of a Checkbox, a Radio, a Switch and an Option, and the
-// name and the description that each gives to assistive technology. Run with `node --test web/console/tests/`.
+// Tests of what a person fills in (lib/ui/forms.js): the markup of a Form field, a Checkbox, a Radio, a Switch and an
+// Option, and the name and the description that each gives to assistive technology; and what a Form field says of a
+// control that is refused. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, option, radio, switchControl } from "../public/assets/lib/ui/forms.js";
+import { checkbox, formField, groupField, option, optionsField, radio, showError, showHelp, switchControl } from "../public/assets/lib/ui/forms.js";
 
 // markupOf is el's markup with its IDs counted from 1, whatever was drawn before it.
 function markupOf(el) {
@@ -12,7 +13,19 @@ function markupOf(el) {
   return el.outerHTML.replace(/form-\d+/g, (id) => "form-" + ((counted.includes(id) ? counted : (counted.push(id), counted)).indexOf(id) + 1));
 }
 
+const input = (attrs) => h("input", attrs);
+
 for (const { name, drawn, markup } of [
+  { name: "a Form field, whose label and help are its control's", drawn: formField("Name", input({ name: "name" }), "Unique here."),
+    markup: `<div class="form-field"><label class="form-field-label" for="form-1">Name</label><input name="name" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2">Unique here.</div></div>` },
+  { name: "a Form field without help, of a control in a box that has an ID, which its page lays out", drawn: formField("Title", h("span", {}, input({ id: "title" })), null, { class: "issue-title" }),
+    markup: `<div class="form-field issue-title"><label class="form-field-label" for="title">Title</label><span><input id="title" aria-describedby="form-1"></input></span><div class="form-field-help" aria-live="polite" id="form-1"></div></div>` },
+  { name: "a Form field of a control and the one it brings", drawn: formField("Expiry", [h("select"), input({ type: "date", "aria-label": "Expires on" })]),
+    markup: `<div class="form-field"><label class="form-field-label" for="form-1">Expiry</label><select id="form-1" aria-describedby="form-2"></select><input type="date" aria-label="Expires on"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
+  { name: "a Form field of several controls, which its label names together", drawn: groupField("Body", [input({ "aria-label": "Name" }), input({ "aria-label": "Value" })], "Up to four."),
+    markup: `<div class="form-field" role="group" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">Body</span><input aria-label="Name"></input><input aria-label="Value"></input><div class="form-field-help" aria-live="polite" id="form-2">Up to four.</div></div>` },
+  { name: "a Form field of Options, one of which is picked", drawn: optionsField("How", [option(radio({ name: "how" }), "Squash")], null, { role: "radiogroup" }),
+    markup: `<div class="form-field form-field-options" role="radiogroup" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">How</span><label class="option"><input class="radio" type="radio" name="how"></input><span>Squash</span></label><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
   { name: "a Checkbox", drawn: checkbox({ name: "shared", value: "yes" }), markup: `<input class="checkbox" type="checkbox" name="shared" value="yes"></input>` },
   { name: "a disabled Checkbox that its page lays out", drawn: checkbox({ class: "row-pick", disabled: true }), markup: `<input class="checkbox row-pick" type="checkbox" disabled></input>` },
   { name: "a Radio", drawn: radio({ name: "method", value: "squash", required: true }), markup: `<input class="radio" type="radio" name="method" value="squash" required="true"></input>` },
@@ -34,4 +47,72 @@ test("a box starts on when it is said to be, and tells of a change", () => {
     el.dispatchEvent({ type: "change" });
     assert.equal(changeCount, 1);
   }
+});
+
+// said is what el, a Form field, says under its controls, whether as an error, and which of its controls it marks.
+const said = (el) => {
+  const [line] = el.querySelectorAll(".form-field-help");
+  return { words: line.textContent, error: line.className.includes("form-field-error"), marked: el.querySelectorAll("input").filter((control) => control.getAttribute("aria-invalid") === "true").map((control) => control.getAttribute("name")) };
+};
+
+test("showError puts an error in place of a Form field's help, until its control changes or showHelp", () => {
+  const control = input({ name: "slug" });
+  const el = formField("Slug", control, ["Its URL, ", h("code", {}, "acme/website"), null]);
+  const help = { words: "Its URL, acme/website", error: false, marked: [] };
+  showError(el, "website is taken. Pick another.");
+  assert.deepEqual(said(el), { words: "website is taken. Pick another.", error: true, marked: ["slug"] });
+  el.dispatchEvent({ type: "input", target: control });
+  assert.deepEqual(said(el), help);
+  showHelp(el, "site is free.");
+  assert.deepEqual(said(el), { words: "site is free.", error: false, marked: [] });
+  showError(el, "Couldn't check site.");
+  showHelp(el);
+  assert.deepEqual(said(el), { words: "site is free.", error: false, marked: [] });
+});
+
+// refuse has form refuse its controls in turn, as the browser does when it is sent, and answers which of them took the
+// focus and how many of the browser's bubbles were left to show.
+function refuse(form, fieldOf) {
+  let focused = null, bubbleCount = form.elements.length;
+  for (const control of form.elements.filter((c) => !c.validity.valid)) {
+    control.focus = () => { focused = control.getAttribute("name"); };
+    fieldOf(control).dispatchEvent({ type: "invalid", target: control, preventDefault: () => bubbleCount-- });
+  }
+  return { focused, bubbleCount };
+}
+
+test("a Form field says why its form refuses a control, and the first refused takes the focus", async (t) => {
+  // control is a control that its form refuses for why, or takes when that is empty.
+  const control = (name, title, why, patternMismatch = false) => Object.assign(input({ name }), { title, validationMessage: why, validity: { valid: !why, patternMismatch } });
+  const cases = [
+    { name: "the browser's words", controls: [control("a", "", "Fill out this field.")], want: { words: "Fill out this field.", error: true, marked: ["a"] }, focused: "a" },
+    { name: "the control's title, where its pattern is broken", controls: [control("a", "Lower case letters.", "Match the requested format.", true)], want: { words: "Lower case letters.", error: true, marked: ["a"] }, focused: "a" },
+    { name: "the browser's words, where another rule than the pattern is", controls: [control("a", "Lower case letters.", "Fill out this field.")], want: { words: "Fill out this field.", error: true, marked: ["a"] }, focused: "a" },
+    { name: "of several controls, the first one refused", controls: [control("a", "", ""), control("b", "", "Fill out this field."), control("c", "", "Pick an item.")], want: { words: "Fill out this field.", error: true, marked: ["b"] }, focused: "b" },
+  ];
+  for (const { name, controls, want, focused } of cases) {
+    await t.test(name, () => {
+      const form = { elements: controls };
+      controls.forEach((c) => { c.form = form; });
+      const el = groupField("Header", controls, "Up to four.");
+      const refusedCount = controls.filter((c) => !c.validity.valid).length;
+      assert.deepEqual(refuse(form, () => el), { focused, bubbleCount: controls.length - refusedCount });
+      assert.deepEqual(said(el), want);
+    });
+  }
+  await t.test("in the second of two fields, which leaves the focus to the first", () => {
+    const controls = [control("a", "", "Fill out this field."), control("b", "", "Pick an item.")];
+    const form = { elements: controls };
+    controls.forEach((c) => { c.form = form; });
+    const fields = controls.map((c) => formField("Name", c));
+    assert.deepEqual(refuse(form, (c) => fields[controls.indexOf(c)]), { focused: "a", bubbleCount: 0 });
+    assert.deepEqual(fields.map((el) => said(el).words), ["Fill out this field.", "Pick an item."]);
+  });
+  await t.test("in a field within another, which alone says it", () => {
+    const refused = control("a", "", "Fill out this field.");
+    refused.form = { elements: [refused] };
+    const outer = groupField("Pushes", formField("Branches", refused), "One a line.");
+    assert.deepEqual(refuse(refused.form, () => outer), { focused: null, bubbleCount: 1 });
+    assert.equal(outer.children.at(-1).textContent, "One a line.");
+  });
 });

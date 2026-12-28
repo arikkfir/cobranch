@@ -1,7 +1,7 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { field, input, selectBox, textarea } from "../../../lib/forms.js";
+import { input, selectBox, textarea } from "../../../lib/forms.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
@@ -9,7 +9,7 @@ import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
-import { checkbox, option } from "../../../lib/ui/forms.js";
+import { checkbox, formField, groupField, option } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";
@@ -78,15 +78,14 @@ async function reviewerDialog(org, path, r) {
   const include = list("include", ((r && r.include) || []).join("\n"));
   const maxDiffLines = input({ name: "maxDiffLines", type: "number", min: 1, max: 20000, placeholder: "5000", value: r ? r.maxDiffLines : null });
   const body = [
-    field("Agent", selectBox(agent), "One of the organization’s agents. Its model, instructions and secrets are its own."),
+    formField("Agent", selectBox(agent), "One of the organization’s agents. Its model, instructions and secrets are its own."),
     option(required, "Required: its approval is required on every branch it reviews"),
-    h("div", { class: "reviewer-pushes" }, h("span", { class: "reviewer-pushes-title" }, "Pushes it reviews"),
-      h("div", { class: "reviewer-pushes-lists" }, field("Repositories", repositories), field("Branches", branches), field("Paths", paths)),
-      h("span", { class: "field-help" }, "One pattern a line: * matches within a name, ** across slashes, and a pattern that starts with ! leaves out what it matches. " +
-        "An empty list takes everything.")),
-    field("Instructions", instructions, "Added to the agent’s own instructions for these reviews, in Markdown, up to 20,000 characters."),
-    h("div", { class: "reviewer-include" }, field("Include", include, "Files of each repository’s main it reads as instructions, one a line, up to 20."),
-      field("Max diff lines", maxDiffLines, "A larger change gets a Neutral review that says so.")),
+    groupField("Pushes it reviews", h("div", { class: "reviewer-pushes" }, formField("Repositories", repositories), formField("Branches", branches), formField("Paths", paths)),
+      "One pattern a line: * matches within a name, ** across slashes, and a pattern that starts with ! leaves out what it matches. " +
+        "An empty list takes everything."),
+    formField("Instructions", instructions, "Added to the agent’s own instructions for these reviews, in Markdown, up to 20,000 characters."),
+    h("div", { class: "reviewer-include" }, formField("Include", include, "Files of each repository’s main it reads as instructions, one a line, up to 20."),
+      formField("Max diff lines", maxDiffLines, "A larger change gets a Neutral review that says so.")),
   ];
   const send = () => {
     const sent = reviewerBody({ agent: agent.value, required: required.checked, repositories: repositories.value, branches: branches.value,

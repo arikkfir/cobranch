@@ -22,7 +22,5 @@
 /* The Add and Change dialog is the Dialog component at the width its screens draw it: the three lists of patterns side
    by side under their help, and Include beside Max diff lines. */
 .reviewer-dialog { --dialog-width: 560px; }
-.reviewer-pushes { display: grid; gap: var(--space-8); }
-.reviewer-pushes-title { color: var(--color-fg-default); font: var(--text-small-regular); }
-.reviewer-pushes-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
+.reviewer-pushes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
 .reviewer-include { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }

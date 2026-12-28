@@ -1,14 +1,14 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { field, input } from "../../../lib/forms.js";
+import { input } from "../../../lib/forms.js";
 import { plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { failure } from "../../../lib/ui/containers.js";
-import { checkbox, option } from "../../../lib/ui/forms.js";
+import { checkbox, formField, option, optionsField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Roles", order: 20 };
 export const view = "organization.roles";
@@ -100,9 +100,9 @@ function defineRole(org, labels, done) {
   const boxes = labels.map((p) => checkbox({ value: p.id }));
   const groups = Map.groupBy(labels.map((p, i) => ({ ...p, box: boxes[i] })), (p) => p.group);
   openDialog({ title: "New role", action: "Define",
-    body: [field("Name", name), field("Description", description),
-      h("div", { class: "field" }, h("span", { class: "field-label" }, "Permissions"), h("span", { class: "field-help" }, "Only what you hold here yourself. Changing a role later changes every grant of it."),
-        [...groups].map(([group, perms]) => h("div", { class: "field" }, h("span", { class: "field-help" }, group), perms.map((p) => option(p.box, p.label)))))],
+    body: [formField("Name", name), formField("Description", description),
+      h("div", { class: "caption" }, "What it may do: only what you hold here yourself. Changing a role later changes every grant of it."),
+      ...[...groups].map(([group, perms]) => optionsField(group, perms.map((p) => option(p.box, p.label))))],
     submit: () => api("POST", "/orgs/" + org.slug + "/roles", { name: name.value, description: description.value, permissions: boxes.filter((b) => b.checked).map((b) => b.value) }).then(done) });
   name.focus();
 }
@@ -111,7 +111,7 @@ function defineRole(org, labels, done) {
 function renameRole(org, r, done) {
   const name = input({ name: "name", required: true, maxlength: 50, value: r.name });
   const description = input({ name: "description", maxlength: 500, value: r.description });
-  openDialog({ title: "Rename " + r.name, action: "Save", body: [field("Name", name), field("Description", description)],
+  openDialog({ title: "Rename " + r.name, action: "Save", body: [formField("Name", name), formField("Description", description)],
     submit: () => api("PATCH", "/orgs/" + org.slug + "/roles/" + r.id, { name: name.value, description: description.value }).then(done) });
   name.focus();
 }

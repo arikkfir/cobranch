@@ -5,7 +5,7 @@ import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
 import { h } from "../../lib/dom.js";
 import { epicHead } from "../../lib/epic.js";
-import { field, input, selectBox, textarea } from "../../lib/forms.js";
+import { input, selectBox, textarea } from "../../lib/forms.js";
 import { icon } from "../../lib/icons.js";
 import { assignToAgent, branchesCard, descriptionField, descriptionHelp, descriptionView, issueActivity, issueContext, issueFacts, issueHeader, noDescription,
   readIssue, relationsCard, sharedCard, subjectHelp } from "../../lib/issue.js";
@@ -21,6 +21,7 @@ import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../lib/ui/containers.js";
+import { formField, groupField } from "../../lib/ui/forms.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
 // nav puts Issues in the sidebar, counting the open ones. Under it are the views first: All issues, Board, My issues for a
@@ -150,14 +151,14 @@ async function showNewIssue(org, main, can) {
     }
   } },
   h("div", { class: "card-body" },
-    field("Repository", selectBox(repository), kind === "epic" ? "Whoever may read this repository’s issues reads this epic. Its issues can be in any repository."
+    formField("Repository", selectBox(repository), kind === "epic" ? "Whoever may read this repository’s issues reads this epic. Its issues can be in any repository."
       : "Whoever may read this repository’s issues reads this one. Its branches can be in any repository."),
-    epic ? field("Epic", selectBox(epic), "Optional. The larger piece of work this issue is part of.") : null,
-    field("Subject line", title, subjectHelp),
+    epic ? formField("Epic", selectBox(epic), "Optional. The larger piece of work this issue is part of.") : null,
+    formField("Subject line", title, subjectHelp),
     descriptionField(org, description, "new", descriptionHelp + (kind === "epic" ? "" : " Evidence and \"Done when\" help an agent act on it.")),
-    field("Assignee", selectBox(assignee), (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
+    formField("Assignee", selectBox(assignee), (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
       : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent plans it first." : ""))),
-    field("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")),
+    formField("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")),
   h("footer", { class: "card-footer" }, secondaryButton("Cancel", { href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }), create)));
   title.focus();
 }
@@ -279,10 +280,9 @@ function labelDialog(path, l, refresh) {
   });
   const body = () => ({ name: name.value, color: swatches.querySelector("input:checked").value, description: description.value });
   openDialog({ title: l ? "Edit label" : "New label", action: l ? "Save" : "Create label",
-    body: [field("Name", name, "Lower case; shown as a tag on the issue."),
-      h("div", { class: "field", role: "radiogroup", "aria-label": "Colour" }, h("span", { class: "field-label" }, "Colour"), swatches,
-        h("span", { class: "field-help" }, "Blue reads as a topic, green as done, yellow as a warning, red as a bug.")),
-      field("Description", description, "Optional; shown on the Labels page and as the tag's tooltip.")],
+    body: [formField("Name", name, "Lower case; shown as a tag on the issue."),
+      groupField("Colour", swatches, "Blue reads as a topic, green as done, yellow as a warning, red as a bug.", { role: "radiogroup" }),
+      formField("Description", description, "Optional; shown on the Labels page and as the tag's tooltip.")],
     submit: () => (l ? api("PATCH", path + "/" + l.id, body(), { "Content-Type": "application/merge-patch+json", "If-Match": '"' + l.version + '"' })
       : api("POST", path, body())).then(refresh) });
   name.focus();

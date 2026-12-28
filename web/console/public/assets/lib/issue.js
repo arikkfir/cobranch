@@ -10,7 +10,7 @@ import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
-import { field, input, selectBox, textarea } from "./forms.js";
+import { input, selectBox, textarea } from "./forms.js";
 import { avatar, icon, principalAvatar } from "./icons.js";
 import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusTag, item, labelTag, linkEventWords,
   linkOrigins, linkVerbs, mayMove, moveDialog, needsYouTag, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
@@ -28,6 +28,7 @@ import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
+import { formField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
@@ -163,7 +164,7 @@ export const descriptionView = (org, issue, nothing) => issue.descriptionFormat 
 // noDescription is what an issue without a description says in its place, to a viewer who may do what can answers.
 export const noDescription = (can) => (can("issues.write") ? "No description yet. Edit adds one." : "No description.");
 
-// descriptionField is the Description field of an issue's editor: its label beside Write and Preview, then the text
+// descriptionField is the Description field of an issue's editor: Write and Preview beside its label, then the text
 // box, or under Preview the draft as the issue's page will show it once saved, then help. The issue is identifier,
 // "new" for one not yet filed. Each Preview asks the API to render the draft, and shows the latest answer only.
 export function descriptionField(org, description, identifier, help) {
@@ -182,9 +183,7 @@ export function descriptionField(org, description, identifier, help) {
       latest((rendered) => descriptionView(org, { ...rendered, description: draft, identifier }, "Nothing to preview yet.")),
       latest((err) => banner("danger", "This draft can't be previewed", err.message)));
   }, { size: "s", repeatable: true });
-  description.setAttribute("aria-label", "Description");
-  return h("div", { class: "field" }, h("div", { class: "issue-description-label" }, h("span", { class: "field-label" }, "Description"), views),
-  box, preview, h("span", { class: "field-help" }, help));
+  return h("div", { class: "issue-description-field" }, h("div", { class: "issue-description-views" }, views), formField("Description", [box, preview], help));
 }
 
 // mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,
@@ -223,7 +222,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
     const title = input({ name: "title", required: true, maxlength: 200, value: issue.title });
     const description = takeFiles(textarea({ name: "description", rows: 10, maxlength: 65536 }), org, issue.number, fail);
     description.value = issue.description;
-    openDialog({ title: "Edit " + issue.identifier, action: "Save", body: [field("Subject line", title, subjectHelp), descriptionField(org, description, issue.identifier, descriptionHelp)],
+    openDialog({ title: "Edit " + issue.identifier, action: "Save", body: [formField("Subject line", title, subjectHelp), descriptionField(org, description, issue.identifier, descriptionHelp)],
       submit: () => save({ title: title.value, description: description.value }) });
   };
   const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
@@ -299,8 +298,8 @@ function relateDialog({ issue, path, refresh }) {
   const kind = h("select", { name: "kind" }, relationChoices.map((k) => h("option", { value: k }, relationKinds[k].word)));
   const other = input({ name: "other", required: true, autocomplete: "off" });
   openDialog({ title: "Relate " + issue.identifier, action: "Relate",
-    body: [field("Relation", selectBox(kind), "How " + issue.identifier + " relates to the other issue."),
-      field("Issue", other, "Its key and number, such as " + exampleOf(issue) + ". Two issues have one relation at most.")],
+    body: [formField("Relation", selectBox(kind), "How " + issue.identifier + " relates to the other issue."),
+      formField("Issue", other, "Its key and number, such as " + exampleOf(issue) + ". Two issues have one relation at most.")],
     submit: () => api("PUT", path + "/relations/" + kind.value + "/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });
   other.focus();
 }
@@ -350,8 +349,8 @@ function shareDialog({ issue, choices, path, refresh }) {
   const who = h("select", { name: "principalID", required: true }, h("option", { value: "" }, "Choose someone"), people.map((p) => h("option", { value: p.id }, p.name)));
   const role = h("select", { name: "role" }, Object.entries(issueRoles).map(([r, word]) => h("option", { value: r }, word)));
   openDialog({ title: "Share " + issue.identifier, action: "Share",
-    body: [field("Share with", selectBox(who), "They get " + issue.identifier + " alone: nothing of the repository, or of its other issues."),
-      field("As", selectBox(role), "A Reader only reads it. An Editor changes it and comments on it.")],
+    body: [formField("Share with", selectBox(who), "They get " + issue.identifier + " alone: nothing of the repository, or of its other issues."),
+      formField("As", selectBox(role), "A Reader only reads it. An Editor changes it and comments on it.")],
     submit: () => api("POST", path + "/access", { principalID: who.value, role: role.value }).then(() => refresh()) });
 }
 

@@ -8,7 +8,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
-import { field, input, selectBox, textarea } from "./forms.js";
+import { input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
@@ -18,7 +18,7 @@ import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
-import { checkbox, option } from "./ui/forms.js";
+import { checkbox, formField, groupField, option } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
@@ -287,7 +287,7 @@ function activityCard(a, tasks) {
 }
 
 // repoSelect picks one of the organization's repositories by ID, or none.
-const repoSelect = (repos, none) => h("select", {}, h("option", { value: "" }, none), repos.map((r) => h("option", { value: r.id }, r.name)));
+const repoSelect = (repos, none) => h("select", { "aria-label": "Repository" }, h("option", { value: "" }, none), repos.map((r) => h("option", { value: r.id }, r.name)));
 
 // assignTask asks for a task for one of list, the agents that may take one, picked when given, perhaps in a repository
 // the viewer reads, in its own for a repository's agent, and on one of its branches, and assigns it; done follows, or
@@ -308,9 +308,9 @@ export async function assignTask(org, list, picked, done) {
   where();
   const branch = input({ placeholder: "main" });
   openDialog({ title: picked ? "Give " + picked.name + " a task" : "Assign a task", action: "Assign",
-    body: [picked ? "" : field("Agent", selectBox(agent)), field("Title", title), field("Instructions", markCode(instructions)),
-      field("Repository", selectBox(repo), "Where it works, if anywhere."), field("Branch", branch, "A branch of that repository; a new one of its own when left empty."),
-      h("p", { class: "field-help" }, "The task does no more than both the agent and you may, as you are whenever it acts.")],
+    body: [picked ? "" : formField("Agent", selectBox(agent)), formField("Title", title), formField("Instructions", markCode(instructions)),
+      formField("Repository", selectBox(repo), "Where it works, if anywhere."), formField("Branch", branch, "A branch of that repository; a new one of its own when left empty."),
+      h("div", { class: "caption" }, "The task does no more than both the agent and you may, as you are whenever it acts.")],
     submit: async () => {
       const body = { agentID: agent.value, title: title.value, instructions: instructions.value };
       if (repo.value) body.repositoryID = repo.value;
@@ -346,7 +346,7 @@ export async function newAgent(org, can = () => false) {
   const instructions = textarea({ maxlength: 20000, rows: 4, placeholder: "What every task of it starts from, in Markdown." });
   const picks = roles.map((r) => checkbox({ value: r.id }));
   const repo = repoSelect(repos, "No repository");
-  const repoRole = h("select", {}, h("option", { value: "" }, "No role"));
+  const repoRole = h("select", { "aria-label": "Role" }, h("option", { value: "" }, "No role"));
   // The roles a repository grants are those of the one picked.
   repo.addEventListener("change", () => {
     repoRole.replaceChildren(h("option", { value: "" }, "No role"));
@@ -354,10 +354,10 @@ export async function newAgent(org, can = () => false) {
     if (chosen) api("GET", "/orgs/" + org.slug + "/repos/" + chosen.slug + "/roles").then((d) => repoRole.append(...d.roles.map((r) => h("option", { value: r.id }, r.name))), () => {});
   });
   openDialog({ title: "New agent", action: "Make the agent",
-    body: [field("Name", name), username.el, field("Description", description), field("Instructions", markCode(instructions), "It starts on the organization's default model, which Settings · Agents changes."),
-      h("div", { class: "field" }, h("span", { class: "field-label" }, "Roles"), h("div", { class: "agent-picks" }, picks.map((box, i) => option(box, roles[i].name))),
-        h("span", { class: "field-help" }, "Only roles whose every permission you hold. With none that sees the organization, it gets Guest, so it can talk in conversations.")),
-      field("A role on a repository", h("div", { class: "agent-pair" }, selectBox(repo), selectBox(repoRole)))],
+    body: [formField("Name", name), username.el, formField("Description", description), formField("Instructions", markCode(instructions), "It starts on the organization's default model, which Settings · Agents changes."),
+      groupField("Roles", h("div", { class: "agent-picks" }, picks.map((box, i) => option(box, roles[i].name))),
+        "Only roles whose every permission you hold. With none that sees the organization, it gets Guest, so it can talk in conversations."),
+      groupField("A role on a repository", h("div", { class: "agent-pair" }, selectBox(repo), selectBox(repoRole)))],
     submit: async () => {
       if (!(await username.check())) throw Object.assign(new Error("Pick a username that is free."), { shown: true });
       const grants = picks.filter((c) => c.checked).map((c) => ({ roleID: c.value }));

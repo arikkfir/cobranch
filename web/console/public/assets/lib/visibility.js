@@ -5,11 +5,12 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input } from "./forms.js";
+import { input } from "./forms.js";
 import { icon } from "./icons.js";
 import { previewButton } from "./preview.js";
 import { publicationGate } from "./publication.js";
 import { ghostButton, secondaryButton } from "./ui/actions.js";
+import { formField } from "./ui/forms.js";
 
 // visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), a Tag
 // beside it when there is one, and the action that changes it, when the viewer may take one.
@@ -39,7 +40,7 @@ export function makePublic({ title, texts, scope, slug, publish }) {
   let confirm = null;
   const check = () => { if (confirm) confirm.disabled = !allowed || typed.value.trim() !== slug; };
   const gate = publicationGate(scope, { onChange: (allows) => { allowed = allows; check(); } });
-  const dialog = openDialog({ title, action: "Make public", body: [...paragraphs(texts), gate, field("Type " + slug + " to confirm", typed)], submit: publish,
+  const dialog = openDialog({ title, action: "Make public", body: [...paragraphs(texts), gate, formField("Type " + slug + " to confirm", typed)], submit: publish,
     lead: previewButton(scope) });
   confirm = dialog.querySelector('[type="submit"]');
   typed.addEventListener("input", check);

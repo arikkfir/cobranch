@@ -12,7 +12,7 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
-import { field, input, selectBox, textarea } from "./forms.js";
+import { input, selectBox, textarea } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
@@ -23,6 +23,7 @@ import { remember } from "./sidebar.js";
 import { agents, base, config, me } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { banner, failure } from "./ui/containers.js";
+import { formField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
@@ -182,10 +183,10 @@ function shareDialog(org, a, who, people, refresh) {
   const role = h("select", { name: "role" }, ["viewer", "editor", "owner"].map((r) => h("option", { value: r }, roles[r])));
   openDialog({
     title: "Share " + a.title,
-    body: [repo ? field("Readers of " + a.repository.slug, selectBox(repo), "Everyone who reads the repository.") : null,
-      field("Members of " + org.name, selectBox(orgReach), "Everyone who reads the organization." + (a.repository ? "" : " Its Owners then manage it too.")),
-      everyone ? field("Everyone", selectBox(everyone), "Anyone, signed in or not, while " + a.repository.slug + " is public.") : null,
-      field("Share with", selectBox(principal), "A member or an agent, in place of any role they hold on it."), field("As", selectBox(role))],
+    body: [repo ? formField("Readers of " + a.repository.slug, selectBox(repo), "Everyone who reads the repository.") : null,
+      formField("Members of " + org.name, selectBox(orgReach), "Everyone who reads the organization." + (a.repository ? "" : " Its Owners then manage it too.")),
+      everyone ? formField("Everyone", selectBox(everyone), "Anyone, signed in or not, while " + a.repository.slug + " is public.") : null,
+      formField("Share with", selectBox(principal), "A member or an agent, in place of any role they hold on it."), formField("As", selectBox(role))],
     action: "Save",
     submit: async () => {
       const patch = {};
@@ -219,7 +220,7 @@ function editDialog(org, a, v, refresh) {
   let titled = a.title;
   openDialog({
     title: "Edit " + a.title,
-    body: isFile ? [field("Title", title)] : [field("Title", title), field(formats[v.mediaType] || "Body", v.mediaType === "text/markdown" ? markCode(text) : text, "Saving writes it as version " + (a.head + 1) + "."), field("Why", note)],
+    body: isFile ? [formField("Title", title)] : [formField("Title", title), formField(formats[v.mediaType] || "Body", v.mediaType === "text/markdown" ? markCode(text) : text, "Saving writes it as version " + (a.head + 1) + "."), formField("Why", note)],
     action: "Save",
     submit: async () => {
       if (title.value !== titled) {

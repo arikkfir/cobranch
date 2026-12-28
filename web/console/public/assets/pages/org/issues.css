@@ -80,7 +80,10 @@
 .issue-task { flex: 1; }
 .issue-description { display: flex; flex-direction: column; gap: var(--space-12); }
 /* An editor's Description: its label, then Write and Preview, a segmented control, at the end of its line. */
-.issue-description-label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.issue-artifact-offers { display: grid; gap: var(--space-10); }
+.issue-description-field { display: grid; }
+.issue-description-field > * { grid-area: 1 / 1; min-width: 0; }
+.issue-description-views { z-index: 1; margin-top: calc(-1 * var(--space-4)); justify-self: end; align-self: start; }
 .issue-header { display: flex; flex-direction: column; gap: var(--space-8); }
 .issue-key { display: flex; align-items: center; gap: var(--space-8); }
 .issue-marks { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }

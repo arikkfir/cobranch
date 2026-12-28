@@ -9,7 +9,7 @@ import { copyBranchName } from "../../lib/code.js";
 import { dialog } from "../../lib/dialog.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
-import { field, input } from "../../lib/forms.js";
+import { input } from "../../lib/forms.js";
 import { environmentsOf } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
@@ -31,7 +31,7 @@ import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmente
 import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
-import { checkbox, option, radio } from "../../lib/ui/forms.js";
+import { checkbox, formField, groupField, option, optionsField, radio } from "../../lib/ui/forms.js";
 
 // branches/ shows a branch's page, and the repository's branches without a name: their address before they became
 // the repository's first tab (index.js), which they light.
@@ -554,8 +554,7 @@ function mergeDialog({ path, can }, b) {
 // that answers the method picked: the only one when there is one, null when there is none.
 function methodChoice(methods) {
   const radios = methods.map(([m], i) => radio({ name: "method", value: m, checked: i === 0 }));
-  const choice = h("div", { class: "field", role: "radiogroup", "aria-label": "How to merge" }, h("span", { class: "field-label" }, "How"),
-    methods.map(([, label, help], i) => option(radios[i], label, help)));
+  const choice = optionsField("How", methods.map(([, label, help], i) => option(radios[i], label, help)), null, { role: "radiogroup" });
   return [choice, () => (radios.find((r) => r.checked) || { value: null }).value];
 }
 
@@ -568,17 +567,17 @@ function linkDialog({ org, path, fail }, b) {
   const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
   const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, h("code", { class: "inline-code" }, i.identifier), subjectLine(i.title, "small"),
     issueTag(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
-    ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "field-help" }, linkHow(i)));
-  const now = b.issues && b.issues.length ? h("div", { class: "linked-issues" }, h("span", { class: "field-label" }, "It works on"), h("ul", {}, b.issues.map(row))) : null;
-  const issue = input({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*" });
+    ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "caption" }, linkHow(i)));
+  const now = b.issues && b.issues.length ? groupField("It works on", h("ul", {}, b.issues.map(row)), null, { class: "linked-issues" }) : null;
+  const issue = input({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });
   let verb = "fixes";
-  const verbField = h("div", { class: "field" }, h("span", { class: "field-label" }, "Verb"), verbChoice(verb, (picked) => { verb = picked; }));
+  const verbField = groupField("Verb", verbChoice(verb, (picked) => { verb = picked; }));
   const link = () => {
     const number = issue.validity.valid && /(\d+)\s*$/.exec(issue.value);
     if (!number) return Promise.reject(new Error("Name an issue by its key or number, such as " + org.issueKey + "-42."));
     return api("PUT", issuesPath + number[1], { verb }).then(render);
   };
-  const another = h("div", { class: "link-another" }, field("Issue", issue, "Its key or number. A branch links itself to each issue its name or description names."), verbField);
+  const another = h("div", { class: "link-another" }, formField("Issue", issue, "Its key or number. A branch links itself to each issue its name or description names."), verbField);
   const el = dialog("Link " + b.name + " to an issue", [now, another], "Link", link);
   el.classList.add("link-dialog");
 }

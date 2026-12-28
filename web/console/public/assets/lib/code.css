@@ -79,7 +79,7 @@
 .file-thread-by { display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-default); font: var(--text-small-regular); white-space: nowrap; }
 .file-thread-when { flex: none; min-width: 72px; color: var(--color-fg-muted); font: var(--text-small-regular); text-align: right; white-space: nowrap; }
 .file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: end; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-.file-thread-form > .field:nth-of-type(3), .file-thread-form-footer { grid-column: 1 / -1; }
+.file-thread-message, .file-thread-form-footer { grid-column: 1 / -1; }
 .file-thread-form-footer { display: flex; justify-content: flex-end; }
 
 /* The Clone popover, until components.css draws it. */

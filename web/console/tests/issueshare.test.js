@@ -19,6 +19,7 @@ class Element {
   prepend(...children) { this.replaceChildren(...children, ...this.children); }
   replaceChildren(...children) { this.children = []; this.append(...children); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
+  querySelector(tags) { return all(this).find((x) => x !== this && tags.toUpperCase().split(", ").includes(x.tagName)) ?? null; }
   showModal() { this.open = true; }
   close() { this.open = false; this.listeners.close?.(); }
   focus() {}

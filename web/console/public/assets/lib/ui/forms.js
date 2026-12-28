@@ -1,7 +1,7 @@
-// What a person fills in, as Figma's Components page draws it (ui/forms.css): a Checkbox, a Radio, a Switch, and the
-// Option that says what one of them picks. Every page draws them here, so a change to their markup is one change. The
-// attributes a builder takes are its control's own, such as name, checked or onchange, and class for what its page's
-// layout says of it.
+// What a person fills in, as Figma's Components page draws it (ui/forms.css): a Form field, which names its control,
+// says what it is for and what is wrong with it; a Checkbox, a Radio, a Switch, and the Option that says what one of
+// them picks. Every page draws them here, so a change to their markup is one change. The attributes a builder takes are
+// its control's own, such as name, checked or onchange, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
 
@@ -38,4 +38,69 @@ export function option(control, words, help, { class: layoutClass } = {}) {
     names(control, "aria-describedby", line);
   }
   return h("label", { class: classes("option", layoutClass) }, control, name, line);
+}
+
+// controlIn is the control that el is or holds: a select stands in a box that draws its chevron.
+const controlIn = (el) => (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? el : el.querySelector("input, select, textarea"));
+
+const helps = new WeakMap(); // what each Form field's help says while no error has its place, and the line that shows it
+
+// drawnField is a Form field of role, if any: name over content and over help. Where its form refuses a control that it
+// holds, it says why in place of the browser's bubble: that control's title where the pattern of what it takes is
+// broken, and the browser's own words otherwise. The first control the form refuses takes the focus. Of a field within
+// another, that field alone says it.
+function drawnField(name, content, help, { role, class: layoutClass }) {
+  const line = h("div", { class: "form-field-help", "aria-live": "polite" }, help);
+  const el = h("div", { class: classes("form-field", layoutClass), role }, name, content, line);
+  helps.set(el, { help, line });
+  el.addEventListener("invalid", (e) => {
+    const { validity, title, validationMessage, form } = e.target;
+    if (e.target.closest(".form-field") !== el) return;
+    const refused = [...form.elements].filter((control) => !control.validity.valid);
+    e.preventDefault();
+    if (e.target === refused.find((control) => el.contains(control))) showError(el, (validity.patternMismatch && title) || validationMessage, e.target);
+    if (e.target === refused[0]) e.target.focus();
+  }, true);
+  el.addEventListener("input", (e) => { if (e.target.getAttribute("aria-invalid")) showHelp(el); });
+  return el;
+}
+
+// formField is a Form field for one control: label, which a press on takes to it, control, and help. A control may bring
+// others that name themselves, such as the date that a select asks for: a list, the one that label names first.
+export function formField(label, control, help, { class: layoutClass } = {}) {
+  const named = identified(controlIn([control].flat()[0]));
+  const el = drawnField(h("label", { class: "form-field-label", for: named.getAttribute("id") }, label), control, help, { class: layoutClass });
+  names(named, "aria-describedby", helps.get(el).line);
+  return el;
+}
+
+// groupField is a Form field for several controls, or for one that has a name of its own, such as a Segmented control:
+// content under label, which names them all, and over help. role is group, or radiogroup where one of them is picked.
+export function groupField(label, content, help, { role = "group", class: layoutClass } = {}) {
+  const name = h("span", { class: "form-field-label" }, label);
+  const el = drawnField(name, content, help, { role, class: layoutClass });
+  names(el, "aria-labelledby", name);
+  names(el, "aria-describedby", helps.get(el).line);
+  return el;
+}
+
+// optionsField is a groupField for Options, which stand further apart than a control and its label do.
+export const optionsField = (label, options, help, { class: layoutClass, ...attrs } = {}) =>
+  groupField(label, options, help, { class: classes("form-field-options", layoutClass), ...attrs });
+
+// showError has el, a Form field, say what is wrong with what control holds and what to do, until it changes.
+export function showError(el, words, control = controlIn(el)) {
+  const { line } = helps.get(el);
+  control.setAttribute("aria-invalid", "true");
+  line.className = "form-field-help form-field-error";
+  line.replaceChildren(words);
+}
+
+// showHelp has el, a Form field, say that nothing is wrong, and help, or the help it had.
+export function showHelp(el, help = helps.get(el).help) {
+  const { line } = helps.get(el);
+  helps.set(el, { help, line });
+  el.querySelectorAll("input, select, textarea").forEach((control) => control.removeAttribute("aria-invalid"));
+  line.className = "form-field-help";
+  line.replaceChildren(...[help].flat(Infinity).filter(Boolean));
 }

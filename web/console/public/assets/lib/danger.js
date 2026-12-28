@@ -4,8 +4,9 @@
 
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input } from "./forms.js";
+import { input } from "./forms.js";
 import { destructiveButton } from "./ui/actions.js";
+import { formField } from "./ui/forms.js";
 
 // dangerCard is a danger card of one row: what its button, labelled action, does (title, over meta), and opens.
 export const dangerCard = ({ title, meta, action, open }) => h("section", { class: "card card-danger" },
@@ -17,7 +18,7 @@ export const dangerCard = ({ title, meta, action, open }) => h("section", { clas
 // typed as it is before it calls submit (lib/dialog.js openDialog); placeholder, when given, shows in the empty field.
 export function confirmByName({ title, text, name, placeholder, action, submit }) {
   const typedName = input({ name: "confirm", required: true, autocomplete: "off", spellcheck: false, placeholder });
-  const dialog = openDialog({ title, action, danger: true, body: [h("p", {}, text), field("Type " + name + " to confirm", typedName)], submit });
+  const dialog = openDialog({ title, action, danger: true, body: [h("p", {}, text), formField("Type " + name + " to confirm", typedName)], submit });
   const confirm = dialog.querySelector('[type="submit"]');
   const check = () => { confirm.disabled = typedName.value.trim() !== name; };
   typedName.addEventListener("input", check);

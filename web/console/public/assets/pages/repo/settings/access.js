@@ -1,13 +1,14 @@
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { field, selectBox } from "../../../lib/forms.js";
+import { selectBox } from "../../../lib/forms.js";
 import { since } from "../../../lib/format.js";
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
+import { formField } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Access", order: 10 };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
@@ -65,7 +66,7 @@ async function grantRole(org, path, listsKeys) {
   const role = h("select", { name: "roleID", required: true }, roles.map((r) => h("option", { value: r.id }, r.name)));
   openDialog({ title: "Grant a role", action: "Grant",
     body: [h("p", {}, "A grant made here is direct: it shows under Access and is revoked there."),
-      field("Who", selectBox(who), "A member, API key or agent of " + org.name),
-      field("Role", selectBox(role), "Only roles whose every permission you hold on this repository yourself.")],
+      formField("Who", selectBox(who), "A member, API key or agent of " + org.name),
+      formField("Role", selectBox(role), "Only roles whose every permission you hold on this repository yourself.")],
     submit: () => api("POST", path + "/access/" + who.value + "/roles", { roleID: role.value }).then(render) });
 }

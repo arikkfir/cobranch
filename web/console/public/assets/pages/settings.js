@@ -8,7 +8,7 @@ import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../lib/ui/containers.js";
-import { checkbox, option } from "../lib/ui/forms.js";
+import { checkbox, formField, groupField, option } from "../lib/ui/forms.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -186,20 +186,17 @@ async function shareArtifacts(refresh, fail) {
     members.filter((m) => m.userID !== me.id).forEach((m) => people.set(m.userID, m.displayName));
     agents.forEach((a) => people.set(a.id, a.name + " (agent of " + o.name + ")"));
   }))).catch(fail);
-  const principalSelect = h("select", { id: "access-who" }, [...people].sort((x, y) => x[1].localeCompare(y[1])).map(([id, name]) => h("option", { value: id }, name)));
-  const role = h("select", { id: "access-role" }, Object.entries(accessRoles).map(([r, w]) => h("option", { value: r }, w.replace("your", "all your"))));
+  const principalSelect = h("select", {}, [...people].sort((x, y) => x[1].localeCompare(y[1])).map(([id, name]) => h("option", { value: id }, name)));
+  const role = h("select", {}, Object.entries(accessRoles).map(([r, w]) => h("option", { value: r }, w.replace("your", "all your"))));
   dialog("Share your artifacts", [
     h("p", {}, "They reach every artifact you own in each organization you share with them, those agents write for you later included."),
-    field("With", h("div", { class: "select" }, principalSelect)),
-    field("Access", h("div", { class: "select" }, role), "Listing shows their titles; reading opens them."),
+    formField("With", h("div", { class: "select" }, principalSelect)),
+    formField("Access", h("div", { class: "select" }, role), "Listing shows their titles; reading opens them."),
   ], "Share", () => {
     if (!principalSelect.value) throw new Error("Pick a member or an agent to share with.");
     return api("POST", "/me/artifact-access", { principalID: principalSelect.value, role: role.value }).then(() => refresh());
   });
 }
-
-// field is B's Input field: its label, the control, and help under it.
-const field = (label, control, help) => h("div", { class: "field" }, h("label", { class: "field-label", for: control.id || null }, label), control, help ? h("p", { class: "field-help" }, help) : null);
 
 // permissionPicks are the checkboxes that choose what a token may do, those in checked ticked: the catalog's
 // permissions, and any in checked that it lists no more, so that saving drops none unseen. chosen answers those ticked,
@@ -227,13 +224,13 @@ export function editToken(t, refresh) {
 // newToken opens the form that makes a personal token: its name, its permissions, and when it ends, and shows the
 // token made, once.
 function newToken(refresh) {
-  const name = h("input", { class: "input", id: "token-name", maxlength: 100, placeholder: "Laptop's Git" });
+  const name = h("input", { class: "input", maxlength: 100, placeholder: "Laptop's Git" });
   const picks = permissionPicks(permissions, ["repo.read", "repo.push"]);
   const lifetime = tokenLifetime();
   dialog("New personal token", [
     h("p", {}, "A token acts as you, with only what both its permissions and your roles give. Every token ends within a year."),
-    field("Name", name, "What it's for, so you know which to revoke."),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Permissions"), picks.el, h("p", { class: "field-help" }, "Reading and pushing to repositories is what Git needs.")),
+    formField("Name", name, "What it's for, so you know which to revoke."),
+    groupField("Permissions", picks.el, "Reading and pushing to repositories is what Git needs."),
     lifetime.el,
   ], "Make the token", () => {
     if (!name.value.trim()) throw new Error("Name the token, so you know which to revoke.");
@@ -244,11 +241,11 @@ function newToken(refresh) {
 
 // addKey opens the form that adds an SSH key: its public key and its name.
 function addKey(refresh) {
-  const publicKey = h("textarea", { class: "textarea", id: "key-public", rows: 3, placeholder: "ssh-ed25519 AAAA… you@laptop" });
-  const name = h("input", { class: "input", id: "key-name", maxlength: 100, placeholder: "Laptop" });
+  const publicKey = h("textarea", { class: "textarea", rows: 3, placeholder: "ssh-ed25519 AAAA… you@laptop" });
+  const name = h("input", { class: "input", maxlength: 100, placeholder: "Laptop" });
   dialog("Add an SSH key", [
-    field("Public key", publicKey, "The line of your .pub file: Ed25519, ECDSA, or RSA of 2048 bits or more."),
-    field("Name", name, "What it's for; the key's comment when empty."),
+    formField("Public key", publicKey, "The line of your .pub file: Ed25519, ECDSA, or RSA of 2048 bits or more."),
+    formField("Name", name, "What it's for; the key's comment when empty."),
   ], "Add the key", () => {
     if (!publicKey.value.trim()) throw new Error("Paste the public key: the line of your .pub file.");
     return api("POST", "/me/ssh-keys", { name: name.value.trim(), publicKey: publicKey.value.trim() }).then(() => refresh());
@@ -271,10 +268,10 @@ function revealToken(createdToken) {
 function tokenLifetime() {
   const local = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   const date = h("input", { class: "input", type: "date", "aria-label": "Expiry date", hidden: true, min: local(Date.now() + day), max: local(Date.now() + 365 * day) });
-  const pick = h("select", { id: "token-expiry", onchange: () => { date.hidden = pick.value !== "date"; } },
+  const pick = h("select", { onchange: () => { date.hidden = pick.value !== "date"; } },
     h("option", { value: "30" }, "In 30 days"), h("option", { value: "7" }, "In 7 days"), h("option", { value: "90" }, "In 90 days"),
     h("option", { value: "365" }, "In a year"), h("option", { value: "date" }, "On a date…"));
-  const el = h("div", { class: "field" }, h("label", { class: "field-label", for: "token-expiry" }, "Expires"), h("div", { class: "select" }, pick), date);
+  const el = formField("Expires", [h("div", { class: "select" }, pick), date]);
   const value = () => {
     if (pick.value === "30") return {};
     if (pick.value !== "date") return { expiresAt: new Date(Date.now() + Number(pick.value) * day).toISOString() };

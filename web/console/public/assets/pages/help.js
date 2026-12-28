@@ -17,7 +17,7 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState } from "../lib/ui/containers.js";
-import { checkbox, option, radio, switchControl } from "../lib/ui/forms.js";
+import { checkbox, formField, option, radio, switchControl } from "../lib/ui/forms.js";
 import { pill, statusWord } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
@@ -180,27 +180,25 @@ function principals() {
 }
 
 function inputs() {
-  const field = (label, input, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), input, h("span", { class: "field-help" }, help));
   return section("Inputs", "A text field is a label above a 32px field, with optional helper or error text below. Placeholder text is a hint, never the label. Errors say what to do, in status/danger colour, next to the field.",
-    [["Input", ".field .field-label .input .field-help"]],
+    [["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Input", ".input"]],
     h("div", { class: "specimens-fields" },
-      field("Label", h("input", { class: "input", placeholder: "Placeholder" }), "Helper text"),
-      field("Focus it", h("input", { class: "input", value: "Value" }), "Click the field to see its focus"),
-      field("Label", h("input", { class: "input", placeholder: "Placeholder", "aria-invalid": "true" }), "Say what to do about the error"),
-      field("Label", h("input", { class: "input", placeholder: "Placeholder", disabled: true }), "Helper text"),
-      field("Search", h("span", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter issues" })), "Show icon, for search")));
+      formField("Label", h("input", { class: "input", placeholder: "Placeholder" }), "Helper text"),
+      formField("Focus it", h("input", { class: "input", value: "Value" }), "Click the field to see its focus"),
+      formField("Label", h("input", { class: "input", placeholder: "Placeholder", "aria-invalid": "true" }), "Say what to do about the error"),
+      formField("Label", h("input", { class: "input", placeholder: "Placeholder", disabled: true }), "Helper text"),
+      formField("Search", h("span", { class: "input" }, icon("search"), h("input", { type: "search", placeholder: "Filter issues" })), "Show icon, for search")));
 }
 
 function forms() {
-  const field = (label, control, help) => h("label", { class: "field" }, h("span", { class: "field-label" }, label), control, help ? h("span", { class: "field-help" }, help) : null);
   const select = (attrs = {}) => h("span", { class: "select" }, h("select", attrs, ["Anthropic", "OpenAI", "A local model"].map((m) => h("option", {}, m))));
   const textarea = (attrs = {}) => h("textarea", { class: "textarea", ...attrs }, "Work the issue or the branch you are given. Open a branch named after the issue, keep commits small, and ask in the chat before changing an API.");
   return section("Forms", "Select and Textarea follow Input: label above the control, 32px controls, radius/xl, border/strong at rest, border/focus with the Focus/Ring effect when focused, status/danger when in error.",
     [["Select", ".select"], ["Textarea", ".textarea"]],
     h("div", { class: "specimens-fields" },
-      field("Label", select()), field("Focus it", select()), field("Label", select({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", select({ disabled: true }))),
+      formField("Label", select()), formField("Focus it", select()), formField("Label", select({ "aria-invalid": "true" }), "Say what to do about the error"), formField("Label", select({ disabled: true }))),
     h("div", { class: "specimens-fields" },
-      field("Label", textarea()), field("Focus it", textarea()), field("Label", textarea({ "aria-invalid": "true" }), "Say what to do about the error"), field("Label", textarea({ disabled: true }))));
+      formField("Label", textarea()), formField("Focus it", textarea()), formField("Label", textarea({ "aria-invalid": "true" }), "Say what to do about the error"), formField("Label", textarea({ disabled: true }))));
 }
 
 function tabs() {

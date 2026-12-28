@@ -1,13 +1,14 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input, selectBox, textarea } from "./forms.js";
+import { input, selectBox, textarea } from "./forms.js";
 import { ago, plural } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { formField, groupField } from "./ui/forms.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
 // changed, with Add secret, in actions when the page gives its heading's actions, otherwise beside the section's
@@ -67,7 +68,7 @@ function addSecret(path) {
   const name = input({ name: "name", required: true, maxlength: 100, placeholder: "NPM_TOKEN" });
   const value = textarea({ name: "value", required: true, rows: 3 });
   openDialog({ title: "Add secret", action: "Add",
-    body: [field("Name", name, "Unique here; jobs name the secret by its ID, so renaming it breaks nothing."), field("Value", value, "At most 64 KiB. Never shown again.")],
+    body: [formField("Name", name, "Unique here; jobs name the secret by its ID, so renaming it breaks nothing."), formField("Value", value, "At most 64 KiB. Never shown again.")],
     submit: () => api("POST", path, { name: name.value, value: value.value }).then(render) });
   name.focus();
 }
@@ -86,13 +87,12 @@ function changeSecret(item, s, ifMatch, who, fail) {
       h("optgroup", { label: "Members" }, members.map((m) => h("option", { value: m.userID }, m.displayName))),
       keys.length ? h("optgroup", { label: "API keys" }, keys.map((k) => h("option", { value: k.id }, k.name))) : null,
       agents.length ? h("optgroup", { label: "Agents" }, agents.map((a) => h("option", { value: a.id }, a.name))) : null);
-    readers.push(h("div", { class: "field" }, h("span", { class: "field-label" }, "Readable by"),
-      access.length ? access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
-        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) }))))
-        : h("span", { class: "field-help" }, "Nobody on this secret alone; those who read every secret here, by a role, read it too.")),
-    field("Grant to", selectBox(principal), "Secret reader on this secret alone. Only a secret you may read yourself."));
+    readers.push(groupField("Readable by", access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
+        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) })))),
+      access.length ? null : "Nobody on this secret alone; those who read every secret here, by a role, read it too."),
+    formField("Grant to", selectBox(principal), "Secret reader on this secret alone. Only a secret you may read yourself."));
   }
-  openDialog({ title: "Change " + s.name, action: "Save", body: [field("Name", name), field("New value", value), ...readers],
+  openDialog({ title: "Change " + s.name, action: "Save", body: [formField("Name", name), formField("New value", value), ...readers],
     submit: async () => {
       await api("PUT", item, { name: name.value, value: value.value || undefined }, ifMatch);
       if (principal && principal.value) await api("POST", item + "/access", { principalID: principal.value });

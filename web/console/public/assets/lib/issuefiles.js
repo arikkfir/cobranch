@@ -7,13 +7,12 @@ import { artifactHref, isPublic, kinds, listedOnly, search, updatedLabel } from 
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
-import { field } from "./forms.js";
 import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
 import { banner, cardNote, failure } from "./ui/containers.js";
-import { option, radio } from "./ui/forms.js";
+import { groupField, option, optionsField, radio, showHelp } from "./ui/forms.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
 // download is set.
@@ -113,8 +112,7 @@ function question(issue, repositories, count, only, already = "", keeper = "") {
   const closed = option(radios[1], only, already || (readers.everyone ? "Other members who read " : "Everyone else who reads ") + issue.identifier
     + (readers.everyone ? " see " : " sees ") + (many ? "the files’ names" : "its name") + ", and can’t open " + (many ? "them" : "it") + "." + (readers.everyone ? " Visitors see nothing." : ""));
   const heading = "Who may open " + (many ? "them" : "it") + "?";
-  return { el: h("div", { class: "field", role: "radiogroup", "aria-label": heading }, h("span", { class: "field-label" }, heading), h("div", { class: "options" }, opened, closed)),
-    open: () => radios[0].checked };
+  return { el: optionsField(heading, [opened, closed], null, { role: "radiogroup" }), open: () => radios[0].checked };
 }
 
 // readForQuestion reads the issue of number and org's repositories, so the question names those who read it now.
@@ -159,22 +157,21 @@ const offeredCount = 5;
 // under who owns it and when it last changed. It calls pick with the one chosen, and with none once the search hides it.
 function artifactSearch(artifacts, pick) {
   let picked = null;
-  const list = h("div", { class: "options", role: "radiogroup", "aria-label": "Artifact" });
-  const count = h("span", { class: "field-help", role: "status" });
+  const list = h("div", { class: "issue-artifact-offers", role: "radiogroup", "aria-label": "Artifact" });
   const offer = (a) => option(radio({ name: "artifactID", value: a.id, checked: a === picked, required: true, onchange: () => pick(picked = a) }),
     a.title, separated([a.owner?.displayName, updatedLabel(a.updatedAt)]));
   const filter = search("Search artifacts", () => draw());
+  const el = groupField("Artifact", [filter.el, list]);
   const draw = () => {
     const matching = artifacts.filter(filter.matches);
     const shown = matching.slice(0, offeredCount);
     if (picked && !shown.includes(picked)) pick(picked = null);
     list.replaceChildren(...shown.map(offer));
-    count.hidden = shown.length === artifacts.length;
-    count.textContent = !shown.length ? "No artifact matches."
-      : shown.length + " of " + plural(artifacts.length, "artifact") + (matching.length > shown.length ? ". Type to find another." : "");
+    showHelp(el, shown.length === artifacts.length ? null : !shown.length ? "No artifact matches."
+      : shown.length + " of " + plural(artifacts.length, "artifact") + (matching.length > shown.length ? ". Type to find another." : ""));
   };
   draw();
-  return h("div", { class: "options" }, field("Artifact", filter.el), list, count);
+  return el;
 }
 
 // openersToday says who of issue's readers may open the artifact a of org already, or nothing when it is only those it

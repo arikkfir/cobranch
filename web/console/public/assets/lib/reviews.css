@@ -15,4 +15,4 @@ pre.review-body { margin: 0; white-space: pre-wrap; font: var(--text-code-small-
 .review-form .textarea { min-height: 96px; }
 .review-form-actions { display: flex; align-items: center; gap: var(--space-16); flex-wrap: wrap; }
 .review-states { display: flex; gap: var(--space-16); flex-wrap: wrap; flex: 1; }
-.review-form-actions .field-help:empty { display: none; }
+.review-form-actions .caption:empty { display: none; }

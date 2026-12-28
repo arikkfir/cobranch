@@ -1,14 +1,14 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input, selectBox } from "./forms.js";
+import { input, selectBox } from "./forms.js";
 import { capitalized, fromNow } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
-import { checkbox, option } from "./ui/forms.js";
+import { checkbox, formField, groupField, option } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
 
@@ -147,17 +147,15 @@ function webhookForm(w, listed, inRepository) {
   (w ? w.headerNames : []).forEach((name) => headerRow(name, true));
   counted();
   const body = [
-    field("Receiver URL", url, "HTTPS only, and never an address inside the cluster Cobranch runs in."),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Events"), h("div", { class: "webhook-kinds" }, boxes.map((box, i) => option(box, eventKinds[i][1]))),
-      h("span", { class: "field-help" }, "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API.")),
-    h("div", { class: "field" }, h("div", { class: "webhook-watches" }, field("Branches", branches), field("Issues", issues)),
-      h("span", { class: "field-help" }, watchHelp(inRepository))),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Body"), formats,
-      h("span", { class: "field-help" }, "Wrapped as text posts {\"text\": \"…\"} with the event inside, as a Claude routine’s API trigger takes it.")),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Headers"), rows, h("div", { class: "webhook-header-buttons" }, addHeader, copyHeader),
-      h("span", { class: "field-help" }, (w ? "Up to four. A sealed value stays as it is unless you type a new one; remove a header to stop sending it."
+    formField("Receiver URL", url, "HTTPS only, and never an address inside the cluster Cobranch runs in."),
+    groupField("Events", h("div", { class: "webhook-kinds" }, boxes.map((box, i) => option(box, eventKinds[i][1]))),
+      "Cobranch posts what happened, who did it and to what, by ID and name; the receiver reads the rest through the API."),
+    h("div", { class: "webhook-watches" }, formField("Branches", branches), formField("Issues", issues), h("div", { class: "caption" }, watchHelp(inRepository))),
+    groupField("Body", formats, "Wrapped as text posts {\"text\": \"…\"} with the event inside, as a Claude routine’s API trigger takes it."),
+    groupField("Headers", [rows, h("div", { class: "webhook-header-buttons" }, addHeader, copyHeader)],
+      (w ? "Up to four. A sealed value stays as it is unless you type a new one; remove a header to stop sending it."
         : "Up to four, such as the receiver’s token. Values are sealed like secrets and never shown again.") +
-        " A copied header takes its value from the same header of the webhook you pick.")),
+        " A copied header takes its value from the same header of the webhook you pick."),
   ];
   const value = () => {
     const events = wantedEvents(boxes.filter((b) => b.checked).map((b) => b.value), w ? w.events : []);

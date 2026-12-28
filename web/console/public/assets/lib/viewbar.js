@@ -10,7 +10,7 @@ import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { field, input, selectBox } from "./forms.js";
+import { input, selectBox } from "./forms.js";
 import { avatar, icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
@@ -28,7 +28,7 @@ import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure } from "./ui/containers.js";
-import { checkbox, option, switchControl } from "./ui/forms.js";
+import { checkbox, formField, groupField, option, switchControl } from "./ui/forms.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -189,11 +189,10 @@ function groupPanel(v) {
   };
   first.addEventListener("change", regroup);
   second.addEventListener("change", regroup);
-  if (board) return [field("Columns", selectBox(first)), field("Swim-lanes", selectBox(second))];
+  if (board) return [formField("Columns", selectBox(first)), formField("Swim-lanes", selectBox(second))];
   const empty = switchControl({ checked: v.shown.emptyGroupsShown, onchange: () => change(v, { ...v.shown, emptyGroupsShown: empty.checked }) });
-  return [field("Group by", selectBox(first)), field("Then by", selectBox(second)),
-    h("div", { class: "field" }, h("span", { class: "field-label" }, "Draw groups as"),
-      segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
+  return [formField("Group by", selectBox(first)), formField("Then by", selectBox(second)),
+    groupField("Draw groups as", segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
     option(empty, "Show empty groups")];
 }
 
@@ -269,7 +268,7 @@ function saveDialog(v) {
   const sharing = holdsIssues(v.org, "issues.write");
   const shared = checkbox({ name: "shared", checked: sharing });
   openDialog({ title: "Save as new view", action: "Save view",
-    body: [field("Name", name), sharing ? option(shared, "Share it with everyone in " + v.org.name,
+    body: [formField("Name", name), sharing ? option(shared, "Share it with everyone in " + v.org.name,
       "A shared view belongs to the organization: its members read it and pin it. Leave it unticked to keep the view to yourself.") : null],
     submit: async () => {
       const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: v.shown });
@@ -319,7 +318,7 @@ function viewActions(v, close) {
 // renameDialog renames v's view.
 function renameDialog(v, patch, again) {
   const name = input({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
-  openDialog({ title: "Rename view", action: "Rename", body: [field("Name", name)],
+  openDialog({ title: "Rename view", action: "Rename", body: [formField("Name", name)],
     submit: () => patch({ name: name.value.trim() }).then(() => { readSectionAgain(v.org, "issues"); again(); }) });
   name.select();
 }

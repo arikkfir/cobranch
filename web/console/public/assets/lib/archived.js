@@ -4,7 +4,7 @@ import { branchBadge, branchNumber } from "./branches.js";
 import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { field, input } from "./forms.js";
+import { input } from "./forms.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { popover } from "./menu.js";
@@ -13,6 +13,7 @@ import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
+import { formField, showError } from "./ui/forms.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
 // that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
@@ -223,16 +224,13 @@ export const restoreButton = (path, at, b) => ghostButton("Restore", { size: "xs
 // takes another; b restored meanwhile opens as the live branch it became (openRestored); any other refusal, such as a
 // name the viewer may not push to, shows above it.
 export function restoreDialog(path, at, b) {
-  const own = "The name it was archived with, or another.";
   const name = input({ type: "text", value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
-  const nameField = field("Name", name, own);
-  const help = nameField.querySelector(".field-help");
-  // taken marks the field for a name a live branch has, or clears it for none.
-  const taken = (named) => {
-    name.setAttribute("aria-invalid", String(!!named));
-    help.textContent = named ? "A live branch is named " + named + ": give this one another name." : own;
+  const nameField = formField("Name", name, "The name it was archived with, or another.");
+  // refuse marks the field for a name that a live branch has, until another is typed.
+  const refuse = (taken) => {
+    showError(nameField, "A live branch is named " + taken + ": give this one another name.");
+    name.select();
   };
-  name.addEventListener("input", () => taken(null));
   openDialog({ title: "Restore " + b.name, action: "Restore branch",
     body: [h("p", {}, "It comes back as the same branch at " + shortSHA(b.head) + ", with its conversation, reviews and linked issue. Its status is worked out again " +
       "against main, its environments are delivered and its jobs run."), nameField],
@@ -244,8 +242,7 @@ export function restoreDialog(path, at, b) {
       } catch (err) {
         if (err.code === "branch.not_found") return openRestored(path, at, b, err);
         if (err.code !== "branch.name_taken") throw err;
-        taken(wanted);
-        name.select();
+        refuse(wanted);
         throw Object.assign(err, { shown: true });
       }
     } });
@@ -254,8 +251,7 @@ export function restoreDialog(path, at, b) {
   // b itself, restored meanwhile, is no other branch: Restore opens it.
   api("GET", path + "/branches/" + encodeURIComponent(b.name)).then((live) => {
     if (live.id === b.id || name.value.trim() !== b.name) return;
-    taken(b.name);
-    name.select();
+    refuse(b.name);
   }, () => {});
 }
 

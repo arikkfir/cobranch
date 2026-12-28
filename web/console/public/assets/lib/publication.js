@@ -8,7 +8,7 @@ import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, capitalized, commitLink, plural, shortSHA, whenExactly } from "./format.js";
-import { field, textarea } from "./forms.js";
+import { textarea } from "./forms.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { previewButton } from "./preview.js";
@@ -17,6 +17,7 @@ import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
+import { formField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
@@ -285,7 +286,7 @@ function askWhy(list, f, decision) {
   const place = foundName(f) + " in the log of " + f.container + ", line " + f.line + ", of run #" + f.runNumber + ". ";
   openDialog({ title: decision === "fixed" ? "Mark the finding fixed" : "Dismiss the finding", action: decision === "fixed" ? "Mark fixed" : "Dismiss",
     body: [h("p", {}, place + (decision === "fixed" ? "A visitor may have read it: mark it fixed once it is rotated and works no more." : "Dismiss it when it is no secret, such as a test fixture's value.")),
-      field("Why", why, "Kept with the decision, for whoever reads it next.")],
+      formField("Why", why, "Kept with the decision, for whoever reads it next.")],
     submit: () => decideLogFinding(list, f, decision, why.value).then(render) });
   why.focus();
 }

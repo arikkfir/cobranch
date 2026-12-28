@@ -1,6 +1,15 @@
 /* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
-   Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write these classes, and no page does. Heights,
-   paddings and icons are each component's own measures, from Figma. */
+   Form field, Checkbox, Radio, Switch and Option. The builders of lib/ui/forms.js write these classes, and no page
+   does. Heights, paddings and icons are each component's own measures, from Figma. */
+
+/* Form field: a label over its control, or over Options, and its help under them, whose place its error takes. */
+.form-field { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-6); min-width: 0; }
+.form-field-options { gap: var(--space-10); }
+.form-field-label { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.form-field:has(:disabled):not(:has(:is(input, select, textarea, button):enabled)) > .form-field-label { color: var(--color-fg-disabled); }
+.form-field-help { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.form-field-help:empty { display: none; }
+.form-field-error { color: var(--color-status-danger-fg); }
 
 /* Checkbox, Radio and Switch: while one is off its outline alone draws it, in border/control. A pointer over the words
    beside it is over it too, as the browser has it for a label. */
@@ -27,8 +36,7 @@
 .radio:checked:disabled { border-color: var(--color-fg-disabled); }
 :is(.checkbox, .switch):disabled::before { background: var(--color-fg-disabled); }
 
-/* Option: a Checkbox, a Radio or a Switch beside what it picks, and under that what it means. The help of a disabled one
-   stays readable, since it may say why. */
+/* Option: a Checkbox, a Radio or a Switch beside what it picks, and under that what it means. */
 .option { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-10); width: fit-content; max-width: 100%; color: var(--color-fg-default); font: var(--text-body-regular); cursor: pointer; }
 .option:has(> :disabled) { color: var(--color-fg-disabled); cursor: default; }
 .option-help { grid-column: 2; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
