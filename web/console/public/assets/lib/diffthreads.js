@@ -16,6 +16,7 @@ import { draftCard } from "./drafts.js";
 import { commitLink } from "./format.js";
 import { openThread } from "./pane.js";
 import { ghostButton } from "./ui/actions.js";
+import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
 import { plainBanner } from "./ui/containers.js";
 
 // pages bounds how many pages of a conversation's threads a diff reads: 1,000 threads.
@@ -48,7 +49,7 @@ export const changedLabel = (at, t) => t.position?.changed
 //     each drawn once and kept, so a view moves with its line as the diff's layout changes;
 //   - countAt(sha, path) is how many are now on lines of the file at path in the commit sha names, and
 //     draftsAt(sha, path) how many replies to them drafting holds;
-//   - tally(paths) is how many on the files at paths are open and how many resolved (Badge/Threads), and
+//   - tally(paths) is how many on the files at paths are open and how many resolved (threadCount), and
 //     listen(key, fn) calls fn after each change of a thread; key names what fn paints, so the same part drawn again
 //     replaces its fn;
 //   - follow(el) applies the chat's updates as they come, until el, which shows the diff, has left the page, or
@@ -64,7 +65,7 @@ export async function lineThreads(c, drafting) {
   const loose = (w, is) => { w.loose = is; board.fold(w.v); };
   // drafted draws the replies drafting holds to thread view v's thread under its messages, where they stay as it folds.
   const drafted = (v) => {
-    if (!v.drafts) v.status.after(v.drafts = h("div", { class: "diff-thread-drafts" }));
+    if (!v.drafts) v.status.after(v.drafts = threadDrafts());
     const replies = drafting.replies.filter((r) => r.threadID === v.t.id);
     v.drafts.replaceChildren(...replies.map((r) => draftCard(drafting.replies, r, () => drafting.changed(), (card) => {
       card.remove();
@@ -88,14 +89,14 @@ export async function lineThreads(c, drafting) {
     attach: (v) => {
       if (!v.t.anchor) return;
       const error = plainBanner();
-      const w = { v, error, loose: true, el: h("div", { class: "diff-thread", "data-thread": v.t.id }, h("div", { class: "diff-thread-comment" }, v.el), error) };
+      const w = { v, error, loose: true, el: diffThread(v.t.id, v.el, error) };
       held.set(v.t.id, w);
       // A thread without a position is on no line the diff shows.
       const key = v.t.position ? lineKey(v.t.position) : "";
       if (key) byLine.set(key, [...(byLine.get(key) || []), w].sort((a, b) => a.v.t.createdAt < b.v.t.createdAt ? -1 : 1));
       let row = rows.get(key);
       if (row && row.isConnected) {
-        while (row.nextElementSibling && row.nextElementSibling.classList.contains("diff-thread")) row = row.nextElementSibling;
+        while (row.nextElementSibling?.hasAttribute("data-thread")) row = row.nextElementSibling;
         row.after(w.el);
         w.loose = false;
       } else tops.get(fileOf(v.t))?.append(w.el);
@@ -116,7 +117,7 @@ export async function lineThreads(c, drafting) {
   }
   return {
     top: (paths) => {
-      const el = tops.get(paths[0]) || h("div", { class: "diff-threads" });
+      const el = tops.get(paths[0]) || diffThreads();
       paths.forEach((p) => tops.set(p, el));
       on(paths).forEach((w) => { el.append(w.el); loose(w, true); });
       return el;

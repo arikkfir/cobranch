@@ -4,6 +4,7 @@ import { branchStatuses } from "../lib/branchdata.js";
 import { h } from "../lib/dom.js";
 import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
+import { codeSpecimens } from "../lib/codespecimens.js";
 import { icon } from "../lib/icons.js";
 import { checkButton } from "../lib/menu.js";
 import { answerLine } from "../lib/plan.js";
@@ -68,8 +69,8 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma file draws them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), fields(), sentences(), tabs(), steps(), menus(), tables(), surfaces(), figures(), patterns()];
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
+    brand(), actions(), choices(), options(), statusBadges(), tags(), avatars(), principals(), fields(), sentences(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -135,13 +136,11 @@ function options() {
 
 function statusBadges() {
   const set = (name, table) => [name, h("div", { class: "specimens-row" }, Object.values(table).map((s) => statusPill(s)))];
-  return section("Status badges", "Status is always icon + word + colour, never colour alone. Merged is solid ink: the branch is done and no longer asks for attention. Badge/Quiet is the same word with a dot instead of a pill, for lists and rows where a pill would shout. Badge/Threads counts a diff file's review threads, open / resolved: amber while any is open. Status icon comes before each link to an issue or a branch: an issue's status as its icon alone, in its tone, or a branch's as the colour of its branch icon. Its word shows on hover.",
-    [["Badge/Branch status, Badge/Annotation, Badge/Review", ".badge .tone-*"], ["Badge/Quiet", ".badge-quiet .tone-*"], ["Badge/Threads", ".badge-threads .tone-warning .tone-neutral"],
+  return section("Status badges", "Status is always icon + word + colour, never colour alone. Merged is solid ink: the branch is done and no longer asks for attention. Badge/Quiet is the same word with a dot instead of a pill, for lists and rows where a pill would shout. Status icon comes before each link to an issue or a branch: an issue's status as its icon alone, in its tone, or a branch's as the colour of its branch icon. Its word shows on hover.",
+    [["Badge/Branch status, Badge/Annotation, Badge/Review", ".badge .tone-*"], ["Badge/Quiet", ".badge-quiet .tone-*"],
       ["Status icon", ".status-icon .tone-*, .icon .tone-*"]],
     grid(["Set", "Statuses"], [set("Badge/Branch status", branchStatuses), set("Badge/Annotation", annotationStatuses), set("Badge/Review", reviewStates),
       ["Badge/Quiet", h("div", { class: "specimens-row" }, tones.map((t) => statusWord(t, toneName(t))))],
-      ["Badge/Threads", h("div", { class: "specimens-row" }, [["warning", "2 / 1", "2 open threads, 1 resolved thread"], ["neutral", "0 / 3", "0 open threads, 3 resolved threads"]]
-        .map(([tone, counts, words]) => h("span", { class: "badge-threads tone-" + tone, role: "img", "aria-label": words, title: words }, icon("message-square"), h("span", {}, counts))))],
       ["Status icon, Kind=Issue", h("div", { class: "specimens-row" }, Object.values(issueStatuses).map(statusIcon))],
       ["Status icon, Kind=Branch", h("div", { class: "specimens-row" }, ["merged", "ready", "blocked", "processing", "empty"]
         .map((status) => branchStatusIcon(branchStatusOf({ name: "feature/push-worker", status }))))]]));
@@ -409,8 +408,8 @@ function patterns() {
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-progress .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
       ["Table/Row Muted, Selected, Dragging", ".row-muted .row-selected .row-dragging"], ["Drop line", ".drop-line-before .drop-line-after"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
-      ["Run/Step row", ".step-row .step-row-name .step-row-time .step-row-quiet"], ["Log/Line", ".log .log-line .log-time .log-text .log-note"], ["Log/Thought", ".log-thought .log-thought-text .log-thoughts .log-more .log-cut"], ["Log/Subagent", ".log-subagent .log-subagent-name .log-subagent-note"],
-      ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link .tone-merged"], ["Subject line", ".subject-line"], ["Draft comment", ".draft-comment .draft-comment-header .draft-comment-text"]],
+      ["Run/Step row", ".step-row .step-row-name .step-row-time .step-row-quiet"],
+      ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link .tone-merged"], ["Subject line", ".subject-line"]],
     h("ul", { class: "list" },
       h("li", { class: "commit-row" }, h("span", { class: "avatar avatar-24" }, icon("user")), text("Hand pushes to the push worker before returning", "Noa Levi committed 12 minutes ago"),
         h("a", { class: "row-branch", href: "#" }, icon("archive"), "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker"), h("span", { class: "row-icons" }, [annotationStatuses.successful, annotationStatuses.successful, annotationStatuses.in_progress].map((s) => h("span", { class: "tone-" + s.tone }, icon(s.icon, s.word)))),
@@ -420,29 +419,12 @@ function patterns() {
       [["circle-check", "success", "cobranch-checkout", "6s"], ["circle-x", "danger", "test", "2m 40s", true], ["loader-circle", "info", "build", "17s"], ["circle-dashed", null, "deploy"], ["file-code", null, "Definition"]]
         .map(([glyph, tone, name, time, selected]) => h("a", { class: "step-row" + (tone ? "" : " step-row-quiet"), href: "#", "aria-current": String(Boolean(selected)) },
           tone ? toned(icon(glyph), tone) : icon(glyph), h("span", { class: "step-row-name" }, name), time ? h("span", { class: "step-row-time" }, time) : null))),
-    h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "test"), h("span", { class: "card-meta" }, "2m 40s · exited 1"),
-      statusWord("info", "Live"), ghostButton("Raw", { size: "xs", href: "#" })),
-      h("div", { class: "log" }, [["0:14", "go test -race ./..."], ["0:27", [h("span", { class: "tone-success" }, "ok"), "   cobranch.dev/internal/services/auth  1.204s"]],
-        ["1:32", h("span", { class: "tone-danger log-bold" }, "--- FAIL: TestAcknowledgeAfterStatus (0.42s)")]]
-        .map(([time, text]) => h("div", { class: "log-line" }, h("span", { class: "log-time" }, time), h("span", { class: "log-text" }, text))))),
-    h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), h("span", { class: "card-meta" }, "turn 12 of 40")),
-      h("div", { class: "log" }, h("div", { class: "log-subagent" }, h("span", { class: "log-time" }, "0:03"), toned(icon("bot"), "ai"), h("span", { class: "log-subagent-name" }, "Find who writes a status"), h("span", { class: "log-subagent-note" }, "subagent")),
-        [["0:03", "Only the push worker should write one. A search for both names will say."],
-          ["0:05", "No table is shared, so annotations get their own. One row per commit and context …", h("button", { class: "log-more", type: "button" }, "Show 164 more words")],
-          ["0:09", "Last, the rollout: the old release never writes the new table, so the two can run side by side.", h("span", { class: "log-cut" }, "Cut to its first 64 KiB, of 91,204 bytes.")]]
-          .map(([time, thoughts, more]) => h("div", { class: "log-thought" }, h("span", { class: "log-time" }, time), toned(icon("brain", "Thought"), "ai"),
-            h("div", { class: "log-thought-text" }, h("div", { class: "log-thoughts" }, thoughts), more))))),
-    h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "lint")),
-      h("div", { class: "log" }, h("p", { class: "log-note" }, "This installation keeps no logs: it has no object store for them."))),
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
     h("div", { class: "specimens-row" }, [["merged", "#398"], ["success", "kfirs/website#87"], ["danger", "#412"], ["info", "#415"], ["neutral", "#416"]].map(([tone, reference]) =>
       h("a", { class: "branch-link", href: "#" }, toned(icon("git-branch"), tone), reference))),
     h("div", { class: "specimens-row" }, Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, statusIcon(s), "ACME-" + (42 + n)))),
     h("p", { class: "muted-paragraph" }, subjectLine("Show pushes before `git push` returns, **not** after")),
-    h("div", { class: "draft-comment" }, h("div", { class: "draft-comment-header" }, h("span", { class: "tag tone-info" }, "Draft"), h("span", { class: "caption" }, "Sent with your review"),
-      h("span", { class: "spacer" }), ghostButton("Edit", { size: "xs" }), ghostButton("Remove", { size: "xs" })),
-      h("p", { class: "draft-comment-text" }, "Agreed: the ack stays last. The next push writes the graph, recomputes, then acknowledges.")),
     h("ul", { class: "list" },
       h("li", { class: "branch-row" }, icon("git-branch"), named("feature/push-worker", "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi"), statusPill(branchStatuses.processing),
         h("span", { class: "avatar" }, icon("user")), h("span", { class: "row-aside" }, icon("message-square", "Messages"), " 8")),

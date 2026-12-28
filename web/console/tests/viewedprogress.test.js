@@ -108,7 +108,7 @@ async function draw(files, kept) {
     // hidden are the paths of the files whose cards and rows Not viewed hides, as the stylesheet does.
     hidden: () => {
       const on = cards.classList.contains("diff-hide-viewed") && list.classList.contains("diff-hide-viewed");
-      return files.filter((f, i) => on && cards.children[i].classList.contains("diff-card-viewed") && rows[i].classList.contains("diff-files-row-viewed"))
+      return files.filter((f, i) => on && cards.children[i].classList.contains("diff-file-viewed") && rows[i].classList.contains("diff-file-viewed"))
         .map((f) => f.path);
     },
     listHidden: () => list.hidden,

@@ -1,8 +1,9 @@
 // Starlight's components, as an MDX page that the Console renders imports them from @astrojs/starlight/components
 // (frames/mdx-worker.js), and as an issue's MDX description uses them: Starlight's are Astro components, which only
 // Astro builds, so Cobranch's own stand in for them, drawn as the Console's components (components.css): a Badge as a
-// Tag, an Aside as a Banner, a Card as a Card, Steps as Steps and Tabs as a Tab bar over each tab's content. A
-// component of Starlight's that isn't here renders only its children.
+// Tag, an Aside as a Banner, a Card as a Card, Steps as Steps and Tabs as a Tab bar over each tab's content. A class of
+// the document's own on each stands it among the document's blocks (ui/document.css). A component of Starlight's that
+// isn't here renders only its children.
 import { Children, isValidElement } from "../vendor/mdx/react.js";
 import { jsx, jsxs } from "../vendor/mdx/react-jsx-runtime.js";
 
@@ -26,32 +27,32 @@ const glyphs = {
 
 // content holds what a page wrote in a Banner or a Card, which lay their own parts out one under the other, so that its
 // words, and the bold, links and marks among them, run on as one text.
-const content = (children) => jsx("div", { className: "component-content", children });
+const content = (children) => jsx("div", { className: "document-box-content", children });
 
 export const Badge = ({ text, variant }) => jsx("span", { className: "tag tone-" + (own(tones, variant) || "neutral"), children: text });
 
 export const Aside = ({ type = "note", title, children }) => {
   const tone = own(tones, type) || "info";
-  return jsxs("div", { className: "banner banner-" + tone, role: "note", children: [
+  return jsxs("div", { className: "document-box banner banner-" + tone, role: "note", children: [
     jsx("span", { className: "icon", "aria-hidden": "true", children: jsx("svg", { viewBox: "0 0 24 24", dangerouslySetInnerHTML: { __html: glyphs[tone] } }) }),
     jsxs("div", { className: "banner-text", children: [jsx("span", { className: "banner-title", children: title || own(asideTitles, type) || "Note" }), content(children)] }),
   ] });
 };
 
-export const Card = ({ title, children }) => jsxs("section", { className: "card", children: [
+export const Card = ({ title, children }) => jsxs("section", { className: "document-box card", children: [
   jsx("div", { className: "card-header", children: jsx("h3", { className: "card-title", children: title }) }),
   jsx("div", { className: "card-body", children: content(children) }),
 ] });
 
-export const LinkCard = ({ title, href, description }) => jsx("a", { className: "card", href, children: jsxs("div", { className: "card-body", children: [
+export const LinkCard = ({ title, href, description }) => jsx("a", { className: "document-box card", href, children: jsxs("div", { className: "card-body", children: [
   jsx("span", { className: "card-title", children: title }),
   description && jsx("span", { className: "card-meta", children: description }),
 ] }) });
 
-export const CardGrid = ({ children }) => jsx("div", { className: "card-grid", children });
+export const CardGrid = ({ children }) => jsx("div", { className: "document-cards", children });
 
 // Steps draws its ordered list as Steps: each item numbered, the numbers joined by a line.
-export const Steps = ({ children }) => jsx("div", { className: "steps", children });
+export const Steps = ({ children }) => jsx("div", { className: "document-steps steps", children });
 
 // tabsCount counts the Tabs drawn, so that each tab's and panel's ids are their own. A worker renders one page or
 // description, so they are unique within it.
@@ -62,10 +63,10 @@ let tabsCount = 0;
 export const Tabs = ({ children }) => {
   const items = Children.toArray(children).filter(isValidElement), tabs = ++tabsCount;
   const ids = items.map((_, i) => ["tab-" + tabs + "-" + i, "tab-panel-" + tabs + "-" + i]);
-  return jsxs("div", { className: "tabs", children: [
+  return jsxs("div", { className: "document-tabs", children: [
     jsx("div", { className: "tab-bar", role: "tablist", children: items.map((item, i) => jsx("span", { className: "tab", role: "tab", id: ids[i][0],
       "aria-controls": ids[i][1], "aria-selected": String(i === 0), tabIndex: 0, children: item.props.label }, i)) }),
-    ...items.map((item, i) => jsx("div", { className: "tab-panel", role: "tabpanel", id: ids[i][1], "aria-labelledby": ids[i][0],
+    ...items.map((item, i) => jsx("div", { className: "document-tab-panel", role: "tabpanel", id: ids[i][1], "aria-labelledby": ids[i][0],
       hidden: i !== 0, children: item.props.children }, "panel-" + i)),
   ] });
 };

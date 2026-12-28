@@ -15,7 +15,7 @@ class Element {
   addEventListener(type, listener) { this.listeners[type] = listener; }
 }
 
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, documentElement: { dataset: { theme: "light" } } };
+globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, styleSheets: [], documentElement: { dataset: { theme: "light" } } };
 globalThis.window = globalThis;
 globalThis.location = { href: "https://console.test/acme/web/blob/main/a.md", hash: "" };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });

@@ -1,4 +1,4 @@
-// Tests of a branch's threads on the lines of its diff (lib/diffthreads.js, lib/diff.js threadsBadge, lib/chat.js
+// Tests of a branch's threads on the lines of its diff (lib/diffthreads.js, lib/diff.js countOf, lib/chat.js
 // threadBoard): each file that holds threads counts them open / resolved on its Files row and on its card's header;
 // a thread shows under the line its position names, where its lines are now, folded once resolved, or folded at the
 // top of its file when the diff shows its line nowhere, as outdated once it has no position; and what the chat's updates bring shows without a reload.
@@ -27,6 +27,7 @@ class Element {
     this.listeners = [];
   }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
+  hasAttribute(k) { return this.attributes.has(k); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   // Its value lives where HTMLTextAreaElement below keeps it, which lib/codemarks.js reads a textarea's value through.
   get value() { return this.text || ""; }
@@ -75,13 +76,13 @@ function all(el, match, out = []) {
 }
 const find = (el, match) => all(el, match)[0] || null;
 const hasClass = (name) => (el) => typeof el.className === "string" && el.className.split(" ").includes(name);
+const isCount = (el) => el.tagName === "span" && / threads?$/.test(el.getAttribute("aria-label"));
 const labelled = (name) => (el) => el.getAttribute("aria-label") === name;
-const isBadge = hasClass("badge-threads");
 // textOf is the text el and what it holds show, hidden parts left out.
 const textOf = (el) => typeof el !== "object" || !el ? String(el ?? "") : el.hidden ? "" : [el.children].flat(Infinity).map(textOf).join("") + (el.children.length ? "" : el.textContent);
 const button = (el, label) => find(el, (b) => b.tagName === "button" && textOf(b) === label);
-// shown is what a badge shows: its count, its tone, or "none" while it is hidden.
-const shown = (badge) => badge.hidden ? "none" : badge.children[1].children[0] + " " + badge.className.split(" ")[1];
+// shown is what a count of threads shows: its count, its pill's tone, or "none" while it is hidden.
+const shown = (count) => count.hidden ? "none" : textOf(count) + " " + count.children[0].className.split(" ")[1];
 
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createTextNode: (text) => text, addEventListener() {}, documentElement: {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" });
@@ -193,8 +194,8 @@ test("counting a file's threads", async (t) => {
     await t.test(c.name, async () => {
       threads = c.threads;
       const { rows, cards } = await drawn();
-      assert.deepEqual(rows.map((row) => shown(find(row, isBadge))), c.want, "Files rows");
-      assert.deepEqual(cards.map((card) => shown(find(card.children[0], isBadge))), c.want, "file headers");
+      assert.deepEqual(rows.map((row) => shown(find(row, isCount))), c.want, "Files rows");
+      assert.deepEqual(cards.map((card) => shown(find(card.children[0], isCount))), c.want, "file headers");
     });
   }
 });
@@ -207,8 +208,8 @@ test("With comments", async (t) => {
     page.switcher.children.find((b) => b.children[0] === "With comments").dispatch("click");
     return { page, shows: () => {
       assert.ok(hasClass("diff-only-commented")(page.body) && hasClass("diff-only-commented")(page.list));
-      const paths = files.filter((f, i) => hasClass("diff-card-commented")(page.cards[i])).map((f) => f.path);
-      assert.deepEqual(files.filter((f, i) => hasClass("diff-files-row-commented")(page.rows[i])).map((f) => f.path), paths, "Files rows");
+      const paths = files.filter((f, i) => hasClass("diff-file-commented")(page.cards[i])).map((f) => f.path);
+      assert.deepEqual(files.filter((f, i) => hasClass("diff-file-commented")(page.rows[i])).map((f) => f.path), paths, "Files rows");
       assert.equal(page.list.hidden, !paths.length);
       return paths.length ? paths : textOf(page.note);
     } };
@@ -343,7 +344,7 @@ test("following the chat's updates", async (t) => {
       await tick();
       assert.deepEqual(placed(cards[0]), c.want);
       assert.deepEqual(all(cards[0], hasClass("chat-message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
-      assert.equal(shown(find(cards[0].children[0], isBadge)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " tone-warning" : " tone-neutral"));
+      assert.equal(shown(find(cards[0].children[0], isCount)), c.tally.open + " / " + c.tally.resolved + (c.tally.open ? " tone-warning" : " tone-neutral"));
     });
   }
 });
@@ -385,7 +386,7 @@ const drafting = () => draftsOf("/orgs/acme/repos/web", "x", "h" + ++heads);
 // drafts is what a thread view shows of the replies drafted to its thread, each a draft's text, or "editing".
 const drafts = (view) => {
   const held = find(view, hasClass("diff-thread-drafts"));
-  return !held || held.hidden ? [] : held.children.map((card) => find(card, hasClass("draft-comment-text")) ? textOf(find(card, hasClass("draft-comment-text"))) : "editing");
+  return !held || held.hidden ? [] : held.children.map((card) => find(card, hasClass("diff-thread-draft-text")) ? textOf(find(card, hasClass("diff-thread-draft-text"))) : "editing");
 };
 
 test("drafting a reply to a thread, for the review", async () => {

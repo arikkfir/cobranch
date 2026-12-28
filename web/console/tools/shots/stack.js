@@ -21,7 +21,7 @@ const drawTimeoutMs = 30000;
 function pageDrawn() {
   const unfinished = '.app-page-progress, [aria-busy="true"]:not(button), iframe[hidden], pre:not([data-diagram]) > code.language-mermaid';
   const whole = (doc) => doc.readyState === "complete" && doc.fonts.status === "loaded" && !doc.querySelector(unfinished)
-    && [...doc.querySelectorAll("iframe.markdown")].every((frame) => whole(frame.contentDocument));
+    && [...doc.querySelectorAll("iframe.document-frame")].every((frame) => whole(frame.contentDocument));
   return Boolean(document.querySelector("#app main")?.childElementCount) && whole(document);
 }
 

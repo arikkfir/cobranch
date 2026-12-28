@@ -118,7 +118,7 @@ test("Write and Preview switch between the text box and the draft as it will sho
 test("Preview asks the API to render the draft and shows its answer", async (t) => {
   const cases = [
     { name: "Markdown, as the API rendered it", draft: "Hi @ada", answer: response(200, { descriptionFormat: "markdown", descriptionHTML: "<p>Hi <a class=\"mention\">Ada</a></p>" }),
-      check: (shown) => assert.match(byClass(shown, "markdown")[0].getAttribute("srcdoc"), /<body><p>Hi <a class="mention">Ada<\/a><\/p>$/) },
+      check: (shown) => assert.match(byClass(shown, "document-frame")[0].getAttribute("srcdoc"), /<body class="document"><p>Hi <a class="mention">Ada<\/a><\/p>$/) },
     { name: "an empty draft", draft: "", answer: response(200, { descriptionFormat: "markdown" }),
       check: (shown) => assert.equal(textOf(shown), "Nothing to preview yet.") },
     { name: "a draft the API refuses", draft: "x".repeat(10), answer: response(400, { title: "Bad Request", detail: "the description is too long" }),
@@ -144,11 +144,11 @@ test("Preview asks the API to render the draft and shows its answer", async (t) 
 test("an MDX draft renders in the browser, as the issue's page renders it", async (t) => {
   const cases = [
     { name: "a draft that renders", answer: { html: "<p>Built</p>", css: "" },
-      check: (shown) => assert.match(byClass(shown, "markdown")[0].getAttribute("srcdoc"), /<body><p>Built<\/p>$/) },
+      check: (shown) => assert.match(byClass(shown, "document-frame")[0].getAttribute("srcdoc"), /<body class="document"><p>Built<\/p>$/) },
     { name: "a draft that can't be shown", answer: { error: "unexpected character at 1:3" },
       check: (shown) => {
         assert.equal(textOf(byClass(shown, "banner-danger")[0]), "This description can't be shownUnexpected character at 1:3.");
-        assert.match(byClass(shown, "markdown")[0].getAttribute("srcdoc"), /<pre><code>&lt;Aside type="tip"&gt;Built&lt;\/Aside&gt;<\/code><\/pre>$/);
+        assert.match(byClass(shown, "document-frame")[0].getAttribute("srcdoc"), /<pre><code>&lt;Aside type="tip"&gt;Built&lt;\/Aside&gt;<\/code><\/pre>$/);
       } },
   ];
   for (const c of cases) {
@@ -187,7 +187,7 @@ test("Preview shows the latest draft's answer, whichever answer comes last", asy
   await settled();
   resolvers[0](response(200, { descriptionFormat: "markdown", descriptionHTML: "<p>first</p>" }));
   await settled();
-  assert.match(byClass(e.shown, "markdown")[0].getAttribute("srcdoc"), /<body><p>second<\/p>$/);
+  assert.match(byClass(e.shown, "document-frame")[0].getAttribute("srcdoc"), /<body class="document"><p>second<\/p>$/);
 });
 
 test("an answer to an earlier Preview renders nothing", async () => {
@@ -205,5 +205,5 @@ test("an answer to an earlier Preview renders nothing", async () => {
   resolvers[0](response(200, { descriptionFormat: "mdx" }));
   await settled();
   assert.equal(document.body.children.filter((x) => x.tagName === "IFRAME").length, frames);
-  assert.match(byClass(e.shown, "markdown")[0].getAttribute("srcdoc"), /<body><p>second<\/p>$/);
+  assert.match(byClass(e.shown, "document-frame")[0].getAttribute("srcdoc"), /<body class="document"><p>second<\/p>$/);
 });

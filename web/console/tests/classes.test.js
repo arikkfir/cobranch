@@ -43,7 +43,7 @@ function expressionAt(source, start, list) {
 
 // writtenIn are the classes a module's source puts on an element, in a class attribute or by classList and className. A
 // part of a name that code completes ends, or starts, with a dash: "tone-" of "tone-" + tone.
-const writtenIn = (source) => new Set([...source.matchAll(/\bclass: |\bclassName \+?= |\bclassList\.(add|remove|toggle|replace)\(|\bclass="([^"]*)"/g)]
+const writtenIn = (source) => new Set([...source.matchAll(/\bclass(?:Name)?: |\bclassName \+?= |\bclassList\.(add|remove|toggle|replace)\(|\bclass="([^"]*)"/g)]
   .flatMap(({ 0: found, 1: call, 2: markup, index }) => (markup !== undefined ? [markup]
     : stringsIn(expressionAt(source, index + found.length, Boolean(call)).replace(/[!=]== "[^"]*"/g, ""))))
   .flatMap((classes) => classes.split(/\s+/)).map((name) => name.replace(/\*.*$/, "")).filter((name) => /^-?[a-z][\w-]*$/.test(name)));
@@ -68,6 +68,7 @@ test("writtenIn", async (t) => {
     { name: "a name that code completes at its end, or at its start", source: `h("p", { class: "tag tone-" + tone }); h("p", { class: kind + "-header" })`, want: ["tag", "tone-", "-header"] },
     { name: "a template", source: "h(\"p\", { class: `tag tag-${size}` })", want: ["tag", "tag-"] },
     { name: "classList and className", source: `el.classList.toggle("open", on); el.classList.add("a", "b"); el.className = "menu";`, want: ["open", "a", "b", "menu"] },
+    { name: "an element of React's", source: `jsx("p", { className: "card card-note", children: "words" })`, want: ["card", "card-note"] },
     { name: "markup", source: `el.innerHTML = '<span class="icon icon-spin"></span>'`, want: ["icon", "icon-spin"] },
     { name: "another attribute, a list and a comment's end", source: `h("p", { title: "card", class: ["a", b ? "c" : ""].join(" ") }, icon("d"))`, want: ["a", "c"] },
   ];
@@ -77,9 +78,9 @@ test("writtenIn", async (t) => {
 // lookedForIn are the classes that source's selectors name.
 const lookedForIn = (source) => stringsIn(source).flatMap((text) => [...text.matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name));
 
-const texts = (directory, extension) => new Map(readdirSync(new URL(directory, root), { recursive: true }).filter((path) => path.endsWith(extension) && !/^(frames|vendor)\//.test(path))
+const texts = (directory, extension) => new Map(readdirSync(new URL(directory, root), { recursive: true }).filter((path) => path.endsWith(extension) && !/^(frames\/designs|vendor)\b/.test(path))
   .map((path) => [path, readFileSync(new URL(directory + path, root), "utf8")]));
-// The frames that draw a page's document have stylesheets of their own, and so has an outside package.
+// A design page's drawings have a stylesheet of their own, and so has an outside package.
 const sheets = [...texts("public/assets/", ".css")].map(([path, css]) => ({ path, ruled: [...ruledIn(css)] }));
 const modules = [...texts("public/assets/", ".js")].map(([path, source]) => ({ path, source: withoutComments(source) }));
 // The catalogue also lists the classes it shows, for a person to read.
@@ -87,8 +88,12 @@ const catalogue = "pages/help.js";
 const page = readFileSync(new URL("public/index.html", root), "utf8");
 const tests = [...texts("tests/", ".test.js").values()].map(withoutComments);
 const ruled = sheets.flatMap((sheet) => sheet.ruled);
-// A component's stylesheet also rules an icon in it, whose class is icon()'s (lib/icons.js) and every page's to name.
-const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => name !== "icon");
+// A component's stylesheet also rules an icon in it, whose class is icon()'s (lib/icons.js) and every page's to name, and
+// the marks of a change, which the API writes into a document (internal/adapters/markdown/diff.go).
+const componentClasses = sheets.filter(({ path }) => path.startsWith("ui/")).flatMap((sheet) => sheet.ruled).filter((name) => name !== "icon" && !name.startsWith("md-"));
+// The components of an MDX page's document are built in the worker that renders the page, which can load no module of
+// lib/ui/.
+const isBuilder = (path) => path.startsWith("lib/ui/") || path === "frames/starlight.js";
 
 test("every class a module writes has a rule, or someone who looks for it", () => {
   const lookedFor = [...modules.filter(({ path }) => path !== catalogue).map(({ source }) => source), ...tests].flatMap(lookedForIn).concat(tests.flatMap(stringsIn));
@@ -100,14 +105,14 @@ test("every class a stylesheet has a rule for is written", () => {
   // A word with a dash is a class wherever a module holds it, such as a table's. A word alone is one only where a class
   // is written, or in a builder, which passes it on.
   const written = modules.concat({ path: "index.html", source: page }).flatMap(({ path, source }) => [...writtenIn(source),
-    ...(path === catalogue ? [] : stringsIn(source)).flatMap((text) => text.replace(/\*.*$/, "").split(/[^\w-]+/)).filter((word) => /^[a-z][\w]*-/.test(word) || path.startsWith("lib/ui/"))]);
+    ...(path === catalogue ? [] : stringsIn(source)).flatMap((text) => text.replace(/\*.*$/, "").split(/[^\w-]+/)).filter((word) => /^[a-z][\w]*-/.test(word) || isBuilder(path))]);
   const parts = [...new Set(written)].filter((name) => name.startsWith("-") || name.endsWith("-"));
   const unwritten = sheets.flatMap((sheet) => sheet.ruled.filter((name) => !written.includes(name) && !parts.some((part) => named(part, [name]))).map((name) => sheet.path + ": " + name));
   assert.deepEqual(unwritten, []);
 });
 
 test("a component's classes are its builder's to write", () => {
-  const byHand = modules.filter(({ path }) => !path.startsWith("lib/ui/")).flatMap(({ path, source }) => {
+  const byHand = modules.filter(({ path }) => !isBuilder(path)).flatMap(({ path, source }) => {
     const words = stringsIn(source).flatMap((text) => text.split(/\s+/)).filter((word) => word.includes("-"));
     return [...new Set([...writtenIn(source), ...words])].filter((name) => componentClasses.includes(name)).map((name) => path + ": " + name);
   });

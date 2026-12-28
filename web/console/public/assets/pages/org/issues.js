@@ -204,7 +204,7 @@ async function showIssue(org, main, can, identifier, { viewID = "all", notice = 
   const page = issueContext(read, { org, can: issueCan(can, choices.repositories), choices, fail: error.fail, refresh: again, onDelete: () => go("/" + org.slug + "/issues") });
   const section = issue.kind === "epic" ? epic || await epicSection(page, viewID) : null;
   section?.show(page);
-  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouBanner(page, read.drive), descriptionView(org, issue, noDescription(page.can)), parts),
+  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouBanner(page, read.drive), descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), parts),
     h("aside", { class: "issue-side" }, h("section", { class: "card" }, h("div", { class: "facts" }, issueFacts(page))), agentAtWork(page, read.drive) || assignToAgent(page), sharedCard(page, read.grants)));
   const files = filesCard(page, read.files);
   const relations = relationsCard(page, read.relations);

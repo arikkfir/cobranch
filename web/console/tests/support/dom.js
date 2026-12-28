@@ -5,8 +5,24 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [] });
-    this.style = { setProperty() {} };
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    const properties = new Map();
+    this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
+  }
+  // className is text whatever it is set to, as a browser has it: null reads "null".
+  get className() { return this.classNames; }
+  set className(names) { this.classNames = String(names); }
+  // classList changes className's names.
+  get classList() {
+    const names = this.className.split(" ").filter(Boolean);
+    const keep = (kept) => { this.className = kept.join(" "); };
+    const remove = (...gone) => keep(names.filter((name) => !gone.includes(name)));
+    return {
+      [Symbol.iterator]: () => names[Symbol.iterator](),
+      contains: (name) => names.includes(name),
+      remove,
+      toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
+    };
   }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
@@ -36,16 +52,15 @@ class Element {
   // click presses the element, which does nothing while it is disabled.
   click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
+  before(...nodes) { this.replaceWith(...nodes, this); }
+  after(...nodes) { this.replaceWith(this, ...nodes); }
+  replaceWith(...nodes) {
+    const { parentElement } = this;
+    this.parentElement = null;
+    parentElement?.replaceChildren(...parentElement.childNodes.flatMap((node) => (node === this ? nodes : [node])));
+  }
   prepend(...nodes) { const after = this.childNodes; this.childNodes = []; this.append(...nodes, ...after); }
   replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
-  replaceWith(node) {
-    const { parentElement } = this;
-    if (!parentElement) return;
-    node.remove();
-    parentElement.childNodes = parentElement.childNodes.map((child) => (child === this ? node : child));
-    Object.assign(node, { parentElement });
-    this.parentElement = null;
-  }
   contains(node) { return node === this || this.children.some((child) => child.contains(node)); }
   remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
   // matches says whether selector finds the element: by a tag, by classes, by a tag and its classes, or by one of
@@ -59,7 +74,6 @@ class Element {
   closest(selector) { return this.matches(selector) ? this : this.parentElement && this.parentElement.closest(selector); }
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
-  get classList() { return { contains: (name) => this.className.split(" ").includes(name) }; }
   get isConnected() { return document.body.contains(this); }
   focus() { document.activeElement = this; }
   getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
@@ -67,5 +81,5 @@ class Element {
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
 
-globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), createElement: (tagName) => new Element(tagName),
+globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
   getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null };
