@@ -5,6 +5,7 @@ import { h } from "../lib/dom.js";
 import { bars, day, stat } from "../lib/figures.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
+import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { copyField, radioOption, textarea } from "../lib/forms.js";
 import { icon } from "../lib/icons.js";
 import { checkButton } from "../lib/menu.js";
@@ -68,8 +69,8 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item, Chat message and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), patterns()].flat();
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links and choices hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
+    brand(), actions(), choices(), statusBadges(), tags(), avatars(), principals(), inputs(), forms(), tabs(), steps(), menus(), tables(), surfaces(), figures(), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
