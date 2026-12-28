@@ -176,8 +176,7 @@ a.tag:hover { text-decoration: underline; }
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. A message's has it from
    ui/conversation.css. */
-.inline-code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); }
-.inline-code { font: var(--text-code-regular); }
+.inline-code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
 
 /* Branch link: a branch cited by its number in written text (lib/branchlinks.js), a link after icon/git-branch at 14px in
    the tone of the branch's status, space/4 apart; the icon stays with the words when the line wraps. Issue link is

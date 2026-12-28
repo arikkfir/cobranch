@@ -1,6 +1,6 @@
 /* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
-   organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane with its Chat
-   messages, and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
+   organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane,
+   and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
    components inside them are components.css's (menus, avatars, tags, tabs) and ui/'s (buttons, icon buttons, the
    segmented control). */
 
