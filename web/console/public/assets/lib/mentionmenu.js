@@ -1,9 +1,9 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
-import { avatar } from "./icons.js";
 import { mentionAt, mentionChoices, withMention } from "./mentiondata.js";
 import { showPopover } from "./popovers.js";
 import { agents, agentsOrg } from "./state.js";
+import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // The @ menu (Figma "Branch · Chat · Mentions"): typing @ at the start of a word in a Markdown text box opens, above
 // it, the agents and the people of the organization shown whom what follows may name, narrowed as it is typed, and
@@ -69,7 +69,7 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
   const heading = (label) => h("div", { class: "app-ask-menu-heading", role: "presentation" }, label);
   const row = (c) => h("div", { class: "menu-item", role: "option", id: id + "-" + choices.indexOf(c),
     onpointerdown: (e) => e.preventDefault(), onclick: () => pick(c) },
-  avatar(c.name, c.kind === "agent", 24), h("span", { class: "app-ask-menu-text" }, h("strong", {}, c.name), h("span", {}, "@" + c.username)));
+  (c.kind === "agent" ? agentAvatar : personAvatar)(c.name, { size: 24 }), h("span", { class: "app-ask-menu-text" }, h("strong", {}, c.name), h("span", {}, "@" + c.username)));
   const draw = (found) => {
     choices = [...found.agents, ...found.people];
     if (!choices.length) return close();

@@ -4,7 +4,7 @@ import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
-import { avatar, icon } from "../../../lib/icons.js";
+import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
 import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
@@ -14,6 +14,7 @@ import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
+import { agentAvatar } from "../../../lib/ui/people.js";
 import { pill } from "../../../lib/ui/status.js";
 import { usernameField } from "../../../lib/usernames.js";
 
@@ -46,7 +47,7 @@ async function showAgents(org, main, can, editing, saved = false) {
   const redraw = (id, ok) => showAgents(org, main, can, id, ok).catch(error.fail);
   const open = agents.find((a) => a.id === editing && mayEdit(a, can));
   const row = (a) => h("tr", { class: a === open ? "row-selected" : "" },
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
+    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, agentAvatar(a.name, { size: 24 }),
       h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
     modelCell(models, a),
     h("td", { class: a.cap ? "cell-mono" : "cell-muted" }, a.cap ? "$" + a.cap : "—"),
@@ -76,7 +77,7 @@ const modelCell = (models, a) => !a.model ? h("td", { class: "settings-agents-un
 function repositoryAgents(org, declared, models, report, monthly) {
   const mono = (text, none) => h("td", { class: text ? "cell-mono" : "cell-muted" }, text || none);
   const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
+    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, agentAvatar(a.name, { size: 24 }),
       h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
     h("td", {}, h("a", { href: base + org.slug + "/" + a.repositorySlug, "data-nav": "" }, a.repositorySlug)), a.model ? modelCell(models, a) : mono("", "Not set"), mono(a.image, "The installation's"), mono(a.permissions.join(", "), "None"),
     h("td", {}, report ? String(monthly.get(a.id) || 0) : "–"),

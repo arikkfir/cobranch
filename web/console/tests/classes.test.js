@@ -9,6 +9,7 @@ import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
+import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 
 const root = new URL("../", import.meta.url);
@@ -128,7 +129,7 @@ test("no module's or page's stylesheet names a component's class", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions, drawnForms and drawnStatuses are what the builders of a family draw, in every type, size, tone
+// drawnActions, drawnForms and drawnStatusAndPeople are what the builders of a family draw, in every type, size, tone
 // and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
@@ -150,16 +151,18 @@ function drawnForms() {
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size })),
     optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for")];
 }
-function drawnStatuses() {
+function drawnStatusAndPeople() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
+  const faces = [20, 24, 28, 32, 36, 40].map((size) => personAvatar("Noa Levi", { size }));
   return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
-    codeChip("main"), key("⌘K")];
+    codeChip("main"), key("⌘K"), ...["present", "working", "free"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
+    principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." })];
 }
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here.
-for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms], ["ui/status-and-people.css", drawnStatuses]]) {
+for (const [sheet, drawn] of [["ui/actions.css", drawnActions], ["ui/forms.css", drawnForms], ["ui/status-and-people.css", drawnStatusAndPeople]]) {
   test(sheet + " rules each class its builders write, at rest too, and no other", () => {
     // A component may hold one of another family, such as a Search field's Icon button.
     const others = ["icon", "icon-spin", ...sheets.filter(({ path }) => path.startsWith("ui/") && path !== sheet).flatMap((other) => other.ruled)];

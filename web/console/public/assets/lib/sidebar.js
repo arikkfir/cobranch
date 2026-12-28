@@ -10,7 +10,7 @@
 import { orgPages } from "./assets.js";
 import { logo, mark } from "./brand.js";
 import { h } from "./dom.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { watchLists } from "./live.js";
 import { popover } from "./menu.js";
 import { busyUntil, readStore } from "./reads.js";
@@ -20,6 +20,7 @@ import { issueStatusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { revealedRange, shownRange } from "./subwindow.js";
 import { iconButton } from "./ui/actions.js";
+import { agentAvatar } from "./ui/people.js";
 
 // subItemCount is how many sub items a section shows.
 const subItemCount = 5;
@@ -108,7 +109,7 @@ function current(href, exact = false) {
 // names). The dot pulses while what the row names is working (Pulsing). An issue's label holds its subject line,
 // which renders.
 export function subItem(i) {
-  const glyph = i.avatar === "agent" ? avatar(i.label, true) : i.statusIcon ? issueStatusIcon(i.statusIcon) : icon(i.icon || "circle");
+  const glyph = i.avatar === "agent" ? agentAvatar(i.label, { class: "nav-sub-item-avatar" }) : i.statusIcon ? issueStatusIcon(i.statusIcon) : icon(i.icon || "circle");
   const label = i.subject ? subjectLine(i.label, "small") : i.label;
   return h("a", { class: "nav-sub-item", href: i.href, "data-nav": "", "aria-current": current(i.href, i.exact) ? "page" : null, title: i.title || (i.subject ? plainSubject(i.label) : i.label) },
     glyph, h(i.code ? "code" : "span", { class: "nav-sub-item-label" }, label),

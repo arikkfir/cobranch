@@ -4,12 +4,12 @@
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { avatar } from "./icons.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { me } from "./state.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
 import { threadDraft, threadForm } from "./ui/code.js";
 import { textArea } from "./ui/forms.js";
+import { personAvatar } from "./ui/people.js";
 
 // reviewDrafts holds the comments and replies a reviewer drafted on a branch's changes, by repository, branch and
 // head, until they submit their review, so that a review arrives whole: a head that moved on starts afresh. The tab's
@@ -67,7 +67,7 @@ export function draftForm(body, placeholder, label, done, cancel) {
 // takes it out of list and calls removed with the card; changed hears of either.
 export function draftCard(list, d, changed, removed) {
   const card = h("div", {});
-  const shown = () => card.replaceChildren(threadDraft(avatar(me ? me.displayName : "You", false, 24), d.body,
+  const shown = () => card.replaceChildren(threadDraft(personAvatar(me ? me.displayName : "You", { size: 24 }), d.body,
     [ghostButton("Edit", { size: "xs", onclick: edit }), ghostButton("Remove", { size: "xs", onclick: remove })]));
   const edit = () => {
     const form = draftForm(d.body, "", "Save", (body) => { d.body = body; shown(); changed(); }, shown);

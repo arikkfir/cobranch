@@ -10,7 +10,7 @@ import { api } from "./api.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
 import { agentStateBadge, holdsIssues, issueCan, issueChoices, issuePath, item, labelPill, propertyIcon } from "./issues.js";
@@ -28,6 +28,7 @@ import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure } from "./ui/containers.js";
 import { checkbox, clearSearch, dateField, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
+import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
 // viewer pinned it.
@@ -401,9 +402,9 @@ function conditionHead(v, state, apply, draw) {
 // valueChoices are the values a condition on property offers to check, each with its word and what leads it.
 export function valueChoices(v, property) {
   const { members, agents, labels, epics, repositories } = v.choices;
-  const people = () => [...(me ? [{ value: "me", word: "Me", lead: avatar(me.displayName) }] : []),
-    ...members.filter((m) => m.userID !== me?.id).map((m) => ({ value: m.userID, word: m.displayName, lead: avatar(m.displayName) })),
-    ...agents.map((a) => ({ value: a.id, word: a.name, lead: avatar(a.name, true) }))];
+  const people = () => [...(me ? [{ value: "me", word: "Me", lead: personAvatar(me.displayName) }] : []),
+    ...members.filter((m) => m.userID !== me?.id).map((m) => ({ value: m.userID, word: m.displayName, lead: personAvatar(m.displayName) })),
+    ...agents.map((a) => ({ value: a.id, word: a.name, lead: agentAvatar(a.name) }))];
   switch (property) {
     case "kind": return Object.entries(issueKinds).map(([value, k]) => ({ value, word: k.word, lead: propertyIcon("kind", value) }));
     case "status": return Object.entries(issueStatuses).map(([value, s]) => ({ value, word: s.word, lead: propertyIcon("status", value) }));

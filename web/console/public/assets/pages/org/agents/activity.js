@@ -53,7 +53,7 @@ async function showActivity(org, main) {
   const row = (e) => h("tr", { "data-filter": [e.task.agent.displayName, eventText(e), "#" + e.task.number, taskTitle(e.task)].join(" ").toLowerCase() },
     h("td", { class: "cell-muted" }, ago(e.at)),
     h("td", {}, principal(e.task.agent, { agent: true, org })),
-    h("td", {}, h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, (p) => principal(p, { machine: e.task.kind === "job" }))))),
+    h("td", {}, h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, principal)))),
     h("td", {}, taskTitleLink(org, e.task, "activity-task")),
     h("td", { class: "cell-number cell-mono" }, ended(e) ? dollars(e.task.spentUSD) : "–"));
   const rows = all.map(row);

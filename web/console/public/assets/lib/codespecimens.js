@@ -6,7 +6,7 @@ import { mark } from "./brand.js";
 import { threadBoard } from "./chat.js";
 import { looseLabel } from "./diffthreads.js";
 import { h } from "./dom.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { ghostButton, iconButton, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
@@ -14,6 +14,7 @@ import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, d
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
+import { personAvatar } from "./ui/people.js";
 
 // states are a component's states: each a name, then what the component's builder draws in it.
 const states = (...drawn) => h("div", { class: "specimens-states" }, drawn.map(([name, ...specimen]) => [h("span", { class: "specimens-head" }, name), h("div", {}, specimen)]));
@@ -33,7 +34,7 @@ function pickedLines() {
 function blamedLines() {
   const { el, rows } = codeLines(linesOfCode);
   const branch = h("a", { class: "row-branch", href: "#" }, icon("git-merge"), "kf-61-api-key-rotation");
-  const cells = [blameCell(1, { face: avatar("Noa Levi", false, 20), title: { href: "#", words: "Compare hashes in constant time" }, when: { words: "2 hours ago" } }),
+  const cells = [blameCell(1, { face: personAvatar("Noa Levi"), title: { href: "#", words: "Compare hashes in constant time" }, when: { words: "2 hours ago" } }),
     blameCell(1, { branch }), blameCell(1), blameCell(0.15, { title: { href: "#", words: "41d0b6e" } })];
   rows.forEach((row, i) => row.prepend(cells[i]));
   return el;
@@ -109,7 +110,7 @@ function thread({ resolved = false, away = false, reply = "" } = {}) {
   return diffThread(view.t.id, view.el);
 }
 
-const draft = (text) => threadDraft(avatar("You", false, 24), text, [ghost("Edit"), ghost("Remove")]);
+const draft = (text) => threadDraft(personAvatar("You", { size: 24 }), text, [ghost("Edit"), ghost("Remove")]);
 
 function awayThreads() {
   const threads = diffThreads();

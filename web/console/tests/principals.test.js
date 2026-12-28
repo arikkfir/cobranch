@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { cardPlace, mentioned, principalKind, principalPath, shownPrincipal } from "../public/assets/lib/principaldata.js";
+import "./support/dom.js";
+import { author, authorFace, authorParts } from "../public/assets/lib/principal.js";
+import { cardPlace, cardWords, mentioned, principalPath, shownPrincipal } from "../public/assets/lib/principaldata.js";
+import { setAgents } from "../public/assets/lib/state.js";
 
 test("shownPrincipal reads every shape the API names a principal in", () => {
   const builder = { id: "a1", name: "Builder", username: "builder", description: "Implements issues", repositorySlug: null };
@@ -16,6 +19,8 @@ test("shownPrincipal reads every shape the API names a principal in", () => {
       want: { id: "a2", name: "Docs", username: "docs", kind: "agent", description: null, repositorySlug: "website" } },
     { name: "a Member", p: { userID: "u2", displayName: "Max Member", username: "max" },
       want: { id: "u2", name: "Max Member", username: "max", kind: "person", description: null, repositorySlug: null } },
+    { name: "a Member who hasn't signed in", p: { userID: "u4", displayName: "Nia Newcomer" },
+      want: { id: "u4", name: "Nia Newcomer", username: null, kind: "person", description: null, repositorySlug: null } },
     { name: "a grant's principal", p: { principalID: "k1", displayName: "Deploy key", kind: "api_key" },
       want: { id: "k1", name: "Deploy key", username: null, kind: "machine", description: null, repositorySlug: null } },
     { name: "an Actor of kind user", p: { id: "u3", displayName: "Olivia", username: "olivia", kind: "user" },
@@ -24,18 +29,22 @@ test("shownPrincipal reads every shape the API names a principal in", () => {
       want: { id: "a3", name: "Reviewer", username: null, kind: "agent", description: null, repositorySlug: null } },
     { name: "a job", p: { id: "j1", displayName: "ci", kind: "job" },
       want: { id: "j1", name: "ci", username: null, kind: "machine", description: null, repositorySlug: null } },
+    { name: "a job as a Principal, which has no username", p: { id: "j1", displayName: "ci" },
+      want: { id: "j1", name: "ci", username: null, kind: "machine", description: null, repositorySlug: null } },
   ];
   for (const c of cases) assert.deepEqual(shownPrincipal(c.p, c.agent), c.want, c.name);
 });
 
-test("principalKind says what a principal is", () => {
+test("cardWords says whose an agent is, and what it does", () => {
   const cases = [
-    { name: "a person", shown: { kind: "person" }, org: "Kfirs", want: "Person" },
-    { name: "an organization's agent", shown: { kind: "agent" }, org: "Kfirs", want: "Agent of Kfirs" },
-    { name: "a repository's agent", shown: { kind: "agent", repositorySlug: "website" }, org: "Kfirs", want: "Agent of repository website" },
-    { name: "an agent of an organization not known", shown: { kind: "agent" }, org: null, want: "Agent" },
+    { name: "a person", shown: { kind: "person" }, org: "Kfirs", want: null },
+    { name: "an organization's agent", shown: { kind: "agent" }, org: "Kfirs", want: "An agent of Kfirs." },
+    { name: "a repository's agent", shown: { kind: "agent", repositorySlug: "website" }, org: "Kfirs", want: "An agent of repository website." },
+    { name: "an agent that says what it does", shown: { kind: "agent", description: "Implements issues" }, org: "Kfirs", want: "An agent of Kfirs. Implements issues" },
+    { name: "an agent of an organization not known", shown: { kind: "agent", description: "Implements issues" }, org: null, want: "Implements issues" },
+    { name: "one that says nothing either", shown: { kind: "agent" }, org: null, want: null },
   ];
-  for (const c of cases) assert.equal(principalKind(c.shown, c.org), c.want, c.name);
+  for (const c of cases) assert.equal(cardWords(c.shown, c.org), c.want, c.name);
 });
 
 test("cardPlace opens a card under its principal, over it when only that fits, inside the window", () => {
@@ -74,5 +83,21 @@ test("mentioned reads who a mention names from the attributes the API writes", (
   for (const c of cases) {
     assert.deepEqual(mentioned(c.data, c.text), c.want, c.name);
     assert.equal(shownPrincipal(mentioned(c.data, c.text)).kind, c.data.kind === "agent" ? "agent" : "person", c.name + ": its kind as shown");
+  }
+});
+
+test("a commit's author is who an account holds, and unclaimed until one does", () => {
+  setAgents({ id: "o1", slug: "acme", name: "Acme" }, [{ id: "a1", name: "Builder" }], true);
+  const cases = [
+    { name: "a user", principal: { id: "u1", displayName: "Noa Levi", username: "noa" }, avatar: "avatar-person", href: "/@noa" },
+    { name: "an agent, with no username", principal: { id: "a1", displayName: "Builder" }, avatar: "avatar-agent", href: "/acme/agents/a1" },
+    { name: "a login-less user", principal: { id: "u2", displayName: "Noa Levi" }, avatar: "avatar-unclaimed", href: null },
+    { name: "nobody", avatar: "avatar-unclaimed", href: null },
+  ];
+  for (const c of cases) {
+    const person = { name: "Noa Levi", email: "noa@example.com", principal: c.principal };
+    const parts = authorParts(person);
+    for (const drawn of [author(person), authorFace(person), parts.avatar]) assert.ok(drawn.outerHTML.includes(c.avatar), c.name);
+    for (const drawn of [author(person), parts.name]) assert.equal(drawn.getAttribute("href"), c.href, c.name);
   }
 });

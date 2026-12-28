@@ -36,7 +36,7 @@ const origins = { chat: "from a chat", issue_chat: "from an issue's chat" };
 const originOf = (t) => t.private ? "from a private conversation"
   : t.kind === "job" && t.run ? ["for run #" + t.run, t.assignedBy ? [" of ", assigner(t)] : null] : origins[t.kind];
 // assigner is who assigned t (Principal): a person, an agent, or for a job's run its job.
-const assigner = (t) => principal(t.assignedBy, { machine: t.kind === "job" });
+const assigner = (t) => principal(t.assignedBy);
 // runOf is the address of the run whose task t is, or nothing for a task no run started.
 const runOf = (org, t) => t.kind === "job" && t.run && t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }).run(t.run) : null;
 // ends are what the header says a task that ended did.

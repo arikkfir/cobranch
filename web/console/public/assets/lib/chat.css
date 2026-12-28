@@ -1,6 +1,7 @@
 /* Messages in Markdown: a chat message's (lib/shell.css draws the rest of it) and a review's. */
 .chat-message-body { overflow-wrap: anywhere; }
-.chat-message-body a:not(.principal) { color: var(--color-fg-link); }
+/* :where, so that a component's own class, as a mention's, keeps its colour. */
+:where(.chat-message-body a) { color: var(--color-fg-link); }
 .chat-message-body > :first-child:not(iframe) { margin-top: 0; }
 .chat-message-body > :last-child:not(iframe) { margin-bottom: 0; }
 .chat-message-body p, .chat-message-body ul, .chat-message-body ol, .chat-message-body blockquote, .chat-message-body pre, .chat-message-body table { margin: 0 0 var(--space-8); }

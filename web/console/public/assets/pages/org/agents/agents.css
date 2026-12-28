@@ -96,10 +96,6 @@ a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-
 .card.task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
 .task-terminal > .card-header { position: sticky; top: var(--sticky-top); z-index: 1; background: var(--color-bg-surface); }
 
-/* A task's facts: its run, branch or repository, beside its agent and its assigner (Principal). */
-.agent-facts a:not(.principal) { color: var(--color-fg-default); text-decoration: none; }
-.agent-facts a:not(.principal):hover { text-decoration: underline; }
-
 /* What a task spent (Spend): a Meter of it against the cap, then its counts, each a key over the row's width and its
    value in code type. */
 .task-spend { padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }

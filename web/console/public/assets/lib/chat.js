@@ -6,7 +6,7 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { avatar, icon, machineAvatar } from "./icons.js";
+import { icon } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
 import { renderedFrame } from "./markdown.js";
 import { popover } from "./menu.js";
@@ -18,6 +18,7 @@ import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { banner, emptyState, plainBanner } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
+import { agentAvatar, agentPill, machineAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -253,7 +254,7 @@ export function threadBoard(s, o) {
         close();
         pick(a);
         text.focus();
-      } }, avatar(a.name, true, 24), h("span", { class: "app-ask-menu-text" }, h("strong", {}, a.name), a.description ? h("span", {}, a.description) : null)))
+      } }, agentAvatar(a.name, { size: 24 }), h("span", { class: "app-ask-menu-text" }, h("strong", {}, a.name), a.description ? h("span", {}, a.description) : null)))
         : h("p", { class: "app-ask-menu-none" }, "The organization has no agents yet.")];
     ask.addEventListener("click", () => agentsToAsk().then((list) => {
       const el = popover(form, "above", menu(list), "app-ask-menu");
@@ -283,7 +284,7 @@ export function threadBoard(s, o) {
   const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
   // statusRow is a reply of Cobranch's own under a thread's messages (Figma "Pane · Status replies"), which says why
   // nobody answers: drawn from how things stand, never stored, and gone once they change.
-  const statusRow = (at, ...body) => h("div", { class: "chat-message chat-message-status", role: "status" }, machineAvatar("Cobranch", avatarSize),
+  const statusRow = (at, ...body) => h("div", { class: "chat-message chat-message-status", role: "status" }, machineAvatar("Cobranch", { kind: "app", size: avatarSize }),
     h("div", { class: "chat-message-text-column" },
       h("div", { class: "chat-message-header" }, h("strong", {}, "Cobranch"), at ? h("time", { datetime: at, title: whenExactly(at) }, ago(at)) : null),
       h("p", { class: "chat-message-body" }, body)));
@@ -383,8 +384,8 @@ export function threadBoard(s, o) {
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
       mine && post ? act("pencil", "Edit", edit) : null, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
-    const who = m.author ? principalParts(m.author, { agent, size: avatarSize }) : { avatar: avatar("Someone since gone", agent, avatarSize), name: h("strong", {}, "Someone since gone") };
-    const kind = !agent ? null : pill("Agent", { tone: "ai", glyph: "sparkles", ...(m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {}) });
+    const who = m.author ? principalParts(m.author, { agent, size: avatarSize }) : { avatar: agent ? agentAvatar("Someone since gone", { size: avatarSize }) : unclaimedAvatar("", { size: avatarSize }), name: h("strong", {}, "Someone since gone") };
+    const kind = !agent ? null : agentPill(m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {});
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
     const askedState = h("span", { class: "chat-message-asked-state", hidden: true });
     const askedNote = m.askedTaskNumber ? h("p", { class: "chat-message-asked" }, icon("sparkles"), h("span", {}, "Asked ", m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone"),

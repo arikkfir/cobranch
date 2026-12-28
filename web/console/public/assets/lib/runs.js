@@ -4,13 +4,14 @@ import { api, apiPage } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { cantStart, capitalized, commitLink, plural, shortSHA, since, successRates, timeLeft, whenExactly } from "./format.js";
-import { icon, machineAvatar } from "./icons.js";
+import { icon } from "./icons.js";
 import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
+import { machineAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // The run states, drawn as the annotation statuses are.
@@ -344,7 +345,7 @@ const candidateBranch = (at, candidate) => h("span", { class: "cell-branch" }, c
 // causer is the avatar of who caused a run, by its kind, opening its card: a person, an agent, a job or an API key; its
 // job's for a schedule's run; or a dash once whoever caused it is gone.
 const causer = (r) => r.causedBy ? principalFace(r.causedBy)
-  : r.trigger.kind === "schedule" ? machineAvatar(r.job.displayName + ", on its schedule")
+  : r.trigger.kind === "schedule" ? machineAvatar(r.job.displayName + ", on its schedule", { alone: true })
   : h("span", { class: "cell-unassigned", title: "Someone since gone" }, "–");
 
 // runActions are, for a viewer holding jobs.run, Start for a waiting run, Cancel for one that hasn't ended, which

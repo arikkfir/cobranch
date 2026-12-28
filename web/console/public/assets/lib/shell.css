@@ -64,8 +64,8 @@ body.app-body-shell { height: 100vh; overflow: hidden; }
 /* State=More: the row at an end of a section's window that shows more of its items. */
 button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: start; }
 .nav-sub-item code.nav-sub-item-label { font: var(--text-code-small-regular); color: inherit; }
-.nav-sub-item .avatar { width: var(--size-icon-sm); height: var(--size-icon-sm); flex: none; }
-.nav-sub-item .avatar svg { width: var(--space-12); height: var(--space-12); }
+/* An agent's avatar, 20px, stands over the 16px that the other rows' icons take, so that every label lines up. */
+.nav-sub-item-avatar { margin-inline: calc(-1 * var(--space-2)); }
 /* Badge: a small icon at the row's end, after its dot, such as a repository's visibility. */
 .nav-sub-item-badge { display: flex; flex: none; color: var(--color-fg-muted); }
 .nav-sub-item-badge > .icon svg { width: var(--space-12); height: var(--space-12); }

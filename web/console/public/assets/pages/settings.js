@@ -2,13 +2,14 @@ import { api } from "../lib/api.js";
 import { accessWords, appFrom, appReach } from "../lib/apps.js";
 import { ask, dialog, openDialog } from "../lib/dialog.js";
 import { h } from "../lib/dom.js";
-import { avatar, icon } from "../lib/icons.js";
+import { icon } from "../lib/icons.js";
 import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
 import { banner, emptyState, failure } from "../lib/ui/containers.js";
 import { checkbox, copyField, dateField, formField, option, optionsField, select, textArea, textField } from "../lib/ui/forms.js";
+import { personAvatar } from "../lib/ui/people.js";
 import { statusWord } from "../lib/ui/status.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -75,7 +76,7 @@ function profile(refresh) {
   const fact = (name, kind, ...value) => h("div", { class: "fact-row" + (kind ? " fact-row-" + kind : "") }, h("span", { class: "fact-label" }, name), h("div", { class: "fact-value" }, value));
   const member = orgs.length ? orgs.map((o) => o.name).join(", ") : "No organization yet";
   return card("Profile", null, secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }),
-    fact("Name", "person", avatar(me.displayName, false, 32),
+    fact("Name", "person", personAvatar(me.displayName, { size: 32 }),
       h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, me.displayName), email ? h("span", { class: "fact-person-email" }, email) : null)),
     fact("Username", null, valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
     fact("Member of", null, member));

@@ -1,10 +1,10 @@
 import { accessWords, appFrom, appReach, appsCount } from "../../../lib/apps.js";
 import { h } from "../../../lib/dom.js";
 import { fromNow, when } from "../../../lib/format.js";
-import { avatar } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { personAvatar } from "../../../lib/ui/people.js";
 
 export const tab = { label: "Connected apps", order: 35 };
 export const allowed = (can) => can("org.principals.manage");
@@ -24,7 +24,7 @@ async function showConnectedApps(org, main) {
   const twoLines = (first, second) => h("td", { class: "cell-two-lines" }, h("span", {}, first), h("span", {}, second));
   const row = (a) => h("tr", { "data-filter": (a.app.name + " " + appFrom(a) + " " + (a.person ? a.person.displayName : "")).toLowerCase() },
     twoLines(a.app.name, appFrom(a)),
-    h("td", {}, a.person ? h("div", { class: "cell-person" }, avatar(a.person.displayName), h("span", {}, a.person.displayName)) : h("span", { class: "cell-muted" }, "Someone since gone")),
+    h("td", {}, a.person ? h("div", { class: "cell-person" }, personAvatar(a.person.displayName), h("span", {}, a.person.displayName)) : h("span", { class: "cell-muted" }, "Someone since gone")),
     twoLines(accessWords[a.access] || a.access, appReach(a, orgNames)),
     h("td", { class: "cell-muted" }, when(a.createdAt)),
     h("td", { class: "cell-muted" }, a.lastUsedAt ? fromNow(a.lastUsedAt) : "never"));

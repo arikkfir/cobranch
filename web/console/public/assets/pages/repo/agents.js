@@ -2,7 +2,7 @@ import { agentPage, declaredIn, spendReport } from "../../lib/agent.js";
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago } from "../../lib/format.js";
-import { avatar, icon } from "../../lib/icons.js";
+import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
 import { opensCard } from "../../lib/principal.js";
@@ -10,6 +10,7 @@ import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { iconButton, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
+import { agentAvatar } from "../../lib/ui/people.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
 // declares.
@@ -50,7 +51,7 @@ function table(org, agents, report) {
   const muted = (text) => h("td", { class: "cell-muted" }, text);
   const mono = (text, none) => text ? h("td", { class: "cell-mono" }, text) : muted(none);
   const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 24),
+    h("td", {}, opensCard(h("a", { class: "agents-agent agents-agent-small", href: agentPage(org, a.id), "data-nav": "" }, agentAvatar(a.name, { size: 24 }),
       h("span", { class: "cell-two-lines" }, h("span", {}, a.name),
         a.retiredAt ? h("span", {}, "Retired " + ago(a.retiredAt)) : a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
     ...(a.retiredAt ? [muted("—"), muted("—"), muted("—"), muted("—")]

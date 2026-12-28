@@ -8,7 +8,6 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
-import { avatar } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
 import { principal, principalFace } from "./principal.js";
@@ -18,7 +17,8 @@ import { base, me, roles } from "./state.js";
 import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { banner, emptyState } from "./ui/containers.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
-import { pill, statusIcon, statusWord } from "./ui/status.js";
+import { agentAvatar, agentPill } from "./ui/people.js";
+import { statusIcon, statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
 
@@ -106,7 +106,7 @@ export const taskRow = (org, t) => taskLink(org, t, "agent-task",
   h("span", { class: "agent-task-number" }, "#" + t.number),
   h("span", { class: "row-text" }, h("span", { class: "row-title" }, taskTitle(t)), h("span", { class: "row-meta" }, place(t))),
   stateBadge(t.state), h("span", { class: "agent-task-spend" }, spendOf(t)), h("span", { class: "agent-task-when" }, momentOf(t)),
-  t.assignedBy ? principalFace(t.assignedBy, { machine: t.kind === "job", nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
+  t.assignedBy ? principalFace(t.assignedBy, { nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
 
 // events are what happened to tasks, newest first: each was queued, perhaps started, and perhaps ended in its state.
 // The tasks' own moments are all there is, so a task that waited and went on shows no event for it.
@@ -217,10 +217,11 @@ function agentHeader(org, a, can, tasks, refresh) {
     a.description || (tasks.length ? "" : "no tasks")]));
   meta.title = meta.textContent;
   const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
-  return h("header", { class: "page-header agent-header" }, avatar(a.name, true, 40),
+  const working = tasks.some(workingTask);
+  return h("header", { class: "page-header agent-header" }, agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }),
     h("div", { class: "page-header-text" },
-      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), pill("Agent", { tone: "ai", glyph: "sparkles" }),
-        retiredBadge(a) || statusBadge(tasks.some(workingTask))),
+      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), agentPill(),
+        retiredBadge(a) || statusBadge(working)),
       meta),
     h("div", { class: "page-header-actions" },
       a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })
@@ -277,7 +278,7 @@ function activityCard(a, tasks) {
   const latest = events(tasks).slice(0, 5);
   const rendered = (e) => e.kind === "succeeded" && e.task.summaryHTML;
   const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageBody(e.task.summaryHTML)]
-    : eventParts(e, true, (p) => principal(p, { machine: e.task.kind === "job" }));
+    : eventParts(e, true, principal);
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
   const event = (e) => h("span", { class: "fact-row-clamp chat-message-body", title: title(e) }, parts(e));

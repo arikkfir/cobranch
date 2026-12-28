@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { closeMenu } from "./menu.js";
 import { visiting } from "./organization.js";
@@ -143,12 +143,6 @@ export function propertyIcon(property, value, size = 16) {
     case "repository": return icon(value?.summary?.icon || "folder-git-2");
   }
   return null;
-}
-// nobodyAvatar is the avatar of an issue without an assignee: a dashed circle, at size as avatar takes it.
-export function nobodyAvatar(size = 20) {
-  const el = avatar("Nobody", false, size);
-  el.className += " avatar-unclaimed";
-  return el;
 }
 // issuePath is an issue's page under the Console's root: by its identifier, though the page reads only its number.
 export const issuePath = (org, i) => "/" + org.slug + "/issues/" + i.identifier;

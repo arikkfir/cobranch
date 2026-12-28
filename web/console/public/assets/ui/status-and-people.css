@@ -1,6 +1,7 @@
-/* Status: how a thing stands and what it is, as Figma's Components page draws them. Each component is one class named
-   after it: Pill, Status word, Status icon, Status disc, Code chip and Key, which the builders of lib/ui/status.js write.
-   No page writes them. */
+/* Status and people: how a thing stands, what it is, and who is behind it, as Figma's Components page draws them. Each
+   component is one class named after it: Pill, Status word, Status icon, Status disc, Code chip and Key, which the
+   builders of lib/ui/status.js write; Person, Agent, Machine and Unclaimed (the avatars), Avatar stack, Principal and
+   Principal card, which those of lib/ui/people.js write. No page writes them. */
 
 /* The tones: --status-fg for a word and its icon, --status-bg for the tint under them, --status-solid for an icon that
    stands before a name. Violet is agents' alone. Merged is ink, since what merged is final. On a tinted ground --fill-bg
@@ -53,3 +54,47 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .code-chip, .key { display: inline-flex; align-items: center; flex: none; box-sizing: border-box; background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); white-space: nowrap; }
 .code-chip { height: 22px; padding: 0 var(--space-8); border-radius: var(--radius-md); font: var(--text-code-small-regular); }
 .key { height: var(--space-20); padding: 0 var(--space-6); border-radius: var(--radius-sm); font: var(--text-caption-regular); }
+
+/* Avatar: a person is a circle with their initials, an agent a violet rounded square, a machine a grey one, and the
+   unclaimed a dashed circle. */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--avatar-size); height: var(--avatar-size); border-radius: var(--radius-full); user-select: none; }
+.avatar-20 { --avatar-size: var(--space-20); --avatar-glyph: var(--space-12); --avatar-corner: var(--radius-sm); font: var(--text-nano-semibold); }
+.avatar-24 { --avatar-size: var(--space-24); --avatar-glyph: var(--space-14); --avatar-corner: var(--radius-md); font: var(--text-nano-semibold); }
+.avatar-28 { --avatar-size: var(--space-28); --avatar-glyph: var(--size-icon-sm); --avatar-corner: var(--radius-md); font: var(--text-micro-semibold); }
+.avatar-32 { --avatar-size: var(--space-32); --avatar-glyph: 18px; --avatar-corner: var(--radius-lg); font: var(--text-caption-semibold); }
+.avatar-36 { --avatar-size: 36px; --avatar-glyph: var(--space-20); --avatar-corner: var(--radius-lg); font: var(--text-small-semibold); }
+.avatar-40 { --avatar-size: var(--space-40); --avatar-glyph: 22px; --avatar-corner: var(--radius-xl); font: var(--text-body-semibold); }
+.avatar-person { background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--color-avatar-person-fg); }
+.avatar-unclaimed { border: 1px dashed var(--color-fg-subtle); color: var(--color-fg-muted); }
+.avatar-agent, .avatar-machine { border-radius: var(--avatar-corner); }
+.avatar-machine { background: var(--color-avatar-machine-bg); color: var(--color-avatar-machine-fg); }
+.avatar-agent-present, .avatar-agent-working { background: var(--color-avatar-agent-bg); color: var(--color-avatar-agent-fg); }
+/* At work right now, and its ring pulses; it stands still for whoever asks for less motion. */
+.avatar-agent-working { box-shadow: 0 0 0 3px var(--color-status-ai-bg); animation: avatar-pulse var(--duration-pulse) var(--easing-out) infinite; }
+@keyframes avatar-pulse { from { box-shadow: 0 0 0 0 var(--color-status-ai-bg); } 50%, to { box-shadow: 0 0 0 3px var(--color-status-ai-bg); } }
+@media (prefers-reduced-motion: reduce) { .avatar-agent-working { animation: none; } }
+.avatar-agent-free { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.avatar > .icon { color: inherit; vertical-align: 0; }
+.avatar > .icon svg { width: var(--avatar-glyph); height: var(--avatar-glyph); stroke-width: calc(var(--avatar-glyph) / 12); }
+
+/* Avatar stack: who works on something, people before agents. */
+.avatar-stack { display: inline-flex; flex: none; }
+.avatar-stack-24 { gap: 0; }
+.avatar-stack-28 { gap: var(--space-4); }
+
+/* Principal: a person or an agent wherever a page names one, the face, then the name. One that opens a card, a link or
+   one that takes the focus, underlines its name under the pointer. Its face may stand apart from its name. A face of 20 is
+   as high as the name's line, and there the name gives the baseline, for a sentence that names one to read level. */
+.principal { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 100%; border-radius: var(--radius-sm); color: var(--color-fg-default); font: var(--text-small-medium); text-decoration: none; }
+.principal-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar-20 + .principal-name { align-self: baseline; }
+:is(a.principal, .principal[tabindex]):hover .principal-name { text-decoration: underline; }
+.principal-face { display: inline-flex; flex: none; border-radius: var(--radius-sm); text-decoration: none; }
+
+/* Principal card: what hovering or focusing a Principal opens. */
+.principal-card { box-sizing: border-box; width: 320px; max-width: calc(100vw - var(--space-16)); padding: var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating); overflow-wrap: anywhere; }
+.principal-card-head { display: flex; align-items: center; gap: var(--space-12); }
+.principal-card-names { display: grid; flex: 1; min-width: 0; }
+.principal-card-name { font: var(--text-body-large-semibold); }
+.principal-card-username { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.principal-card-words { margin: var(--space-10) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); }

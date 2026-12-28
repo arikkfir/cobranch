@@ -4,7 +4,7 @@
 
 import { logo } from "./brand.js";
 import { app, h } from "./dom.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, popover } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
@@ -15,6 +15,7 @@ import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { personAvatar } from "./ui/people.js";
 
 export function showCard(...children) {
   leave();
@@ -84,7 +85,7 @@ function build() {
   const menu = iconButton("menu", "Menu", { size: 32, class: "app-sidebar-toggle", onclick: () => shell.root.classList.toggle("app-sidebar-open") });
   // A signed-out visitor has no account to open: Sign in takes its place, and comes back to the page they read.
   const viewer = me ? h("button", { class: "app-avatar-button", type: "button", "aria-haspopup": "menu", "aria-label": "Your account, " + me.displayName, title: me.displayName,
-    onclick: () => userMenu(viewer) }, avatar(me.displayName, false, 24))
+    onclick: () => userMenu(viewer) }, personAvatar(me.displayName, { size: 24 }))
     : primaryButton("Sign in", { size: "xs", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } });
   const crumbs = h("ol");
   const content = h("div", { class: "app-content" });

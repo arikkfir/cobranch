@@ -19,7 +19,7 @@ class Element {
   replaceWith() {}
 }
 const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
+const textOf = (el) => (!(el instanceof Element) ? String(el) : el.getAttribute("aria-hidden") ? "" : el.textContent + el.children.map(textOf).join(""));
 const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "button" && textOf(x) === word);
 const linkNamed = (el, word) => all(el).find((x) => x.tagName === "a" && textOf(x) === word);
 
@@ -77,6 +77,17 @@ test("the agent's card says where it stands", async (t) => {
   }
   assert.equal(agentAtWork(pageOf(directs), null), null, "no agent works on the issue");
   assert.equal(buttonNamed(agentAtWork(pageOf(["issues.write"]), driveOf()), "Pause"), undefined, "a viewer who may not assign agents");
+});
+
+test("the agent's avatar shows what it does", () => {
+  const cases = [
+    { name: "it plans", drive: driveOf(), want: "avatar-agent-working" },
+    { name: "it works", drive: driveOf({ state: "working" }), want: "avatar-agent-working" },
+    { name: "it waits for a person", drive: driveOf({ state: "needs_you", needs: "approval" }), want: "avatar-agent-present" },
+    { name: "it is asleep", drive: driveOf({ state: "asleep" }), want: "avatar-agent-free" },
+    { name: "it is paused while it works", drive: driveOf({ state: "working", pausedAt: at }), want: "avatar-agent-free" },
+  ];
+  for (const c of cases) assert.ok(all(agentAtWork(pageOf(directs), c.drive)).some((x) => x.className.split(" ").includes(c.want)), c.name);
 });
 
 test("Pause and Resume ask the API, and the page shows what came of it", async (t) => {

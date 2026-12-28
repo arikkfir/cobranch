@@ -1,9 +1,9 @@
 import { agentPage, card, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural } from "../../../lib/format.js";
-import { avatar } from "../../../lib/icons.js";
 import { opensCard } from "../../../lib/principal.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { agentAvatar } from "../../../lib/ui/people.js";
 
 export const tab = { label: "Quotas", order: 20 };
 export const view = "organization.agents-quotas";
@@ -56,7 +56,7 @@ function costliestMeter(org, a, highest) {
 // agentTable is each agent's month: its tasks, what they spent in all and each on average, its cap, and its costliest.
 function agentTable(org, report, highest) {
   const row = (a) => h("tr", {},
-    h("td", {}, opensCard(h("a", { class: "quota-agent", href: agentPage(org, a.agent.id), "data-nav": "" }, avatar(a.agent.displayName, true, 24),
+    h("td", {}, opensCard(h("a", { class: "quota-agent", href: agentPage(org, a.agent.id), "data-nav": "" }, agentAvatar(a.agent.displayName, { size: 24 }),
       h("span", { class: "quota-agent-text" }, h("span", { class: "quota-agent-name" }, a.agent.displayName), h("code", {}, a.model || "No model"))), a.agent, { agent: true, org })),
     h("td", {}, String(a.tasks)),
     h("td", { class: "cell-mono" }, usd(micros(a.spentUSD))),

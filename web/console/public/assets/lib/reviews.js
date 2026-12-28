@@ -10,6 +10,7 @@ import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
 import { formField, option, radio, textArea } from "./ui/forms.js";
+import { agentPill } from "./ui/people.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -66,10 +67,10 @@ const notPersonTitles = {
 function reviewItem(at, c, r, older) {
   const reviewer = r.reviewer;
   const agent = reviewer && agents.has(reviewer.id);
-  const kind = agent ? pill("Agent", { tone: "ai", glyph: "sparkles" })
+  const kind = agent ? agentPill()
     : r.byPerson ? null : pill("Not a person", { title: notPersonTitles[r.reviewerKind] || notPersonTitles.job });
   return h("li", { class: "review" + (older ? " earlier" : "") },
-    h("div", { class: "review-header" }, reviewer ? principal(reviewer, { size: 24, agent, machine: !r.byPerson })
+    h("div", { class: "review-header" }, reviewer ? principal({ ...reviewer, kind: r.reviewerKind }, { size: 24 })
       : h("strong", { class: "review-who" }, "A principal since gone"), kind,
       h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewBadge(r.state)),
     r.html ? h("div", { class: "review-body chat-message-body" }, messageBody(r.html)) : r.body ? h("pre", { class: "review-body" }, r.body) : null);

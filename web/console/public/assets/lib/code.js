@@ -11,7 +11,7 @@ import { renderedFrame } from "./markdown.js";
 import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
-import { author, authorFace, authorParts, principal } from "./principal.js";
+import { authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";

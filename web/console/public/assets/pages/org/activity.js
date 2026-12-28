@@ -3,7 +3,7 @@ import { branchBadge, reviewingCheck } from "../../lib/branches.js";
 import { copyBranchName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { ago, capitalized, commitLink, plural, separated, shownTask, since, whenExactly } from "../../lib/format.js";
-import { icon, machineAvatar } from "../../lib/icons.js";
+import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilityPill } from "../../lib/organization.js";
@@ -13,6 +13,7 @@ import { reviewerState, reviewingShort, reviewsWhat } from "../../lib/reviewerda
 import { base } from "../../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { unclaimedAvatar } from "../../lib/ui/people.js";
 import { pill } from "../../lib/ui/status.js";
 
 // nav puts Activity in the sidebar beside Overview.
@@ -121,8 +122,9 @@ function repositoriesCard(org, list, can) {
       can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 }
 
-// The states an agent at work shows, as its Pill says them, in the order the card lists them.
-const agentStates = [{ word: "Working", icon: "loader-circle", tone: "ai" }, { word: "Watching", icon: "eye", tone: "ai" }, { word: "Idle", icon: "circle", tone: "neutral" }];
+// The states an agent at work shows, as its Pill says them and its avatar shows them, in the order the card lists them.
+const agentStates = [{ word: "Working", icon: "loader-circle", tone: "ai", avatarState: "working" }, { word: "Watching", icon: "eye", tone: "ai", avatarState: "present" },
+  { word: "Idle", icon: "circle", tone: "neutral", avatarState: "free" }];
 
 // agentsCard is Agents at work: each agent as an Agent row, its name linked to its page over what it does now, and
 // whether it works on a task (running, or waiting for an answer, as its own page counts it; a running one is named
@@ -139,7 +141,7 @@ function agentsCard(org, agents, working, reviewers, can) {
   };
   const rows = agents.map((a) => ({ a, ...at(a) })).sort((x, y) => agentStates.indexOf(x.state) - agentStates.indexOf(y.state) || x.a.name.localeCompare(y.a.name));
   const row = ({ a, state, does }) => {
-    const named = principalParts(a, { agent: true, org, size: 24 }, "row-title");
+    const named = principalParts(a, { agent: true, org, size: 24, state: state.avatarState }, "row-title");
     return h("li", { class: "agent-row" }, named.avatar, h("div", { class: "row-text" }, named.name, h("span", { class: "row-meta" }, does)),
       pill(state.word, { tone: state.tone, glyph: state.icon }));
   };
@@ -150,7 +152,7 @@ function agentsCard(org, agents, working, reviewers, can) {
 // activityCard is Recent activity: what happened last, newest first, each an Activity/Item of whoever did it, through
 // which app if one acted as them, what they did and how long ago.
 const activityCard = (org, list) => card("Recent activity", null, list.length ? h("ol", { class: "activity-list" }, list.map((x) => {
-  const who = x.actor.kind ? principalParts(x.actor) : { avatar: machineAvatar("Someone since gone", 20, "server"), name: "Someone since gone" };
+  const who = x.actor.kind ? principalParts(x.actor) : { avatar: unclaimedAvatar(), name: "Someone since gone" };
   return h("li", { class: "activity-item" }, who.avatar, h("span", { title: "In " + x.repository }, who.name, (x.app ? " via " + x.app.name : "") + " ",
     happened(repoLinks(org, { slug: x.repository }), x)),
     h("time", { datetime: x.at, title: whenExactly(x.at) }, capitalized(ago(x.at))));

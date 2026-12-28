@@ -21,6 +21,7 @@ class Element {
       classList: { contains: (name) => matches(this, "." + name) } });
   }
   get type() { return this.attributes.get("type") || "text"; }
+  get childNodes() { return this.children; }
   get parentElement() { return this.parent; }
   get isConnected() { return this === body || !!this.parent?.isConnected; }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
@@ -121,7 +122,7 @@ test("a page whose list changes draws itself again", async (t) => {
     { name: "after the card of a principal in one of its documents closes", open: () => {
       const mention = Object.assign(h("a", { class: "mention" }), { dataset: { username: "alice", kind: "user" }, textContent: "@alice" });
       Object.defineProperty(mention, "isConnected", { value: true });
-      const frame = Object.assign(h("iframe"), { contentDocument: { querySelectorAll: () => [mention], createElement: document.createElement, importNode: (node) => node } });
+      const frame = Object.assign(h("iframe"), { contentDocument: { querySelectorAll: () => [mention] } });
       main.append(frame);
       mentionsIn(frame);
       return hovers(mention);

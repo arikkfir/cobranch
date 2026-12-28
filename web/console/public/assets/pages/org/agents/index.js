@@ -2,12 +2,12 @@ import { api } from "../../../lib/api.js";
 import { agentPage, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural, shownTask } from "../../../lib/format.js";
-import { avatar } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { opensCard } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { recount } from "../../../lib/tabs.js";
 import { emptyState } from "../../../lib/ui/containers.js";
+import { agentAvatar } from "../../../lib/ui/people.js";
 
 export const tab = { label: "Agents", order: 0 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt).length);
@@ -34,7 +34,7 @@ async function showAgents(org, main) {
   const row = (a) => {
     const t = on.get(a.id);
     return h("tr", { "data-filter": (a.name + " " + a.description).toLowerCase() },
-      h("td", {}, opensCard(h("a", { class: "agents-agent", href: agentPage(org, a.id), "data-nav": "" }, avatar(a.name, true, 32),
+      h("td", {}, opensCard(h("a", { class: "agents-agent", href: agentPage(org, a.id), "data-nav": "" }, agentAvatar(a.name, { size: 32, state: t ? "working" : "free" }),
         h("span", { class: "cell-two-lines" }, h("span", {}, a.name), a.description ? h("span", {}, a.description) : "")), a, { agent: true, org })),
       h("td", { class: a.model ? "cell-mono" : "cell-muted" }, a.model || "Not set"),
       h("td", {}, statusBadge(!!t)),

@@ -1,10 +1,10 @@
 import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
-import { avatar } from "../lib/icons.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { link } from "../lib/ui/actions.js";
 import { emptyState } from "../lib/ui/containers.js";
+import { personAvatar } from "../lib/ui/people.js";
 
 // A username's address, /@username (docs/cobranch/designs/mentions.mdx, "A username's address"): a person's page
 // (Figma "Person"), or the way to an agent's, in its organization. Whoever the viewer may not see, and a username nobody
@@ -28,7 +28,7 @@ export async function draw({ main, rest }) {
 }
 
 // header is the top of a person's page: their avatar, their name, and their @username under it.
-const header = (p) => h("header", { class: "page-header person-header" }, avatar(p.displayName, false, 40),
+const header = (p) => h("header", { class: "page-header person-header" }, personAvatar(p.displayName, { size: 40 }),
   h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, p.displayName), h("p", { class: "page-header-description" }, "@" + p.username)));
 
 // profile is the card of what the address shows of a person: their username, and the organizations of theirs the

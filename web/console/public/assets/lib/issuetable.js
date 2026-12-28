@@ -13,7 +13,7 @@ import { worksIn } from "./agent.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { since, whenExactly } from "./format.js";
-import { avatar, icon, principalAvatar } from "./icons.js";
+import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
@@ -21,12 +21,13 @@ import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIs
 import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, progressWords, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { checkMenu, popover, saving, showSaving } from "./menu.js";
-import { principal } from "./principal.js";
+import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { base, me } from "./state.js";
 import { branchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { valueButton } from "./ui/actions.js";
+import { unclaimedAvatar } from "./ui/people.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its cells' menus: show(shown, q) draws it for a definition shown (lib/issueviews.js) and the search text q, and
@@ -184,7 +185,7 @@ export function groupLeading(property, g) {
   switch (property) {
     case "status": return issueStatuses[g.value] ? propertyIcon("status", g.value) : null;
     case "priority": return propertyIcon("priority", g.value);
-    case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : avatar("Nobody", false);
+    case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : unclaimedAvatar();
     case "labels": return icon("tag");
     case "epic": return propertyIcon("epic");
     case "repository": return icon("folder-git-2");
