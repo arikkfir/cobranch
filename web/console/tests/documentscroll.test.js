@@ -23,6 +23,13 @@ test("the shell says once what it covers of the window, on its own pages alone",
   assert.deepEqual(measuring, [shellPages, signedOut, phone], "whoever else needs a bar's height goes by what it covers");
 });
 
+test("the shell says once how wide a page is, and no page goes past it", () => {
+  assert.deepEqual(setters("--page-width"), [":root"]);
+  const wide = rules.filter(({ cssText }) => cssText.includes("var(--page-width)")).map(({ selectorText, declarations }) => [selectorText, declarations["max-width"], declarations["margin-inline"]]);
+  assert.deepEqual(wide, [[".app-content", "var(--page-width)", "auto"]]);
+  assert.equal(rules.filter(({ selectorText, declarations }) => /\.app-content$/.test(selectorText) && "max-width" in declarations).length, 1);
+});
+
 test("what stays in the window as the page scrolls goes by what the shell covers", () => {
   const staying = rules.filter(({ declarations }) => declarations.position === "sticky" && "top" in declarations);
   assert.ok(staying.length > 0);
