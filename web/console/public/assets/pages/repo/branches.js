@@ -1,17 +1,18 @@
 import { branchPage, branchTabs, liveBranch, noLiveBranch, tabShown } from "../../lib/branch.js";
+import { listBranches, repositoryBranches } from "../../lib/branchlist.js";
 import { changePage } from "../../lib/change.js";
 import { branchSubject } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
-import { repositoryBranches } from "./index.js";
 
-// branches/ shows a branch's page, and the repository's branches without a name: their address before they became
-// the repository's first tab (index.js), which they light.
-export const under = "";
+// branches/ shows the repository's branches, and under a name that branch's page.
+export const nav = { label: "Branches", order: 5 };
 export const view = (rest) => rest.length ? branchTabs[tabShown()].view : "repository.branches";
+// count is how many branches the repository has besides main, each a request to merge into it.
+export const count = ({ path }) => listBranches(path).then(({ branches }) => branches.filter((b) => b.status).length);
 // A branch's page has a heading of its own, and the pane shows its conversation.
 export const heading = (rest) => !rest.length;
 // A branch's page names the branch last in the breadcrumbs, with Copy branch name after it.
-export const crumbs = ({ root, rest }) => rest.length ? [{ label: "Branches", href: root }, { label: rest.join("/"), code: true, copyButton: copyBranchName(rest.join("/")) }]
+export const crumbs = ({ root, rest }) => rest.length ? [{ label: "Branches", href: root + "/branches" }, { label: rest.join("/"), code: true, copyButton: copyBranchName(rest.join("/")) }]
   : [{ label: "Branches" }];
 // visitorsSeeSubject says that a visitor reads a branch's chat on its page, as anyone who reads the repository does.
 export const visitorsSeeSubject = true;

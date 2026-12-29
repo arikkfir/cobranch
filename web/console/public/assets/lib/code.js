@@ -1,7 +1,9 @@
 import { api } from "./api.js";
 import { broughtByLink } from "./branches.js";
+import { firstPush } from "./clone.js";
 import { linesAnchor } from "./chat.js";
 import { markCode } from "./codemarks.js";
+import { entryRows, readDirectory, readmeCard, unreadable } from "./directory.js";
 import { h } from "./dom.js";
 import { commitLink, fromNow, plural, shortSHA, size, subject, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
@@ -16,11 +18,11 @@ import { showPopover } from "./popovers.js";
 import { authorFace, authorParts, principal } from "./principal.js";
 import { go, redirect, show } from "./router.js";
 import { reveal } from "./scroll.js";
-import { base, config } from "./state.js";
+import { base } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside } from "./ui/containers.js";
-import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
+import { card, cardNote, emptyState, failure, listOf, listRow, notice, rowAside } from "./ui/containers.js";
+import { formField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { fileItem, filesMenu, menuButton, menuDivider, menuItem, menuNote } from "./ui/overlay.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -28,12 +30,15 @@ import { pill, statusWord } from "./ui/status.js";
 // and the path, a directory's latest commit, its entries beside the commits that last changed them, and its README;
 // or a file's card, with its lines, its rendered Markdown, its image, or why it isn't shown. Its URL's parts after
 // tree/ or blob/ are a ref, then a path: the longest branch or tag name they start with, or else their first part, a
-// commit's full name. A repository nothing was pushed to says so, with the command that clones it. On a branch, it
+// commit's full name. A repository nothing was pushed to says how to make its first push (lib/clone.js). On a branch, it
 // follows the branches with follow(path, tag, same), so that a push to it shows; a push to another branch only
 // brings the ref picker's branches up to date, and draws nothing again. A page drawn again keeps its reader's place.
 export async function repositoryFiles(org, repo, path, at, isFile, rest, can, follow, again) {
   const { branches, tags, tag } = await refs(path);
-  if (!branches.length) return [noFiles(org, repo)];
+  if (!branches.length) {
+    follow(path + "/branches", tag);
+    return firstPush(org, repo, can("repo.push"));
+  }
   const [ref, file] = splitRef(rest, [...branches.map((b) => b.name), ...tags.map((t) => t.name)]);
   const toolbar = h("div", { class: "files-toolbar" }, refPicker(branches, tags, ref, (r) => (isFile ? at.blob(r, file) : at.tree(r, file))),
     filePath(repo, at, ref, file), goToFile(path, at, ref, isFile ? file.split("/").slice(0, -1).join("/") : file));
@@ -180,28 +185,6 @@ function bestPaths(paths, typed, n, dir = "") {
   return found.slice(0, n);
 }
 
-// cloneWays are what the heading's Clone button opens: the repository's URLs over HTTPS and over SSH, each to copy, over
-// how it signs in. An installation that names no Git server says it has nothing to clone yet.
-export function cloneWays(org, repo, push) {
-  const path = "/" + org.slug + "/" + repo.slug + ".git";
-  const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
-  const way = (protocol, url, help) => groupField("Clone over " + protocol, copyField(url + path, { size: "s" }), help);
-  if (!config.gitURL && !config.gitSSHURL) return h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one.");
-  return [config.gitURL ? way("HTTPS", config.gitURL, ["Sign in with a ", settings("personal token"), " as the password."]) : null,
-    config.gitSSHURL ? way("SSH", config.gitSSHURL, ["Sign in with the ", settings("keys on your account"), "."]) : null,
-    push ? null : h("p", { class: "caption" }, "You may read this repository, but not push to it.")];
-}
-
-// noFiles is the Files screen of a repository nothing was pushed to: what pushing does, and a Copy field with the
-// command that clones it over HTTPS, when the installation's Git server has an address.
-function noFiles(org, repo) {
-  const command = config.gitURL ? "git clone " + config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return emptyCard("folder-git-2", "No files yet",
-    command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
-      : "Push a branch and its files show here; main becomes the default branch with the first push.",
-    command ? groupField("Clone", copyField(command, { size: "s" })) : null);
-}
-
 // copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.
 export function copyIcon(text, label) {
   const button = iconButton("copy", label);
@@ -221,44 +204,22 @@ export const copyTagName = (name) => copyIcon(name, "Copy tag name " + name);
 // copyIssueKey is Copy issue key: the same button beside an issue's key.
 export const copyIssueKey = (key) => copyIcon(key, "Copy issue key " + key);
 
-// unreadable is the Empty state a page shows when the API couldn't read a directory or a file: what a ref or a path
-// found nothing at, an installation without a Git server, or, for any other failure, the Unreadable screens' "Can't
-// read", which tries again; repo names the repository its text shows the path in.
-function unreadable(err, repo, ref, path, isFile) {
-  const what = { "ref.not_found": ["git-branch", "No such branch, tag or commit", ["This repository has nothing named ", h("code", {}, ref), "."]],
-    "path.not_found": ["file", "Nothing here", ["There is nothing at ", h("code", {}, path), " in ", h("code", {}, ref), "."]],
-    "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
-    "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
-  if (what) return emptyState(...what);
-  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => show("route") });
-  return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
-    : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
-}
-
 // repositoryTree lists the directory at dir of ref: the latest commit that changed it, with how many did, which
 // links to their history; then its entries, directories first, each beside the commit that last changed it; then
 // its README. A file's path goes to its file's page; a directory that can't be read says why in the listing's card.
 async function repositoryTree(repo, path, at, ref, dir) {
-  const query = new URLSearchParams({ ref, path: dir });
-  const reading = api("GET", path + "/tree/commits?" + query).catch(() => null);
-  let directory;
+  let read;
   try {
-    directory = await api("GET", path + "/tree?" + query);
+    read = await readDirectory(path, ref, dir);
   } catch (err) {
     if (err.code === "path.file") return redirect(at.blob(ref, dir).slice(base.length - 1)), [];
     return [card({}, unreadable(err, repo, ref, dir, false))];
   }
-  const last = await reading;
-  // Entries come directories first, each group by name as people sort them, whatever their case.
-  const group = (e) => (e.kind === "tree" || e.kind === "submodule" ? 0 : 1);
-  const entries = directory.entries.slice().sort((a, b) => group(a) - group(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  const commits = new Map((last ? last.commits : []).map((c) => [c.sha, c]));
-  const lastCommit = (name) => (last && last.entries[name] ? commits.get(last.entries[name]) : undefined);
+  const { directory, last, commits } = read;
   const up = dir ? treeRow("up", { href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), name: ".." }) : null;
   return [latestCommit(at, ref, dir, directory.commitSHA, last, commits),
-    card({}, entries.length || up ? tree([up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name)))])
-      : cardNote("This directory is empty.")),
-    directory.readme ? readme(at, ref, directory.readme) : null].filter(Boolean);
+    card({}, directory.entries.length || up ? tree([up, entryRows(at, ref, read)]) : cardNote("This directory is empty.")),
+    directory.readme ? readmeCard(at, ref, read) : null].filter(Boolean);
 }
 
 // latestCommit is the Files screen's commit card: the latest commit that changed a directory, by whom and when, its
@@ -275,21 +236,6 @@ function latestCommit(at, ref, dir, commit, last, commits) {
   return card({ class: "last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
     c ? h("a", { class: "last-commit-sha", href: at.commit(c.sha), "data-nav": "" }, shortSHA(c.sha)) : null, historyLink));
 }
-
-// entryRow is one of a directory's entries: a directory, which links to its listing, a file or a symlink, which
-// links to its page, or a submodule, which pins a commit of another repository; beside it the commit that last
-// changed it, and when.
-function entryRow(at, ref, e, c) {
-  const changed = c ? { message: { href: at.commit(c.sha), words: subject(c.message) }, when: { words: fromNow(c.author.at), exactly: whenExactly(c.author.at) } } : {};
-  if (e.kind === "tree") return treeRow("folder", { href: at.tree(ref, e.path), name: e.name, ...changed });
-  if (e.kind === "submodule") return treeRow("submodule", { name: e.name + " @ " + shortSHA(e.sha), title: e.name + ", a submodule at " + e.sha, ...changed });
-  return treeRow("file", { href: at.blob(ref, e.path), name: e.name, ...changed });
-}
-
-// readme is a directory's README beneath its listing, in a card titled by its name: rendered when it is Markdown,
-// else its text.
-const readme = (at, ref, f) => fileCard("file-text", h("a", { href: at.blob(ref, f.path), "data-nav": "" }, f.name), f.truncated ? "Its first 1 MiB" : "", null,
-  f.html !== undefined ? fileDocument(renderedFrame(f.html)) : fileText(f.text));
 
 // imageFile reports whether a file's name is an image's, which its page shows from its bytes.
 const imageFile = (name) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(name);

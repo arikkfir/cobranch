@@ -10,7 +10,7 @@ import { linkDialog } from "./branchissues.js";
 import { addToQueue, mergeCard, mergeDialog, mergeStatus, reviewTaskLink } from "./branchmerge.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
-import { environmentsOf } from "./environments.js";
+import { environmentsOf } from "./environment.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "./format.js";
 import { commitListRow } from "./history.js";
 import { icon } from "./icons.js";
@@ -222,7 +222,7 @@ export async function noLiveBranch({ path, at, root }, name) {
     return [];
   }
   return [emptyCard("git-branch", "No branch " + name, "No branch of this repository has had that name.",
-    secondaryButton("Branches", { size: "m", href: root, "data-nav": "" }), { titleTag: "h1" })];
+    secondaryButton("Branches", { size: "m", href: root + "/branches", "data-nav": "" }), { titleTag: "h1" })];
 }
 
 // branchItems are the rows of b's menu (Branch more-menu): its links to issues, for a viewer who may link one; its

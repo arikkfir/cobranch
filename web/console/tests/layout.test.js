@@ -147,7 +147,7 @@ test("what a phone's header leads back to", async (t) => {
   const cases = [
     { name: "nothing, at a place", path: "/acme/issues", title: "Issues", crumbs: [], want: null },
     { name: "the page above", path: "/acme/issues/ACME-2", title: "ACME-2", crumbs: [issues], want: ["Issues", "/acme/issues"] },
-    { name: "a page of a repository", path: "/acme/web/branches/main", title: "main", crumbs: [web, { label: "Branches", href: "/acme/web" }], want: ["Branches", "/acme/web"] },
+    { name: "a page of a repository", path: "/acme/web/branches/main", title: "main", crumbs: [web, { label: "Branches", href: "/acme/web/branches" }], want: ["Branches", "/acme/web/branches"] },
     { name: "the place of a page right under the organization", path: "/acme/web", title: "web", crumbs: [], want: ["Repositories", "/acme/repos"] },
     { name: "nothing, at a visitor's repositories, whose address is the organization's", path: "/acme", title: "Acme", crumbs: [], viewer: [], want: null },
     { name: "nothing, right under the organization and of no place", path: "/acme/settings", title: "Settings", crumbs: [], want: null },
