@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
+import { closeMenu } from "../public/assets/lib/menu.js";
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -38,6 +39,9 @@ for (const { name, drawn, markup } of [
   { name: "an Editable word just saved", drawn: editableWord("Name", "Acme", { field: () => null, save() {}, state: "saved" }),
     markup: `<button class="editable-word" type="button" aria-label="Name: Acme, saved" aria-busy="false" aria-haspopup="dialog" aria-expanded="false"><span>Acme</span><span class="icon" aria-hidden="true">…</span></button>` },
   { name: "an Editable word that its reader can't change", drawn: editableWord("Address", "acme", { code: true }), markup: `<span class="editable-word editable-word-code">acme</span>` },
+  { name: "an Editable word that a dialog changes", drawn: editableWord("Visibility", "private", { opens() {} }),
+    markup: `<button class="editable-word" type="button" aria-label="Visibility: private" aria-busy="false" aria-haspopup="dialog"><span>private</span></button>` },
+  { name: "Sentences", drawn: sentences(h("i"), null, h("b")), markup: `<div class="sentences"><i></i><b></b></div>` },
   { name: "a Sentence", drawn: sentence("At cobranch.example/", editableWord("Address", "acme"), "."),
     markup: `<div class="sentence"><p class="sentence-words">At cobranch.example/<span class="editable-word">acme</span>.</p><p class="sentence-refusal" role="alert"></p></div>` },
   { name: "a Word panel", drawn: wordPanel(formField("Name", textField({ size: "l" })), () => {}, () => {}),
@@ -184,11 +188,79 @@ test("a change kept within those two seconds keeps its own check for two seconds
 test("a change that is refused goes back to what the word was, and the Sentence says why until the next", async (t) => {
   const s = changedSentence(t);
   s.pick("everyone");
-  s.saves[0].refuse("Only an Owner opens it.");
+  s.saves[0].refuse("only an Owner opens it.");
   await s.settled();
   assert.deepEqual([s.says(s.readers), s.why()], ["Readers: its members", "Only an Owner opens it."]);
   s.type("Orchard");
   assert.equal(s.why(), "");
+});
+
+test("a change refused since somebody else made one shows theirs, and the next starts from it", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saved = [];
+  const refusals = [Object.assign(new Error("Somebody else changed it."), { value: "members" })];
+  const word = editableWord("Readers", "its members", { choices: [["private", "its members"], ["members", "its members and guests"], ["public", "everyone"]], save: async (value) => { saved.push(value); if (refusals.length) throw refusals.pop(); } });
+  const el = sentence("It is read by ", word, ".");
+  document.body.replaceChildren(el);
+  const pick = async (words) => { word.click(); document.body.querySelectorAll(".menu-item").find((item) => item.textContent === words).click(); await new Promise(setImmediate); };
+  await pick("everyone");
+  assert.deepEqual([word.textContent, el.querySelector(".sentence-refusal").textContent], ["its members and guests", "Somebody else changed it."]);
+  await pick("its members and guests");
+  assert.deepEqual(saved, ["public"], "picking what it is now changes nothing");
+  await pick("its members");
+  assert.deepEqual([saved, word.textContent], [["public", "private"], "its members"]);
+});
+
+test("an Editable word whose value has other words is typed as its value, and shows the words of what it becomes", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saved = [], typedFrom = [];
+  const word = editableWord("Issue key", "KF-1, KF-2", { value: "KF", wordsOf: (key) => key + "-1, " + key + "-2", save: async (key) => { saved.push(key); },
+    field: (key) => { typedFrom.push(key); return formField("Issue key", textField({ size: "l", value: key })); } });
+  document.body.replaceChildren(sentence(word));
+  const type = async (key) => {
+    word.click();
+    const form = document.body.querySelector(".word-panel");
+    form.querySelector("input").value = key;
+    form.dispatchEvent({ type: "submit", preventDefault() {} });
+    await new Promise(setImmediate);
+  };
+  await type("KF");
+  assert.deepEqual([saved, document.body.querySelector(".word-panel")], [[], null], "typing what it is changes nothing, and closes the panel");
+  await type("ACME");
+  word.click();
+  assert.deepEqual([saved, word.textContent, typedFrom], [["ACME"], "ACME-1, ACME-2", ["KF", "KF", "ACME"]]);
+});
+
+test("an Editable word that takes several saves what was added and removed as its menu closes, and keeps the last one", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saved = [];
+  const names = { google: "Google", github: "GitHub", okta: "Okta" };
+  const word = editableWord("Sign-in", "Google", { picks: Object.entries(names).map(([id, name]) => ({ id, name, checked: id === "google" })), keepOne: true, why: "One stays.",
+    wordsOf: (ids) => ids.map((id) => names[id]).join(" or "), save: async (ids, added, removed) => { saved.push([ids, added.map((one) => one.id), removed.map((one) => one.id)]); } });
+  document.body.replaceChildren(sentence(word));
+  const pick = (words) => document.body.querySelectorAll(".menu-item").find((item) => item.textContent.startsWith(words)).click();
+  word.click();
+  pick("Google");
+  closeMenu();
+  assert.deepEqual(saved, [], "the last one stays");
+  word.click();
+  pick("GitHub");
+  pick("Google");
+  closeMenu();
+  assert.equal(word.getAttribute("aria-label"), "Sign-in: GitHub, saving");
+  await new Promise(setImmediate);
+  word.click();
+  pick("Okta");
+  closeMenu();
+  await new Promise(setImmediate);
+  assert.deepEqual([saved, word.textContent], [[[["github"], ["github"], ["google"]], [["github", "okta"], ["okta"], []]], "GitHub or Okta"]);
+});
+
+test("an Editable word that a dialog changes hands it the word", () => {
+  const opened = [];
+  const word = editableWord("Visibility", "private", { opens: (el) => opened.push(el) });
+  word.click();
+  assert.deepEqual(opened, [word]);
 });
 
 test("an Editable word that is typed opens a Popover, and goes to its field", (t) => {
@@ -204,7 +276,7 @@ test("a Word panel stays open until what was typed is kept, and says why it is r
   const button = s.panel().querySelector(".button-primary");
   assert.deepEqual([s.says(s.name), s.saves[0].value, button.disabled], ["Name: Orchard, saving", "Orchard", true]);
   button.focus();
-  s.saves[0].refuse("Orchard is taken.");
+  s.saves[0].refuse("orchard is taken.");
   await s.settled();
   assert.deepEqual([s.says(s.name), said(s.panel()).words, button.disabled, s.why(), document.activeElement], ["Name: Acme", "Orchard is taken.", false, "", s.panel().querySelector("input")]);
   s.panel().dispatchEvent({ type: "submit", preventDefault() {} });

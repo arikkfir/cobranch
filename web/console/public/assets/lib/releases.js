@@ -1,8 +1,7 @@
 // What the Console makes of a Helm release's data, apart from the pages that draw it (lib/facts.js, lib/environments.js,
 // lib/deliveryroots.js): how Helm's status of a revision reads, the chart it was made from, the lines of its
 // chart's notes, what a dry run would change as one sentence, and why a delivery's release shows no notes.
-import { capitalized } from "./format.js";
-import { andList } from "./reviewerdata.js";
+import { andList, capitalized } from "./format.js";
 
 // releaseLooks are the tone and the icon of Helm's statuses of a release's revision: deployed, failed, at work, and those
 // that are over.
