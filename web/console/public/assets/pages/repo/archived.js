@@ -39,8 +39,8 @@ export const subject = ({ org, repo, path, at, rest, can }) => readArchived(path
   .then(({ data }) => archivedSubject(org, repo, path, codeLinks(org, at, data), data, can), () => null);
 export default (ctx) => archivedBranch(ctx, ctx.rest[0]);
 
-// readArchived reads the archived branch of id of the repository at path, and its ETag, once for a page and its pane's
-// subject: the one that reads second within two seconds takes what the first read, and leaves nothing to take after
+// readArchived reads the archived branch of id of the repository at path, and its ETag, once for a page and its
+// conversation: the one that reads second within two seconds takes what the first read, and leaves nothing to take after
 // it, so that a page drawn again reads it afresh.
 let cachedBranch = null;
 function readArchived(path, id) {
