@@ -6,7 +6,8 @@ import { join } from "node:path";
 
 // shellLimit is 2 once the island replaces today's sidebar, which holds 7 and so would fail every run.
 export const shellLimit = Infinity;
-const pageLimit = 3;
+// pageBudget is that of every page that the table doesn't name.
+const pageBudget = { limit: 3 };
 
 // addressParts are what the parts in angle brackets of an address in the table, such as <repo>, stand for on the demo
 // data. An ID is the * that check.js puts in its place.
@@ -25,19 +26,14 @@ function readTable(title) {
   return rows.map((cells) => Object.fromEntries(titles.map((columnTitle, n) => [columnTitle, cells[n]])));
 }
 
-// exceptions are the budgets above pageLimit that the table gives: a page's alone, and its own with its conversation
-// beside it. mostHeldCount is the most that the pages of one held in this run.
-export const exceptions = readTable("Pages over the budget").flatMap((row) => {
-  const patterns = [...row.Address.matchAll(/`([^`]+)`/g)].map(([, address]) => patternOf(address));
-  return [{ conversationShown: false, limit: Number(row.Holds) }, { conversationShown: true, limit: Number(row["With its conversation"]) }]
-    .filter(({ limit }) => limit > pageLimit).map((budget) => ({ ...budget, addresses: row.Address, patterns, mostHeldCount: 0 }));
-});
+// exceptions are the budgets above pageBudget that the table gives, each of one address: a page's alone, and its own with
+// its conversation beside it.
+export const exceptions = readTable("Pages over the budget").flatMap((row) =>
+  [...row.Address.matchAll(/`([^`]+)`/g)].flatMap(([, address]) =>
+    [{ conversationShown: false, limit: Number(row.Holds) }, { conversationShown: true, limit: Number(row["With its conversation"]) }]
+      .filter(({ limit }) => limit > pageBudget.limit).map((budget) => ({ ...budget, address, pattern: patternOf(address) }))));
 
-// limitOf answers how many requests the page at path may hold, with or without its conversation beside it, and notes that
-// it holds heldCount.
-export function limitOf(path, conversationShown, heldCount) {
-  const exception = exceptions.find((e) => e.conversationShown === conversationShown && e.patterns.some((pattern) => pattern.test(path)));
-  if (!exception) return pageLimit;
-  exception.mostHeldCount = Math.max(exception.mostHeldCount, heldCount);
-  return exception.limit;
-}
+// budgetOf is the budget of the page at path, with or without its conversation beside it, whose limit is how many
+// requests the page may hold.
+export const budgetOf = (path, conversationShown) =>
+  exceptions.find((budget) => budget.conversationShown === conversationShown && budget.pattern.test(path)) ?? pageBudget;

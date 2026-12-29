@@ -56,34 +56,39 @@ async function addressOf(context, path) {
   }
 }
 
-// open opens the Console's page at path and answers the API's paths of the requests it holds open, once it is drawn and
-// still: for two turns no read that would draw more of it is in flight, and no request started or ended. The requests
-// held at that moment are all that the page holds (docs/cobranch/designs/flow.mdx, "Held requests").
+// open opens the Console's page at path, waits until it is drawn and still, and answers heldPaths, which waits for that
+// anew, as after a key that changed the page, and answers the API's paths of the requests that the page holds open.
+// Still is that for two turns no read that would draw more of it is in flight, and no request started or ended: the
+// requests held at that moment are all that the page holds (docs/cobranch/designs/flow.mdx, "Held requests").
 export async function open(page, path) {
   const address = await addressOf(page.context(), path);
   const reads = new Set(), held = new Set();
-  let movedCount = 0, lastRequest; // how many requests started or ended, and the last to start
+  let requestEventCount = 0, lastRequest; // how many times a request started or ended, and the last to start
   page.on("request", (r) => {
     (isHeld(r) ? held : reads).add(r);
-    movedCount++;
+    requestEventCount++;
     lastRequest = r;
   });
   for (const end of ["requestfinished", "requestfailed"]) {
     page.on(end, (r) => {
       reads.delete(r);
       held.delete(r);
-      movedCount++;
+      requestEventCount++;
     });
   }
+  const heldPaths = async () => {
+    const deadline = Date.now() + drawTimeoutMs;
+    for (let stillCount = 0; stillCount < 2;) {
+      if (Date.now() > deadline) throw new Error(`not drawn within ${drawTimeoutMs / 1000} s, reading ${[...reads].map(apiPathOf).join(" ") || "nothing"}, last asked for ${apiPathOf(lastRequest)}`);
+      const countBefore = requestEventCount;
+      const drawn = await page.evaluate(pageDrawn);
+      stillCount = drawn && reads.size === 0 && requestEventCount === countBefore ? stillCount + 1 : 0;
+    }
+    return [...held].map(apiPathOf);
+  };
   await page.goto(consoleURL + address);
-  const deadline = Date.now() + drawTimeoutMs;
-  for (let stillCount = 0; stillCount < 2;) {
-    if (Date.now() > deadline) throw new Error(`not drawn within ${drawTimeoutMs / 1000} s, reading ${[...reads].map(apiPathOf).join(" ") || "nothing"}, last asked for ${apiPathOf(lastRequest)}`);
-    const countBefore = movedCount;
-    const drawn = await page.evaluate(pageDrawn);
-    stillCount = drawn && reads.size === 0 && movedCount === countBefore ? stillCount + 1 : 0;
-  }
-  return [...held].map(apiPathOf);
+  await heldPaths();
+  return heldPaths;
 }
 
 // viewerContext answers a browser context for a page's viewer, in which the scheme alone picks the colours: a theme the

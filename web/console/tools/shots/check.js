@@ -7,7 +7,7 @@
 // STACK_PORT is the stack's port, as for dev/stack.sh.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { exceptions, limitOf, shellLimit } from "./budget.js";
+import { budgetOf, exceptions, shellLimit } from "./budget.js";
 import { chromium, consoleURL, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
@@ -17,6 +17,8 @@ const undrawnPagesLimit = 8;
 // A page in the shell that follows nothing, so that every request it holds open is the shell's: that of the one
 // organization its viewer is in, as each demo user is.
 const shellPath = "/help";
+// The keys that open the conversation beside a page that has one.
+const conversationKeys = "ControlOrMeta+j";
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
@@ -53,15 +55,17 @@ const movedPaths = {
   "/acme/website/commit": "/acme/website",
   "/acme/website/secrets": "/acme/website/settings/secrets",
   "/orchard/storefront/6": "/orchard/storefront/archived/*",
+  "/orchard/storefront/6?tab=changes": "/orchard/storefront/archived/*?tab=changes",
+  "/orchard/storefront/6?tab=jobs": "/orchard/storefront/archived/*?tab=jobs",
   "/orchard/tasks/9": "/orchard/agents/*/tasks/9",
 };
 
-// withoutShell is paths, those of the requests a page and its shell hold open, without the shell's: each of these once,
-// since a page may follow a list that the shell follows too.
-function withoutShell(paths, shellPaths) {
-  const left = [...paths];
-  for (const path of shellPaths) if (left.includes(path)) left.splice(left.indexOf(path), 1);
-  return left;
+// withoutShell is heldPaths, those of the requests a page and its shell hold open, without the shell's: each of these
+// once, since a page may follow a list that the shell follows too.
+function withoutShell(heldPaths, shellPaths) {
+  const pagePaths = [...heldPaths];
+  for (const path of shellPaths) if (pagePaths.includes(path)) pagePaths.splice(pagePaths.indexOf(path), 1);
+  return pagePaths;
 }
 
 // unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
@@ -101,12 +105,17 @@ async function styleVariables() {
   return { definedNames, uses };
 }
 
-// check opens a page in a browser context of its own, so that none depends on another, and answers whether it drew, how
-// many requests it holds open besides those at shellPaths, its problems and its styles' variables.
+// holdingText says how many requests a page holds, for a line of the run.
+const holdingText = ({ paths, conversationShown }) => paths.length + (conversationShown ? " with its conversation" : "");
+
+// check opens a page in a browser context of its own, so that none depends on another, and answers its holdings, none
+// for a page that didn't draw, its problems and its styles' variables. A holding is the API's paths of the requests the
+// page holds open besides those at shellPaths, with the budget they come out of: one of the page as it opens, and one
+// with its conversation beside it, when it has one.
 async function check(browser, { user, storageState, path, colorScheme, paneOpen, shellPaths }) {
   const context = await viewerContext(browser, { storageState, colorScheme, paneOpen });
-  const problems = [];
-  let drawn = false, held = "", variables = { definedNames: [], uses: [] };
+  const holdings = [], problems = [];
+  let variables = { definedNames: [], uses: [] };
   try {
     // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
     await context.addInitScript(() => { if (window === top) sessionStorage.setItem("cobranch.console.tries", "3"); });
@@ -117,14 +126,15 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
       // The Console asks who a visitor is, and the browser logs that it got no answer.
       if (message.type() === "error" && !(user === null && url === consoleURL + "/api/v1/me")) problems.push(`${message.text()} ${url}`);
     });
-    const paths = withoutShell(await open(page, path), shellPaths);
-    drawn = true;
+    const heldPaths = await open(page, path);
     const shownPath = withoutIDs(page.url().slice(consoleURL.length));
+    const holdingNow = async () => {
+      const paths = withoutShell(await heldPaths(), shellPaths);
+      const conversationShown = await page.getByRole("complementary", { name: "Conversation" }).isVisible();
+      return { paths, conversationShown, budget: budgetOf(shownPath.split("#")[0], conversationShown) };
+    };
+    holdings.push(await holdingNow());
     if (shownPath !== withoutIDs(movedPaths[path] ?? path)) problems.push("showed " + page.url());
-    const conversationShown = await page.getByRole("complementary", { name: "Conversation" }).isVisible();
-    held = `holds ${paths.length}` + (conversationShown ? " with its conversation" : "");
-    const limit = limitOf(shownPath.split("#")[0], conversationShown, paths.length);
-    if (paths.length > limit) problems.push(`${held}, over its budget of ${limit}: ${paths.join(" ")}`);
     const missingRoles = [];
     for (const role of pathsOutsideShell.includes(path) ? ["main"] : ["banner", "navigation", "main"]) {
       if (await page.getByRole(role).count() === 0) missingRoles.push(role);
@@ -134,12 +144,21 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
     if (hash.startsWith("#message-") && !await page.locator(hash).isVisible()) problems.push("the linked message doesn't show");
     if (styledElements[path]) problems.push(...(await page.evaluate(unstyledElements, styledElements[path])).map((selector) => `its document draws no styled ${selector}`));
     variables = await page.evaluate(styleVariables);
+    // Last, since everything above is of the page as it opened.
+    if (!holdings[0].conversationShown) {
+      await page.keyboard.press(conversationKeys);
+      const holding = await holdingNow();
+      if (holding.conversationShown) holdings.push(holding);
+    }
   } catch (err) {
     problems.push(err.message);
   } finally {
     await context.close();
   }
-  return { drawn, held, problems, variables };
+  for (const holding of holdings) {
+    if (holding.paths.length > holding.budget.limit) problems.push(`holds ${holdingText(holding)}, over its budget of ${holding.budget.limit}: ${holding.paths.join(" ")}`);
+  }
+  return { holdings, problems, variables };
 }
 
 const pages = Object.values(pageSets).flatMap(({ user, paneOpen, paths }) => paths.map((path) => ({ user, paneOpen, path })));
@@ -147,6 +166,7 @@ pages.push(...modulePaths.filter((path) => !pages.some((page) => page.user === "
 
 const started = Date.now();
 const definedNames = new Set(), sourceByUsedName = new Map();
+const mostHeldCountByBudget = new Map(); // the most that a page of each budget held
 let openedCount = 0, undrawnCount = 0, problemCount = 0;
 const browser = await chromium.launch();
 try {
@@ -154,7 +174,8 @@ try {
   for (const user of new Set(pages.map((page) => page.user))) {
     const storageState = await signIn(browser, user);
     const context = await viewerContext(browser, { storageState });
-    const shellPaths = await open(await context.newPage(), shellPath);
+    const heldPaths = await open(await context.newPage(), shellPath);
+    const shellPaths = await heldPaths();
     await context.close();
     viewers.set(user, { storageState, shellPaths });
     console.log(`The shell, ${user ?? "visitor"}: holds ${shellPaths.length}`);
@@ -167,13 +188,14 @@ try {
   await Promise.all(Array.from({ length: openPagesCount }, async () => {
     for (const view of viewsLeft) {
       if (undrawnCount >= undrawnPagesLimit) break;
-      const { drawn, held, problems, variables } = await check(browser, view);
+      const { holdings, problems, variables } = await check(browser, view);
       openedCount++;
-      if (!drawn) undrawnCount++;
+      if (!holdings.length) undrawnCount++;
+      for (const { budget, paths } of holdings) mostHeldCountByBudget.set(budget, Math.max(mostHeldCountByBudget.get(budget) ?? 0, paths.length));
       variables.definedNames.forEach((name) => definedNames.add(name));
       variables.uses.forEach(([name, source]) => sourceByUsedName.set(name, source));
       problemCount += problems.length;
-      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}: ${held || "not drawn"}`, ...problems].join("\n  PROBLEM: "));
+      console.log([`${view.path}, ${view.user ?? "visitor"}, ${view.colorScheme}: ${holdings.length ? "holds " + holdings.map(holdingText).join(", ") : "not drawn"}`, ...problems].join("\n  PROBLEM: "));
     }
   }));
   if (openedCount < views.length) {
@@ -185,8 +207,12 @@ try {
       problemCount++;
       console.log(`PROBLEM: nothing defines ${name}, which ${source} uses`);
     }
-    for (const { addresses, conversationShown, limit, mostHeldCount } of exceptions) {
-      if (mostHeldCount < limit) console.log(`${addresses}${conversationShown ? " with its conversation" : ""} may hold ${limit} and held ${mostHeldCount} at most: lower its number in the design`);
+    for (const budget of exceptions) {
+      const page = budget.address + (budget.conversationShown ? " with its conversation" : ""), mostHeldCount = mostHeldCountByBudget.get(budget);
+      if (mostHeldCount === undefined) {
+        problemCount++;
+        console.log(`PROBLEM: the design gives ${page} a budget of ${budget.limit}, and no page opened is at that address`);
+      } else if (mostHeldCount < budget.limit) console.log(`${page} held ${mostHeldCount} at most, where the design gives it ${budget.limit}`);
     }
   }
   console.log(`Opened ${openedCount} of ${views.length} pages in ${Math.round((Date.now() - started) / 1000)} s: ${problemCount} problems`);
