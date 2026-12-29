@@ -19,8 +19,9 @@ export const fileCard = (glyph, name, facts, actions, ...body) => h("section", {
     actions ? h("div", { class: "file-card-actions" }, actions) : null), body);
 
 // fileDocument, fileText, filePicture and fileLink are what a File card holds in place of lines: a rendered document, a
-// text whose lines nobody counts, a picture, and the file at href that a link's target names, with note after it.
-export const fileDocument = (content) => h("div", { class: "file-card-document" }, content);
+// text whose lines nobody counts, a picture, and the file at href that a link's target names, with note after it. A
+// document is leading where it is what its page is about, as a repository's README is, and has more room around it.
+export const fileDocument = (content, { leading = false } = {}) => h("div", { class: "file-card-document" + (leading ? " file-card-document-leading" : "") }, content);
 export const fileText = (text) => h("pre", { class: "file-card-text" }, text);
 export const filePicture = (img) => h("div", { class: "file-card-picture" }, img);
 export const fileLink = (href, target, note) => h("div", { class: "file-card-link" }, icon("arrow-right"), link(target, href, { "data-nav": "" }), note);

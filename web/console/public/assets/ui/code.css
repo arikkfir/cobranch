@@ -12,7 +12,7 @@
 }
 .file-card-header { flex-wrap: wrap; }
 /* An end with a button has less room, as the button's own ground takes some. */
-.file-card-header:has(> .file-card-actions) { padding-right: var(--space-12); }
+.file-card-header:has(> .file-card-actions > :is(.button, .icon-button)) { padding-right: var(--space-12); }
 .diff-card-header:has(> button:first-child) { padding-left: var(--space-12); }
 :is(.file-card-header, .diff-card-header) > .icon { color: var(--color-fg-subtle); }
 .file-card-name { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
@@ -21,6 +21,11 @@
 .file-card-facts { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
 .file-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
 .file-card-document { padding: var(--space-24); }
+.file-card-document-leading { padding: var(--space-32) var(--space-40) var(--space-40); }
+@media screen and (max-width: 767px) {
+  .file-card-document { padding: var(--space-20) var(--space-16) var(--space-24); }
+  .file-card:has(> .file-card-document-leading) .file-card-facts { visibility: hidden; }
+}
 .file-card-text { margin: 0; padding: var(--space-24); color: var(--color-fg-default); font: var(--text-code-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
 .file-card-picture { display: grid; place-items: center; padding: var(--space-48); background: var(--color-bg-sunken); }
 .file-card-picture img { max-width: 100%; max-height: 60vh; }
