@@ -482,20 +482,20 @@ func TestCodeStoreReadsDeliveries(t *testing.T) {
 	}
 }
 
-// An environment says its branch's number, the newest branch's of the name, which it still says while it is torn down
-// after the branch is archived; one that delivers tags has none.
+// An environment says its branch's number: the live one's of the name, whichever was created last, or, while it is torn
+// down, that of the one archived last; one that delivers tags has none.
 func TestCodeStoreNumbersEnvironmentsBranches(t *testing.T) {
 	t.Parallel()
 	f := newJobsFixture(t)
 	ctx, repo := t.Context(), f.website.ID
 	_, preview := f.pushTwoDeliveries(t)
-	number := func(name string) int {
+	live := func() code.Branch {
 		t.Helper()
-		b, err := f.c.Branch(ctx, repo, name)
+		b, err := f.c.Branch(ctx, repo, "feature/login")
 		if err != nil {
 			t.Fatal(err)
 		}
-		return b.Number
+		return b
 	}
 	check := func(when string, want int) {
 		t.Helper()
@@ -508,17 +508,32 @@ func TestCodeStoreNumbersEnvironmentsBranches(t *testing.T) {
 			t.Errorf("%s: Environments(feature/login) = %+v, %v; want one of branch #%d", when, list, err, want)
 		}
 	}
-	first := number("feature/login")
-	check("while the branch is live", first)
-	f.push(t, pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: shaB, New: git.ZeroSHA}}))
-	check("once it is archived", first)
+	// Each archiving is an hour after the one before.
+	hours := 0
+	archive := func(head string) {
+		t.Helper()
+		hours++
+		p := pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: head, New: git.ZeroSHA}})
+		p.ReceivedAt = now.Add(time.Duration(hours) * time.Hour)
+		f.push(t, p)
+	}
+	first := live()
+	check("while the branch is live", first.Number)
+	archive(shaB)
+	check("once it is archived", first.Number)
 	f.push(t, pushOf(repo, f.max, "pack-3", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: git.ZeroSHA, New: shaC}},
 		commit(shaC, person("Max", "max@example.com"), shaA)), tip(t, "feature/login", "blob-1", deliveryFile))
-	if again := number("feature/login"); again == first || first == 0 {
-		t.Fatalf("the branches of the name are #%d and #%d, want two numbers", first, again)
-	} else {
-		check("once another branch took its name", again)
+	again := live()
+	if again.Number == first.Number || first.Number == 0 {
+		t.Fatalf("the branches of the name are #%d and #%d, want two numbers", first.Number, again.Number)
 	}
+	check("once another branch took its name", again.Number)
+	archive(shaC)
+	check("once that is archived too", again.Number)
+	restore := pushOf(repo, f.max, "", []git.RefUpdate{{Name: "refs/heads/feature/login", Old: git.ZeroSHA, New: shaB}})
+	restore.RestoredBranchID = first.ID
+	f.push(t, restore, tip(t, "feature/login", "blob-1", deliveryFile))
+	check("once the first is restored", first.Number)
 	if _, err := f.pool.Exec(ctx, "UPDATE environments SET branch = NULL, tag = 'v1.0.0' WHERE id = $1", preview.ID); err != nil {
 		t.Fatal(err)
 	}

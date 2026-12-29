@@ -290,7 +290,7 @@ func TestRunStoreEndsWebhookRunsTheirReceiversReport(t *testing.T) {
 		t.Errorf("RunningWebhooks() after In progress = %+v, %v, want the run", running, err)
 	}
 	report(code.AnnotationSuccessful)
-	if got, want := f.runs(t, repo), []string{"#1 deploy main@a succeeded: its webhook's receiver reported successful"}; !slices.Equal(got, want) {
+	if got, want := f.runs(t, repo), []string{"#1 deploy main@a succeeded: Deploying"}; !slices.Equal(got, want) {
 		t.Errorf("runs = %q, want %q", got, want)
 	}
 	if got := f.note(t, repo, shaA, "deploy"); got != "successful: Deploying by deploy" {
@@ -310,25 +310,28 @@ func TestRunStoreEndsWebhookRunsTheirReceiversReport(t *testing.T) {
 func TestRunStoreEndsAWebhookRunReportedBeforeItRuns(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name   string
-		status code.AnnotationStatus
-		want   string
+		name    string
+		status  code.AnnotationStatus
+		summary string
+		want    string
 	}{
-		{"Successful", code.AnnotationSuccessful, "#1 deploy main@a succeeded: its webhook's receiver reported successful"},
-		{"Failed", code.AnnotationFailed, "#1 deploy main@a failed: its webhook's receiver reported failed"},
+		{"Successful", code.AnnotationSuccessful, "Deployed", "#1 deploy main@a succeeded: Deployed"},
+		{"Failed", code.AnnotationFailed, "No room for 2 of 3 pods", "#1 deploy main@a failed: No room for 2 of 3 pods"},
+		{"Successful, without a word", code.AnnotationSuccessful, "", "#1 deploy main@a succeeded: its webhook's receiver reported successful"},
+		{"Failed, without a word", code.AnnotationFailed, " ", "#1 deploy main@a failed: its webhook's receiver reported failed"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			checkEarlyReport(t, tt.status, tt.want)
+			checkEarlyReport(t, tt.status, tt.summary, tt.want)
 		})
 	}
 }
 
-// checkEarlyReport has deploy's receiver report status while its run is queued, and checks that the run ended so, want
-// being its line, that the report named it as the cause of what it triggered, and that the controller's mark after
+// checkEarlyReport has deploy's receiver report status and summary while its run is queued, and checks that the run ended
+// so, want being its line, that the report named it as the cause of what it triggered, and that the controller's mark after
 // changed nothing.
-func checkEarlyReport(t *testing.T, status code.AnnotationStatus, want string) {
+func checkEarlyReport(t *testing.T, status code.AnnotationStatus, summary, want string) {
 	t.Helper()
 	f := newRunFixture(t)
 	ctx, repo := context.Background(), f.website.ID
@@ -336,7 +339,7 @@ func checkEarlyReport(t *testing.T, status code.AnnotationStatus, want string) {
 		commit(shaA, person("Olivia", "olivia@example.com"))), tip(t, "main", "blob-1", hookFile+followerOfDeploy))
 	run := f.claim(t)
 	hash := f.token(t, run.ID, time.Now().Add(time.Hour))
-	in := code.AnnotationInput{Name: "deploy", Status: status, Summary: "Deployed", Version: code.AnyVersion}
+	in := code.AnnotationInput{Name: "deploy", Status: status, Summary: summary, Version: code.AnyVersion}
 	if _, err := f.c.SetAnnotation(ctx, run.JobID, repo, shaA, in); err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +350,7 @@ func checkEarlyReport(t *testing.T, status code.AnnotationStatus, want string) {
 	if len(got) < 1 || got[0] != want {
 		t.Errorf("runs = %q, want %q first", got, want)
 	}
-	if got := f.note(t, repo, shaA, "deploy"); got != string(status)+": Deployed by deploy" {
+	if got := f.note(t, repo, shaA, "deploy"); got != string(status)+": "+summary+" by deploy" {
 		t.Errorf("annotation = %q, want the receiver's", got)
 	}
 	if _, _, err := f.auths.Credential(ctx, hash); !errors.Is(err, auth.ErrNotFound) {

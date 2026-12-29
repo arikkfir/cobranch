@@ -2332,52 +2332,71 @@ func (e PageViewNavigation) Valid() bool {
 
 // Defines values for PageViewPage.
 const (
-	PageViewPageAuthorize                  PageViewPage = "authorize"
-	PageViewPageConnect                    PageViewPage = "connect"
-	PageViewPageHelp                       PageViewPage = "help"
-	PageViewPageHelpComponents             PageViewPage = "help.components"
-	PageViewPageHome                       PageViewPage = "home"
-	PageViewPageOrganization               PageViewPage = "organization"
-	PageViewPageOrganizationAgent          PageViewPage = "organization.agent"
-	PageViewPageOrganizationAgentTask      PageViewPage = "organization.agent-task"
-	PageViewPageOrganizationAgents         PageViewPage = "organization.agents"
-	PageViewPageOrganizationAgentsActivity PageViewPage = "organization.agents-activity"
-	PageViewPageOrganizationAgentsQuotas   PageViewPage = "organization.agents-quotas"
-	PageViewPageOrganizationApiKeys        PageViewPage = "organization.api-keys"
-	PageViewPageOrganizationArtifacts      PageViewPage = "organization.artifacts"
-	PageViewPageOrganizationConnectedApps  PageViewPage = "organization.connected-apps"
-	PageViewPageOrganizationIssues         PageViewPage = "organization.issues"
-	PageViewPageOrganizationMembers        PageViewPage = "organization.members"
-	PageViewPageOrganizationNewRepository  PageViewPage = "organization.new-repository"
-	PageViewPageOrganizationPublication    PageViewPage = "organization.publication"
-	PageViewPageOrganizationRoles          PageViewPage = "organization.roles"
-	PageViewPageOrganizationSecrets        PageViewPage = "organization.secrets"
-	PageViewPageOrganizationSettings       PageViewPage = "organization.settings"
-	PageViewPageOrganizationTasks          PageViewPage = "organization.tasks"
-	PageViewPageOrganizationUsage          PageViewPage = "organization.usage"
-	PageViewPageOrganizationWebhooks       PageViewPage = "organization.webhooks"
-	PageViewPagePerson                     PageViewPage = "person"
-	PageViewPageRepositoryAccess           PageViewPage = "repository.access"
-	PageViewPageRepositoryAgents           PageViewPage = "repository.agents"
-	PageViewPageRepositoryArtifacts        PageViewPage = "repository.artifacts"
-	PageViewPageRepositoryBranch           PageViewPage = "repository.branch"
-	PageViewPageRepositoryBranches         PageViewPage = "repository.branches"
-	PageViewPageRepositoryChanges          PageViewPage = "repository.changes"
-	PageViewPageRepositoryCode             PageViewPage = "repository.code"
-	PageViewPageRepositoryCommit           PageViewPage = "repository.commit"
-	PageViewPageRepositoryCommits          PageViewPage = "repository.commits"
-	PageViewPageRepositoryEnvironments     PageViewPage = "repository.environments"
-	PageViewPageRepositoryFile             PageViewPage = "repository.file"
-	PageViewPageRepositoryIssues           PageViewPage = "repository.issues"
-	PageViewPageRepositoryMirrors          PageViewPage = "repository.mirrors"
-	PageViewPageRepositoryPublication      PageViewPage = "repository.publication"
-	PageViewPageRepositoryRuns             PageViewPage = "repository.runs"
-	PageViewPageRepositorySecrets          PageViewPage = "repository.secrets"
-	PageViewPageRepositorySettings         PageViewPage = "repository.settings"
-	PageViewPageRepositoryWebhooks         PageViewPage = "repository.webhooks"
-	PageViewPageSettings                   PageViewPage = "settings"
-	PageViewPageSignIn                     PageViewPage = "sign-in"
-	PageViewPageWelcome                    PageViewPage = "welcome"
+	PageViewPageAuthorize                     PageViewPage = "authorize"
+	PageViewPageConnect                       PageViewPage = "connect"
+	PageViewPageHelp                          PageViewPage = "help"
+	PageViewPageHelpComponents                PageViewPage = "help.components"
+	PageViewPageHome                          PageViewPage = "home"
+	PageViewPageOrganization                  PageViewPage = "organization"
+	PageViewPageOrganizationActivity          PageViewPage = "organization.activity"
+	PageViewPageOrganizationAgent             PageViewPage = "organization.agent"
+	PageViewPageOrganizationAgentConversation PageViewPage = "organization.agent-conversation"
+	PageViewPageOrganizationAgentIssues       PageViewPage = "organization.agent-issues"
+	PageViewPageOrganizationAgentSetup        PageViewPage = "organization.agent-setup"
+	PageViewPageOrganizationAgentTask         PageViewPage = "organization.agent-task"
+	PageViewPageOrganizationAgentTasks        PageViewPage = "organization.agent-tasks"
+	PageViewPageOrganizationAgents            PageViewPage = "organization.agents"
+	PageViewPageOrganizationAgentsActivity    PageViewPage = "organization.agents-activity"
+	PageViewPageOrganizationAgentsQuotas      PageViewPage = "organization.agents-quotas"
+	PageViewPageOrganizationApiKeys           PageViewPage = "organization.api-keys"
+	PageViewPageOrganizationArtifact          PageViewPage = "organization.artifact"
+	PageViewPageOrganizationArtifacts         PageViewPage = "organization.artifacts"
+	PageViewPageOrganizationConnectedApps     PageViewPage = "organization.connected-apps"
+	PageViewPageOrganizationConversation      PageViewPage = "organization.conversation"
+	PageViewPageOrganizationIssues            PageViewPage = "organization.issues"
+	PageViewPageOrganizationMembers           PageViewPage = "organization.members"
+	PageViewPageOrganizationMonth             PageViewPage = "organization.month"
+	PageViewPageOrganizationNewRepository     PageViewPage = "organization.new-repository"
+	PageViewPageOrganizationPublication       PageViewPage = "organization.publication"
+	PageViewPageOrganizationRepositories      PageViewPage = "organization.repositories"
+	PageViewPageOrganizationRoles             PageViewPage = "organization.roles"
+	PageViewPageOrganizationSecrets           PageViewPage = "organization.secrets"
+	PageViewPageOrganizationSettings          PageViewPage = "organization.settings"
+	PageViewPageOrganizationTasks             PageViewPage = "organization.tasks"
+	PageViewPageOrganizationUsage             PageViewPage = "organization.usage"
+	PageViewPageOrganizationWebhooks          PageViewPage = "organization.webhooks"
+	PageViewPagePerson                        PageViewPage = "person"
+	PageViewPageRepositoryAccess              PageViewPage = "repository.access"
+	PageViewPageRepositoryAgents              PageViewPage = "repository.agents"
+	PageViewPageRepositoryArtifacts           PageViewPage = "repository.artifacts"
+	PageViewPageRepositoryBranch              PageViewPage = "repository.branch"
+	PageViewPageRepositoryBranches            PageViewPage = "repository.branches"
+	PageViewPageRepositoryChanges             PageViewPage = "repository.changes"
+	PageViewPageRepositoryCode                PageViewPage = "repository.code"
+	PageViewPageRepositoryCommit              PageViewPage = "repository.commit"
+	PageViewPageRepositoryCommits             PageViewPage = "repository.commits"
+	PageViewPageRepositoryConversation        PageViewPage = "repository.conversation"
+	PageViewPageRepositoryDelivery            PageViewPage = "repository.delivery"
+	PageViewPageRepositoryEnvironment         PageViewPage = "repository.environment"
+	PageViewPageRepositoryEnvironments        PageViewPage = "repository.environments"
+	PageViewPageRepositoryFile                PageViewPage = "repository.file"
+	PageViewPageRepositoryHome                PageViewPage = "repository.home"
+	PageViewPageRepositoryIssues              PageViewPage = "repository.issues"
+	PageViewPageRepositoryMirrors             PageViewPage = "repository.mirrors"
+	PageViewPageRepositoryPublication         PageViewPage = "repository.publication"
+	PageViewPageRepositoryRun                 PageViewPage = "repository.run"
+	PageViewPageRepositoryRuns                PageViewPage = "repository.runs"
+	PageViewPageRepositorySecrets             PageViewPage = "repository.secrets"
+	PageViewPageRepositorySettings            PageViewPage = "repository.settings"
+	PageViewPageRepositoryWebhooks            PageViewPage = "repository.webhooks"
+	PageViewPageSettings                      PageViewPage = "settings"
+	PageViewPageSettingsArtifacts             PageViewPage = "settings.artifacts"
+	PageViewPageSettingsConnectedApps         PageViewPage = "settings.connected-apps"
+	PageViewPageSettingsSessions              PageViewPage = "settings.sessions"
+	PageViewPageSettingsSshKeys               PageViewPage = "settings.ssh-keys"
+	PageViewPageSettingsTokens                PageViewPage = "settings.tokens"
+	PageViewPageSignIn                        PageViewPage = "sign-in"
+	PageViewPageWelcome                       PageViewPage = "welcome"
 )
 
 // Valid indicates whether the value is a known member of the PageViewPage enum.
@@ -2395,9 +2414,19 @@ func (e PageViewPage) Valid() bool {
 		return true
 	case PageViewPageOrganization:
 		return true
+	case PageViewPageOrganizationActivity:
+		return true
 	case PageViewPageOrganizationAgent:
 		return true
+	case PageViewPageOrganizationAgentConversation:
+		return true
+	case PageViewPageOrganizationAgentIssues:
+		return true
+	case PageViewPageOrganizationAgentSetup:
+		return true
 	case PageViewPageOrganizationAgentTask:
+		return true
+	case PageViewPageOrganizationAgentTasks:
 		return true
 	case PageViewPageOrganizationAgents:
 		return true
@@ -2407,17 +2436,25 @@ func (e PageViewPage) Valid() bool {
 		return true
 	case PageViewPageOrganizationApiKeys:
 		return true
+	case PageViewPageOrganizationArtifact:
+		return true
 	case PageViewPageOrganizationArtifacts:
 		return true
 	case PageViewPageOrganizationConnectedApps:
+		return true
+	case PageViewPageOrganizationConversation:
 		return true
 	case PageViewPageOrganizationIssues:
 		return true
 	case PageViewPageOrganizationMembers:
 		return true
+	case PageViewPageOrganizationMonth:
+		return true
 	case PageViewPageOrganizationNewRepository:
 		return true
 	case PageViewPageOrganizationPublication:
+		return true
+	case PageViewPageOrganizationRepositories:
 		return true
 	case PageViewPageOrganizationRoles:
 		return true
@@ -2451,15 +2488,25 @@ func (e PageViewPage) Valid() bool {
 		return true
 	case PageViewPageRepositoryCommits:
 		return true
+	case PageViewPageRepositoryConversation:
+		return true
+	case PageViewPageRepositoryDelivery:
+		return true
+	case PageViewPageRepositoryEnvironment:
+		return true
 	case PageViewPageRepositoryEnvironments:
 		return true
 	case PageViewPageRepositoryFile:
+		return true
+	case PageViewPageRepositoryHome:
 		return true
 	case PageViewPageRepositoryIssues:
 		return true
 	case PageViewPageRepositoryMirrors:
 		return true
 	case PageViewPageRepositoryPublication:
+		return true
+	case PageViewPageRepositoryRun:
 		return true
 	case PageViewPageRepositoryRuns:
 		return true
@@ -2470,6 +2517,16 @@ func (e PageViewPage) Valid() bool {
 	case PageViewPageRepositoryWebhooks:
 		return true
 	case PageViewPageSettings:
+		return true
+	case PageViewPageSettingsArtifacts:
+		return true
+	case PageViewPageSettingsConnectedApps:
+		return true
+	case PageViewPageSettingsSessions:
+		return true
+	case PageViewPageSettingsSshKeys:
+		return true
+	case PageViewPageSettingsTokens:
 		return true
 	case PageViewPageSignIn:
 		return true
@@ -5202,7 +5259,7 @@ type Environment struct {
 	// Branch The branch's short name; absent for an environment that delivers tags, which has no branch.
 	Branch *string `json:"branch,omitempty"`
 
-	// BranchNumber The branch's running number in the repository, such as 412 for kfirs/website#412, which finds it once archived too, while the environment is torn down; absent for an environment that delivers tags, and for a candidate of the merge queue.
+	// BranchNumber The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; absent for an environment that delivers tags, and for a candidate of the merge queue.
 	BranchNumber *int32 `json:"branchNumber,omitempty"`
 
 	// Candidate The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other. Cobranch keeps it after the hidden branch is gone.

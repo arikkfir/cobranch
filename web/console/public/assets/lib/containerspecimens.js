@@ -8,9 +8,9 @@ import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
-  pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "./ui/containers.js";
+  pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { formField, textField } from "./ui/forms.js";
+import { editableWord, formField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
 
@@ -35,6 +35,9 @@ const commit = () => listRow({ lead: personAvatar("Noa Levi", { size: 24 }), tit
 const facts = () => [fact("Reviews", "1 approval"), fact("Namespace", "storefront-main", { code: true }), fact("Assignee", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" }))];
 const noFile = () => cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it.");
 const shot = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#eaf1ff" d="M0 0h48v32H0z"/></svg>');
+// asIs keeps a value of a Settings card's Sentences, which typedName types, for as long as the page is open.
+const asIs = async () => {};
+const typedName = (value) => formField("Its value", textField({ size: "l", value }));
 // said is what happened at an Event's time.
 const said = (at, words) => ({ at, words, exactly: words });
 
@@ -71,6 +74,15 @@ export const containerSpecimens = (section) => [
       ["Cards in a card", card({ title: "ACME-42" }, factsOf(facts()), card({ title: "Files" }, noFile()), card({ title: "Relations", meta: "1 issue", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf(commit())))],
       ["A document’s cards", card({}, fileDocument(renderedFrame("<h2>Where to clone from</h2>" + card({ title: "Clone", meta: "over HTTPS" },
         cardBody("Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")).outerHTML)))])),
+  section("Settings cards", "One part of the settings: its title over a line on what it is about, with what can be done here at the end of the header. It holds what the part is set to as Sentences, or how it stands as a Status sentence, over rows of what it knows. Its foot says what else there is to know, and may end in an action.",
+    [["Settings card", "settingsCard()"]],
+    states(["Sentences", settingsCard({ title: "General", about: "What the organization is called, and who finds it.", foot: "Deleting the organization removes its repositories, issues and artifacts for good. It asks for its name first.", footAction: destructiveButton("Delete organization") },
+      sentences(sentence("It is called ", editableWord("Name", "Acme", { save: asIs, field: typedName }), ", and its address is ", editableWord("Address", "cobranch.example/acme", { code: true, save: asIs, field: typedName }), "."),
+        sentence("It is ", editableWord("Visibility", "private", { opens() {} }), ": only its members see that it exists.")))],
+      ["Rows under a state", settingsCard({ title: "Going public", about: "Before the organization opens to everyone, Cobranch reads what it would publish for secrets. You decide each finding.", actions: [ghostButton("Preview as a visitor", { size: "m", glyph: "eye" }), secondaryButton("Check again", { size: "m" })],
+        foot: "Each repository checks its own history, under its Publication." }, statusSentence("warning", "circle-alert", "1 finding to decide.", "Checked 2 hours ago, by you. Mark it fixed, or dismiss it."),
+      listOf([listRow({ glyph: "triangle-alert", title: "npm token", meta: "ACME-38, a comment in its chat · Pattern npm-token", wrapped: true }, secondaryButton("Decide", { menu: true })),
+        listRow({ glyph: "circle-check", title: "Its history", meta: "1,204 files, 312 commit messages and 4 annotated tags", wrapped: true }, statusWord("success", "circle-check", "Clean"))], { flush: true }))])),
   section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when.",
     [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow()"]],
     states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],

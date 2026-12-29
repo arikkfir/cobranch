@@ -258,11 +258,13 @@ function environmentName(e) {
 
 // archivedDeliveries is an archived branch's Environment tab: the deliveries of commits and teardowns to every
 // environment it had, newest first, the teardowns its archiving queued among them; or that it had none. Nobody starts
-// one there. It follows the first page with ctx.follow(path, tag).
+// one there. It follows the first page with ctx.follow(path, tag) until every environment there is torn down, after which
+// none has another delivery.
 export async function archivedDeliveries(ctx, b) {
   const deliveries = ctx.path + "/archived-branches/" + b.id + "/deliveries?" + new URLSearchParams([["kind", "deliver"], ["kind", "teardown"]]);
   const first = await apiPage(deliveries);
-  ctx.follow(deliveries, first.tag);
+  const newest = new Map(first.data.deliveries.toReversed().map((d) => [d.environmentID, d]));
+  if ([...newest.values()].some((d) => d.kind !== "teardown" || d.state !== "succeeded")) ctx.follow(deliveries, first.tag);
   if (!first.data.deliveries.length) return [emptyCard("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
   return [card({ title: "Environments", meta: "Torn down when the branch was archived", class: "environment-card", "aria-label": "Deliveries of " + b.name },
     deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false))];
