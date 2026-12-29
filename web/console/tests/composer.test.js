@@ -105,6 +105,19 @@ test("an agent picked in the @ menu is asked, and a person isn't", async (t) => 
   }
 });
 
+test("the @ menu stands over the composer, and is as wide", async () => {
+  setAgents({ slug: "acme" }, [builder], true);
+  document.documentElement.clientWidth = 1440;
+  const { form, text } = await writing();
+  Object.assign(form, { left: 1100, top: 700, offsetWidth: 296, offsetHeight: 120 });
+  Object.assign(text, { value: "@bu", selectionStart: 3, selectionEnd: 3 });
+  text.focus();
+  text.dispatchEvent(new Event("input"));
+  await settled();
+  const { left, top, bottom, width } = body.querySelector(".ask-menu").style;
+  assert.deepEqual({ left, top, bottom, width }, { left: "1100px", top: "auto", bottom: "204px", width: "296px" });
+});
+
 test("sending a message", async (t) => {
   const cases = [
     { name: "words", words: "Fix it.", want: { posted: [{ body: "Fix it." }], left: "" } },

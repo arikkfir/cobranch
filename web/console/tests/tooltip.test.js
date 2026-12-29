@@ -109,6 +109,7 @@ test("what closes a tooltip, and what keeps it", async (t) => {
     { name: "Escape", act: () => fire(body, "keydown", { key: "Escape" }), want: null },
     { name: "another key", act: () => fire(body, "keydown", { key: "a" }), want: "Copy" },
     { name: "a press", act: () => fire(copy, "pointerdown"), want: null },
+    { name: "a focus that goes nowhere else", act: () => fire(copy, "focusout"), want: null },
     { name: "a mouse that leaves the page", act: () => fire(document.documentElement, "pointerleave"), want: null },
     { name: "a mouse that moves in what it is of", act: () => point(copy.firstChild, { millis: 1000 }), want: "Copy" },
     { name: "a mouse that moves onto it", act: () => { point(body, { y: 30, millis: 99 }); point(body, { y: 40, millis: 1000 }); }, want: "Copy" },
@@ -159,17 +160,18 @@ test("a row whose words are cut says them whole, to a mouse and to the keyboard,
     { name: "cut, with a title", title: "Protected", width: 300, want: "Protected" },
   ];
   for (const { name, title, width, want } of cases) {
-    await t.test(name, () => {
-      closeMenu();
-      const el = menuItem("release/2026-12-the-long-one", { title });
-      Object.assign(el.querySelector(".menu-item-words"), { scrollWidth: width, clientWidth: 200 });
-      body.replaceChildren(menu("Branches", el), after);
-      for (const reach of [() => { fire(el, "pointerenter"); point(el); }, () => { el.focus(); wait(400); }]) {
+    const ways = { "a mouse": (el) => { fire(el, "pointerenter"); point(el); }, "the keyboard": (el) => { el.focus(); wait(400); } };
+    for (const [by, reach] of Object.entries(ways)) {
+      await t.test(name + ", reached by " + by, () => {
+        closeMenu();
         fire(body, "pointerdown");
-        reach();
+        const el = menuItem("release/2026-12-the-long-one", { title });
+        Object.assign(el.querySelector(".menu-item-words"), { scrollWidth: width, clientWidth: 200 });
+        body.replaceChildren(menu("Branches", el), after);
+        reach(el);
         assert.equal(said(), want);
-      }
-    });
+      });
+    }
   }
 });
 

@@ -99,17 +99,18 @@ test("a row's tooltip says its label while it doesn't show whole", async (t) => 
   const place = (items) => navItem({ slug: "acme" }, "x", { nav: { label: "Overview", icon: "home", items } }, false);
   const item = (title) => subItem({ key: "k", label: "Overview", href: "/acme/x", title });
   const cases = [
-    { name: "a place", row: place(), cut: false, title: null },
-    { name: "a place on the rail", row: place(), cut: true, title: "Overview" },
-    { name: "a section on the rail", row: place(() => []), cut: true, title: null },
-    { name: "an item", row: item(), cut: false, title: null },
-    { name: "an item that is cut", row: item(), cut: true, title: "Overview" },
-    { name: "an item whose title says more", row: item("Overview, now"), cut: false, title: "Overview, now" },
+    { name: "a place", draw: () => place(), cut: false, title: null },
+    { name: "a place on the rail", draw: () => place(), cut: true, title: "Overview" },
+    { name: "a section on the rail", draw: () => place(() => []), cut: true, title: null },
+    { name: "an item", draw: () => item(), cut: false, title: null },
+    { name: "an item that is cut", draw: () => item(), cut: true, title: "Overview" },
+    { name: "an item whose title says more", draw: () => item("Overview, now"), cut: false, title: "Overview, now" },
   ];
-  for (const { name, row, cut, title } of cases) {
+  for (const { name, draw, cut, title } of cases) {
     await t.test(name, () => {
-      Object.assign(row.children[1], { scrollWidth: 80, clientWidth: cut ? 1 : 80 });
       for (const reach of ["pointerenter", "focus"]) {
+        const row = draw();
+        Object.assign(row.children[1], { scrollWidth: 80, clientWidth: cut ? 1 : 80 });
         row.listeners.get(reach)?.({ currentTarget: row });
         assert.equal(row.getAttribute("title"), title, reach);
       }
