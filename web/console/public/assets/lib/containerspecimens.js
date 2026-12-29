@@ -10,7 +10,7 @@ import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { editableWord, formField, sentence, sentences, textField } from "./ui/forms.js";
+import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
 
@@ -48,8 +48,8 @@ const report = (attrs) => listRow({ lead: statusDisc("success", "activity"), tit
 // ran is a run in a repository's Jobs, a row of a list that stacks.
 const ran = (attrs) => listRow({ lead: statusDisc("success", "circle-check"), title: "ci/test", number: "#1481", code: true, href: "#", meta: [icon("git-branch"), " feature/search ", iconButton("copy", "Copy branch name"), " \u00b7 9f3c2e1"],
   face: principalFace(personAvatar("Noa Levi", { alone: true })), words: "312 tests passed", ...attrs }, rowAside(statusWord("success", null, "Passed"), { width: "word" }), rowAside([h("span", {}, "3m 38s"), h("span", {}, "waited 14s \u00b7 9 min ago")], { width: "times" }));
-const covered = (kind, word, tone, title, text) => coverCard({ kind, title, href: kind === "listed" ? null : "#", text, marks: [pill(word, { tone }), h("code", {}, "storefront")],
-  end: kind === "listed" ? statusWord("neutral", "lock", "Listed", { size: "s" }) : statusWord("neutral", "building-2", "Organization", { size: "s" }), foot: [personAvatar("Noa Levi", { size: 20 }), "Noa Levi"], when: "v3 · 2 h ago" });
+const covered = (kind, word, tone, title, text, attrs) => coverCard({ kind, title, href: kind === "listed" ? null : "#", text, marks: [pill(word, { tone }), h("code", {}, "storefront")],
+  end: kind === "listed" ? statusWord("neutral", "lock", "Listed", { size: "s" }) : statusWord("neutral", "building-2", "Organization", { size: "s" }), foot: [personAvatar("Noa Levi", { size: 20 }), "Noa Levi"], when: "v3 · 2 h ago", ...attrs });
 
 // containerSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const containerSpecimens = (section) => [
@@ -74,7 +74,7 @@ export const containerSpecimens = (section) => [
       ["Cards in a card", card({ title: "ACME-42" }, factsOf(facts()), card({ title: "Files" }, noFile()), card({ title: "Relations", meta: "1 issue", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf(commit())))],
       ["A document’s cards", card({}, fileDocument(renderedFrame("<h2>Where to clone from</h2>" + card({ title: "Clone", meta: "over HTTPS" },
         cardBody("Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")).outerHTML)))])),
-  section("Settings cards", "One part of the settings: its title over a line on what it is about, with what can be done here at the end of the header. It holds what the part is set to as Sentences, or how it stands as a Status sentence, over rows of what it knows. Its foot says what else there is to know, and may end in an action.",
+  section("Settings cards", "One part of the settings: its title over a line on what it is about, with what can be done here at the end of the header. It holds what the part is set to as Sentences, or how it stands as a Status sentence, over rows of what it knows. It may be those rows alone, with a Search field in the header once they are too many to read at a glance. Its foot says what else there is to know, and may end in an action.",
     [["Settings card", "settingsCard()"]],
     states(["Sentences", settingsCard({ title: "General", about: "What the organization is called, and who finds it.", foot: "Deleting the organization removes its repositories, issues and artifacts for good. It asks for its name first.", footAction: destructiveButton("Delete organization") },
       sentences(sentence("It is called ", editableWord("Name", "Acme", { save: asIs, field: typedName }), ", and its address is ", editableWord("Address", "cobranch.example/acme", { code: true, save: asIs, field: typedName }), "."),
@@ -82,7 +82,10 @@ export const containerSpecimens = (section) => [
       ["Rows under a state", settingsCard({ title: "Going public", about: "Before the organization opens to everyone, Cobranch reads what it would publish for secrets. You decide each finding.", actions: [ghostButton("Preview as a visitor", { size: "m", glyph: "eye" }), secondaryButton("Check again", { size: "m" })],
         foot: "Each repository checks its own history, under its Publication." }, statusSentence("warning", "circle-alert", "1 finding to decide.", "Checked 2 hours ago, by you. Mark it fixed, or dismiss it."),
       listOf([listRow({ glyph: "triangle-alert", title: "npm token", meta: "ACME-38, a comment in its chat · Pattern npm-token", wrapped: true }, secondaryButton("Decide", { menu: true })),
-        listRow({ glyph: "circle-check", title: "Its history", meta: "1,204 files, 312 commit messages and 4 annotated tags", wrapped: true }, statusWord("success", "circle-check", "Clean"))], { flush: true }))])),
+        listRow({ glyph: "circle-check", title: "Its history", meta: "1,204 files, 312 commit messages and 4 annotated tags", wrapped: true }, statusWord("success", "circle-check", "Clean"))], { flush: true }))],
+      ["Rows alone", settingsCard({ title: "Members", about: "People, and what they may do.", actions: [searchField("Filter people", () => {}), primaryButton("Invite someone", { size: "l", glyph: "plus" })] },
+        listOf([listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · joined Dec 2026", wrapped: true }, valueButton("Member, Release manager", { size: "xs", menu: true }), iconButton("ellipsis", "More for Noa Levi", { "aria-haspopup": "menu" })),
+          listRow({ lead: personAvatar("Dana Mor", { size: 32 }), title: "Dana Mor", meta: "dana · joined Nov 2026", wrapped: true }, rowAside("Guest"))], { flush: true }))])),
   section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when.",
     [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow()"]],
     states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],
@@ -107,7 +110,8 @@ export const containerSpecimens = (section) => [
     [["Cover", "cover()"], ["Cover card", "coverCard() coverCards()"]],
     states(["Each kind", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker"), covered("diagram", "Diagram", "warning", "From a push to production", "Every stop of a branch, and who waits at it"),
       covered("report", "Report", "success", "Load test report", "500 pushes a minute for an hour"), covered("page", "Page", "neutral", "The merge queue, step by step", "What the queue does with a branch"),
-      covered("file", "File", "neutral", "Load test, 500 pushes a minute", "The raw figures of an hour"), covered("listed", "Document", "info", "Salaries, 2027", "You may see that it exists, not open it.")])])),
+      covered("file", "File", "neutral", "Load test, 500 pushes a minute", "The raw figures of an hour"), covered("listed", "Document", "info", "Salaries, 2027", "You may see that it exists, not open it.")])],
+      ["Hover", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker", { "data-held": "hover" })])])),
   section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
     [["Fact", "factsOf() fact() mixedValue()"]],
     states(["Default", card({}, factsOf(facts(),

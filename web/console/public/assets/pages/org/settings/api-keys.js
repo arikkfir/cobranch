@@ -66,7 +66,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
       cell(cellLines(k.name, hint ? h("code", {}, "cbk_…" + hint) : null)),
       cell(keyGone ? revokedAt ? pill("Revoked", { glyph: "ban" }) : pill("Expired", { glyph: "circle-x" })
         : grants ? rolesMenu(k.roles, "The roles " + k.name + " holds", (grantedRoles, revokedRoles) =>
-          saveRoles(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path + "/" + k.id + "/roles", { roleID: r.id }), (r) => api("DELETE", path + "/" + k.id + "/roles/" + r.id))), true)
+          saveRoles(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path + "/" + k.id + "/roles", { roleID: r.id }), (r) => api("DELETE", path + "/" + k.id + "/roles/" + r.id))), { keepOne: true })
           : k.roles.length ? k.roles.map((r) => pill(r.name, { tone: "info" })) : cellNothing("No role")),
       mutedCell(when(k.createdAt)),
       mutedCell(keyGone ? (revokedAt ? "revoked " + ago(revokedAt) : "expired " + ago(newest(k, (s) => s.expiresAt))) : usedAt ? ago(usedAt) : "never"),

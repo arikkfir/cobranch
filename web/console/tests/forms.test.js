@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
-import { checkbox, clearSearch, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -57,6 +57,15 @@ for (const { name, drawn, markup } of [
     markup: `<div class="form-field" role="group" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">Body</span><input aria-label="Name"></input><input aria-label="Value"></input><div class="form-field-help" aria-live="polite" id="form-2">Up to four.</div></div>` },
   { name: "a Form field of Options, one of which is picked", drawn: optionsField("How", [option(radio({ name: "how" }), "Squash")], null, { role: "radiogroup" }),
     markup: `<div class="form-field form-field-options" role="radiogroup" aria-labelledby="form-1" aria-describedby="form-2"><span class="form-field-label" id="form-1">How</span><label class="option"><input class="radio" type="radio" name="how"></input><span>Squash</span></label><div class="form-field-help" aria-live="polite" id="form-2"></div></div>` },
+  { name: "Form fields side by side, whose help describes the control of each", drawn: fieldRow([formField("Name", input({ name: "name" })), formField("Role", select([["r1", "Member"]]))], ["Unique here. ", h("i")]),
+    markup: `<div class="form-row"><div class="form-field"><label class="form-field-label" for="form-1">Name</label><input name="name" id="form-1" aria-describedby="form-2 form-3"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>`
+      + `<div class="form-field"><label class="form-field-label" for="form-4">Role</label><div class="field-select"><select class="field field-s" id="form-4" aria-describedby="form-5 form-3"><option value="r1">Member</option></select><span class="icon" aria-hidden="true">…</span></div><div class="form-field-help" aria-live="polite" id="form-5"></div></div>`
+      + `<p class="form-field-help" aria-live="polite" id="form-3">Unique here. <i></i></p></div>` },
+  { name: "Form fields side by side, whose help describes a group of controls, or of none, as a whole", drawn: fieldRow([groupField("How", radio({ name: "how" })), groupField("Body", "Nothing yet.")], "Of each push."),
+    markup: `<div class="form-row"><div class="form-field" role="group" aria-labelledby="form-1" aria-describedby="form-2 form-3"><span class="form-field-label" id="form-1">How</span><input class="radio" type="radio" name="how"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>`
+      + `<div class="form-field" role="group" aria-labelledby="form-4" aria-describedby="form-5 form-3"><span class="form-field-label" id="form-4">Body</span>Nothing yet.<div class="form-field-help" aria-live="polite" id="form-5"></div></div>`
+      + `<p class="form-field-help" aria-live="polite" id="form-3">Of each push.</p></div>` },
+  { name: "Form fields side by side, with no help on them all", drawn: fieldRow([h("div", { class: "form-field" })]), markup: `<div class="form-row"><div class="form-field"></div></div>` },
   { name: "a Search field, which is as high as today's pages, and named by what it finds", drawn: searchField("Find a repository", () => {}, { value: "web", maxlength: 200, class: "repositories-search" }),
     markup: `<div class="search-field search-field-s repositories-search"><span class="icon" aria-hidden="true">…</span><input type="search" placeholder="Find a repository" aria-label="Find a repository" value="web" maxlength="200"></input>`
       + `<button class="icon-button icon-button-ghost icon-button-28 search-field-clear" type="button" aria-label="Clear" title="Clear"><span class="icon" aria-hidden="true">…</span></button></div>` },
@@ -104,6 +113,24 @@ test("a Copy field copies its value and says so for two seconds, or selects it w
   clipboard.writeText = async () => { throw new Error("denied"); };
   await press(copyField("cbk_2"));
   assert.equal(selected, "cbk_2");
+});
+
+test("a Copy button copies the lines it is given, or selects those shown where the clipboard refuses", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const clipboard = { writeText: async (text) => { clipboard.text = text; } };
+  let selected = null;
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true });
+  globalThis.getSelection = () => ({ selectAllChildren: (el) => { selected = el; } });
+  const lines = "git branch -M main\ngit push -u origin main", shown = h("pre", {}, lines);
+  const button = copyButton(lines, shown);
+  const press = async () => { button.click(); await new Promise(setImmediate); };
+  await press();
+  assert.deepEqual([clipboard.text, button.textContent, selected], [lines, "Copied", null]);
+  t.mock.timers.tick(2000);
+  assert.equal(button.textContent, "Copy");
+  clipboard.writeText = async () => { throw new Error("denied"); };
+  await press();
+  assert.equal(selected, shown);
 });
 
 // A Sentence whose words change, one picked and one typed: their saves wait in saves, for the test to keep or refuse.

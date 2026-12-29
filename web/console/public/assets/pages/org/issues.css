@@ -2,7 +2,7 @@
    and an issue's page, its main column and its description beside its properties; the components draw everything
    else. */
 .new-issue { max-width: var(--form-card-width); }
-.issue-columns { display: flex; align-items: flex-start; gap: var(--space-24); }
+.issue-columns { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-24); }
 .issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--aside-width); }
 .issue-assign { width: 100%; }
@@ -86,10 +86,9 @@
 .epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100dvh - var(--inset-top) - var(--inset-bottom) - 256px)); }
 /* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
 .epic-meter { padding: var(--space-12) var(--space-16) var(--space-16); }
-@media (max-width: 1100px) {
-  .issue-columns { flex-direction: column; align-items: stretch; }
-  .issue-side { width: auto; }
-}
+/* The properties go under the rest in a narrow window, and beside a conversation that leaves the two too little room. */
+@media (max-width: 1100px) { .issue-main, .issue-side { flex: 1 0 100%; } }
+@container (max-width: 760px) { .issue-main, .issue-side { flex: 1 0 100%; } }
 @media screen and (max-width: 1100px) {
   .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
     box-shadow: var(--shadow-floating); }

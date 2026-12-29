@@ -56,7 +56,7 @@ type Run struct {
 	// other run, and before the task is assigned.
 	TaskNumber int64
 	State      jobs.State
-	// Reason says why it waits, failed or was cancelled.
+	// Reason says why it waits, failed or was cancelled, or how it succeeded, in its job's own words where it said some.
 	Reason string
 	// StartProblem is its start, which the controller tried and failed and tries again, while it is queued; nil
 	// without one.

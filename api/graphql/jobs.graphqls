@@ -96,7 +96,7 @@ type Run {
   "The audiences it was issued ID tokens for, in order; null in a list of runs, for a run issued none, and to a visitor."
   idTokenAudiences: [String!]
   state: RunState!
-  "Why it waits, failed or was cancelled, or what its job said of itself, which a failure's reason follows; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on."
+  "Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on."
   reason: String!
   "Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; null without one."
   startProblem: StartProblem

@@ -412,6 +412,7 @@ func TestRunStoreKeepsWhatAJobSaid(t *testing.T) {
 		{name: "more than fits beside the reason", summary: long, state: jobs.StateFailed, reason: "its pod vanished", want: cut + " Its pod vanished"},
 		{name: "a link alone", link: report, state: jobs.StateSucceeded, reason: "succeeded", want: "succeeded", wanted: "Succeeded"},
 		{name: "nothing", summary: summaryRunning, state: jobs.StateFailed, reason: "its pod vanished", want: "its pod vanished", wanted: "Its pod vanished"},
+		{name: "nothing, and a reason that starts outside ASCII", summary: summaryRunning, state: jobs.StateFailed, reason: "échec", want: "échec", wanted: "Échec"},
 		{name: "nothing, once its pod couldn't start", summary: prefixCantStart + "no room", state: jobs.StateFailed, reason: "its pod vanished",
 			want: "its pod vanished", wanted: "Its pod vanished"},
 	}

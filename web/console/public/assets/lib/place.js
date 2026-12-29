@@ -10,7 +10,7 @@
 // entry keeps its state. With it is how much the page had read of each list that reads on as it scrolls, or a page that
 // opens would end above the place.
 //
-// Other fragments are others' to open: a message's and a thread's (lib/pane.js, lib/diff.js), a file's lines (lib/code.js)
+// Other fragments are others' to open: a message's and a thread's (lib/conversationhost.js, lib/diff.js), a file's lines (lib/code.js)
 // and a rendered document's heading (lib/markdown.js), none of which is a part of the page by its ID alone.
 //
 // It imports only lib/scroll.js, which imports nothing.

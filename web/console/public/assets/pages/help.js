@@ -19,7 +19,7 @@ import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, facets
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
-import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
+import { checkbox, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
 import { popover } from "../lib/ui/overlay.js";
 import { agentAvatar, personAvatar } from "../lib/ui/people.js";
@@ -29,7 +29,7 @@ import { pill } from "../lib/ui/status.js";
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
 // Components page, in either theme, and a designer finds which code a component is. A family with builders (lib/ui/) is
 // drawn by them, in each state the file draws; the others by their classes alone (components.css), until their slice.
-// What differs from Figma is a bug here or in the file. The conversation pane (lib/shell.css) is drawn around the page, not on it.
+// What differs from Figma is a bug here or in the file. The conversation's header (lib/shell.css) is drawn around the page, not on it.
 
 export const view = (rest) => ({ components: "help.components" })[rest[0]] || "help";
 export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help", href: base + "help" }, { label: "Components" }] : [{ label: "Help" }];
@@ -161,8 +161,8 @@ function fields() {
     if (held) el.querySelector("button").dataset.held = held;
     return el;
   });
-  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows, and stands on the page rather than on a card. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
-    [["Field", "textField() dateField() select() showChoices() selectBox() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
+  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. Short fields that belong together stand side by side, over the help on them all. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows: on the page it is on its surface, and on a Settings card, sunken. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
+    [["Field", "textField() dateField() select() showChoices() selectBox() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() fieldRow() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
     grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
     grid(["Select", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(choice, states.slice(0, 6))(size)])),
     grid(["Date", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(date, states.slice(0, 6))(size)])),
@@ -174,6 +174,7 @@ function fields() {
       readers("Everyone"), refused[1],
       copyStates(secret).map((el) => groupField("Its secret", el, "What it is for")),
       copyStates("https://git.example.com/acme/website.git", { size: "s" }).map((el) => groupField("Its address", el, "What it is for"))),
+    h("div", { class: "specimens-stack specimens-notices" }, fieldRow([formField("Email", textField({ size: "l", value: "pat@example.com" })), formField("Role", select([["Member", "Member"]], { size: "l" }))], "They accept once they sign in with it.")),
     h("div", { class: "specimens-stack specimens-notices" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => notice("success", "Copy it now", "What it is for", el))));
 }
 

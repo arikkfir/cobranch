@@ -267,9 +267,9 @@ export const coverCards = (cards) => h("ul", { class: "cover-cards" }, cards);
 // as who may read it, across from them; then come its title, which href makes a link that takes a press anywhere on the card, but
 // for another link it holds, and text, a line on what is in it, which the link's tooltip gives whole while it is cut. foot
 // says who made it, with when across from it.
-export function coverCard({ kind, marks, end, title, href, text, foot, when }) {
+export function coverCard({ kind, marks, end, title, href, text, foot, when, ...attrs }) {
   const line = text ? h("p", { class: "cover-card-text" }, text) : null;
-  return h("li", { class: "cover-card" }, cover(kind), h("div", { class: "cover-card-body" }, h("div", { class: "cover-card-marks" }, marks, h("span", { class: "cover-card-end" }, end)),
+  return h("li", { class: "cover-card", ...attrs }, cover(kind), h("div", { class: "cover-card-body" }, h("div", { class: "cover-card-marks" }, marks, h("span", { class: "cover-card-end" }, end)),
     h("div", {}, h("h2", { class: "cover-card-title" }, href ? h("a", { class: "cover-card-name", href, "data-nav": "", ...(line ? cutWords(line) : {}) }, title) : title), line),
     h("div", { class: "cover-card-foot" }, foot, h("span", { class: "cover-card-end" }, when))));
 }
