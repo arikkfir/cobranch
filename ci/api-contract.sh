@@ -9,7 +9,13 @@ export GIT_DIR=/tmp/history.git GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHe
 git init --quiet --bare
 git fetch --quiet --no-tags "$COBRANCH_GIT_URL" "$COBRANCH_SHA" main:refs/heads/main
 base=$(git merge-base "$COBRANCH_SHA" main)
-# A value added to an answer's enum breaks nobody: a client of /v1 passes over a value it doesn't know.
-echo "response-property-enum-value-added info" >/tmp/severity-levels
+# Two of oasdiff's rules aren't ours. A value added to an answer's enum breaks nobody: a client of /v1 passes over one
+# it doesn't know. A property or a header that an answer may leave out breaks whoever reads it, once it is gone.
+cat >/tmp/severity-levels <<'EOF'
+response-property-enum-value-added info
+response-mediatype-enum-value-added info
+response-optional-property-removed err
+optional-response-header-removed err
+EOF
 echo "api/openapi.yaml, compared with commit $base of main:"
-oasdiff breaking --fail-on ERR --severity-levels /tmp/severity-levels "$base:api/openapi.yaml" api/openapi.yaml
+oasdiff breaking --fail-on WARN --severity-levels /tmp/severity-levels "$base:api/openapi.yaml" api/openapi.yaml
