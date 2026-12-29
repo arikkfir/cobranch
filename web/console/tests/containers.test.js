@@ -1,10 +1,10 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
-// sentence, a Settings card, a Lead sentence, which says something else in place, a Cover card and a Panel; that a line
-// which is cut says the whole of it in its tooltip, and shows a link in it that the keyboard reaches; and what a form's
-// failure shows of an error, in which tone, and that the element its page placed stays the one it shows. Run with
-// `node --test web/console/tests/`.
+// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a
+// Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card and a Panel; that
+// a line which is cut says the whole of it in its tooltip, and shows a link in it that the keyboard reaches; and what a
+// form's failure shows of an error, in which tone, and that the element its page placed stays the one it shows. Run
+// with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -12,8 +12,8 @@ import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue, notice,
-  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue,
+  notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
