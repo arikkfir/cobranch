@@ -218,11 +218,11 @@ function agentHeader(org, a, can, tasks, refresh) {
       : a.builtIn ? "built in" : a.createdBy ? ["created " + ago(a.createdAt) + " by ", principal(a.createdBy)] : "";
   const meta = separated([a.provider ? providerName(a.provider) : "", a.model || (a.retiredAt ? "" : "no model yet"), origin,
     a.description || (tasks.length ? "" : "no tasks")]);
-  const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
+  const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { size: "m", glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   const working = tasks.some(workingTask);
   return pageHeader({ lead: agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }), title: a.name, mark: [agentPill(), retiredWord(a) || agentWord(working)], description: meta, cut: true,
-    actions: [a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })
-      : mayEdit(a, can) ? secondaryButton("Edit", { glyph: "pencil", href: editorPage(org, a), "data-nav": "" }) : "", assign] });
+    actions: [a.repositoryID ? secondaryButton("Open /cobranch.yaml", { size: "m", glyph: "file", href: declaredIn(org, a), "data-nav": "" })
+      : mayEdit(a, can) ? secondaryButton("Edit", { size: "m", glyph: "pencil", href: editorPage(org, a), "data-nav": "" }) : "", assign] });
 }
 
 // taskCards are an agent's tasks by where they stand: what it works on now, its queue, oldest first as it takes them,

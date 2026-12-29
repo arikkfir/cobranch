@@ -174,15 +174,15 @@ function branchTabBar({ path, at }, b, shownTab) {
 // Copy branch name follows the name.
 function branchHeader(ctx, b, envs) {
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
-  const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 32, "aria-haspopup": "menu" });
+  const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 36, "aria-haspopup": "menu" });
   if (more) more.onclick = () => branchMenu(more, ctx, b);
   const environment = h("span", { hidden: true });
   // Environments that fail to arrive leave the header without the button.
   envs.then((list) => {
     const open = list.filter((e) => e.url);
-    if (open.length === 1) environment.replaceWith(secondaryButton(["Environment", icon("external-link")], { href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
+    if (open.length === 1) environment.replaceWith(secondaryButton(["Environment", icon("external-link")], { size: "m", href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
   }, () => {});
-  return pageHeader({ before: icon("git-branch"), title: b.name, code: true, mark: [copyBranchName(b.name), b.status ? branchPill(shownStatus(b)) : pill("Default branch")],
+  return pageHeader({ glyph: "git-branch", title: b.name, code: true, mark: [copyBranchName(b.name), b.status ? branchPill(shownStatus(b)) : pill("Default branch")],
     description: [branchNumber(b), branchMeta(ctx, b)], actions: [environment, merge, more] });
 }
 
@@ -190,7 +190,7 @@ function branchHeader(ctx, b, envs) {
 // once b is Ready. It turns on only an auto-merge that is off (If-None-Match), so one someone turned on meanwhile stays
 // theirs.
 function addToQueue({ path, fail }, b) {
-  const button = primaryButton("Queue when ready", { glyph: "list-plus", title: b.status === "ready" ? null : "It joins the queue once it is Ready" });
+  const button = primaryButton("Queue when ready", { size: "m", glyph: "list-plus", title: b.status === "ready" ? null : "It joins the queue once it is Ready" });
   button.onclick = () => {
     showBusy(button);
     api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/auto-merge", {}, { "If-None-Match": "*" })

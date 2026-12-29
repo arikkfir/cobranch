@@ -27,7 +27,7 @@ async function showReviewers(org, main, can, actions) {
   const { data, tag } = await readTagged(path);
   const list = data.reviewers;
   const add = (attrs) => primaryButton("Add reviewer", { ...attrs, glyph: "plus", onclick: () => reviewerDialog(org, path, null).catch(error.fail) });
-  if (actions) actions.replaceChildren(manage ? add() : "");
+  if (actions) actions.replaceChildren(manage ? add({ size: "m" }) : "");
   const item = (r) => path + "/" + r.id;
   const row = (r) => {
     const [count, slugs] = takesWords(r);

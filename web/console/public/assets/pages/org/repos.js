@@ -50,7 +50,7 @@ export const crumbs = [{ label: "Repositories" }];
 export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, mark: visibilityPill("public"),
   description: "The repositories " + org.name + " makes public. Anyone may read them; its members change them." }) : pageHeading({ title: "Repositories",
   description: "Every repository " + org.name + " hosts. Push to one and Cobranch runs its pipelines, reviews the push and keeps the branch status current.",
-  actions: can("repos.create") ? [primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
+  actions: can("repos.create") ? [primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
 
 // The organization's repositories that the viewer may read, as a table under its filters, followed while it shows. A
 // visitor signed in as someone else is told whose organization they visit first.

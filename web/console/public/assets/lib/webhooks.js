@@ -62,7 +62,7 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   const newest = (w) => item(w) + "/deliveries?limit=1";
   const lasts = await Promise.all(list.map((w) => newestDelivery(newest(w))));
   const addButton = (attrs) => primaryButton("Add webhook", { ...attrs, glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
-  if (actions) actions.replaceChildren(addButton());
+  if (actions) actions.replaceChildren(addButton({ size: "m" }));
   const ifMatch = (w) => ({ "If-Match": '"' + w.version + '"' });
   const row = (w, i) => tableRow([
     cell(cellLines(h("code", { title: w.url }, w.url), formatOf(w)), { wide: true }),

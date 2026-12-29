@@ -10,7 +10,6 @@ import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { archivedDeliveries } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
-import { icon } from "../../lib/icons.js";
 import { branchIssueLinks } from "../../lib/issues.js";
 import { nameCrumb } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
@@ -154,7 +153,7 @@ function archivedHeader({ org }, b) {
   else if (b.merged) what = [merger ? [principal(merger), " merged it"] : "Merged", ...into];
   else what = [author ? [authorPrincipal(author), " wanted to merge "] : "Wanted to merge ", commits, ...into];
   const issue = b.issues ? branchIssueLinks(org, b.issues) : null;
-  return pageHeader({ before: icon("archive"), title: b.name, code: true,
+  return pageHeader({ glyph: "archive", title: b.name, code: true,
     mark: [copyBranchName(b.name), pill("Archived", { glyph: "archive" }), b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" })],
     description: [branchNumber(b), what, " · created ", h("span", { title: whenExactly(b.createdAt) }, fromNow(b.createdAt)), issue] });
 }

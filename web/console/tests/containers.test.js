@@ -83,8 +83,10 @@ for (const { name, drawn, markup } of [
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Artifacts</h1></div></div></header>` },
   { name: "a Page header with a line and actions", drawn: pageHeader({ title: "Agents", description: ["Actors like ", h("b", {}, "people")], actions: [retry()] }),
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Agents</h1></div><p class="page-header-description">Actors like <b>people</b></p></div><div class="page-header-actions">${retry().outerHTML}</div></header>` },
-  { name: "a Page header led by whom it is about, whose line is cut and says its whole", drawn: pageHeader({ lead: h("i"), before: icon("eye"), title: "Builder", mark: [h("s"), null], description: ["Anthropic", " · no tasks"], cut: true }),
-    markup: `<header class="page-header page-header-led"><i></i><div class="page-header-text"><div class="page-header-line">${glyph("eye")}<h1 class="page-header-title">Builder</h1><s></s></div><p class="page-header-description page-header-cut" title="Anthropic · no tasks">Anthropic · no tasks</p></div></header>` },
+  { name: "a Page header led by whom it is about, whose line is cut", drawn: pageHeader({ lead: h("i"), glyph: "eye", title: "Builder", mark: [h("s"), null], description: ["Anthropic", " · no tasks"], cut: true }),
+    markup: `<header class="page-header page-header-led"><i></i><div class="page-header-text"><div class="page-header-line">${glyph("eye")}<h1 class="page-header-title">Builder</h1><s></s></div><p class="page-header-description page-header-cut">Anthropic · no tasks</p></div></header>` },
+  { name: "a Page header of a task, by its number, whose line would be cut if it had one", drawn: pageHeader({ number: 9, title: "Speed up checkout", cut: true }),
+    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><span class="page-header-number">#9</span><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
   { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
   { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),
     markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
@@ -121,6 +123,8 @@ test("a line that is cut says the whole of it in its tooltip, and one that isn't
     { name: "a row's meta", line: meta(row()), want: "3 commits" },
     { name: "the title of a row that wraps", line: title(row({ wrapped: true })), want: null },
     { name: "the meta of a row that wraps", line: meta(row({ wrapped: true })), want: null },
+    { name: "a page's line that its header cuts", line: pageHeader({ title: "Builder", description: ["Anthropic", " · no tasks"], cut: true }).querySelector(".page-header-cut"), want: "Anthropic · no tasks" },
+    { name: "a page's line that wraps", line: pageHeader({ title: "Builder", description: "No tasks" }).querySelector(".page-header-description"), want: null },
   ];
   for (const { name, line, want } of cases) {
     await t.test(name, () => {

@@ -32,7 +32,7 @@ async function showRoles(org, main, can, actions, open = null) {
   setRoles(roles);
   const redraw = (pick) => showRoles(org, main, can, actions, pick === undefined ? open : pick);
   const editable = (r) => manage && !r.builtIn;
-  actions.replaceChildren(manage ? primaryButton("New role", { glyph: "plus", onclick: () => defineRole(org, labels, (newRole) => redraw(newRole.id)) }) : "");
+  actions.replaceChildren(manage ? primaryButton("New role", { size: "m", glyph: "plus", onclick: () => defineRole(org, labels, (newRole) => redraw(newRole.id)) }) : "");
 
   const row = (r) => {
     const mayDelete = !r.holderCount && r.id !== org.membershipRoleID;

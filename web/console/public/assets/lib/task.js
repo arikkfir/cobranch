@@ -109,11 +109,11 @@ function taskHeader(org, t, can, turns, cancel) {
   const where = t.repositorySlug && ["on ", placeParts(repoLinks(org, { slug: t.repositorySlug }), t, " ")];
   const facts = separated([principal(t.agent, { agent: true, org }), originOf(t), where, ...whenOf(t), waitsOf(t), t.startedAt ? turnsOf(t, turns) : ""]);
   const run = runOf(org, t);
-  const branch = run ? secondaryButton("Open run", { glyph: "bot", href: run, "data-nav": "" })
+  const branch = run ? secondaryButton("Open run", { size: "m", glyph: "bot", href: run, "data-nav": "" })
     : t.repositorySlug && t.branch
-      ? secondaryButton("Open branch", { glyph: "git-branch", href: repoLinks(org, { slug: t.repositorySlug }).branchPage(t.branch), "data-nav": "" }) : "";
-  return pageHeader({ before: h("span", { class: "task-number" }, "#" + t.number), title: t.title, mark: stateWord(t), description: facts,
-    actions: [branch, mayCancel(t, can) ? dangerButton("Cancel task", { glyph: "x", onclick: cancel }) : ""] });
+      ? secondaryButton("Open branch", { size: "m", glyph: "git-branch", href: repoLinks(org, { slug: t.repositorySlug }).branchPage(t.branch), "data-nav": "" }) : "";
+  return pageHeader({ number: t.number, title: t.title, mark: stateWord(t), description: facts,
+    actions: [branch, mayCancel(t, can) ? dangerButton("Cancel task", { size: "m", glyph: "x", onclick: cancel }) : ""] });
 }
 
 // outcome is how t ended, that its pod can't start, or that it waits for an answer, as a Notice in its tone; nothing

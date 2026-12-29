@@ -3,10 +3,9 @@
 // side by side. A state that a page needs and Figma lacks is drawn there first, then here.
 
 import { h } from "./dom.js";
-import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
-import { destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
+import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, panel, panelButtons, panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
@@ -96,16 +95,18 @@ export const containerSpecimens = (section) => [
     states(...stands().map(([tone, ...stand]) => [toneNames[tone], statusSentence(tone, ...stand)]),
       ["Status over rows", card({}, statusSentence("warning", "triangle-alert", "Behind main.", "Nine commits landed since it started.", secondaryButton("Update", { size: "m" })),
         listOf([listRow({ lead: statusIcon("success", "circle-check", "Successful"), title: "test", meta: "48 passed", line: true }, rowAside("1 min 12 s")), listRow({ lead: statusIcon("neutral", "clock", "Waiting"), title: "One approval of two", line: true })]))])),
-  section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut, and a branch's name is in code type. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
+  section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, and a task's number stands ahead of its title. Its buttons are of size m. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
     [["Hero", "hero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
       ["Title", pageHeader({ title: "Artifacts" })],
-      ["Said, with actions", pageHeader({ title: "Agents", description: "Actors like people: each has its own name, its own access and its own work.", actions: [secondaryButton("Quotas"), primaryButton("New agent")] })],
+      ["Said, with actions", pageHeader({ title: "Agents", description: "Actors like people: each has its own name, its own access and its own work.", actions: [secondaryButton("Quotas", { size: "m" }), primaryButton("New agent", { size: "m" })] })],
       ["Led by an actor", pageHeader({ lead: agentAvatar("Builder", { size: 40, state: "working" }), title: "Builder", mark: [pill("Agent", { tone: "ai" }), statusWord("ai", "loader-circle", "Working", { size: "s" })], cut: true,
-        description: "Anthropic · Claude Opus · added by Maya Peretz · Writes the change that each issue asks for, on a branch of its own", actions: [secondaryButton("Edit"), primaryButton("Assign an issue")] })],
-      ["A branch", pageHeader({ before: icon("git-branch"), title: "feature/push-worker", code: true, mark: [iconButton("copy", "Copy branch name"), pill("Ready to merge", { tone: "success" })],
-        description: "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi", actions: [secondaryButton("Environment"), primaryButton("Merge")] })],
+        description: "Anthropic · Claude Opus · added by Maya Peretz · Writes the change that each issue asks for, on a branch of its own", actions: [secondaryButton("Edit", { size: "m" }), primaryButton("Assign an issue", { size: "m" })] })],
+      ["A branch", pageHeader({ glyph: "git-branch", title: "feature/push-worker", code: true, mark: [iconButton("copy", "Copy branch name"), pill("Ready to merge", { tone: "success" })],
+        description: "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi", actions: [secondaryButton("Environment", { size: "m" }), primaryButton("Merge", { size: "m" })] })],
+      ["A task", pageHeader({ number: 9, title: "Speed up checkout", mark: statusWord("ai", "loader-circle", "Working"), description: "Builder · on feature/push-worker · 12 turns",
+        actions: [secondaryButton("Open branch", { size: "m", glyph: "git-branch" }), dangerButton("Cancel task", { size: "m", glyph: "x" })] })],
       ["Section", sectionHeader("Deleted branches")],
       ["Section, with an action", sectionHeader("Webhooks", "Cobranch tells these addresses when something happens here.", secondaryButton("New webhook"))],
       ["Panel", panel({ title: "Sign in to Cobranch", text: "With the account your organization knows you by." },

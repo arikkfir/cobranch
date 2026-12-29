@@ -46,7 +46,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   const members = answers[0].data.members;
   const [invitations, requests] = manage ? [answers[1].data.invitations, answers[2].data.joinRequests] : [[], []];
   recount("members", members.length);
-  actions.replaceChildren(manage ? primaryButton("Invite people", { glyph: "plus", onclick: () => invite(org, refresh) }) : "");
+  actions.replaceChildren(manage ? primaryButton("Invite people", { size: "m", glyph: "plus", onclick: () => invite(org, refresh) }) : "");
   const membership = roles.find((r) => r.id === org.membershipRoleID);
 
   // rolesButton is a member's roles, a Value button that opens them as a menu to grant and revoke for a viewer with

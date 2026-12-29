@@ -85,7 +85,7 @@ export const heading = ({ org, sub, rest }) => {
 };
 export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, can, sub, rest, head);
 
-const newIssueButton = (org, kind) => primaryButton("New " + kind, { glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
+const newIssueButton = (org, kind) => primaryButton("New " + kind, { size: "m", glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
 
 // issueItem is an issue as the sidebar's Issues lists it: its status's icon, its identifier and subject line, with its
 // status and the time it last changed, by which the sidebar orders it.
@@ -237,7 +237,7 @@ async function showLabels(org, main, can, head) {
   const remove = (l) => ask("Delete " + l.name + "?", l.issues ? "It comes off " + (l.issues === 1 ? "its issue." : "its " + l.issues + " issues.") : "No issue carries it.", "Delete",
     () => api("DELETE", path + "/" + l.id, undefined, { "If-Match": '"' + l.version + '"' }).then(refresh));
   const actions = head?.querySelector(".page-header-actions");
-  if (actions) actions.replaceChildren(manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
+  if (actions) actions.replaceChildren(manage ? primaryButton("New label", { size: "m", glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
   const row = (l) => tableRow([cell(labelPill(l)), mutedCell(l.description),
     numberCell(link(String(l.issues), base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), { "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" })),
     manage ? actionsCell([ghostButton("Edit", { size: "xs", onclick: () => labelDialog(path, l, refresh) }),

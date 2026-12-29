@@ -55,7 +55,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const path = "/orgs/" + org.slug + "/api-keys";
   const list = await readTagged(path);
   const keys = list.data.apiKeys;
-  actions.replaceChildren(primaryButton("Make a key", { glyph: "plus", onclick: () => makeKey(path, refresh) }));
+  actions.replaceChildren(primaryButton("Make a key", { size: "m", glyph: "plus", onclick: () => makeKey(path, refresh) }));
   const row = (k) => {
     const working = k.secrets.filter(live);
     const hint = (working.at(-1) || k.secrets.at(-1) || {}).hint;

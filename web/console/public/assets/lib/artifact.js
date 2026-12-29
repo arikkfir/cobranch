@@ -12,7 +12,6 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
-import { icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
@@ -256,10 +255,10 @@ export async function showArtifact(org, main, can, id) {
   const refresh = (newest) => (newest && askedVersion ? go(pathOf(org, a)) : showArtifact(org, main, can, a.id));
   const manage = a.permissions.includes("artifacts.manage");
   const share = () => people(org).then((p) => shareDialog(org, a, who, p, refresh));
-  const actions = [manage ? secondaryButton("Share", { glyph: "users", onclick: share }) : null,
-    secondaryButton("Download", { glyph: "external-link", href: rawHref(org, a, v.number, true), download: "" }),
-    a.permissions.includes("artifacts.write") ? primaryButton("Edit", { glyph: "pencil", onclick: () => editDialog(org, a, v, refresh) }) : null];
-  const header = pageHeader({ before: icon(kinds[a.kind].icon), title: a.title, mark: [pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)],
+  const actions = [manage ? secondaryButton("Share", { size: "m", glyph: "users", onclick: share }) : null,
+    secondaryButton("Download", { size: "m", glyph: "external-link", href: rawHref(org, a, v.number, true), download: "" }),
+    a.permissions.includes("artifacts.write") ? primaryButton("Edit", { size: "m", glyph: "pencil", onclick: () => editDialog(org, a, v, refresh) }) : null];
+  const header = pageHeader({ glyph: kinds[a.kind].icon, title: a.title, mark: [pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)],
     description: origin(a, v.number, visitor), cut: true, actions });
   const older = v.number !== a.head ? notice("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",
     secondaryButton("Show the newest", { href: artifactHref(org, a), "data-nav": "" })) : null;

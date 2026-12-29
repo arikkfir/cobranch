@@ -41,7 +41,7 @@ export const heading = ({ org }) => {
 
 // periodButton opens the Menu of the periods, the one shown checked; picking one shows the Overview over it.
 function periodButton(org, period) {
-  const button = secondaryButton(period.label, { glyph: "calendar", menu: true });
+  const button = secondaryButton(period.label, { size: "m", glyph: "calendar", menu: true });
   button.addEventListener("click", () => popover(button, "end", (close) => periods.map((p) => h("button", {
     class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(p === period),
     onclick: () => { close(); go("/" + org.slug + (p.key ? "?period=" + p.key : ""), true); } }, h("span", {}, p.label)))));

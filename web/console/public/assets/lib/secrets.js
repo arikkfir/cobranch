@@ -33,7 +33,7 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const ifMatch = (s) => ({ "If-Match": '"' + s.version + '"' });
   const kinds = { api_key: "API key", job: "Job", agent: "Agent" };
   const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...agents.map((a) => [a.id, a.name + " (agent)"]), ...keys.map((k) => [k.id, k.name + " (API key)"])]);
-  const add = primaryButton("Add secret", { glyph: "plus", onclick: () => addSecret(path) });
+  const add = primaryButton("Add secret", { size: actions ? "m" : "s", glyph: "plus", onclick: () => addSecret(path) });
   if (actions) actions.replaceChildren(add);
   const row = (s, i) => tableRow([cell(cellLines(h("code", {}, s.name), "Value set")),
     readers ? cell(access[i].length ? access[i].map((a) => pill(a.displayName, { title: kinds[a.kind] || "Member" }))
