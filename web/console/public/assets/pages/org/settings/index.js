@@ -40,7 +40,7 @@ async function showGeneral(org, main, can) {
       const updatedOrg = await api("PATCH", "/orgs/" + org.slug, fields, { "If-Match": `"${org.version}"` });
       await readOrganizations();
       if (updatedOrg.slug !== org.slug) return go("/" + updatedOrg.slug + "/settings");
-      // The whole page draws again, so the sidebar, breadcrumb and heading take a new name too.
+      // The whole page draws again, so the island, the breadcrumbs and the heading take a new name too.
       await render();
       document.querySelector("main .notice-success").hidden = false;
     } catch (err) {

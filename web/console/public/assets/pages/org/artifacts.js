@@ -2,6 +2,7 @@ import { artifactItem, artifactSubject, showArtifact } from "../../lib/artifact.
 import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, readArtifacts, titleOf, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
+import { leadsTo } from "../../lib/island.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
@@ -9,9 +10,10 @@ import { segmentedControl } from "../../lib/ui/actions.js";
 import { emptyCard, pageHeader } from "../../lib/ui/containers.js";
 import { cell, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
+import { menuItem } from "../../lib/ui/overlay.js";
 
-// nav puts Artifacts in the sidebar after Agents, with the artifacts the viewer may open under it.
-export const nav = { label: "Artifacts", order: 60, icon: "file", items: artifactItems };
+// nav is the island's Artifacts, whose menu holds the latest. A phone's bar has no room for it.
+export const nav = { label: "Artifacts", order: 60, icon: "file", inMenu: "phone", items: readLatest, rows: artifactRows };
 // allowed opens the list to members and an artifact's page to anyone: a visitor reads one its public repository
 // shows, and the API answers no other.
 export const allowed = (can, sub) => can("org.read") || !!sub;
@@ -22,13 +24,17 @@ export const subject = ({ org, can, sub }) => (sub ? artifactSubject(org, can, s
 // The organization's artifacts the viewer may list or read, or, under /artifacts/<id>, one of them.
 export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, sub) : showArtifacts(org, main));
 
-// artifactItems are the organization's artifacts the viewer may open, newest change first, as the sidebar lists them,
-// and the list they came from, which the sidebar follows.
-async function artifactItems({ org }) {
+// readLatest reads the organization's artifacts that the viewer may open, the one that changed last first, and follows them.
+async function readLatest({ org }) {
   const path = "/orgs/" + org.slug + "/artifacts";
-  const { data: { artifacts: list }, tag } = await readArtifacts(path);
-  return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => artifactItem(org, a)),
-    follow: [[path, tag]] };
+  const { data: { artifacts }, tag } = await readArtifacts(path);
+  return { whole: true, items: artifacts.filter((a) => !listedOnly(a)).map((a) => artifactItem(org, a)), follow: [path, tag] };
+}
+// artifactRows are the rows of the island's Artifacts: every artifact's page, then the latest.
+function artifactRows({ href, read, latest }) {
+  return [
+    menuItem("All artifacts", { glyph: "file", tail: read?.items.length || null, ...leadsTo(href, { exact: true }) }),
+    latest((a) => menuItem(a.title, { glyph: "file", tail: updatedLabel(a.updatedAt), ...leadsTo(a.href) }), { heading: "Lately", nothing: "No artifact yet. Agents make them as they work." })];
 }
 
 // listPath is the page's path with the filters query names.

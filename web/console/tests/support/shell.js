@@ -57,7 +57,7 @@ globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
   const held = holds.get(path);
   if (held && held.readCount-- > 0) await held.released;
-  return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: () => null }, json: async () => body };
+  return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: (name) => (name === "ETag" ? '"1"' : null) }, json: async () => body };
 };
 
 // settled answers once what a page does without waiting for the API's next answer is done.

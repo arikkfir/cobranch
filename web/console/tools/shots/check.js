@@ -114,6 +114,18 @@ const sidewaysWidth = () => new Promise((resolve) => requestAnimationFrame(() =>
   resolve(scrollWidth - clientWidth);
 })));
 
+// shellHoldings answers the API's paths of the requests that the shell on page holds open, as heldPaths does: with its
+// menus closed, then with each open, by the name of what opens it.
+async function shellHoldings(page, heldPaths) {
+  const holdings = [["its menus closed", await heldPaths()]];
+  for (const opener of await page.locator('.app-wide [aria-haspopup="menu"]').all()) {
+    await opener.press("ArrowDown");
+    holdings.push([`the menu of ${await opener.getAttribute("aria-label") ?? await opener.innerText()} open`, await heldPaths()]);
+    await page.keyboard.press("Escape");
+  }
+  return holdings;
+}
+
 // holdingText says how many requests a page holds, for a line of the run.
 const holdingText = ({ paths, conversationShown }) => paths.length + (conversationShown ? " with its conversation" : "");
 
@@ -192,13 +204,15 @@ try {
     const heldPaths = await open(shellPage, shellPath);
     // A viewer whom shellPath asks to sign in, as it does a visitor, is shown no shell: nothing of it is taken off a page's count.
     const shellShown = await shellPage.getByRole("banner").count() > 0;
-    const shellPaths = shellShown ? await heldPaths() : [];
+    const holdings = shellShown ? await shellHoldings(shellPage, heldPaths) : [];
     await context.close();
-    viewers.set(user, { storageState, shellPaths });
-    console.log(shellShown ? `The shell, ${user ?? "visitor"}: holds ${shellPaths.length}` : `The shell, ${user ?? "visitor"}: not measured, since ${shellPath} shows them none`);
-    if (shellPaths.length <= shellLimit) continue;
-    problemCount++;
-    console.log(`  PROBLEM: over its budget of ${shellLimit}: ${shellPaths.join(" ")}`);
+    viewers.set(user, { storageState, shellPaths: holdings[0]?.[1] ?? [] });
+    console.log(`The shell, ${user ?? "visitor"}: ` + (shellShown ? holdings.map(([state, paths]) => `holds ${paths.length} with ${state}`).join(", ") : `not measured, since ${shellPath} shows them none`));
+    for (const [state, paths] of holdings) {
+      if (paths.length <= shellLimit) continue;
+      problemCount++;
+      console.log(`  PROBLEM: over its budget of ${shellLimit} with ${state}: ${paths.join(" ")}`);
+    }
   }
   const views = pages.flatMap((page) => schemes.map((colorScheme) => ({ ...page, ...viewers.get(page.user), colorScheme })));
   const viewsLeft = views.values(); // one iterator, from which each open page takes the next view

@@ -1,0 +1,134 @@
+// Tests of the shell's frame as the viewer moves (lib/layout.js): what changes at the click and what with the page, which
+// menus close, where the focus goes, and what a phone's header leads back to. What the island and its menus hold is in
+// island.test.js, and the breadcrumbs in crumbs.test.js. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { app, hold } from "./support/shell.js";
+
+const { orgPages } = await import("../public/assets/lib/assets.js");
+const { h } = await import("../public/assets/lib/dom.js");
+const { frame, nameCrumb, pageHeading, showMove, showPanel } = await import("../public/assets/lib/layout.js");
+const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
+const { go } = await import("../public/assets/lib/router.js");
+const state = await import("../public/assets/lib/state.js");
+const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
+for (const page of ["", "issues", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
+
+const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read"], viewerIssuePermissions: ["issues.read"] };
+const can = (permission) => org.viewerPermissions.includes(permission);
+state.setMe({ id: "u1", username: "noa", displayName: "Noa Levi", emails: [] });
+
+// address puts path in the window's address, and moveTo moves there, as a press of a link does.
+const address = (path) => { location.href = "https://cobranch.test" + path; };
+const moveTo = (path) => { address(path); showMove(); };
+// page draws the shell for the page at the address, which crumbs name after its organization, with title as its heading.
+function page(title, ...crumbs) {
+  const main = frame({ org, can, crumbs: [{ label: "Acme", href: "/acme" }, ...crumbs, { label: title }], subject: null, head: pageHeading({ title }) });
+  return { main, draws: (...nodes) => main.append(h("p", {}, "What it holds"), ...nodes) };
+}
+const currentPlaces = () => app.querySelectorAll("nav [aria-current]").filter((el) => el.matches("a")).map((a) => a.textContent);
+const focused = () => (document.activeElement === document.body ? "" : document.activeElement.textContent);
+const openMenus = () => document.body.querySelectorAll(".menu").map((el) => el.getAttribute("aria-label"));
+const opens = (name, from) => openOver(menu(name, menuItem("Rename")), from);
+
+beforeEach(() => {
+  closeMenu();
+  showPanel({ title: "Between two tests" });
+  document.body.focus();
+  address("/acme");
+  page("Overview").draws(h("button", {}, "Period"));
+});
+
+test("a press of a link says at once where it leads, and the page follows once it draws", () => {
+  const release = hold("/orgs/acme");
+  address("/acme/issues/ACME-2");
+  go("/acme/issues/ACME-2");
+  const titles = () => app.querySelectorAll("h1").filter((el) => !el.closest(".app-pending")).map((el) => el.textContent);
+  assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Overview"]], "the island and a phone's bar, over the page before");
+  const { draws } = page("Issues");
+  assert.deepEqual(titles(), ["Overview"]);
+  draws();
+  assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Issues"]]);
+  release();
+});
+
+test("the island, and what has it, stay as the page changes", () => {
+  const island = app.querySelector(".island"), issues = island.querySelector('[href="/acme/issues"]');
+  moveTo("/acme/issues");
+  page("Issues").draws();
+  assert.deepEqual([app.querySelector(".island") === island, island.querySelector('[href="/acme/issues"]') === issues], [true, true]);
+});
+
+test("the menus open as the viewer moves", async (t) => {
+  const ofIsland = () => app.querySelector(".island-organization"), ofPage = () => app.querySelector(".app-content").querySelector("button");
+  const cases = [
+    { name: "the island's closes at the click", act: () => { opens("Organization", ofIsland()); moveTo("/acme/issues"); }, want: [] },
+    { name: "the page's closes at the click", act: () => { opens("Period", ofPage()); moveTo("/acme/issues"); }, want: [] },
+    { name: "the island's stays as the page draws, opened since the click", act: () => { moveTo("/acme/issues"); opens("Organization", ofIsland()); page("Issues").draws(); }, want: ["Organization"] },
+    { name: "one that opened from the page before closes with it, opened since the click", act: () => { moveTo("/acme/issues"); opens("Period", ofPage()); page("Issues").draws(); }, want: [] },
+    { name: "none stays over a page outside the shell", act: () => { opens("Organization", ofIsland()); showPanel({ title: "No such organization" }); }, want: [] },
+  ];
+  for (const { name, act, want } of cases) {
+    await t.test(name, () => {
+      act();
+      assert.deepEqual(openMenus(), want);
+    });
+  }
+});
+
+test("the focus after a move", async (t) => {
+  const link = () => app.querySelector('.island [href="/acme/issues"]');
+  // press is what a press of a place does, from the keyboard too.
+  const press = () => { link().focus(); moveTo("/acme/issues"); };
+  const cases = [
+    { name: "goes to the page's main heading as the page shows", act: () => { press(); page("Issues").draws(); }, want: "Issues" },
+    { name: "stays on the link until then", act: () => { press(); page("Issues"); }, want: "Issues", tagName: "A" },
+    { name: "goes to the main element of a page without one", act: () => { press(); const main = frame({ org, can, crumbs: [{ label: "Issues" }], subject: null }); main.append(h("p", {}, "No heading")); }, want: "No heading", tagName: "MAIN" },
+    { name: "stays where the viewer put it since", act: () => { press(); app.querySelector(".island-organization").focus(); page("Issues").draws(); }, want: "Acme", tagName: "BUTTON" },
+    { name: "stays as a page draws itself again", act: () => { const { draws } = page("Overview"); draws(); }, want: "", tagName: "BODY" },
+  ];
+  for (const { name, act, want, tagName = "H1" } of cases) {
+    await t.test(name, () => {
+      act();
+      assert.deepEqual([document.activeElement.tagName ?? "BODY", focused()], [tagName, want]);
+    });
+  }
+});
+
+test("Skip to the page, the shell's first link, puts the focus on the page's heading, and leaves the address", () => {
+  const skip = app.querySelectorAll("a, button")[0];
+  assert.equal(skip.textContent, "Skip to the page");
+  let isLeft = true;
+  skip.dispatchEvent({ type: "click", bubbles: true, preventDefault: () => { isLeft = false; } });
+  assert.deepEqual([document.activeElement.tagName, focused(), isLeft], ["H1", "Overview", false]);
+});
+
+test("what a phone's header leads back to", async (t) => {
+  const issues = { label: "Issues", href: "/acme/issues" }, web = { label: "web", href: "/acme/web", code: true };
+  const cases = [
+    { name: "nothing, at a place", path: "/acme/issues", title: "Issues", crumbs: [], want: null },
+    { name: "the page above", path: "/acme/issues/ACME-2", title: "ACME-2", crumbs: [issues], want: ["Issues", "/acme/issues"] },
+    { name: "a page of a repository", path: "/acme/web/branches/main", title: "main", crumbs: [web, { label: "Branches", href: "/acme/web" }], want: ["Branches", "/acme/web"] },
+    { name: "the place of a page right under the organization", path: "/acme/web", title: "web", crumbs: [], want: ["Repositories", "/acme/repos"] },
+    { name: "nothing, at a visitor's repositories, whose address is the organization's", path: "/acme", title: "Acme", crumbs: [], viewer: [], want: null },
+    { name: "nothing, right under the organization and of no place", path: "/acme/settings", title: "Settings", crumbs: [], want: null },
+  ];
+  const parent = () => { const header = app.querySelector(".phone-header"), words = header.querySelector(".phone-header-parent"); return words && [words.textContent, header.querySelector("a").getAttribute("href")]; };
+  const permissions = org.viewerPermissions;
+  for (const { name, path, title, crumbs, viewer = permissions, want } of cases) {
+    await t.test(name, () => {
+      org.viewerPermissions = viewer;
+      moveTo(path);
+      page(title, ...crumbs).draws();
+      org.viewerPermissions = permissions;
+      assert.deepEqual(parent(), want);
+    });
+  }
+  await t.test("the same once the page has read its name", () => {
+    moveTo("/acme/issues/ACME-2");
+    const { main, draws } = page("Issue", issues);
+    draws();
+    nameCrumb(main, { label: "ACME-2" });
+    assert.deepEqual(parent(), ["Issues", "/acme/issues"]);
+  });
+});

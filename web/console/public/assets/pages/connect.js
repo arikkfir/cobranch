@@ -23,7 +23,7 @@ export const crumbs = ({ rest }) => {
   const pending = rest[0] === "github" ? pendingMirror(returned().state) : null;
   if (!pending) return [{ label: "GitHub" }];
   const { org, slug } = pending.repository;
-  return [{ label: org.name, href: base + org.slug }, { label: slug, href: base + org.slug + "/" + slug }, { label: "Settings" }];
+  return [{ label: org.name, href: base + org.slug }, { label: slug, href: base + org.slug + "/" + slug, code: true }, { label: "Settings" }];
 };
 
 // retryable are the refusals that another trip to GitHub may answer: a code that expired, an App not installed yet, a

@@ -1,5 +1,5 @@
 // Tests of the one reader of an organization's agents (lib/agents.js): when it asks the API, what it answers, which
-// agents it leaves the other modules (lib/state.js), and that the sidebar's Agents and the breadcrumbs take theirs from
+// agents it leaves the other modules (lib/state.js), and that the island's Agents and the breadcrumbs take theirs from
 // it (pages/org/agents.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -9,11 +9,11 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
   localStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0 });
 
 const acme = { slug: "acme" }, orchard = { slug: "orchard" };
-// reads are the reads of the API, in order: each its path, and answer(names) and refuse(), which settle it.
+// reads are the reads of the API, in order: each its path, and answer(names), refuse() and respond(status, body), which settle it.
 let reads = [];
 globalThis.fetch = (url) => new Promise((resolve) => {
   const respond = (status, body) => resolve({ status, ok: status === 200, statusText: "", headers: { get: () => '"' + reads.length + '"' }, json: async () => body });
-  reads.push({ path: url.replace(/^\/v1/, ""), answer: (...names) => respond(200, { agents: names.map((name) => ({ id: name, name })) }), refuse: () => respond(500, { title: "Broken" }) });
+  reads.push({ path: url.replace(/^\/v1/, ""), respond, answer: (...names) => respond(200, { agents: names.map((name) => ({ id: name, name })) }), refuse: () => respond(500, { title: "Broken" }) });
 });
 const { readAgents } = await import("../public/assets/lib/agents.js");
 const state = await import("../public/assets/lib/state.js");
@@ -89,24 +89,30 @@ test("the agents the other modules know", async (t) => {
   }
 });
 
-test("the sidebar's Agents", async (t) => {
-  const tasks = "/orgs/acme/tasks?state=running&limit=100";
+test("the island's Agents reads the agents anew, with who is at work", async (t) => {
+  const tasksPath = "/orgs/acme/tasks?state=running&limit=100";
+  const task = (number, agentID, shown = {}) => ({ number, state: "running", stepCount: 1, inputTokens: 10, title: "Fix it", agent: { id: agentID }, ...shown });
   const cases = [
-    { name: "takes the agents that the page it stands beside just read", again: false, wantReads: ["/orgs/acme/agents", tasks] },
-    { name: "reads them again once they changed", again: true, wantReads: ["/orgs/acme/agents", "/orgs/acme/agents", tasks] },
+    { name: "each with the task it works on, following the tasks", tasks: [task(9, "critic")], want: { builder: undefined, critic: 9 }, wantFollow: tasksPath },
+    { name: "one whose task hasn't begun is free", tasks: [task(9, "critic", { inputTokens: 0 })], want: { builder: undefined, critic: undefined }, wantFollow: tasksPath },
+    { name: "following the agents where the tasks can't be read", want: { builder: undefined, critic: undefined }, wantFollow: "/orgs/acme/agents" },
   ];
-  for (const { name, again, wantReads } of cases) {
+  for (const { name, tasks, want, wantFollow } of cases) {
     await t.test(name, async (t) => {
       begin(t, acme);
       const pageRead = readAgents(acme, true);
       reads[0].answer("builder");
       await pageRead;
-      const items = nav.items({ org: acme, visited: [], again });
-      reads.slice(1).forEach((r) => (r.path === tasks ? r.refuse() : r.answer("builder", "critic")));
-      const { items: agents, follow } = await items;
-      assert.deepEqual(reads.map((r) => r.path), wantReads);
-      assert.deepEqual(agents.map((a) => a.label), again ? ["builder", "critic"] : ["builder"]);
-      assert.deepEqual(follow.map(([path]) => path), ["/orgs/acme/agents"]);
+      const items = nav.items({ org: acme, visited: [] });
+      await new Promise((resolve) => setImmediate(resolve)); // the month is read a turn later
+      for (const read of reads.slice(1)) {
+        if (read.path === "/orgs/acme/agents") read.respond(200, { agents: [{ id: "builder", name: "builder" }, { id: "critic", name: "critic" }, { id: "gone", name: "gone", retiredAt: "2026-12-01T00:00:00Z" }] });
+        else if (read.path === tasksPath && tasks) read.respond(200, { tasks });
+        else read.refuse();
+      }
+      const { items: agents, follow, whole } = await items;
+      assert.deepEqual(Object.fromEntries(agents.map((a) => [a.name, a.taskNumber])), want);
+      assert.deepEqual([follow[0], whole], [wantFollow, true]);
     });
   }
 });

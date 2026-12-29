@@ -108,7 +108,8 @@ export function island({ homeHref, conversation, ...held }) {
 }
 
 // phoneHeader is the Phone header: the island's ends, or, on a page inside a place, the way back to parent, { name, href },
-// and what else can be done on the page, which more answers the rows of. conversation and homeHref are as the island's.
+// and what else can be done on the page, which more answers the rows of. Whoever is signed out keeps Sign in there, which
+// returns to the page. conversation and homeHref are as the island's.
 export function phoneHeader({ homeHref, conversation, ...held }) {
   const start = h("div", { class: "island-start" }), end = h("div", { class: "island-end" }), el = h("header", { class: "phone-header" });
   const room = roomOf(conversation), roomPart = room && ["room", null, () => room];
@@ -118,7 +119,7 @@ export function phoneHeader({ homeHref, conversation, ...held }) {
     showEnd([viewerPart(viewer, { avatarSize: 36, signInSize: "m" })]);
     showParts(parent ? [
       ["back", parent, ({ name, href }) => iconButton("arrow-left", "Back to " + name, { type: "outlined", size: 36, href, "data-nav": "" })],
-      ["parent", parent.name, (name) => h("span", { class: "phone-header-parent" }, name)], roomPart,
+      ["parent", parent.name, (name) => h("span", { class: "phone-header-parent" }, name)], roomPart, viewer.signInHref && ["end", null, () => end],
       more && ["more", more, (_, latest) => moreButton("More", (redraw) => latest()(redraw), { type: "soft", size: 36 })],
     ] : [["start", null, () => start], roomPart, ["end", null, () => end]]);
   };

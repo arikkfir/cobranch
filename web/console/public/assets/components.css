@@ -48,7 +48,7 @@
 
 /* Subject line: an issue's subject line, one line of inline Markdown, at the size of wherever it shows (lib/subjectline.js).
    Its code is in the Code style of its Size, on bg/sunken, as Inline code is: Code/Regular, Code heading/Medium in .subject-line-large
-   (an issue's header) and Code small/Regular in .subject-line-small (the sidebar, the activity, a branch's issue). Bold is a
+   (an issue's header) and Code small/Regular in .subject-line-small (the activity, a branch's issue). Bold is a
    weight heavier. */
 .subject-line code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
 .subject-line-large code { font: var(--text-code-heading-medium); }
@@ -183,7 +183,7 @@ a.row-branch:hover { text-decoration: underline; }
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
 .resize-handle { width: var(--space-24); cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .resize-handle:focus-visible { outline: none; box-shadow: none; }
-.resize-handle-grip { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding) + 50vh); display: block; width: var(--space-4); height: var(--space-32); margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.resize-handle-grip { position: sticky; top: calc(var(--inset-top) + var(--app-content-padding) + 50vh); display: block; width: var(--space-4); height: var(--space-32); margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
 :is(.resize-handle:hover, .resize-handle-dragged) > .resize-handle-grip { background: var(--color-border-focus); }
 .resize-handle:focus-visible > .resize-handle-grip { box-shadow: var(--shadow-focus-ring); }
 

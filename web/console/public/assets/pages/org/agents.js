@@ -1,22 +1,26 @@
 import { api } from "../../lib/api.js";
-import { agentCrumbs, agentItem, newAgent, showAgent, workingTask } from "../../lib/agent.js";
+import { agentCrumbs, agentItem, micros, newAgent, showAgent, usd, workingTask } from "../../lib/agent.js";
 import { readAgents } from "../../lib/agents.js";
 import { tabPages } from "../../lib/assets.js";
 import { agentSubject } from "../../lib/chat.js";
 import { shownTask } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
+import { leadsTo } from "../../lib/island.js";
 import { pageHeading } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
+import { monthOf, readMonth } from "../../lib/month.js";
 import { redirect } from "../../lib/router.js";
 import { agents } from "../../lib/state.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 import { showTask } from "../../lib/task.js";
 import { primaryButton } from "../../lib/ui/actions.js";
+import { menuDivider, menuItem } from "../../lib/ui/overlay.js";
+import { latestAgent } from "../../lib/ui/shell.js";
 
 // Agents: one page with tabs, each a module of pages/org/agents/ (lib/tabs.js): the agents (its index.js) at
 // /<organization>/agents, what they did at agents/activity and what they spent at agents/quotas; one agent's page
 // (lib/agent.js) at agents/<its ID>, and one of its tasks (lib/task.js) at agents/<its ID>/tasks/<number>.
-export const nav = { label: "Agents", order: 50, icon: "bot", workingTone: "ai", items: agentItems };
+export const nav = { label: "Agents", order: 50, icon: "bot", items: readLatest, rows: agentRows };
 // allowed keeps the agents, their tasks and their spend to members.
 export const allowed = (can) => can("org.read");
 
@@ -59,15 +63,20 @@ export default function show({ org, main, can, sub, rest, head }) {
   return tab[1].default({ org, main, can, rest, actions: head.querySelector(".page-header-actions") });
 }
 
-// agentItems are the organization's agents as the sidebar lists them, but the retired, each marked while one of its tasks runs, and
-// the lists they came from, which the sidebar follows.
-async function agentItems({ org, again }) {
+// readLatest reads the organization's agents, but the retired, who keep their avatar where they acted, each with the task
+// that it works on, if any. It follows the running tasks, which say who is at work, or the agents where it can't read them.
+async function readLatest({ org }) {
   const runningPath = "/orgs/" + org.slug + "/tasks?state=running&limit=100";
-  const [read, running] = await Promise.all([readAgents(org, again), readTagged(runningPath).catch(() => null)]);
-  const ids = new Set(running ? running.data.tasks.map((t) => shownTask(t)).filter(workingTask).map((t) => t.agent.id) : []);
-  // A retired agent keeps its avatar wherever it acted, but the sidebar lists the agents that work.
-  const working = read.agents.filter((a) => !a.retiredAt);
-  return { whole: true, count: working.length, items: working.map((a) => ({ ...agentItem(org, a), dot: ids.has(a.id) ? "ai" : null, dotLabel: ids.has(a.id) ? "Working" : null,
-    pulsing: ids.has(a.id) })),
-    follow: [read.follow, ...(running ? [[runningPath, running.tag]] : [])] };
+  const [{ agents: all, follow }, running] = await Promise.all([readAgents(org, true), readTagged(runningPath).catch(() => null), readMonth(org)]);
+  const tasks = new Map((running?.data.tasks ?? []).map((t) => shownTask(t)).filter(workingTask).map((t) => [t.agent.id, t.number]));
+  return { whole: true, items: all.filter((a) => !a.retiredAt).map((a) => ({ ...agentItem(org, a), taskNumber: tasks.get(a.id) })), follow: running ? [runningPath, running.tag] : follow };
+}
+// agentRows are the rows of the island's Agents: every agent's page, the latest, and what they all did and spent.
+function agentRows({ org, href, read, latest }) {
+  const spent = monthOf(org)?.totals.spentUSD;
+  return [
+    menuItem("All agents", { glyph: "bot", tail: read?.items.length || null, ...leadsTo(href, { exact: true }) }),
+    latest((a) => latestAgent(a.name, { works: a.taskNumber && "on task #" + a.taskNumber, ...leadsTo(a.href) }), { heading: "Lately", nothing: "No agent yet." }),
+    read?.items.length ? [menuDivider(), menuItem("What the agents did today", { glyph: "activity", ...leadsTo(href + "/activity") }),
+      menuItem("Spend this month", { glyph: "gauge", tail: spent == null ? null : usd(micros(spent)), ...leadsTo(href + "/quotas") })] : null];
 }

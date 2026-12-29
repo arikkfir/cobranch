@@ -43,7 +43,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     repo = await api("GET", "/orgs/" + org.slug + "/repos/" + encodeURIComponent(slug));
   } catch (err) {
     if (err.status !== 404) throw err;
-    const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: slug }], subject: visiting(org) ? null : orgSubject });
+    const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: slug, code: true }], subject: visiting(org) ? null : orgSubject });
     return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "muted-paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
       h("div", {}, secondaryButton("Back to " + org.name, { href: base + org.slug, "data-nav": "" })));
   }
@@ -91,7 +91,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   }), true, showMirrors);
   const head = headed ? pageHeading({ title: repo.name, mark: [visibilityPill(repo.visibility), mirrored],
     description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
-  const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: repo.slug, href: root }, ...crumbsOf(pageModule, ctx)],
+  const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
   const { el: error, fail } = failure();
   if (carried) {

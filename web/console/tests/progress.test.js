@@ -120,7 +120,7 @@ test("progress", async (t) => {
     content.append(new Element("shown main"));
     const move = startProgress();
     const main = new Element("next main");
-    showPage(content, [main], main, true, 1);
+    showPage(content, [main], main, true, { longestMillis: 1 });
     drawnProgress(move, pagePending());
     await new Promise((r) => setTimeout(r, 5));
     assert.equal(lines().length, 0);

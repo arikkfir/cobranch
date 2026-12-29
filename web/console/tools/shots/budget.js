@@ -4,8 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// shellLimit is 2 once the island replaces today's sidebar, which holds 7 and so would fail every run.
-export const shellLimit = Infinity;
+// shellLimit is that of the shell: the viewer's organizations, and one list of the menu that is open.
+export const shellLimit = 2;
 // pageBudget is that of every page that the table doesn't name.
 const pageBudget = { limit: 3 };
 

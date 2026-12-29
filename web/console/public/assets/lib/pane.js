@@ -1,5 +1,5 @@
 // The conversation pane (App/Conversation pane): one pane on the right of every page in the shell, opened and closed
-// from the top bar, whose subject follows the page, or stays while the viewer pins it. A page's module names its
+// from the island, or a phone's header, whose subject follows the page, or stays while the viewer pins it. A page's module names its
 // subject with its subject export (lib/organization.js, lib/repository.js), and without one the frame gives it its
 // organization's or its repository's. The pane draws a subject's conversation (lib/chat.js) only while it is open,
 // and keeps following it, live, while the viewer moves between pages of the same subject.
@@ -32,21 +32,27 @@ let page = null; // the subject of the page on screen, which Following shows
 let pageSubject = null; // what converse was last given, which converseOn returns to
 let pinned = false; // whether it stays on its subject while the viewer moves to another page's
 let drawn = null; // { key, stop, el } of the conversation drawn, while the pane is open: el is it, once it is read
+let isAbsent = false; // whether the page has none
 let draft = null; // the text compose leaves for the composer of the page's conversation, until the pane draws it
 const pane = h("aside", { class: "app-pane", "aria-label": "Conversation", hidden: !opened() });
-const toggle = iconButton("message-square", "Conversation", { type: "outlined", size: 32, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()), onclick: () => setOpen(pane.hidden) });
+const toggles = []; // the buttons that open and close it, in step: one for each part of the shell that has it (paneToggle)
 
-// The pane's shortcut opens and closes it from anywhere on a page that has one, its own composer included.
-addEventListener("keydown", (e) => togglePane(e, toggle, pane, setOpen));
+// The pane's shortcut opens and closes it from anywhere on a page that has one, its own composer included. The toggle that
+// shows is the island's, or the phone's header's.
+addEventListener("keydown", (e) => togglePane(e, toggles.find((toggle) => toggle.getClientRects().length), pane, setOpen));
 
-// paneElement and paneToggle are the pane and the top bar's button that opens and closes it, which the shell places.
+// paneElement is the pane, and paneToggle a button that opens and closes it, one for each part of the shell that has it.
 export const paneElement = () => pane;
-export const paneToggle = () => toggle;
+export function paneToggle() {
+  const toggle = iconButton("message-square", "Conversation", { size: 36, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(!pane.hidden), onclick: () => setOpen(pane.hidden) });
+  toggles.push(toggle);
+  return toggle;
+}
 
 // setOpen opens or closes the pane, which this browser remembers for the next page it loads.
 export function setOpen(open) {
   pane.hidden = !open;
-  toggle.setAttribute("aria-pressed", String(open));
+  toggles.forEach((toggle) => toggle.setAttribute("aria-pressed", String(open)));
   try { localStorage.setItem(openKey, open ? "open" : "closed"); } catch { /* a convenience */ }
   if (open) draw();
   else stop();
@@ -63,14 +69,15 @@ export const leave = () => stop();
 
 let given = 0; // numbers the subjects pages give, so that one a page works out late never replaces a later page's
 
-// absent leaves a page without the pane, as a visitor's page is but for a branch's or an issue's: the toggle and the
+// absent leaves a page without the pane, as a visitor's page is but for a branch's or an issue's: the toggles and the
 // pane hide, and the pane forgets its subject, until a page gives it one; whether it was open stays as the viewer left
 // it.
 function absent() {
   stop();
   page = shownSubject = null;
   pinned = false;
-  toggle.hidden = pane.hidden = true;
+  toggles.forEach((toggle) => { toggle.hidden = true; });
+  pane.hidden = isAbsent = true;
 }
 
 // converse gives the pane the page's subject, or a promise of it, and whether the viewer may ask the organization's
@@ -95,8 +102,9 @@ function give(subject, ask) {
   Promise.resolve(subject).catch(() => null).then((p) => (p && p.ask === undefined ? { ...p, ask: !!ask } : p)).then((s) => {
     if (n !== given) return;
     if (!s) return absent();
-    if (toggle.hidden) {
-      toggle.hidden = false;
+    if (isAbsent) {
+      isAbsent = false;
+      toggles.forEach((toggle) => { toggle.hidden = false; });
       pane.hidden = !opened();
     }
     page = s;

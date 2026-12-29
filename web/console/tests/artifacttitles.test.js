@@ -36,7 +36,7 @@ async function offered() {
 test("an artifact's title in the breadcrumbs", async (t) => {
   const cases = [
     { name: "is unknown before any read of it", read: () => {}, want: "Artifact" },
-    { name: "comes from the sidebar's Artifacts", read: () => organization.nav.items({ org }) },
+    { name: "comes from the island's Artifacts", read: () => organization.nav.items({ org }) },
     { name: "comes from the organization's artifacts", read: () => organization.default({ org, main: document.createElement("main"), can: nobody }) },
     { name: "comes from a repository's artifacts", read: () => repository.default({ org, repo: { slug: "web" }, path: "/orgs/acme/repos/web", orgCan: nobody, follow() {} }) },
     { name: "comes from an issue's files", read: () => readIssue(org, 2) },

@@ -1,35 +1,36 @@
-/* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
-   organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane,
-   and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
-   components inside them are components.css's (tabs) and ui/'s (menus, avatars, pills, buttons, icon buttons, the
-   segmented control). */
+/* What every page in the shell has around it (lib/layout.js): its room under the island and a phone's bars, which are
+   ui/shell.css's, the way past them, the line that says a page is loading, App/Conversation pane, and the heading a group
+   of pages shares above its tabs. Tokens only (tokens.css). */
 
-/* The shell's measures, which the design system has no token for: the shell it draws next has neither a top bar nor a
-   sidebar, and they go with this one. */
-:root { --topbar-height: 48px; --sidebar-width: 240px; --pane-width: 320px; }
+/* The pane's width, which the design system has no token for: the pane goes with the slice that moves the conversation. */
+:root { --pane-width: 320px; }
 
-/* What the shell covers of the window, on its own pages alone: its top bar with room for a focus ring under it, and
-   nothing at the bottom. The document's scroll-padding keeps what comes into view clear of both, and lib/scroll.js tells
-   the modules by it what shows. A part of a page that sticks, is fixed, or is as high as what shows goes by --sticky-top:
-   right under the bar, which is opaque, over the ring's room. */
-html:has(> body.app-body-shell) {
-  --inset-top: calc(var(--topbar-height) + var(--space-4)); --inset-bottom: 0px; --sticky-top: calc(var(--inset-top) - var(--space-4));
-  scroll-padding-block: var(--inset-top) var(--inset-bottom); scrollbar-gutter: stable;
+/* What the shell covers of the window, on its own pages alone: the island, or on a phone its header and its bar. The
+   document's scroll-padding keeps what comes into view clear of both, and lib/scroll.js tells the modules by it what
+   shows. A part of a page that sticks, is fixed, or is as high as what shows goes by them too. */
+html:has(> body.app-body-shell) { --inset-top: var(--island-inset); --inset-bottom: 0px; scroll-padding-block: var(--inset-top) var(--inset-bottom); scrollbar-gutter: stable; }
+html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inset-with-sign-in); }
+.app-phone { display: none; }
+@media (max-width: 767px) {
+  html:has(> body.app-body-shell .app) { --inset-top: var(--phone-inset-top); --inset-bottom: var(--phone-inset-bottom); }
+  .app-wide { display: none; }
+  .app-phone { display: block; }
 }
 
-/* The frame: the sidebar, then the top bar over the content and the pane beside it. The document scrolls the content, at
-   least as high as the window. The others are fixed in the window, and not sticky, since the focus moving into a sticky
-   part takes the page to where that part would lie. --sidebar-column-width is what the sidebar takes beside the page. */
+/* The page and the pane beside it, at least as high as the window. The document scrolls the page. The insets hold the
+   room of a focus ring, which the room over the page counts as its own. */
 body.app-body-shell { min-height: 0; }
-.app { --sidebar-column-width: var(--sidebar-width); padding-left: var(--sidebar-column-width); }
-.app-sidebar-slot { position: fixed; z-index: var(--layer-sidebar); top: 0; bottom: 0; left: 0; width: var(--sidebar-column-width); }
-.app-main { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 100dvh; padding-top: var(--topbar-height); }
-.app-body { display: flex; min-width: 0; }
-.app-content { --app-content-padding: var(--space-32); flex: 1; min-width: 0; padding: var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); background: var(--color-bg-canvas); }
+.app-body { display: flex; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
+.app-content { --app-content-padding: var(--space-32); flex: 1; min-width: 0; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
+.app-crumbs { margin-bottom: calc(var(--space-14) - var(--space-24)); }
 .app-content > main.page { width: auto; margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
-/* The next page's parts, until it has drawn (lib/layout.js showPage): the page before shows in their place. */
+:is(.app-content h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
+/* The next page's parts, until it has drawn (lib/swap.js): the page before shows in their place. */
 .app-content > .app-pending { display: none; }
-.app-scrim { display: none; }
+
+/* Skip to the page, the first that Tab comes to: over the island, and seen only while it has the focus. */
+.app-skip { position: fixed; z-index: var(--layer-popover); top: var(--space-8); left: var(--space-8); }
+.app-skip:not(:focus) { opacity: 0; pointer-events: none; }
 
 /* App/Page progress: while a move to another page loads (lib/progress.js), a line along the top of the window grows
    from the left toward 90% of its width. It shows only after 100 ms, so a page that shows sooner draws none; with
@@ -40,88 +41,10 @@ body.app-body-shell { min-height: 0; }
 @media (prefers-reduced-motion: reduce) { .app-page-progress { animation: app-page-progress-whole 1ms 100ms both; } }
 @keyframes app-page-progress-whole { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* App/Sidebar. */
-.app-sidebar { height: 100%; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-8); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--color-bg-canvas); border-right: 1px solid var(--color-border-default); }
-/* The logo row: the logo, then Collapse sidebar at its end. */
-.app-sidebar-logo-row { display: flex; align-items: center; flex: none; padding: var(--space-6) 0 var(--space-6) var(--space-8); }
-.app-sidebar-logo { display: flex; align-items: center; flex: none; margin-right: auto; }
-.app-sidebar-logo-full { display: flex; }
-.app-sidebar-logo-mark, .app-sidebar-expand, .nav-item-dot, .nav-flyout-heading { display: none; }
-.nav-flyout, .nav-flyout-menu { display: contents; }
-.app-sidebar-divider { flex: none; height: 1px; margin: 0; border: 0; background: var(--color-border-default); }
-.app-sidebar-nav, .app-sidebar-section, .nav-sub-items { display: flex; flex-direction: column; gap: var(--space-4); }
-.nav-sub-items:empty { display: none; }
-.app-sidebar-nav[aria-busy="true"] { visibility: hidden; }
-.app-sidebar-flex { flex: 1; }
-.app-sidebar-credit { margin: 0; flex: none; padding: var(--space-8) 0 var(--space-4) var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-
-/* Nav item: a place, with its icon, label and, for a section, its count. */
-.nav-item { display: flex; align-items: center; gap: var(--space-8); flex: none; height: var(--size-control-sm); padding: 0 var(--space-8); border-radius: var(--radius-lg);
-  color: var(--color-fg-muted); font: var(--text-small-regular); text-decoration: none; }
-.nav-item:hover { background: var(--color-bg-sunken); color: var(--color-fg-default); }
-.nav-item[aria-current="page"] { background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-small-medium); }
-:is(.nav-item, .nav-sub-item)[aria-current="page"]:not(:focus-visible) { box-shadow: var(--shadow-raised); }
-.nav-item-label, .nav-sub-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-item-count { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-
-/* Nav/Sub item: one of a section's items, indented past the section's icon. */
-.nav-sub-item { display: flex; align-items: center; gap: var(--space-8); flex: none; height: var(--size-control-xs);
-  padding: 0 var(--space-8) 0 var(--space-32); border-radius: var(--radius-lg);
-  color: var(--color-fg-muted); font: var(--text-small-regular); text-decoration: none; }
-.nav-sub-item:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); color: var(--color-fg-default); }
-.nav-sub-item[aria-current="page"] { background: var(--color-bg-surface); --fill-bg: initial; color: var(--color-fg-default); }
-/* State=More: the row at an end of a section's window that shows more of its items. */
-button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: start; }
-.nav-sub-item code.nav-sub-item-label { font: var(--text-code-small-regular); color: inherit; }
-/* An agent's avatar, 20px, stands over the 16px that the other rows' icons take, so that every label lines up. */
-.nav-sub-item-avatar { margin-inline: calc(-1 * var(--space-2)); }
-/* Badge: a small icon at the row's end, after its dot, such as a repository's visibility. */
-.nav-sub-item-badge { display: flex; flex: none; color: var(--color-fg-muted); }
-.nav-sub-item-badge > .icon svg { width: var(--space-12); height: var(--space-12); }
-.nav-sub-item-dot { flex: none; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-full); }
-/* A pulsing dot (Nav/Sub item, Pulsing) sends a ring of its colour out and fades it; with reduced motion the ring
-   stays still, as Figma draws it: 14 px wide at 30%. */
-.nav-sub-item-dot-pulsing { position: relative; }
-.nav-sub-item-dot-pulsing::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: nav-sub-item-pulse 1.6s ease-out infinite; }
-@keyframes nav-sub-item-pulse { from { transform: scale(1); opacity: 0.6; } to { transform: scale(2.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .nav-sub-item-dot-pulsing::after { animation: none; transform: scale(2.333); opacity: 0.3; } }
-.nav-sub-item-dot.tone-ai { background: var(--color-status-ai-solid); }
-.nav-sub-item-dot.tone-success { background: var(--color-status-success-solid); }
-.nav-sub-item-dot.tone-danger { background: var(--color-status-danger-solid); }
-.nav-sub-item-dot.tone-warning { background: var(--color-status-warning-solid); }
-.nav-sub-item-dot.tone-info { background: var(--color-status-info-solid); }
-
-/* The organization switcher, and the organization's mark it and its menu show. */
-.app-org-switcher { display: flex; align-items: center; gap: var(--space-8); flex: none; width: 100%; height: var(--size-control-lg); padding: 0 var(--space-8);
-  border: 0; border-radius: var(--radius-full); background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; cursor: pointer; }
-.app-org-switcher:hover, .app-org-switcher[aria-expanded="true"] { background: var(--color-bg-sunken); }
-.app-org-visited, .app-org-visited:hover { background: none; cursor: default; }
-.app-org-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-org-mark { display: inline-grid; place-items: center; flex: none; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-md);
-  background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-caption-medium); font-weight: 600; }
-
-/* App/Top bar: the breadcrumbs, muted up to the page shown, then the conversation's toggle and the avatar. The page scrolls
-   under it. */
-.app-topbar { position: fixed; z-index: var(--layer-panel); top: 0; right: 0; left: var(--sidebar-column-width); height: var(--topbar-height); display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-24); background: var(--color-bg-canvas); border-bottom: 1px solid var(--color-border-default); }
-.app-crumbs { flex: 1; min-width: 0; overflow: hidden; }
-.app-crumbs ol { display: flex; align-items: center; gap: var(--space-6); margin: 0; padding: 0; list-style: none; white-space: nowrap; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.app-crumbs li { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
-/* Each gives way where they don't all fit, as on a phone. */
-.app-crumbs li > :is(a, span, code) { overflow: hidden; text-overflow: ellipsis; }
-.app-crumbs li + li::before { content: "/"; color: var(--color-fg-subtle); }
-.app-crumbs a { color: inherit; text-decoration: none; }
-.app-crumbs a:hover { color: var(--color-fg-default); }
-.app-crumbs li[aria-current] code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
-.app-avatar-button { display: inline-flex; flex: none; padding: 0; border: 0; border-radius: var(--radius-full); background: none; cursor: pointer; }
-.app-sidebar-toggle { display: none; }
-
-/* What opens from a button (lib/popovers.js), over every layer that can hold its button: the organization switcher's
-   menu opens from the sidebar, which lies over a scrim on a phone. The bridge is what a mouse crosses to a menu that a
-   hover opened (lib/menu.js). App/User menu has the theme in a row of its own. */
+/* What opens from a button (lib/popovers.js), over every layer that can hold its button. The bridge is what a mouse
+   crosses to a menu that a hover opened (lib/menu.js). */
 .app-popover { position: fixed; z-index: var(--layer-popover); overscroll-behavior: contain; }
 .app-popover-bridge { position: fixed; z-index: var(--layer-popover); }
-.app-user-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--size-control-md); padding: 0 var(--space-10); font: var(--text-small-medium); }
 
 /* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
    tabs under it, with a preview's notice between them (lib/preview.js). */
@@ -133,7 +56,7 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 
 /* App/Conversation pane: who and what it is about, the conversation, and the composer. It is as high as what shows of the
    window, and the body keeps its width free while it is open. */
-.app-pane { position: fixed; z-index: var(--layer-conversation); top: var(--sticky-top); right: 0; bottom: var(--inset-bottom); display: flex; flex-direction: column; width: var(--pane-width); background: var(--color-bg-surface); border-left: 1px solid var(--color-border-default); }
+.app-pane { position: fixed; z-index: var(--layer-conversation); top: var(--inset-top); right: 0; bottom: var(--inset-bottom); display: flex; flex-direction: column; width: var(--pane-width); background: var(--color-bg-surface); border-left: 1px solid var(--color-border-default); }
 .app-body:has(> .app-pane:not([hidden])) { padding-right: var(--pane-width); }
 .app-pane-header { display: grid; gap: var(--space-2); flex: none; padding: var(--space-12);
   border-bottom: 1px solid var(--color-border-default); }
@@ -149,66 +72,17 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .app-pane-close { display: none; }
 
-/* App/Sidebar rail (Logo=Mark, Logo=Expand): the sidebar collapsed to a column of its places' icons, 56 px wide
-   (Nav/Rail item, 40 by 32), the organization's mark and Settings. Hovering the logo row shows Expand sidebar in the
-   mark's place. A section's icon carries a pulsing dot while one of its items is working (Working), and hovering the
-   section, or moving the focus into it, opens a menu beside it: the section's Nav item, then its sub items. Labels
-   stay for assistive technology. A phone always shows the sidebar whole. */
-@media (min-width: 768px) {
-  .app:has(.app-sidebar-rail) { --sidebar-column-width: calc(var(--space-40) + 2 * var(--space-8)); }
-  .app-sidebar-rail { align-items: center; }
-  .app-sidebar-rail > :is(.app-sidebar-divider, .app-sidebar-nav) { align-self: stretch; }
-  .app-sidebar-rail .app-sidebar-logo-row { position: relative; justify-content: center; width: var(--space-40); height: var(--space-40); padding: 0; }
-  .app-sidebar-rail .app-sidebar-logo { margin: 0; }
-  .app-sidebar-rail :is(.app-sidebar-logo-full, .app-sidebar-collapse, .app-sidebar-credit) { display: none; }
-  .app-sidebar-rail .app-sidebar-logo-mark { display: flex; }
-  /* Expand sidebar lies over the mark, unseen until the row is hovered or the button has the keyboard's focus. */
-  .app-sidebar-rail .app-sidebar-expand { display: inline-flex; position: absolute; inset: 0; margin: auto; opacity: 0; }
-  .app-sidebar-rail :is(.app-sidebar-logo-row:hover > .app-sidebar-expand, .app-sidebar-expand:focus-visible) { opacity: 1; }
-  .app-sidebar-rail .app-sidebar-logo-row:is(:hover, :has(> .app-sidebar-expand:focus-visible)) > .app-sidebar-logo { visibility: hidden; }
-  .app-sidebar-rail .nav-item { position: relative; justify-content: center; padding: 0; }
-  .app-sidebar-rail :is(.nav-item > .nav-item-label, .app-org-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .app-sidebar-rail :is(.nav-item > .nav-item-count, .app-org-switcher > .icon) { display: none; }
-  .app-sidebar-rail .nav-item > .nav-item-dot:not([hidden]) { display: block; position: absolute; top: var(--space-6); left: calc(50% + var(--space-4) + 1px); }
-  .app-sidebar-rail .app-org-switcher { justify-content: center; width: var(--space-40); padding: 0; }
-  .app-sidebar-rail .app-sidebar-section { position: relative; }
-  /* A menu is fixed, so the rail keeps its scrolling on a short window. Its top is the section's, which the section
-     sets as it is hovered or focused; its left is where it would sit in the section, and its margin moves it beside the
-     section's icon. */
-  .app-sidebar-rail .nav-flyout { display: none; position: fixed; z-index: var(--layer-popover); top: calc(var(--nav-flyout-top, 0px) - var(--space-8)); margin-left: var(--space-40);
-    padding-left: var(--space-12); }
-  .app-sidebar-rail .app-sidebar-section:is(:hover, :focus-within) > .nav-flyout { display: block; }
-  .app-sidebar-rail .nav-flyout-menu { display: flex; flex-direction: column; gap: var(--space-4); width: var(--sidebar-width); padding: var(--space-8);
-    border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
-  .app-sidebar-rail .nav-flyout-heading { display: block; }
-  .app-sidebar-rail .nav-flyout-heading > .nav-item { justify-content: flex-start; padding: 0 var(--space-8); }
-  .app-sidebar-rail .nav-flyout-heading > .nav-item > .nav-item-label { position: static; width: auto; height: auto; clip-path: none; }
-  .app-sidebar-rail .nav-flyout-heading > .nav-item > .nav-item-count { display: inline; }
-  .app-sidebar-rail .nav-flyout .nav-sub-item { padding-left: var(--space-8); }
-  /* The menu is bg/surface itself, so the page shown stands out from it as a hovered place does. */
-  .app-sidebar-rail .nav-flyout :is(.nav-item, .nav-sub-item)[aria-current="page"]:not(:focus-visible) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); box-shadow: none; }
-}
+/* A browser prints what is fixed on each sheet of paper, over the page's own words. */
+@media print { .app-pane { display: none; } }
 
-/* A browser prints what is fixed on each sheet of paper, over the page's own words: the shell stays on the first. */
-@media print { :is(.app-sidebar-slot, .app-topbar, .app-pane) { position: absolute; } }
-
-/* Narrower windows: below 1100px the pane lies over the content, at the body's right edge, with its close button; on
-   a phone the sidebar slides in over a scrim from the menu button, and a page's header stacks its actions under its
-   title. */
+/* Narrower windows: below 1100px the pane lies over the page, with its close button, and on a phone all of it. */
 @media (max-width: 1100px) {
   .app-pane { box-shadow: var(--shadow-floating); }
   .app-body:has(> .app-pane:not([hidden])) { padding-right: 0; }
   .app-pane-close { display: inline-flex; }
 }
 @media (max-width: 767px) {
-  .app { --sidebar-column-width: 0px; }
-  .app-sidebar-slot { width: var(--sidebar-width); transform: translateX(-100%); }
-  .app.app-sidebar-open .app-sidebar-slot { transform: none; box-shadow: var(--shadow-floating); }
-  html:has(.app.app-sidebar-open) { overflow: hidden; }
-  .app.app-sidebar-open .app-scrim { display: block; position: fixed; z-index: var(--layer-scrim); inset: 0; background: var(--color-bg-overlay); }
-  .app-sidebar-toggle { display: inline-flex; }
-  .app-sidebar-collapse { display: none; }
-  .app-topbar { padding: 0 var(--space-12) 0 var(--space-8); }
-  .app-content { --app-content-padding: var(--space-16); }
-  .app-pane { left: 0; width: auto; }
+  .app-content { --app-content-padding: var(--space-16); padding-top: calc(var(--space-14) - var(--space-4)); }
+  .app-crumbs { display: none; } /* the header has the way back in their stead */
+  .app-pane { inset: 0; width: auto; padding-block: var(--inset-top) var(--inset-bottom); border: 0; }
 }

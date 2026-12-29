@@ -69,10 +69,10 @@ test("this browser remembers what a page showed", async (t) => {
   const issue = { number: 2, identifier: "ORG-2", title: "Search", status: "todo", priority: "none", estimate: "none", labels: [], createdAt: "2026-12-18T09:00:00Z", updatedAt: "2026-12-18T09:00:00Z" };
   const artifact = { id: "f1", title: "The plan", kind: "document", permissions: ["artifacts.read"], head: 1 }, version = { number: 1, mediaType: "text/plain", createdAt: "2026-12-18T09:00:00Z" };
   const cases = [
-    { name: "an issue", page: "issues", sub: "ORG-2", want: "ORG-2 Search" },
-    { name: "an agent", page: "agents", sub: agentID, want: "Builder" },
+    { name: "an issue", page: "issues", sub: "ORG-2", want: { identifier: "ORG-2", title: "Search", status: "todo" } },
+    { name: "an agent", page: "agents", sub: agentID, want: { name: "Builder" } },
     { name: "no agent that is retired", page: "agents", sub: agentID, changes: { ["/agents/" + agentID]: { ...agent, retiredAt: "2026-12-18T09:00:00Z", repositorySlug: "web" } } },
-    { name: "an artifact", page: "artifacts", sub: "f1", want: "The plan" },
+    { name: "an artifact", page: "artifacts", sub: "f1", want: { title: "The plan" } },
     { name: "no issue that a visitor read", page: "issues", sub: "ORG-2", visiting: true },
     { name: "no artifact that a visitor read", page: "artifacts", sub: "f1", visiting: true },
   ];
@@ -87,7 +87,8 @@ test("this browser remembers what a page showed", async (t) => {
       await move(org, page, sub);
       state.unfollow();
       const remembered = JSON.parse(localStorage.getItem("cobranch.recent." + org.id + "." + page) ?? "[]");
-      assert.deepEqual(remembered.map((item) => item.label), want ? [want] : []);
+      assert.partialDeepStrictEqual(remembered, want ? [want] : []);
+      assert.equal(remembered.length, want ? 1 : 0);
     });
   }
 });

@@ -5,7 +5,7 @@ export const under = "tree";
 export const accepts = (rest) => rest.length >= 2;
 export const view = "repository.file";
 // crumbs name the file shown, as the File screen does.
-export const crumbs = ({ rest }) => [{ label: rest[rest.length - 1] }];
+export const crumbs = ({ rest }) => [{ label: rest.at(-1), code: true }];
 // subject is the branch's conversation, on its files.
 export const subject = async ({ org, repo, path, at, rest, can }) => {
   const branch = await filesBranch(path, rest);

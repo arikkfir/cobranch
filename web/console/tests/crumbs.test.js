@@ -21,28 +21,31 @@ repoPages.set("archived", await import("../public/assets/pages/repo/archived.js"
 const member = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, visitor = { ...member, viewerPermissions: [] };
 const nobody = () => false;
 // page is a page the shell drew: its main element, with crumbs after its organization's.
-const page = (org, ...crumbs) => frame({ org: null, can: nobody, part: null, crumbs: [{ label: org.name, href: "/acme" }, ...crumbs], subject: null });
+const page = (org, ...crumbs) => frame({ org: null, can: nobody, crumbs: [{ label: org.name, href: "/acme" }, ...crumbs], subject: null });
+// trail is the breadcrumbs of the page drawn last, which stand beside those of the page before until it shows; a page outside
+// the shell has none.
+const trail = () => app.querySelectorAll(".crumbs").at(-1);
 // crumbLinks are the breadcrumbs that lead to a page.
-const crumbLinks = () => app.querySelector(".app-crumbs").querySelectorAll("a");
-// said is what the breadcrumbs say, each with its address, and the browser's tab; a page outside the shell has none.
-const said = () => ({ crumbs: app.querySelectorAll(".app-crumbs").flatMap((nav) => nav.querySelectorAll("li")).map((li) => li.textContent + (li.querySelector("a") ? " → " + li.querySelector("a").getAttribute("href") : "")), title: document.title });
+const crumbLinks = () => trail().querySelectorAll("a");
+// said is what the breadcrumbs say, each with its address, and the browser's tab.
+const said = () => ({ crumbs: (trail()?.querySelectorAll("li") ?? []).map((li) => li.textContent + (li.querySelector("a") ? " → " + li.querySelector("a").getAttribute("href") : "")), title: document.title });
 
 test("recrumb names a page in the breadcrumbs and the browser's tab", async (t) => {
   const copyButton = document.createElement("button");
   const cases = [
     { name: "the last is the page shown, the others lead to theirs", crumbs: [{ label: "Acme", href: "/acme" }, { label: "Agents" }], title: "Agents · Cobranch",
-      want: '<li><a href="/acme" data-nav="">Acme</a></li><li aria-current="page"><code>Agents</code></li>' },
+      want: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li><li aria-current="page"><span class="crumbs-step">Agents</span></li>' },
     { name: "one without an address leads nowhere", crumbs: [{ label: "Acme" }, { label: "Agents" }], title: "Agents · Cobranch",
-      want: '<li><span>Acme</span></li><li aria-current="page"><code>Agents</code></li>' },
-    { name: "a copy button follows the last", crumbs: [{ label: "main", copyButton }], title: "main · Cobranch", want: '<li aria-current="page"><code>main</code><button></button></li>' },
+      want: '<li><span class="crumbs-step">Acme</span></li><li aria-current="page"><span class="crumbs-step">Agents</span></li>' },
+    { name: "a copy button follows the last", crumbs: [{ label: "main", code: true, copyButton }], title: "main · Cobranch", want: '<li aria-current="page"><span class="crumbs-step crumbs-code">main</span><span class="crumbs-copy"><button></button></span></li>' },
     { name: "a window's title of its own names the tab in the last's place", crumbs: [{ label: "#9", windowTitle: "#9 Fix the build" }], title: "#9 Fix the build · Cobranch",
-      want: '<li aria-current="page"><code>#9</code></li>' },
+      want: '<li aria-current="page"><span class="crumbs-step">#9</span></li>' },
     { name: "none", crumbs: [], title: "Cobranch", want: "" },
   ];
   for (const { name, crumbs, title, want } of cases) {
     await t.test(name, () => {
       recrumb(page(member, { label: "Before" }), crumbs);
-      assert.deepEqual({ crumbs: app.querySelector(".app-crumbs").querySelector("ol").innerHTML, title: document.title }, { crumbs: want, title });
+      assert.deepEqual({ crumbs: trail().querySelector("ol").innerHTML, title: document.title }, { crumbs: want, title });
     });
   }
 });
@@ -135,6 +138,6 @@ test("a page names itself once it has read what it shows, unless the viewer left
 test("no other module writes the breadcrumbs or the browser's tab", () => {
   const assets = new URL("../public/assets/", import.meta.url);
   const writers = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !path.startsWith("vendor/"))
-    .filter((path) => /document\.title\s*=|app-crumbs/.test(readFileSync(new URL(path, assets), "utf8")));
-  assert.deepEqual(writers, ["lib/layout.js"]);
+    .filter((path) => /document\.title\s*=|crumbTrail\(/.test(readFileSync(new URL(path, assets), "utf8")));
+  assert.deepEqual(writers, ["lib/layout.js", "lib/shellspecimens.js"], "but for the catalogue's specimens");
 });

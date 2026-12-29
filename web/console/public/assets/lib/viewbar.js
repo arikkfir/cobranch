@@ -21,7 +21,7 @@ import { readTagged } from "./live.js";
 import { handOver } from "./menu.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
-import { readSectionAgain } from "./sections.js";
+import { readSection } from "./sections.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
@@ -30,7 +30,7 @@ import { checkbox, clearSearch, dateField, formField, groupField, option, search
 import { lockItem, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, openPopover, popoverButton, showChecked } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
-// viewIcons are the icons of the built-in views, in the views menu and the sidebar; a saved view shows a pin once the
+// viewIcons are the icons of the built-in views, in the views menu and the island's; a saved view shows a pin once the
 // viewer pinned it.
 export const viewIcons = { all: "layers", board: "kanban", mine: "user", epics: "boxes" };
 // viewHref is the path of a view on the organization's Issues, on a repository's tab, or on an epic's page.
@@ -295,13 +295,13 @@ function viewActions(v) {
   const owner = !!me && view.owner?.id === me.id;
   return [
     edits ? act("pencil", "Rename", () => renameDialog(v, patch, again)) : null,
-    !view.builtIn && me && !visiting(v.org) ? act("pin", view.pinned ? "Unpin from the sidebar" : "Pin to the sidebar",
-      () => api(view.pinned ? "DELETE" : "PUT", path + "/pin").then(() => { readSectionAgain(v.org, "issues"); again(); })) : null,
+    !view.builtIn && me && !visiting(v.org) ? act("pin", view.pinned ? "Unpin from the Issues menu" : "Pin to the Issues menu",
+      () => api(view.pinned ? "DELETE" : "PUT", path + "/pin").then(() => { readSection(v.org, "issues"); again(); })) : null,
     edits && view.shared && view.owner ? act("lock", "Make personal", () => patch({ shared: false }).then(again)) : null,
     owner && !view.shared && holdsIssues(v.org, "issues.write") ? act("users", "Share with " + v.org.name, () => patch({ shared: true }).then(again)) : null,
     act("link", "Copy link", () => navigator.clipboard.writeText(location.href)),
-    edits ? [menuDivider(), act("trash-2", "Delete view", () => ask("Delete " + view.name, "Everyone who pinned it loses it from their sidebar.",
-      "Delete view", () => api("DELETE", path, undefined, { "If-Match": v.viewTag }).then(() => { readSectionAgain(v.org, "issues"); go(viewHref(v.org, v, "all")); })), true)] : null,
+    edits ? [menuDivider(), act("trash-2", "Delete view", () => ask("Delete " + view.name, "Everyone who pinned it loses it from their Issues menu.",
+      "Delete view", () => api("DELETE", path, undefined, { "If-Match": v.viewTag }).then(() => { readSection(v.org, "issues"); go(viewHref(v.org, v, "all")); })), true)] : null,
   ];
 }
 
@@ -309,7 +309,7 @@ function viewActions(v) {
 function renameDialog(v, patch, again) {
   const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
   openDialog({ title: "Rename view", action: "Rename", body: [formField("Name", name)],
-    submit: () => patch({ name: name.value.trim() }).then(() => { readSectionAgain(v.org, "issues"); again(); }) });
+    submit: () => patch({ name: name.value.trim() }).then(() => { readSection(v.org, "issues"); again(); }) });
   name.select();
 }
 

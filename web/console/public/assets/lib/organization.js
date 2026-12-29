@@ -44,7 +44,7 @@ export const visibilities = {
 // The icon of each visibility.
 const visibilityIcons = { private: "lock", internal: "building-2", public: "globe" };
 
-// visibilityIcon is the icon that stands for a visibility, as its Pill shows it and the sidebar's mark on a repository.
+// visibilityIcon is the icon that stands for a visibility, as its Pill shows it and the island's menu beside a repository's name.
 export const visibilityIcon = (visibility) => visibilityIcons[visibility] || null;
 
 // visibilityPill is the Pill that says who reads a repository, by its visibility, or an organization, public as a
@@ -89,14 +89,15 @@ function tabsOf(org, can, part, m) {
   const top = orgPages.get(parent);
   if (!under.length || !top || !top.nav) return null;
   const tab = ([p, t]) => h("a", { class: "tab", href: base + org.slug + (p ? "/" + p : ""), "data-nav": "", "aria-current": p === part ? "page" : null }, t.nav.tab || t.nav.label);
-  return { parent, title: top.nav.label, description: top.nav.description, tabs: [tab([parent, top]), ...under.map(tab)] };
+  return { title: top.nav.label, description: top.nav.description, tabs: [tab([parent, top]), ...under.map(tab)] };
 }
 
 // An organization's pages, each a module of pages/org/ (its home index.js), and its repositories' pages, in the app
 // shell (lib/layout.js). A page's module draws it into main from its default export, given the organization, main,
-// can, the route's part after its own (sub) and the parts after that (rest); its nav places it in the sidebar
-// ({ label, order, icon }, with items for a section and place "foot" for the sidebar's foot) or under another page,
-// as one of its tabs ({ label, order, under }); its allowed(can, sub, org), when it has one, says whether the viewer may
+// can, the route's part after its own (sub) and the parts after that (rest); its nav makes it a place of the island
+// ({ label, order, icon }, with items for a section, which its menu's rows draw, and inMenu for one that the menu of the
+// organization's name holds, "always" or on a "phone": lib/island.js) or puts it under another page, as one of its tabs
+// ({ label, order, under }); its allowed(can, sub, org), when it has one, says whether the viewer may
 // open it (with sub, the part it shows, "" for its own), which sends anyone else to the organization's home; its crumbs name it in the breadcrumbs after the
 // organization, its heading(ctx), when it has one, draws the heading above it (a page whose views are tabs of its
 // own, lib/tabs.js), which its default export is given too, and its subject the conversation the pane shows
@@ -118,7 +119,7 @@ export async function showOrganization(slug, page, sub, rest) {
   }
   if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   const visitor = visiting(org);
-  // The Console's own pages draw in the sidebar of the organization the viewer opened last: one of theirs, never one they visit.
+  // The Console's own pages draw under the island of the organization the viewer opened last: one of theirs, never one they visit.
   if (!visitor) try { localStorage.setItem("cobranch.org", org.slug); } catch { /* a convenience */ }
   // Its roles, and its agents, which every principal on its pages is told apart and described by (lib/principal.js).
   const [roleList, agentList] = visitor ? [[], null] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
@@ -134,10 +135,9 @@ export async function showOrganization(slug, page, sub, rest) {
   if (!pageModule) return showRepository(org, can, crumb, orgSubject(org, can), page, sub, rest);
   const ctx = { org, can, sub, rest, root: base + org.slug };
   const tabs = tabsOf(org, can, page, pageModule);
-  const part = tabs ? tabs.parent : home ? "repos" : page;
   const head = tabs ? pageHeading({ title: tabs.title, description: tabs.description, tabs: tabs.tabs }) : pageModule.heading ? pageModule.heading(ctx) : null;
   const crumbs = home ? [crumb] : [crumb, ...crumbsOf(pageModule, ctx)];
-  const main = frame({ org, can, part, crumbs, subject: subjectOf(pageModule, ctx, orgSubject(org, can)), head });
+  const main = frame({ org, can, crumbs, subject: subjectOf(pageModule, ctx, orgSubject(org, can)), head });
   return pageModule.default({ org, main, can, sub, rest, head });
 }
 
@@ -154,7 +154,7 @@ export function lastOrganization() {
 }
 
 // showConsolePage draws one of the Console's own pages (consolePages, pages/<part>.js) in the app shell, with the
-// sidebar of the organization this browser opened last, or its first, or of none. Its module draws it into main from its
+// island of the organization this browser opened last, or its first, or of none. Its module draws it into main from its
 // default export, given main, the route's parts after its own (rest) and that organization, and names it in the
 // breadcrumbs with its crumbs; the pane shows its subject, or says there is no conversation here.
 export const showConsolePage = (part, rest) => showShellPage(consolePages.get(part), part, rest);
@@ -167,6 +167,6 @@ export async function showShellPage(m, part, rest, draw = m.default) {
   const can = (p) => !!org && org.viewerPermissions.includes(p);
   const ctx = { org, rest, root: base + part };
   const none = { key: "console:" + part, title: "", scope: "Nothing to follow on this page", chat: null };
-  const main = frame({ org, can, part: null, crumbs: crumbsOf(m, ctx), subject: subjectOf(m, ctx, none) });
+  const main = frame({ org, can, crumbs: crumbsOf(m, ctx), subject: subjectOf(m, ctx, none) });
   return draw({ main, rest, org });
 }

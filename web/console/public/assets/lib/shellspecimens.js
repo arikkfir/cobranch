@@ -79,6 +79,7 @@ const named = (state) => {
   return button;
 };
 const header = (held) => over(phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
+const visitor = { conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } };
 const phonePlaces = without("Artifacts");
 // bar is the Phone bar at currentHref, and with place, by its href, its menu open.
 function bar(currentHref, place) {
@@ -149,6 +150,7 @@ export const shellSpecimens = (section) => [
   section("Phone header and phone bar", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu.",
     [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"]],
     states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
-      ["A visitor", header({ conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } })], ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
+      ["A visitor", header(visitor)], ["A visitor, inside one", header({ ...visitor, parent: { name: "website", href: "#repositories" } })],
+      ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
       ["To use", over(phoneInUse(), { class: "specimens-phone", page: page() })])),
 ];

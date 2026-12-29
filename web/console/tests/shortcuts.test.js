@@ -1,6 +1,6 @@
 // Tests of the Console's keyboard shortcuts (lib/shortcuts.js): the conversation pane's is ⌘J on a Mac and Ctrl+J
-// elsewhere, with no other modifier, and togglePane answers it only once a press and only where the pane's toggle
-// shows; ⌘Enter (Ctrl+Enter elsewhere) in a text area sends its form as its button would, and only while it can be
+// elsewhere, with no other modifier, and togglePane answers it only once a press and only where a toggle of the
+// pane's shows; ⌘Enter (Ctrl+Enter elsewhere) in a text area sends its form as its button would, and only while it can be
 // sent. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -41,14 +41,13 @@ test("togglePane", () => {
     { name: "opening never moves the focus", paneHidden: true, within: true, wantOpen: true },
     { name: "a held key toggles once", e: { repeat: true }, paneHidden: true },
     { name: "another key", e: { key: "k" }, paneHidden: true },
-    { name: "a page with no pane", toggleHidden: true, paneHidden: true },
-    { name: "a card in the shell's place", disconnected: true, paneHidden: true },
+    { name: "a page that shows no toggle", toggleShown: false, paneHidden: true },
   ];
   for (const c of cases) {
     const seen = { prevented: false, focused: false, open: undefined };
     const inside = {};
-    const toggle = { hidden: !!c.toggleHidden, isConnected: !c.disconnected, ownerDocument: { activeElement: c.within ? inside : null }, focus: () => { seen.focused = true; } };
-    const pane = { hidden: c.paneHidden, contains: (el) => el === inside };
+    const toggle = c.toggleShown === false ? undefined : { focus: () => { seen.focused = true; } };
+    const pane = { hidden: c.paneHidden, ownerDocument: { activeElement: c.within ? inside : null }, contains: (el) => el === inside };
     togglePane({ ...key({ metaKey: true }), preventDefault: () => { seen.prevented = true; }, ...c.e }, toggle, pane, (open) => { seen.open = open; }, true);
     assert.equal(seen.open, c.wantOpen, c.name);
     assert.equal(seen.prevented, c.wantOpen !== undefined, c.name + ": preventDefault");

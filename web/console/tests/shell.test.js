@@ -60,6 +60,7 @@ test("what stands on the island and on a phone's bars, for whom", async (t) => {
     { name: "a phone's header inside a place", el: () => phoneHeader(member({ parent: { name: "Issues / KF-61", href: "/acme/issues" }, more: () => [] })).el, want: ["Back to Issues / KF-61 to /acme/issues", "Issues / KF-61", "Conversation", "More opens"] },
     { name: "a phone's header inside a place with nothing else to do", el: () => phoneHeader(member({ parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Conversation"] },
     { name: "a visitor's phone header", el: () => phoneHeader(visitor()).el, want: [home, "Acme", "Sign in to /sign-in"] },
+    { name: "a visitor's phone header inside a place, where they still sign in", el: () => phoneHeader(visitor({ parent: { name: "Repositories", href: "/acme" } })).el, want: ["Back to Repositories to /acme", "Repositories", "Sign in to /sign-in"] },
     { name: "a phone's bar", el: () => phoneBar(member({ places: placesOf(["Today", "Issues"]), currentHref: "/acme/issues" })).el, want: ["Today to /acme/today", "Issues to /acme/issues opens current"] },
   ];
   for (const { name, el, want } of cases) await t.test(name, () => assert.deepEqual(said(el()), want));
