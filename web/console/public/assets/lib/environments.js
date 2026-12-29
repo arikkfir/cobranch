@@ -205,8 +205,8 @@ function objectsTable(objects) {
 // chart's NOTES.txt for the revision, as Helm stores it.
 function openNotes(r) {
   const chart = chartOf(r);
-  openDialog({ title: "Notes · " + r.name, body: [h("div", { class: "caption" }, "NOTES.txt of revision " + r.revision + (chart ? ", chart " + chart : "") + ", as Helm rendered it."),
-    notesLog(r.notes)] }).classList.add("release-dialog");
+  openDialog({ title: "Notes · " + r.name, wide: true, body: [h("div", { class: "caption" }, "NOTES.txt of revision " + r.revision + (chart ? ", chart " + chart : "") + ", as Helm rendered it."),
+    notesLog(r.notes)] });
 }
 
 // releasesTable is the Helm releases e holds, each with its namespace, chart, revision and Helm's status of it, and

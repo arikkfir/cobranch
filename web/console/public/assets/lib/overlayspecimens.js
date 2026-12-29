@@ -2,11 +2,14 @@
 // section Overlays of Figma's Components page draws, under Figma's names and with its words, so that the two are held
 // side by side, then some to open. A state that a page needs and Figma lacks is drawn there first, then here.
 
+import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { states } from "./specimens.js";
-import { secondaryButton, valueButton } from "./ui/actions.js";
-import { copyField, formField, groupField, select } from "./ui/forms.js";
-import { choicesButton, choicesValue, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving } from "./ui/overlay.js";
+import { secondaryButton, showBusy, valueButton } from "./ui/actions.js";
+import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "./ui/data.js";
+import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "./ui/forms.js";
+import { choicesButton, choicesValue, dialog, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving } from "./ui/overlay.js";
+import { agentAvatar, personAvatar, principal } from "./ui/people.js";
 import { key } from "./ui/status.js";
 
 const why = "Why it can’t be taken now";
@@ -32,9 +35,50 @@ const savingButton = () => {
 const grouping = () => [formField("Group by", select([["status", "Status"]], { size: "s" })), formField("Then by", select([["", "Nothing"]], { size: "s" }))];
 const address = () => groupField("Clone website", copyField("https://cobranch.example/acme/website.git", { size: "s" }), "Over HTTPS, sign in with a personal token as the password.");
 
-// Some to open: what they do is only to wait.
+// drawn is a Dialog as it opens, on the page itself, where nothing closes it, and invitation what most of them ask.
+const drawn = (el) => {
+  el.classList.add("specimens-dialog");
+  el.setAttribute("open", "");
+  el.addEventListener("submit", (e) => e.preventDefault());
+  el.addEventListener("close", () => el.setAttribute("open", ""));
+  el.querySelector("[autofocus]")?.removeAttribute("autofocus");
+  return el;
+};
+const invitation = () => ({ title: "Invite people", action: "Invite", body: [formField("Email", textField({ size: "l", type: "email", value: "nia@cobranch.example" })), formField("Role", select([["member", "Member"], ["guest", "Guest"]], { size: "l" }))] });
+const refused = () => {
+  const { el, refusal } = dialog(invitation());
+  refusal.fail(new Error("nia@cobranch.example is a member already."));
+  return drawn(el);
+};
+const busy = () => {
+  const { el, button } = dialog(invitation());
+  showBusy(button);
+  return drawn(el);
+};
+const permissions = ["See the organization", "Read the organization", "Manage settings", "Manage members", "Manage roles and who holds them", "Manage API keys, agents and models", "Manage secrets", "Manage webhooks"];
+const role = () => ({ title: "New role", action: "Define", body: [formField("Name", textField({ size: "l", value: "Release manager" })), optionsField("Organization", permissions.map((words) => option(checkbox({ checked: true }), words)))] });
+const long = () => {
+  const { el } = dialog(role());
+  el.classList.add("specimens-long");
+  return drawn(el);
+};
+const unnamed = () => {
+  const { el, button } = dialog({ title: "Delete website?", action: "Delete repository", danger: true, body: [h("p", {}, "Its code, branches, issues and runs go with it. This can’t be undone."), formField("Type website to confirm", textField({ size: "l" }))] });
+  button.disabled = true;
+  return drawn(el);
+};
+const month = () => ({ title: "This month in numbers", wide: true, body: [h("p", {}, "What ran in each repository since December 1."),
+  table("By repository", ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", principal(personAvatar("Noa Levi"), "Noa Levi"), "2 min ago", "27"],
+    ["catalogue", principal(agentAvatar("Builder"), "Builder"), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]].map(([name, who, when, count]) => tableRow([cell(name), cell(who), mutedCell(when), numberCell(count)]))))] });
+const rotation = () => h("p", { class: "specimens-drawing" }, "Key secret A → Rotate → Successor secret B, while A works for an hour");
+
+// Some to open: what they do is only to wait, or to be refused once.
 const waited = () => new Promise((resolve) => setTimeout(resolve, 1500));
 const roles = () => ["Owner", "Member", "Release manager"].map((name, i) => ({ id: name, name, checked: i === 1 }));
+const invites = () => {
+  let tries = 0;
+  openDialog({ ...invitation(), submit: () => waited().then(() => { if (!tries++) throw new Error("nia@cobranch.example is a member already."); }) });
+};
 
 // overlaySpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out,
 // with grid for a component's states side by side.
@@ -57,4 +101,16 @@ export const overlaySpecimens = (section, grid) => [
     [["Popover", "popover() popoverButton() openPopover()"]],
     states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())]),
     h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }))),
+  section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone.",
+    [["Dialog", "dialog() openDialog() ask()"], ["Kind=Full size", "fullSizeDialog()"]],
+    states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],
+      ["Question", drawn(dialog({ title: "Archive feature/search?", body: h("p", {}, "Its commits and its conversation stay, and it can be restored at any time."), action: "Archive" }).el)],
+      ["Can’t be undone", drawn(dialog({ title: "Delete ACME-2?", body: h("p", {}, "It goes with its activity and comments. An issue that won’t be done is Canceled instead."), action: "Delete", danger: true }).el)],
+      ["Asks for a name", unnamed()],
+      ["Answer", drawn(dialog({ title: "deploy-bot is ready", body: [h("p", {}, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again."), copyField("cbk_live_example", { name: "Secret" })] }).el)],
+      ["With another action", drawn(dialog({ title: "Edit the webhook", action: "Save", body: formField("Address", textField({ size: "l", type: "url", value: "https://hooks.example.com/cobranch" })), lead: secondaryButton("New signing secret", { size: "l" }) }).el)],
+      ["Wide", drawn(dialog(month()).el)], ["Full size", drawn(fullSizeDialog("Diagram at full size", rotation()))]),
+    h("div", { class: "specimens-row" }, secondaryButton("Open a form", { onclick: invites }),
+      secondaryButton("Open a question", { onclick: () => ask("Delete ACME-2?", "It goes with its activity and comments. An issue that won’t be done is Canceled instead.", "Delete", waited) }),
+      secondaryButton("Open a long form", { onclick: () => openDialog({ ...role(), body: [role().body, role().body, role().body], submit: waited }) }))),
 ];

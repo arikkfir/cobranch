@@ -92,7 +92,6 @@ function defineRole(org, labels, done) {
       h("div", { class: "caption" }, "What it may do: only what you hold here yourself. Changing a role later changes every grant of it."),
       ...[...groups].map(([group, perms]) => optionsField(group, perms.map((p) => option(p.box, p.label))))],
     submit: () => api("POST", "/orgs/" + org.slug + "/roles", { name: name.value, description: description.value, permissions: boxes.filter((b) => b.checked).map((b) => b.value) }).then(done) });
-  name.focus();
 }
 
 // renameRole asks for a role's new name and what it is for, and saves them.
@@ -101,5 +100,4 @@ function renameRole(org, r, done) {
   const description = textField({ name: "description", maxlength: 500, value: r.description });
   openDialog({ title: "Rename " + r.name, action: "Save", body: [formField("Name", name), formField("Description", description)],
     submit: () => api("PATCH", "/orgs/" + org.slug + "/roles/" + r.id, { name: name.value, description: description.value }).then(done) });
-  name.focus();
 }

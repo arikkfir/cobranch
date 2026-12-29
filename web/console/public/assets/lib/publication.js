@@ -283,7 +283,6 @@ function askWhy(list, f, decision) {
     body: [h("p", {}, place + (decision === "fixed" ? "A visitor may have read it: mark it fixed once it is rotated and works no more." : "Dismiss it when it is no secret, such as a test fixture's value.")),
       formField("Why", why, "Kept with the decision, for whoever reads it next.")],
     submit: () => decideLogFinding(list, f, decision, why.value).then(render) });
-  why.focus();
 }
 
 // where is where a finding sits: the file at the commit that brought it in, the commit whose message holds it, the

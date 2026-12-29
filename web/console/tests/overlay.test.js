@@ -1,7 +1,7 @@
-// Tests of what opens over a page (lib/ui/overlay.js): the markup of a Menu, its rows and what sets them apart, and
-// a Popover in each state, and the names and roles they give to assistive technology; what each button opens; and how a
-// menu of several choices saves them. How a menu opens, moves and closes is in menu.test.js. Run with
-// `node --test web/console/tests/`.
+// Tests of what opens over a page (lib/ui/overlay.js): the markup of a Menu, its rows and what sets them apart, a
+// Popover and a Dialog in each state, and the names and roles they give to assistive technology; what each button opens;
+// and how a menu of several choices saves them. How a menu opens, moves and closes is in menu.test.js, and a dialog in
+// dialog.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -9,12 +9,18 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
-import { choicesButton, choicesValue, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving } from "../public/assets/lib/ui/overlay.js";
+import { failure } from "../public/assets/lib/ui/containers.js";
+import { choicesButton, choicesValue, dialog, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
 const glyph = (name) => icon(name).outerHTML;
 const words = (text) => `<span class="menu-item-text"><span class="menu-item-words">${text}</span></span>`;
 const mark = (name) => `<span class="menu-item-mark">${name ? glyph(name) : ""}</span>`;
+// markupOf is el's markup, with its dialog's number as N.
+const markupOf = (el) => el.outerHTML.replace(/dialog-\d+/g, "dialog-N");
+const refusal = failure().el.outerHTML;
+const closeCross = `<button class="icon-button icon-button-ghost icon-button-32" type="button" aria-label="Close" title="Close">${glyph("x")}</button>`;
+const header = (title) => `<header class="dialog-header"><h2 class="dialog-title" id="dialog-N-title">${title}</h2>${closeCross}</header>`;
 
 for (const { name, drawn, markup } of [
   { name: "a Menu item", drawn: menuItem("Rename"), markup: `<button class="menu-item" type="button" role="menuitem">${words("Rename")}</button>` },
@@ -42,8 +48,19 @@ for (const { name, drawn, markup } of [
   { name: "the button of what else can be done", drawn: moreButton("More for web", () => []),
     markup: `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="More for web" title="More" aria-haspopup="menu" aria-expanded="false">${glyph("ellipsis")}</button>` },
   { name: "a button that opens a Popover", drawn: popoverButton(ghostButton("Clone"), () => []), markup: `<button class="button button-ghost button-s" type="button" aria-haspopup="dialog" aria-expanded="false">Clone</button>` },
+  { name: "a Dialog, named by its title, whose action sends its form", drawn: dialog({ title: "Invite someone", body: "By email.", action: "Invite" }).el,
+    markup: `<dialog class="dialog" aria-labelledby="dialog-N-title">${header("Invite someone")}<form class="dialog-body" id="dialog-N-form">${refusal}By email.</form><footer class="dialog-actions">` +
+      `<button class="button button-secondary button-l" type="button">Cancel</button><button class="button button-primary button-l" type="submit" form="dialog-N-form">Invite</button></footer></dialog>` },
+  { name: "a Dialog of a step that can't be undone, with another action away from it", drawn: dialog({ title: "Delete web?", body: "", action: "Delete", danger: true, lead: "Archive" }).el,
+    markup: `<dialog class="dialog" aria-labelledby="dialog-N-title">${header("Delete web?")}<form class="dialog-body" id="dialog-N-form">${refusal}</form><footer class="dialog-actions"><div class="dialog-lead">Archive</div>` +
+      `<button class="button button-secondary button-l" type="button">Cancel</button><button class="button button-destructive button-l" type="submit" form="dialog-N-form">Delete</button></footer></dialog>` },
+  { name: "a wide Dialog that only shows", drawn: dialog({ title: "Releases", body: "", wide: true }).el,
+    markup: `<dialog class="dialog dialog-wide" aria-labelledby="dialog-N-title">${header("Releases")}<form class="dialog-body" id="dialog-N-form">${refusal}</form>` +
+      `<footer class="dialog-actions"><button class="button button-secondary button-l" type="button">Close</button></footer></dialog>` },
+  { name: "a Dialog of a drawing at its full size", drawn: fullSizeDialog("Diagram", h("img", { src: "/a.png" })),
+    markup: `<dialog class="dialog dialog-full-size" aria-label="Diagram"><div class="dialog-drawing" tabindex="-1" autofocus=""><img src="/a.png"></img></div></dialog>` },
 ]) {
-  test(name, () => assert.equal(drawn.outerHTML, markup));
+  test(name, () => assert.equal(markupOf(drawn), markup));
 }
 
 test("showChecked marks a choice, and lockItem locks one and unlocks it", () => {

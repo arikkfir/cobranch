@@ -213,7 +213,7 @@ export const restoreButton = (path, at, b, { inRow = false } = {}) => (inRow ? g
 // takes another; b restored meanwhile opens as the live branch it became (openRestored); any other refusal, such as a
 // name the viewer may not push to, shows above it.
 export function restoreDialog(path, at, b) {
-  const name = textField({ value: b.name, required: true, autofocus: true, autocomplete: "off", spellcheck: "false" });
+  const name = textField({ value: b.name, required: true, autocomplete: "off", spellcheck: "false" });
   const nameField = formField("Name", name, "The name it was archived with, or another.");
   // refuse marks the field for a name that a live branch has, until another is typed.
   const refuse = (taken) => {

@@ -269,7 +269,6 @@ function saveDialog(v) {
       const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: v.shown });
       go(viewHref(v.org, v, view.id));
     } });
-  name.focus();
 }
 
 // viewActions are the items of More, the view's actions: rename, pin or unpin, share or make personal, copy its link, and delete, each

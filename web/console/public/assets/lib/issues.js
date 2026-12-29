@@ -208,7 +208,6 @@ export function duplicateDialog({ issue, path, refresh }) {
   openDialog({ title: "Mark " + issue.identifier + " a duplicate", action: "Mark duplicate",
     body: [formField("Duplicate of", other, issue.identifier + " closes as Duplicate. Removing the relation later moves it to Backlog.")],
     submit: () => api("PUT", path + "/relations/duplicates/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });
-  other.focus();
 }
 
 // moveDialog asks before the issue moves to repository, which move then does: it says who reads the issue from then on,

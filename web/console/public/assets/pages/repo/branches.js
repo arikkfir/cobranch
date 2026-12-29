@@ -6,7 +6,7 @@ import { branchStatuses } from "../../lib/branchdata.js";
 import { archiveBranch, archiveDialog, archivePolicyHelp, branchNumber, branchPill, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
 import { branchSubject, headAuthorOf } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
-import { dialog } from "../../lib/dialog.js";
+import { openDialog } from "../../lib/dialog.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { environmentsOf } from "../../lib/environments.js";
@@ -526,7 +526,8 @@ function mergeDialog({ path, can }, b) {
     if (archive && archive.checked) await archiveBranch(path, b).catch((err) => { if (err.status !== 404) setCarried(new Error("Merged, but the branch was kept: " + err.message)); });
     render();
   };
-  dialog("Merge " + b.name + " now, skipping the queue", [notice("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", merge, true);
+  openDialog({ title: "Merge " + b.name + " now, skipping the queue", action: "Merge now", danger: true,
+    body: [notice("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], submit: merge });
 }
 
 // methodChoice is the How field of a merge's dialog, a radio for each of methods with the first picked, and a function
@@ -556,8 +557,7 @@ function linkDialog({ org, path, fail }, b) {
     return api("PUT", issuesPath + number[1], { verb }).then(render);
   };
   const another = h("div", { class: "link-another" }, formField("Issue", issue, "Its key or number. A branch links itself to each issue its name or description names."), verbField);
-  const el = dialog("Link " + b.name + " to an issue", [now, another], "Link", link);
-  el.classList.add("link-dialog");
+  const el = openDialog({ title: "Link " + b.name + " to an issue", action: "Link", body: [now, another], submit: link });
 }
 
 // verbChoice is a link's verb as a segmented control, Fixes or Part of, with current pressed; pressing the other one

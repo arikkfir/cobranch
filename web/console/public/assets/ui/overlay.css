@@ -1,5 +1,5 @@
 /* Overlays: what opens over a page and goes away again, as Figma's Components page draws it. Each component is one class
-   named after it: Menu, Menu item, Menu heading, Menu divider, Menu note and Popover. A Menu button is a button of
+   named after it: Menu, Menu item, Menu heading, Menu divider, Menu note, Popover and Dialog. A Menu button is a button of
    ui/actions.css. The builders of lib/ui/overlay.js write these classes, and no page does. All lie on opaque
    grounds, so that they read alike over anything. */
 
@@ -57,8 +57,36 @@
 }
 .popover:focus { outline: none; }
 
+/* Dialog: a question or a few fields over the page, on the scrim. Its title and its actions stay, and its body scrolls
+   between them, under a line where more of it is hidden: a part of the body's own ground covers each line while nothing
+   is. */
+.dialog {
+  box-sizing: border-box; width: min(520px, 100% - 2 * var(--space-16)); max-width: none; max-height: calc(100% - 2 * var(--space-16)); padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
+}
+.dialog-wide { width: min(720px, 100% - 2 * var(--space-16)); }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: var(--color-bg-overlay); }
+.dialog-header { display: flex; align-items: start; gap: var(--space-12); flex: none; padding: var(--space-24) var(--space-28) var(--space-16); }
+.dialog-title { flex: 1; min-width: 0; margin: 0; padding-top: var(--space-2); color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
+.dialog-body {
+  --line: linear-gradient(var(--color-border-default) 0 0); --cover: linear-gradient(var(--color-bg-surface) 0 0);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-height: 0; padding: var(--space-4) var(--space-28); overflow-y: auto; color: var(--color-fg-default); font: var(--text-body-regular);
+  background: var(--cover) top / 100% 1px no-repeat local, var(--cover) bottom / 100% 1px no-repeat local, var(--line) top / 100% 1px no-repeat, var(--line) bottom / 100% 1px no-repeat;
+}
+.dialog-body > p { margin: 0; color: var(--color-fg-muted); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); flex: none; padding: var(--space-20) var(--space-28) var(--space-24); }
+.dialog-lead { margin-right: auto; }
+.dialog-full-size { width: fit-content; max-width: calc(100% - 2 * var(--space-16)); }
+.dialog-drawing { min-height: 0; padding: var(--space-32); overflow: auto; }
+.dialog-drawing > * { max-width: none; }
+.dialog-drawing:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: inherit; box-shadow: none; }
+
 /* They come in, for whoever doesn't ask for less motion, and go at once. */
 @media (prefers-reduced-motion: no-preference) {
   .menu, .popover { animation: overlay-in var(--duration-fast) var(--easing-out); }
+  .dialog[open] { animation: dialog-in var(--duration-slow) var(--easing-out); }
+  .dialog::backdrop { animation: overlay-in var(--duration-slow) var(--easing-out); }
 }
 @keyframes overlay-in { from { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(var(--space-8)); } }

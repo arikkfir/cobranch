@@ -87,5 +87,4 @@ function addIssueDialog({ org, issue: epic, refresh }) {
       await changeIssue({ org }, issue, { epicNumber: epic.number });
       refresh();
     } });
-  named.focus();
 }

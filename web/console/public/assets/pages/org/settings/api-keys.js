@@ -106,7 +106,6 @@ function makeKey(path, refresh) {
   openDialog({ title: "Make a key", action: "Make the key",
     body: [formField("Name", name), optionsField("Roles", picks.map((box, i) => option(box, roles[i].name)), "Only roles whose every permission you hold here yourself."), expiry.el],
     submit: () => api("POST", path, { name: name.value, roleIDs: picks.filter((c) => c.checked).map((c) => c.value), ...expiry.value() }).then(refresh) });
-  name.focus();
 }
 
 // rotate asks when a key's new secret expires, and adds it beside the one that works.

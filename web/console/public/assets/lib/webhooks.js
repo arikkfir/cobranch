@@ -162,7 +162,7 @@ function webhookForm(w, listed, inRepository) {
     });
     return webhookBody(url.value, events, bodyFormat, headers, branches.value, issues.value);
   };
-  return { body, value, focus: () => url.focus() };
+  return { body, value };
 }
 
 // addWebhook asks for a webhook's fields and adds it at path, then shows its signing secret once. listed are the
@@ -174,8 +174,7 @@ function addWebhook(path, listed, inRepository) {
       const signed = await api("POST", path, form.value());
       signedSecret = { webhook: signed.webhook, secret: signed.signingSecret, replaced: false };
       await render();
-    } }).classList.add("webhook-dialog");
-  form.focus();
+    } });
 }
 
 // changeWebhook changes a webhook from the version shown, and from its footer's lead gives it a new signing secret,
@@ -195,7 +194,6 @@ function changeWebhook(item, w, ifMatch, listed, inRepository) {
         } });
     } }),
     submit: () => api("PUT", item, form.value(), ifMatch).then(render) });
-  dialog.classList.add("webhook-dialog");
 }
 
 // showDeliveries lists a webhook's newest deliveries: when each event was queued, its kind, how it stands, and what

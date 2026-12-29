@@ -87,7 +87,7 @@
 :where(.document) hr { height: 0; overflow: visible; border: 0; border-top: 1px solid var(--color-border-default); }
 
 /* Diagram: a mermaid block as its drawing (lib/diagrams.js). State=Shrunk is one its document shows narrower than its full
-   size, which opens at that size (.diagram-dialog), and one that can't be drawn says why over its source. Its ground is
+   size, which opens at that size in a Dialog, and one that can't be drawn says why over its source. Its ground is
    the page's, which hides a line where words lie over it. */
 .diagram { --diagram-ground: var(--color-bg-surface); overflow: auto; text-align: center; }
 .document-on-canvas .diagram { --diagram-ground: var(--color-bg-canvas); }
@@ -175,10 +175,3 @@ pre :is(ins, del):is(.md-added, .md-removed) { display: block; padding: 0; borde
 /* The frame Mermaid draws diagrams in (lib/diagrams.js): off screen but laid out, since Mermaid measures the text it
    draws. */
 .diagram-renderer { position: fixed; left: -10000px; top: 0; width: 1200px; height: 800px; border: 0; visibility: hidden; }
-
-/* A diagram at full size: the Dialog's panel without a header or footer, as wide as the drawing up to the window, 32px
-   around the drawing, which scrolls inside it when it is larger. */
-.diagram-dialog { width: fit-content; max-width: calc(100% - 2 * var(--space-16)); }
-.diagram-dialog-body { min-height: 0; overflow: auto; padding: var(--space-32); }
-.diagram-dialog-body:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: inherit; box-shadow: none; }
-.diagram-dialog-body > .document-frame { max-width: none; }

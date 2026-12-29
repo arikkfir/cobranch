@@ -285,12 +285,11 @@ export function relationsCard(page, relations) {
 // issue by its key and number. Duplicates makes it a duplicate of the other.
 function relateDialog({ issue, path, refresh }) {
   const kind = select(relationChoices.map((k) => [k, relationKinds[k].word]), { name: "kind" });
-  const other = textField({ name: "other", required: true, autocomplete: "off" });
+  const other = textField({ name: "other", required: true, autocomplete: "off", autofocus: true });
   openDialog({ title: "Relate " + issue.identifier, action: "Relate",
     body: [formField("Relation", kind, "How " + issue.identifier + " relates to the other issue."),
       formField("Issue", other, "Its key and number, such as " + exampleOf(issue) + ". Two issues have one relation at most.")],
     submit: () => api("PUT", path + "/relations/" + kind.value + "/" + otherNumber(other.value, exampleOf(issue))).then(() => refresh()) });
-  other.focus();
 }
 
 // branchesCard is an issue's Fixed by card: the branches linked to it, each a row, its name, linked to its

@@ -72,7 +72,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), overlaySpecimens(section, grid), surfaces(), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), overlaySpecimens(section, grid), tooltips(), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -227,24 +227,9 @@ const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " 
 // progress is how far an epic is, as a card shows it.
 const progress = progressMeter({ deliveredCount: 2, issueCount: 5 });
 
-function surfaces() {
-  const close = () => iconButton("x", "Close");
-  const dialog = (title, body, action, attrs = {}) => h("dialog", { class: "dialog", ...attrs },
-    h("div", { class: "dialog-header" }, h("h2", { class: "dialog-title" }, title), close()), h("div", { class: "dialog-body" }, h("p", {}, body)),
-    h("div", { class: "dialog-footer" }, secondaryButton("Cancel"), action));
-  const modal = dialog("Delete repository?", "website, its 12 branches and its 48 issues are deleted for everyone in the organization. This cannot be undone.",
-    destructiveButton("Delete"));
-  for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
-  modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  return section("Surfaces", "Overlays: the dialog and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
-    [["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Tooltip", ".tooltip [data-tooltip]"]],
-    h("div", { class: "specimens-row" },
-      dialog("Dialog title", "What the dialog asks or shows. Keep it to a sentence or two; a form goes here as fields with labels above them.",
-        primaryButton("Save"), { open: true })),
-    h("div", { class: "specimens-row" }, secondaryButton("Open a dialog over the scrim", { onclick: () => modal.showModal() }), modal),
-    h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
-      iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
-}
+const tooltips = () => section("Tooltip", "A one-line label on hover or focus, for an icon button or a truncated value.", [["Tooltip", ".tooltip [data-tooltip]"]],
+  h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
+    iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
 const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },

@@ -202,13 +202,12 @@ async function attachArtifact({ org, issue, path, refresh }, files) {
     asked = question(issue, repositories, 1, "Those who may today", openersToday(org, issue, repositories, a), keeper);
     show(asked.el);
   };
-  const dialog = openDialog({ title, action: "Add artifact", body: [artifactSearch(offered, pick), place], submit: async () => {
+  openDialog({ title, action: "Add artifact", body: [artifactSearch(offered, pick), place], submit: async () => {
     if (!picked) throw new Error("Choose an artifact to add.");
     if (!asked) throw new Error(picked.title + " can’t be added before Cobranch has read it.");
     await api("POST", path + "/artifacts", { artifactID: picked.id, openToReaders: asked.open() });
     await refresh();
   } });
-  dialog.querySelector("input").focus();
 }
 
 // takeDrops has el take the files dropped on it, as add(files) does.

@@ -23,6 +23,8 @@
 .specimens-title { margin: 0 0 var(--space-4); font: var(--text-body-semibold); }
 /* What is pointed at shows a card over itself. */
 .specimens-tipped { padding-top: var(--space-72); }
-.specimens .dialog[open]:not(:modal) { position: static; margin: 0; }
-/* A menu under the button that opened it. */
+/* A dialog that is drawn on the page rather than opened over it, and a menu under the button that opened it. */
+.specimens-dialog { position: static; margin: 0; }
+.specimens-long { max-height: calc(11 * var(--size-control-md)); }
 .specimens-opened { display: grid; gap: var(--space-4); justify-items: start; }
+.specimens-drawing { margin: 0; }

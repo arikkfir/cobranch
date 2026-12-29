@@ -1,13 +1,13 @@
 // What opens over a page and goes away again, as Figma's Components page draws it (ui/overlay.css): a Menu with its rows,
-// headings, dividers and notes, the Menu button that opens it, and a Popover. Every page draws them here, so a change to
-// their markup is one change. What a button opens, where it stands and what the keys do in it is lib/menu.js's, which
-// these give it to.
+// headings, dividers and notes, the Menu button that opens it, a Popover and a Dialog. Every page draws them here, so a
+// change to their markup is one change. What a button opens, where it stands and what the keys do in it is lib/menu.js's,
+// which these give it to; lib/dialog.js opens the dialogs and runs what they do.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { opens, toggleOver } from "../menu.js";
-import { iconButton, valueButton } from "./actions.js";
-import { cutLine } from "./containers.js";
+import { closeMenu, opens, toggleOver } from "../menu.js";
+import { destructiveButton, iconButton, primaryButton, secondaryButton, valueButton } from "./actions.js";
+import { cutLine, failure } from "./containers.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
@@ -128,4 +128,30 @@ export function choicesValue({ choices, save, empty, align, keepOne, why, name, 
   const names = (picked) => picked.map((c) => c.name).join(", ") || empty;
   const button = valueButton(names(choices.filter((c) => c.checked)), { size: "xs", menu: true, ...attrs });
   return choicesButton(button, choices, (added, removed, picked) => showSaving(button, names(picked), save(added, removed)), { align, keepOne, why, name });
+}
+
+let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
+
+// dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
+// danger where it can't be undone, which sends the form; without an action, Close alone. lead stands at the actions'
+// start, away from them. With wide, it is 720 wide, for a table. The x, Cancel and a press on the scrim close it. It
+// answers its element, its form and its action's button, and refusal, the failure at its body's head.
+export function dialog({ title, body, action, danger = false, lead, wide = false }) {
+  const id = "dialog-" + ++dialogCount;
+  const refusal = failure();
+  const close = () => el.close();
+  const button = action ? (danger ? destructiveButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
+  const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
+  const el = h("dialog", { class: "dialog" + (wide ? " dialog-wide" : ""), "aria-labelledby": id + "-title", onclick: (e) => { if (e.target === el) close(); }, onclose: () => closeMenu() },
+    h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), iconButton("x", "Close", { size: 32, onclick: close })),
+    form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, secondaryButton(action ? "Cancel" : "Close", { size: "l", onclick: close }), button));
+  return { el, form, button, refusal };
+}
+
+// fullSizeDialog is a Dialog of a drawing alone, at its full size, named name: as wide as it, up to the window, where it
+// scrolls. It takes the focus itself, so that the arrows scroll it.
+export function fullSizeDialog(name, drawing, attrs) {
+  const el = h("dialog", { class: "dialog dialog-full-size", "aria-label": name, onclick: (e) => { if (e.target === el) el.close(); }, ...attrs },
+    h("div", { class: "dialog-drawing", tabindex: "-1", autofocus: "" }, drawing));
+  return el;
 }

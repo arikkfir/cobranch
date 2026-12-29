@@ -93,7 +93,6 @@ function invite(org, refresh) {
   openDialog({ title: "Invite people", action: "Invite",
     body: [formField("Email", email, "They accept on their welcome page once they sign in with it, or through the invitation's link."), formField("Role", role)],
     submit: () => api("POST", "/orgs/" + org.slug + "/invitations", { email: email.value, roleID: role.value }).then(refresh) });
-  email.focus();
 }
 
 // remove asks before it removes a member, and what they held here, from the organization.
