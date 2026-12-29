@@ -47,6 +47,12 @@ test("the focus moving into the shell leaves the page where it is", async (t) =>
   }
 });
 
+test("an issue's side panel ends as far over the window's foot as it starts under what is above it", () => {
+  const { top, "max-height": maxHeight } = rules.find(({ path, selectorText }) => path === "pages/org/issues.css" && selectorText === ".issue-panel").declarations;
+  assert.equal(top, "calc(var(--inset-top) + var(--app-content-padding) + var(--space-24))");
+  assert.equal(maxHeight, "calc(100dvh - var(--inset-top) - var(--inset-bottom) - var(--app-content-padding) - 2 * var(--space-24))");
+});
+
 // What is fixed takes no room by itself.
 test("the page leaves the conversation its room beside it on a screen, and none on paper or once a narrow window has it over the page", () => {
   const roomMaking = blocksOf(sourceOf("lib/shell.css")).filter((block) => block.includes("padding-right: var(--pane-width)"));
