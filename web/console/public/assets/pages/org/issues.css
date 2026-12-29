@@ -16,6 +16,10 @@
 .issues-spacer { flex: 1; }
 .issues-view-divider { flex: none; width: 1px; height: 20px; background: var(--color-border-default); }
 .issues-count { color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
+/* The view bar goes on to a second line where the page is too narrow for it, as beside the conversation, its spacer down
+   to nothing: 8px between the controls around it, as between any two. */
+.issues-view-bar { flex-wrap: wrap; }
+.issues-view-bar > .issues-spacer { margin-left: calc(-1 * var(--space-8)); }
 /* The groups scroll sideways together once their columns are wider than the page, the Issue column 240px at least. */
 .issues-groups { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
 .issues-group { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
@@ -89,7 +93,7 @@
     box-shadow: var(--shadow-floating); }
 }
 @media (max-width: 768px) {
-  .issues-view-bar, .issues-filters { flex-wrap: wrap; }
+  .issues-filters { flex-wrap: wrap; }
   .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }

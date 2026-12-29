@@ -8,7 +8,7 @@
 body.app-body-shell { height: 100vh; overflow: hidden; }
 .app { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); height: 100vh; }
 .app-sidebar-slot { min-height: 0; }
-.app-main { display: grid; grid-template-rows: var(--topbar-height) minmax(0, 1fr); min-width: 0; min-height: 0; }
+.app-main { display: grid; grid-template: var(--topbar-height) minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
 .app-body { display: flex; min-width: 0; min-height: 0; }
 .app-content { --app-content-padding: var(--space-32); flex: 1; min-width: 0; overflow-y: auto; padding: var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); background: var(--color-bg-canvas); }
 /* What the shell covers of the window: its top bar, and nothing at the bottom. A page's part that is fixed in the window,
@@ -96,10 +96,12 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-crumbs { flex: 1; min-width: 0; overflow: hidden; }
 .app-crumbs ol { display: flex; align-items: center; gap: var(--space-6); margin: 0; padding: 0; list-style: none; white-space: nowrap; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .app-crumbs li { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+/* Each gives way where they don't all fit, as on a phone. */
+.app-crumbs li > :is(a, span, code) { overflow: hidden; text-overflow: ellipsis; }
 .app-crumbs li + li::before { content: "/"; color: var(--color-fg-subtle); }
 .app-crumbs a { color: inherit; text-decoration: none; }
 .app-crumbs a:hover { color: var(--color-fg-default); }
-.app-crumbs li[aria-current] code { overflow: hidden; text-overflow: ellipsis; color: var(--color-fg-default); font: var(--text-code-small-regular); }
+.app-crumbs li[aria-current] code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
 .app-avatar-button { display: inline-flex; flex: none; padding: 0; border: 0; border-radius: var(--radius-full); background: none; cursor: pointer; }
 .app-sidebar-toggle { display: none; }
 
