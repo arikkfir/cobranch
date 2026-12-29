@@ -284,6 +284,27 @@ test("a menu whose rows are drawn again stands where its new size has the room",
   assert.deepEqual([shown().style.left, shown().style.top, shown().style.bottom], ["220px", "auto", "104px"], "over its button");
 });
 
+test("a menu whose rows are drawn again stays scrolled where it was", () => {
+  let redraw;
+  const button = menuButton(secondaryButton("Repositories"), (again) => { redraw = again; return [menuItem("api"), menuItem("website")]; });
+  body.append(button);
+  button.click();
+  shown().scrollTop = 120;
+  redraw();
+  assert.equal(shown().scrollTop, 120);
+});
+
+test("a menu that opened on a hover loses its bridge once the focus is in it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const button = menuButton(secondaryButton("Issues"), () => [menuItem("All issues")], { hover: true });
+  body.append(button);
+  fire(button, "pointerenter", { pointerType: "mouse" });
+  t.mock.timers.tick(1000);
+  assert.notEqual(body.querySelector(".app-popover-bridge"), null);
+  button.click();
+  assert.deepEqual([shown() === null, body.querySelector(".app-popover-bridge")], [false, null], "its viewer's now: a click under the button reaches the page");
+});
+
 test("only the opening that a menu's rows were read for has them drawn again", async () => {
   const redraws = [];
   let count = 0;

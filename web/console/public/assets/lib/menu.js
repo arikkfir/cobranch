@@ -85,7 +85,7 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
     const by = box || shown.anchor;
     if (!by.isConnected) return;
     place(el, by, align, room);
-    if (bridge) span(bridge, el, by);
+    if (bridge?.isConnected) span(bridge, el, by);
   };
   const shown = { el, anchor, close, focusWithin, stand, hovered: focusOn === "none" };
 
@@ -98,7 +98,10 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
   listen(document, "focusin", (e) => {
     if (!holds(e.target)) close();
-    else if (el.contains(e.target)) shown.hovered = false; // its viewer is in it now, and no mouse closes it
+    else if (el.contains(e.target)) {
+      shown.hovered = false; // its viewer is in it now, and no mouse closes it
+      bridge?.remove(); // nor crosses to it, and what lies under the bridge is the page's again
+    }
   });
   listen(document, "keydown", (e) => pressed(e, el, shown.anchor, leave));
   let leaving = 0;
@@ -184,8 +187,10 @@ const nameOf = (row) => row.getAttribute("href") ?? row.getAttribute("aria-label
 function replaceRows(drawn) {
   const { el, stand } = open;
   const had = rowsOf(el).find((row) => row === document.activeElement);
+  const top = el.scrollTop;
   el.replaceChildren(...drawn.childNodes);
   stand();
+  el.scrollTop = top;
   if (!had) return;
   (rowsOf(el).find((row) => nameOf(row) === nameOf(had)) ?? el).focus({ preventScroll: true });
 }
