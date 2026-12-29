@@ -1,0 +1,15 @@
+/* Overlays: what opens over a page and goes away again. */
+
+/* The layers of a page, the lowest first, each over all that the ones before it hold. Every z-index of the Console is one
+   of these. A dialog and a tooltip need none: the browser puts them above the page. */
+:root {
+  --layer-part: 1; /* what stays over the list, the card or the panel it is part of */
+  --layer-part-header: 2; /* the header that stays over such a part's own */
+  --layer-page-header: 3; /* what stays at the top of a page */
+  --layer-panel: 4; /* a panel that lies over a narrow window's page */
+  --layer-conversation: 5;
+  --layer-scrim: 6; /* what dims the page behind a phone's sidebar */
+  --layer-sidebar: 7;
+  --layer-popover: 8;
+  --layer-progress: 9; /* the line that says a page is loading */
+}
