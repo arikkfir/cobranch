@@ -20,9 +20,9 @@ const shellPath = "/help";
 // The keys that open and close the conversation of a page that has one.
 const conversationKeys = "ControlOrMeta+j";
 // The widths of the window, in pixels, at which no page may scroll sideways, and the shell is the one for them: 1440 and
-// 390, which the design draws, 1024 between them, 768 and 767, the narrowest that isn't a phone's and the widest that is,
+// 390, which the design draws, 1101, the narrowest with a conversation beside the page, 1024, 768 and 767, the narrowest that isn't a phone's and the widest that is,
 // and 360, a small phone's.
-const windowWidths = [1440, 1024, 768, 767, 390, 360];
+const windowWidths = [1440, 1101, 1024, 768, 767, 390, 360];
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
