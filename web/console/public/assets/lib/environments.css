@@ -69,7 +69,7 @@
 /* The Roots card stays in view beside the log (Delivery · Many roots). It is never taller than the visible area, and
    its rows scroll on their own, so a long list of roots never pushes the log out of view. When the card stacks above
    the log, it doesn't stick, and it is at most half the window tall, so the log shows below it. */
-.delivery-roots { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding)); max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
+.delivery-roots { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding)); max-height: calc(100dvh - var(--sticky-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
 .delivery-roots > nav { min-height: 0; overflow-y: auto; }
 @container (max-width: 760px) {
   .delivery-roots { position: static; max-height: 50vh; }

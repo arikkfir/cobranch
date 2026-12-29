@@ -133,7 +133,7 @@ flowchart LR
 - **A family is one stylesheet:** `actions.css` came first. Code alone has two, one for each of its modules. The directory is linked after `components.css` and before `lib/` and the pages, an order `lib/assets.js` spells out, so a page's stylesheet can say where a component stands. Inside it the order says nothing: a family's rules name its own classes. A new directory is invisible until both `index.html` and `lib/assets.js` list it, so a test holds the two equal to the directories on disk.
 - **Selectors stay flat.** A frame's document draws with the page's own rules: `lib/ui/document.js` reads them from the loaded stylesheets by selector and writes them into the frame, so there is no second copy to keep the same. Those of a document itself are `document.css`; a pill's, a status icon's and a principal's are in `status-and-people.css`, a mention's in `conversation.css`, the numbered steps' in `data.css`, a notice's and a card's in `containers.css`, and tabs follow with their family's slice. None sits inside `@layer`, `@media` or another selector, and none sets a shorthand and then a part of it, since a browser gives such a rule back without its `var()`. A test holds both (`document.test.js`).
 - **Names keep the rule:** a class is named after its Figma component. The mock-up's own class names are not copied, since `.row`, `.chip` and `.card` already mean something else here.
-- **One ladder of layers.** Every `z-index` is a custom property of one list, at the head of `overlay.css`, the lowest first: what stays over the part of a page it belongs to, that part's own header, a page's header, a panel over a narrow page, the conversation over the page, a phone's scrim and its sidebar, a popover, and the line that says a page is loading. `layers.test.js` checks their order, and that no rule has a number of its own but one: the tint of a changed block lies behind its words, at -1, in a document's frame, which holds nothing else. The island and the ask bar take their steps in it with their slices. A dialog and a tooltip need none: the browser puts them above them all.
+- **One ladder of layers.** Every `z-index` is a custom property of one list, at the head of `overlay.css`, the lowest first: what stays over the part of a page it belongs to, that part's own header, a page's header, the top bar and a panel over a narrow page, the conversation over the page, a phone's scrim and its sidebar, a popover, and the line that says a page is loading. `layers.test.js` checks their order, and that no rule has a number of its own but one: the tint of a changed block lies behind its words, at -1, in a document's frame, which holds nothing else. The island and the ask bar take their steps in it with their slices. A dialog and a tooltip need none: the browser puts them above them all.
 
 ### Component builders
 
@@ -206,7 +206,7 @@ flowchart LR
 <Flow
   id="fig-shell"
   title="Everything the shell held finds a new place"
-  label="Today: a sidebar on the left, a top bar over the page with crumbs and the avatar, the content, which scrolls inside its own element, and a conversation pane on the right. In Flow: the island floats at the top with the organization, its places, search and the avatar; the document scrolls under it, with crumbs, a sentence, facets and content; the conversation stands beside a branch, an issue and an epic; the ask bar floats at the bottom of every other page."
+  label="Today: a sidebar on the left, a top bar over the page with crumbs and the avatar, the content, which scrolls with the document under the bar, and a conversation pane on the right. In Flow: the island floats at the top with the organization, its places, search and the avatar; the document scrolls under it, with crumbs, a sentence, facets and content; the conversation stands beside a branch, an issue and an epic; the ask bar floats at the bottom of every other page."
   width={760}
   groups={[
       { x: 8, y: 8, w: 364, h: 332, label: 'Today' },
@@ -215,7 +215,7 @@ flowchart LR
   nodes={[
       { id: 'side', x: 20, y: 40, w: 92, h: 288, title: 'Sidebar', lines: ['organization,', 'sections, pins,', 'latest items,', 'credit'] },
       { id: 'top', x: 120, y: 40, w: 240, h: 44, title: 'Top bar', lines: ['crumbs, conversation, avatar'] },
-      { id: 'content', x: 120, y: 92, w: 144, h: 236, title: '`.app-content`', lines: ['scrolls inside itself:', 'title, tabs,', 'content'] },
+      { id: 'content', x: 120, y: 92, w: 144, h: 236, title: '`.app-content`', lines: ['scrolls with the', 'document: title,', 'tabs, content'] },
       { id: 'pane', x: 272, y: 92, w: 88, h: 236, title: 'Pane', lines: ['follows', 'the page'] },
       { id: 'island', x: 430, y: 40, w: 280, h: 44, title: 'Island', lines: ['organization, places, search, avatar'], tone: 'accent' },
       { id: 'doc', x: 400, y: 92, w: 220, h: 184, title: 'The document', lines: ['scrolls under the island:', 'crumbs, a sentence,', 'facets, content'] },
@@ -294,14 +294,12 @@ These pages hold more than three today, alone or with their conversation beside 
 
 ### Scrolling
 
-Today `.app-content` scrolls. In Flow the document does, under the island. That is two steps. The first is in, and changed one thing anyone sees: an anchor in a rendered document, which asked the window to scroll and so went nowhere, lands.
+The document scrolls, under today's shell and then under the island. Whatever the shell draws over the page is fixed in the window, and the conversation, a menu and the issue board scroll by themselves.
 
-1. **A seam (Scrolling).** `lib/scroll.js` is the one place that knows what scrolls: `viewport`, `scrollTop` and `setScrollTop`, `endShows` and `showEnd`, `shows`, `reveal` and `revealInPart`, `onScroll` and `unanchored`. The logs, the transcript, the diff, the board, anchors, the parts an address names and `lib/swap.js` call it, and none asks for an element's `scrollTop` itself.
-2. **The switch (Island).** The seam answers with the document. The same slice settles what the element gave for free:
-   - `history.scrollRestoration` is `manual`. Back returns to where the page was, a link starts at its top, and a fragment wins over both.
-   - `--inset-top` and `--inset-bottom` say what the island and the ask bar cover. Sticky heads, `scroll-padding` and the pages' last rows use them, in place of the top bar's height.
-   - The issue board has a height of its own, and wide content scrolls inside its card.
-   - An open dialog stops the page behind it.
+- **One module knows what scrolls** (`lib/scroll.js`): `viewport`, `scrollTop` and `setScrollTop`, `endShows` and `showEnd`, `shows`, `reveal` and `revealInPart`, `onScroll`, `setAnchored` and `unanchored`. The logs, the transcript, the diff, the board, anchors, the parts an address names and `lib/swap.js` call it, and none asks for an element's `scrollTop` itself.
+- **The shell says once what it covers.** `--inset-top` and `--inset-bottom`, on `html`, are what lies over each end of the window, with room for a control's focus ring. They are the document's `scroll-padding`, so neither an anchor nor Tab brings a part up under the bar, and `lib/scroll.js` reads them there. What sticks, is fixed or is as high as what shows goes by `--sticky-top`, right under the bar: while the bar is opaque, that is over the ring's room. The centred panels and the consent page have no shell, so none of this, nor a gutter for the scrollbar.
+- **The shell's parts are fixed, not sticky.** A browser that brings a sticky part's button into view, as Tab reaches it, takes the page to where that part would lie: to its top. On paper they are on the first sheet alone.
+- **Nothing makes the page wider than the window.** The board scrolls sideways by itself, at a height of its own, and wide content scrolls inside its card or goes on to another line.
 
 ### Redraw guards
 

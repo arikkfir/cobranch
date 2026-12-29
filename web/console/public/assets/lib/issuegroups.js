@@ -31,7 +31,8 @@ const firstLeafCount = 4;
 export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, followKind = "lists", ...options }) {
   const t = { ...options, selection, onSelect, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
   // The observer watches each group's box, to read and follow the group while it is in sight, and its last issue, to
-  // read its next page.
+  // read its next page. A board reads ahead in what scrolls it. In the page a group waits until it shows: each one in
+  // sight holds a request open.
   t.observer = new IntersectionObserver((entries) => entries.forEach((e) => {
     const leaf = t.targets.get(e.target);
     if (!leaf) return;
@@ -39,7 +40,7 @@ export function createGroups({ scroller = null, selection = { numbers: new Set()
       leaf.inSight = e.isIntersecting;
       tend(t, leaf);
     } else if (e.isIntersecting) loadMore(t, leaf);
-  }), { root: scroller, rootMargin: "600px" });
+  }), { root: scroller, rootMargin: scroller ? "600px" : "0px" });
   return t;
 }
 

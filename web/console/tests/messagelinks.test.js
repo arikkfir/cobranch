@@ -10,8 +10,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
-new ScrolledPage();
-
 // Element is as much of a DOM element as lib/chat.js, lib/diff.js and the helpers they call use here.
 class Element {
   constructor(tagName) {
@@ -83,6 +81,7 @@ const moved = []; // the addresses the Console moved to
 const stored = new Map(); // what this browser keeps, by key
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createTextNode: (text) => text, addEventListener() {},
   documentElement: {}, body: new Element("body") };
+new ScrolledPage();
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" });
 globalThis.ResizeObserver = class { observe() {} };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });

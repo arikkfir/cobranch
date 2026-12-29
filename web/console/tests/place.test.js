@@ -246,6 +246,17 @@ test("Back to a part of the page left draws that page, though the next one still
   assert.deepEqual({ reviews: !!document.getElementById("reviews"), commits: !!document.getElementById("commits"), top: scrolled.scrollTop }, { reviews: true, commits: false, top: 900 });
 });
 
+test("a page outside the shell opens at its top, and stays where it is read as it draws again", async () => {
+  await loaded("/acme/web/branches/x", () => [part("reviews")]);
+  scrolled.scrollTo({ top: 700 });
+  await linked("/nobody");
+  assert.equal(scrolled.scrollTop, 0);
+  scrolled.scrollTo({ top: 120 });
+  render();
+  await drawn();
+  assert.equal(scrolled.scrollTop, 120);
+});
+
 test("a file's changes show, unfolded, each time the reader arrives at them", async (t) => {
   const changes = "/acme/web/branches/x?tab=changes", secondFile = changes + "#file-2";
   // The changes of a.go and b.go, with their conversation and the viewer's Viewed marks.

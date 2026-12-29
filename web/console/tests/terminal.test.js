@@ -85,7 +85,7 @@ class Element {
   getBoundingClientRect() { return { top: -page.scrollTop, bottom: page.cardHeight - page.scrollTop }; }
   scrollIntoView() {
     this.scrollCount++;
-    page.scrollTo({ top: page.cardHeight - page.clientHeight });
+    page.scrollTo({ top: page.cardHeight - window.innerHeight });
   }
   append(...children) {
     for (const c of children) if (typeof c !== "string") c.parent = this;
@@ -103,20 +103,26 @@ class Element {
 }
 
 // page is the page shown, which shows 600 px of itself: a transcript cardHeight tall at its top and 300 px of other cards
-// under it, as on a narrow window. grow makes the transcript taller, and open shows a page anew.
+// under it, as on a narrow window. grow makes the transcript taller, and open shows a page anew, which nothing follows
+// yet.
 let page;
+const scrollListeners = new Set(); // what the document tells that the page scrolled
 const grow = (height) => {
   page.cardHeight += height;
   page.scrollHeight += height;
 };
 const open = (cardHeight) => {
+  scrollListeners.clear();
   page = Object.assign(new ScrolledPage({ height: 300 }), { cardHeight: 0 });
   grow(cardHeight);
 };
-open(0);
 
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
+globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), querySelector: () => null, querySelectorAll: () => [],
+  addEventListener: (type, listener) => { if (type === "scroll") scrollListeners.add(listener); },
+  removeEventListener: (type, listener) => { if (type === "scroll") scrollListeners.delete(listener); },
+  dispatchEvent: () => [...scrollListeners].forEach((listener) => listener()) };
 globalThis.window = globalThis;
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.location = { href: "https://console.test/", pathname: "/", search: "", hash: "" };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
@@ -126,6 +132,7 @@ globalThis.setInterval = () => 0;
 const { transcriptCard } = await import("../public/assets/lib/task.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
+open(0);
 
 // textOf is what an element says: its text and its children's, in order.
 const textOf = (el) => (typeof el === "string" ? el : el.children.map(textOf).join(""));
@@ -251,13 +258,13 @@ test("a working task's page follows its newest step until the viewer scrolls up"
   await t.test("a card that left the page lets go of it", async () => {
     open(1000);
     const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
-    assert.equal(page.listeners.size, 1);
+    assert.equal(scrollListeners.size, 1);
     card.el.isConnected = false;
     page.scrollTo({ top: 0 });
-    assert.equal(page.listeners.size, 0);
+    assert.equal(scrollListeners.size, 0);
     // A run's page puts its card back after it showed the run's definition.
     card.el.isConnected = true;
     card.redraw(task);
-    assert.equal(page.listeners.size, 1);
+    assert.equal(scrollListeners.size, 1);
   });
 });

@@ -21,10 +21,15 @@ globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 
-// sights are what the IntersectionObservers under test watch, each element with the callback that hears of it.
+// sights are what the IntersectionObservers under test watch, each element with the callback that hears of it, and
+// lastSight is in what, and how far around it, the last one made looks.
 const sights = new Map();
+let lastSight;
 globalThis.IntersectionObserver = class {
-  constructor(callback) { this.callback = callback; }
+  constructor(callback, options) {
+    this.callback = callback;
+    lastSight = options;
+  }
   observe(target) { sights.set(target, this.callback); }
   unobserve(target) { sights.delete(target); }
 };
@@ -92,6 +97,21 @@ function layoutOf(options = {}) {
 }
 
 const shown = { filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: [] };
+
+// Each group in sight holds a request open, so those that the page doesn't show yet hold none (tools/shots/budget.js).
+test("a layout reads a group as it comes into sight, and ahead of that only in a part that scrolls by itself", async (t) => {
+  const board = elementOf("div");
+  const cases = [
+    { name: "a table, in the page", scroller: undefined, want: { root: null, rootMargin: "0px" } },
+    { name: "a board, in itself", scroller: board, want: { root: board, rootMargin: "600px" } },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, () => {
+      layoutOf({ scroller: c.scroller });
+      assert.deepEqual(lastSight, c.want);
+    });
+  }
+});
 
 test("isOpen", async (t) => {
   const cases = [

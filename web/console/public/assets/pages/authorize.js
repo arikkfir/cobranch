@@ -1,7 +1,7 @@
 import { logo } from "../lib/brand.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
-import { app, h } from "../lib/dom.js";
-import { leave } from "../lib/pane.js";
+import { h } from "../lib/dom.js";
+import { showOutside } from "../lib/layout.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { card, fact, factsOf, failure, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
@@ -37,9 +37,7 @@ export async function showAuthorize(rest) {
 
 // showScreen draws a screen of the page: the logo above a column of children, centred, and the credit below.
 function showScreen(...children) {
-  leave();
-  document.body.className = "consent";
-  app.replaceChildren(h("header", { class: "consent-header" }, logo()),
+  showOutside({ class: "consent" }, h("header", { class: "consent-header" }, logo()),
     h("main", { class: "consent-body" }, h("div", { class: "consent-column" }, ...children)),
     h("footer", { class: "consent-footer" }, h("span", {}, "Cobranch is a Kfirs project"), h("span", { "aria-hidden": "true" }, "·"), h("span", {}, "© 2026 Arik Kfir")));
 }

@@ -1,0 +1,44 @@
+// Tests of what the stylesheets promise of a document that scrolls under the shell (lib/shell.css): the shell says once
+// what it covers of the window, and no part of its frame scrolls or cuts what sticks to the window. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { test } from "node:test";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
+
+const sheets = readdirSync(new URL("../public/assets/", import.meta.url), { recursive: true }).filter((path) => path.endsWith(".css") && !/^(vendor|frames)\//.test(path));
+const rules = sheets.flatMap((path) => rulesOf(sourceOf(path)).map((rule) => ({ path, ...rule })));
+// setters are the selectors of the rules that set property.
+const setters = (property) => rules.filter(({ declarations }) => property in declarations).map(({ selectorText }) => selectorText);
+
+test("the shell says once what it covers of the window, on its own pages alone", () => {
+  const shellPages = ["html:has(> body.app-body-shell)"];
+  for (const property of ["--inset-top", "--inset-bottom", "--sticky-top", "scroll-padding-block", "scrollbar-gutter"]) {
+    // A menu and a dialog's body keep room for a focus ring in what they scroll.
+    assert.deepEqual(setters(property).filter((selector) => property !== "scroll-padding-block" || selector.startsWith("html")), shellPages, property);
+  }
+  const measuring = rules.filter(({ cssText }) => cssText.includes("var(--topbar-height)")).map(({ selectorText }) => selectorText);
+  assert.deepEqual(measuring, [...shellPages, ".app-main", ".app-topbar"], "whoever else needs the bar's height goes by what it covers");
+});
+
+test("what stays in the window as the page scrolls goes by what the shell covers", () => {
+  const staying = rules.filter(({ declarations }) => declarations.position === "sticky" && "top" in declarations);
+  assert.ok(staying.length > 0);
+  // At 0 is what sticks in a part that scrolls by itself.
+  assert.deepEqual(staying.filter(({ declarations: { top } }) => top !== "0" && !/^(calc\()?var\(--sticky-top\)/.test(top)).map(({ selectorText }) => selectorText), []);
+});
+
+// A sticky part moves with the page as far as a browser that brings its focused control into view can tell.
+test("the focus moving into the shell leaves the page where it is", async (t) => {
+  for (const selector of [".app-sidebar-slot", ".app-topbar", ".app-pane"]) {
+    await t.test(selector, () => {
+      const positions = rules.filter(({ selectorText, declarations }) => selectorText === selector && "position" in declarations).map(({ declarations }) => declarations.position);
+      assert.deepEqual(positions, ["fixed"]);
+    });
+  }
+});
+
+test("nothing of the shell's frame scrolls, or is as high as the window at most", () => {
+  const frame = ["body.app-body-shell", ".app", ".app-main", ".app-body", ".app-content"];
+  const found = rules.filter(({ selectorText, declarations }) => frame.includes(selectorText) && Object.keys(declarations).some((name) => /^(overflow.*|height|max-height|contain|transform)$/.test(name)));
+  assert.deepEqual(found.map(({ cssText }) => cssText), []);
+});
