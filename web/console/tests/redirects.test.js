@@ -117,7 +117,7 @@ test("a redirect keeps the query and the fragment of the address it was given", 
     { name: "an artifact's version that isn't there", at: "/acme/artifacts/a1?version=9&x=1#user-content-usage", want: "/acme/artifacts/a1?x=1#user-content-usage" },
     { name: "an agent's username", at: "/@scout?x=1#message-m1", want: `/acme/agents/${agentID}?x=1#message-m1` },
     { name: "a page only members open, for a visitor", organization: visited, at: "/acme/settings/members?q=ada#y", want: "/acme?q=ada#y" },
-    { name: "the home of an installation without public access, signed out", me: null, at: "/?x=1#y", want: "/sign-in?x=1#y" },
+    { name: "the home of an installation without public access, signed out", me: null, at: "/?x=1#y", want: "/sign-in?return=%2F%3Fx%3D1%23y" },
     { name: "a service the Console doesn't connect to", at: "/connect/other?x=1#y", want: "/?x=1#y" },
   ];
   for (const c of cases) {
