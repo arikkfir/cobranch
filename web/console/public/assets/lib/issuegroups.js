@@ -1,10 +1,11 @@
 // The groups of a view's issues, as the issues table (lib/issuetable.js) and the issues board (lib/issueboard.js) show
 // them: how they are read, followed, placed and selected, whatever draws them. A layout reads how many issues each
 // group holds first, then each group's issues as it scrolls into sight, a page at a time. It follows those counts, and
-// the pages of the groups in sight, and once one changes it puts the issues of that group in their new order, drawing
-// again only those that changed, so the viewer's selection, scroll and focus stay. A group that comes back into sight
-// asks with the ETags it read, so it shows what changed meanwhile. A change waits while a dialog or a menu of the page is open, or
-// while the layout is busy, as with a card being dragged.
+// the pages of the groups in sight, a few at a time, and once one changes it puts the issues of that group in their new
+// order, drawing again only those that changed, so the viewer's selection, scroll and focus stay. A group whose count
+// changed is read again at once, and one that comes back into sight asks with the ETags it read, so it shows what changed
+// meanwhile. A change waits while a dialog or a menu of the page is open, or while the layout is busy, as with a card
+// being dragged.
 //
 // A layout is an object t that createGroups makes. It holds the layout's options, what it shows and its groups
 // (leaves), and what the layout alone knows how to do: sync(t, first) draws the groups that the counts name, box()
@@ -14,7 +15,7 @@
 import { api, apiPage } from "./api.js";
 import { putChildren } from "./dom.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
-import { burstMillis } from "./listchange.js";
+import { burstMillis, takingTurns, watchLists as watchRead } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { keepPageCount, keptPageCount } from "./place.js";
 import { pageCovered } from "./popovers.js";
@@ -24,6 +25,9 @@ import { config, follows } from "./state.js";
 const pageSize = 50;
 // firstLeafCount is how many groups a layout reads before it first shows, so it shows with issues rather than empty.
 const firstLeafCount = 4;
+// followedPageCount is how many pages of its groups a layout asks about at a time, beside its counts: a page may hold three
+// requests open, whatever it lists. turnMillis is how long, in milliseconds, each is asked about while others wait.
+const followedPageCount = 2, turnMillis = 2000;
 
 // createGroups makes a layout's object of its options and of what it does (above). scroller is the element its groups
 // scroll in, null for the page. selection holds the numbers of the issues selected, as text, and the one a range
@@ -31,9 +35,9 @@ const firstLeafCount = 4;
 // changed since it drew them. followKind is the kind of what the page follows that the groups are (lib/state.js follows).
 // selectedClass is the class of a selected issue's element.
 export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, onChange = () => null, followKind = "lists", ...options }) {
-  const t = { ...options, scroller, selection, onSelect, onChange, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
+  const t = { ...options, scroller, selection, onSelect, onChange, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap(), readInTurn: takingTurns(readTagged, followedPageCount, turnMillis) };
   // The observer watches each group's box, to read and follow the group while it is in sight, and its last issue, to
-  // read its next page. Each group in sight holds a request open, so a board reads ahead in what scrolls it by one
+  // read its next page. Each group in sight takes its turn to be followed, so a board reads ahead in what scrolls it by one
   // column across, 264px and the 12px beside it, and in the page a group waits until it shows.
   t.observer = new IntersectionObserver((entries) => entries.forEach((e) => {
     const leaf = t.targets.get(e.target);
@@ -146,7 +150,7 @@ export function leafOf(t, wanted, values, count) {
   const key = values.join(",");
   let leaf = t.leaves.get(key);
   if (!leaf) {
-    leaf = { key, values, box: t.box(), head: null, items: new Map(), pages: [], next: null, loaded: false, loading: null, paused: null, delay: 1000, follow: null,
+    leaf = { key, values, box: t.box(), head: null, items: new Map(), pages: [], next: null, loaded: false, loading: null, paused: null, delay: 1000, follow: null, isStale: false,
       inSight: false, more: null, stop: new AbortController() };
     const { box, stop } = leaf;
     t.stop.signal.addEventListener("abort", () => stop.abort(), { once: true });
@@ -157,6 +161,7 @@ export function leafOf(t, wanted, values, count) {
     t.targets.set(box, leaf);
     t.observer.observe(box);
   }
+  if (leaf.loaded && leaf.count !== count) leaf.isStale = true;
   leaf.count = count;
   wanted.set(key, leaf);
   return leaf;
@@ -180,7 +185,7 @@ function tend(t, leaf) {
     leaf.follow?.abort();
     leaf.follow = null;
   } else if (!leaf.loaded) loadMore(t, leaf);
-  else if (!leaf.follow) followLeaf(t, leaf);
+  else if (!leaf.follow || leaf.isStale) followLeaf(t, leaf);
 }
 
 // apiPathOf is the API's path of a page's address, as a layout follows it.
@@ -225,14 +230,15 @@ function loadMore(t, leaf) {
 }
 
 // followLeaf follows the pages a group read, while it is in sight and open (tend), and reads them again once one
-// changes.
+// changes, or at once when its count changed.
 async function followLeaf(t, leaf) {
   leaf.follow?.abort();
   leaf.follow = null;
   if (!leaf.inSight || !isOpen(t, leaf) || leaf.stop.signal.aborted) return;
   const stop = new AbortController();
   leaf.follow = stop;
-  if (!await watchLists(leaf.pages, () => t.root.isConnected, stop.signal)) return;
+  if (!leaf.isStale && !await watchRead(t.readInTurn, leaf.pages, () => t.root.isConnected, stop.signal)) return;
+  leaf.isStale = false;
   await settled(t, stop.signal);
   if (!stop.signal.aborted) refreshLeaf(t, leaf, 1000, stop.signal);
 }

@@ -10,20 +10,25 @@ import { conditionWords, epicsAsked, groupsPath, listedKind } from "./issueviews
 import { countOf } from "./sentences/words.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
-import { pickedChoice, unpicked, withConditions } from "./viewchange.js";
+import { phoneWidth, pickedChoice, unpicked, withConditions } from "./viewchange.js";
 import { iconButton, primaryButton } from "./ui/actions.js";
 import { card, emptyState, hero, hint, waysForward } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 
-// newIssueButton is New issue, or New epic over a list of epics, on the page or the tab of v, for a viewer who may write
-// one there: a button of size and, on a phone, its icon alone. A repository's tab makes one about it. An epic's page has
-// Add issue in its place.
-export function newIssueButton(v, size) {
+// newIssue is New issue, or New epic over a list of epics, on the page or the tab of v: its words and its link; null for a
+// viewer who may write none there, and on an epic's page, which has Add issue in its place. A repository's tab makes one
+// about it.
+function newIssue(v) {
   const kind = listedKind(v.saved.filter);
   if (v.epic || !(v.repository ? v.can("issues.write", { repository: v.repository }) : holdsIssues(v.org, "issues.write"))) return null;
   const params = new URLSearchParams({ ...(kind === "epic" ? { kind } : {}), ...(v.repository ? { repository: v.repository.id } : {}) });
-  const link = { href: base + v.org.slug + "/issues/new" + (params.size ? "?" + params : ""), "data-nav": "" };
-  return [primaryButton("New " + kind, { size, glyph: "plus", class: "view-new", ...link }), iconButton("plus", "New " + kind, { type: "primary", size: 36, class: "view-new-phone", ...link })];
+  return { words: "New " + kind, link: { href: base + v.org.slug + "/issues/new" + (params.size ? "?" + params : ""), "data-nav": "" } };
+}
+
+// newIssueButton is newIssue in the head of v: a button of size and, on a phone, its icon alone.
+export function newIssueButton(v, size) {
+  const made = newIssue(v);
+  return made && [primaryButton(made.words, { size, glyph: "plus", class: "view-new", ...made.link }), iconButton("plus", made.words, { type: "primary", size: 36, class: "view-new-phone", ...made.link })];
 }
 
 // keptConditions are the conditions that a list keeps whatever is cleared, since they say what it is of: a list of epics
@@ -48,12 +53,15 @@ export function noneSentence(v) {
 // issueStops are where an issue goes, from written down to live, on the page of an organization that has none.
 const issueStops = [["backlog", "Written down"], ["todo", "Next, with a plan"], ["in_progress", "A branch is open"], ["in_review", "Someone reads it"], ["merged", "In main"], ["delivered", "Live"]];
 
-// firstIssue is the head of v where its organization has no issue at all: what one is, where it goes, and New issue.
+// firstIssue is the head of v where its organization has no issue at all: what one is, where it goes and New issue, which a
+// phone shows first, since the stops run down it.
 export function firstIssue(v) {
-  const { lead, rest } = noneSentence(v), button = newIssueButton(v, "l");
-  const stops = issueStops.map(([status, note], n) => ({ state: n ? "next" : "now", word: issueStatuses[status].word, note, glyph: issueStatuses[status].icon, says: n ? "Not yet" : "Where one starts" }));
-  return [hero(lead, rest), card({ class: "view-stops" }, lineOfStops("Where an issue goes", stops)),
-    button ? waysForward(emptyState("circle-dot", "Write the first one", "A line is enough. Its repository, priority and assignee can come later.", button[0], { tone: "info" })) : null].filter(Boolean);
+  const { lead, rest } = noneSentence(v), made = newIssue(v), isPhone = phoneWidth.matches;
+  const stops = issueStops.map(([status, note], n) => ({ state: n ? "next" : "done", word: issueStatuses[status].word, note, glyph: issueStatuses[status].icon, says: n ? "Not yet" : "Where one starts" }));
+  const line = card({ class: "view-stops" }, lineOfStops("Where an issue goes", stops, { size: isPhone ? "vertical" : "large" }));
+  const step = made ? h("div", { class: "view-first-step" }, waysForward(emptyState("circle-dot", "Write the first one", "A line is enough. Its repository, priority and assignee can come later.",
+    primaryButton(made.words, { size: "l", glyph: "plus", ...made.link }), { tone: "info" }))) : null;
+  return h("div", { class: "view-first" }, hero(lead, rest), isPhone ? [step, line] : [line, step]);
 }
 
 // noneOfChoice is what a phone says where a quick choice (lib/sentences/issues.js) leaves none of the list's issues.

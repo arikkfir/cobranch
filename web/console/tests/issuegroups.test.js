@@ -298,6 +298,52 @@ test("a change waits for a menu of the page, and for none of the shell's", async
   }
 });
 
+// groupedAPI is the REST API of a view of groups, each by its value with the numbers of its issues. A read that waits is
+// held until what it reads changes, and the most of the groups' that it held at once is mostHeldCount.
+function groupedAPI(groups) {
+  const server = { groups, mostHeldCount: 0, held: new Set(), change(next) {
+    server.groups = next;
+    for (const answered of [...server.held]) answered();
+  } };
+  globalThis.fetch = async (address, { signal, headers }) => {
+    const url = new URL(address), group = url.searchParams.get("group");
+    const read = () => (group ? server.groups[group].join() : JSON.stringify(Object.entries(server.groups).map(([value, numbers]) => [value, numbers.length])));
+    if (url.searchParams.has("waitSeconds")) {
+      while (headers["If-None-Match"] === `"${read()}"`) {
+        await new Promise((resolve, reject) => {
+          if (signal.aborted) return reject(new Error("abandoned"));
+          const answered = () => { server.held.delete(answered); resolve(); };
+          answered.isGroup = Boolean(group);
+          server.held.add(answered);
+          server.mostHeldCount = Math.max(server.mostHeldCount, [...server.held].filter(({ isGroup }) => isGroup).length);
+          signal.addEventListener("abort", () => { server.held.delete(answered); reject(new Error("abandoned")); }, { once: true });
+        });
+      }
+    }
+    const headersRead = { ETag: `"${read()}"` };
+    return group ? Response.json({ issues: server.groups[group].map((number) => issue(number)) }, { headers: headersRead })
+      : Response.json({ counts: Object.fromEntries(Object.entries(server.groups).map(([value, numbers]) => [value, numbers.length])) }, { headers: headersRead });
+  };
+  return server;
+}
+
+test("however many groups are in sight, a layout asks about two at a time, and about those whose count changed at once", async () => {
+  const server = groupedAPI({ backlog: [1], todo: [2, 3], in_progress: [4], in_review: [5], delivered: [6] });
+  const { t: layout } = layoutOf({ sync: (t, first) => {
+    const wanted = new Map();
+    for (const [value, count] of Object.entries(t.answer.counts)) t.root.append(leafOf(t, wanted, [value], count).box);
+    return placeLeaves(t, wanted, first);
+  } });
+  await showGroups(layout, shown, "");
+  for (const leaf of layout.leaves.values()) setInSight(leaf.box, true);
+  await until(() => server.held.size === 3, "the layout follows its counts and two groups");
+  const numbersOf = (value) => [...layout.leaves.get(value).items.keys()].join();
+  server.change({ backlog: [1], todo: [2], in_progress: [4], in_review: [5], delivered: [6, 3] });
+  await until(() => numbersOf("todo") === "2" && numbersOf("delivered") === "6,3", "the issue moves to the group it is now in");
+  assert.equal(server.mostHeldCount, 2);
+  layout.stop.abort();
+});
+
 // pagedAPI is the REST API of a view whose groups hold as many issues as counts says, by their value, a page at a time.
 // A read that waits for a change waits for good. It answers the other reads of issues, each as its group's value and how
 // many of the group's issues come before the page.

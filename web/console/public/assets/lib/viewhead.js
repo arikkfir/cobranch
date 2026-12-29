@@ -45,7 +45,7 @@ export function viewHead(v) {
   let readCount = 0, burst = 0, answers = new Map();
 
   const refresh = () => {
-    if (isEmpty(v) && !v.repository && !v.epic && listedKind(v.shown.filter) === "issue") return el.replaceChildren(...firstIssue(v));
+    if (isEmpty(v) && !v.repository && !v.epic && listedKind(v.shown.filter) === "issue") return el.replaceChildren(firstIssue(v));
     if (!el.contains(sentence)) el.replaceChildren(...parts);
     const said = saidOf(v);
     sentence.hidden = !said;

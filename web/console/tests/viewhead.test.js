@@ -221,7 +221,7 @@ test("a list that holds nothing says what would fill it", async (t) => {
 test("the first issue brings an organization's title and bar back", async () => {
   issues = [];
   await show();
-  assert.deepEqual([shownOf(".line-of-stops").length, shownOf("a.view-new").map((el) => el.getAttribute("href"))], [1, ["/acme/issues/new"]]);
+  assert.deepEqual([shownOf(".line-of-stops").length, shownOf(".view-first-step a").map((el) => el.getAttribute("href"))], [1, ["/acme/issues/new"]]);
   issues = [issue(1, "todo")];
   phone.listeners.at(-1)(); // a head counts again as the window's width changes
   await settled();

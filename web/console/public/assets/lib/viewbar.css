@@ -14,7 +14,10 @@
 .view-conditions { display: contents; }
 .view-note { display: contents; }
 .view-search { width: 240px; }
-.view-stops { padding: var(--space-20); }
+/* What an organization without issues shows in their place: the way to the first one is half as wide as the page. */
+.view-first { display: grid; gap: var(--space-32); min-width: 0; }
+.view-stops { padding: var(--space-28) var(--space-20); }
+.view-first-step { max-width: calc(50% - var(--space-8)); }
 .view-none { padding-block: var(--space-4); }
 /* The panels that the bar opens. The values of a condition are as high as the statuses, the longest list that is always the
    same, with room for a row's focus ring around them. */
@@ -30,6 +33,9 @@
    ring around its controls. */
 @media screen and (max-width: 767px) {
   .view-head { gap: var(--space-20); }
+  .view-first { gap: var(--space-20); }
+  .view-stops { padding: var(--space-12); }
+  .view-first-step { max-width: none; }
   .view-new { display: none; }
   .view-new-phone { display: inline-flex; }
   .view-bar { flex-wrap: nowrap; justify-content: flex-start; gap: var(--space-8); margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; scrollbar-width: none; }
