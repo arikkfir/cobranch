@@ -7,17 +7,18 @@ import { api, apiPage } from "./api.js";
 import { artifactHref } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fromNow, capitalized, commitLink, plural, shortSHA, whenExactly } from "./format.js";
+import { fromNow, commitLink, plural, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { previewButton } from "./preview.js";
+import { andList } from "./reviewerdata.js";
 import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, emptyCard, fact, factsOf, notice, noticeWith, sectionHeader } from "./ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
+import { listOf, listRow, notice, noticeWith, settingsCard, statusSentence } from "./ui/containers.js";
 import { formField, textArea } from "./ui/forms.js";
+import { menuButton, menuItem, moreButton } from "./ui/overlay.js";
 import { statusWord } from "./ui/status.js";
 
 // checksPath is where the API keeps the checks of scope: a repository's ({ org, repo }), or an organization's own
@@ -37,10 +38,8 @@ const scopeName = ({ org, repo }) => repo ? repo.slug : org.name;
 // unfinished reports whether c has yet to end, pending or scanning.
 const unfinished = (c) => c.state === "pending" || c.state === "scanning";
 
-// states is how an unfinished or failed check's Status word stands; a done one stands by its findings.
-const states = { pending: ["info", "clock", "Waiting to scan"], scanning: ["info", "loader-circle", "Scanning"], failed: ["danger", "circle-x", "Failed"] };
-// decisions is how a finding's Decision stands: none yet reads To decide.
-const decisions = { open: ["warning", "circle-alert", "To decide"], fixed: ["success", "circle-check", "Fixed"], dismissed: ["neutral", "circle-slash", "Dismissed"] };
+// decisions is how a decided finding stands, as its Status word says it.
+const decisions = { fixed: ["success", "circle-check", "Fixed"], dismissed: ["neutral", "circle-slash", "Dismissed"] };
 // rules names the credential patterns a check matches, as people call what each finds.
 const rules = {
   "cobranch-token": "Cobranch token", "private-key": "Private key", "aws-access-key-id": "AWS access key", "github-token": "GitHub token",
@@ -57,29 +56,40 @@ const many = (n, word, words) => count(n) + (words && n !== 1 ? " " + words : pl
 // remoteName is a mirror's remote without its scheme and the user it signs in as, as the Mirrors tab names it.
 const remoteName = (m) => m.url.replace(/^[a-z]+:\/\/([^@/]*@)?/, "");
 
-// standing is where a check stands, as its Status word says it: unfinished or failed as its state says, and done as
-// its findings say, too many to be clean, some still to decide, changed since it read what it read, or clean.
-const standing = (c) => c.state !== "done" ? states[c.state]
-  : c.truncated ? ["danger", "circle-x", "Too many findings"]
-    : c.openFindingCount ? ["warning", "circle-alert", count(c.openFindingCount) + " to decide"]
-      : c.stale ? ["warning", "history", "Changed since"] : ["success", "circle-check", "Clean"];
+// firstReads is what a check of scope reads, before it is public.
+const firstReads = ({ repo }) => repo
+  ? "Before the repository opens to everyone, Cobranch reads all that a visitor would for secrets: its whole Git history, its runs and their logs, its issues, reviews and chats, and its deliveries. You decide each finding."
+  : "Before the organization opens to everyone, Cobranch reads what it would publish of itself, its name and its address, for secrets. You decide each finding.";
 
-// reportHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
-// visitor, when previewable, and action.
-const reportHeader = (scope, previewable, action) => sectionHeader("Publication check", scope.repo
-    ? "Before this repository is published, Cobranch reads everything a visitor would see for what looks like a secret: its whole Git history, its runs and their logs, its issues, reviews and chats, and its deliveries. A public mirror syncs only while the newest check is clean; making the repository public waits for one that is clean and read it as it is now."
-    : "Before " + scope.org.name + " is public, Cobranch reads what the organization says of itself, its URL name and name, for what looks like a secret. Making " + scope.org.name + " public waits for a check that is clean and read it as it is now; each repository made public gets a check of its own.",
-  previewable ? previewButton(scope) : null, action);
+// standing is how scope's newest check c stands, or none, as the report's Status sentence says it: its tone, its icon, where it
+// stands and why. A check that found too much, or that what it read outlived, no longer vouches for scope; one from before checks
+// read everything never did.
+function standing(scope, c, whoIs) {
+  const name = scopeName(scope);
+  if (!c) return ["neutral", "shield-check", "No check yet.", scope.repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too." : "Start one to see what making " + name + " public would show of it."];
+  const by = c.createdByID && whoIs(c.createdByID), asker = by ? ", by " + by : "";
+  const at = (time) => h("span", { title: whenExactly(time) }, fromNow(time));
+  const again = c.reason ? " Its last attempt failed: " + c.reason + " It tries again." : "";
+  if (c.state === "pending") return ["info", "clock", "The check waits to start.", ["Asked for ", at(c.createdAt), asker, ".", again]];
+  if (c.state === "scanning") return ["info", "loader-circle", "Cobranch reads it now.", ["Started ", at(c.startedAt || c.createdAt), asker, ". Its findings show once it ends.", again]];
+  if (c.state === "failed") return ["danger", "circle-x", "The check failed", [at(c.finishedAt), asker, ". ", c.reason]];
+  const checked = ["Checked ", at(c.finishedAt), asker, "."], openCount = c.openFindingCount, decidedCount = c.findingCount - openCount, changed = c.stale ? " What it read changed since." : "";
+  if (c.truncated) return ["danger", "circle-x", "Too many findings to be clean.", [checked, " It recorded the first " + count(c.findingCount) + ": take them out of what " + name + " would publish, then check again.", changed]];
+  if (openCount) return ["warning", "circle-alert", many(openCount, "finding") + " to decide.", [checked, openCount === 1 ? " Mark it fixed, or dismiss it." : " Mark each fixed, or dismiss it.", decidedCount ? " " + count(decidedCount) + " more " + (decidedCount === 1 ? "is" : "are") + " decided." : "", changed]];
+  if (c.stale) return ["warning", "history", "It changed since the check.", [checked, " It was clean then, but no longer vouches for making " + name + " public: check again to read it as it is now.", scope.repo ? " Public mirrors keep syncing meanwhile." : ""]];
+  if (!c.cleared) return ["warning", "history", "It was read only in part.", [checked, " That check read less than " + name + " would publish: check again."]];
+  return ["success", "circle-check", "Clean.", [checked, c.findingCount ? " Each of its " + many(c.findingCount, "finding") + " is fixed or dismissed." : " It found nothing that looks like a secret."]];
+}
 
 // previewable is whether scope ({ org } or { org, repo }) may be previewed as a visitor: where it could turn public,
 // an organization, or a repository of a public one, on an installation that allows public access.
 const previewable = async (scope) => (!scope.repo || scope.org.visibility === "public") && await publicAccessAllowed();
 
-// publicationReport is scope's Settings · Publication: the newest check, where it stands and what it read, or why it
-// failed, and its findings, which whoever may publish scope marks fixed, dismisses or reopens. For a repository, a
-// notice names the public mirrors that wait for a clean check; for either, one says when what the check read changed
-// since. Start check starts one, unless one is unfinished, which it would answer instead. A public repository's page
-// then lists what its runs' logs held since it turned public (logFindingsSection). It answers the page's elements and
+// publicationReport is scope's Settings · Publication (Figma "Settings", Publication): how the newest check stands, its
+// findings, which whoever may publish scope marks fixed, dismisses or reopens, and what it read. For a repository, a
+// notice names the public mirrors that wait for a clean check. Check again starts one, unless one is unfinished, which it
+// would answer instead: it leads the page while nothing else vouches for scope. A public repository's page then lists
+// what its runs' logs held since it turned public (logFindingsCard). It answers the page's elements and
 // the lists it read, each a path and its ETag, for the page to follow; at links a repository's commits, files, runs
 // and branches.
 export async function publicationReport(scope, { at, fail }) {
@@ -92,33 +102,25 @@ export async function publicationReport(scope, { at, fail }) {
   const lists = [[checks + "?limit=1", page.tag]];
   if (mirrorsAnswer) lists.push([mirrorList, mirrorsAnswer.tag]);
   if (logs) lists.push([logList, logs.tag]);
+  const item = page.data.checks.length ? checks + "/" + page.data.checks[0].id : null;
+  const answer = item ? await readTagged(item) : null;
+  if (answer) lists.push([item, answer.tag]);
+  const { check, findings } = answer ? answer.data : { check: null, findings: [] };
   const mirrors = mirrorsAnswer ? mirrorsAnswer.data.mirrors : [];
   const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...mirrors.map((m) => [m.principalID, "the mirror of " + remoteName(m)]), [me.id, "you"]]);
   // whoIs names a principal a check or a finding names: the viewer, a mirror by its remote, or a member, and nobody it
   // can't tell.
   const whoIs = (id) => names.get(id);
-  const since = logs ? logFindingsSection(logList, logs, at, whoIs, fail) : null;
-  const start = (button) => button("Start check", { onclick: () => api("POST", checks, {}).then(render).catch(fail) });
-  if (!page.data.checks.length) {
-    return { lists, elements: [h("div", { class: "publication-report" }, reportHeader(scope, previews, start(primaryButton)),
-      emptyCard("shield-check", "No check yet",
-        repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
-          : "Start one to see what making " + org.name + " public would show of it."), since)] };
-  }
-  const item = checks + "/" + page.data.checks[0].id;
-  const answer = await readTagged(item);
-  lists.push([item, answer.tag]);
-  const { check, findings } = answer.data;
-  const running = unfinished(check);
-  const failed = check.state === "failed" || check.truncated;
+  const isRunning = !!check && unfinished(check), hasFailed = !!check && (check.state === "failed" || check.truncated);
+  const vouches = isRunning || (check && !hasFailed && (check.openFindingCount > 0 || check.cleared));
+  const start = (vouches ? secondaryButton : primaryButton)(check ? "Check again" : "Start check", { size: "m", onclick: () => api("POST", checks, {}).then(render).catch(fail) });
   const decide = (f, decision) => api("PATCH", item + "/findings/" + f.id, { decision },
     { "If-Match": '"' + f.version + '"', "Content-Type": "application/merge-patch+json" }).then(render).catch(fail);
-  return { lists, elements: [h("div", { class: "publication-report" },
-    reportHeader(scope, previews, running ? null : start(failed || check.stale ? primaryButton : secondaryButton)),
-    waitingNotice(mirrors.filter((m) => m.state === "active" && m.visibility === "public" && !m.publicationCleared), running, failed),
-    check.stale && !failed && !check.openFindingCount ? staleNotice(scope) : null,
-    checkCard(check, whoIs),
-    !running && findings.length ? findingsCard(findings, (f) => where(f, at, org), whoIs, decide) : null, since)] };
+  const rows = isRunning || !check ? [] : [...findings.map((f) => findingRow(f, { place: where(f, at, org), whoIs, decide: (decision) => decide(f, decision) })), ...(check.state === "done" ? readRows(check, findings) : [])];
+  return { lists, elements: [settingsCard({ title: "Going public", about: firstReads(scope), actions: [previews ? previewButton(scope) : null, isRunning ? null : start],
+    foot: repo ? "Making it public waits for a clean check of it as it is now, and a public mirror syncs only while the newest check is clean." : "Making " + org.name + " public waits for a clean check of it as it is now. Each repository checks its own history, under its Publication." },
+  statusSentence(...standing(scope, check, whoIs)), waitingNotice(mirrors.filter((m) => m.state === "active" && m.visibility === "public" && !m.publicationCleared), isRunning, hasFailed),
+  rows.length ? listOf(rows, { flush: true }) : null), logs ? logFindingsCard(logList, logs, at, whoIs, fail) : null].filter(Boolean) };
 }
 
 // waitingNotice names the active public mirrors that wait for a clean check, and what they wait for: this check to end and its
@@ -134,42 +136,19 @@ function waitingNotice(waiting, running, failed) {
   return notice(failed ? "danger" : "warning", title, message);
 }
 
-// staleNotice says that what the newest check read changed since, so it no longer lets scope be made public, though a
-// repository's public mirrors, which a clean check lets sync, keep syncing.
-const staleNotice = (scope) => notice("warning", scopeName(scope) + " changed since this check",
-  "What it read changed since, so it no longer vouches for making " + scopeName(scope) + " public. Start a check to read it as it is now." +
-    (scope.repo ? " Public mirrors keep syncing while it is clean." : ""));
-
-// checkCard is the newest check: where it stands, when, and what it read, or why it failed.
-function checkCard(c, whoIs) {
-  const by = c.createdByID && whoIs(c.createdByID);
-  const started = capitalized(fromNow(c.createdAt)) + (by ? ", by " + by : "");
-  const status = unfinished(c) ? "Started " + fromNow(c.startedAt || c.createdAt) + (by ? ", by " + by : "")
-    : c.state === "failed" ? "Failed " + fromNow(c.finishedAt)
-      : "Done " + fromNow(c.finishedAt) + " · " + (c.truncated ? "it recorded the first " + count(c.findingCount) + ", so it can't be clean"
-        : !c.findingCount ? "it found nothing that looks like a secret"
-          : many(c.findingCount, "finding") + ", " + (c.openFindingCount ? count(c.findingCount - c.openFindingCount) + " decided" : "all decided")) +
-        (c.stale ? " · what it read changed since" : "");
-  const facts = c.state === "done" ? [fact("Started", started), ...readFacts(c),
-    fact("Secrets", many(c.searchedSecretCount, "stored secret") + ", by value, as they are and encoded" +
-      (c.unsearchedSecretCount ? "; " + count(c.unsearchedSecretCount) + " too short to search" : ""))]
-    : c.reason ? [fact(c.state === "failed" ? "Why" : "Last attempt", c.reason + (c.state === "failed" ? "" : " It tries again.")), fact("Started", started)]
-      : c.state === "failed" ? [fact("Started", started)] : [];
-  return card({ title: "Newest check" },
-    h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
-    facts.length ? factsOf(facts)
-      : cardNote(c.repositoryID
-        ? "It reads the whole history, every file, commit message and annotated tag its refs reach, and everything else a visitor would see. Its findings show once the scan ends."
-        : "It reads what the organization says of itself. Its findings show once the scan ends."));
-}
-
-// readFacts are the facts of what a done check read: an organization's own content, the history alone, or the history
-// and everything else a visitor would read.
-function readFacts(c) {
-  if (c.sources.includes("organization")) return [fact("Read", "The organization's URL name and name")];
-  const history = many(c.fileCount, "file") + ", " + many(c.commitCount, "commit message") + " and " + many(c.tagCount, "annotated tag") +
-    (c.skippedFileCount ? "; " + many(c.skippedFileCount, "file") + " skipped, binary or over 16 MiB" : "");
-  return c.sources.length > 1 ? [fact("History", history), fact("Everything else", rowsRead(c))] : [fact("Read", history)];
+// readRows are the rows of what a done check c read, each clean or with how many of its findings wait for a decision, and
+// of what it looked for: of an organization, what it says of itself; of a repository, its history, and everything else
+// that a visitor would read, for a check that read it. One that found too much tells nothing of what it has no finding in.
+function readRows(c, findings) {
+  const open = findings.filter((f) => !f.decision), isHistory = (f) => ["file", "commit", "tag", "ref"].includes(f.object);
+  const row = (title, meta, openCount) => listRow({ glyph: openCount ? "circle-alert" : c.truncated ? "circle-dashed" : "circle-check", title, meta, wrapped: true },
+    openCount ? statusWord("warning", "circle-alert", count(openCount) + " to decide") : c.truncated ? null : statusWord("success", "circle-check", "Clean"));
+  const history = [many(c.fileCount, "file"), many(c.commitCount, "commit message"), many(c.tagCount, "annotated tag")];
+  const read = c.sources.includes("organization") ? [row("What it says of itself", "Its name and its address", open.length)]
+    : [row("Its history", andList(history) + (c.skippedFileCount ? "; " + many(c.skippedFileCount, "file") + " skipped, binary or over 16 MiB" : ""), open.filter(isHistory).length),
+      c.sources.length > 1 ? row("Everything else a visitor reads", rowsRead(c), open.filter((f) => !isHistory(f)).length) : null];
+  return [...read, listRow({ glyph: "search", title: "What it looked for", wrapped: true, meta: "What credentials look like, and " + many(c.searchedSecretCount, "stored secret") + " by value, as they are and encoded" +
+    (c.unsearchedSecretCount ? "; " + count(c.unsearchedSecretCount) + " too short to search" : "") })];
 }
 
 // rowsRead is what a check read beside the history, each kind it read any of.
@@ -178,25 +157,21 @@ function rowsRead(c) {
     [c.commentCount, "comment"], [c.reviewCount, "review"], [c.deliveryCount, "delivery", "deliveries"], [c.environmentCount, "environment"],
     [c.artifactCount, "artifact"]]
     .filter(([n]) => n).map(([n, word, words]) => many(n, word, words));
-  const list = read.length > 1 ? read.slice(0, -1).join(", ") + " and " + read.at(-1) : read[0] || "The repository's name and description";
-  return list + (c.skippedLogCount ? "; " + many(c.skippedLogCount, "log") + " skipped, over 16 MiB" : "");
+  return (andList(read) || "Its name and description") + (c.skippedLogCount ? "; " + many(c.skippedLogCount, "log") + " skipped, over 16 MiB" : "");
 }
 
-// findingsCard lists the check's findings, in the order it found them: what found each, where it sits, and what
-// someone decided of it, with the decisions it takes.
-function findingsCard(findings, whereOf, whoIs, decide) {
-  const row = (f) => tableRow([
-    cell(found(f)),
-    cell(cellLines(...whereOf(f))),
-    cell(decisionWord(f, whoIs)),
-    actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
-      : [ghostButton("Mark fixed", { size: "xs", title: "It's gone from what would be published, or rotated, so publishing it harms nobody", onclick: () => decide(f, "fixed") }),
-        ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })])]);
-  return card({}, findingsTable(tableBody(findings.map(row))));
+// findingRow is the row of f, a check's finding or a log's: what it found, over its place, how it was found, and why it was
+// decided, where someone said. Decide opens the decisions it takes, which decide is given, and once it is decided its
+// decision shows, with who took it and when in its tooltip, and what takes it back.
+function findingRow(f, { place, whoIs, decide }) {
+  const [tone, glyph, words] = decisions[f.decision] || [], decidedBy = f.decidedByID && whoIs(f.decidedByID);
+  const fixedMeans = f.runNumber ? "It's rotated, so it works no more" : "It's gone from what would be published, or rotated, so publishing it harms nobody";
+  return listRow({ glyph: "triangle-alert", title: foundName(f), wrapped: true, meta: [place, " · ", foundBy(f), f.reason ? " · Why: " + f.reason : null] },
+    f.decision ? [statusWord(tone, glyph, words, { title: words + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) }),
+      moreButton("More about " + foundName(f), () => [menuItem("Reopen", { glyph: "history", title: "Take the decision back", onclick: () => decide(null) })])]
+      : menuButton(secondaryButton("Decide", { menu: true }), () => [menuItem("Mark fixed", { glyph: "circle-check", title: fixedMeans, onclick: () => decide("fixed") }),
+        menuItem("Dismiss", { glyph: "circle-slash", title: "It's no secret", onclick: () => decide("dismissed") })], { name: "Decide on " + foundName(f), align: "end" }));
 }
-
-// findingsTable is the table of findings, a check's or a repository's logs', over body, their rows.
-const findingsTable = (body) => table("Findings", ["Found", "Where", "Decision", actionsColumn], body, { fixed: true, class: "publication-findings" });
 
 // foundName names what f found: a stored secret by its name, a file no check reads, or what people call what a pattern
 // finds.
@@ -205,55 +180,38 @@ const foundName = (f) => f.kind === "secret" ? f.secretName : f.kind === "unscan
 // foundBy says how f was found.
 const foundBy = (f) => f.kind === "secret" ? "A stored secret's value" : f.kind === "unscanned" ? "Look at it yourself" : "Pattern " + f.rule;
 
-// found is what found f, over what kind of finding it is.
-const found = (f) => cellLines(foundName(f), foundBy(f));
-
-// decisionWord is f's Decision, with who decided it and when in its tooltip.
-function decisionWord(f, whoIs) {
-  const decidedBy = f.decidedByID && whoIs(f.decidedByID);
-  return statusWord(...decisions[f.decision || "open"], { title: f.decision ? capitalized(f.decision) + (decidedBy ? " by " + decidedBy : "") + ", " + fromNow(f.decidedAt) : null });
-}
-
 // logFindingsPath is where the API keeps what a repository's runs' logs held that looks like a secret.
 export const logFindingsPath = (org, repo) => "/orgs/" + org.slug + "/repos/" + repo.slug + "/log-findings";
 
-// logFindingRow is the row of f, a log finding that list's page shows: what found it, the log that holds it over why it
-// was decided, once it is, and its decision, with Mark fixed and Dismiss, which ask why, or Reopen.
-export const logFindingRow = (f, { list, at, whoIs, fail }) => tableRow([
-  cell(found(f)),
-  cell(cellLines(h("a", { href: at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), "data-nav": "" }, "Run #" + f.runNumber),
-    h("span", { title: whenExactly(f.createdAt) }, "The log of " + f.container + ", line " + f.line + " · " + fromNow(f.createdAt)),
-    f.reason ? "Why: " + f.reason : null)),
-  cell(decisionWord(f, whoIs)),
-  actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decideLogFinding(list, f, null, null).then(render).catch(fail) })
-    : [ghostButton("Mark fixed", { size: "xs", title: "It's rotated, so it works no more", onclick: () => askWhy(list, f, "fixed") }), ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => askWhy(list, f, "dismissed") })])]);
+// logFindingRow is the row of f, a log finding that list's page shows: Mark fixed and Dismiss ask why.
+export const logFindingRow = (f, { list, at, whoIs, fail }) => findingRow(f, { whoIs,
+  place: [link("Run #" + f.runNumber, at.run(f.runNumber) + "?step=" + encodeURIComponent(f.container), { inSentence: true, "data-nav": "" }), ", the log of " + f.container + ", line " + f.line + " · ",
+    h("span", { title: whenExactly(f.createdAt) }, fromNow(f.createdAt))],
+  decide: (decision) => decision ? askWhy(list, f, decision) : decideLogFinding(list, f, null, null).then(render).catch(fail) });
 
-// logFindingsSection is Settings · Publication's section of a public repository's log findings, from first, the newest
+// logFindingsCard is Settings · Publication's card of a public repository's log findings, from first, the newest
 // page: what its runs' logs held that looks like a secret since it turned public, newest first; Older findings lists the
 // next page, and stops the page following what it shows, which a draw would drop.
-function logFindingsSection(list, first, at, whoIs, fail) {
+function logFindingsCard(list, first, at, whoIs, fail) {
   const row = (f) => logFindingRow(f, { list, at, whoIs, fail });
-  const body = tableBody(first.data.findings.map(row));
+  const { findings } = first.data, rows = listOf(findings.map(row), { flush: true });
   let next = first.next;
-  const older = ghostButton("Older findings", { size: "xs", class: "publication-older", hidden: !next, onclick: async () => {
+  const older = ghostButton("Older findings", { size: "m", onclick: async () => {
     follows(null);
     showBusy(older);
     try {
       const page = await apiPage(next);
-      body.append(...page.data.findings.map(row));
+      rows.append(...page.data.findings.map(row));
       next = page.next;
-      older.hidden = !next;
+      if (!next) older.remove();
     } catch (err) {
       fail(err);
     } finally {
       showReady(older);
     }
   } });
-  return h("section", { class: "publication-since" },
-    sectionHeader("Since it turned public", "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."),
-    first.data.findings.length ? card({}, findingsTable(body))
-      : card({}, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
-    older);
+  return settingsCard({ title: "Since it turned public", about: "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why." },
+    findings.length ? rows : statusSentence("success", "circle-check", "Nothing found.", "No run's log has looked like it holds a secret since."), next ? h("div", {}, older) : null);
 }
 
 // logFindingsNotice is the notice of a run of a public repository whose logs hold findings nobody decided yet, for
@@ -286,28 +244,24 @@ function askWhy(list, f, decision) {
 }
 
 // where is where a finding sits: the file at the commit that brought it in, the commit whose message holds it, the
-// annotated tag's ref, what the ref whose name holds it points at, or the row that holds it, over what holds it and its
+// annotated tag's ref, what the ref whose name holds it points at, or the row that holds it, then what holds it and its
 // line.
 function where(f, at, org) {
-  const line = f.line ? ", line " + f.line : "";
+  const line = f.line ? ", line " + f.line : "", to = (href, words) => link(words, href, { inSentence: true, "data-nav": "" });
   if (f.object === "file") {
-    return [f.commitSHA ? h("a", { href: at.blob(f.commitSHA, f.path), "data-nav": "" }, h("code", {}, f.path)) : h("code", {}, f.path),
-      h("span", {}, "A file" + line, f.commitSHA ? [" · brought in by ", commitLink(at, f.commitSHA)] : null, f.occurrenceCount > 1 ? ", in " + f.occurrenceCount + " versions" : "")];
+    return [f.commitSHA ? to(at.blob(f.commitSHA, f.path), h("code", {}, f.path)) : h("code", {}, f.path), line,
+      f.commitSHA ? [", brought in by ", commitLink(at, f.commitSHA)] : null, f.occurrenceCount > 1 ? ", in " + f.occurrenceCount + " versions" : ""];
   }
-  if (f.object === "commit") {
-    const sha = f.commitSHA || f.objectSHA;
-    return [h("a", { href: at.commit(sha), "data-nav": "" }, h("code", {}, shortSHA(sha))), h("span", {}, "A commit's message" + line)];
-  }
-  if (f.object === "tag") return [h("code", {}, f.path || shortSHA(f.objectSHA)), h("span", {}, "An annotated tag's message" + line)];
+  if (f.object === "commit") return ["The message of commit ", to(at.commit(f.commitSHA || f.objectSHA), h("code", {}, shortSHA(f.commitSHA || f.objectSHA))), line];
+  if (f.object === "tag") return ["The message of the annotated tag ", h("code", {}, f.path || shortSHA(f.objectSHA)), line];
   if (f.object === "ref") {
     // A branch names a commit, which the finding links; a tag alone may name an annotated tag, which has no page.
-    return [f.commitSHA ? link(shortSHA(f.commitSHA), at.commit(f.commitSHA), { "data-nav": "" }) : h("code", {}, shortSHA(f.objectSHA)),
-      h("span", {}, "The name of " + (f.occurrenceCount > 1 ? count(f.occurrenceCount) + " refs that point" : "a branch or tag that points") + " at it")];
+    return ["The name of " + (f.occurrenceCount > 1 ? count(f.occurrenceCount) + " refs that point" : "a branch or tag that points") + " at ", f.commitSHA ? commitLink(at, f.commitSHA) : h("code", {}, shortSHA(f.objectSHA))];
   }
-  const [name, what] = rowPlace(f, at, org);
+  const [name, what] = rowPlace(f, at, org, to);
   const among = f.object === "artifact" ? " of its versions" : " of its job's runs";
-  return [name, h("span", {}, what + line, f.commitSHA && f.object !== "review" ? [" · on ", commitLink(at, f.commitSHA)] : null,
-    f.occurrenceCount > 1 ? ", in " + count(f.occurrenceCount) + among : "")];
+  return [name, what ? ", " + what : "", line, f.commitSHA && f.object !== "review" ? [", on ", commitLink(at, f.commitSHA)] : null,
+    f.occurrenceCount > 1 ? ", in " + count(f.occurrenceCount) + among : ""];
 }
 
 // fields names a row's fields as people call them.
@@ -315,30 +269,28 @@ const fields = { slug: "URL name", name: "name", description: "description", sum
   definition: "job definition", reason: "reason it ended", steps: "steps", title: "title", activity: "history", body: "body",
   branch: "branch", namespace: "namespace", revision: "revision", objects: "objects", note: "note" };
 
-// rowPlace is the row a finding sits in, by its name and as a link to its page where it has one, an issue or a branch
-// after its live status icon, and what of it holds
-// the finding.
-function rowPlace(f, at, org) {
-  const pageLink = (href, words) => link(words, href, { "data-nav": "" });
+// rowPlace is the row a finding sits in, by its name and as a link, which to makes, to its page where it has one, an issue or a
+// branch after its live status icon, and what of it holds the finding.
+function rowPlace(f, at, org, to) {
   const field = fields[f.field] || f.field;
-  const issue = () => h("span", {}, issueIcon(org.slug, { number: f.objectNumber }), "\u00a0", pageLink(base + org.slug + "/issues/" + f.objectNumber, org.issueKey + "-" + f.objectNumber));
+  const issue = () => h("span", {}, issueIcon(org.slug, { number: f.objectNumber }), "\u00a0", to(base + org.slug + "/issues/" + f.objectNumber, org.issueKey + "-" + f.objectNumber));
   switch (f.object) {
-    case "organization": return [h("span", {}, org.name), "Its " + field];
-    case "repository": return [h("span", {}, "This repository"), "Its " + field];
-    case "annotation": return [h("code", {}, f.path), "An annotation's " + field];
-    case "run": return [pageLink(at.run(f.objectNumber), "Run #" + f.objectNumber), "Its " + field];
-    case "log": return [pageLink(at.run(f.objectNumber), "Run #" + f.objectNumber), "The log of " + f.path];
-    case "issue": return [issue(), "Its " + field];
-    case "label": return [h("code", {}, f.path), "A label's " + field];
-    case "comment": return f.objectNumber ? [issue(), "A comment in its chat"]
-      : [h("span", {}, at.branchIcon({ name: f.path }), "\u00a0", pageLink(at.branchPage(f.path), h("code", {}, f.path))), "A comment in the branch's chat"];
-    case "review": return [pageLink(at.commit(f.commitSHA), "Review of " + shortSHA(f.commitSHA)), "Its " + field];
-    case "delivery": return [h("span", {}, "Delivery #" + f.objectNumber), "Its " + field];
-    case "environment": return [pageLink(at.environment(f.objectID), h("code", {}, f.path)), "An environment's " + field];
-    case "branch": return [pageLink(at.archived(f.objectID), "An archived branch"), "Its " + field];
-    case "artifact": return [pageLink(artifactHref(org, { id: f.objectID }, f.objectNumber), f.objectNumber ? "Artifact, version " + f.objectNumber : "Artifact"),
-      "Its " + field];
-    default: return [h("span", {}, f.object), field ? "Its " + field : ""];
+    case "organization": return [org.name, "its " + field];
+    case "repository": return ["This repository", "its " + field];
+    case "annotation": return [h("code", {}, f.path), "an annotation's " + field];
+    case "run": return [to(at.run(f.objectNumber), "Run #" + f.objectNumber), "its " + field];
+    case "log": return [to(at.run(f.objectNumber), "Run #" + f.objectNumber), "the log of " + f.path];
+    case "issue": return [issue(), "its " + field];
+    case "label": return [h("code", {}, f.path), "a label's " + field];
+    case "comment": return f.objectNumber ? [issue(), "a comment in its chat"]
+      : [h("span", {}, at.branchIcon({ name: f.path }), "\u00a0", to(at.branchPage(f.path), h("code", {}, f.path))), "a comment in the branch's chat"];
+    case "review": return [to(at.commit(f.commitSHA), "Review of " + shortSHA(f.commitSHA)), "its " + field];
+    case "delivery": return ["Delivery #" + f.objectNumber, "its " + field];
+    case "environment": return [to(at.environment(f.objectID), h("code", {}, f.path)), "an environment's " + field];
+    case "branch": return [to(at.archived(f.objectID), "An archived branch"), "its " + field];
+    case "artifact": return [to(artifactHref(org, { id: f.objectID }, f.objectNumber), f.objectNumber ? "Artifact, version " + f.objectNumber : "Artifact"),
+      "its " + field];
+    default: return [f.object, field ? "its " + field : ""];
   }
 }
 
