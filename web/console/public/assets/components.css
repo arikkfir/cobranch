@@ -2,9 +2,10 @@
    the same variants and states, drawn from the tokens in tokens.css alone, so both themes follow; the few sizes a
    component keeps as its own in Figma are custom properties on it. A page
    composes these classes and styles no component of its own; a component changes in Figma first, then here, and the
-   change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component; the app
-   shell's own components (App/*, Nav item, Nav/Sub item) are the shell's. The page /help/components draws
-   every one of these, and each component in the Figma file names its class here and links this file. */
+   change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component. A family
+   that has moved to Flow, such as the island's, has a stylesheet of its own in ui/, and the app shell's own components
+   (App/Page progress, App/Conversation pane) are in lib/shell.css. The page /help/components draws every one of these,
+   and each component in the Figma file names its class here and links this file. */
 
 /* --fill-bg: what fills a chip, a neutral pill, a person's avatar or a hovered button on a ground that is tinted itself, a
    hovered row's or a footer's, which would hide the fill it has elsewhere. Such a ground sets it to bg/surface beside its
