@@ -13,7 +13,10 @@ globalThis.innerHeight = 900;
 globalThis.location = new URL("https://console.test/acme/issues");
 globalThis.history = { state: null, replaceState(state, title, address) { location.href = new URL(address, location.href).href; } };
 // phone is the window's width as the head hears of it.
-const phone = { matches: false, listeners: [], addEventListener(type, listener) { this.listeners.push(listener); }, removeEventListener(type, listener) { this.listeners = this.listeners.filter((one) => one !== listener); } };
+const phone = { matches: false, listeners: [], addEventListener(type, listener, { signal }) {
+  this.listeners.push(listener);
+  signal.addEventListener("abort", () => { this.listeners = this.listeners.filter((one) => one !== listener); });
+} };
 globalThis.matchMedia = (query) => (query.includes("max-width: 767px") ? phone : { matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = globalThis.removeEventListener = () => {};
@@ -48,12 +51,13 @@ globalThis.fetch = (url, { method = "GET", body: sent } = {}) => {
   return Promise.resolve({ status: data ? 200 : 404, ok: Boolean(data), headers: { get: () => '"1"' }, json: async () => data ?? { detail: "Not found" } });
 };
 const { closeMenu } = await import("../public/assets/lib/menu.js");
-const { setMe } = await import("../public/assets/lib/state.js");
+const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 const { issuesView } = await import("../public/assets/lib/viewbar.js");
 setMe({ id: "u1", displayName: "Noa Levi" });
 
 const issue = (number, status, more) => ({ id: "i" + number, number, identifier: "ACME-" + number, title: "Issue " + number, kind: "issue", status, priority: "none", estimate: "none", assignee: null, labels: [], repository: null,
   createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 1, ...more });
+const needsYou = { property: "agent", operator: "is", values: ["needs_you"] };
 const settled = async () => { for (let n = 0; n < 12; n++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 // show puts view v1 on the page, at address, with the filter's conditions and what else it says of itself.
 async function show({ address = "/acme/issues", conditions = [], isPhone = false, options = {}, ...said } = {}) {
@@ -245,13 +249,33 @@ test("a phone's quick choices narrow the list, and are no change to keep", async
   shownOf(".facet")[0].click();
   await settled();
   assert.deepEqual([choices()[0], choices()[3], conditionsShown(), wordsOf(".change-note")], [["Needs you1", "true"], ["All5", "false"], [], []]);
-  assert.match(location.search, /needs_you/);
+  assert.deepEqual([JSON.parse(new URLSearchParams(location.search).get("filter")).conditions, new URLSearchParams(location.search).get("choice")], [[needsYou], "needs-you"]);
   shownOf(".facet")[2].click();
   await settled();
   assert.deepEqual([wordsOf(".hint"), sentence()], [["No agent works on these issues."], "Four issues are open. One waits for a person."]);
   shownOf(".facet")[3].click();
   await settled();
   assert.deepEqual([choices()[3], location.search], [["All5", "true"], ""]);
+});
+
+test("a condition that a quick choice asks for too is a change to keep on a phone, once it isn't chosen there", async () => {
+  await show({ isPhone: true, address: "/acme/issues?filter=" + encodeURIComponent(JSON.stringify({ match: "all", conditions: [needsYou] })) });
+  assert.deepEqual([conditionsShown(), wordsOf(".change-note-words"), shownOf(".facet").at(-1).getAttribute("aria-pressed")], [["Agent is Needs you"], ["Changed"], "true"]);
+  shownOf(".facet")[1].click();
+  await settled();
+  assert.deepEqual([conditionsShown(), wordsOf(".change-note-words"), shownOf(".facet")[1].getAttribute("aria-pressed")], [["Agent is Needs you"], ["Changed"], "true"]);
+  button("Save as new view").click();
+  assert.match(body.querySelector(".view-saved-issues").textContent, /Needs you/);
+  body.querySelector("dialog").close();
+});
+
+test("a view stops hearing of the window's width once the Console draws another", async () => {
+  await show();
+  const count = phone.listeners.length;
+  await show();
+  assert.equal(phone.listeners.length, count);
+  unfollow();
+  assert.equal(phone.listeners.length, 0);
 });
 
 test("a wide window has no quick choices, and shows as a condition what a phone's asked for", async () => {

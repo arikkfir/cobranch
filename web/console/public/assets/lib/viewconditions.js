@@ -6,6 +6,7 @@ import { agentStateWord, labelPill, propertyIcon } from "./issues.js";
 import { agentStates, conditionOf, conditionWords, editedCondition, epicName, filterProperties, issueEstimates, issueKinds, issuePriorities, operatorOf, operatorsOf, operatorWords, propertyWords,
   takesValues } from "./issueviews.js";
 import { handOver } from "./menu.js";
+import { choiceAt } from "./sentences/issues.js";
 import { me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { change, offeredProperties, pickedChoice, withConditions } from "./viewchange.js";
@@ -23,10 +24,10 @@ export function viewConditions(v) {
   menuButton(add, () => offeredProperties(v, filterProperties).map((p) => menuItem(propertyWords[p], { onclick: () => conditionPanel(v, add, -1, p) })));
   const openerOf = (n) => chips.children[n]?.querySelector(":not([hidden]) > [aria-haspopup]") ?? add;
   const refresh = () => {
-    const picked = pickedChoice(v);
+    const picked = pickedChoice(v), pickedAt = picked ? choiceAt(v.shown.filter, picked) : -1;
     chips.replaceChildren(...v.shown.filter.conditions.map((c, n) => {
       const el = chip(v, c, n);
-      el.hidden = c.property === picked?.property; // a phone's quick choice says it already
+      el.hidden = n === pickedAt; // a phone's quick choice says it already
       return el;
     }));
   };

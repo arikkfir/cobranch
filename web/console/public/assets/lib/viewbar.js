@@ -14,13 +14,13 @@ import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
 import { holdsIssues, issueCan, issueChoices } from "./issues.js";
 import { issueTable } from "./issuetable.js";
-import { changedParts, changesOf, groupProperties, groupWords, issueNumber, laidOut, laneProperties, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
+import { changedParts, groupProperties, groupWords, issueNumber, laidOut, laneProperties, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
   toggledProperty, viewAddress, viewWords } from "./issueviews.js";
 import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
 import { base, me } from "./state.js";
-import { change, editsView, keepAddress, offeredProperties, unpicked, viewHref, withConditions } from "./viewchange.js";
+import { addressOf, change, editsView, keepAddress, offeredProperties, unpicked, viewHref, withConditions } from "./viewchange.js";
 import { viewConditions } from "./viewconditions.js";
 import { isEmpty, isUnmatched, keptConditions, noneHint } from "./viewempty.js";
 import { noSuchView, viewHead } from "./viewhead.js";
@@ -35,7 +35,7 @@ import { lockItem, menuButton, menuDivider, menuItem, menuNote, popoverButton, s
 // issues' menus offer (issueChoices), read when not given.
 //
 // Its parts share v: what it is of (org, repository, epic), the view, as saved and as shown, the search q, the issue its
-// panel shows (issueKey), what the viewer may do (can, orgCan), and, once its head has counted them, how its issues stand.
+// panel shows (issueKey), a phone's quick choice (choiceID), what the viewer may do (can, orgCan), and, once its head has counted them, how its issues stand.
 export async function issuesView({ org, can: orgCan, repository = null, epic = null, choicesRead = issueChoices(org), viewID = "all" }) {
   const viewPath = "/orgs/" + org.slug + "/issue-views/" + encodeURIComponent(viewID);
   let answer;
@@ -54,6 +54,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   const params = new URLSearchParams(location.search);
   v.shown = shownDefinition(v.saved, params);
   v.q = params.get("q")?.trim() || "";
+  v.choiceID = params.get("choice"); // the quick choice made on a phone (lib/viewchange.js)
   // The identifier of the one issue the side panel shows, which the address names, so a link to it opens the panel too.
   v.issueKey = params.get("issue");
   const number = issueNumber(v.issueKey);
@@ -265,7 +266,7 @@ function editActions(v) {
       const kept = unpicked(v);
       await api("PATCH", "/orgs/" + v.org.slug + "/issue-views/" + encodeURIComponent(v.view.id), { definition: patchOf(v.saved, kept) },
         { "Content-Type": "application/merge-patch+json", "If-Match": v.viewTag });
-      go(viewAddress(v.path, v.issueKey, changesOf(kept, v.shown, v.q)), true);
+      go(addressOf(v, v.shown, v.choiceID, kept), true);
     } catch (err) {
       v.error.fail(err);
       showReady(save);

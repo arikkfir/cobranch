@@ -7,7 +7,7 @@ import "./support/dom.js";
 // What lib/sentences/issues.js imports listens to the page as it loads, which this test doesn't look at.
 Object.assign(globalThis, { window: globalThis, location: new URL("https://console.test/acme/issues"), matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} },
   addEventListener() {}, setInterval: () => 0 });
-const { listSentence, narrowedFilter, offeredChoices, quickChoiceOf, standingGroups, standingOf, withoutChoice } = await import("../public/assets/lib/sentences/issues.js");
+const { choiceAt, listSentence, narrowedFilter, offeredChoices, quickChoiceOf, standingGroups, standingOf, withoutChoice } = await import("../public/assets/lib/sentences/issues.js");
 
 // counted is the API's answer for a list of so many issues of each status, each with how many of its agents are in each
 // state.
@@ -76,14 +76,17 @@ test("a phone's quick choices", async (t) => {
   const mine = all(open, is("assignee", "me"));
   const cases = [
     { name: "none made", saved: all(open), shown: all(open), choice: null, without: all(open), offered: ["needs-you", "mine", "working"] },
-    { name: "one made", saved: all(open), shown: all(open, is("agent", "needs_you")), choice: "needs-you", without: all(open), offered: ["needs-you", "mine", "working"] },
-    { name: "one made beside another change", saved: all(), shown: all(is("labels", "l1"), is("agent", "working")), choice: "working", without: all(is("labels", "l1")), offered: ["needs-you", "mine", "working"] },
-    { name: "one that the view asks for by itself", saved: mine, shown: mine, choice: null, without: mine, offered: ["needs-you", "working"] },
-    { name: "one made in place of what the view asks", saved: all(is("agent", "asleep", "working"), open), shown: all(is("agent", "working"), open), choice: "working", without: all(is("agent", "asleep", "working"), open), offered: ["needs-you", "mine", "working"] },
-    { name: "one made in a view of one condition, any of them met", saved: any(open), shown: all(open, is("assignee", "me")), choice: "mine", without: any(open), offered: ["needs-you", "mine", "working"] },
-    { name: "the same condition beside others, any of them met", saved: all(), shown: any(open, is("agent", "working")), choice: null, without: any(open, is("agent", "working")), offered: ["needs-you", "mine", "working"] },
+    { name: "the same condition added with Filter", saved: all(open), shown: all(open, is("agent", "needs_you")), choice: null, without: all(open, is("agent", "needs_you")), offered: ["needs-you", "mine", "working"] },
+    { name: "another than the filter asks for", made: "mine", saved: all(open), shown: all(open, is("agent", "needs_you")), choice: null, without: all(open, is("agent", "needs_you")), offered: ["needs-you", "mine", "working"] },
+    { name: "one made", made: "needs-you", saved: all(open), shown: all(open, is("agent", "needs_you")), choice: "needs-you", without: all(open), offered: ["needs-you", "mine", "working"] },
+    { name: "one made before another condition on its property", made: "working", saved: all(), shown: all(isNot("agent", "asleep"), is("agent", "working")), choice: "working", without: all(isNot("agent", "asleep")), offered: ["needs-you", "mine", "working"] },
+    { name: "one made beside another change", made: "working", saved: all(), shown: all(is("labels", "l1"), is("agent", "working")), choice: "working", without: all(is("labels", "l1")), offered: ["needs-you", "mine", "working"] },
+    { name: "one that the view asks for by itself", made: "mine", saved: mine, shown: mine, choice: null, without: mine, offered: ["needs-you", "working"] },
+    { name: "one made in place of what the view asks", made: "working", saved: all(is("agent", "asleep", "working"), open), shown: all(is("agent", "working"), open), choice: "working", without: all(is("agent", "asleep", "working"), open), offered: ["needs-you", "mine", "working"] },
+    { name: "one made in a view of one condition, any of them met", made: "mine", saved: any(open), shown: all(open, is("assignee", "me")), choice: "mine", without: any(open), offered: ["needs-you", "mine", "working"] },
+    { name: "the same condition beside others, any of them met", made: "working", saved: all(), shown: any(open, is("agent", "working")), choice: null, without: any(open, is("agent", "working")), offered: ["needs-you", "mine", "working"] },
   ];
-  for (const { name, saved, shown, choice, without, offered } of cases) {
-    await t.test(name, () => assert.deepEqual([quickChoiceOf(saved, shown)?.id ?? null, withoutChoice(saved, shown), offeredChoices(saved).map(({ id }) => id)], [choice, without, offered]));
+  for (const { name, made = null, saved, shown, choice, without, offered } of cases) {
+    await t.test(name, () => assert.deepEqual([quickChoiceOf(saved, shown, made)?.id ?? null, withoutChoice(saved, shown, made), offeredChoices(saved).map(({ id }) => id)], [choice, without, offered]));
   }
 });

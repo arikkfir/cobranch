@@ -15,7 +15,7 @@ import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
 import { readSection } from "./sections.js";
-import { base, me } from "./state.js";
+import { base, follows, me } from "./state.js";
 import { firstIssue, isEmpty, isNarrowed, newIssueButton, noneSentence } from "./viewempty.js";
 import { addressOf, change, editsView, phoneWidth, pickedChoice, unpicked, viewHref, viewIcons } from "./viewchange.js";
 import { facet, moveAlong, secondaryButton, titleMenu } from "./ui/actions.js";
@@ -77,16 +77,15 @@ export function viewHead(v) {
     burst = setTimeout(read, burstTimeout);
   };
 
-  phoneWidth.addEventListener("change", function resized() {
-    if (!el.isConnected) return phoneWidth.removeEventListener("change", resized);
+  const stop = new AbortController();
+  follows(stop, "standing");
+  phoneWidth.addEventListener("change", () => {
     refresh();
     v.bar.refresh();
     read();
-  });
-  const counting = setInterval(() => {
-    if (!el.isConnected) clearInterval(counting);
-    else if (!document.hidden) read();
-  }, countInterval);
+  }, { signal: stop.signal });
+  const counting = setInterval(() => { if (!document.hidden) read(); }, countInterval);
+  stop.signal.addEventListener("abort", () => clearInterval(counting), { once: true });
   return { el, refresh, read, changed, focusChoice: (id) => choices.querySelector(`[data-key="${id}"]`)?.focus() };
 }
 
@@ -122,11 +121,11 @@ function saidPart(v, { words, key, narrowsTo, waits }) {
   if (key) return { words: key, key: "blocked-issue", code: true, href: base + issuePath(v.org, { identifier: key }).slice(1), "data-nav": "" };
   const filter = narrowsTo ? narrowedFilter(unpicked(v).filter, narrowsTo, Boolean(v.q)) : null;
   if (!filter) return waits ? { words, waits } : words;
-  const shown = { ...v.shown, filter };
-  return { words, waits, key: narrowsTo.value, href: base + addressOf(v, shown).slice(1), onclick: (e) => {
+  const shown = { ...v.shown, filter }, choiceID = quickChoices.find(({ property, value }) => property === narrowsTo.property && value === narrowsTo.value)?.id;
+  return { words, waits, key: narrowsTo.value, href: base + addressOf(v, shown, choiceID).slice(1), onclick: (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    change(v, shown);
+    change(v, shown, choiceID);
     const picked = pickedChoice(v);
     if (picked) v.head.focusChoice(picked.id);
     else v.bar.focusCondition(narrowsTo.property);
@@ -141,7 +140,7 @@ function choiceFacets(v) {
   const countOf = { "needs-you": agent.needs_you ?? 0, mine: v.mineCount, working: agent.working ?? 0 };
   const offered = offeredChoices(v.saved.filter).flatMap((choice) => {
     const narrowed = narrowedFilter(filter, choice, Boolean(v.q));
-    return narrowed ? [facet(choice.words, { "data-key": choice.id, chosen: picked?.id === choice.id, count: countOf[choice.id], onclick: () => change(v, { ...v.shown, filter: narrowed }) })] : [];
+    return narrowed ? [facet(choice.words, { "data-key": choice.id, chosen: picked?.id === choice.id, count: countOf[choice.id], onclick: () => change(v, { ...v.shown, filter: narrowed }, choice.id) })] : [];
   });
   return offered.length ? [...offered, facet("All", { "data-key": "all", chosen: !picked, count: v.standing.issueCount, onclick: () => change(v, unpicked(v)) })] : [];
 }

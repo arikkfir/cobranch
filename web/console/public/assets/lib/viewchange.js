@@ -15,20 +15,27 @@ export const viewIcons = { all: "layers", board: "kanban", mine: "user", epics: 
 export const viewHref = (org, { repository, epic }, id) => (epic ? issuePath(org, epic) : "/" + org.slug + (repository ? "/" + repository.slug : "") + "/issues") + (id === "all" ? "" : "/views/" + encodeURIComponent(id));
 
 // phoneWidth is whether the window is as narrow as a phone's, where quick choices narrow a list (lib/sentences/issues.js).
-export const phoneWidth = matchMedia("(max-width: 767px)");
-// pickedChoice is the quick choice that v's filter makes there, or null, and unpicked the definition v shows without it:
-// what the viewer would keep of their changes, and what the counts over the list are of.
-export const pickedChoice = (v) => (phoneWidth.matches ? quickChoiceOf(v.saved.filter, v.shown.filter) : null);
-export const unpicked = (v) => (phoneWidth.matches ? { ...v.shown, filter: withoutChoice(v.saved.filter, v.shown.filter) } : v.shown);
+// Paper isn't, however narrow.
+export const phoneWidth = matchMedia("screen and (max-width: 767px)");
+// pickedChoice is the quick choice that the viewer made there, v's choiceID, or null, and unpicked the definition v shows
+// without it: what they would keep of their changes, and what the counts over the list are of.
+export const pickedChoice = (v) => (phoneWidth.matches ? quickChoiceOf(v.saved.filter, v.shown.filter, v.choiceID) : null);
+export const unpicked = (v) => (phoneWidth.matches ? { ...v.shown, filter: withoutChoice(v.saved.filter, v.shown.filter, v.choiceID) } : v.shown);
 
-// addressOf is the address of v with the definition shown, and keepAddress writes v to the address: what the viewer
-// changed of the view, and the issue its side panel shows.
-export const addressOf = (v, shown) => viewAddress(v.path, v.issueKey, changesOf(v.saved, shown, v.q));
+// addressOf is the address of v with the definition shown and the quick choice of choiceID, as what the viewer changed of
+// saved, and keepAddress writes v to the address. It holds the issue that v's side panel shows too.
+export function addressOf(v, shown, choiceID = v.choiceID, saved = v.saved) {
+  const params = changesOf(saved, shown, v.q);
+  if (quickChoiceOf(saved.filter, shown.filter, choiceID)) params.set("choice", choiceID);
+  return viewAddress(v.path, v.issueKey, params);
+}
 export const keepAddress = (v, hash = "") => history.replaceState(history.state, "", base + addressOf(v, v.shown).slice(1) + hash);
 
-// change shows v with the definition shown, writing its changes to the address in place of the ones before.
-export function change(v, shown) {
+// change shows v with the definition shown and the quick choice of choiceID, writing both to the address in place of the
+// ones before. A choice that the filter no longer asks for is over.
+export function change(v, shown, choiceID = v.choiceID) {
   v.error.el.hidden = true;
+  v.choiceID = quickChoiceOf(v.saved.filter, shown.filter, choiceID)?.id ?? null;
   v.shown = shown;
   keepAddress(v);
   v.head.refresh();
