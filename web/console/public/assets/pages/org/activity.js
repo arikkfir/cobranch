@@ -106,7 +106,7 @@ function repositoriesCard(org, list, can) {
   const shownRepos = [...list].sort((a, b) => last(b) - last(a) || a.slug.localeCompare(b.slug)).slice(0, shownRepositories);
   const meta = (s) => [branches(s?.openBranches || 0), s?.readyBranches ? s.readyBranches + " ready to merge" : null,
     s?.lastPushAt ? "updated " + since(s.lastPushAt) : "no pushes yet"].filter(Boolean).join(" · ");
-  const row = (r) => listRow({ glyph: "folder-git-2", title: r.slug, href: base + org.slug + "/" + r.slug, meta: r.description, metaTitle: r.description }, rowAside(meta(r.summary)), visibilityPill(r.visibility));
+  const row = (r) => listRow({ glyph: "folder-git-2", title: r.slug, href: base + org.slug + "/" + r.slug, meta: r.description }, rowAside(meta(r.summary)), visibilityPill(r.visibility));
   return card({ title: "Repositories", actions: list.length ? link("View all", base + org.slug + "/repos", { "data-nav": "" }) : null },
     list.length ? listOf(shownRepos.map(row)) : emptyState("folder-git-2", "No repository yet",
       can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",

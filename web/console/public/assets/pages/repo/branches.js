@@ -409,8 +409,8 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
     const env = a.principal ? environments.get(a.principal.id) : null;
     const href = run ? at.run(run.number) : env ? at.environment(env.id) : null;
     const standing = [isRequired ? "Required" : "Not required", s ? s.word : "Not started", run ? "run #" + run.number : null].filter(Boolean).join(" · ");
-    return checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? h("a", { href, "data-nav": "" }, a.name) : a.name,
-      run ? [standing, " · ", times.shift()] : standing, null, { class: "merge-status-candidate" });
+    return checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", a.name,
+      run ? [standing, " · ", times.shift()] : standing, null, { href, class: "merge-status-candidate" });
   });
 }
 

@@ -196,7 +196,7 @@ function archivedMeta(b) {
   const by = b.archivedBy ? [" by ", principal(b.archivedBy)] : "";
   const holder = autoMergedFor(b);
   const merger = holder ? [" " + autoMergedHow(b) + ", for ", principal(holder)] : b.merge && b.merge.by ? [" by ", principal(b.merge.by)] : "";
-  return ["Archived", by, " " + fromNow(b.archivedAt) + " · ", b.merged ? ["merged", merger] : "never merged"];
+  return ["Archived", by, " ", h("span", { title: "Archived " + whenExactly(b.archivedAt) }, fromNow(b.archivedAt)), " · ", b.merged ? ["merged", merger] : "never merged"];
 }
 
 // archivedRow is an archived branch as a List row: its name, linking to its page, over its number, who archived it and
@@ -204,7 +204,7 @@ function archivedMeta(b) {
 // Copy branch name follows the name.
 function archivedRow({ path, at, can }, b) {
   return listRow({ glyph: "archive", title: b.name, href: at.archived(b.id), code: true, mark: copyBranchName(b.name),
-    meta: [branchNumber(b), archivedMeta(b)], metaTitle: "Archived " + whenExactly(b.archivedAt) },
+    meta: [branchNumber(b), archivedMeta(b)] },
   b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
   can("repo.push") ? restoreButton(path, at, b, { inRow: true }) : null);
 }

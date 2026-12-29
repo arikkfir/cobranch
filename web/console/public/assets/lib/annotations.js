@@ -29,16 +29,15 @@ function took(a) {
   return parts.map(([n, unit], i) => (i && unit !== "h" ? String(n).padStart(2, "0") : n) + unit).join(" ");
 }
 
-// annotationName is an annotation's name in its row, linking to its page: the Console's, which pageOf answers for a job's
-// or a target's annotation, else its link, else none.
-function annotationName(a, pageOf) {
+// annotationLink is the page an annotation's name opens in its row: the Console's, which pageOf answers for a job's or a
+// target's annotation, else its link, which is out of the Console, else none.
+function annotationLink(a, pageOf) {
   const page = pageOf(a);
-  if (page) return h("a", { href: page, "data-nav": "" }, a.name);
-  return a.link ? h("a", { href: a.link, target: "_blank", rel: "noopener noreferrer" }, a.name) : a.name;
+  return page ? { href: page } : a.link ? { href: a.link, external: true } : {};
 }
 
 // commitAnnotations is the card of a commit's annotations: each its status, its name,
-// linking to its page (annotationName), its summary, the principal that set it and how long its run took, and Delete
+// linking to its page (annotationLink), its summary, the principal that set it and how long its run took, and Delete
 // for a viewer who may. Its SHA links the commit's page through at.commit, away from that page.
 export function commitAnnotations(path, c, can, fail, { pageOf = () => null, at = null } = {}) {
   const deletable = (a) => can("annotations.delete_any") || (can("annotations.write") && a.principal && a.principal.id === me.id);
@@ -46,8 +45,8 @@ export function commitAnnotations(path, c, can, fail, { pageOf = () => null, at 
   const remove = (a) => api("DELETE", path + "/commits/" + c.sha + "/annotations/" + encodeURIComponent(a.name), undefined, { "If-Match": `"${a.version}"` })
     .then(render).catch(fail);
   const row = (a) => {
-    const s = annotationStatuses[a.status], summary = plainText(a.summary) || null;
-    return listRow({ lead: statusIcon(s.tone, s.icon, s.word), title: annotationName(a, pageOf), meta: summary, metaTitle: summary, line: true },
+    const s = annotationStatuses[a.status];
+    return listRow({ lead: statusIcon(s.tone, s.icon, s.word), title: a.name, ...annotationLink(a, pageOf), meta: plainText(a.summary), line: true },
       a.principal ? principalFace(a.principal) : null,
       rowAside(took(a), { title: (a.principal ? a.principal.displayName : "A principal since gone") + " · started " + whenExactly(a.startedAt) }),
       deletable(a) ? iconButton("trash-2", "Delete " + a.name, { onclick: () => confirm("Delete annotation " + a.name + " of " + c.sha.slice(0, 7) + "?") && remove(a) }) : null);

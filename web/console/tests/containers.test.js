@@ -1,7 +1,8 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
 // parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
-// sentence and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed
+// sentence and a Panel; that a line which is cut says the whole of it in its tooltip, and shows a link in it that the
+// keyboard reaches; and what a form's failure shows of an error, in which tone, and that the element its page placed
 // stays the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -64,8 +65,10 @@ for (const { name, drawn, markup } of [
   { name: "a List", drawn: listOf([h("li"), null]), markup: `<ul class="list"><li></li></ul>` },
   { name: "a List outside a card", drawn: listOf(h("li"), { flush: true }), markup: `<ul class="list list-flush"><li></li></ul>` },
   { name: "a List row of a title", drawn: listRow({ title: "Theme" }), markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Theme</span></div></div></li>` },
-  { name: "a List row of all it may hold", drawn: listRow({ glyph: "git-branch", title: "main", href: "/main", mark: h("s"), code: true, meta: "3 commits", metaTitle: "All 3", class: "commits-row", "data-filter": "main" }, null, rowAside("now"), [retry()]),
-    markup: `<li class="list-row commits-row" data-filter="main"><span class="list-row-icon">${glyph("git-branch")}</span><div class="list-row-text"><div class="list-row-title list-row-code"><span class="list-row-name"><a href="/main" data-nav="">main</a></span><s></s></div><div class="list-row-meta" title="All 3">3 commits</div></div><div class="list-row-ends"><span class="list-row-aside">now</span>${retry().outerHTML}</div></li>` },
+  { name: "a List row of all it may hold", drawn: listRow({ glyph: "git-branch", title: "main", href: "/main", mark: h("s"), code: true, meta: "3 commits", class: "commits-row", "data-filter": "main" }, null, rowAside("now"), [retry()]),
+    markup: `<li class="list-row commits-row" data-filter="main"><span class="list-row-icon">${glyph("git-branch")}</span><div class="list-row-text"><div class="list-row-title list-row-code"><a class="list-row-name" href="/main" data-nav="">main</a><s></s></div><div class="list-row-meta">3 commits</div></div><div class="list-row-ends"><span class="list-row-aside">now</span>${retry().outerHTML}</div></li>` },
+  { name: "a List row whose link is out of the Console", drawn: listRow({ title: "build", href: "https://ci.example.com/7", external: true }),
+    markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="https://ci.example.com/7" target="_blank" rel="noopener noreferrer">build</a></div></div></li>` },
   { name: "a List row that is a link, picked", drawn: listRow({ lead: h("i"), title: "Definition", href: "/run", whole: true, line: true, selected: true }),
     markup: `<li><a class="list-row list-row-line" aria-current="true" href="/run" data-nav=""><i></i><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Definition</span></div></div></a></li>` },
   { name: "a List row that wraps, led by a picture", drawn: listRow({ picture: "/a.png", title: "Public", meta: "Anyone reads it", wrapped: true, selected: false }),
@@ -108,6 +111,39 @@ for (const { name, drawn, markup } of [
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
+
+test("a line that is cut says the whole of it in its tooltip, and one that isn't, or that wraps, says nothing", async (t) => {
+  const title = (row) => row.querySelector(".list-row-name"), meta = (row) => row.querySelector(".list-row-meta");
+  const row = (attrs) => listRow({ title: ["ACME-7 ", h("code", {}, "main")], meta: "3 commits", ...attrs });
+  const cases = [
+    { name: "a row's title", line: title(row()), want: "ACME-7 main" },
+    { name: "a row's title that is a link", line: title(row({ href: "/7" })), want: "ACME-7 main" },
+    { name: "a row's meta", line: meta(row()), want: "3 commits" },
+    { name: "the meta of a row that wraps", line: meta(row({ wrapped: true })), want: null },
+  ];
+  for (const { name, line, want } of cases) {
+    await t.test(name, () => {
+      const over = (scrollWidth) => { Object.assign(line, { scrollWidth, clientWidth: 100 }); line.dispatchEvent({ type: "pointerenter" }); return line.getAttribute("title"); };
+      assert.equal(over(140), want);
+      assert.equal(over(100), null, "once it has room");
+    });
+  }
+});
+
+test("a link in a line that is cut moves into its view once the keyboard reaches it, and the line starts over after", async (t) => {
+  for (const { name, keyboard, movedCount } of [{ name: "the keyboard", keyboard: true, movedCount: 1 }, { name: "a press, which finds it where it is", keyboard: false, movedCount: 0 }]) {
+    await t.test(name, () => {
+      const link = h("a", { href: "/noa" }, "Noa Levi"), moves = [];
+      const line = listRow({ title: "main", meta: ["#7 · ", link] }).querySelector(".list-row-meta");
+      Object.assign(link, { matches: (selector) => selector === ":focus-visible" && keyboard, scrollIntoView: (to) => moves.push(to) });
+      link.dispatchEvent({ type: "focusin", bubbles: true });
+      assert.equal(moves.length, movedCount);
+      line.scrollLeft = 37;
+      link.dispatchEvent({ type: "focusout", bubbles: true });
+      assert.equal(line.scrollLeft, 0);
+    });
+  }
+});
 
 test("failure is hidden until it fails", () => {
   const { el } = failure();

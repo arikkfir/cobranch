@@ -304,7 +304,7 @@ function relateDialog({ issue, path, refresh }) {
 // Copy branch name follows each name.
 export function branchesCard(org, issue, branches) {
   const row = (b) => listRow({ glyph: "git-branch", title: b.name, href: branchHref(org, b.repository.slug, b.name), code: true, mark: copyBranchName(b.name),
-    meta: b.repository.slug + " · " + linkVerbs[b.verb] + " · linked " + linkOrigins[b.linkOrigin], metaTitle: "Linked " + whenExactly(b.linkedAt) },
+    meta: [b.repository.slug + " · " + linkVerbs[b.verb] + " · ", h("span", { title: "Linked " + whenExactly(b.linkedAt) }, "linked " + linkOrigins[b.linkOrigin])] },
   b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchPill(b.status) : null);
   const key = issue.identifier;
   return card({ title: "Fixed by", meta: branches.length === 1 ? "1 branch" : branches.length + " branches" }, branches.length ? listOf(branches.map(row))

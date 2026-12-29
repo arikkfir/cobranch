@@ -11,6 +11,18 @@ import { statusDisc } from "./status.js";
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
 
+// cutLine are the attributes of a line whose words are cut to its width. The pointer over one finds the whole of them in
+// its tooltip, which it has only while something of them is cut. A link in it that the keyboard reaches moves into its
+// view, whole, which a browser does only for one that is out of it altogether, and the line starts over once it leaves.
+const cutLine = {
+  onpointerenter: ({ currentTarget: line }) => {
+    if (line.scrollWidth > line.clientWidth) line.setAttribute("title", line.textContent);
+    else line.removeAttribute("title");
+  },
+  onfocusin: ({ target, currentTarget: line }) => { if (target !== line && target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest", inline: "nearest" }); },
+  onfocusout: ({ currentTarget: line }) => { line.scrollLeft = 0; },
+};
+
 // pageTitle is the title of a page, its one h1; code sets a branch's name in code type.
 export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
 
@@ -88,15 +100,16 @@ export const listOf = (rows, { flush = false } = {}) => h("ul", { class: "list" 
 
 // listRow is a List row: its title, which href makes a link, with mark after it, such as a Pill, over meta, what more
 // there is to say of it, and at its end how it stands and what can be done. lead, such as an avatar, stands before the
-// title, as do glyph, an icon in a square, and picture, the address of a small picture. A meta longer than its line is
-// cut, metaTitle being its tooltip, unless wrapped, as a setting's explanation; line sets it beside the title, for a row
-// of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole the
-// link is the whole row.
-export function listRow({ lead, glyph, picture, title, mark, href, whole = false, code = false, meta, metaTitle, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+// title, as do glyph, an icon in a square, and picture, the address of a small picture. What is longer than its line is
+// cut, but for a wrapped row's meta, such as a setting's explanation; line sets it beside the title, for a row of one
+// line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole the link is the
+// whole row. An external href is out of the Console, so it opens apart from it.
+export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+  const name = { class: "list-row-name", ...cutLine };
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
-    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, h("span", { class: "list-row-name" }, href && !whole ? h("a", { href, "data-nav": "" }, title) : title), mark),
-      meta ? h("div", { class: "list-row-meta", title: metaTitle }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...(external ? { target: "_blank", rel: "noopener noreferrer" } : { "data-nav": "" }) }, title) : h("span", name, title), mark),
+      meta ? h("div", { class: "list-row-meta", ...(wrapped ? {} : cutLine) }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, "data-nav": "" }, parts)) : h("li", row, parts);
 }

@@ -77,7 +77,7 @@ function fileRow(page, a, write) {
   const more = items().length ? iconButton("ellipsis", "More for " + a.title, { "aria-haspopup": "menu", title: "More", onclick: () => popover(more, "end", items, "issue-more-menu") }) : null;
   const picture = a.readable && isPicture(a) ? fileHref(org, a) : null;
   return listRow({ picture, glyph: picture ? null : kinds[a.kind].icon, title: a.title, href: a.readable ? artifactHref(org, a) : null, code: true,
-    meta: separated([typeOf(a), size(a.size), (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt)]), metaTitle: "Added " + whenExactly(a.attachedAt) },
+    meta: separated([typeOf(a), size(a.size), h("span", { title: "Added " + whenExactly(a.attachedAt) }, (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt))]) },
   a.openToReaders ? pill("Everyone who reads this issue", { glyph: "users" })
     : pill("Its own access", { glyph: "lock", title: "Its owner, and those it is shared with, open it" }),
   a.manageable && !a.openToReaders ? ghostButton("Open to readers", { size: "xs", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }) : null, more);

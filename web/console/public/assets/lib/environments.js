@@ -246,7 +246,7 @@ function deliveryRow({ path, at, can, fail }, e, d, live) {
       api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(start); fail(err); });
     } }) : null;
   return listRow({ lead: statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")), line: true,
-    title: h("a", { href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), code: true, meta: what, metaTitle: d.subject },
+    title: h("span", { title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), href: at.delivery(d.environmentID, d.number), code: true, meta: what },
   d.dryRun ? dryRunWord() : null, rowAside(aside, { class: danger ? "delivery-failed" : null, title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }), start);
 }
 

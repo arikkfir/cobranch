@@ -76,7 +76,7 @@ test("the Relations card shows each relation in the issue's own words", async (t
     await t.test(c.name, () => {
       const card = relationsCard(page(["issues.read"]), [c.relation]);
       const [row] = byClass(card, "list-row");
-      const [title] = byClass(row, "list-row-name")[0].children;
+      const [title] = byClass(row, "list-row-name");
       assert.equal(textOf(title).trim(), c.relation.issue.identifier + " Write docs");
       assert.equal(title.getAttribute("href"), "/acme/issues/" + c.relation.issue.identifier);
       assert.equal(title.children[0].children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");

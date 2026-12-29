@@ -108,9 +108,8 @@ function branchFilters(rows, none, states) {
 // Copy branch name follows the name.
 function branchRow({ org, path, at, can }, b) {
   const author = b.commit && b.commit.author;
-  const meta = h("span", {}, branchNumber(b), branchMeta(at, b));
   const label = "Archive " + b.name;
-  return listRow({ glyph: "git-branch", title: b.name, href: at.branchPage(b.name), code: true, mark: copyBranchName(b.name), meta, metaTitle: meta.textContent },
+  return listRow({ glyph: "git-branch", title: b.name, href: at.branchPage(b.name), code: true, mark: copyBranchName(b.name), meta: [branchNumber(b), branchMeta(at, b)] },
     autoMergeWord(b), b.status ? branchPill(shownStatus(b)) : null, author ? authorFace(author) : null,
     mayArchive(b, can) ? iconButton("archive", label, { onclick: () => archiveDialog({ org, path }, b, render) }) : null);
 }
@@ -137,9 +136,8 @@ function queueCard(at, main, { branches, candidate }) {
     const tested = candidate && candidate.queued === q.name ? candidate : null;
     const standing = tested ? ["Being tested as " + candidateWords(tested) + " · built " + fromNow(tested.since) + " with " + main.name + " at ", commitLink(at, tested.base)]
       : (q.position === 1 ? "Next in line" : "Waits its turn") + " · added " + fromNow(q.queuedAt);
-    const meta = h("span", {}, standing, " · for ", principal(q.holder));
     const icons = tested ? annotationIcons(candidateAnnotations(tested.annotations || [], required).filter((c) => c.required && c.annotation.status).map((c) => c.annotation)) : null;
-    return listRow({ lead: h("span", { class: "queue-place" }, String(q.position)), title: q.name, href: at.branchPage(q.name), code: true, meta, metaTitle: meta.textContent }, icons, principalFace(q.holder));
+    return listRow({ lead: h("span", { class: "queue-place" }, String(q.position)), title: q.name, href: at.branchPage(q.name), code: true, meta: [standing, " · for ", principal(q.holder)] }, icons, principalFace(q.holder));
   };
   return card({}, header(branchCount(branches.length) + " · one at a time"), listOf(branches.map(row)));
 }
@@ -188,7 +186,7 @@ export function environmentsCard(at, root, environments) {
     const candidate = candidateFor(e.candidate, e.branch);
     const ref = candidate ? candidateName(candidate) : e.branch || e.tag;
     const name = !ref ? e.target.displayName : targets > 1 ? e.target.displayName + " · " + ref : ref;
-    return listRow({ title: h("a", { href: at.environment(e.id), "data-nav": "", title: ref ? e.target.displayName + " · " + ref : name }, name), code: true, line: true,
+    return listRow({ title: h("span", { title: ref ? e.target.displayName + " · " + ref : name }, name), href: at.environment(e.id), code: true, line: true,
       mark: candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null }, environmentPill(e));
   }))
     : cardNote("None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches."));

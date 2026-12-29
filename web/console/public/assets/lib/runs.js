@@ -287,8 +287,8 @@ function jobRow(at, r, found) {
   const s = annotationStatusOf(r);
   const why = r.state === "waiting" ? "Waiting for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason
     : found || (r.reason ? capitalized(r.reason) : "");
-  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, meta: why || null, metaTitle: why || null,
-    title: h("a", { href: at.run(r.number), "data-nav": "", title: r.job.displayName + " #" + r.number }, r.job.displayName) },
+  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, meta: why || null,
+    title: h("span", { title: r.job.displayName + " #" + r.number }, r.job.displayName), href: at.run(r.number) },
   machineAvatar(r.job.displayName), rowAside(keptCurrent(() => waitedThenRan(r), !r.endedAt), { title: r.startedAt ? "Started " + whenExactly(r.startedAt) : null }));
 }
 
