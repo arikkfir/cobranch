@@ -8,7 +8,7 @@ import { h } from "../../lib/dom.js";
 import { commitLink, fromNow, plural } from "../../lib/format.js";
 import { readTagged } from "../../lib/live.js";
 import { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ordinal, shownStatus, timeoutWords } from "../../lib/mergequeue.js";
-import { author as authorPrincipal, authorFace, principal, principalFace } from "../../lib/principal.js";
+import { authorFace, authorParts, principalFace, principalParts } from "../../lib/principal.js";
 import { visiting } from "../../lib/organization.js";
 import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
@@ -137,7 +137,7 @@ function queueCard(at, main, { branches, candidate }) {
     const standing = tested ? ["Being tested as " + candidateWords(tested) + " · built " + fromNow(tested.since) + " with " + main.name + " at ", commitLink(at, tested.base)]
       : (q.position === 1 ? "Next in line" : "Waits its turn") + " · added " + fromNow(q.queuedAt);
     const icons = tested ? annotationIcons(candidateAnnotations(tested.annotations || [], required).filter((c) => c.required && c.annotation.status).map((c) => c.annotation)) : null;
-    return listRow({ lead: h("span", { class: "queue-place" }, String(q.position)), title: q.name, href: at.branchPage(q.name), code: true, meta: [standing, " · for ", principal(q.holder)] }, icons, principalFace(q.holder));
+    return listRow({ lead: h("span", { class: "queue-place" }, String(q.position)), title: q.name, href: at.branchPage(q.name), code: true, meta: [standing, " · for ", principalParts(q.holder).name] }, icons, principalFace(q.holder));
   };
   return card({}, header(branchCount(branches.length) + " · one at a time"), listOf(branches.map(row)));
 }
@@ -146,11 +146,11 @@ function queueCard(at, main, { branches, candidate }) {
 // merge, when it moved and by whose head, and what holds it back or how it stands.
 function branchMeta(at, b) {
   const author = b.commit && b.commit.author;
-  const by = author ? [" by ", authorPrincipal(author)] : "";
+  const by = author ? [" by ", authorParts(author).name] : "";
   if (!b.status) return ["Default branch · ", commitLink(at, b.head), " · updated " + fromNow(b.updatedAt), by];
   if (b.status === "merged") {
     const holder = autoMergedFor(b);
-    return ["Merged", holder ? [" " + autoMergedHow(b) + ", for ", principal(holder)] : b.merge && b.merge.by ? [" by ", principal(b.merge.by)] : "", " " +
+    return ["Merged", holder ? [" " + autoMergedHow(b) + ", for ", principalParts(holder).name] : b.merge && b.merge.by ? [" by ", principalParts(b.merge.by).name] : "", " " +
       fromNow(b.merge ? b.merge.at : b.updatedAt) + " · archive it to tear down its environments"];
   }
   if (b.ahead === undefined) return ["Pushed " + fromNow(b.updatedAt), by, " · working out what it would merge"];

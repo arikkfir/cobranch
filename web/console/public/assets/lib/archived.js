@@ -6,7 +6,7 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
 import { popover } from "./menu.js";
-import { principal, principalFace } from "./principal.js";
+import { principalFace, principalParts } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
@@ -193,9 +193,9 @@ function personFilter(org, current) {
 // archivedMeta is the line under an archived branch's name in its row: who archived it and when, and who merged it,
 // or for whom it merged by itself, or that it never merged.
 function archivedMeta(b) {
-  const by = b.archivedBy ? [" by ", principal(b.archivedBy)] : "";
+  const by = b.archivedBy ? [" by ", principalParts(b.archivedBy).name] : "";
   const holder = autoMergedFor(b);
-  const merger = holder ? [" " + autoMergedHow(b) + ", for ", principal(holder)] : b.merge && b.merge.by ? [" by ", principal(b.merge.by)] : "";
+  const merger = holder ? [" " + autoMergedHow(b) + ", for ", principalParts(holder).name] : b.merge && b.merge.by ? [" by ", principalParts(b.merge.by).name] : "";
   return ["Archived", by, " ", h("span", { title: "Archived " + whenExactly(b.archivedAt) }, fromNow(b.archivedAt)), " · ", b.merged ? ["merged", merger] : "never merged"];
 }
 

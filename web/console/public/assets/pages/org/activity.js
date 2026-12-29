@@ -7,7 +7,7 @@ import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilityPill } from "../../lib/organization.js";
-import { author as principalAuthor, authorFace, principalParts } from "../../lib/principal.js";
+import { authorFace, authorParts, principalParts } from "../../lib/principal.js";
 import { repoLinks } from "../../lib/repository.js";
 import { reviewerState, reviewingShort, reviewsWhat } from "../../lib/reviewerdata.js";
 import { base } from "../../lib/state.js";
@@ -67,7 +67,7 @@ const author = (b) => b.commit ? authorFace(b.commit.author) : null;
 // why says why a branch needs the viewer, in the parts its row's meta joins: who opened it and what it waits for
 // from them, or what holds it back, or what it waits for. at links its repository's pages.
 function why(at, b, need) {
-  const by = ["opened by ", b.commit ? principalAuthor(b.commit.author) : "someone"];
+  const by = ["opened by ", b.commit ? authorParts(b.commit.author).name : "someone"];
   switch (need) {
   case "review": return [by, "waiting for your review"];
   case "merge": return [by, "waiting for your merge"];

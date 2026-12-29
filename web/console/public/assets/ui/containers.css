@@ -102,6 +102,8 @@
    that up. */
 .list-row-text { display: flex; flex: 1 1 clamp(120px, 45%, 200px); flex-direction: column; min-width: 0; }
 .list-row-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; font: var(--text-body-medium); }
+/* What marks a title, such as a Pill or Copy, makes the row no taller. */
+.list-row-title > :not(.list-row-name) { margin-block: calc(-1 * var(--space-4)); }
 .list-row-code { font: var(--text-code-medium); }
 /* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of what it holds. A
    title that is a link itself cuts its words inside its ring. */
@@ -111,6 +113,7 @@ a.list-row-name { margin: 0; padding: 0; border-radius: var(--radius-sm); }
 .list-row-name > .principal { font: inherit; }
 a.list-row-name:hover { text-decoration: underline; }
 .list-row-meta { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.list-row-meta .principal { font: var(--text-caption-medium); }
 /* A row of one line says the rest beside its title. */
 .list-row-line > .list-row-text { flex-direction: row; align-items: center; gap: var(--space-10); }
 .list-row-line > .list-row-text > .list-row-meta { flex: 1; font: var(--text-small-regular); }
