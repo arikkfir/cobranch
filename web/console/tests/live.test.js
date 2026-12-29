@@ -22,6 +22,7 @@ const { mentionMenu } = await import("../public/assets/lib/mentionmenu.js");
 const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { mentionsIn, principal } = await import("../public/assets/lib/principal.js");
 const { setAgents } = await import("../public/assets/lib/state.js");
+const { editableWord } = await import("../public/assets/lib/ui/forms.js");
 const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
 setAgents({ id: "o1", slug: "acme", name: "Acme" }, [{ id: "a1", name: "Builder", username: "builder" }], true);
 
@@ -93,6 +94,8 @@ test("a page whose list changes draws itself again", async (t) => {
       mentionsIn(frame);
       return hovers(mention);
     }, popoverCount: 1, wantWaits: true },
+    { name: "after the check of a value saved in place ends", open: () => { const word = editableWord("Name", "Acme", { save() {}, field() {}, state: "saved" }); main.append(word); return () => word.querySelector(".icon").remove(); },
+      popoverCount: 0, wantWaits: true },
     { name: "after a dialog closes", open: () => { const dialog = h("dialog", { open: "" }); body.append(dialog); return () => dialog.remove(); }, popoverCount: 0, wantWaits: true },
     { name: "after one of its fields loses the focus", open: () => writes(main, ""), popoverCount: 0, wantWaits: true },
     { name: "after a field of its own holds nothing unsaved", open: () => { const clear = writes(main, "a draft"); body.focus(); return clear; }, popoverCount: 0, wantWaits: true },

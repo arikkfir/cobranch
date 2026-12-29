@@ -31,6 +31,8 @@ export function size(bytes) {
   return n.toFixed(n < 10 ? 1 : 0) + " " + units[u];
 }
 export const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+// andList joins names as a sentence lists them: "A", "A and B", "A, B and C".
+export const andList = (names) => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
 // separated is parts that are there, each text or nodes (a Principal among words), with a dot between each two.
 export const separated = (parts) => parts.filter((p) => p && (!Array.isArray(p) || p.length)).flatMap((p, i) => i ? [" · ", p] : [p]);
 

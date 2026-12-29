@@ -6,10 +6,11 @@
 // onchange, and class for what its page's layout says of it.
 
 import { h } from "../dom.js";
+import { capitalized } from "../format.js";
 import { icon } from "../icons.js";
 import { closeMenu } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./actions.js";
-import { menuButton, menuItem, popoverButton } from "./overlay.js";
+import { choicesButton, menuButton, menuItem, popoverButton } from "./overlay.js";
 
 // classes are the names that hold, those a condition leaves out aside.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -219,6 +220,9 @@ function clearRefusal(el) {
   said.get(el).refused = null;
 }
 
+// sentences are the Sentences of one part of the settings, one under the other, at the width they read well in.
+export const sentences = (...list) => h("div", { class: "sentences" }, list);
+
 // sentence is a Sentence: a setting read as words, of strings and Editable words, over a line that says why a change to
 // one of them was refused, until the next.
 export const sentence = (...content) => h("div", { class: "sentence" }, h("p", { class: "sentence-words" }, content), h("p", { class: "sentence-refusal", role: "alert" }));
@@ -227,48 +231,65 @@ export const sentence = (...content) => h("div", { class: "sentence" }, h("p", {
 export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector(".sentence-refusal").replaceChildren(...(why ? [icon("circle-alert"), h("span", {}, why)] : []));
 
 // editableWord is an Editable word: words, a value in a Sentence, which a press opens to change. name says which
-// setting it is, for assistive technology. One of a few choices, each its value and its words, opens a menu of them;
-// one that is typed opens a Word panel of the Form field that field builds, given the words. save takes the value
-// picked or typed, and answers once it is kept. The word shows what it will be meanwhile, and then a check for two
-// seconds, or goes back to what it was. Without save, for who may not change it, it is plain. code sets it as code,
-// and state, saving or saved, is what it starts in, if anything.
-export function editableWord(name, words, { choices, field, save, code, state, class: layoutClass } = {}) {
+// setting it is, for assistive technology. What it opens is one of these:
+//   choices, one of a few, each its value and its words: a menu of them;
+//   picks, any of a few, each its id, its name, whether it is checked and maybe its title: a menu that takes several, whose
+//     value is the IDs of those checked. With keepOne the last one stays, and why says so;
+//   field, for what is typed: a Word panel of the Form field that field builds, given the value;
+//   opens, which is given the word, for one that a dialog of the page changes.
+// value is what the words stand for, and wordsOf the words for a value, where the two aren't the same. save takes the
+// value picked or typed, then for picks those added and those removed, and answers once it is kept. The word shows what it
+// will be meanwhile, and then a check for two seconds, or goes back to what it was, or to the value that the refusal
+// holds, which somebody else gave it meanwhile (lib/settingvalues.js). Without save or opens, for who may not change it, it
+// is plain. code sets it as code, and state, saving or saved, is what it starts in, if anything.
+export function editableWord(name, words, { choices, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
+  value = picks ? picks.filter((one) => one.checked).map((one) => one.id) : choices?.find((choice) => choice[1] === words)?.[0] ?? words, wordsOf = (one) => choices?.find((choice) => choice[0] === one)?.[1] ?? one } = {}) {
   const look = { class: classes("editable-word", code && "editable-word-code", layoutClass) };
-  if (!save) return h("span", look, words);
+  if (!save && !opens) return h("span", look, words);
   const show = (said, shown) => {
     el.setAttribute("aria-label", name + ": " + said + (shown ? ", " + shown : ""));
     el.setAttribute("aria-busy", String(shown === "saving"));
     el.replaceChildren(h("span", {}, said), ...(shown ? [icon(shown === "saving" ? "loader-circle" : "check")] : []));
   };
+  const several = picks?.map((one) => ({ ...one }));
+  const hold = (held) => {
+    [value, words] = [held, wordsOf(held)];
+    several?.forEach((one) => { one.checked = held.includes(one.id); });
+  };
   // The check of a change ends two seconds after it, unless a later change has drawn the word since.
   let changeCount = 0;
-  const change = async (value, said) => {
+  const change = async (next, ...parts) => {
     const count = ++changeCount;
     showRefusal(el);
-    show(said, "saving");
+    show(wordsOf(next), "saving");
     try {
-      await save(value);
+      await save(next, ...parts);
     } catch (err) {
+      if (Object.hasOwn(err, "value")) hold(err.value);
       show(words);
       throw err;
     }
-    words = said;
+    hold(next);
     show(words, "saved");
     setTimeout(() => { if (count === changeCount) show(words); }, 2000);
   };
+  const refuse = (err) => showRefusal(el, capitalized(err.message));
   const close = () => { closeMenu(); el.focus(); };
-  const pick = (value, said) => {
-    if (said !== words) change(value, said).catch((err) => showRefusal(el, err.message));
-  };
-  const items = () => choices.map(([value, said]) => menuItem(said, { checked: said === words, onclick: () => pick(value, said) }));
+  const items = () => choices.map(([one, said]) => menuItem(said, { checked: one === value, onclick: () => { if (one !== value) change(one).catch(refuse); } }));
+  const pickSeveral = (added, removed, picked) => change(picked.map((one) => one.id), added, removed).catch(refuse);
   // A panel that was closed before its change was refused can't say why, so the Sentence does.
   const panel = () => {
-    const form = wordPanel(field(words), (value) => change(value, value).catch((err) => { if (!form.isConnected) showRefusal(el, err.message); throw err; }), close);
+    const form = wordPanel(field(value), (typed) => (typed === value ? null : change(typed).catch((err) => { if (!form.isConnected) refuse(err); throw err; })), close);
     return form;
   };
   const el = h("button", { ...look, type: "button" });
   show(words, state);
-  return choices ? menuButton(el, items, { name }) : popoverButton(el, panel, { name });
+  if (opens) {
+    el.setAttribute("aria-haspopup", "dialog");
+    el.addEventListener("click", () => opens(el));
+    return el;
+  }
+  return choices ? menuButton(el, items, { name }) : several ? choicesButton(el, several, pickSeveral, { keepOne, why, name }) : popoverButton(el, panel, { name });
 }
 
 // wordPanel is a Word panel, what an Editable word opens in a Popover when its value is typed: field, a Form field, over Cancel and
@@ -285,7 +306,7 @@ export function wordPanel(field, save, close) {
       if (el.isConnected) close();
     } catch (err) {
       showReady(button);
-      showError(field, err.message);
+      showError(field, capitalized(err.message));
       control.focus();
     }
   };
