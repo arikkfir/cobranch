@@ -98,7 +98,7 @@ globalThis.fetch = async (url) => {
 const { repoPages } = await import("../public/assets/lib/assets.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { foldedFiles } = await import("../public/assets/lib/folds.js");
-const { keepPlaces, readsEnd } = await import("../public/assets/lib/place.js");
+const { readsEnd } = await import("../public/assets/lib/place.js");
 const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
 let sections; // answers what a branch's page shows, each time it draws
 let drawnCount = 0; // how many times a branch's page drew
@@ -118,6 +118,7 @@ async function loaded(address, drawnSections, state = null) {
   observers.clear();
   scrolled = new ScrolledPage({ height: 3000 });
   sections = drawnSections;
+  delete history.scrollRestoration;
   history.replaceState(state, "", address);
   show("load");
   await drawn();
@@ -141,7 +142,6 @@ async function stepped(count) {
 }
 // The first page builds the shell, which names what scrolls it; each test puts a page of its own in its place.
 await loaded("/acme/web/branches/x", () => []);
-keepPlaces();
 
 test("a page opens at the part its address names", async (t) => {
   const cases = [
@@ -270,7 +270,8 @@ test("Back to a part of the page left draws that page, though the next one still
   assert.deepEqual({ reviews: !!document.getElementById("reviews"), commits: !!document.getElementById("commits"), top: scrolled.scrollTop }, { reviews: true, commits: false, top: 900 });
 });
 
-test("the browser leaves its reader's place to the Console, which has pages to draw first", () => {
+test("the browser leaves its reader's place to the Console, which has pages to draw first", async () => {
+  await loaded("/acme/web/branches/x", () => []);
   assert.equal(history.scrollRestoration, "manual");
 });
 
@@ -279,7 +280,12 @@ test("a page opens where its reader left it", async (t) => {
   // rested has the page stand still at top until its place is kept.
   const rested = (top) => {
     scrolled.scrollTo({ top });
-    mock.timers.tick(200);
+    mock.timers.tick(400);
+  };
+  // reloaded is a reload, which the browser tells the page of before it leaves it.
+  const reloaded = () => {
+    listeners.beforeunload();
+    return loaded(location.pathname + location.search + location.hash, sections, history.state);
   };
   // scrolledBefore has the reader move to another page by move, and scroll the one before it, which shows until the other
   // has read its repository and drawn.
@@ -300,7 +306,11 @@ test("a page opens where its reader left it", async (t) => {
     { name: "on Forward", moves: [() => linked(next), () => rested(400), () => stepped(-1), () => stepped(1)], want: 400 },
     { name: "at its top, below which it had been", moves: [() => rested(700), () => rested(0), () => linked(next), () => scrolled.scrollTo({ top: 300 }), () => stepped(-1)], want: 0 },
     { name: "on Back to its first tab", moves: [() => rested(700), () => linked(page + "?tab=changes"), () => stepped(-1)], want: 700 },
-    { name: "on a reload", moves: [() => rested(700), () => loaded(page, sections, history.state)], want: 700 },
+    { name: "on Back while it scrolls on, but for the last of it", want: 700,
+      moves: [() => rested(100), () => [250, 400, 550, 700].forEach((top) => { scrolled.scrollTo({ top }); mock.timers.tick(100); }), () => cameTo(next), () => stepped(-1)] },
+    { name: "on a reload, as soon as it scrolled", moves: [() => scrolled.scrollTo({ top: 700 }), reloaded], want: 700 },
+    { name: "on a reload of a page that couldn't go back there", want: 700,
+      moves: [() => rested(700), () => linked(next), () => { scrolled.scrollHeight = 600; }, () => stepped(-1), () => mock.timers.tick(5000), reloaded] },
     { name: "beside a message that its conversation opens", from: page + "#message-m1", moves: [() => rested(700), () => linked(next), () => stepped(-1)], want: 700 },
     { name: "at an address that leads on to its new one", moves: [() => rested(700), () => linked(next), () => stepped(-1), async () => { redirect("/acme/web/branches/y"); await drawn(); }], want: 700 },
     { name: "whatever its reader did to the page before it, which still showed", moves: [() => rested(700), () => linked(next), () => scrolledBefore(() => stepped(-1))], want: 700 },

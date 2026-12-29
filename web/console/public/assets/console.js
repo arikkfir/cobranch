@@ -5,7 +5,6 @@ import { answer, api } from "./lib/api.js";
 import { load } from "./lib/assets.js";
 import { showPanel } from "./lib/layout.js";
 import { followOrganizations, readOrganizations } from "./lib/orgs.js";
-import { keepPlaces } from "./lib/place.js";
 import { startPreview } from "./lib/preview.js";
 import { show } from "./lib/router.js";
 import { hintSend, sendForm } from "./lib/shortcuts.js";
@@ -38,7 +37,6 @@ export function start(loaded, root, again) {
       if (err.status !== 401) throw err;
     }
     if (!(await assets)) return again() || unavailable();
-    keepPlaces();
     show("load");
   }).catch(() => showPanel({ title: "REST API unreachable", text: "The Console couldn't reach this installation's REST API. Try again in a moment." }));
 }

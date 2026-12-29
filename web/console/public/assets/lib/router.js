@@ -1,6 +1,6 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
-import { arrive, goToPlace, keepPlace } from "./place.js";
+import { arrive, goToPlace, keepPlace, keepPlaces } from "./place.js";
 import { inPreview, leavePreview, previewing } from "./preview.js";
 import { drawnProgress, startProgress } from "./progress.js";
 import { base, config, me, unfollow } from "./state.js";
@@ -47,6 +47,7 @@ const views = [];
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
 // Every move is an arrival at its address, whose page opens at the part it names, or where it was left (lib/place.js).
 export function show(navigation) {
+  if (navigation === "load") keepPlaces();
   arrive();
   const v = view || (view = { navigation, started: navigation === "load" ? 0 : performance.now(), reads: 0 });
   const n = ++drawing;

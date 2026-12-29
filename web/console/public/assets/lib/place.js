@@ -19,9 +19,9 @@ import { endShows, onScroll, reveal, scrollTop, setAnchored, setScrollTop, shows
 // settleMillis is how long, in milliseconds, a page that has drawn waits for its part, or to be as tall as the place it
 // was left at, and keeps to it while the parts above it draw, as a description does in its frame.
 const settleMillis = 5000;
-// restMillis is how long, in milliseconds, the page stands still before its place is kept: a browser refuses to write
-// its history many times a second.
-const restMillis = 200;
+// keepIntervalMillis is how often, in milliseconds, the place of a page that scrolls is kept: the strictest browser takes
+// 100 writes of its history in 30 seconds, and the Console makes others.
+const keepIntervalMillis = 400;
 
 // arrival is the reader's last move to an address: the Console's first load, a link, Back, Forward or a redirect. A
 // module that opens what an address names keeps the arrival it did so in, to do it once in each. settled is whether the
@@ -31,6 +31,8 @@ export let arrival = { settled: true, place: null };
 // page is the page the shell shows: its main element, and its address when it opened, without the fragment; null from
 // an arrival until its page opens.
 let page = null;
+// keepTimer is the timer that keeps the place, 0 while nothing of it changed since it was kept.
+let keepTimer = 0;
 // stopWatching lets go of the page that is going to its part or its place.
 let stopWatching = () => {};
 
@@ -46,19 +48,22 @@ const addressOfPage = () => location.pathname + location.search;
 const namesPart = () => /^#(?!(?:message|thread)-)./.test(location.hash);
 
 // keepPlaces has the Console, and not the browser, take the reader back to where they left a page: the browser would
-// do so before the page has drawn. The place is kept as the page comes to rest, since Back leaves the address first and
-// tells after.
+// do so before the page has drawn. Back leaves the address first and tells after, so the place is kept as the page
+// scrolls. A reload tells before: pagehide is too late, since the browser has read the entry's state by then.
 export function keepPlaces() {
   history.scrollRestoration = "manual";
-  let resting = 0;
-  onScroll(() => {
-    clearTimeout(resting);
-    resting = setTimeout(keepPlace, restMillis);
-  });
+  onScroll(keepPlaceSoon);
+  addEventListener("beforeunload", keepPlace);
 }
 
-// keepPlace keeps where the page shown is with its address. A page that is still going to its place has it kept.
+const keepPlaceSoon = () => { keepTimer ||= setTimeout(keepPlace, keepIntervalMillis); };
+
+// keepPlace keeps where the page shown is with its address, if that changed since it was kept. A page that is still going
+// to its place has it kept.
 export function keepPlace() {
+  if (!keepTimer) return;
+  clearTimeout(keepTimer);
+  keepTimer = 0;
   if (!page || !arrival.settled || !shows(page.main)) return;
   history.replaceState({ ...history.state, place: { scrollTop: scrollTop(), atEnd: endShows() } }, "");
 }
