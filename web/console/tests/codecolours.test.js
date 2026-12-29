@@ -24,7 +24,27 @@ test("colouredLines", async (t) => {
     { name: "a name that every object has", file: "constructor", text: "if", want: ["if"] },
     { name: "a language that isn't known", file: "a.txt", text: 'if "a"', want: ['if "a"'] },
     { name: "a text too long to read meanwhile", file: "a.go", text: "if ".repeat(70_000).trim(), want: ["if ".repeat(70_000).trim()] },
+    { name: "a string that nothing closes, and the quotes in it", file: "a.js", text: `x = "a \\"if\\" // b\nif`, want: [`x = "a \\"if\\" // b`, "k[if]"] },
     { name: "Windows' line ends stay", file: "a.go", text: "if\r\nx", want: ["k[if]\r", "x"] },
   ];
   for (const { name, file, text, want } of cases) await t.test(name, () => assert.deepEqual(marked(file, text), want));
+});
+
+test("a text of quotes that nothing closes is read at once", async (t) => {
+  // Each took ten seconds where every quote in it was read to its line's end.
+  const filled = (start, unit) => start + unit.repeat((200_000 - start.length) / unit.length);
+  const cases = [
+    { name: "a string's", file: "a.go", text: filled('"', '\\"') },
+    { name: "a string's of a language whose words hold apostrophes", file: "a.yaml", text: filled("'", "\\'") },
+    { name: "a template's", file: "a.js", text: filled("`", "\\`") },
+    { name: "a rune's", file: "a.go", text: filled("'", "\\\\") },
+    { name: "a regular expression's classes", file: "a.js", text: filled("=", "/[") },
+  ];
+  for (const { name, file, text } of cases) {
+    await t.test(name, () => {
+      const start = performance.now();
+      assert.deepEqual(colouredLines(file, text), [text]);
+      assert.ok(performance.now() - start < 3000, "it took " + Math.round(performance.now() - start) + " ms");
+    });
+  }
 });

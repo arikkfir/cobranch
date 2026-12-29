@@ -13,8 +13,13 @@ const tripled = String.raw`"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)`;
 const template = "`(?:[^`\\\\]|\\\\[\\s\\S])*`", raw = "`[^`]*`";
 // A quote opens a string in YAML and in a shell only where a word starts, unlike the apostrophe of a plain word.
 const wordStart = String.raw`(?<![\w)\]}])`;
-// A regular expression of JavaScript's, whose quotes and slashes open nothing: it stands where a value may.
-const pattern = String.raw`(?=\/[^/*])(?<=(?:^|[=(,:;!&|?{}[\]+*~^<>]|\breturn|=>)\s*)\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/`;
+// The strings whose quotes a backslash escapes. One that nothing closes is plain, and so are the quotes in it: read again
+// from each of them, a long line of escaped quotes would hold up its page.
+const escaping = [double, single, template, wordStart + double, wordStart + single];
+const unclosed = (strings) => strings.filter((source) => escaping.includes(source)).map((source) => source.slice(0, -1));
+// A regular expression of JavaScript's, whose quotes and slashes open nothing: it stands where a value may. A class in it
+// is held to a length for the reason unclosed gives.
+const pattern = String.raw`(?=\/[^/*])(?<=(?:^|[=(,:;!&|?{}[\]+*~^<>]|\breturn|=>)\s*)\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.){0,200}\])+\/`;
 
 const words = (list) => new Set(list.split(" "));
 const script = "as async await break case catch class const continue debugger default delete do else export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof undefined var void while with yield";
@@ -61,7 +66,7 @@ function languageOf(name) {
 }
 
 // marksOf is the regular expression of what language's marks set apart from its plain words, whose groups are kinds.
-const marksOf = ({ comments, strings, skips, tags }) => new RegExp([[comments, "comment"], [strings.join("|"), "string"], [skips, "skip"], [tags, "tag"], [String.raw`[A-Za-z_$][\w$]*`, "word"]]
+const marksOf = ({ comments, strings, skips, tags }) => new RegExp([[comments, "comment"], [strings.join("|"), "string"], [[skips, ...unclosed(strings)].filter(Boolean).join("|"), "skip"], [tags, "tag"], [String.raw`[A-Za-z_$][\w$]*`, "word"]]
   .filter(([source]) => source).map(([source, kind]) => `(?<${kind}>${source})`).join("|"), "g");
 
 // colouredLines are the lines of text, that of a file called name, as codeLines takes them: each its words, or, where some
