@@ -33,6 +33,26 @@ const (
   <text x="185" y="65">Pick</text><text x="305" y="65">Pack</text><text x="425" y="65">Ship</text></g>
 </svg>
 `
+
+	shopFronts = `<!doctype html>
+<html lang="en">
+<title>The shop's front, three ways</title>
+<style>
+  body { margin: 0; padding: 32px; font: 16px/1.5 system-ui; color: #26331f; background: #f7f5ee; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+  section { padding: 20px; border-radius: 12px; background: #fff; }
+  h2 { margin: 0 0 8px; font-size: 18px; }
+</style>
+<h1>The shop's front, three ways</h1>
+<main>
+  <section><h2>The box first</h2>This week's box, its price and one button.</section>
+  <section><h2>The season first</h2>What is ripe now, then the boxes that hold it.</section>
+  <section><h2>The last order first</h2>The box you took last time, one press away.</section>
+</main>
+</html>
+`
+	decemberBoxes = "# What December's boxes earned\n\n| Box | Sold | Left after fruit and van |\n| --- | --- | --- |\n| Small | 214 | 3.10 a box |\n| Large | 96 | 7.45 a box |\n"
+	vanCosts      = "# What the van costs a box\n\nA full van costs each box 1.80, and a half-empty one 3.55.\n"
 )
 
 // writeThingsDown has people keep artifacts, talk, and hold credentials, their own and an app's.
@@ -48,8 +68,9 @@ func (s *story) writeThingsDown(ctx context.Context) error {
 	return nil
 }
 
-// keepArtifacts keeps a document with two versions in the handbook, which an issue shows too, and a drawing of the
-// organization's by Rosa, who shares hers with Theo.
+// keepArtifacts keeps a document with two versions in the handbook, which an issue shows too, and three of Rosa's, who
+// shares hers with Theo: a drawing for the organization, a page for the storefront's readers and a report of her own. Ines
+// has Rosa know that her report exists, without opening it.
 func (s *story) keepArtifacts(ctx context.Context) error {
 	author := *s.people[theo]
 	list, _, err := s.artifacts.Create(author.calling(ctx), author.User, s.org.ID, s.handbook.ID, artifacts.Input{Title: "The bench on a Monday", Kind: artifacts.KindDocument,
@@ -68,10 +89,26 @@ func (s *story) keepArtifacts(ctx context.Context) error {
 	if _, err := s.issues.Attach(author.calling(ctx), author.User, s.org.ID, notesNumber, list.ID, new(true)); err != nil {
 		return fmt.Errorf("showing the checklist on the issue: %w", err)
 	}
-	owner := *s.people[rosa]
-	if _, _, err := s.artifacts.Create(owner.calling(ctx), owner.User, s.org.ID, uuid.Nil, artifacts.Input{Title: "From order to door", Kind: artifacts.KindDiagram,
-		Summary: "Where a box is between the order and the van", OrganizationAccess: artifacts.ReachView, MediaType: artifacts.MediaSVG, Body: packingFlow}); err != nil {
-		return fmt.Errorf("keeping the drawing: %w", err)
+	owner, member := *s.people[rosa], *s.people[ines]
+	for _, kept := range []struct {
+		by     actor
+		repoID uuid.UUID
+		artifacts.Input
+	}{
+		{owner, uuid.Nil, artifacts.Input{Title: "From order to door", Kind: artifacts.KindDiagram, Summary: "Where a box is between the order and the van",
+			OrganizationAccess: artifacts.ReachView, MediaType: artifacts.MediaSVG, Body: packingFlow}},
+		{owner, s.storefront.ID, artifacts.Input{Title: "The shop's front, three ways", Kind: artifacts.KindPage, Summary: "The box first, the season first, or the last order first",
+			RepositoryAccess: artifacts.ReachView, MediaType: artifacts.MediaHTML, Body: shopFronts}},
+		{owner, uuid.Nil, artifacts.Input{Title: "What December's boxes earned", Kind: artifacts.KindReport, Summary: "By size, after the fruit and the van",
+			MediaType: artifacts.MediaMarkdown, Body: decemberBoxes}},
+		{member, uuid.Nil, artifacts.Input{Title: "What the van costs a box", Kind: artifacts.KindReport, Summary: "Full, and half empty", MediaType: artifacts.MediaMarkdown, Body: vanCosts}},
+	} {
+		if _, _, err := s.artifacts.Create(kept.by.calling(ctx), kept.by.User, s.org.ID, kept.repoID, kept.Input); err != nil {
+			return fmt.Errorf("keeping %q: %w", kept.Title, err)
+		}
+	}
+	if err := s.artifacts.ShareMine(member.calling(ctx), member.User, owner.ID, artifacts.RoleLister); err != nil {
+		return fmt.Errorf("having Rosa know of Ines's artifacts: %w", err)
 	}
 	return wrap("having Theo read all of Rosa's artifacts", s.artifacts.ShareMine(owner.calling(ctx), owner.User, author.ID, artifacts.RoleViewer))
 }
