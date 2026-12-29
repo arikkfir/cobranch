@@ -2,16 +2,18 @@
 // how things stand, then the rest of it.
 
 import { capitalized, fromNow } from "../format.js";
+import { shownPrincipal } from "../principaldata.js";
 import { inWords, opening } from "./words.js";
 
 const week = 7 * 24 * 60 * 60 * 1000;
 
-// writers says who wrote artifacts, people, agents or both. One that the viewer may only list doesn't say its writer, nor
-// does one whose writer is gone, so with one of those it says nothing, unless the others already have both.
+// writers says who wrote artifacts: people, agents or both. It says nothing where one of them is by neither, such as an
+// API key's, or doesn't say its writer: one that the viewer may only list, or whose writer is gone.
 function writers(artifacts) {
-  const byAgent = artifacts.some((a) => a.agent), byPerson = artifacts.some((a) => !a.agent && a.createdBy);
+  const kinds = new Set(artifacts.map((a) => (a.agent ? "agent" : a.createdBy && shownPrincipal(a.createdBy).kind)));
+  const byAgent = kinds.delete("agent"), byPerson = kinds.delete("person");
+  if (kinds.size) return "";
   if (byAgent && byPerson) return " by people and agents";
-  if (!artifacts.every((a) => a.agent || a.createdBy)) return "";
   if (artifacts.length === 1) return byAgent ? " by an agent" : " by a person";
   return byAgent ? " by agents" : " by people";
 }

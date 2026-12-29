@@ -10,8 +10,8 @@ import { countOf, opening } from "../public/assets/lib/sentences/words.js";
 
 const day = 24 * 60 * 60 * 1000;
 const daysAgo = (days) => new Date(Date.now() - days * day).toISOString();
-const agent = { id: "builder" }, person = { id: "noa" };
-// by is an artifact that agent wrote for a person, or a person alone, made and last changed so many days ago.
+const agent = { id: "builder" }, person = { id: "noa", username: "noa" }, key = { id: "importer" };
+// by is an artifact that writer, an agent, a person or an API key, wrote, made and last changed so many days ago.
 const by = (writer, createdDays, updatedDays = createdDays) => ({ agent: writer === agent ? agent : undefined, createdBy: writer, createdAt: daysAgo(createdDays), updatedAt: daysAgo(updatedDays) });
 // listed is an artifact that the viewer may list, not open: it says neither its writer nor its dates.
 const listed = { owner: person };
@@ -29,7 +29,10 @@ test("organizationArtifacts", async (t) => {
     { name: "many, all old", artifacts: [by(person, 90, 45), by(person, 60, 50)], want: ["Two artifacts by people.", "The last change was on " + when(daysAgo(45)) + "."] },
     { name: "many, for a visitor", artifacts: [by(person, 1), by(person, 9)], visitor: true, want: ["Two public artifacts by people.", "One is new this week."] },
     { name: "a writer who is unknown", artifacts: [by(agent, 1), listed], want: ["Two artifacts.", "One is new this week."] },
-    { name: "a writer who is unknown, beside both", artifacts: [by(agent, 1), by(person, 2), listed], want: ["Three artifacts by people and agents.", "Two are new this week."] },
+    { name: "a writer who is unknown, beside both", artifacts: [by(agent, 1), by(person, 2), listed], want: ["Three artifacts.", "Two are new this week."] },
+    { name: "one by an API key", artifacts: [by(key, 1)], want: ["One artifact.", "It is new this week."] },
+    { name: "an API key's beside an agent's", artifacts: [by(key, 1), by(agent, 9)], want: ["Two artifacts.", "One is new this week."] },
+    { name: "an API key's beside both", artifacts: [by(key, 1), by(agent, 9), by(person, 9)], want: ["Three artifacts.", "One is new this week."] },
     { name: "one that only lists", artifacts: [listed], want: ["One artifact.", "You may see that it exists, not open it."] },
     { name: "many that only list", artifacts: [listed, listed], want: ["Two artifacts.", "You may see that they exist, not open them."] },
   ];
