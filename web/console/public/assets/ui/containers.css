@@ -3,6 +3,9 @@
    draw. Each block names its Figma component. A written document may hold a Notice and a Card, so their rules stay flat:
    its frame takes them one by one (lib/ui/document.js). */
 
+/* An icon's stroke scales with it, as Figma draws it. */
+:is(.notice, .list-row, .list-row-icon, .page-header-line) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+
 /* Page header: the page's one title, a line on what the page holds and what can be done here, at the end or under them
    where there is no room beside. Section header: the same for a group of cards. */
 .page-header, .section-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12) var(--space-16); }
@@ -91,7 +94,7 @@
    its end how it stands and what can be done, under it where there is no room beside. Pointing at a row tints it, and
    the one that a pane or a form shows is picked. */
 .list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-8); list-style: none; }
-.card-header + .list, .card-section + .list, .list + .list { padding-top: 0; }
+:is(.card-header, .card-section, .status-sentence, .list) + .list { padding-top: 0; }
 .list-flush { margin-inline: calc(-1 * var(--space-8)); padding: 0; }
 .list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); min-width: 0; padding: var(--space-10) var(--space-8); border-radius: var(--radius-xl); color: var(--color-fg-default); text-decoration: none; }
 .list-row:hover, .list-row[data-held="hover"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
@@ -116,7 +119,7 @@ a.list-row-name:hover { text-decoration: underline; }
 .list-row-meta { color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .list-row-meta .principal { font: var(--text-caption-medium); }
 /* A row of one line says the rest beside its title. */
-.list-row-line > .list-row-text { flex-direction: row; align-items: center; gap: var(--space-10); }
+.list-row-line > .list-row-text { flex-direction: row; align-items: center; gap: var(--space-12); }
 .list-row-line > .list-row-text > .list-row-meta { flex: 1; font: var(--text-small-regular); }
 /* A row that wraps its words cuts none, wherever they stand in it, and says the rest under its title where there is no
    room beside. */
@@ -139,7 +142,7 @@ a.list-row-name:hover { text-decoration: underline; }
 
 /* Fact: one property of a card's thing. The names of a card's facts share a column, 104px or as wide as the widest, and a
    value wraps beside its own. */
-.facts { display: grid; grid-template-columns: minmax(104px, max-content) minmax(0, 1fr); column-gap: var(--space-12); margin: 0; padding: var(--space-8) var(--space-16); }
+.facts { display: grid; grid-template-columns: minmax(104px, max-content) minmax(0, 1fr); column-gap: var(--space-12); margin: 0; padding: var(--space-6) var(--space-16) var(--space-10); }
 .card-header + .facts, .card-section + .facts { padding-top: 0; }
 .fact { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: var(--space-6) 0; }
 .fact-label { color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
@@ -165,7 +168,7 @@ a.list-row-name:hover { text-decoration: underline; }
 .notice-title { color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
 /* Only its own paragraphs: an aside of an MDX document is a Notice too (frames/starlight.js), and keeps its text's margins. */
 .notice-text > p { margin: 0; }
-.notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-6) 0 var(--space-4); }
+.notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-8) 0 var(--space-4); }
 .notice-beneath > :not(.button) { flex: 1 0 100%; min-width: 0; }
 
 /* Empty state: what a list, a page or a pane shows with nothing in it, and the way out of it, from the left as
