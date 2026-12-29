@@ -1,90 +1,157 @@
 // Tests of lib/place.js, which brings the part of a page that its address names by a fragment, such as a branch's reviews
-// (#reviews), into view: as the page opens, and in place, without drawing it again, for a link to a part of the page shown.
-// Run with `node --test web/console/tests/`.
+// (#reviews) or a file's changes (#file-2), into view: once each time the reader arrives at the address, and in place,
+// without drawing the page again, for a link to a part of the page shown. Each test opens its pages through the router and
+// the shell, as a browser does. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import "./support/dom.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
-let parts = []; // the parts of the pages that have an ID
-let scrolled; // what scrolls the page
-document.getElementById = (id) => parts.find((part) => part.id === id && part.isConnected) || null;
+mock.timers.enable({ apis: ["setTimeout"] });
+const app = document.createElement("div");
+document.body.append(app);
+const withID = (el, id) => el.id === id ? el : el.children.map((child) => withID(child, id)).find(Boolean) ?? null;
+document.getElementById = (id) => id === "app" ? app : withID(document.body, id);
 const listeners = {}; // what the router hears of the window, by the event's type
 globalThis.window = globalThis;
 globalThis.addEventListener = (type, listener) => { listeners[type] = listener; };
-globalThis.location = { pathname: "/", search: "", hash: "" };
-globalThis.history = { state: null, replaceState() {}, pushState() {} };
+globalThis.location = { origin: "https://console.test" };
+const addressing = (to) => {
+  const { href, pathname, search, hash } = new URL(to, "https://console.test");
+  Object.assign(location, { href, pathname, search, hash });
+};
+addressing("/");
+globalThis.history = { state: null, replaceState: (state, title, to) => addressing(to), pushState: (state, title, to) => addressing(to) };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
+globalThis.requestAnimationFrame = () => 0;
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
-const observers = new Set(); // the ResizeObservers at work, each with what it watches
-globalThis.ResizeObserver = class {
+
+// The page as a browser lays it out: an element is where its top says, in pixels down the page, unless a class or its
+// own hidden hides it.
+let scrolled; // what scrolls the page
+const hides = (el) => el.hidden || el.matches(".app-pending");
+const shows = (el) => el.isConnected && !hides(el) && (!el.parentElement || shows(el.parentElement));
+Object.assign(document.body.constructor.prototype, {
+  getClientRects() { return shows(this) ? [{}] : []; },
+  getBoundingClientRect() { return { top: (this.top ?? 0) - scrolled.scrollTop }; },
+  scrollIntoView({ block }) {
+    assert.equal(block, "start");
+    scrolled.scrollTo({ top: this.top ?? 0 });
+  },
+});
+const observers = new Set(); // the observers at work, each with what it watches
+class Observer {
   constructor(callback) { Object.assign(this, { callback, watched: [] }); }
   observe(el) { this.watched.push(el); observers.add(this); }
   disconnect() { observers.delete(this); }
+}
+globalThis.MutationObserver = class extends Observer {};
+globalThis.ResizeObserver = class extends Observer {};
+// drawn waits until the page has drawn what it read, and has the observers hear of it, as a browser does before it
+// paints: of a change to the page first, then of what it makes of the sizes of what shows.
+async function drawn() {
+  for (let i = 0; i < 30; i++) await new Promise(setImmediate);
+  for (const kind of [MutationObserver, ResizeObserver]) {
+    for (const o of [...observers]) if (o instanceof kind && (kind === MutationObserver || o.watched.some(shows))) o.callback();
+  }
+}
+
+// answers are what the API answers, by path under /v1; a read of anything else waits for good.
+const answers = {
+  "/orgs/acme": () => ({ slug: "acme", name: "Acme", visibility: "public", viewerPermissions: [] }),
+  "/orgs/acme/repos/web": () => ({ id: "r1", slug: "web", name: "Web", description: "", visibility: "public", viewerPermissions: ["repo.read"] }),
+  "/orgs/nobody": () => ({ status: 404 }), "/auth/providers": () => ({ providers: [], seeded: [] }),
 };
-let reads = []; // what the Console read, which it does to draw a page
-globalThis.fetch = (url) => { reads.push(url); return new Promise(() => {}); };
+let held = null; // what the API's answers wait for
+globalThis.fetch = async (url) => {
+  const answer = answers[new URL(url, "https://console.test").pathname.replace(/^\/v1/, "")];
+  if (!answer) return new Promise(() => {});
+  await held;
+  const body = answer(), status = body.status || 200;
+  return { status, ok: status < 400, headers: { get: () => null }, json: async () => body };
+};
 
-const { goToPlace, openAtPlace } = await import("../public/assets/lib/place.js");
-await import("../public/assets/lib/router.js");
+const { repoPages } = await import("../public/assets/lib/assets.js");
+const { go, render, show } = await import("../public/assets/lib/router.js");
+let sections; // answers what a branch's page shows, each time it draws
+let drawnCount = 0; // how many times a branch's page drew
+repoPages.set("branches", { nav: { label: "Branches", order: 1 }, default: () => { drawnCount++; return sections(); } });
+repoPages.set("commits", { nav: { label: "Commits", order: 2 }, default: () => [part("commits")] });
 
-// Part is a part of page with an ID, top pixels down the page; one that doesn't show has no place in it.
-class Part {
-  constructor(id, page, { top = 900, showing = true } = {}) {
-    Object.assign(this, { id, page, top, showing, broughtCount: 0 });
-    parts.push(this);
-  }
-  get isConnected() { return this.page.isConnected; }
-  getClientRects() { return this.showing ? [{}] : []; }
-  getBoundingClientRect() { return { top: this.top - scrolled.scrollTop }; }
-  scrollIntoView({ block }) {
-    assert.equal(block, "start");
-    this.broughtCount++;
-    scrolled.scrollTo({ top: this.top });
-  }
+// part is a part of a page, top pixels down it.
+function part(id, { top = 900, hidden = false } = {}) {
+  return Object.assign(document.createElement("section"), { id, top, hidden });
 }
-// Page is a page's main element.
-class Page {
-  isConnected = true;
-  contains(part) { return part.page === this; }
-}
-// resized is what a browser does once a page's size changes: it tells the observers that watch it.
-const resized = (page) => [...observers].filter((o) => o.watched.includes(page)).forEach((o) => o.callback());
-
-// opened is a page that opens at address, its parts not drawn yet.
-function opened(address) {
-  const url = new URL(address, "https://console.test");
-  Object.assign(location, { pathname: url.pathname, search: url.search, hash: url.hash });
-  parts = [];
+const main = () => app.querySelector("main");
+// loaded is the Console's first load at address, whose page shows what drawnSections answers.
+async function loaded(address, drawnSections) {
+  app.replaceChildren();
   observers.clear();
   scrolled = new ScrolledPage({ height: 3000 });
-  const page = new Page();
-  openAtPlace(page);
-  return page;
+  sections = drawnSections;
+  addressing(address);
+  show("load");
+  await drawn();
 }
+// linked is a link followed to address, and cameBack Back or Forward to it, or a link to a fragment, each of which the
+// browser follows by itself and says so with popstate.
+async function linked(address) {
+  go(address);
+  await drawn();
+}
+async function cameBack(address) {
+  addressing(address);
+  listeners.popstate();
+  await drawn();
+}
+// The first page builds the shell, which names what scrolls it; each test puts a page of its own in its place.
+await loaded("/acme/web/branches/x", () => []);
 
-test("a page opens at the part its address names, once that shows", async (t) => {
+test("a page opens at the part its address names", async (t) => {
   const cases = [
-    { name: "a part of the page", address: "/acme/web/branches/x#reviews", want: 900 },
-    { name: "a file's changes, on a tab", address: "/acme/web/branches/x?tab=changes#file-2", id: "file-2", want: 900 },
-    { name: "no fragment", address: "/acme/web/branches/x", want: 0 },
-    { name: "a part the page doesn't have", address: "/acme/web/branches/x#nothing", want: 0 },
-    { name: "a part that doesn't show", address: "/acme/web/branches/x#reviews", showing: false, want: 0 },
-    { name: "a part of the shell, not of the page", address: "/acme/web/branches/x#reviews", elsewhere: true, want: 0 },
-    { name: "a message, which the conversation opens", address: "/acme/web/branches/x#message-m1", id: "message-m1", want: 0 },
-    { name: "a thread, which the conversation opens", address: "/acme/web/branches/x#thread-t1", id: "thread-t1", want: 0 },
-    { name: "a page its reader scrolled before the part drew", address: "/acme/web/branches/x#reviews", scrolledTo: 200, want: 200 },
+    { name: "a part of the page", address: "/acme/web/branches/x#reviews", parts: [["reviews"]], want: 900 },
+    { name: "a file's changes, on a tab", address: "/acme/web/branches/x?tab=changes#file-2", parts: [["file-1", { top: 200 }], ["file-2"]], want: 900 },
+    { name: "no fragment", address: "/acme/web/branches/x", parts: [["reviews"]], want: 0 },
+    { name: "a part the page doesn't have", address: "/acme/web/branches/x#nothing", parts: [["reviews"]], want: 0 },
+    { name: "a part that doesn't show", address: "/acme/web/branches/x#reviews", parts: [["reviews", { hidden: true }]], want: 0 },
+    { name: "a part of the shell, not of the page", address: "/acme/web/branches/x#outside", parts: [["reviews"]], want: 0 },
+    { name: "a message, which the conversation opens", address: "/acme/web/branches/x#message-m1", parts: [["message-m1"]], want: 0 },
+    { name: "a thread, which the conversation opens", address: "/acme/web/branches/x#thread-t1", parts: [["thread-t1"]], want: 0 },
+  ];
+  const outside = part("outside");
+  document.body.append(outside);
+  for (const c of cases) {
+    const drawnSections = () => c.parts.map((args) => part(...args));
+    await t.test(c.name + ", as the Console loads", async () => {
+      await loaded(c.address, drawnSections);
+      assert.equal(scrolled.scrollTop, c.want);
+    });
+    await t.test(c.name + ", by a link from another page", async () => {
+      await loaded("/acme/web/commits", drawnSections);
+      scrolled.scrollTo({ top: 300 });
+      await linked(c.address);
+      assert.equal(scrolled.scrollTop, c.want);
+    });
+  }
+  outside.remove();
+});
+
+test("a page goes to a part that draws after it", async (t) => {
+  const cases = [
+    { name: "while its reader waits at its top", meanwhile() {}, want: 900 },
+    { name: "unless its reader scrolled", meanwhile: () => scrolled.scrollTo({ top: 200 }), want: 200 },
+    { name: "unless its reader scrolled, and came back up", meanwhile: () => [200, 0].forEach((top) => scrolled.scrollTo({ top })), want: 0 },
+    { name: "unless it has long been drawn", meanwhile: () => mock.timers.tick(5000), want: 0 },
   ];
   for (const c of cases) {
-    await t.test(c.name, () => {
-      const page = opened(c.address);
-      resized(page);
-      if (c.scrolledTo) scrolled.scrollTo({ top: c.scrolledTo });
-      new Part(c.id || "reviews", c.elsewhere ? new Page() : page, { showing: c.showing });
-      resized(page);
+    await t.test(c.name, async () => {
+      await loaded("/acme/web/branches/x#reviews", () => [part("description", { top: 100 })]);
+      c.meanwhile();
+      main().append(part("reviews"));
+      await drawn();
       assert.equal(scrolled.scrollTop, c.want);
     });
   }
@@ -92,59 +159,80 @@ test("a page opens at the part its address names, once that shows", async (t) =>
 
 test("a page stays at its place as the parts above it draw", async (t) => {
   const cases = [
-    { name: "until they have", then: () => {}, want: 1400 },
+    { name: "until they have", then() {}, want: 1400 },
     { name: "unless its reader scrolls", then: () => scrolled.scrollTo({ top: 880 }), want: 880 },
-    { name: "unless another page opens", then: () => { openAtPlace(new Page()); }, want: 900 },
+    { name: "unless it has long been drawn", then: () => mock.timers.tick(5000), want: 900 },
+    { name: "unless another page opens", then: () => linked("/acme/web/commits"), want: 0 },
   ];
   for (const c of cases) {
-    await t.test(c.name, () => {
-      const page = opened("/acme/web/branches/x#reviews");
-      const reviews = new Part("reviews", page);
-      resized(page);
-      assert.equal(scrolled.scrollTop, 900);
-      c.then();
+    await t.test(c.name, async () => {
+      await loaded("/acme/web/branches/x#reviews", () => [part("reviews")]);
+      const reviews = document.getElementById("reviews");
+      await c.then();
       reviews.top = 1400;
-      resized(page);
+      await drawn();
       assert.equal(scrolled.scrollTop, c.want);
     });
   }
 });
 
-test("a page long drawn stays where it is read", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const page = opened("/acme/web/branches/x#reviews");
-  const reviews = new Part("reviews", page);
-  resized(page);
-  t.mock.timers.tick(5000);
-  reviews.top = 1400;
-  resized(page);
-  assert.equal(scrolled.scrollTop, 900);
-  assert.equal(observers.size, 0, "nothing watches the page any more");
-});
-
-// A click on a link to a fragment, Back and Forward each fire popstate, once the address has changed.
-test("a move to a part of the page shown brings it into view and draws nothing", async (t) => {
+// A page draws itself again after an action on it, such as a description's Save, and shows its top then.
+test("a page drawn again at the address shown goes to its part no more", async (t) => {
+  const reviewed = "/acme/web/branches/x#reviews";
   const cases = [
-    { name: "a part of the page", to: "/acme/web/branches/x?tab=changes#reviews", want: { drawn: false, top: 900 } },
-    { name: "a part the page doesn't have", to: "/acme/web/branches/x?tab=changes#nothing", want: { drawn: true, top: 40 } },
-    { name: "the page itself", to: "/acme/web/branches/x?tab=changes", want: { drawn: true, top: 40 } },
-    { name: "a message of its conversation", to: "/acme/web/branches/x?tab=changes#message-m1", want: { drawn: true, top: 40 } },
-    { name: "another of its tabs, with a part of that name", to: "/acme/web/branches/x#reviews", want: { drawn: true, top: 40 } },
-    { name: "another page, with a part of that name", to: "/acme/web/branches/y?tab=changes#reviews", want: { drawn: true, top: 40 } },
-    { name: "a page no longer shown", gone: true, to: "/acme/web/branches/x?tab=changes#reviews", want: { drawn: true, top: 40 } },
+    { name: "once its reader scrolled", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
+    { name: "once it has long been drawn", first: () => loaded(reviewed, sections), then: () => mock.timers.tick(5000), want: 0 },
+    { name: "after a link to the part, in place", first: () => loaded("/acme/web/branches/x", sections).then(() => cameBack(reviewed)), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
+    { name: "but for one still opening", first: () => loaded(reviewed, sections), then() {}, want: 900 },
+    { name: "but for a link to its address, which arrives there again", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), again: () => linked(reviewed), want: 900 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      const page = opened("/acme/web/branches/x?tab=changes");
-      new Part("reviews", page);
-      new Part("message-m1", page);
-      scrolled.scrollTo({ top: 40 });
-      page.isConnected = !c.gone;
-      const url = new URL(c.to, "https://console.test");
-      Object.assign(location, { pathname: url.pathname, search: url.search, hash: url.hash });
-      reads = [];
-      listeners.popstate();
-      assert.deepEqual({ drawn: reads.length > 0, top: scrolled.scrollTop }, c.want);
+      sections = () => [part("reviews")];
+      await c.first();
+      assert.equal(scrolled.scrollTop, 900);
+      c.then();
+      if (c.again) await c.again();
+      else {
+        render();
+        await drawn();
+      }
+      assert.equal(scrolled.scrollTop, c.want);
     });
   }
+});
+
+test("a move to a part of the page shown brings it into view and draws nothing", async (t) => {
+  const cases = [
+    { name: "a part of the page", to: "/acme/web/branches/x?tab=changes#reviews", want: { drawnCount: 0, top: 900 } },
+    { name: "a part the page doesn't have", to: "/acme/web/branches/x?tab=changes#nothing", want: { drawnCount: 1, top: 0 } },
+    { name: "the page itself", to: "/acme/web/branches/x?tab=changes", want: { drawnCount: 1, top: 0 } },
+    { name: "a message of its conversation", to: "/acme/web/branches/x?tab=changes#message-m1", want: { drawnCount: 1, top: 0 } },
+    { name: "another of its tabs, with a part of that name", to: "/acme/web/branches/x#reviews", want: { drawnCount: 1, top: 900 } },
+    { name: "another page, with a part of that name", to: "/acme/web/branches/y?tab=changes#reviews", want: { drawnCount: 1, top: 900 } },
+    { name: "a page that a panel took the place of", before: () => linked("/nobody"), to: "/acme/web/branches/x?tab=changes#reviews", want: { drawnCount: 1, top: 900 } },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      await loaded("/acme/web/branches/x?tab=changes", () => [part("reviews"), part("message-m1")]);
+      scrolled.scrollTo({ top: 40 });
+      await c.before?.();
+      drawnCount = 0;
+      await cameBack(c.to);
+      assert.deepEqual({ drawnCount, top: scrolled.scrollTop }, c.want);
+    });
+  }
+});
+
+test("Back to a part of the page left draws that page, though the next one still loads", async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  await loaded("/acme/web/branches/x#reviews", () => [part("reviews")]);
+  held = promise;
+  await linked("/acme/web/commits");
+  assert.ok(document.getElementById("reviews"), "the page left shows until the next one draws");
+  await cameBack("/acme/web/branches/x#reviews");
+  resolve();
+  held = null;
+  await drawn();
+  assert.deepEqual({ reviews: !!document.getElementById("reviews"), commits: !!document.getElementById("commits"), top: scrolled.scrollTop }, { reviews: true, commits: false, top: 900 });
 });

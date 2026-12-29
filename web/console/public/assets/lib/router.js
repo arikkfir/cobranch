@@ -1,6 +1,6 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
-import { goToPlace } from "./place.js";
+import { arrive, goToPlace } from "./place.js";
 import { inPreview, leavePreview, previewing } from "./preview.js";
 import { drawnProgress, startProgress } from "./progress.js";
 import { base, config, me, unfollow } from "./state.js";
@@ -40,7 +40,9 @@ const views = [];
 // first load, from now for a move inside it. A move that starts while another is in flight, as a redirect does,
 // continues that one's wait. A page that fails to draw reports nothing. A move inside the Console shows a line until
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
+// Every move is an arrival at its address, whose page opens at the part it names (lib/place.js).
 export function show(navigation) {
+  arrive();
   const v = view || (view = { navigation, started: navigation === "load" ? 0 : performance.now(), reads: 0 });
   const n = ++drawing;
   const move = navigation === "load" ? 0 : startProgress();
