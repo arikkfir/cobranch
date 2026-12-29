@@ -1,7 +1,7 @@
 // Tests of an issue's properties as its page shows them (lib/issue.js issueFacts): each value beside its icon, for a
 // viewer who may change it and for a reader, and the icons of its menu's choices; of moving an issue to another repository; of the same menus in the issues
-// table's cells (lib/issuetable.js cellOf); of the icons of the values a view's filter offers (lib/viewbar.js
-// valueChoices), and of the button that picks the view (viewsButton) with its menu; and of where a table's row and a board's card link to, where they say the issue's agent stands, and the branches a card names. Run with
+// table's cells (lib/issuetable.js cellOf); of the icons of the values a view's filter offers (lib/viewconditions.js
+// valueChoices); and of where a table's row and a board's card link to, where they say the issue's agent stands, and the branches a card names. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -26,7 +26,8 @@ const { issueFacts } = await import("../public/assets/lib/issue.js");
 const { issueCan } = await import("../public/assets/lib/issues.js");
 const { cellOf, issueRow } = await import("../public/assets/lib/issuetable.js");
 const { issueCard } = await import("../public/assets/lib/issueboard.js");
-const { valueChoices, viewsButton } = await import("../public/assets/lib/viewbar.js");
+const { propertyWords } = await import("../public/assets/lib/issueviews.js");
+const { valueChoices } = await import("../public/assets/lib/viewconditions.js");
 const { icon } = await import("../public/assets/lib/icons.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
@@ -62,8 +63,8 @@ test("each property's value follows its icon", async (t) => {
     { name: "status", label: "Status", icon: "eye", text: "In review" },
     { name: "priority", label: "Priority", icon: "signal-high", text: "High" },
     { name: "no priority", label: "Priority", changes: { priority: "none" }, icon: "minus", text: "No priority" },
-    { name: "estimate", label: "Estimate", icon: "ruler", text: "M" },
-    { name: "no estimate", label: "Estimate", changes: { estimate: "none" }, icon: "ruler", text: "No estimate" },
+    { name: "estimate", label: "Size", icon: "ruler", text: "M" },
+    { name: "no estimate", label: "Size", changes: { estimate: "none" }, icon: "ruler", text: "No size" },
     { name: "assignee", label: "Assignee", changes: { assignee: { id: "u1", displayName: "Alice", username: "alice" } }, icon: "A", text: "Alice", avatar: "avatar avatar-20 avatar-person" },
     { name: "nobody", label: "Assignee", icon: "user", text: "Nobody yet", avatar: "avatar avatar-20 avatar-unclaimed" },
     { name: "an epic", label: "Epic", changes: { epic: { number: 7, identifier: "ACME-7", title: "Billing" } }, icon: "boxes", text: "Billing" },
@@ -89,7 +90,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
   const cases = [
     { label: "Status", icons: ["circle-dashed", "circle", "loader-circle", "octagon-alert", "eye", "git-merge", "circle-check", "circle-slash", "copy"], pick: 1, patch: { status: "todo" } },
     { label: "Priority", icons: ["triangle-alert", "signal-high", "signal-medium", "signal-low", "minus"], pick: 0, patch: { priority: "urgent" } },
-    { label: "Estimate", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" } },
+    { label: "Size", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" } },
     { label: "Assignee", icons: ["user", "A"], pick: 1, patch: { assigneeID: "u1" } },
     { label: "Epic", icons: ["boxes", "boxes"], pick: 1, patch: { epicNumber: 7 } },
   ];
@@ -155,8 +156,7 @@ test("a table cell's menu offers the choices of the issue's page", async (t) => 
         return opened(el.children[0]).map((item) => [item.textContent, leadOf(item), item.getAttribute("aria-checked")]);
       };
       const cell = cellOf({ org, choices, can: (permission) => permissions.includes(permission) }, issue, p);
-      const label = p[0].toUpperCase() + p.slice(1);
-      assert.deepEqual(choicesOf(cell), choicesOf(factsOf(permissions).rows.get(label)));
+      assert.deepEqual(choicesOf(cell), choicesOf(factsOf(permissions).rows.get(propertyWords[p])));
     });
   }
 });
@@ -174,28 +174,6 @@ test("a filter's values each lead with their icon", async (t) => {
   for (const c of cases) {
     await t.test(c.property, () => {
       assert.deepEqual(valueChoices({ choices }, c.property).map((choice) => leadOf(choice.lead)), c.icons.map((name) => (name ? drawing(name) : undefined)));
-    });
-  }
-});
-
-test("the views button and its menu say what a view is", async (t) => {
-  const builtIn = { id: "epics", name: "Epics", builtIn: true };
-  const shared = { id: "v1", name: "Bugs this week", builtIn: false, shared: true };
-  const personal = { id: "v2", name: "Agent work", builtIn: false, shared: false };
-  const note = "A view sets which issues show and how they are laid out.";
-  const cases = [
-    { name: "a built-in view", view: builtIn, views: [builtIn], label: "View: Epics", menu: ["Built in", "Epics", "", note] },
-    { name: "a saved view", view: personal, views: [builtIn, shared, personal], label: "View: Agent work",
-      menu: ["Built in", "Epics", "Shared with Acme", "Bugs this week", "Yours", "Agent work", "", note] },
-    { name: "a view whose list can't be read", view: shared, views: [], label: "View: Bugs this week", menu: ["Shared with Acme", "Bugs this week", "", note] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const button = viewsButton({ org: { ...org, name: "Acme" }, repository: null, view: c.view, views: c.views });
-      assert.equal(button.textContent, c.label);
-      body.replaceChildren(button);
-      button.click();
-      assert.deepEqual(body.querySelectorAll(".menu-heading, .menu-item, .menu-divider, .menu-note").map((x) => x.textContent), c.menu);
     });
   }
 });

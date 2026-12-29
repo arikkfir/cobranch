@@ -102,9 +102,9 @@ test("the panel with one issue shows it in full", async () => {
   const { el, names } = await shown([2]);
   assert.equal(el.hidden, false);
   assert.deepEqual(names, ["ACME-2"]);
-  const { Status, Priority, Estimate, Assignee, Labels, Repository } = factsOf(el);
-  assert.deepEqual({ Status, Priority, Estimate, Assignee, Labels, Repository },
-    { Status: "Todo", Priority: "High", Estimate: "M", Assignee: "Alice", Labels: "Bug", Repository: "One you can’t read" });
+  const { Status, Priority, Size, Assignee, Labels, Repository } = factsOf(el);
+  assert.deepEqual({ Status, Priority, Size, Assignee, Labels, Repository },
+    { Status: "Todo", Priority: "High", Size: "M", Assignee: "Alice", Labels: "Bug", Repository: "One you can’t read" });
   for (const word of ["ACME-2", "Issue 2", "Relations", "Activity"]) assert.ok(el.textContent.includes(word), word);
 });
 
@@ -199,12 +199,12 @@ test("a part of the panel whose issue changed elsewhere stays in place", async (
 
 test("several issues show what they share", async (t) => {
   const cases = [
-    { name: "all the same", second: {}, want: { Status: "Todo", Priority: "High", Estimate: "M", Assignee: "Nobody yet", Labels: "None", Epic: "No epic" } },
+    { name: "all the same", second: {}, want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "None", Epic: "No epic" } },
     { name: "nothing the same", second: { status: "backlog", priority: "low", estimate: "none", assignee: alice, labels: [bug], epic: { number: 7, title: "Billing" } },
-      want: { Status: "Mixed", Priority: "Mixed", Estimate: "Mixed", Assignee: "Mixed", Labels: "Mixed", Epic: "Mixed" } },
-    { name: "one label of two shared", first: { labels: [bug] }, second: { labels: [bug, docs] }, want: { Status: "Todo", Priority: "High", Estimate: "M", Assignee: "Nobody yet", Labels: "Mixed", Epic: "No epic" } },
+      want: { Status: "Mixed", Priority: "Mixed", Size: "Mixed", Assignee: "Mixed", Labels: "Mixed", Epic: "Mixed" } },
+    { name: "one label of two shared", first: { labels: [bug] }, second: { labels: [bug, docs] }, want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "Mixed", Epic: "No epic" } },
     { name: "the same labels in another order", first: { labels: [docs, bug] }, second: { labels: [bug, docs] },
-      want: { Status: "Todo", Priority: "High", Estimate: "M", Assignee: "Nobody yet", Labels: "Docs, Bug", Epic: "No epic" } },
+      want: { Status: "Todo", Priority: "High", Size: "M", Assignee: "Nobody yet", Labels: "Docs, Bug", Epic: "No epic" } },
   ];
   for (const c of cases) {
     for (const [viewer, permissions] of [["a writer", ["issues.read", "issues.write"]], ["a reader", ["issues.read"]]]) {
@@ -224,9 +224,9 @@ test("a change of several issues", async (t) => {
     { name: "leaves an issue that has the value already", label: "Status", pick: "Backlog", second: { status: "backlog" }, want: [[2, '"2"', { status: "backlog" }]] },
     { name: "unassigns", label: "Assignee", pick: "Nobody", second: { assignee: alice }, want: [[3, '"3"', { assigneeID: null }]] },
     { name: "puts each in an epic", label: "Epic", pick: "ACME-7 Billing", second: { epic: { number: 7, title: "Billing" } }, want: [[2, '"2"', { epicNumber: 7 }]] },
-    { name: "says which issue someone else changed", label: "Estimate", pick: "XS", refusals: { 3: problem(412, "Changed") }, count: 2,
+    { name: "says which issue someone else changed", label: "Size", pick: "XS", refusals: { 3: problem(412, "Changed") }, count: 2,
       says: ["1 of 2 issues wasn’t changed", "ACME-3: someone else changed it meanwhile. Try again."] },
-    { name: "says why each issue failed", label: "Estimate", pick: "XS", refusals: { 2: problem(403, "You may not"), 3: problem(404, "Gone") }, count: 2,
+    { name: "says why each issue failed", label: "Size", pick: "XS", refusals: { 2: problem(403, "You may not"), 3: problem(404, "Gone") }, count: 2,
       says: ["2 of 2 issues weren’t changed", "ACME-2: You may not", "ACME-3: Gone"] },
   ];
   for (const c of cases) {

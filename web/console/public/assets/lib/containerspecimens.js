@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, listOf, listRow, mixedValue, notice, noticeWith,
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, hint, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
 import { formField, textField } from "./ui/forms.js";
@@ -80,6 +80,9 @@ export const containerSpecimens = (section) => [
     [["Fact", "factsOf() fact() mixedValue()"]],
     states(["Default", card({}, factsOf(facts(),
       fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))])),
+  section("Hints", "Words on the page itself that help whoever looks for what isn’t there, such as which condition of a filter to take away. What is wrong, or waits, is a notice instead.",
+    [["Hint", "hint()"]],
+    states(["Hint", hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four issues match.")])),
   section("Wells", "Well is a sunken part of a card or a notice: a few words that read apart from the rest, or lines as they are written. A code chip in it is on the surface, which sets it apart there too. In a notice, whose ground is tinted already, the well is on the surface instead.",
     [["Well", "well()"]],
     states(["Words", card({}, cardBody(well(["Merged by itself once ", codeChip("main"), " is delivered"])))],
@@ -108,6 +111,12 @@ export const containerSpecimens = (section) => [
     states(...stands().map(([tone, ...stand]) => [toneNames[tone], statusSentence(tone, ...stand)]),
       ["Status over rows", card({}, statusSentence("warning", "triangle-alert", "Behind main.", "Nine commits landed since it started.", secondaryButton("Update", { size: "m" })),
         listOf([passed(), listRow({ lead: statusIcon("neutral", "clock", "Waiting"), title: "One approval of two", line: true })]))])),
+  section("Lead sentences", "How what a page lists stands, under its title, and on a phone the page's largest text. It says how much there is, then, muted, the parts that matter. A part with a dotted line under it is a link: it narrows the list to what it stands for, or opens the one thing it names. What waits for a person is in the warning's ink.",
+    [["Lead sentence", "leadSentence() showLead()"]],
+    states(["With parts", leadSentence("11 issues are open.", [{ words: "Three are being built", key: "in_progress", href: "#" }, ", ", { words: "two wait in review", key: "in_review", href: "#" }, ", ", { words: "KF-42", key: "blocked", href: "#", code: true },
+      " is blocked, and ", { words: "two wait for a person", key: "needs_you", href: "#", waits: true }, "."])],
+      ["All of it in one part", leadSentence("Two issues are open.", [{ words: "Both wait for a person", waits: true }, "."])],
+      ["Alone, a section's title", leadSentence("No issue is open.", [], { tag: "h2" })])),
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, and a task's number stands ahead of its title. Its buttons are of size m. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
     [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],

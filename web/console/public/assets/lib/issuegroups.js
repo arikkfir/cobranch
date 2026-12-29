@@ -27,11 +27,11 @@ const firstLeafCount = 4;
 
 // createGroups makes a layout's object of its options and of what it does (above). scroller is the element its groups
 // scroll in, null for the page. selection holds the numbers of the issues selected, as text, and the one a range
-// starts at (anchor); onSelect hears that the viewer changed it. followKind is the kind of what the page follows that
-// the groups are (lib/state.js follows). selectedClass is the class of a selected issue's
-// element.
-export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, followKind = "lists", ...options }) {
-  const t = { ...options, scroller, selection, onSelect, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
+// starts at (anchor); onSelect hears that the viewer changed it. onChange hears that issues it shows, or their counts,
+// changed since it drew them. followKind is the kind of what the page follows that the groups are (lib/state.js follows).
+// selectedClass is the class of a selected issue's element.
+export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, onChange = () => null, followKind = "lists", ...options }) {
+  const t = { ...options, scroller, selection, onSelect, onChange, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
   // The observer watches each group's box, to read and follow the group while it is in sight, and its last issue, to
   // read its next page. Each group in sight holds a request open, so a board reads ahead in what scrolls it by one
   // column across, 264px and the 12px beside it, and in the page a group waits until it shows.
@@ -46,9 +46,9 @@ export function createGroups({ scroller = null, selection = { numbers: new Set()
   return t;
 }
 
-// optionsOf are the API's options of a layout's reads: the search text, the repository its tab is about, and the epic its
-// page is.
-const optionsOf = (t) => ({ q: t.q, repository: t.repository?.id || "", epicNumber: t.epic?.number });
+// optionsOf are the API's options of the reads of t, a layout or its view (lib/viewbar.js): the search text, the
+// repository its tab is about, and the epic its page is.
+export const optionsOf = (t) => ({ q: t.q, repository: t.repository?.id || "", epicNumber: t.epic?.number });
 
 // showGroups draws t for a definition shown and the search text q from its counts, dropping what it showed before, and
 // follows its counts until it shows another or the Console another page. A read the API refuses, such as of a filter
@@ -68,7 +68,6 @@ export async function showGroups(t, shown, q) {
   } catch (err) {
     if (stop.signal.aborted) return;
     t.root.replaceChildren();
-    t.onCount(null);
     t.fail(err);
     return;
   }
@@ -92,6 +91,7 @@ async function followGroups(t, path, tag, signal) {
       tag = answer.tag;
       t.answer = answer.data;
       t.sync(t);
+      t.onChange();
       delay = 1000;
     } catch {
       delay = await pause(delay);
@@ -264,6 +264,7 @@ async function refreshLeaf(t, leaf, delay, signal) {
   placeItems(t, leaf, issues);
   observe(t, leaf);
   followLeaf(t, leaf);
+  t.onChange();
 }
 
 // sameIssue is whether two answers of the API say the same of an issue.

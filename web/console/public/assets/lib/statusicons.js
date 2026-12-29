@@ -25,6 +25,9 @@ export const issueStatuses = {
   duplicate: { word: "Duplicate", icon: "copy", tone: "neutral" },
 };
 
+// closedStatuses are the statuses that close an issue: Delivered, Canceled and Duplicate.
+export const closedStatuses = ["delivered", "canceled", "duplicate"];
+
 // branchStatusOf is how a branch's icon shows b, live or archived: the tone Branch link gives it, and its status in a
 // word, which main, with no status, lacks.
 export function branchStatusOf(b) {

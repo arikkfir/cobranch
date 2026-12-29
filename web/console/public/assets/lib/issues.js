@@ -6,7 +6,7 @@ import { icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
-import { issueIcon, issueStatuses } from "./statusicons.js";
+import { closedStatuses, issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
@@ -99,8 +99,6 @@ export const progressWords = ({ deliveredCount, issueCount }) => deliveredCount 
 export const progressMeter = (progress, words = progressWords(progress), attrs = {}) =>
   shareMeter("Issues delivered", progress.deliveredCount / progress.issueCount, words, { tone: "success", fill: true, ...attrs });
 
-// closedStatuses are the statuses that close an issue: Delivered, Canceled and Duplicate.
-const closedStatuses = ["delivered", "canceled", "duplicate"];
 // openFilter is the API's filter of the issues still open: those in no status that closes one.
 export const openFilter = { conditions: [{ property: "status", operator: "none_of", values: closedStatuses }] };
 // doneStatuses are the statuses whose issues the island's Issues menu lists after the open ones. Merged is one of them

@@ -6,6 +6,7 @@
 import { logo } from "../brand.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+import { replaceKeeping } from "../keepstate.js";
 import { statusDisc } from "./status.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
@@ -70,6 +71,20 @@ export const pageHero = (now, rest, actions, note) => h("div", { class: "page-he
 export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, statusDisc(tone, glyph),
   h("p", { class: "status-sentence-words" }, h("strong", { class: "status-sentence-standing" }, standing), why ? [" ", why] : null), actions);
 
+// leadSentence is a Lead sentence, how what a page lists stands, under its title: lead, what is true first, then rest, the
+// muted words after it. A part of them is words, an element or { words, key, href, waits, code }: one with an href, and a
+// key that tells it from the others, is a link that narrows the list to what it stands for, or opens it. One that waits
+// for a person is in the warning's ink, and one in code names what is wrong, in danger's. tag is h2 where the sentence is
+// its section's title. showLead has el, one of them, say something else, and the link that has the focus keeps it.
+export const leadSentence = (lead, rest = [], { tag = "p" } = {}) => h(tag, { class: "lead-sentence" }, leadParts(lead, rest));
+export const showLead = (el, lead, rest = []) => replaceKeeping(el, leadParts(lead, rest));
+const leadParts = (lead, rest) => [h("strong", { class: "lead-sentence-lead" }, lead), ...(rest.length ? [h("span", {}, " ", [rest].flat().map(leadPart))] : [])];
+const leadPart = (part) => {
+  const { words, key, href, waits = false, code = false, ...attrs } = part;
+  const classes = [href ? "lead-sentence-part" : "", waits ? "lead-sentence-waits" : "", code ? "lead-sentence-key" : ""].filter(Boolean).join(" ");
+  return words === undefined ? part : classes ? h(href ? "a" : "span", { class: classes, "data-key": key, href, ...attrs }, words) : words;
+};
+
 // panel is a Panel, the main of a page without a shell around it, such as signing in: the logo, with actions, what the
 // viewer's account can do, across from it, over the page's title and a text under it, then what the page asks.
 export const panel = ({ title, text, actions }, ...body) => h("main", { class: "panel" }, h("div", { class: "panel-lead" }, logo(), actions ? h("div", { class: "panel-actions" }, actions) : null),
@@ -107,6 +122,9 @@ export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "c
 
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
+
+// hint is a Hint, words on the page itself that help whoever looks for what isn't there, after the icon glyph names.
+export const hint = (glyph, ...words) => h("p", { class: "hint" }, icon(glyph), h("span", {}, words));
 
 // listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
 // words line up with what is around it.

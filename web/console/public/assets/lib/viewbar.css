@@ -1,0 +1,37 @@
+/* Over a view of issues, wherever a page shows one: its head (lib/viewhead.js), the title that opens the views, New issue
+   and the sentence, or in a phone's stead of the sentence's parts, quick choices; its bar (lib/viewbar.js), which goes on to
+   a second line where the page is too narrow for it, as beside the conversation; and what stands in the place of its
+   issues while it shows none (lib/viewempty.js). The components draw everything else. */
+.view-head { display: flex; flex-direction: column; gap: var(--space-14); min-width: 0; }
+.view-head-part { gap: var(--space-6); }
+.view-head-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); min-width: 0; }
+.view-head-title { display: flex; min-width: 0; margin: 0; font: inherit; letter-spacing: inherit; }
+.view-head-action { align-self: start; }
+.view-new-phone { display: none; }
+.view-choices { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); min-width: 0; }
+.view-bar-part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }
+.view-conditions { display: contents; }
+.view-note { display: contents; }
+.view-search { width: 240px; }
+.view-stops { padding: var(--space-20); }
+.view-none { padding-block: var(--space-4); }
+/* The panels that the bar opens. The values of a condition are as high as the statuses, the longest list that is always the
+   same, with room for a row's focus ring around them. */
+.view-sort-panel { --popover-width: 420px; }
+.view-sort-rows { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
+.view-sort-row { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; }
+.view-sort-row > :first-child { flex: 1; min-width: 0; }
+.view-condition { display: flex; flex-direction: column; gap: var(--space-12); }
+.view-condition-head { display: flex; gap: var(--space-8); }
+.view-condition-head > * { flex: 1; min-width: 0; }
+.view-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(9 * var(--size-control-md) + 8 * var(--space-2) + 2 * var(--space-4)); margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-12)); padding: var(--space-4); overflow-y: auto; scroll-padding-block: var(--space-4); }
+/* On a phone New issue is its icon, and the bar is one line that scrolls sideways to the page's edge, with room for a focus
+   ring around its controls. */
+@media screen and (max-width: 767px) {
+  .view-head { gap: var(--space-20); }
+  .view-new { display: none; }
+  .view-new-phone { display: inline-flex; }
+  .view-bar { flex-wrap: nowrap; justify-content: flex-start; gap: var(--space-8); margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; scrollbar-width: none; }
+  .view-bar-part { flex: none; flex-wrap: nowrap; }
+}

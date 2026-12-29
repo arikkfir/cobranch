@@ -164,14 +164,15 @@ export function recrumb(main, crumbs) {
 export const nameCrumb = (main, last) => recrumb(main, [...(latest?.crumbs ?? []).slice(0, -1), last]);
 
 // frame draws the shell for a page and answers the element the page draws into: the island of org, where the viewer acts
-// with can, or of no organization when org is null; the breadcrumbs, each { label, href, code }, the last the page shown;
+// with can, or of no organization when org is null; the breadcrumbs, each { label, href, code }, the last the page shown,
+// whose trailHidden says that they name the browser's tab and a phone's way back alone, under a title that says as much;
 // the heading above the page, when its group of pages has one (pageHeading); and the conversation pane's subject, as a
 // page's module names it (lib/pane.js). A preview's page says so under its header, or over the page when it has none.
 export function frame({ org, can, crumbs, subject, head }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
   main.replaceChildren = (...nodes) => replaceKeeping(main, nodes);
-  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs" }, trailOf(crumbs)), subject, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
+  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs", hidden: Boolean(crumbs.at(-1)?.trailHidden) }, trailOf(crumbs)), subject, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
   shell ??= build();
   // What opened from the page before goes with it. What opened from the island since the move stays.
   closeMenuIn(shell.content);

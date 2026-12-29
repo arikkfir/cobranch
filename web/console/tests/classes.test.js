@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFootnote, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel,
+import { card, cardBody, cardFootnote, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, hint, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel,
   panelButtons, panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -145,7 +145,7 @@ const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(cl
 // drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays and drawnShell are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
-  const { iconButton, link, segmentedControl, facet, facets, tile, filterChip, showBusy } = actions;
+  const { iconButton, link, segmentedControl, facet, facets, tile, filterChip, changeNote, showBusy, titleMenu } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
   const busy = buttons[0]("Save");
   showBusy(busy);
@@ -153,7 +153,7 @@ function drawnActions() {
     ...["ghost", "soft", "outlined", "inverse", "primary"].flatMap((type) => [40, 36, 32, 28, 24].map((size) => iconButton("x", "Close", { type, size }))),
     ...[false, true].map((inSentence) => link("See all", "/", { inSentence })),
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
-    facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files"),
+    ...["l", "m"].map((size) => titleMenu("All issues", { size })), changeNote("Changed"), facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files"),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
 }
 function drawnForms() {
@@ -175,7 +175,7 @@ function drawnStatusAndPeople() {
 function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
-    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
+    noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), hint("lightbulb", "Without it."), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", actions: "Sign out" }, panelSection("Ask to join", panelButtons("Ask"))),
     card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
     listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }),

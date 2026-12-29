@@ -15,8 +15,8 @@ import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusi
 import { statusSpecimens } from "../lib/statusspecimens.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
-import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
+import { aiButton, changeNote, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+  showBusy, settingButton, softButton, tile, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
@@ -86,12 +86,14 @@ function actions() {
   const button = (build, size) => (attrs) => build("Button", { size, glyph: "plus", ...attrs });
   const round = (type, size) => (attrs) => iconButton("ellipsis", "More actions", { type, size, ...attrs });
   const heldLink = (state) => [false, true].map((inSentence) => link("Link", "#", { inSentence, ...(state === "Default" ? {} : { "data-held": state.toLowerCase() }) }));
-  return section("Actions", "What a person can press. A view has one Primary at most, AI is only for work an agent does, Value is a value that opens what changes it, Danger ends what runs, such as a task, and Destructive takes away what can't be had back. A disabled button says why in its tooltip, but a Value that its reader can't change is the plain text; a busy one takes no press and keeps its colours, its width and its name: a loader takes its icon's place, or its words' where it has no icon. A Ghost that stays on is Soft while it's on. An Icon button always has a tooltip and an accessible name. A Link alone is underlined under the pointer, and in a sentence always.",
-    [["Button", "primaryButton() aiButton() inverseButton() secondaryButton() softButton() ghostButton() valueButton() dangerButton() destructiveButton()"], ["Icon button", "iconButton()"], ["State=Busy", "showBusy() showReady()"], ["Link", "link()"]],
+  return section("Actions", "What a person can press. A view has one Primary at most, AI is only for work an agent does, Value is a value that opens what changes it, Danger ends what runs, such as a task, and Destructive takes away what can't be had back. A disabled button says why in its tooltip, but a Value that its reader can't change is the plain text; a busy one takes no press and keeps its colours, its width and its name: a loader takes its icon's place, or its words' where it has no icon. A Ghost that stays on is Soft while it's on. An Icon button always has a tooltip and an accessible name. A Title menu is the title of a page, or at M of a part of one, that shows one of several views, and opens the others. A Setting button says what is set, and in ink, to what. A Link alone is underlined under the pointer, and in a sentence always.",
+    [["Button", "primaryButton() aiButton() inverseButton() secondaryButton() softButton() ghostButton() valueButton() dangerButton() destructiveButton()"], ["Icon button", "iconButton()"], ["State=Busy", "showBusy() showReady()"], ["Title menu", "titleMenu()"], ["Setting button", "settingButton() showSetting()"], ["Link", "link()"]],
     grid(["Button", "L", "M", "S", "XS"], types.map(([name, build]) => [name, ...["l", "m", "s", "xs"].map((size) => button(build, size)({}))])),
     grid(["Button at M", "Hover", "Pressed", "Focus", "On", "Disabled", "Busy", "Busy without icon"], types.map(([name, build]) => [name, ...everyState(button(build, "m"), build === ghostButton), busy(build("Button", { size: "m" }))])),
     grid(["Icon button", "40", "36", "32", "28", "24", "Hover", "Pressed", "Focus", "On", "Disabled", "Busy"], ["ghost", "soft", "outlined", "inverse", "primary"].map((type) =>
       [type[0].toUpperCase() + type.slice(1), ...[40, 36, 32, 28, 24].map((size) => round(type, size)({})), ...everyState(round(type, 36), type === "ghost" || type === "outlined")])),
+    grid(["Title menu, Setting button", "Default", "Hover", "Pressed", "Focus"], [["Title menu at L", (attrs) => titleMenu("All issues", attrs)], ["Title menu at M", (attrs) => titleMenu("All issues", { size: "m", ...attrs })],
+      ["Setting button", (attrs) => settingButton("Sort", "Newest first", { glyph: "arrow-up-down", ...attrs })]].map(([name, build]) => [name, build({}), ...heldStates(build)])),
     grid(["Link", "Alone", "In a sentence"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...heldLink(state)])),
     h("div", { class: "specimens-row" }, secondaryButton("Opens a menu", { menu: true }), primaryButton("A link", { href: "#" })));
 }
@@ -111,8 +113,8 @@ function choices() {
     return el;
   };
   const chips = [chip(["Status", "is", "Todo"], "neutral"), chip(["Agent", "is", "Needs you"], "warning")];
-  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
-    [["Segmented control, Segment", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Filter chip", "filterChip()"]],
+  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person. A Change note says that someone changed what a page shows, which nobody keeps until they save it.",
+    [["Segmented control, Segment", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Filter chip", "filterChip()"], ["Change note", "changeNote()"]],
     grid(["Segmented control", ""], [...["m", "s"].flatMap((size) => [[size.toUpperCase(), segmentedControl("States at " + size.toUpperCase(), segments, "On", () => {}, { size })],
       [size.toUpperCase() + ", on", segmentedControl("On at " + size.toUpperCase(), segmentsOn, null, () => {}, { size })]]),
       ["Theme", themeSwitch], ["Counts", segmentedControl("Branches shown", [{ value: "active", words: "Active", count: 12 }, { value: "archived", words: "Archived", count: 48 }, { value: "deleted", words: "Deleted", count: 3, disabled: true }], "active", () => {})]]),
@@ -121,7 +123,8 @@ function choices() {
       return [name + (chosen ? ", on" : ""), own({}), ...heldStates(own)];
     }))),
     grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#", "data-nav": null })))]]),
-    grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])));
+    grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])),
+    grid(["Change note"], [[changeNote("Changed", ghostButton("Save", { size: "xs" }), ghostButton("Save as new view", { size: "xs" }), ghostButton("Reset", { size: "xs" }))]]));
 }
 
 function options() {
@@ -213,7 +216,7 @@ const keyLink = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code"
 // issueCard is an Issue card specimen, with a property of each kind.
 const issueCard = (key, subject, state = "") => h("article", { class: "issue-card" + state }, h("div", { class: "issue-card-head" }, keyLink(key),
   blockedByMark({ blockedBy: ["KF-57"] }), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, subject),
-h("div", { class: "issue-card-properties" }, h("span", {}, icon("signal-high"), "High"), h("span", { title: "Estimate" }, icon("ruler"), "M"), h("span", {}, icon("folder-git-2"), h("code", {}, "cobranch"))),
+h("div", { class: "issue-card-properties" }, h("span", {}, icon("signal-high"), "High"), h("span", { title: "Size" }, icon("ruler"), "M"), h("span", {}, icon("folder-git-2"), h("code", {}, "cobranch"))),
 h("div", { class: "issue-card-labels" }, pill("security", { tone: "warning" }), pill("api", { tone: "info" })),
 h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" }, "feature/push-worker"), h("span", {}, "Reviewed")));
 // epicLine leads an epic's key with the icon that tells it from an issue.

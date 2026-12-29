@@ -1,7 +1,7 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
-// sentence and a Panel; that a line which is cut says the whole of it in its tooltip, and shows a link in it that the
+// parts, a List's rows, an Event, Facts, a Hint, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
+// sentence, a Lead sentence, which says something else in place, and a Panel; that a line which is cut says the whole of it in its tooltip, and shows a link in it that the
 // keyboard reaches; and what a form's failure shows of an error, in which tone, and that the element its page placed
 // stays the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -11,8 +11,8 @@ import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice,
-  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, hint, leadSentence, listOf, listRow, mixedValue, notice,
+  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -104,7 +104,15 @@ for (const { name, drawn, markup } of [
     markup: `<div class="status-sentence status-sentence-${tone}">${statusDisc(tone, "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong> Every check passed.</p></div>` })),
   { name: "a Status sentence without a why, and an action", drawn: statusSentence("success", "circle-check", "Ready.", null, null, retry()),
     markup: `<div class="status-sentence status-sentence-success">${statusDisc("success", "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong></p>${retry().outerHTML}</div>` },
+  { name: "a Lead sentence of its lead alone", drawn: leadSentence("Two issues are open."), markup: `<p class="lead-sentence"><strong class="lead-sentence-lead">Two issues are open.</strong></p>` },
+  { name: "a Lead sentence with its rest, its section's title", drawn: leadSentence("Two people belong here.", "One was invited.", { tag: "h2" }),
+    markup: `<h2 class="lead-sentence"><strong class="lead-sentence-lead">Two people belong here.</strong><span> One was invited.</span></h2>` },
+  { name: "a Lead sentence with parts that narrow its list, one that waits for a person and a key",
+    drawn: leadSentence("Four issues are open.", [{ words: "Two are being built", key: "in_progress", href: "?q=a", "data-nav": "" }, ", ", { words: "ACME-7", href: "/7", code: true }, { words: " is blocked, " }, h("i"), { words: "and one waits", waits: true }, "."]),
+    markup: `<p class="lead-sentence"><strong class="lead-sentence-lead">Four issues are open.</strong><span> <a class="lead-sentence-part" data-key="in_progress" href="?q=a" data-nav="">Two are being built</a>, ` +
+      `<a class="lead-sentence-part lead-sentence-key" href="/7">ACME-7</a> is blocked, <i></i><span class="lead-sentence-waits">and one waits</span>.</span></p>` },
   { name: "a Well of words", drawn: well(["Merged once ", h("code", {}, "main")]), markup: `<div class="well">Merged once <code>main</code></div>` },
+  { name: "a Hint", drawn: hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four match."), markup: `<p class="hint">${icon("lightbulb").outerHTML}<span>Without <strong>Status is Blocked</strong>, four match.</span></p>` },
   { name: "a Well of code", drawn: well("a\n  b", { code: true }), markup: `<pre class="well well-code">a\n  b</pre>` },
   { name: "a Section header of a title", drawn: sectionHeader("Activity"),
     markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Activity</h2></div></header>` },
@@ -121,6 +129,18 @@ for (const { name, drawn, markup } of [
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
+
+test("a Lead sentence says something else in place, and the link that has the focus keeps it", () => {
+  const parts = (words) => ["One waits, ", { words, key: "built", href: "?built" }];
+  const el = leadSentence("Two issues are open.", parts("one is being built"));
+  document.body.append(el);
+  el.querySelector("a").focus();
+  showLead(el, "Three issues are open.", parts("two are being built"));
+  assert.deepEqual([el.textContent, document.activeElement.textContent, document.activeElement.isConnected], ["Three issues are open. One waits, two are being built", "two are being built", true]);
+  showLead(el, "No issue is open.");
+  assert.equal(el.textContent, "No issue is open.");
+  el.remove();
+});
 
 test("a line that is cut says the whole of it in its tooltip, and one that isn't, or that wraps, says nothing", async (t) => {
   const title = (row) => row.querySelector(".list-row-name"), meta = (row) => row.querySelector(".list-row-meta");

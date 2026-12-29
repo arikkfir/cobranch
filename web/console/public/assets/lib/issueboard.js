@@ -56,7 +56,6 @@ export function issueBoard({ org, ...options }) {
 // where they are. With first, it answers once the first cells' cards have shown.
 async function sync(t, first = false) {
   const { answer } = t;
-  t.onCount(answer.count);
   const wanted = new Map();
   if (!answer.count) {
     t.board = null;

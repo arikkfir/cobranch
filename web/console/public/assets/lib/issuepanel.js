@@ -239,7 +239,7 @@ function sharedFacts(p, issues) {
   };
   const listRow = (label, property, offered = propertyChoices[property]) => row(label, property, property, (value, choose) => choiceItems(property, offered, value, choose));
   const agents = choices.agents.filter((a) => issues.every((i) => (can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id));
-  return [listRow("Status", "status", statusChoices), listRow("Priority", "priority"), listRow("Estimate", "estimate"),
+  return [listRow("Status", "status", statusChoices), listRow("Priority", "priority"), listRow("Size", "estimate"),
     row("Assignee", "assignee", "assigneeID", (assigneeID, choose) => assigneeItems({ members: choices.members, agents }, assigneeID, choose)),
     labelsRow(p, issues),
     issues.some((i) => i.kind === "epic") ? null : row("Epic", "epic", "epicNumber", (epicNumber, choose) => epicItems(choices.epics, epicNumber, choose))];

@@ -32,7 +32,7 @@ import { unclaimedAvatar } from "./ui/people.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its cells' menus: show(shown, q) draws it for a definition shown (lib/issueviews.js) and the search text q, and
-// answers once it shows. onCount hears how many issues it holds, or null when its read failed; empty() is what it
+// answers once it shows. empty() is what it
 // shows when it holds none; onProperties(properties) hears the columns' new order once the viewer moves one; fail shows
 // what went wrong. selection and onSelect are the issues selected (createGroups), which mark() shows again once
 // something else changed them. stop() stops following the groups.
@@ -72,7 +72,6 @@ function show(t, shown, q) {
 // once the first groups' rows have shown.
 async function sync(t, first = false) {
   const answer = t.answer;
-  t.onCount(answer.count);
   const focused = t.root.contains(document.activeElement) ? document.activeElement : null;
   const wanted = new Map();
   const blocks = !answer.count ? [t.empty()] : !t.shown.groupBy.length ? [grid(t, "Issues", [leafOf(t, wanted, [], answer.count).box])]
@@ -230,7 +229,7 @@ export function cellOf(t, i, p) {
       (choose) => statusItems({ issue: i, path: issueAPIPath(t, i), refresh: () => null }, choose));
     case "priority": return propertyCell(t, i, "Priority", [propertyIcon("priority", i.priority), issuePriorities[i.priority].word],
       (choose) => choiceItems("priority", issuePriorities, i.priority, choose));
-    case "estimate": return propertyCell(t, i, "Estimate", i.estimate === "none" ? cellNothing() : issueEstimates[i.estimate].word,
+    case "estimate": return propertyCell(t, i, "Size", i.estimate === "none" ? cellNothing() : issueEstimates[i.estimate].word,
       (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
     case "assignee": return propertyCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : cellNothing("Unassigned"),
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));

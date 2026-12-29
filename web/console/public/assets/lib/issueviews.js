@@ -15,9 +15,9 @@ export const issuePriorities = {
   low: { word: "Low", icon: "signal-low", rank: "4" },
   none: { word: "No priority", icon: "minus" },
 };
-// The estimates, smallest first: a size, not a number. A cell shows a dash for none.
+// The estimates, smallest first, which the Console calls sizes: a size, not a number. A cell shows a dash for none.
 export const issueEstimates = {
-  none: { word: "No estimate" }, xs: { word: "XS", rank: "1" }, s: { word: "S", rank: "2" }, m: { word: "M", rank: "3" },
+  none: { word: "No size" }, xs: { word: "XS", rank: "1" }, s: { word: "S", rank: "2" }, m: { word: "M", rank: "3" },
   l: { word: "L", rank: "4" }, xl: { word: "XL", rank: "5" },
 };
 // The kinds: an issue, or an epic, which holds the issues of one large piece of work.
@@ -41,7 +41,7 @@ export function agentStateOf(drive) {
 
 // propertyWords name each property of an issue that a view shows, filters, groups or sorts by.
 export const propertyWords = {
-  identifier: "Identifier", kind: "Kind", title: "Subject line", status: "Status", priority: "Priority", estimate: "Estimate", assignee: "Assignee",
+  identifier: "Identifier", kind: "Kind", title: "Subject line", status: "Status", priority: "Priority", estimate: "Size", assignee: "Assignee",
   agent: "Agent", creator: "Creator", labels: "Labels", epic: "Epic", progress: "Progress", repository: "Repository", branches: "Branches", relations: "Relations",
   blocked_by: "Blocked by",
   created: "Created", updated: "Updated", closed: "Closed", text: "Text",

@@ -123,7 +123,7 @@ export function issueFacts(page) {
   return [
     menu("Status", propertyValue("status", issue), (choose) => statusItems(page, choose)),
     listMenu("Priority", "priority"),
-    listMenu("Estimate", "estimate"),
+    listMenu("Size", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? fact("Task", [link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
       statusWord(...taskAtWork[issue.task.state])]) : null,
@@ -369,7 +369,7 @@ export function eventWords(issue, e) {
       case "description": return "edited its description";
       case "status": return "moved it to " + word(issueStatuses, c.to);
       case "priority": return "set its priority to " + word(issuePriorities, c.to);
-      case "estimate": return c.to === "none" ? "took off its estimate" : "estimated it " + word(issueEstimates, c.to);
+      case "estimate": return c.to === "none" ? "took off its size" : "sized it " + word(issueEstimates, c.to);
       case "assignee": return c.to ? "assigned " + c.to : "unassigned " + (c.from || "it");
       case "repository": return !c.to ? (c.from ? "moved it out of " + c.from : "moved it to another repository") : c.from ? "moved it from " + c.from + " to " + c.to : "moved it to " + c.to;
       case "epic": return !c.to ? "took it out of epic " + c.from : c.from ? "moved it from epic " + c.from + " to " + c.to : "put it in epic " + c.to;

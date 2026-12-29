@@ -1,13 +1,13 @@
-// Tests of what a person presses (lib/ui/actions.js): the markup of a Button of each type, an Icon button, a Link, a
-// Segmented control, a Facet, Facets, a Tile and a Filter chip in each state, their names and roles, what pressing them does,
+// Tests of what a person presses (lib/ui/actions.js): the markup of a Button of each type, an Icon button, a Title
+// menu, a Setting button, a Link, a Segmented control, a Facet, Facets, a Tile, a Filter chip and a Change note in each state, their names and roles, what pressing them does,
 // and how a button shows that it is busy. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  setIcon, showBusy, showFacetCount, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
+import { aiButton, changeNote, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+  setIcon, settingButton, showBusy, showFacetCount, showReady, showSetting, softButton, tile, titleMenu, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -46,6 +46,12 @@ for (const { name, drawn, markup } of [
     markup: `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Delete the key laptop" title="Delete" disabled>${glyph("trash-2")}</button>` },
   { name: "an Icon button that goes to a page is a link", drawn: iconButton("settings", "Settings", { href: "/settings" }),
     markup: `<a class="icon-button icon-button-ghost icon-button-28" aria-label="Settings" title="Settings" href="/settings">${glyph("settings")}</a>` },
+  { name: "a Title menu", drawn: titleMenu("All issues"), markup: `<button class="title-menu title-menu-l" type="button" aria-haspopup="menu"><span class="title-menu-words">All issues</span>${glyph("chevron-down")}</button>` },
+  { name: "a Title menu of a part of a page", drawn: titleMenu("Board", { size: "m" }), markup: `<button class="title-menu title-menu-m" type="button" aria-haspopup="menu"><span class="title-menu-words">Board</span>${glyph("chevron-down")}</button>` },
+  { name: "a Setting button", drawn: settingButton("Sort", "Newest first", { glyph: "arrow-up-down" }),
+    markup: `<button class="button button-ghost button-s" type="button">${glyph("arrow-up-down")}<span class="setting-name">Sort <span class="setting-value">Newest first</span></span></button>` },
+  { name: "a Change note", drawn: changeNote("Changed", ghostButton("Reset", { size: "xs" })),
+    markup: `<div class="change-note" role="group" aria-label="Changed"><span class="change-note-words">Changed</span><button class="button button-ghost button-xs" type="button">Reset</button></div>` },
   { name: "a Link", drawn: link("See all", "/acme/repos"), markup: `<a class="link" href="/acme/repos">See all</a>` },
   { name: "a Link in a sentence", drawn: link(h("code", {}, "main"), "/acme/web", { inSentence: true, "data-nav": "" }), markup: `<a class="link link-in-sentence" href="/acme/web" data-nav=""><code>main</code></a>` },
   { name: "a Link that its page lays out", drawn: link("#7", "/7", { class: "issue-task" }), markup: `<a class="link issue-task" href="/7">#7</a>` },
@@ -188,6 +194,12 @@ test("a press shows over the hover it comes with", () => {
 });
 
 test("a Ghost that has the focus lies on the canvas, but for the place shown and one that is on", () => {
-  const { selectorText } = rulesOf(sourceOf("ui/actions.css")).find(({ declarations }) => declarations["--action-ground"] === "var(--color-bg-canvas)");
+  const { selectorText } = rulesOf(sourceOf("ui/actions.css")).find(({ selectorText, declarations }) => selectorText.startsWith(".button-ghost") && declarations["--action-ground"] === "var(--color-bg-canvas)");
   assert.equal(selectorText, '.button-ghost:focus-visible:not([aria-current="page"], [aria-pressed="true"])');
+});
+
+test("showSetting has a Setting button say what it is set to now, and keeps its icon", () => {
+  const button = settingButton("Group", "Status", { glyph: "layers" });
+  showSetting(button, "Lanes", "Priority");
+  assert.equal(button.outerHTML, settingButton("Lanes", "Priority", { glyph: "layers" }).outerHTML);
 });

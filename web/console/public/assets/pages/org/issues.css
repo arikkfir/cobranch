@@ -1,25 +1,11 @@
-/* The issues pages' layout: the list's filters, its popovers and its empty card, New issue's card, the labels' table,
-   and an issue's page, its main column and its description beside its properties; the components draw everything
-   else. */
+/* The issues pages' layout: a view's table and board, over which lib/viewbar.css lays the view's head and bar, New issue's
+   card, the labels' table, and an issue's page, its main column and its description beside its properties; the components
+   draw everything else. */
 .new-issue { max-width: var(--form-card-width); }
 .issue-columns { display: flex; align-items: flex-start; gap: var(--space-24); }
 .issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--aside-width); }
 .issue-assign { width: 100%; }
-/* A view of the issues: the view bar, 8px between its controls and a 1x20 divider after the views menu; the filters, 12px
-   apart, the search 320px wide; then the groups, 24px apart, each a Table group 8px over its grid. */
-.issues-view-bar, .issues-filters, .issues-view-actions, .issues-conditions { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.issues-filters { gap: var(--space-12); }
-.issues-search { flex: 0 1 320px; }
-.issues-conditions { flex-wrap: wrap; }
-.issues-conditions:empty { display: none; }
-.issues-spacer { flex: 1; }
-.issues-view-divider { flex: none; width: 1px; height: 20px; background: var(--color-border-default); }
-.issues-count { color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
-/* The view bar goes on to a second line where the page is too narrow for it, as beside the conversation, its spacer down
-   to nothing: 8px between the controls around it, as between any two. */
-.issues-view-bar { flex-wrap: wrap; }
-.issues-view-bar > .issues-spacer { margin-left: calc(-1 * var(--space-8)); }
 /* The groups scroll sideways together once their columns are wider than the page, the Issue column 240px at least. */
 .issues-groups { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
 .issues-group { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
@@ -54,16 +40,6 @@
 .issue-panel-note:has(> [hidden]) { display: none; }
 .issue-panel-failure { display: block; }
 .issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-/* The view bar's popovers. */
-.issues-sort-panel { --popover-width: 420px; }
-.issues-sort-rows { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
-.issues-sort-row { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; }
-.issues-sort-row > :first-child { flex: 1; min-width: 0; }
-.issues-condition { display: flex; flex-direction: column; gap: var(--space-12); }
-.issues-condition-head { display: flex; gap: var(--space-8); }
-.issues-condition-head > * { flex: 1; min-width: 0; }
-/* As high as the statuses, the longest list that is always the same, with room for a row's focus ring around them. */
-.issues-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(9 * var(--size-control-md) + 8 * var(--space-2) + 2 * var(--space-4)); margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-12)); padding: var(--space-4); overflow-y: auto; scroll-padding-block: var(--space-4); }
 .labels-table th:nth-child(1) { width: 220px; }
 .labels-table th:nth-child(3) { width: 120px; }
 .labels-table th:nth-child(4) { width: 180px; }
@@ -95,8 +71,6 @@
     box-shadow: var(--shadow-floating); }
 }
 @media screen and (max-width: 767px) {
-  .issues-filters { flex-wrap: wrap; }
-  .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }
 /* On paper, which scrolls nowhere, the groups and the board show as far as it goes, a board as high as its cards, and what

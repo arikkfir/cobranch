@@ -178,3 +178,12 @@ test("what a phone's header leads back to", async (t) => {
     assert.deepEqual(parent(), ["ACME-1", "/acme/issues/ACME-1"]);
   });
 });
+
+test("a page whose own title says where the viewer is hides its breadcrumbs, which a phone's header still goes by", () => {
+  const trail = () => app.querySelectorAll(".app-crumbs").filter((el) => !el.closest(".app-pending")).map((el) => el.hidden);
+  address("/acme/issues");
+  page("Issues", { label: "Work", href: "/acme/work" }).draws();
+  assert.deepEqual(trail(), [false]);
+  frame({ org, can, crumbs: [{ label: "Acme", href: "/acme" }, { label: "Work", href: "/acme/work" }, { label: "Issues", trailHidden: true }], subject: null }).append(h("p", {}, "What it holds"));
+  assert.deepEqual([trail(), app.querySelector(".phone-header-parent")?.textContent], [[true], "Work"]);
+});

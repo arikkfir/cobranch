@@ -1,0 +1,255 @@
+// Tests of what stands over a view of issues: its head (lib/viewhead.js), whose title opens the views and what can be
+// done with this one, whose sentence narrows the list, and on a phone its quick choices; what its bar (lib/viewbar.js)
+// offers once the view is changed or matches nothing; and what a view says while it shows no issue (lib/viewempty.js).
+// What the sentence says is in issuesentences.test.js, and the bar's panels in viewbar.test.js. Run with
+// `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import "./support/dom.js";
+
+const { body } = document;
+globalThis.window = globalThis;
+globalThis.innerHeight = 900;
+globalThis.location = new URL("https://console.test/acme/issues");
+globalThis.history = { state: null, replaceState(state, title, address) { location.href = new URL(address, location.href).href; } };
+// phone is the window's width as the head hears of it.
+const phone = { matches: false, listeners: [], addEventListener(type, listener) { this.listeners.push(listener); }, removeEventListener(type, listener) { this.listeners = this.listeners.filter((one) => one !== listener); } };
+globalThis.matchMedia = (query) => (query.includes("max-width: 767px") ? phone : { matches: false, addEventListener() {} });
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
+globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.setInterval = () => 0;
+
+// issues are those the API holds, and calls what the Console asked it for: a view, or issues, by their filter's conditions
+// on what valueOf reads, and on their text.
+let issues, view, calls;
+const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read", "issues.write"], viewerIssuePermissions: ["issues.read", "issues.write"] };
+const valueOf = { status: (i) => i.status, assignee: (i) => (i.assignee ? "me" : "none"), agent: (i) => i.agent ?? "none", kind: (i) => i.kind };
+const met = (params) => {
+  const { match, conditions } = JSON.parse(params.get("filter") ?? '{"match":"all","conditions":[]}');
+  const checks = conditions.map((c) => (i) => (c.property === "text" ? i.title.includes(c.values[0]) : c.values.includes(valueOf[c.property](i))));
+  return issues.filter((i) => (match === "any" && checks.length ? checks.some((check) => check(i)) : checks.every((check) => check(i))));
+};
+const grouped = (list, [property, ...rest]) => (property ? [...new Set(list.map(valueOf[property]))].map((value) => {
+  const own = list.filter((i) => valueOf[property](i) === value);
+  return { value, count: own.length, ...(rest.length ? { groups: grouped(own, rest) } : {}) };
+}) : undefined);
+function answerTo(url, method) {
+  const { pathname, searchParams } = new URL(url, location.href);
+  if (pathname.endsWith("/issue-views")) return { views: [view, { id: "v2", name: "Bugs", builtIn: false, shared: true }, { id: "v3", name: "Agent work", builtIn: false, shared: false, pinned: true }] };
+  if (pathname.includes("/issue-views/")) return method === "GET" && !pathname.endsWith("/" + view.id) ? null : view;
+  const list = met(searchParams), by = searchParams.get("groupBy")?.split(",").filter(Boolean) ?? [];
+  return pathname.endsWith("/groups") ? { count: list.length, groups: grouped(list, by) ?? [] } : { issues: list.filter((i) => !searchParams.get("group") || searchParams.get("group").split(",")[0] === i.status) };
+}
+globalThis.fetch = (url, { method = "GET", body: sent } = {}) => {
+  if (String(url).includes("waitSeconds")) return new Promise(() => {});
+  calls.push({ method, path: new URL(url, location.href).pathname, sent: sent && JSON.parse(sent) });
+  const data = answerTo(String(url), method);
+  return Promise.resolve({ status: data ? 200 : 404, ok: Boolean(data), headers: { get: () => '"1"' }, json: async () => data ?? { detail: "Not found" } });
+};
+const { closeMenu } = await import("../public/assets/lib/menu.js");
+const { setMe } = await import("../public/assets/lib/state.js");
+const { issuesView } = await import("../public/assets/lib/viewbar.js");
+setMe({ id: "u1", displayName: "Noa Levi" });
+
+const issue = (number, status, more) => ({ id: "i" + number, number, identifier: "ACME-" + number, title: "Issue " + number, kind: "issue", status, priority: "none", estimate: "none", assignee: null, labels: [], repository: null,
+  createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 1, ...more });
+const settled = async () => { for (let n = 0; n < 12; n++) await new Promise((resolve) => setTimeout(resolve, 0)); };
+// show puts view v1 on the page, at address, with the filter's conditions and what else it says of itself.
+async function show({ address = "/acme/issues", conditions = [], isPhone = false, options = {}, ...said } = {}) {
+  location.href = "https://console.test" + address;
+  phone.matches = isPhone;
+  view = { id: "v1", name: "All issues", builtIn: true, ...said, definition: { layout: "table", filter: { match: "all", conditions }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } };
+  body.replaceChildren(...await issuesView({ org, can: () => true, choicesRead: Promise.resolve({ members: [], agents: [], labels: [], epics: [], repositories: [] }), viewID: "v1", ...options }));
+  await settled();
+}
+beforeEach(() => {
+  closeMenu();
+  calls = [];
+  issues = [issue(1, "in_progress", { assignee: { id: "u1", displayName: "Noa Levi" } }), issue(2, "in_progress", { agent: "needs_you" }), issue(3, "blocked"), issue(4, "todo"), issue(5, "delivered")];
+});
+const shownOf = (selector) => body.querySelectorAll(selector).filter((el) => !el.closest("[hidden]"));
+const wordsOf = (selector) => shownOf(selector).map((el) => el.textContent);
+const sentence = () => wordsOf(".lead-sentence")[0];
+const press = (el, more = {}) => { const event = { type: "click", bubbles: true, preventDefault() { this.defaultPrevented = true; }, ...more }; el.dispatchEvent(event); return Boolean(event.defaultPrevented); };
+const part = (words) => shownOf(".lead-sentence-part").find((el) => el.textContent === words);
+const conditionsShown = () => wordsOf(".filter-chip-words");
+const button = (words) => shownOf("button").find((el) => (el.getAttribute("aria-label") ?? el.textContent) === words);
+
+test("the title opens the views and what the viewer may do with this one", async (t) => {
+  const link = ["This view", "Copy link"];
+  const cases = [
+    { name: "a built-in view", want: ["Built in", "All issues", "Shared with Acme", "Bugs", "Yours", "Agent work", "", ...link] },
+    { name: "the viewer's own", said: { name: "Mine", builtIn: false, owner: { id: "u1" }, shared: false },
+      want: ["Shared with Acme", "Bugs", "Yours", "Mine", "Agent work", "", "This view", "Rename", "Pin to the Issues menu", "Share with Acme", "Copy link", "", "Delete view"] },
+    { name: "one that they share", said: { name: "Ours", builtIn: false, owner: { id: "u1" }, shared: true, pinned: true },
+      want: ["Shared with Acme", "Ours", "Bugs", "Yours", "Agent work", "", "This view", "Rename", "Unpin from the Issues menu", "Make personal", "Copy link", "", "Delete view"] },
+  ];
+  for (const { name, said, want } of cases) {
+    await t.test(name, async () => {
+      await show(said);
+      const title = body.querySelector("h1 .title-menu");
+      assert.equal(title.textContent, said?.name ?? "All issues");
+      title.click();
+      const menu = body.querySelector(".menu");
+      assert.deepEqual(menu.querySelectorAll(".menu-heading, .menu-item, .menu-divider").map((el) => el.textContent), want);
+      assert.deepEqual(menu.querySelectorAll('[aria-checked="true"]').map((el) => el.textContent), [said?.name ?? "All issues"]);
+      closeMenu();
+    });
+  }
+});
+
+test("a view that is gone says so, and its title still opens the others", async () => {
+  await show({ options: { viewID: "v9" } });
+  assert.deepEqual([wordsOf("h1"), sentence(), shownOf("a.button").map((el) => el.getAttribute("href")), shownOf(".view-bar").length],
+    [["No such view"], "This view isn’t there. Someone deleted it, or it is theirs alone.", ["/acme/issues"], 0]);
+  body.querySelector(".title-menu").click();
+  assert.deepEqual(body.querySelector(".menu").querySelectorAll(".menu-item").map((el) => el.textContent), ["All issues", "Bugs", "Agent work"]);
+});
+
+test("a part of the sentence narrows the list, and the focus goes on to its condition", async () => {
+  await show();
+  assert.equal(sentence(), "Four issues are open. Two are being built, ACME-3 is blocked, and one waits for a person.");
+  assert.equal(shownOf(".lead-sentence-key")[0].getAttribute("href"), "/acme/issues/ACME-3");
+  const built = part("Two are being built"), href = built.getAttribute("href");
+  assert.equal(press(built, { metaKey: true }), false, "a key that opens another tab leaves the link to the browser");
+  assert.deepEqual(conditionsShown(), []);
+  assert.equal(press(built), true);
+  await settled();
+  assert.deepEqual([conditionsShown(), document.activeElement.textContent], [["Status is In progress"], "Status is In progress"]);
+  assert.equal(location.pathname + location.search, href);
+  assert.equal(sentence(), "Two issues are open. Both are being built, and one waits for a person.");
+});
+
+test("the sentence follows its list, once a burst of changes is over", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const turns = async () => { for (let n = 0; n < 20; n++) await Promise.resolve(); };
+  const { viewHead } = await import("../public/assets/lib/viewhead.js");
+  const definition = { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"] };
+  const v = { org, can: () => true, repository: null, epic: null, view: { id: "v1", name: "All issues" }, views: [], saved: definition, shown: definition, q: "", path: "/acme/issues", standing: null, bar: { showStanding() {} } };
+  v.head = viewHead(v);
+  body.replaceChildren(v.head.el);
+  await v.head.read();
+  assert.match(sentence(), /^Four issues are open\./);
+  calls = [];
+  issues.pop();
+  issues.push(issue(6, "todo"), issue(7, "todo"));
+  v.head.changed();
+  t.mock.timers.tick(150);
+  v.head.changed();
+  t.mock.timers.tick(150);
+  assert.equal(calls.length, 0);
+  t.mock.timers.tick(50);
+  await turns();
+  assert.match(sentence(), /^Six issues are open\./);
+  assert.equal(calls.filter(({ path }) => path.endsWith("/groups")).length, 1);
+});
+
+test("a changed view says so, beside what can be done about it", async (t) => {
+  const cases = [
+    { name: "a built-in view", want: ["Save as new view", "Reset"] },
+    { name: "the viewer's own", said: { builtIn: false, owner: { id: "u1" }, shared: false }, want: ["Save", "Save as new view", "Reset"] },
+  ];
+  for (const { name, said, want } of cases) {
+    await t.test(name, async () => {
+      await show(said);
+      assert.deepEqual(wordsOf(".change-note"), []);
+      button("Board").click();
+      await settled();
+      assert.deepEqual([wordsOf(".change-note-words"), wordsOf(".change-note button")], [["Changed"], want]);
+      assert.deepEqual(wordsOf(".setting-name").slice(0, 1), ["Lanes None"]);
+    });
+  }
+});
+
+test("Match shows once an issue has several conditions to meet, the search among them", async () => {
+  await show({ conditions: [{ property: "status", operator: "is", values: ["todo"] }] });
+  const settings = () => wordsOf(".setting-name");
+  assert.deepEqual(settings(), ["Group None", "Sort Newest first"]);
+  button("Search issues").click();
+  const input = shownOf(".view-search input")[0];
+  assert.equal(document.activeElement, input);
+  input.value = "Issue";
+  input.dispatchEvent({ type: "input", bubbles: true });
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  await settled();
+  assert.deepEqual(settings(), ["Match All", "Group None", "Sort Newest first"]);
+  button("Match All").click();
+  body.querySelectorAll(".menu-item").find((el) => el.textContent === "Any of the conditions").click();
+  await settled();
+  assert.deepEqual([settings()[0], new URLSearchParams(location.search).get("q")], ["Match Any", "Issue"]);
+});
+
+test("Escape empties the search and gives the focus back to its icon", async () => {
+  await show({ address: "/acme/issues?q=Issue" });
+  const input = shownOf(".view-search input")[0];
+  assert.equal(input.value, "Issue");
+  input.focus();
+  input.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.deepEqual([shownOf(".view-search").length, document.activeElement.getAttribute("aria-label"), location.search], [0, "Search issues", ""]);
+});
+
+test("where nothing matches, the view says which condition to take away, and Clear all takes them all", async () => {
+  await show({ address: "/acme/issues?q=Issue+4", conditions: [{ property: "status", operator: "is", values: ["in_progress"] }] });
+  assert.deepEqual([sentence(), wordsOf(".hint")], ["No issue matches. Change the search or a condition, or clear them.", ["Without “Issue 4”, two issues match."]]);
+  button("Clear all").click();
+  await settled();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.match(sentence(), /^Four issues are open\./);
+  assert.deepEqual([conditionsShown(), button("Clear all"), shownOf(".view-search").length, document.activeElement.textContent], [[], undefined, 0, "Filter"]);
+});
+
+test("a list that holds nothing says what would fill it", async (t) => {
+  issues = [];
+  const repository = { id: "r1", slug: "web" };
+  const cases = [
+    { name: "an organization's", sentence: undefined, hero: "No issues yet. An issue says what should change and why. Assign one to an agent and it plans the work first." },
+    { name: "a repository's", options: { repository }, sentence: "No issues yet. An issue says what should change in this repository and why. Assign one to an agent and it plans the work first." },
+    { name: "an epic's", options: { epic: { number: 7, identifier: "ACME-7" } }, sentence: "No issue yet. Add a new one, or one that exists: the epic then takes its status from its issues, and shows how many are delivered." },
+    { name: "of epics", conditions: [{ property: "kind", operator: "is", values: ["epic"] }], sentence: "No epics yet. An epic holds the issues of one large piece of work, says why they exist, and shows how far the whole is." },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      issues = [];
+      await show(c);
+      assert.deepEqual([sentence(), wordsOf("h1.hero, .hero")[0], shownOf(".view-bar").length, wordsOf(".hint")], [c.sentence, c.hero, 0, []]);
+    });
+  }
+});
+
+test("the first issue brings an organization's title and bar back", async () => {
+  issues = [];
+  await show();
+  assert.deepEqual([shownOf(".line-of-stops").length, shownOf("a.view-new").map((el) => el.getAttribute("href"))], [1, ["/acme/issues/new"]]);
+  issues = [issue(1, "todo")];
+  phone.listeners.at(-1)(); // a head counts again as the window's width changes
+  await settled();
+  assert.deepEqual([wordsOf("h1"), sentence(), shownOf(".view-bar").length], [["All issues"], "One issue is open. It hasn’t started.", 1]);
+});
+
+test("a phone's quick choices narrow the list, and are no change to keep", async () => {
+  await show({ isPhone: true });
+  const choices = () => shownOf(".facet").map((el) => [el.textContent, el.getAttribute("aria-pressed")]);
+  assert.equal(sentence(), "Four issues are open. One waits for a person.");
+  assert.deepEqual(choices(), [["Needs you1", "false"], ["Mine1", "false"], ["Working0", "false"], ["All5", "true"]]);
+  shownOf(".facet")[0].click();
+  await settled();
+  assert.deepEqual([choices()[0], choices()[3], conditionsShown(), wordsOf(".change-note")], [["Needs you1", "true"], ["All5", "false"], [], []]);
+  assert.match(location.search, /needs_you/);
+  shownOf(".facet")[2].click();
+  await settled();
+  assert.deepEqual([wordsOf(".hint"), sentence()], [["No agent works on these issues."], "Four issues are open. One waits for a person."]);
+  shownOf(".facet")[3].click();
+  await settled();
+  assert.deepEqual([choices()[3], location.search], [["All5", "true"], ""]);
+});
+
+test("a wide window has no quick choices, and shows as a condition what a phone's asked for", async () => {
+  await show({ isPhone: true });
+  shownOf(".facet")[0].click();
+  phone.matches = false;
+  phone.listeners.at(-1)();
+  await settled();
+  assert.deepEqual([shownOf(".facet").length, conditionsShown(), wordsOf(".change-note-words")], [0, ["Agent is Needs you"], ["Changed"]]);
+});
