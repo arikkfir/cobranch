@@ -1,6 +1,6 @@
 // Tests of what the Console's pages give the builders of the family Code (lib/ui/code.js): a file's page its blame, the
 // lines its reader picks and the files that Go to file finds (lib/code.js), a change its comment buttons (lib/diff.js), a run its log's times
-// (lib/run.js), a task its tools' calls (lib/task.js), and a message the ground of its diagrams (lib/chat.js). Run with
+// (lib/run.js), a task its tools' calls (lib/transcript.js), and a message the ground of its diagrams (lib/chat.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -33,7 +33,7 @@ const { h } = await import("../public/assets/lib/dom.js");
 const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { addLines } = await import("../public/assets/lib/run.js");
-const { transcriptCard } = await import("../public/assets/lib/task.js");
+const { transcriptCard } = await import("../public/assets/lib/transcript.js");
 const { threadBoard } = await import("../public/assets/lib/chat.js");
 
 // settled lets what the page asked its API arrive.
