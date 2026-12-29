@@ -72,7 +72,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), overlaySpecimens(section, grid), tooltips(), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -226,10 +226,6 @@ h("div", { class: "issue-card-branch" }, icon("git-branch"), h("a", { href: "#" 
 const epicLine = (key) => { const el = icon("boxes", "Epic"); el.className += " epic-icon"; return [el, keyLink(key)]; };
 // progress is how far an epic is, as a card shows it.
 const progress = progressMeter({ deliveredCount: 2, issueCount: 5 });
-
-const tooltips = () => section("Tooltip", "A one-line label on hover or focus, for an icon button or a truncated value.", [["Tooltip", ".tooltip [data-tooltip]"]],
-  h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
-    iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
 const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },

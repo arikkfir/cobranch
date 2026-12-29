@@ -136,7 +136,7 @@ test("a code chip shows on the ground of what holds it, light and dark", async (
 });
 
 test("what opens over a page lies on an opaque ground, so that nothing beneath it shows through", async (t) => {
-  for (const holder of [".menu", ".popover", ".dialog"]) {
+  for (const holder of [".menu", ".popover", ".tooltip", ".dialog"]) {
     await t.test(holder, () => {
       for (const theme of [light, dark]) assert.equal(colour(tokenOf("overlay", holder, "background"), theme)[3], 1);
     });
@@ -153,6 +153,7 @@ test("the text of what opens over a page passes AA, on a row pointed at too", as
     { name: "a menu's heading", text: ".menu-heading", holder: ".menu" },
     { name: "a menu's note", text: ".menu-note", holder: ".menu" },
     { name: "a popover", text: ".popover", holder: ".popover" },
+    { name: "a tooltip", text: ".tooltip", holder: ".tooltip" },
     { name: "a dialog's title", text: ".dialog-title", holder: ".dialog" },
     { name: "a dialog's body", text: ".dialog-body", holder: ".dialog" },
     { name: "what a dialog asks", text: ".dialog-body > p", holder: ".dialog" },

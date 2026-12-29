@@ -187,16 +187,6 @@ a.row-branch:hover { text-decoration: underline; }
 :is(.resize-handle:hover, .resize-handle-dragged) > .resize-handle-grip { background: var(--color-border-focus); }
 .resize-handle:focus-visible > .resize-handle-grip { box-shadow: var(--shadow-focus-ring); }
 
-/* Tooltip: a one-line label on hover or focus, for an icon button or a truncated value. .tooltip draws one; an element
-   with data-tooltip shows its value below itself. */
-.tooltip, [data-tooltip]:is(:hover, :focus-visible)::after {
-  padding: var(--space-4) var(--space-8); border-radius: var(--radius-md);
-  background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-small-regular); white-space: nowrap; pointer-events: none;
-}
-.tooltip { display: inline-block; }
-[data-tooltip] { position: relative; }
-[data-tooltip]:is(:hover, :focus-visible)::after { content: attr(data-tooltip); position: absolute; top: calc(100% + var(--space-4)); left: 50%; z-index: var(--layer-part); translate: -50% 0; }
-
 /* Filters: the row over a list or table: a 320px Search field on the left, and its controls, then its count in Caption,
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }

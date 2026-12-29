@@ -5,10 +5,10 @@
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { states } from "./specimens.js";
-import { secondaryButton, showBusy, valueButton } from "./ui/actions.js";
+import { iconButton, secondaryButton, showBusy, valueButton } from "./ui/actions.js";
 import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "./ui/forms.js";
-import { choicesButton, choicesValue, dialog, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving } from "./ui/overlay.js";
+import { choicesButton, choicesValue, dialog, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving, tooltip } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, principal } from "./ui/people.js";
 import { key } from "./ui/status.js";
 
@@ -97,10 +97,11 @@ export const overlaySpecimens = (section, grid) => [
       ["Button, closed", statusButton()], ["Button, open", h("div", { class: "specimens-opened" }, openedButton(), menu("Status", statusRows()))], ["Button, saving", savingButton()]),
     h("div", { class: "specimens-row" }, menuButton(secondaryButton("Open a menu", { menu: true }), branchRows), menuButton(secondaryButton("Open it on a hover too", { menu: true }), branchRows, { hover: true }), moreButton("More for ACME-2", branchRows),
       choicesButton(secondaryButton("Labels", { menu: true }), roles(), () => {}, { name: "Labels" }), choicesValue({ choices: roles(), empty: "No role", save: waited, keepOne: true, why: "A member keeps at least one role", "aria-label": "Roles: change them" }))),
-  section("Popovers", "A Popover is what a button opens for what isn’t a list of rows: a few fields that change the page as they change, or a value to copy. Its first field has the focus, and Escape or a press outside closes it.",
-    [["Popover", "popover() popoverButton() openPopover()"]],
-    states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())]),
-    h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }))),
+  section("Popovers and tooltips", "A Popover is what a button opens for what isn’t a list of rows: a few fields that change the page as they change, or a value to copy. Its first field has the focus, and Escape or a press outside closes it. A Tooltip names an icon button, says what a number means, or gives whole what is cut: whatever has a title shows one, 4 below it, once a mouse rests there or the keyboard reaches it. It stays while the pointer is on either, Escape puts it away, and that of a menu’s row stands beside the menu. What someone must know is never said there alone.",
+    [["Popover", "popover() popoverButton() openPopover()"], ["Tooltip", "tooltip()"]],
+    states(["Popover, fields", popover("Group", grouping())], ["Popover, a value", popover("Clone website", address())],
+      ["Tooltip, short", tooltip("Tooltip")], ["Tooltip, long", tooltip("What a number means, or why a thing stands as it does, on as many lines as it takes: at most 320 wide.")]),
+    h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }), iconButton("copy", "Copy the SHA", { type: "outlined", size: 32 }), h("span", { class: "specimens-head" }, "Rest on the button, or reach it with Tab"))),
   section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone.",
     [["Dialog", "dialog() openDialog() ask()"], ["Kind=Full size", "fullSizeDialog()"]],
     states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],

@@ -208,9 +208,9 @@ function drawnData() {
     groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, open: true, toggle() {} })];
 }
 function drawnOverlays() {
-  const { dialog, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover } = overlay;
+  const { dialog, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, tooltip } = overlay;
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
-    popover("Clone", []), ...[false, true].map((wide) => dialog({ title: "Invite someone", action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
+    popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
 }
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder

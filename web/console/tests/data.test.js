@@ -24,7 +24,7 @@ const headMarkup = (label, amount, rest) => `<div class="meter-head"><span class
 
 const figureMarkup = (label, value, note, labelTag = "span") => `<div class="figure"><${labelTag} class="figure-label">${label}</${labelTag}> <span class="figure-line"><span class="figure-value">${value}</span>${note}</span></div>`;
 const barsMarkup = (label, total, body, labelTag) => `<div class="bars" role="group" aria-label="${label}">${figureMarkup(label, total, ` <span class="figure-note">in 3 days</span>`, labelTag)}${body}</div>`;
-const dayMarkup = (says, tabindex, height, parts) => `<span class="bars-day" role="img" aria-label="${says}" data-tooltip="${says}" tabindex="${tabindex}" style="--day-height: ${height}%">${parts}</span>`;
+const dayMarkup = (says, tabindex, parts) => `<span class="bars-day" role="img" aria-label="${says}" data-tooltip="${says}" tabindex="${tabindex}">${parts}</span>`;
 // threeDays are three days with amounts tasks.
 const threeDays = (...amounts) => ["1 Dec", "2 Dec", "Today"].map((name, i) => ({ name, amount: amounts[i], says: amounts[i] + " tasks" }));
 
@@ -65,15 +65,15 @@ for (const { name, drawn, markup } of [
   { name: "a Figure whose note says what is wrong", drawn: figure("Branches ready", "3", "2 blocked", { tone: "warning" }), markup: figureMarkup("Branches ready", "3", ` <span class="figure-note tone-warning">2 blocked</span>`) },
   { name: "a Figure whose label titles a part of its page", drawn: figure("Open issues", "9", null, { headingLevel: 2 }), markup: figureMarkup("Open issues", "9", "", "h2") },
   { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
-    markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, "100.0", `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
-      `${dayMarkup("2 Dec · 0 tasks", -1, "0.0", `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, "50.0", `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +
+    markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
+      `${dayMarkup("2 Dec · 0 tasks", -1, `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +
       `<div class="bars-axis"><span>1 Dec</span><span>Today</span></div></div>`) },
   { name: "Bars whose label titles a part of its page", drawn: bars("Tasks per day", "0", "in 3 days", threeDays(0).slice(0, 1), { headingLevel: 2 }),
     markup: barsMarkup("Tasks per day", "0", `<div class="bars-lone"><span class="bars-lone-value">0 tasks</span> <span>1 Dec</span></div>`, "h2") },
   { name: "Bars of two series that stand on each other", drawn: bars("Commits", "8", "in 3 days", [{ name: "1 Dec", amounts: [3, 1], says: "4" }, { name: "Today", amounts: [0, 4], says: "4" }],
     { stack: [{ tone: "inverse", words: "3 by people" }, { tone: "ai", words: "5 by agents", agent: true }] }),
   markup: barsMarkup("Commits", "8", `<div class="bars-days"><div class="bars-plot">` +
-      dayMarkup("1 Dec · 4", -1, "100.0", `<span class="bars-part tone-inverse" style="height: 75.0%"></span><span class="bars-part tone-ai" style="height: 25.0%"></span>`) + dayMarkup("Today · 4", 0, "100.0", `<span class="bars-part tone-ai" style="height: 100.0%"></span>`) +
+      dayMarkup("1 Dec · 4", -1, `<span class="bars-part tone-inverse" style="height: 75.0%"></span><span class="bars-part tone-ai" style="height: 25.0%"></span>`) + dayMarkup("Today · 4", 0, `<span class="bars-part tone-ai" style="height: 100.0%"></span>`) +
       `</div><div class="bars-axis"><span>1 Dec</span><span>Today</span></div><div class="bars-legend"><span class="bars-key tone-inverse">3 by people</span><span class="bars-key bars-key-agent tone-ai">5 by agents</span></div></div>`) },
   ...[["one day alone", threeDays(0, 2, 0), "2 tasks", "2 Dec"], ["no day", threeDays(0, 0, 0), "0 tasks", "1 Dec – Today"], ["no day, of one", threeDays(0).slice(0, 1), "0 tasks", "1 Dec"]].map(([valued, days, says, when]) => ({ name: "Bars where " + valued + " has a value",
     drawn: bars("Tasks per day", "2", "in 3 days", days), markup: barsMarkup("Tasks per day", "2", `<div class="bars-lone"><span class="bars-lone-value">${says}</span> <span>${when}</span></div>`) })),
@@ -143,14 +143,6 @@ test("the arrow keys, Home and End move between the days of Bars, which stays on
       assert.deepEqual([days.indexOf(document.activeElement), days.map((day) => day.getAttribute("tabindex")), prevented], [want, days.map((_, i) => (i === want ? "0" : "-1")), taken]);
     });
   }
-});
-
-test("a day near both ends of a short chart keeps its tooltip over its bar", () => {
-  const ends = rulesOf(sourceOf("ui/data.css")).map(({ selectorText }) => selectorText).filter((selectorText) => /^\.bars-day:nth-(last-)?child/.test(selectorText));
-  assert.deepEqual(ends, [
-    ".bars-day:nth-child(-n + 5):not(:nth-last-child(-n + 5)):is(:hover, :focus-visible)::after",
-    ".bars-day:nth-last-child(-n + 5):not(:nth-child(-n + 5)):is(:hover, :focus-visible)::after",
-  ]);
 });
 
 test("a table that scrolls with nothing to focus in it takes the focus, under its name", () => {

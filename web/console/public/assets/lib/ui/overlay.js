@@ -1,7 +1,8 @@
 // What opens over a page and goes away again, as Figma's Components page draws it (ui/overlay.css): a Menu with its rows,
-// headings, dividers and notes, the Menu button that opens it, a Popover and a Dialog. Every page draws them here, so a
-// change to their markup is one change. What a button opens, where it stands and what the keys do in it is lib/menu.js's,
-// which these give it to; lib/dialog.js opens the dialogs and runs what they do.
+// headings, dividers and notes, the Menu button that opens it, a Popover, a Tooltip and a Dialog. Every page draws them
+// here, so a change to their markup is one change. What a button opens, where it stands and what the keys do in it is
+// lib/menu.js's, which these give it to; lib/dialog.js opens the dialogs and runs what they do, and lib/tooltip.js shows
+// the tooltips.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
@@ -129,6 +130,9 @@ export function choicesValue({ choices, save, empty, align, keepOne, why, name, 
   const button = valueButton(names(choices.filter((c) => c.checked)), { size: "xs", menu: true, ...attrs });
   return choicesButton(button, choices, (added, removed, picked) => showSaving(button, names(picked), save(added, removed)), { align, keepOne, why, name });
 }
+
+// tooltip is a Tooltip, which names an icon, says what a number means or gives whole what is cut.
+export const tooltip = (words, attrs) => h("div", { class: "tooltip", role: "tooltip", ...attrs }, words);
 
 let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
 

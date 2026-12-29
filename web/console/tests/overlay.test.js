@@ -1,7 +1,7 @@
 // Tests of what opens over a page (lib/ui/overlay.js): the markup of a Menu, its rows and what sets them apart, a
-// Popover and a Dialog in each state, and the names and roles they give to assistive technology; what each button opens;
-// and how a menu of several choices saves them. How a menu opens, moves and closes is in menu.test.js, and a dialog in
-// dialog.test.js. Run with `node --test web/console/tests/`.
+// Popover, a Tooltip and a Dialog in each state, and the names and roles they give to assistive technology; what each
+// button opens; and how a menu of several choices saves them. How a menu opens, moves and closes is in menu.test.js, a
+// dialog in dialog.test.js and a tooltip in tooltip.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -10,7 +10,8 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { failure } from "../public/assets/lib/ui/containers.js";
-import { choicesButton, choicesValue, dialog, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving } from "../public/assets/lib/ui/overlay.js";
+import { choicesButton, choicesValue, dialog, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving,
+  tooltip } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
 const glyph = (name) => icon(name).outerHTML;
@@ -44,6 +45,7 @@ for (const { name, drawn, markup } of [
   { name: "a Menu that its page lays out", drawn: menu("Views", [], { class: "issues-views" }), markup: `<div class="menu issues-views" role="menu" aria-label="Views" tabindex="-1"></div>` },
   { name: "a Popover", drawn: popover("Clone", "Its address"), markup: `<div class="popover" role="dialog" aria-label="Clone" tabindex="-1">Its address</div>` },
   { name: "a Popover that its page sets the width of", drawn: popover("Clone", [], { class: "clone-ways" }), markup: `<div class="popover clone-ways" role="dialog" aria-label="Clone" tabindex="-1"></div>` },
+  { name: "a Tooltip", drawn: tooltip("Copy", { popover: "manual" }), markup: `<div class="tooltip" role="tooltip" popover="manual">Copy</div>` },
   { name: "a button that opens a Menu", drawn: menuButton(ghostButton("Sort"), () => []), markup: `<button class="button button-ghost button-s" type="button" aria-haspopup="menu" aria-expanded="false">Sort</button>` },
   { name: "the button of what else can be done", drawn: moreButton("More for web", () => []),
     markup: `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="More for web" title="More" aria-haspopup="menu" aria-expanded="false">${glyph("ellipsis")}</button>` },

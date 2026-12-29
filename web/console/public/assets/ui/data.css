@@ -122,17 +122,12 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .bars { display: grid; gap: var(--space-12); min-width: 0; }
 .bars-days { display: grid; gap: var(--space-8); }
 .bars-plot { display: flex; gap: var(--space-2); height: 96px; }
-.bars-day { position: relative; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
+.bars-day { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; gap: 1px; min-width: 0; }
 .bars-part { flex: none; min-height: 3px; border-radius: var(--radius-2xs); background: var(--tone-solid); }
 .bars-part-past { opacity: 0.42; }
 .bars-part-none { background: var(--color-bg-sunken); }
 .bars-day:focus-visible { box-shadow: none; }
 .bars-day:is(:hover, :focus-visible) > .bars-part { opacity: 1; }
-/* A focused day looks as one that is pointed at, its tooltip over its bar, and within the plot where the bar is near its start or its end.
-   In a chart of few days a bar is near both, and its tooltip stays over it. */
-.bars-day:is(:hover, :focus-visible)::after { top: auto; bottom: calc(var(--day-height) + var(--space-6)); }
-.bars-day:nth-child(-n + 5):not(:nth-last-child(-n + 5)):is(:hover, :focus-visible)::after { left: 0; translate: none; }
-.bars-day:nth-last-child(-n + 5):not(:nth-child(-n + 5)):is(:hover, :focus-visible)::after { right: 0; left: auto; translate: none; }
 .bars-axis { display: flex; justify-content: space-between; gap: var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .bars-legend { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); }
 .bars-key { --mark-radius: var(--radius-full); display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-muted); font: var(--text-caption-regular); }

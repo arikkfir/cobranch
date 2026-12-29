@@ -1,6 +1,6 @@
 /* Overlays: what opens over a page and goes away again, as Figma's Components page draws it. Each component is one class
-   named after it: Menu, Menu item, Menu heading, Menu divider, Menu note, Popover and Dialog. A Menu button is a button of
-   ui/actions.css. The builders of lib/ui/overlay.js write these classes, and no page does. All lie on opaque
+   named after it: Menu, Menu item, Menu heading, Menu divider, Menu note, Popover, Tooltip and Dialog. A Menu button is a
+   button of ui/actions.css. The builders of lib/ui/overlay.js write these classes, and no page does. All lie on opaque
    grounds, so that they read alike over anything. */
 
 /* The layers of a page, the lowest first, each over all that the ones before it hold. Every z-index of the Console is one
@@ -57,6 +57,13 @@
 }
 .popover:focus { outline: none; }
 
+/* Tooltip. The one that lib/tooltip.js shows is a popover of the browser's, which has a look of its own to undo. */
+.tooltip {
+  box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 2 * var(--space-8)); margin: 0; padding: var(--space-6) var(--space-10); border: 0; border-radius: var(--radius-md);
+  background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-caption-medium); overflow-wrap: anywhere;
+}
+.tooltip[popover] { inset: auto; }
+
 /* Dialog: a question or a few fields over the page, on the scrim. Its title and its actions stay, and its body scrolls
    between them, under a line where more of it is hidden: a part of the body's own ground covers each line while nothing
    is. */
@@ -84,7 +91,7 @@
 
 /* They come in, for whoever doesn't ask for less motion, and go at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .menu, .popover { animation: overlay-in var(--duration-fast) var(--easing-out); }
+  .menu, .popover, .tooltip { animation: overlay-in var(--duration-fast) var(--easing-out); }
   .dialog[open] { animation: dialog-in var(--duration-slow) var(--easing-out); }
   .dialog::backdrop { animation: overlay-in var(--duration-slow) var(--easing-out); }
 }
