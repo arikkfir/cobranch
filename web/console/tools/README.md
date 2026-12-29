@@ -84,7 +84,7 @@ node web/console/tools/shots/shots.js after issues
 node web/console/tools/shots/shots.js after issues --width 390 --height 844    # a phone
 ```
 
-- **A set** is a line of `shots/pages.json`: the pages' paths, and the demo user who sees them, or `null` for a visitor. With `"paneOpen": true`, its pages show with the conversation pane open. A page that needs a picture and has none goes there.
+- **A set** is a line of `shots/pages.json`: the pages' paths, and the demo user who sees them, or `null` for a visitor. A path has `*` in place of an ID, which each stack makes anew: `/orchard/storefront/environments/*` is the first environment that the page above it links to. With `"paneOpen": true`, its pages show with the conversation pane open. A page that needs a picture and has none goes there.
 - **A picture** is taken once the page says it is drawn, in a browser that has seen no other page. A page that isn't drawn within 30 seconds, or that throws an error, leaves no picture, and fails the run once the others are taken.
 
 ### Where pictures live
@@ -95,7 +95,7 @@ node web/console/tools/shots/shots.js after issues --width 390 --height 844    #
 | `<page>-<width>x<height>-<light or dark>-figma.png` | Its Figma screen, exported at 1x under this name; `shots.js sheet <set>` then lays the sheets out again |
 | `<page>-<width>x<height>.png` | The sheet: Figma, before and after side by side, light above dark, at full size |
 
-`<page>` is the path with a hyphen for whatever isn't a letter or a digit, `acme-issues-ACME-2`, and `root` for `/`.
+`<page>` is the path with a hyphen for whatever isn't a letter or a digit, `acme-issues-ACME-2`, `id` for a `*`, and `root` for `/`.
 
 Git ignores `pictures/`: every branch would add megabytes that every clone then keeps. A branch's sheets are files on its issue, open to whoever reads the issue, and its description shows each one, linked to itself so that it opens at full size: `[![Issues, Figma beside before and after](<address>)](<address>)`. Only a picture that a design page shows is committed, beside that page.
 

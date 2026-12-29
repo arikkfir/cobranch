@@ -59,7 +59,7 @@ const browser = await chromium.launch();
 try {
   const storageState = step === "sheet" ? null : await signIn(browser, user);
   for (const path of paths) {
-    const name = (path.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "root") + `-${viewport.width}x${viewport.height}`;
+    const name = (path.replace("*", "id").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "root") + `-${viewport.width}x${viewport.height}`;
     const pictureOf = (scheme, kind) => join(directory, `${name}-${scheme}-${kind}.png`);
     for (const scheme of step === "sheet" ? [] : schemes) {
       try {

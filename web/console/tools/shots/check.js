@@ -31,9 +31,10 @@ const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website" }).flat
     .filter((file) => file.endsWith(".js")).map((file) => `${parentPath}/${file.slice(0, -".js".length)}`.replace(/\/index$/, "")));
 
 // movedPaths are the modules' paths that lead to another page, each with that page's: one that moved, or one of something,
-// such as a commit, which its path alone doesn't name. pages.json opens the pages of something that the demo data has,
-// a task's by its number: * is its agent's ID, which each stack makes anew.
+// such as a commit, which its path alone doesn't name. pages.json opens the pages of something that the demo data has: an
+// agent's by its username, a task's and an archived branch's by their numbers. * is an ID, which each stack makes anew.
 const movedPaths = {
+  "/@builder": "/orchard/agents/*",
   "/acme/api-keys": "/acme/settings/api-keys",
   "/acme/members": "/acme/settings/members",
   "/acme/roles": "/acme/settings/roles",
@@ -45,6 +46,7 @@ const movedPaths = {
   "/acme/website/changes": "/acme/website",
   "/acme/website/commit": "/acme/website",
   "/acme/website/secrets": "/acme/website/settings/secrets",
+  "/orchard/storefront/6": "/orchard/storefront/archived/*",
   "/orchard/tasks/9": "/orchard/agents/*/tasks/9",
 };
 
@@ -60,6 +62,9 @@ function unstyledElements(properties) {
     return doc.defaultView.getComputedStyle(element)[property] === value;
   }).map(([selector]) => selector);
 }
+
+// withoutIDs is path with a * for each ID in it, which a stack may make anew.
+const withoutIDs = (path) => path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "*");
 
 // styleVariables runs in the page: the custom properties that it and the documents in its frames define, and those they
 // use without a fallback, each with where. One with no value isn't defined: a frame gets every token its style names
@@ -100,7 +105,7 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen 
     });
     await open(page, path);
     drawn = true;
-    if (page.url().replace(/(?<=\/agents\/)[0-9a-f-]{36}/, "*") !== consoleURL + (movedPaths[path] ?? path)) problems.push("showed " + page.url());
+    if (withoutIDs(page.url().slice(consoleURL.length)) !== withoutIDs(movedPaths[path] ?? path)) problems.push("showed " + page.url());
     const missingRoles = [];
     for (const role of pathsOutsideShell.includes(path) ? ["main"] : ["banner", "navigation", "main"]) {
       if (await page.getByRole(role).count() === 0) missingRoles.push(role);

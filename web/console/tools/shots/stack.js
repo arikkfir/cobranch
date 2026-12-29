@@ -26,15 +26,28 @@ function pageDrawn() {
   return Boolean(document.querySelector("#app main")?.childElementCount) && whole(document);
 }
 
+// addressOf answers path with an ID in place of its *, since each stack makes its IDs anew: that of the first of its
+// kind which the page above it links to, as /orchard/storefront/environments does for /orchard/storefront/environments/*.
+async function addressOf(context, path) {
+  const [listPath, rest] = path.split("/*");
+  if (rest === undefined) return path;
+  const page = await context.newPage();
+  await page.goto(consoleURL + listPath);
+  const href = await page.locator(`a[href^="${listPath}/"]`).first().getAttribute("href");
+  await page.close();
+  return listPath + "/" + href.slice(listPath.length + 1).split(/[/?#]/)[0] + rest;
+}
+
 // open opens the Console's page at path and answers once it is drawn and still two frames later, with no read in
 // flight that would draw more of it. A read that waits for a change (waitSeconds, or a stream) says nothing of that.
 export async function open(page, path) {
+  const address = await addressOf(page.context(), path);
   const reads = new Set();
   page.on("request", (r) => {
     if (!new URL(r.url()).searchParams.has("waitSeconds") && r.headers().accept !== "text/event-stream") reads.add(r);
   });
   for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => reads.delete(r));
-  await page.goto(consoleURL + path);
+  await page.goto(consoleURL + address);
   const deadline = Date.now() + drawTimeoutMs;
   for (let drawnCount = 0; drawnCount < 2;) {
     if (Date.now() > deadline) throw new Error("not drawn within " + drawTimeoutMs / 1000 + " s, reading " + ([...reads].map((r) => r.url()).join(" ") || "nothing"));
