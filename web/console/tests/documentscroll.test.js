@@ -38,6 +38,13 @@ test("the focus moving into the shell leaves the page where it is", async (t) =>
   }
 });
 
+// What is fixed takes no room by itself.
+test("the page leaves the conversation its room beside it, and none once a narrow window has it over the page", () => {
+  const room = rules.filter(({ selectorText }) => selectorText === ".app-body:has(> .app-pane:not([hidden]))").map(({ declarations }) => declarations["padding-right"]);
+  assert.deepEqual(room, ["var(--pane-width)", "0"]);
+  assert.equal(rules.find(({ selectorText }) => selectorText === ".app-pane").declarations.width, "var(--pane-width)");
+});
+
 test("nothing of the shell's frame scrolls, or is as high as the window at most", () => {
   const frame = ["body.app-body-shell", ".app", ".app-main", ".app-body", ".app-content"];
   const found = rules.filter(({ selectorText, declarations }) => frame.includes(selectorText) && Object.keys(declarations).some((name) => /^(overflow.*|height|max-height|contain|transform)$/.test(name)));
