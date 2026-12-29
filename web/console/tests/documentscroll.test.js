@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
-import { rulesOf, sourceOf } from "./support/stylesheet.js";
+import { blocksOf, rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const sheets = readdirSync(new URL("../public/assets/", import.meta.url), { recursive: true }).filter((path) => path.endsWith(".css") && !/^(vendor|frames)\//.test(path));
 const rules = sheets.flatMap((path) => rulesOf(sourceOf(path)).map((rule) => ({ path, ...rule })));
@@ -41,10 +41,16 @@ test("the focus moving into the shell leaves the page where it is", async (t) =>
 });
 
 // What is fixed takes no room by itself.
-test("the page leaves the conversation its room beside it, and none once a narrow window has it over the page", () => {
-  const room = rules.filter(({ selectorText }) => selectorText === ".app-body:has(> .app-pane:not([hidden]))").map(({ declarations }) => declarations["padding-right"]);
-  assert.deepEqual(room, ["var(--pane-width)", "0"]);
+test("the page leaves the conversation its room beside it on a screen, and none on paper or once a narrow window has it over the page", () => {
+  const roomMaking = blocksOf(sourceOf("lib/shell.css")).filter((block) => block.includes("padding-right: var(--pane-width)"));
+  assert.deepEqual(roomMaking, ["@media screen and (min-width: 1101px) { .app-body:has(> .app-pane:not([hidden])) { padding-right: var(--pane-width); } }"]);
   assert.equal(rules.find(({ selectorText }) => selectorText === ".app-pane").declarations.width, "var(--pane-width)");
+});
+
+test("what is over the page isn't on its print", () => {
+  const unprinted = ["ui/shell.css", "lib/shell.css"].flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print"))
+    .flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1))).filter(({ declarations }) => declarations.display === "none").flatMap(({ selectorText }) => selectorText.split(", "));
+  assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-pane", ".app-popover"]);
 });
 
 test("nothing of the shell's frame scrolls, or is as high as the window at most", () => {
