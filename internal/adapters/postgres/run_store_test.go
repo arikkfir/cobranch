@@ -389,6 +389,73 @@ func TestRunStoreEndsNoPodRunItsAnnotationReports(t *testing.T) {
 	}
 }
 
+// TestRunStoreKeepsWhatAJobSaid ends a run whose job set its annotation's summary and link while it ran, or didn't: what
+// it said stays on the annotation and on the run, ahead of why a run failed.
+func TestRunStoreKeepsWhatAJobSaid(t *testing.T) {
+	t.Parallel()
+	const report = "https://example.com/report"
+	long, cut := strings.Repeat("é", code.MaxAnnotationSummary), strings.Repeat("é", code.MaxAnnotationSummary-19)+"…"
+	tests := []struct {
+		name, summary, link  string
+		state                jobs.State
+		reason, want, wanted string
+	}{
+		{name: "passed", summary: "312 tests passed", link: report, state: jobs.StateSucceeded, reason: "succeeded", want: "312 tests passed"},
+		{name: "a name in lower case", summary: "npm audit found nothing", state: jobs.StateSucceeded, reason: "succeeded", want: "npm audit found nothing"},
+		{name: "failed", summary: "2 of 309 tests failed", link: report, state: jobs.StateFailed, reason: "container main exited 1: Error",
+			want: "2 of 309 tests failed. Container main exited 1: Error"},
+		{name: "a full stop of its own", summary: "2 of 309 tests failed.", state: jobs.StateFailed, reason: "its pod vanished",
+			want: "2 of 309 tests failed. Its pod vanished"},
+		{name: "more than fits beside the reason", summary: long, state: jobs.StateFailed, reason: "its pod vanished", want: cut + " Its pod vanished"},
+		{name: "a link alone", link: report, state: jobs.StateSucceeded, reason: "succeeded", want: "succeeded", wanted: "Succeeded"},
+		{name: "nothing", summary: summaryRunning, state: jobs.StateFailed, reason: "its pod vanished", want: "its pod vanished", wanted: "Its pod vanished"},
+		{name: "nothing, once its pod couldn't start", summary: prefixCantStart + "no room", state: jobs.StateFailed, reason: "its pod vanished",
+			want: "its pod vanished", wanted: "Its pod vanished"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			in := code.AnnotationInput{Name: "ci/build", Status: code.AnnotationInProgress, Summary: tt.summary, Link: tt.link, Version: code.AnyVersion}
+			run, annotation := endedRun(t, in, tt.state, tt.reason)
+			if run.State != tt.state || run.Reason != tt.want {
+				t.Errorf("run = %s: %q, want %s: %q", run.State, run.Reason, tt.state, tt.want)
+			}
+			if want := cmp.Or(tt.wanted, tt.want); annotation.Summary != want || annotation.Link != tt.link {
+				t.Errorf("annotation = %q, linked to %q, want %q, linked to %q", annotation.Summary, annotation.Link, want, tt.link)
+			}
+		})
+	}
+}
+
+// endedRun has ci/build's run set its own annotation to in while it runs, ends it in state for reason, and answers the
+// run and its annotation as they read then.
+func endedRun(t *testing.T, in code.AnnotationInput, state jobs.State, reason string) (code.Run, code.Annotation) {
+	t.Helper()
+	f := newRunFixture(t)
+	ctx, repo := context.Background(), f.website.ID
+	f.push(t, pushOf(repo, f.olivia, "pack-1", []git.RefUpdate{{Name: "refs/heads/main", Old: git.ZeroSHA, New: shaA}},
+		commit(shaA, person("Olivia", "olivia@example.com"))), tip(t, "main", "blob-1", jobsFile))
+	run := f.claim(t)
+	if marked, err := f.r.MarkRunning(ctx, run.ID); !marked || err != nil {
+		t.Fatalf("MarkRunning() = %t, %v", marked, err)
+	}
+	if _, err := f.c.SetAnnotation(ctx, run.JobID, repo, shaA, in); err != nil {
+		t.Fatal(err)
+	}
+	if finished, err := f.r.Finish(ctx, run.ID, state, reason); !finished || err != nil {
+		t.Fatalf("Finish() = %t, %v", finished, err)
+	}
+	ended, err := f.c.Run(ctx, repo, run.Number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.c.Annotations(ctx, repo, shaA)
+	if err != nil || len(list) != 1 || list[0].Name != in.Name {
+		t.Fatalf("Annotations() = %+v, %v, want %s's", list, err, in.Name)
+	}
+	return ended, list[0]
+}
+
 func TestRunStoreArtifacts(t *testing.T) {
 	t.Parallel()
 	f := newRunFixture(t)
