@@ -16310,7 +16310,7 @@ type Environment {
   target: PrincipalRef!
   "The branch's short name; null for an environment that delivers tags, which has no branch."
   branch: String
-  "The branch's running number in the repository, such as 412 for kfirs/website#412, which finds it once archived too, while the environment is torn down; null for an environment that delivers tags, and for a candidate of the merge queue."
+  "The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; null for an environment that delivers tags, and for a candidate of the merge queue."
   branchNumber: Int
   "The tag an environment that delivers tags was last given, which its next delivery runs; null for a branch's environment. An environment has exactly one of branch and tag."
   tag: String

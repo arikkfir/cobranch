@@ -5259,7 +5259,7 @@ type Environment struct {
 	// Branch The branch's short name; absent for an environment that delivers tags, which has no branch.
 	Branch *string `json:"branch,omitempty"`
 
-	// BranchNumber The branch's running number in the repository, such as 412 for kfirs/website#412, which finds it once archived too, while the environment is torn down; absent for an environment that delivers tags, and for a candidate of the merge queue.
+	// BranchNumber The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; absent for an environment that delivers tags, and for a candidate of the merge queue.
 	BranchNumber *int32 `json:"branchNumber,omitempty"`
 
 	// Candidate The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other. Cobranch keeps it after the hidden branch is gone.
