@@ -438,12 +438,12 @@ Each merge keeps every link into a conversation working.
 
 ### The areas, in lanes
 
-Inside a lane the slices ship in this order, and each page's slice follows the server's read that feeds it. Four lanes start with a **Split**, a branch that moves code and changes nothing anyone sees, because their pages share a module: `pages/repo/branches.js` holds the branch's page and Files changed (Code and review), `pages/org/issues.js` the list and an issue (Issues), and the views of a log and of a transcript serve several pages (Runs and delivery, Agents).
+Inside a lane the slices ship in this order, and each page's slice follows the server's read that feeds it. Four lanes start with a **Split**, a branch that moves code and changes nothing anyone sees, because their pages share a module: `pages/repo/branches.js` held the branch's page and Files changed (Code and review), which are `lib/branch.js` and `lib/change.js` since, `pages/org/issues.js` the list and an issue (Issues), and the views of a log and of a transcript serve several pages (Runs and delivery, Agents).
 
 | Lane                 | Slices, in order                                                                                                                                         | Needs from other lanes                                                             |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Runs and delivery    | Split · Runs · Run · Environments · Deliveries                                                                                                           | –                                                                                  |
-| Code and review      | Split · Code · Branch · Archived branch · Review                                                                                                         | The builders of Runs and delivery, before Branch                                   |
+| Code and review      | Split · Code · Commit · Review · Commits · Branch · Archived branch                                                                                      | The builders of Runs and delivery, before Branch                                   |
 | Issues               | Split · Issue views · Issue table · Issue board · Issue panel · New issue · Labels · Issue · Journey · Plans · Epic                                      | –                                                                                  |
 | Settings             | General and Publication · Members and Roles · Keys, Apps and Secrets · Agents and Reviewers · Webhooks, Models and Usage · Repository settings · Account | An agent's Setup, before the agents' settings lose its editor                      |
 | Agents               | Split · Agents · Agent · Task · Month · Repository agents                                                                                                | –                                                                                  |
@@ -462,7 +462,8 @@ Which page belongs to which slice is in [Addresses](./flow/routes.mdx), and whic
 | -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------- |
 | `lib/chat.js`, the conversation host                                       | The shell         | Every lane with a conversation                        |
 | `lib/diff.js`, `lib/diffthreads.js`                                        | Code and review   | –                                                     |
-| `lib/branches.js`                                                          | Code and review   | Issues, Home                                          |
+| `lib/branches.js`, `lib/branch.js`, `lib/branchmerge.js`                   | Code and review   | Issues, Home                                          |
+| `lib/code.js`                                                              | Code and review   | Home, which owns what a README and a first push need  |
 | `lib/runs.js`, `lib/run.js`, `lib/environments.js`, `lib/delivery.js`      | Runs and delivery | Code and review                                       |
 | `lib/issuegroups.js`, `lib/viewbar.js`, `lib/issuepanel.js`, `lib/plan.js` | Issues            | The shell, for a plan in a conversation               |
 | `lib/agent.js`, `lib/agentatwork.js`, `lib/task.js`                        | Agents            | Issues, Runs and delivery, Settings, Home             |
@@ -518,7 +519,7 @@ After it come the capabilities of [Later](./flow/later.mdx), each with a design 
 The [field table](./flow/fields.mdx) is what the reads are cut from. A field with no row isn't built, and a row that says Later isn't answered.
 
 - **A read merges just before the page that uses it.** The page's drawing settles what it answers. `/v1` only grows, so a field added too early stays for good.
-- **A check holds that promise.** There is none today, so the slice Breaking-change check comes before the first new read. It compares `api/openapi.yaml` with `main`'s, with a tool pinned to its version, and fails on a change that breaks a client.
+- **A check holds that promise,** [in job `build`](./repository.mdx#the-rest-contract): a branch whose `api/openapi.yaml` breaks a client of `main`'s fails it. The slice Breaking-change check brought it before the first new read.
 - **Every read has all its forms:** `api/openapi.yaml` first, GraphQL where the same object is there, an MCP tool or a listed exemption, its design page, and [the MCP server's](./mcp-server.mdx) when a tool changes.
 - **A visitor's answer leaves a closed field out.** It is absent, never zero and never empty, and the screen draws nothing for it. Each new table says whether visitors read it ([Public access](./public-access.mdx)).
 - **Each has tests for a member without the permission and for a visitor,** which look for what must not leak.
