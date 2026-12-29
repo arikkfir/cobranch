@@ -1,4 +1,4 @@
-// livetranscript.js keeps a task's transcript that its stream fills (lib/task.js): which entries of an entries event
+// livetranscript.js keeps a task's transcript that its stream fills (lib/transcript.js): which entries of an entries event
 // the transcript lacks, and which of its steps to draw again.
 
 // newEntries are the entries of an entries event that a transcript holding entries lacks: those numbered after its last

@@ -140,7 +140,7 @@ A job that names `cloud.google` is [signed in to Google](./job-cloud-access.mdx)
 - **A new value in an answer breaks nobody.** oasdiff counts it as a break, and Cobranch doesn't: it adds statuses, events and kinds in most slices, so a client of `/v1` passes over a value that it doesn't know, as it does a property.
 - **An optional property that goes is a break,** though oasdiff only mentions it: whoever reads it finds it gone. The check fails on oasdiff's warnings too, such as an optional parameter removed.
 - **It compares with where the branch left `main`,** not with `main`'s tip, or a branch that is behind would fail for lacking what `main` gained since. In the merge queue the two are the same commit.
-- **A break has no way around the check.** It ships as a new version of its operation, beside the old one, which goes only once it was `deprecated` and its `x-sunset` date passed.
+- **A break has no way around the check.** It ships as a new version of its operation, beside the old one, which goes only once it was `deprecated` and its `x-sunset` date passed. That is the date of its answers' `Sunset` header, and an operation can't be deprecated without one.
 - **Why not oasdiff as a tool of `go.mod`:** its dependencies would join the module's, for a program that no code uses.
 
 ### The Console in a browser

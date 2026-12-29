@@ -900,6 +900,7 @@ paths:
     get:
       operationId: listBuiltInRoles
       deprecated: true
+      x-sunset: "2027-01-31"
       summary: The built-in roles granted at a scope. Deprecated, since roles are an organization's; the organization's roles list them all.
       parameters:
         - name: scope
@@ -3459,6 +3460,7 @@ paths:
     delete:
       operationId: removeModel
       deprecated: true
+      x-sunset: "2027-03-15"
       summary: >-
         Deprecated, as the installation's catalog, not the organization, keeps its models: it answers 409
         model.catalog_kept, with the route's end announced. Removing a provider takes its models with it. Takes
@@ -8929,6 +8931,7 @@ paths:
     get:
       operationId: getDeletedBranch
       deprecated: true
+      x-sunset: "2027-02-28"
       summary: The repository's branch of a name archived last, which no live branch has, as a deleted branch; takes repo.read. A name no archived branch had, or a live branch has, answers 404. Deprecated, since a deleted branch is an archived one, which the repository's archived branches list and name by its ID; Link names it there.
       parameters:
         - $ref: "#/components/parameters/org"
@@ -13799,13 +13802,20 @@ components:
         page:
           type: string
           description: The Console's page.
-          enum: [sign-in, home, welcome, authorize, settings, help, help.components, connect, person, organization, organization.members,
-            organization.roles, organization.api-keys, organization.connected-apps, organization.settings, organization.new-repository, organization.issues,
-            organization.agents, organization.agents-activity, organization.agents-quotas, organization.agent, organization.agent-task, organization.tasks,
-            organization.secrets, organization.webhooks, organization.publication, organization.usage, organization.artifacts, repository.code, repository.file,
-            repository.commits, repository.commit, repository.branches, repository.branch, repository.changes,
-            repository.runs, repository.environments, repository.issues, repository.secrets, repository.mirrors, repository.webhooks, repository.publication, repository.access, repository.settings, repository.artifacts,
-            repository.agents]
+          enum: [sign-in, home, welcome, authorize, settings, settings.ssh-keys, settings.tokens,
+            settings.connected-apps, settings.artifacts, settings.sessions, help, help.components, connect, person,
+            organization, organization.activity, organization.month, organization.repositories,
+            organization.conversation, organization.members, organization.roles, organization.api-keys,
+            organization.connected-apps, organization.settings, organization.new-repository, organization.issues,
+            organization.agents, organization.agents-activity, organization.agents-quotas, organization.agent,
+            organization.agent-issues, organization.agent-tasks, organization.agent-setup,
+            organization.agent-conversation, organization.agent-task, organization.tasks, organization.secrets,
+            organization.webhooks, organization.publication, organization.usage, organization.artifacts,
+            organization.artifact, repository.home, repository.code, repository.file, repository.commits,
+            repository.commit, repository.branches, repository.branch, repository.changes, repository.runs,
+            repository.run, repository.environments, repository.environment, repository.delivery, repository.issues,
+            repository.secrets, repository.mirrors, repository.webhooks, repository.publication, repository.access,
+            repository.settings, repository.artifacts, repository.agents, repository.conversation]
         navigation:
           type: string
           description: load, the browser loading the Console, timed from its navigation's start; route, a move inside it, timed from the click or Back.

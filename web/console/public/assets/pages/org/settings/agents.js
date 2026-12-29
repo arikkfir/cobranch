@@ -1,4 +1,5 @@
-import { agentCell, declaredIn, heldCell, mayEdit, newAgent, readProviderKey, spendReport } from "../../../lib/agent.js";
+import { agentCell, declaredIn, heldCell, mayEdit, spendReport } from "../../../lib/agent.js";
+import { newAgent, readProviderKey } from "../../../lib/agentdialogs.js";
 import { grantableOrgRoles, grantPath, revokePath } from "../../../lib/agentgrants.js";
 import { api } from "../../../lib/api.js";
 import { markCode } from "../../../lib/codemarks.js";
