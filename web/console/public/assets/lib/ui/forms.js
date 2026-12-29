@@ -68,8 +68,8 @@ export function showChoices(el, choices, value) {
 // select alone draws it so by itself.
 export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
-// searchField is a Search field, which finds words in what its page shows, and stands on the page rather than on a card
-// or a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
+// searchField is a Search field, which finds words in what its page shows, and stands on the page or in the header of a
+// Settings card, rather than in a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
 // press anywhere on it, as on its icon, goes to the words.
 export function searchField(placeholder, search, { size = "s", class: layoutClass, ...attrs } = {}) {
   const input = h("input", { type: "search", placeholder, "aria-label": placeholder, oninput: () => search(input.value.trim()), ...attrs });
@@ -186,6 +186,14 @@ export function groupField(label, content, help, { role = "group", class: layout
 // optionsField is a groupField for Options, which stand further apart than a control and its label do.
 export const optionsField = (label, options, help, { class: layoutClass, ...attrs } = {}) =>
   groupField(label, options, help, { class: classes("form-field-options", layoutClass), ...attrs });
+
+// fieldRow is Form fields side by side, or one under the other where they have no room, over help on them all, if any, which
+// may change as what they hold does.
+export function fieldRow(fields, help) {
+  const line = help ? h("p", { class: "form-field-help", "aria-live": "polite" }, help) : null;
+  if (line) for (const control of fields.map((field) => controlIn(field))) control.setAttribute("aria-describedby", control.getAttribute("aria-describedby") + " " + identified(line).getAttribute("id"));
+  return h("div", { class: "form-row" }, fields, line);
+}
 
 // showError has el, a Form field, say what is wrong with what control holds and what to do, until it changes. The words
 // describe that control, beside what else does.
