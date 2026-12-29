@@ -98,15 +98,15 @@ const audienceOf = (a) => a.audience === "organization" ? "everyone in the organ
 // readOnlyBranchChat is what an empty branch chat says to a viewer who may not post there, a visitor among them.
 const readOnlyBranchChat = "Threads on the branch show here, for everyone who reads the repository.";
 
-// branchSubject is a branch's conversation, as the pane shows it on the branch's pages and those of its commits,
-// files and runs (lib/pane.js): its chat, shared with everyone who reads the repository, agents included, to which a
+// branchSubject is a branch's conversation, as the host shows it on the branch's pages and those of its commits,
+// files and runs (lib/conversationhost.js): its chat, shared with everyone who reads the repository, agents included, to which a
 // viewer with messages.post posts, and which one with messages.moderate moderates. A branch that isn't live any more
-// shows its chat as it was, to be read; the pane asks whether it is only when it opens. headAuthorID is the principal
+// shows its chat as it was, to be read; the host asks whether it is only when it opens. headAuthorID is the principal
 // who wrote the branch's head, who resolves the review comments on it too: a page that read the branch passes it, and
-// the pane learns it from the branch it asks for as it opens.
+// the host learns it from the branch it asks for as it opens.
 export function branchSubject(org, repo, path, at, name, can, headAuthorID) {
   const chat = path + "/branches/" + encodeURIComponent(name) + "/chat";
-  const s = { key: "branch:" + org.slug + "/" + repo.slug + "/" + name, title: name, code: true, scope: "Shared with everyone on the branch", chat, at,
+  const s = { key: "branch:" + org.slug + "/" + repo.slug + "/" + name, title: name, code: true, scope: "Everyone on the branch, agents included", chat, at,
     post: can("messages.post"), moderate: can("messages.moderate"), headAuthorID, placeholder: "Message the branch",
     none: can("messages.post") ? "Start a thread here, or on lines of a file from its page on this branch." : readOnlyBranchChat,
     gone: () => api("GET", path + "/branches/" + encodeURIComponent(name))
@@ -117,11 +117,11 @@ export function branchSubject(org, repo, path, at, name, can, headAuthorID) {
 // headAuthorOf is the principal who wrote a branch's head, undefined when its author is nobody Cobranch knows.
 export const headAuthorOf = (b) => b.commit?.author?.principal?.id;
 
-// archivedSubject is an archived branch's conversation, as the pane shows it on the branch's page: the chat it had while
+// archivedSubject is an archived branch's conversation, as the host shows it on the branch's page: the chat it had while
 // it lived, which stays open to those who post and moderate, and where Ask brings in an agent, as on a live branch, which
 // reads the branch at the head it was archived at and pushes nothing.
 export const archivedSubject = (org, repo, path, at, b, can) => ({
-  key: "archived:" + org.slug + "/" + repo.slug + "/" + b.id, title: b.name, code: true, scope: "Shared with everyone on the branch",
+  key: "archived:" + org.slug + "/" + repo.slug + "/" + b.id, title: b.name, code: true, scope: "Everyone on the branch, agents included",
   chat: path + "/archived-branches/" + b.id + "/chat", at, post: can("messages.post"), moderate: can("messages.moderate"),
   headAuthorID: headAuthorOf(b), placeholder: "Message the archived branch",
   none: can("messages.post") ? "Start a thread here: the branch is archived, and its conversation stays open." : readOnlyBranchChat,
@@ -158,7 +158,7 @@ export const agentSubject = (org, agent, can) => ({
   none: can("agents.assign") ? "Ask " + agent.name + " for work, or about its tasks and queue." : "Asking " + agent.name + " takes the Assign tasks permission.",
 });
 
-// threadBoard draws the threads of subject s's conversation, for the pane and for a diff's lines alike: place(t) draws
+// threadBoard draws the threads of subject s's conversation, for the host and for a diff's lines alike: place(t) draws
 // a thread, or draws it again as it is now, and apply(u) one of the conversation's updates. o says what its viewer may
 // do (post, moderate), what stops it (signal) and where a failure shows (fail(err, v), v the thread's view when one
 // failed); o.attach(v, older) puts a new thread's element (v.el) where it shows, and o.drawn(v) hears of each thread
@@ -166,12 +166,15 @@ export const agentSubject = (org, agent, can) => ({
 // stands on the canvas and doesn't name its lines, since it shows there, its row says how it starts, o.folded(t)
 // folds one that isn't resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
 // which hands o.draftReply(v, body) what was written, to send with the viewer's review, rather than posting it.
+// o.drafts is a Map that keeps what the viewer wrote and hasn't sent once signal stops the board, for the next that draws
+// the conversation: { words, agent }, agent the one it asks, by the ID of the thread it replies to, "" for one it starts.
 export function threadBoard(s, o) {
   const chat = s.chat, { post, moderate, signal } = o;
   const fail = (err, v) => o.fail(err, v);
   const atBottom = o.atBottom || (() => false), keepDown = o.keepDown || (() => {});
   const onLine = !!o.inline, faceSize = onLine ? 24 : 28;
-  const idOf = (id) => onLine ? null : id; // the pane's elements alone carry the IDs its links name
+  const idOf = (id) => onLine ? null : id; // the host's elements alone carry the IDs its links name
+  const drafts = o.drafts ?? new Map();
   const threadViews = new Map(); // each thread's view, by its ID: the thread as last read, its element, and its messages'
   const org = chat.split("/")[2];
   let roster = null; // the agents that work here, read once Ask first opens them or a status needs them
@@ -256,7 +259,7 @@ export function threadBoard(s, o) {
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);
     };
-    return { askMentioned, agent: () => picked, clear: () => pick(null) };
+    return { askMentioned, agent: () => picked, pick };
   };
   // put puts el in the place of old, what it draws again, and keeps the focus on the control the viewer has it on.
   const put = (old, el) => {
@@ -442,7 +445,9 @@ export function threadBoard(s, o) {
     v.list.hidden = folded;
     v.status.hidden = folded;
     v.foot.hidden = folded;
-    if (v.reply) v.reply.form.hidden = folded;
+    if (!v.reply) return;
+    v.reply.form.hidden = folded;
+    if (!folded) fitText(v.reply.text); // one kept (drafts) had no height while it was folded away
   };
   // foot is a thread's actions: replying, for a viewer who may post, and resolving or reopening it, for its starter,
   // a moderator, or the author of the branch's head when it is a review's comment, which holds their merge.
@@ -464,10 +469,13 @@ export function threadBoard(s, o) {
   };
   // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply.
   const replying = (v) => {
-    if (v.reply) return v.reply.text.focus();
+    if (!v.reply) openReply(v);
+    v.reply.text.focus();
+  };
+  const openReply = (v) => {
     const close = () => { v.reply.form.remove(); v.reply = null; refocus(v.replyButton); };
-    const drafts = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
-    v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: drafts }, (body, asked) => {
+    const addToReview = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
+    v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: addToReview, threadID: v.t.id }, (body, asked) => {
       const was = atBottom();
       return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, ...asked }).then((m) => {
         close();
@@ -478,15 +486,21 @@ export function threadBoard(s, o) {
       });
     }, (err) => fail(err, v));
     v.el.append(v.reply.form);
-    v.reply.text.focus();
   };
   // composerBox is a form that writes one message, called label, with the button that sends it, called sends, and, when
   // asks, Ask, whose agent the message asks; extra answers what goes before them, given the form's text. submit(body,
-  // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one.
-  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label }, submit, failed = fail) => {
+  // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one. It starts with
+  // the draft of its thread (threadID, none for a new one), which it takes from drafts, and leaves its own there when the
+  // board stops, unless cancel closed it. Words on their way when it stops go there only if they aren't sent.
+  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "" }, submit, failed = fail) => {
     const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
     const send = composerSend(sends), ask = asks ? composerAsk() : null;
     let busy = false;
+    // keep leaves the words, after any that another board of the conversation left meanwhile.
+    const keep = () => {
+      const words = joined(drafts.get(threadID)?.words, text.value), agent = picker?.agent();
+      if (words || agent) drafts.set(threadID, { words, agent });
+    };
     const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel, onsubmit: (e) => {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
@@ -494,11 +508,19 @@ export function threadBoard(s, o) {
       const pressed = ask && !ask.hidden ? ask : send;
       showBusy(pressed);
       submit(text.value, picker && picker.agent() ? { askedAgentID: picker.agent().id } : {}).finally(() => { busy = false; showReady(pressed); })
-        .then(() => { text.value = ""; fitText(text); if (picker) picker.clear(); }, failed);
+        .then(() => { text.value = ""; fitText(text); if (picker) picker.pick(null); }, (err) => { if (signal.aborted) keep(); failed(err); });
     } });
     const picker = ask ? asker(form, text, ask, send) : null;
     mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
+    const draft = drafts.get(threadID);
+    if (draft) {
+      drafts.delete(threadID);
+      text.value = draft.words;
+      requestAnimationFrame(() => fitText(text));
+      if (draft.agent) picker?.pick(draft.agent);
+    }
+    signal.addEventListener("abort", () => { if (form.isConnected && !busy) keep(); });
     return { form, text, ask };
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the
@@ -510,6 +532,7 @@ export function threadBoard(s, o) {
       v.foot = foot(v) || h("span", { hidden: true });
       v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, id: idOf("thread-" + t.id) }, v.row, v.list, v.status, v.foot);
       threadViews.set(t.id, v);
+      if (post && drafts.has(t.id)) openReply(v);
       o.attach(v, older);
     } else if (t.version >= v.t.version) {
       v.t = t;
@@ -537,18 +560,20 @@ export function threadBoard(s, o) {
   return { views: threadViews, place, apply, fold, composerBox };
 }
 
-// conversation draws a subject's conversation for the pane (lib/pane.js), which it follows live until signal stops it:
+// conversation draws a subject's conversation for the host (lib/conversationhost.js), which it follows live until signal stops it:
 // its threads, oldest at the top, each perhaps on lines of a file at a commit, with their messages in Markdown, to
 // which a viewer who may post (s.post) replies, and which one who moderates (s.moderate) resolves and deletes; below
 // them the composer, which starts a thread. It reads the conversation's updates as they come, each read waiting up to
 // 15 seconds for one; a conversation that stays as it was (s.gone) shows to be read, and nothing follows it. A viewer
 // who may ask the organization's agents (s.ask) picks one with Ask, in the composer and in a reply, and the message
-// then gives the agent a task in its thread; in an agent's conversation (s.asks) every thread asks the agent.
-export async function conversation(s, signal) {
+// then gives the agent a task in its thread; in an agent's conversation (s.asks) every thread asks the agent. What they
+// wrote and didn't send goes in drafts (threadBoard).
+export async function conversation(s, signal, drafts) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return conversationGone();
+  if (signal.aborted) return null; // which leaves the drafts to the next
   const post = s.post && !gone, moderate = s.moderate && !gone;
   const { el: error, fail } = failure();
   const live = notice("warning", null, "Reconnecting…");
@@ -560,7 +585,7 @@ export async function conversation(s, signal) {
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
   const atBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24;
   const keepDown = (was) => { if (was) messages.scrollTop = messages.scrollHeight; };
-  const { views: threadViews, place, apply, fold, composerBox } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown,
+  const { views: threadViews, place, apply, fold, composerBox } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown, drafts,
     attach: (v, older) => { if (older) list.prepend(v.el); else list.append(v.el); empty.hidden = true; } });
   let next = null; // the page of older threads, while there is one
   const show = (p) => {
@@ -572,7 +597,7 @@ export async function conversation(s, signal) {
     more.onclick = () => { showBusy(more); apiPage(next).then(show).catch(fail).finally(() => { showReady(more); }); };
   };
   // reveal opens the thread the page's address names, by its ID (#thread-) or one of its messages' (#message-), and
-  // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/pane.js
+  // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/conversationhost.js
   // openLinked); a thread the conversation doesn't have leaves it where it was, and a message it doesn't have, which
   // may be one the viewer can't see, says so.
   const missing = notice("info", null, "This message isn't in this conversation, or you can't see it.");
@@ -607,19 +632,19 @@ export async function conversation(s, signal) {
   empty.hidden = threadViews.size > 0;
 
   // The composer starts a thread; in an agent's conversation every thread asks the agent, which a viewer who may not
-  // ask it can't start. A visitor reads the conversation and writes nothing: in its place the pane says who writes (s.note).
+  // ask it can't start. A visitor reads the conversation and writes nothing: in its place it says who writes (s.note).
   const box = post && (!s.asks || s.ask) ? composerBox("Send", "New thread", { asks: s.ask && !s.asks, placeholder: (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "") },
     (body, asked) => api("POST", chat + "/threads", { body, ...asked }).then((t) => { place(t); keepDown(true); })) : null;
   const foot = gone ? composer(composerText("New thread", "Read-only: the branch was archived", { disabled: true }), { "aria-disabled": "true" }) : box ? box.form : s.note ? composerNote(s.note) : null;
   const el = conversationFrame([error, missing, gone && threadViews.size ? goneNotice(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
-  // compose puts words in the composer, where there is one, for the viewer to finish and send, and with asks opens the
-  // agents to ask, as a page's "Ask an agent for one" does (lib/pane.js).
+  // compose puts words in the composer, where there is one, after what the viewer wrote there, for the viewer to finish and send, and with asks opens the
+  // agents to ask, as a page's "Ask an agent for one" does (lib/conversationhost.js).
   if (box) el.compose = (words, asks) => {
-    box.text.value = words;
+    if (!box.text.value.endsWith(words)) box.text.value = joined(box.text.value, words);
     box.text.dispatchEvent(new Event("input"));
     box.text.focus();
-    box.text.setSelectionRange(words.length, words.length);
+    box.text.setSelectionRange(box.text.value.length, box.text.value.length);
     if (asks && box.ask && !box.ask.hidden) box.ask.click();
   };
   if (!gone) followChat(chat, page.data.updatesCursor, apply, live, signal);
@@ -631,17 +656,20 @@ export async function conversation(s, signal) {
   return el;
 }
 
-// noConversation is what the pane shows while a subject's conversation has no threads yet: B's Empty state, naming the
+// joined are the texts that aren't empty, a blank line between them.
+const joined = (...texts) => texts.filter(Boolean).join("\n\n");
+
+// noConversation is what shows while a subject's conversation has no threads yet: B's Empty state, naming the
 // subject, with what would start one.
 export const noConversation = (s) => emptyState("sparkles",
   s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
   s.none);
 
-// conversationGone is what the pane shows of a conversation that the API doesn't answer: its subject went, or its viewer
+// conversationGone is what shows of a conversation that the API doesn't answer: its subject went, or its viewer
 // can't see it any more.
 export const conversationGone = () => conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
 
-// goneState is what the pane shows of an archived branch's conversation that had no threads, on the pages that name the
+// goneState is what shows of an archived branch's conversation that had no threads, on the pages that name the
 // branch by its name; goneNotice tops one that had: the branch isn't live, and its conversation shows as it was, to be
 // read. The archived branch's own page carries it on.
 const goneState = (s) => emptyState("circle-x", "This branch was archived",
@@ -649,7 +677,7 @@ const goneState = (s) => emptyState("circle-x", "This branch was archived",
 const goneNotice = (s) => notice("info", null,
   [h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches."]);
 
-// followChat applies a chat's updates after cursor after as they come, until signal stops it (the pane stops it when it
+// followChat applies a chat's updates after cursor after as they come, until signal stops it (the host stops it when it
 // closes, shows another conversation or a card replaces the shell) or the chat is gone; its notice, live, says when it doesn't follow, and it tries again,
 // waiting longer each time, when a read fails.
 export async function followChat(chat, after, apply, live, signal) {

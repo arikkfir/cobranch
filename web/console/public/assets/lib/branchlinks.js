@@ -64,7 +64,7 @@ function onPage(link) {
 
 // follow shows the statuses of the branches that repository's links cite, and again each time its branches change,
 // until none of the links is on the page, or the viewer may not read the repository. The links say how long, not the
-// page that drew them, since the conversation pane keeps its own from page to page.
+// page that drew them, since the conversation keeps its own from page to page.
 async function follow(path, repository) {
   let tag = null, delay = 1000;
   for (;;) {
