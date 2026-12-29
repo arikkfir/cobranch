@@ -174,11 +174,14 @@ try {
   for (const user of new Set(pages.map((page) => page.user))) {
     const storageState = await signIn(browser, user);
     const context = await viewerContext(browser, { storageState });
-    const heldPaths = await open(await context.newPage(), shellPath);
-    const shellPaths = await heldPaths();
+    const shellPage = await context.newPage();
+    const heldPaths = await open(shellPage, shellPath);
+    // A viewer whom shellPath turns away, as it does a visitor, is shown no shell: nothing of it is taken off a page's count.
+    const shellShown = withoutIDs(shellPage.url().slice(consoleURL.length)) === shellPath;
+    const shellPaths = shellShown ? await heldPaths() : [];
     await context.close();
     viewers.set(user, { storageState, shellPaths });
-    console.log(`The shell, ${user ?? "visitor"}: holds ${shellPaths.length}`);
+    console.log(shellShown ? `The shell, ${user ?? "visitor"}: holds ${shellPaths.length}` : `The shell, ${user ?? "visitor"}: not measured, since ${shellPath} shows them none`);
     if (shellPaths.length <= shellLimit) continue;
     problemCount++;
     console.log(`  PROBLEM: over its budget of ${shellLimit}: ${shellPaths.join(" ")}`);
