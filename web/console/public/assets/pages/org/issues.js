@@ -3,7 +3,7 @@ import { agentAtWork, needsYouNotice } from "../../lib/agentatwork.js";
 import { api } from "../../lib/api.js";
 import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
-import { h } from "../../lib/dom.js";
+import { h, putChildren } from "../../lib/dom.js";
 import { epicHead } from "../../lib/epic.js";
 import { assignToAgent, branchesCard, descriptionField, descriptionHelp, descriptionView, issueActivity, issueContext, issueFacts, issueHeader, noDescription,
   readIssue, relationsCard, sharedCard, subjectHelp } from "../../lib/issue.js";
@@ -11,7 +11,6 @@ import { filesCard } from "../../lib/issuefiles.js";
 import { holdsIssues, issueCan, issueChoices, issuePath, issuesPath, issueStatuses, labelPill, labelTones, openFilter, sidebarIssueOrder, sidebarIssuePaths } from "../../lib/issues.js";
 import { conditionOf, epicName, filterParams } from "../../lib/issueviews.js";
 import { pageHeading, recrumb } from "../../lib/layout.js";
-import { putChildren } from "../../lib/issuegroups.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visiting } from "../../lib/organization.js";
 import { go } from "../../lib/router.js";
