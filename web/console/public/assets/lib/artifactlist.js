@@ -4,10 +4,10 @@
 
 import { taskPage } from "./agent.js";
 import { formats, holdsWords, isMine, isPublic, kinds, listedOnly, privateAudience } from "./artifacts.js";
+import { compose } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { compose } from "./pane.js";
 import { principalParts } from "./principal.js";
 import { noMatch } from "./sentences/artifacts.js";
 import { chooseSegment, link, secondaryButton, segmentedControl } from "./ui/actions.js";

@@ -37,7 +37,7 @@ export const shows = (el) => el.getClientRects().length > 0;
 export const reveal = (el, block, behavior = "auto") => el.scrollIntoView({ block, behavior });
 
 // movesAlone is whether part moves el, which it holds, without the page: it scrolls up and down by itself, or it is
-// fixed in the window, as the conversation pane is.
+// fixed in the window, as the conversation is.
 function movesAlone(part) {
   const { overflowY, position } = getComputedStyle(part);
   return position === "fixed" || (part.scrollHeight > part.clientHeight && /auto|scroll/.test(overflowY));

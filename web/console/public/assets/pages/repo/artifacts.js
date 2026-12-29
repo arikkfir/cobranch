@@ -1,7 +1,7 @@
 import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
 import { artifactHref, kinds, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
+import { compose } from "../../lib/conversationhost.js";
 import { h } from "../../lib/dom.js";
-import { compose } from "../../lib/pane.js";
 import { repositoryArtifacts } from "../../lib/sentences/artifacts.js";
 import { aiButton } from "../../lib/ui/actions.js";
 import { leadSentence, listOf, listRow, rowAside } from "../../lib/ui/containers.js";
