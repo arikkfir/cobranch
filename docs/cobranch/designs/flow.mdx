@@ -442,7 +442,7 @@ Each merge keeps every link into a conversation working.
 
 ### The areas, in lanes
 
-Inside a lane the slices ship in this order, and each page's slice follows the server's read that feeds it. Four lanes start with a **Split**, a branch that moves code and changes nothing anyone sees, because their pages share a module: `pages/repo/branches.js` held the branch's page and Files changed (Code and review), which are `lib/branch.js` and `lib/change.js` since, `pages/org/issues.js` the list and an issue (Issues), and the views of a log and of a transcript serve several pages (Runs and delivery, Agents).
+Inside a lane the slices ship in this order, and each page's slice follows the server's read that feeds it. Four lanes start with a **Split**, a branch that moves code and changes nothing anyone sees, because their pages shared a module: `pages/repo/branches.js` held the branch's page and Files changed (Code and review), which are `lib/branch.js` and `lib/change.js` since, `pages/org/issues.js` the list and an issue (Issues), which is `lib/issuepage.js` since, and the views of a log and of a transcript serve several pages (Runs and delivery, Agents).
 
 | Lane                 | Slices, in order                                                                                                                                         | Needs from other lanes                                                             |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
