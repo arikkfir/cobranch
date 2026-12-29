@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { app, answers, settled, tellWindow } from "./support/shell.js";
 
+const { branchSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
 const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
@@ -123,4 +124,17 @@ test("a move to another page", async (t) => {
     await show(subjectOf("org:acme"));
     assert.equal(document.activeElement.textContent, "Page", "a link in it leads to the page, as any other does");
   });
+});
+
+test("whoever wrote the branch's head resolves a review's thread there, which holds their merge", async (t) => {
+  const path = "/orgs/acme/repos/web", chat = path + "/branches/x/chat";
+  answers[chat] = { threads: [{ id: "t1", version: 1, reviewID: "r1", createdAt: "2026-12-18T09:00:00Z", messages: [] }] };
+  for (const { name, writer, want } of [{ name: "another's head", writer: "u2", want: 0 }, { name: "the viewer's own", writer: "u1", want: 1 }]) {
+    await t.test(name, async () => {
+      answers[path + "/branches/x"] = { name: "x", commit: { author: { principal: { id: writer } } } };
+      setOpen(true);
+      await show(branchSubject(org, { slug: "web" }, path, {}, "x", (permission) => permission === "messages.post"));
+      assert.equal(conversationElement().querySelectorAll(".thread button").filter((button) => button.textContent === "Resolve").length, want);
+    });
+  }
 });

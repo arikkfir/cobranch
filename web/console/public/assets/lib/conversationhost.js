@@ -91,8 +91,10 @@ export function converseOn(subject, ask) {
 // give has subject's conversation show, as converse says.
 function give(subject, ask) {
   const n = ++given;
-  Promise.resolve(subject).catch(() => null).then((s) => (s && s.ask === undefined ? { ...s, ask: !!ask } : s)).then((s) => {
+  Promise.resolve(subject).catch(() => null).then((s) => {
     if (n !== given) return;
+    // On the subject itself, never a copy: a branch's learns who wrote its head as it is read (lib/chat.js branchSubject).
+    if (s) s.ask ??= !!ask;
     page = s || null;
     if (page && /^#(thread|message)-/.test(location.hash)) return openLinked();
     show();
