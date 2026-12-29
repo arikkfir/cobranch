@@ -189,41 +189,12 @@
    branch's name, then which candidate it is, muted, in place of Copy branch name. */
 .candidate-tag { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
 
-/* Card/Row: one object in a card: a 16px icon, its title over its meta, and trailing XS Ghost buttons; Hover and
-   Selected tint it. A row may lead with a 200px label column (a group of permissions) instead of the icon. Rows divide
-   with border/default. */
-.card-row {
-  display: flex; align-items: center; gap: var(--space-16); min-width: 0;
-  padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); background: var(--color-bg-surface);
-}
-.card-row:last-child { border-bottom: 0; }
-.card-row:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.card-row[aria-selected="true"], .card-row[aria-current="true"] { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
-.card-row > .icon { color: var(--color-fg-muted); }
-.card-row-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.card-row-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
-a.card-row-title { text-decoration: none; }
-a.card-row-title:hover { text-decoration: underline; }
-.card-row-meta { overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
-.card-row-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
-.card-row-label { flex: none; align-self: flex-start; width: 200px; color: var(--color-fg-muted); font: var(--text-caption-medium); }
-.card-row-picks { display: grid; gap: var(--space-8); flex: 1; min-width: 0; }
-/* Meta=Wrapped: the meta wraps over as many lines as it takes instead of truncating, for a row that explains a setting. */
-.card-row-wrapped .card-row-meta { white-space: normal; }
-/* Pattern/File row: a file on an issue, in a card of them: Lead=Picture shows it, cropped to a 48 by 32px box, and
-   Lead=Icon its kind's icon in the same box; then its name in Code/Regular over its meta, and at the end the Pill that says
-   who may open it (Access=Open, Closed), an XS Ghost action and More, on a line of their own in a narrow card. */
-.file-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); min-width: 0; padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.file-row:last-child { border-bottom: 0; }
-.file-row:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.file-row-lead { display: grid; flex: none; place-items: center; width: var(--space-48); height: var(--space-32); color: var(--color-fg-muted); }
-.file-row-lead > img { width: 100%; height: 100%; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); object-fit: cover; }
-.file-row-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.file-row-name, .file-row-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-row-name { color: var(--color-fg-default); font: var(--text-code-regular); text-decoration: none; }
-a.file-row-name:hover { text-decoration: underline; }
-.file-row-meta { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.file-row-actions { display: flex; flex: none; align-items: center; gap: var(--space-8); margin-left: auto; }
+/* A branch beside a thing it brought, a commit or a blamed line: its Status icon, 12, in the colour of the branch's
+   status, then its name in Code small/Regular, fg/muted. */
+.row-branch { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
+.row-branch .icon svg { width: var(--space-12); height: var(--space-12); }
+a.row-branch { text-decoration: none; }
+a.row-branch:hover { text-decoration: underline; }
 
 /* Swatch: one colour to pick for a label, drawn as the Pill it gives, in a wrapping row, padded inside 1px of
    transparent border; State=Chosen (.is-chosen) rings it 2px in border/focus, 1px over that border and 1px outside it,
@@ -271,11 +242,6 @@ a.file-row-name:hover { text-decoration: underline; }
 .plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-small-regular); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .plan-answer-form { display: grid; gap: var(--space-8); }
-
-/* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
-.event-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.event-row > :first-child { flex: 1; min-width: 0; }
-.event-row > time { flex: none; white-space: nowrap; }
 
 /* Resize handle: the 24px gap between two parts side by side, which its viewer drags to give one more room, as tall as
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
@@ -336,63 +302,3 @@ a.file-row-name:hover { text-decoration: underline; }
   .filters { flex-wrap: wrap; }
   .filters-search { flex-basis: 100%; }
 }
-
-/* Rows, the Patterns page's components: lists of rich rows on the surface, in a card with border/default and radius/4xl,
-   each row divided from the next by border/default. A row's text is a title over its metadata. */
-.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); overflow: hidden; }
-:is(.commit-row, .annotation-row, .branch-row, .archived-branch-row, .repository-row, .issue-row, .member-row, .agent-row) {
-  display: flex; align-items: center; gap: var(--space-12); min-width: 0;
-  padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); background: var(--color-bg-surface);
-}
-:is(.commit-row, .annotation-row, .branch-row, .archived-branch-row, .repository-row, .issue-row, .member-row, .agent-row):last-child { border-bottom: 0; }
-.row-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.row-title { overflow: hidden; color: var(--color-fg-default); font: var(--text-small-medium); text-overflow: ellipsis; white-space: nowrap; }
-/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
-.row-meta { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; color: var(--color-fg-muted); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
-.row-mono { color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
-.row-aside { color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-a.row-title { text-decoration: none; }
-a.row-title:hover { text-decoration: underline; }
-/* Commit row: author, message over who and when, the branch that brought it, its annotations as icons, the short SHA
-   and a copy button. */
-.commit-row .row-icons { display: inline-flex; gap: var(--space-4); }
-/* Annotation row: status icon, name, linking to its page, what it found, who made it and how long it took. */
-.annotation-row .row-title { flex: none; }
-.annotation-row .row-description { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
-/* Branch row: the branch's name in mono over its base and freshness, its status, author and chat. */
-.branch-row .row-title { font: var(--text-code-regular); }
-.branch-row .icon, .repository-row > .icon { color: var(--color-fg-muted); }
-/* Archived branch row: the archive icon, the branch's name in mono over who archived it and when, Merged or Not
-   merged, and who archived it. */
-.archived-branch-row .row-title { font: var(--text-code-regular); }
-.archived-branch-row > .icon { color: var(--color-fg-muted); }
-/* A row's name line, in the Branch row and the Archived branch row: the name, then Copy branch name. The line is as tall
-   as the name, so the button doesn't make the row taller. */
-.row-name { display: flex; align-items: center; gap: var(--space-4); min-width: 0; height: 1lh; font: var(--text-code-regular); }
-.row-name > .row-title { min-width: 0; }
-/* Repository row: name, description and branch activity, and its visibility. */
-.repository-row { align-items: flex-start; padding: var(--space-16); }
-.repository-row .row-text { gap: var(--space-4); }
-.repository-row .row-title { font: var(--text-body-medium); }
-.repository-row .row-description { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.repository-row .row-meta { color: var(--color-fg-subtle); }
-/* Issue row: status, key, title, labels, the branch working on it and its assignee. */
-.issue-row .row-title { flex: 1; }
-/* A row's branch, in the Issue row and the Commit row, and beside a blamed line: its Status icon, 12, in the colour of
-   the branch's status, then its name in Code small/Regular, fg/muted. */
-.row-branch { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
-.row-branch .icon svg { width: var(--space-12); height: var(--space-12); }
-a.row-branch { text-decoration: none; }
-a.row-branch:hover { text-decoration: underline; }
-/* Member row: avatar, name over email, when they joined, their role (a Value button that opens a menu) and more
-   actions (a ghost icon button): nothing of its own beyond the row. */
-/* Pattern/Agent row: an agent at work, its Avatar Agent 24, its name over what it does now, which wraps, and its
-   status Pill: Working or Watching (AI), or Idle (Neutral). */
-.agent-row .row-meta { white-space: normal; }
-/* Activity/Item: one happening in a feed, in an .activity-list: the Avatar 20 of whoever did it, of any kind, the
-   sentence in Small/Regular, which wraps, and how long ago in Caption, gap 8; items stack 16 apart inside the list's
-   12/16 padding. */
-.activity-list { display: flex; flex-direction: column; gap: var(--space-16); margin: 0; padding: var(--space-12) var(--space-16); list-style: none; }
-.activity-item { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; }
-.activity-item > :not(.avatar, .principal-face, time) { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
-.activity-item > time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }

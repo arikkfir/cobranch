@@ -6,7 +6,7 @@ import { readOrganizations } from "../lib/orgs.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { failure, panelSection } from "../lib/ui/containers.js";
+import { failure, listOf, listRow, panelSection } from "../lib/ui/containers.js";
 import { formField, textField } from "../lib/ui/forms.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -20,10 +20,9 @@ export async function showWelcome() {
   if (orgs.length) sections.push(h("p", { class: "muted-paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", link(o.name, base + o.slug, { inSentence: true, "data-nav": "" })]), "."));
   else sections.push(usernameSection(fail));
   if (invitations.length) {
-    sections.push(panelSection("Invitations", ...invitations.map((inv) => h("div", { class: "row" },
-      h("div", {}, h("strong", {}, inv.orgName), h("p", { class: "muted-paragraph" }, "as " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + when(inv.expiresAt))),
-      h("div", {}, primaryButton("Accept", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/accept").then(reloadTo).catch(fail) }), " ",
-        secondaryButton("Decline", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }))))));
+    sections.push(panelSection("Invitations", listOf(invitations.map((inv) => listRow({ title: inv.orgName, meta: "as " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + when(inv.expiresAt), wrapped: true },
+      primaryButton("Accept", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/accept").then(reloadTo).catch(fail) }),
+      secondaryButton("Decline", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }))), { flush: true })));
   }
   if (me.permissions.includes("orgs.create")) sections.push(await createOrganization(fail));
   const joinSlug = textField({ name: "slug", required: true, placeholder: "acme" });

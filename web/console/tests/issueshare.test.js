@@ -79,7 +79,7 @@ test("the Shared with card shows who holds the issue alone, and only who manages
   for (const c of cases) {
     await t.test(c.name, () => {
       const card = sharedCard(page(c.permissions, {}, []), c.grants);
-      assert.deepEqual(byClass(card, "card-row").map(textOf), c.rows);
+      assert.deepEqual(byClass(card, "list-row").map(textOf), c.rows);
       assert.equal(!!buttonNamed(card, "Share"), c.share);
       assert.deepEqual(all(card).map((x) => x.getAttribute("aria-label")).filter((l) => l?.startsWith("Stop")), c.stops);
       assert.equal(byClass(card, "card-note").map(textOf).join(""), c.note || "");

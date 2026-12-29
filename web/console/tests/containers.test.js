@@ -1,6 +1,6 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, an Empty state, the headers of a page and of a section, and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed stays
+// parts, a List's rows, an Event, an Empty state, the headers of a page and of a section, and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed stays
 // the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyState, failure, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyState, eventRow, eventsOf, failure, listOf, listRow, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
@@ -56,6 +56,18 @@ for (const { name, drawn, markup } of [
   { name: "a Card footer", drawn: cardFooter(null, retry()), markup: `<footer class="card-footer">${retry().outerHTML}</footer>` },
   { name: "a Card footer that says something", drawn: cardFootnote(["Declared in ", h("code", {}, "/cobranch.yaml")], retry()),
     markup: `<footer class="card-footer"><p class="card-footnote">Declared in <code>/cobranch.yaml</code></p>${retry().outerHTML}</footer>` },
+  { name: "a List", drawn: listOf([h("li"), null]), markup: `<ul class="list"><li></li></ul>` },
+  { name: "a List outside a card", drawn: listOf(h("li"), { flush: true }), markup: `<ul class="list list-flush"><li></li></ul>` },
+  { name: "a List row of a title", drawn: listRow({ title: "Theme" }), markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Theme</span></div></div></li>` },
+  { name: "a List row of all it may hold", drawn: listRow({ glyph: "git-branch", title: "main", href: "/main", mark: h("s"), code: true, meta: "3 commits", metaTitle: "All 3", class: "commits-row", "data-filter": "main" }, null, rowAside("now"), [retry()]),
+    markup: `<li class="list-row commits-row" data-filter="main"><span class="list-row-icon">${glyph("git-branch")}</span><div class="list-row-text"><div class="list-row-title list-row-code"><span class="list-row-name"><a href="/main" data-nav="">main</a></span><s></s></div><div class="list-row-meta" title="All 3">3 commits</div></div><div class="list-row-ends"><span class="list-row-aside">now</span>${retry().outerHTML}</div></li>` },
+  { name: "a List row that is a link, picked", drawn: listRow({ lead: h("i"), title: "Definition", href: "/run", whole: true, line: true, selected: true }),
+    markup: `<li><a class="list-row list-row-line" aria-current="true" href="/run" data-nav=""><i></i><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Definition</span></div></div></a></li>` },
+  { name: "a List row that wraps, led by a picture", drawn: listRow({ picture: "/a.png", title: "Public", meta: "Anyone reads it", wrapped: true, selected: false }),
+    markup: `<li class="list-row list-row-wrapped"><img class="list-row-picture" src="/a.png" alt="" loading="lazy"></img><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Public</span></div><div class="list-row-meta">Anyone reads it</div></div></li>` },
+  { name: "a SHA at a row's end", drawn: rowAside("9f3c2e1", { code: true, title: "The commit" }), markup: `<span class="list-row-aside list-row-aside-code" title="The commit">9f3c2e1</span>` },
+  { name: "Events", drawn: eventsOf([eventRow(h("i"), "Noa pushed", { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" })]),
+    markup: `<ol class="events"><li class="event"><i></i><span class="event-words">Noa pushed</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li></ol>` },
   { name: "a Page header of a title", drawn: pageHeader({ title: "Artifacts" }),
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Artifacts</h1></div></div></header>` },
   { name: "a Page header with a line and actions", drawn: pageHeader({ title: "Agents", description: ["Actors like ", h("b", {}, "people")], actions: [retry()] }),

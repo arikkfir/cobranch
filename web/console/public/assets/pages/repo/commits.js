@@ -8,7 +8,7 @@ import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { card, cardHeader, emptyState, notice } from "../../lib/ui/containers.js";
+import { card, cardHeader, emptyState, listOf, notice } from "../../lib/ui/containers.js";
 import { clearSearch, searchField } from "../../lib/ui/forms.js";
 
 export const under = "";
@@ -84,11 +84,14 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       const day = dayOf(c.committer.at);
       if (!last || last.day !== day) {
         const header = cardHeader({ lead: draw ? draw.through() : null, title: dayName(c.committer.at), class: "commits-day" });
-        last = { day, list: h("ul", { class: "list" }) };
+        last = { day, list: listOf() };
         days.append(card({}, header, last.list));
       }
       const row = rowOf(c);
-      if (draw) row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));
+      if (draw) {
+        row.classList.add("commits-row");
+        row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));
+      }
       last.list.append(row);
     }
     shown += commits.length;

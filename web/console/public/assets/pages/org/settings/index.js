@@ -1,14 +1,13 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { icon } from "../../../lib/icons.js";
 import { roleSelect, visibilityPill } from "../../../lib/organization.js";
 import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { card, cardBody, cardFooter, failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, failure, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
@@ -139,13 +138,10 @@ function providerRows(org, providers, manage, change) {
     const next = allowed(p) ? on.filter((id) => id !== p.id) : [...on, p.id];
     change({ providers: next.length === providers.length ? [] : next }, button);
   };
-  return card({}, providers.map((p) => {
+  return card({}, listOf(providers.map((p) => {
     const enabled = allowed(p);
     const button = ghostButton(enabled ? "Disable" : "Enable", { size: "xs", disabled: enabled && on.length === 1, title: enabled && on.length === 1 ? "At least one provider stays enabled." : null, onclick: () => toggle(p, button) });
-    return h("div", { class: "card-row" }, icon("globe"),
-      h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, p.name || p.id),
-        h("span", { class: "card-row-meta" }, enabled ? "Members may sign in with it" : "Members can't sign in with it")),
-      enabled ? pill("Enabled", { tone: "success", glyph: "circle-check" }) : pill("Off", { glyph: "circle-slash" }),
-      manage ? h("div", { class: "card-row-actions" }, button) : null);
-  }));
+    return listRow({ glyph: "globe", title: p.name || p.id, meta: enabled ? "Members may sign in with it" : "Members can't sign in with it" },
+      enabled ? pill("Enabled", { tone: "success", glyph: "circle-check" }) : pill("Off", { glyph: "circle-slash" }), manage ? button : null);
+  })));
 }

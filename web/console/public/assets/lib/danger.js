@@ -5,14 +5,11 @@
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { destructiveButton } from "./ui/actions.js";
-import { card } from "./ui/containers.js";
+import { card, listOf, listRow } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
 
 // dangerCard is a card of one row: what its button, labelled action, does (title, over meta), and opens.
-export const dangerCard = ({ title, meta, action, open }) => card({},
-  h("div", { class: "card-row card-row-wrapped" },
-    h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, title), h("span", { class: "card-row-meta" }, meta)),
-    h("div", { class: "card-row-actions" }, destructiveButton(action, { onclick: open }))));
+export const dangerCard = ({ title, meta, action, open }) => card({}, listOf(listRow({ title, meta, wrapped: true }, destructiveButton(action, { onclick: open }))));
 
 // confirmByName opens a danger dialog titled title that says what goes (text), and whose action waits for name to be
 // typed as it is before it calls submit (lib/dialog.js openDialog); placeholder, when given, shows in the empty field.

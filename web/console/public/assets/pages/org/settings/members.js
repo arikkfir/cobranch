@@ -11,7 +11,7 @@ import { rowSearch } from "../../../lib/rowsearch.js";
 import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
 import { iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
-import { failure, noticeWith } from "../../../lib/ui/containers.js";
+import { card, failure, listOf, listRow, noticeWith, rowAside } from "../../../lib/ui/containers.js";
 import { formField, textField } from "../../../lib/ui/forms.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
@@ -52,7 +52,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   // rolesButton is a member's roles, a Value button that opens them as a menu to grant and revoke for a viewer with
   // org.grants.manage, and their names otherwise.
   const rolesButton = (m) => {
-    if (!grants) return h("span", { class: "row-aside" }, m.roles.map((r) => r.name).join(", ") || "No role");
+    if (!grants) return rowAside(m.roles.map((r) => r.name).join(", ") || "No role");
     const path = "/orgs/" + org.slug + "/members/" + m.userID + "/roles";
     return rolesMenu(m.roles, "The roles " + m.displayName + " holds", (grantedRoles, revokedRoles) =>
       act(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path, { roleID: r.id }), (r) => api("DELETE", path + "/" + r.id))));
@@ -65,19 +65,16 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
       h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: (e) => { close(); run(e); } }, icon(glyph), h("span", {}, word)))));
     return button;
   };
-  const text = (title, meta) => h("div", { class: "row-text" }, h("span", { class: "row-title" }, title), meta ? h("span", { class: "row-meta" }, meta) : null);
   const memberRow = (m) => {
-    const who = principalParts(m, { size: 32 }, "row-title"), meta = [m.email, m.userID === me.id ? "You" : null].filter(Boolean).join(" · ");
-    return h("li", { class: "member-row", "data-filter": (m.displayName + " " + (m.email || "")).toLowerCase() },
-      who.avatar, h("div", { class: "row-text" }, who.name, meta ? h("span", { class: "row-meta" }, meta) : null), h("span", { class: "row-aside" }, joinedLabel(m.joinedAt)), rolesButton(m),
+    const who = principalParts(m, { size: 32 }), meta = [m.email, m.userID === me.id ? "You" : null].filter(Boolean).join(" · ");
+    return listRow({ lead: who.avatar, title: who.name, meta, "data-filter": (m.displayName + " " + (m.email || "")).toLowerCase() }, rowAside(joinedLabel(m.joinedAt)), rolesButton(m),
       more("More for " + m.displayName, m.userID === me.id
         ? [["Leave " + org.name, "log-out", () => leave(org), true]]
         : manage ? [["Remove from " + org.name, "trash-2", () => remove(org, m, refresh), true]] : []));
   };
   const inviteLink = (inv) => location.origin + base + "invitations#" + inv.id;
-  const invitationRow = (inv) => h("li", { class: "member-row", "data-filter": inv.email.toLowerCase() },
-    personAvatar(inv.email, { size: 32 }), text(inv.email, "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt)), h("span", { class: "row-aside" }, "Invited · pending"),
-    h("span", { class: "row-aside" }, inv.roleName || "A role since gone"),
+  const invitationRow = (inv) => listRow({ lead: personAvatar(inv.email, { size: 32 }), title: inv.email, meta: "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt),
+    "data-filter": inv.email.toLowerCase() }, rowAside("Invited · pending"), rowAside(inv.roleName || "A role since gone"),
     more("More for the invitation of " + inv.email, [
       ["Copy the invitation's link", "link", () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail)],
       ["Cancel the invitation", "x", () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)), true]]));
@@ -88,7 +85,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
 
   const rows = [...members.map(memberRow), ...invitations.map(invitationRow)];
   const countLabel = h("span", { class: "filters-count" });
-  const list = h("ul", { class: "list" }, rows);
+  const list = card({}, listOf(rows));
   const none = h("p", { class: "filters-count", hidden: true }, "Nobody matches.");
   countLabel.textContent = members.length + (members.length === 1 ? " member" : " members") + (invitations.length ? " · " + invitations.length + " invited" : "");
   main.replaceChildren(error.el, ...requests.map(requestNotice),

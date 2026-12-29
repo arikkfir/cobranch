@@ -5,13 +5,12 @@ import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
 import { popover } from "./menu.js";
 import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { card, emptyState } from "./ui/containers.js";
+import { card, emptyState, listOf, listRow } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -79,7 +78,7 @@ function apiQuery(params) {
 // adding the next. It follows the first page it shows with follow(path, tag), until the viewer reads older ones, which
 // a page drawn again would drop.
 export async function archivedList({ org, root, path, at, can, fail, follow }, activeCount) {
-  const rows = h("ul", { class: "list" });
+  const rows = listOf();
   const more = secondaryButton("Older branches", { size: "xs", hidden: true });
   const listed = card({ title: "Archived", meta: "Newest first" }, rows, h("div", { class: "branch-older" }, more));
   const none = card({ hidden: true });
@@ -200,17 +199,14 @@ function archivedMeta(b) {
   return ["Archived", by, " " + fromNow(b.archivedAt) + " · ", b.merged ? ["merged", merger] : "never merged"];
 }
 
-// archivedRow is an archived branch as an Archived branch row: its name, linking to its page, over its number, who archived it and
+// archivedRow is an archived branch as a List row: its name, linking to its page, over its number, who archived it and
 // when; Merged or Not merged; the avatar of who archived it; and Restore, for a viewer who may push to the repository.
 // Copy branch name follows the name.
 function archivedRow({ path, at, can }, b) {
-  const meta = archivedMeta(b);
-  return h("li", { class: "archived-branch-row" }, icon("archive"),
-    h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.archived(b.id), "data-nav": "" }, b.name),
-      copyBranchName(b.name)),
-      h("span", { class: "row-meta", title: "Archived " + whenExactly(b.archivedAt) }, branchNumber(b), meta)),
-    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
-    can("repo.push") ? restoreButton(path, at, b, true) : null);
+  return listRow({ glyph: "archive", title: b.name, href: at.archived(b.id), code: true, mark: copyBranchName(b.name),
+    meta: [branchNumber(b), archivedMeta(b)], metaTitle: "Archived " + whenExactly(b.archivedAt) },
+  b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
+  can("repo.push") ? restoreButton(path, at, b, true) : null);
 }
 
 // restoreButton is Restore, which opens the dialog that restores b: a quiet one in a row, and a Secondary in b's notice.

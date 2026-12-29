@@ -23,7 +23,7 @@ import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
 import { iconButton, valueButton } from "./ui/actions.js";
-import { card, cardHeader, cardNote, failure, notice } from "./ui/containers.js";
+import { card, cardHeader, cardNote, failure, listOf, notice } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -199,7 +199,7 @@ async function drawIssues(p, numbers, signal) {
     ["header", [issues.length, kind], () => panelHeader(p, plural(issues.length, kind) + " selected")],
     ["failures", p.failures, () => (p.failures ? note(failuresNotice(p)) : null)],
     ["facts", issues, () => h("div", { class: "facts" }, sharedFacts(p, issues))],
-    ["issues", issues.map((i) => [i.identifier, i.title, i.status]), () => card({ title: kind === "epic" ? "Epics" : "Issues" }, issues.map((i) => issueCardRow(p.org, i)))],
+    ["issues", issues.map((i) => [i.identifier, i.title, i.status]), () => card({ title: kind === "epic" ? "Epics" : "Issues" }, listOf(issues.map((i) => issueCardRow(p.org, i))))],
   ]);
   return paths.map((path, n) => [path, answers[n].tag]);
 }

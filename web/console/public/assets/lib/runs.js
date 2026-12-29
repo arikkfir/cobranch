@@ -10,7 +10,7 @@ import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, emptyState } from "./ui/containers.js";
+import { card, cardNote, emptyState, listOf, listRow, rowAside } from "./ui/containers.js";
 import { cell, cellBranch, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { machineAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
@@ -275,23 +275,21 @@ async function pushCard(path, at, b, sha, can, fail) {
   const when = (head && b.updatedAt) || queuedAt || b.archivedAt;
   const countLabel = [runs.length ? plural(runs.length, "job") : "no jobs", manual.length ? manual.length + " manual" : null].filter(Boolean).join(" · ");
   const meta = [since(when), tookInAllKept(list.runs), countLabel].filter(Boolean);
-  return card({ title: ["On ", commitLink(at, sha)], meta: h("span", { title: whenExactly(when) }, meta.flatMap((part, i) => (i ? [" · ", part] : [part]))), actions: rerun, class: "push-card" },
-    rows.length ? h("ul", { class: "list" }, rows)
+  return card({ title: ["On ", commitLink(at, sha)], meta: h("span", { title: whenExactly(when) }, meta.flatMap((part, i) => (i ? [" · ", part] : [part]))), actions: rerun },
+    rows.length ? listOf(rows)
       : cardNote(h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it.")));
 }
 
-// jobRow is a run in a push's card (Annotation row, Details off): its status, as its job's annotation says it; its job,
+// jobRow is a run in a push's card: its status, as its job's annotation says it; its job,
 // linking to its page; what the annotation found, or that it waits for a member; its job's avatar; and how long it
 // waited, then ran, kept current while it hasn't ended.
 function jobRow(at, r, found) {
   const s = annotationStatusOf(r);
   const why = r.state === "waiting" ? "Waiting for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason
     : found || (r.reason ? capitalized(r.reason) : "");
-  return h("li", { class: "annotation-row" },
-    statusIcon(s.tone, s.icon, stateWords(r)),
-    h("a", { class: "row-title", href: at.run(r.number), "data-nav": "", title: r.job.displayName + " #" + r.number }, r.job.displayName),
-    h("span", { class: "row-description", title: why || null }, why),
-    machineAvatar(r.job.displayName), keptCurrent(() => waitedThenRan(r), !r.endedAt, { class: "row-aside", title: r.startedAt ? "Started " + whenExactly(r.startedAt) : null }));
+  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, meta: why || null, metaTitle: why || null,
+    title: h("a", { href: at.run(r.number), "data-nav": "", title: r.job.displayName + " #" + r.number }, r.job.displayName) },
+  machineAvatar(r.job.displayName), rowAside(keptCurrent(() => waitedThenRan(r), !r.endedAt), { title: r.startedAt ? "Started " + whenExactly(r.startedAt) : null }));
 }
 
 // manualRow is a job b's head starts by hand, in its card: its name, and, for a viewer holding jobs.run, Run, which
@@ -303,8 +301,7 @@ function manualRow(path, at, b, job, can, fail) {
     api("POST", path + "/branches/" + encodeURIComponent(b.name) + "/jobs/" + encodeURIComponent(job) + "/runs")
       .then((r) => go(at.run(r.number))).catch((err) => { showReady(run); fail(err); });
   });
-  return h("li", { class: "annotation-row manual-job" }, h("span", { class: "manual-job-icon" }, icon("play", "Manual")),
-    h("span", { class: "row-title" }, job), h("span", { class: "row-description" }, "Manual · runs when a member starts it"), run);
+  return listRow({ lead: icon("play", "Manual"), title: job, line: true, meta: "Manual · runs when a member starts it" }, run);
 }
 
 // noRuns is the card a list of runs shows when it has none: an Empty state saying why, and action under it, if any.

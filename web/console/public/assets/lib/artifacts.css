@@ -10,7 +10,6 @@
 .artifact-image { padding: var(--space-16); }
 .artifact-image img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .artifact-frame { display: block; width: 100%; height: 70vh; border: 0; }
-.artifact-version { color: inherit; text-decoration: none; }
 @media (max-width: 1024px) {
   .artifact-columns { grid-template-columns: minmax(0, 1fr); }
 }

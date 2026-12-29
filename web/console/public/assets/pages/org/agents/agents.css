@@ -1,8 +1,7 @@
 /* The Agents pages (pages/org/agents.js, its tabs, lib/agent.js, lib/task.js): an agent's page with its header, task
    rows and facts, a task's page with its transcript and spend, the month's figures, an agent's costliest task against
-   its cap, and the events of the Activity tab. Tokens and components.css's and ui/'s components only; the task Row and the Turn
-   are frames of the agent's screens, not components of the design system, and the facts are Fact rows
-   with the cards' own label and dividers. */
+   its cap, and the events of the Activity tab. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system, and
+   the facts are Fact rows with the cards' own label and dividers. */
 
 /* An agent's page: its tasks beside what it runs on. */
 .agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
@@ -11,19 +10,10 @@
   .agent-columns { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A task of the agent's page (Row): its number, its title over where it works, its state, what it spent against its
-   cap, when, and who assigned it. */
-.agent-task {
-  display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16);
-  border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-default); text-decoration: none;
-}
-.agent-task:last-child { border-bottom: 0; }
-a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.agent-task .row-meta { color: var(--color-fg-subtle); }
-.agent-task-number { flex: none; min-width: var(--space-24); color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
-.agent-task-spend { flex: none; min-width: 96px; white-space: nowrap; color: var(--color-fg-default); font: var(--text-code-small-regular); text-align: right; }
-.agent-task-when { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
-.agent-task-nobody { flex: none; width: var(--size-icon-md); }
+/* The ends of an agent's tasks, which stand in columns: what each spent, when, and who assigned it. */
+.agent-task-spend { min-width: 96px; text-align: right; }
+.agent-task-when { min-width: 64px; text-align: right; }
+.agent-task-nobody { width: var(--size-icon-md); }
 
 /* What the agent runs on, its activity and a task's facts: Fact rows as the agent's and the task's cards draw them,
    their label in Caption in an 88px column and a divider between rows. */

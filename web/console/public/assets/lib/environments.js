@@ -14,7 +14,7 @@ import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardFootnote, cardNote, cardSection, emptyState } from "./ui/containers.js";
+import { card, cardFootnote, cardNote, cardSection, emptyState, listOf, listRow, rowAside } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
@@ -239,22 +239,21 @@ function deliveryAside(d) {
 // subject, or what tears it down, Dry run when it applied nothing, and how it went; Start while it waits, for a viewer holding delivery.run.
 function deliveryRow({ path, at, can, fail }, e, d, live) {
   const [glyph, tone, word] = d.kind === "teardown" && d.state !== "failed" ? ["trash-2", "neutral", "Teardown"] : deliveryGlyphs[d.state];
-  const what = d.kind === "teardown" ? h("span", { class: "delivery-subject" }, "Teardown: " + why(e, live))
-    : [sha(at, d.sha), h("span", { class: "delivery-subject", title: d.subject }, d.subject)];
+  const what = d.kind === "teardown" ? "Teardown: " + why(e, live) : [sha(at, d.sha), " ", d.subject];
   const [aside, danger] = deliveryAside(d);
   const start = d.state === "waiting" && can("delivery.run") ? primaryButton("Start", { size: "xs", glyph: "play", title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
       showBusy(start);
       api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(start); fail(err); });
     } }) : null;
-  return h("li", { class: "delivery-row" }, statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")),
-    h("a", { class: "delivery-number", href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), what,
-    d.dryRun ? dryRunWord() : null, h("span", { class: "delivery-aside" + (danger ? " tone-danger" : ""), title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }, aside), start);
+  return listRow({ lead: statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")), line: true,
+    title: h("a", { href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), code: true, meta: what, metaTitle: d.subject },
+  d.dryRun ? dryRunWord() : null, rowAside(aside, { class: danger ? "environment-failed" : null, title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }), start);
 }
 
 // deliveriesList is e's deliveries of commits and teardowns, newest first, with a button that lists older ones; the
 // page stops following what it shows once the viewer lists them, which a draw would drop.
 function deliveriesList(ctx, e, first, live) {
-  const list = h("ul", { class: "environment-deliveries" }, first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
+  const list = listOf(first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
   let next = first.next;
   const older = ghostButton("Older deliveries", { size: "xs", class: "environment-older", hidden: !next, onclick: async () => {
     follows(null);
@@ -372,19 +371,17 @@ function environmentBranch(at, e, tab) {
 // how it stands and its branch or tag; where it answers, the commit it holds and its newest delivery, linking to its page; and Open, until a
 // teardown deletes it.
 // Copy branch name follows the branch, and Copy tag name the tag.
-const environmentRow = (at, e) => h("li", { class: "card-row environment-row" }, icon("globe"),
-  h("div", { class: "card-row-text" },
-    h("div", { class: "card-row-title" }, h("a", { class: "environment-name", href: at.environment(e.id), "data-nav": "" }, e.target.displayName),
-      healthWord(e.health), environmentWords(e, e.latestDelivery), refIcon(e), environmentBranch(at, e, "environment")),
-    h("div", { class: "card-row-meta environment-meta" }, e.url ? [h("span", {}, e.url), "·"] : null, e.revision ? sha(at, e.revision) : null,
-      h("span", { class: e.latestDelivery && e.latestDelivery.state === "failed" ? "tone-danger" : null }, shortStanding(at, e)))),
-  h("div", { class: "card-row-actions" }, e.url && !(e.latestDelivery && e.latestDelivery.kind === "teardown" && !ended(e.latestDelivery))
-    ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null));
+const environmentRow = (at, e) => listRow({ glyph: "globe", title: e.target.displayName, href: at.environment(e.id),
+  mark: [refIcon(e), environmentBranch(at, e, "environment")],
+  meta: [e.url ? e.url + " · " : null, e.revision ? [sha(at, e.revision), " "] : null,
+    h("span", { class: e.latestDelivery && e.latestDelivery.state === "failed" ? "environment-failed" : null }, shortStanding(at, e))] },
+healthWord(e.health), environmentWords(e, e.latestDelivery), e.url && !(e.latestDelivery && e.latestDelivery.kind === "teardown" && !ended(e.latestDelivery))
+  ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null);
 
 // environmentsCard lists the repository's environments, by target and then branch.
 export function environmentsCard(at, envs) {
   const targets = new Set(envs.map((e) => e.target.id)).size;
-  return card({ title: "Environments", meta: envs.length + " across " + plural(targets, "target") }, envs.length ? h("ul", { class: "list" }, envs.map((e) => environmentRow(at, e)))
+  return card({ title: "Environments", meta: envs.length + " across " + plural(targets, "target") }, envs.length ? listOf(envs.map((e) => environmentRow(at, e)))
     : cardNote("No environments yet. Each target makes one for every branch it matches, on that branch's first push, or one for its tags, with the first that matches."));
 }
 

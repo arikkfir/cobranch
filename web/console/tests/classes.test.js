@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFootnote, cardNote, cardSection, failure, notice, noticeWith, pageHeader, panel, panelSection, sectionHeader } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFootnote, cardNote, cardSection, eventRow, eventsOf, failure, listOf, listRow, notice, noticeWith, pageHeader, panel, panelSection, rowAside, sectionHeader } from "../public/assets/lib/ui/containers.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
@@ -173,7 +173,9 @@ function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => notice(tone, "Not saved", "Try again.")), noticeWith({ tone: "ai", title: "It waits", beneath: "Approve" }), failure().el,
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in" }, panelSection("Ask to join")),
-    card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main.")))];
+    card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
+    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: "3 commits", wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }),
+    eventsOf([eventRow(null, "It started", { words: "now" })])];
 }
 function drawnConversation() {
   const { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,

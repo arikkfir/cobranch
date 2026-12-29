@@ -5,7 +5,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 
 Object.assign(globalThis, { window: globalThis, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0 });
-const { limitRow } = await import("../public/assets/pages/org/settings/usage.js");
+const { limitMeter } = await import("../public/assets/pages/org/settings/usage.js");
 const { spendCard } = await import("../public/assets/lib/task.js");
 
 // saidBy is what el's meter says: its words, and its track's tone and share, unless it has none.
@@ -21,7 +21,7 @@ test("a row of Limits says how much of the limit is used", async (t) => {
     { name: "at it", usage: { amount: 50, limit: 50 }, want: ["50 of 50", "meter-track tone-danger", "100%"] },
     { name: "a limit of 0, which caps nothing", usage: { amount: 3, limit: 0 }, want: ["3, without a limit", null, null] },
   ];
-  for (const c of cases) await t.test(c.name, () => assert.deepEqual(saidBy(limitRow("Repositories", c.usage, String)), c.want));
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(saidBy(limitMeter("Repositories", c.usage, String)), c.want));
 });
 
 test("a task's Spend says how much of its cap is spent", async (t) => {

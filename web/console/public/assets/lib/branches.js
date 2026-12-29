@@ -11,7 +11,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
 import { ghostButton } from "./ui/actions.js";
-import { card, cardBody } from "./ui/containers.js";
+import { card, cardBody, listOf, listRow } from "./ui/containers.js";
 import { formField, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -70,8 +70,7 @@ export async function archiveDialog({ org, path }, b, onArchived) {
     body: [h("p", {}, (done ? "Its commits stay in main's history." : "It has " + lacks + ", which no live branch will hold any more.") +
       " Its environments are torn down, and it moves to the archived branches with its conversation, changes, jobs and deliveries."),
     cancelTasks ? h("p", {}, (tasks.length === 1 ? "An agent task is" : plural(tasks.length, "agent task") + " are") + " at work on it. Archiving it cancels " + them + ":") : null,
-    cancelTasks ? h("ul", { class: "branch-tasks" }, tasks.map((t) => h("li", { class: "branch-task" },
-      taskTitleLink(org, t, "branch-task-title"), principal(t.agent, { agent: true, org }), taskWord(t.state)))) : null],
+    cancelTasks ? listOf(tasks.map((t) => listRow({ title: taskTitleLink(org, t), line: true }, principal(t.agent, { agent: true, org }), taskWord(t.state))), { flush: true }) : null],
     submit: async () => {
       try {
         await archiveBranch(path, b, cancelTasks);

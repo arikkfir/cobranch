@@ -100,7 +100,7 @@ test("a run says how it stands, and why under the pointer", async (t) => {
       t.mock.timers.enable({ apis: ["setTimeout"] }); // a run's times are kept current every second
       Object.assign(answers, { "/runs": { runs: [run] }, "/commits/9f3c2e1": { annotations: [] } });
       const [card] = await branchJobs("/orgs/acme/repos/web", at, { name: "fix", head: "9f3c2e1" }, () => false, assert.fail, () => {});
-      const row = card.querySelector(".annotation-row");
+      const row = card.querySelector(".list-row");
       assert.deepEqual([standingOf(row.querySelector(".status-icon")), faceOf(row.querySelector(".avatar"))], [wantInCard, ["machine", null]]);
     });
   }

@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { card, cardNote, emptyState, failure, notice, sectionTitle } from "./ui/containers.js";
+import { card, cardNote, emptyState, failure, listOf, listRow, notice, rowAside, sectionTitle } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
@@ -551,13 +551,11 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   }
   const firstWords = (t) => { const first = t.messages && t.messages[0]; return first && first.body ? first.body.split("\n")[0] : ""; };
   const lines = (a) => "L" + a.startLine + (a.endLine > a.startLine ? "-" + a.endLine : "");
-  const row = (t) => h("li", { class: "file-thread" },
-    h("a", { class: "file-thread-lines", href: at.branchPage(branch) + "#thread-" + t.id, "data-nav": "" }, lines(t.anchor)),
-    h("span", { class: "file-thread-title" }, firstWords(t)),
+  const row = (t) => listRow({ title: lines(t.anchor), href: at.branchPage(branch) + "#thread-" + t.id, code: true, meta: firstWords(t), line: true },
     t.anchor.sha !== f.commitSHA ? pill(["at ", commitLink(at, t.anchor.sha)], { glyph: "git-commit-horizontal" }) : null,
     t.resolvedAt ? statusWord("success", "circle-check", "Resolved") : null,
     t.startedBy ? principal(t.startedBy) : null,
-    h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
+    rowAside(fromNow(t.createdAt), { title: whenExactly(t.createdAt) }));
   let form = null;
   if (can("messages.post")) {
     const body = textArea({ name: "body", required: true, maxlength: 20000, rows: 4 });
@@ -573,5 +571,5 @@ async function threadsCard(path, at, branch, f, can, start, end) {
       formField("Message", markCode(mentionMenu(body)), "Everyone who can see the branch reads it; @mention an agent to bring it in.", { class: "file-thread-message" }), h("div", { class: "file-thread-form-footer" }, button));
   }
   return card({ title: "Threads on this file", meta: threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range" }, error,
-    threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : cardNote("None yet."), form);
+    threads.length ? listOf(threads.map(row)) : cardNote("None yet."), form);
 }

@@ -63,6 +63,36 @@ export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, 
 // cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
 export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
 
+// listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
+// words line up with what is around it.
+export const listOf = (rows, { flush = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") }, rows);
+
+// listRow is a List row: its title, which href makes a link, with mark after it, such as a Pill, over meta, what more
+// there is to say of it, and at its end how it stands and what can be done. lead, such as an avatar, stands before the
+// title, as do glyph, an icon in a square, and picture, the address of a small picture. A meta longer than its line is
+// cut, metaTitle being its tooltip, unless wrapped, as a setting's explanation; line sets it beside the title, for a row
+// of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole the
+// link is the whole row.
+export function listRow({ lead, glyph, picture, title, mark, href, whole = false, code = false, meta, metaTitle, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+  const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+  const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
+    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, h("span", { class: "list-row-name" }, href && !whole ? h("a", { href, "data-nav": "" }, title) : title), mark),
+      meta ? h("div", { class: "list-row-meta", title: metaTitle }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+  const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
+  return whole ? h("li", {}, h("a", { ...row, href, "data-nav": "" }, parts)) : h("li", row, parts);
+}
+
+// rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
+// type.
+export const rowAside = (content, { code = false, ...attrs } = {}) => h("span", { class: "list-row-aside" + (code ? " list-row-aside-code" : ""), ...attrs }, content);
+
+// eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
+export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
+
+// eventRow is an Event: the face of whoever did it, words for what they did, and when, { at, words, exactly }.
+export const eventRow = (face, content, when, attrs) => h("li", { class: "event", ...attrs }, face, h("span", { class: "event-words" }, content),
+  h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words));
+
 // noticeGlyphs are the icon each tone of a Notice shows.
 const noticeGlyphs = { neutral: "lightbulb", info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x", ai: "sparkles" };
 

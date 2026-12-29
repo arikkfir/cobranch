@@ -6,7 +6,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
-import { card, emptyState, sectionHeader } from "./ui/containers.js";
+import { card, emptyState, listOf, listRow, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
@@ -77,8 +77,8 @@ function changeSecret(item, s, ifMatch, who, fail) {
     principal = select([["", "Nobody more"], { label: "Jobs", choices: jobs.map((j) => [j.principalID, j.repo.slug + " / " + j.displayName]) },
       { label: "Members", choices: members.map((m) => [m.userID, m.displayName]) }, { label: "API keys", choices: keys.map((k) => [k.id, k.name]) },
       { label: "Agents", choices: agents.map((a) => [a.id, a.name]) }], { name: "principalID" });
-    readers.push(groupField("Readable by", access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
-        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) })))),
+    readers.push(groupField("Readable by", listOf(access.map((a) => listRow({ title: a.displayName, line: true },
+        ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest("li").remove()).catch(fail) }))), { flush: true }),
       access.length ? null : "Nobody on this secret alone; those who read every secret here, by a role, read it too."),
     formField("Grant to", principal, "Secret reader on this secret alone. Only a secret you may read yourself."));
   }

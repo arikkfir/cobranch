@@ -7,7 +7,7 @@
    where there is no room beside. Section header: the same for a group of cards. */
 .page-header, .section-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12) var(--space-16); }
 .page-header-led { align-items: center; }
-.page-header-text, .section-header-text { display: flex; flex: 1; flex-direction: column; min-width: min(240px, 100%); }
+.page-header-text, .section-header-text { display: flex; flex: 1 1 min(280px, 100%); flex-direction: column; min-width: 0; }
 .page-header-text { gap: var(--space-4); }
 .section-header-text { gap: var(--space-2); }
 .page-header-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; color: var(--color-fg-muted); }
@@ -52,6 +52,45 @@
 .card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
 .card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
 .card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* List and List row: rows without lines between them, each one thing: what it is over what more there is to say, and at
+   its end how it stands and what can be done, under it where there is no room beside. Pointing at a row tints it, and
+   the one that a pane or a form shows is picked. */
+.list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-8); list-style: none; }
+.card-header + .list, .card-section + .list, .list + .list { padding-top: 0; }
+.list-flush { margin-inline: calc(-1 * var(--space-8)); padding: 0; }
+.list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); min-width: 0; padding: var(--space-10) var(--space-8); border-radius: var(--radius-xl); color: var(--color-fg-default); text-decoration: none; }
+.list-row:hover, .list-row[data-held="hover"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.list-row[aria-current="true"] { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
+.list-row:focus-visible, .list-row[data-held="focus"] { outline: none; box-shadow: var(--shadow-focus-ring); }
+.list-row-icon { display: grid; flex: none; place-items: center; width: var(--space-32); height: var(--space-32); border-radius: var(--radius-lg); background: var(--fill-bg, var(--color-bg-canvas)); color: var(--color-fg-muted); }
+.list-row-picture { flex: none; box-sizing: border-box; width: var(--space-48); height: var(--space-32); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); object-fit: cover; }
+/* The words keep from 120 to 200px, by the row's width, and what stands at the row's end goes under them before they give
+   that up. */
+.list-row-text { display: flex; flex: 1 1 clamp(120px, 45%, 200px); flex-direction: column; min-width: 0; }
+.list-row-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; font: var(--text-body-medium); }
+.list-row-code { font: var(--text-code-medium); }
+/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of what it holds. */
+.list-row-name, .list-row-meta { min-width: 0; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row-name > :is(a, span) { max-width: none; color: inherit; font: inherit; text-decoration: none; }
+.list-row-name > a:hover { text-decoration: underline; }
+.list-row-meta { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.list-row-wrapped > .list-row-text > .list-row-meta { white-space: normal; }
+/* A row of one line says the rest beside its title. */
+.list-row-line > .list-row-text { flex-direction: row; align-items: center; gap: var(--space-10); }
+.list-row-line > .list-row-text > .list-row-meta { flex: 1; font: var(--text-small-regular); }
+.list-row-ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8) var(--space-12); min-width: 0; margin-left: auto; }
+.list-row-aside { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.list-row-aside-code { font: var(--text-code-small-regular); }
+.list-row-aside-code > a { color: inherit; text-decoration: none; }
+.list-row-aside-code > a:hover { text-decoration: underline; }
+
+/* Event: what someone did, and when: a line of an issue's activity, or of an organization's. */
+.events { margin: 0; padding: 0 0 var(--space-8); list-style: none; }
+.event { display: flex; align-items: flex-start; gap: var(--space-10); min-width: 0; padding: var(--space-6) var(--space-16); }
+.event-words, .event-time { align-self: baseline; }
+.event-words { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 
 /* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
    the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */

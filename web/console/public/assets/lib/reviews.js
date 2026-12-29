@@ -9,7 +9,7 @@ import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardBody, cardNote } from "./ui/containers.js";
+import { card, cardBody, cardNote, listOf } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { formField, option, radio, textArea } from "./ui/forms.js";
 import { agentPill } from "./ui/people.js";
@@ -50,9 +50,9 @@ export function commitReviews(path, c, can, fail, drafting, at = null, action = 
     .map(([n, word]) => plural(n, word)).join(" · ");
   const reviews = card({ title: "Reviews", meta: tally, actions: action, id: "reviews" });
   if (!c.reviews.length) reviews.append(cardNote(["No reviews of ", commitLink(at, c.sha), " yet."]));
-  else reviews.append(h("ul", { class: "list" }, latest.map((r) => reviewItem(at, c, r))));
+  else reviews.append(listOf(latest.map((r) => reviewItem(at, c, r))));
   if (earlier.length) reviews.append(h("details", { class: "earlier-reviews" }, h("summary", {}, plural(earlier.length, "earlier review")),
-    h("ul", { class: "list" }, earlier.map((r) => reviewItem(at, c, r, true)))));
+    listOf(earlier.map((r) => reviewItem(at, c, r, true)))));
   if (can("reviews.submit")) reviews.append(reviewForm(path, c, fail, drafting));
   return reviews;
 }

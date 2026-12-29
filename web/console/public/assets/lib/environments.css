@@ -1,18 +1,15 @@
-/* An environment's card (Branch · Environment, Repository · Environment): its status lines in Small/Regular under the
-   header, its Fact rows edge to edge, a Section line in Small/Medium over its releases' and its objects' tables
-   and its deliveries,
-   and each Delivery row: its icon, its number and commit in Code small/Regular, its commit's subject in Body/Regular, and how
-   it went at its end. The Delivery page's Environment and Target rows; the components draw everything else. */
+/* An environment's card (Branch · Environment, Repository · Environment): its status lines under the header, and the
+   widths of its releases' and its objects' tables; the components draw everything else. */
 .environment-page { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-24); }
 .environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
 .environment-branch { font: var(--text-code-small-regular); }
-.environment-name:hover { text-decoration: underline; }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .environment-line { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .environment-line > .icon { margin-top: var(--space-2); vertical-align: 0; }
 .environment-url { overflow-wrap: anywhere; }
 .environment-text { flex: 1; min-width: 0; }
-.environment-text.tone-danger, .environment-message.tone-danger, .delivery-aside.tone-danger, .environment-meta .tone-danger { color: var(--tone-fg); }
+.environment-text.tone-danger, .environment-message.tone-danger { color: var(--tone-fg); }
+.environment-failed { color: var(--color-status-danger-fg); }
 .environment-sha { flex: none; padding-top: 1px; font: var(--text-code-small-regular); }
 .environment-sha-plain { color: var(--color-fg-muted); }
 .environment-facts { padding: 0; }
@@ -31,24 +28,10 @@
 .environment-releases th:nth-child(6) { width: 96px; }
 .release-dialog { --dialog-width: 720px; }
 .environment-message { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
-.environment-deliveries { margin: 0; padding: 0; list-style: none; }
-.delivery-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: calc(var(--space-8) + var(--space-2)) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.delivery-row:last-child { border-bottom: 0; }
-.delivery-row > .environment-sha { padding-top: 0; }
-.delivery-number { flex: none; color: var(--color-fg-muted); font: var(--text-code-small-regular); text-decoration: none; }
-a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underline; }
-.delivery-subject { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-regular); text-overflow: ellipsis; white-space: nowrap; }
-.delivery-aside { flex: none; max-width: 60%; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 .environment-older { align-self: flex-start; margin: 0 var(--space-16) var(--space-12); }
 .environment-older[hidden] { display: none; }
 
-/* The Delivery page: its Environment rows, each a Card row whose title carries the target, its Status words and its
-   branch, and whose meta line its URL, revision and newest delivery; and the Targets table at the screen's widths. */
-.environment-row > .icon { align-self: flex-start; margin-top: 2px; }
-.environment-name { color: inherit; text-decoration: none; }
-.environment-row .card-row-title > .icon { color: var(--color-fg-muted); }
-.environment-meta { display: flex; align-items: center; gap: var(--space-6); }
-.environment-meta > .environment-sha { padding-top: 0; }
+/* The Delivery page: its Targets table at the screen's widths. */
 .targets-table th:nth-child(1) { width: 162px; }
 .targets-table th:nth-child(2) { width: 232px; }
 .targets-table th:nth-child(3) { width: 232px; }

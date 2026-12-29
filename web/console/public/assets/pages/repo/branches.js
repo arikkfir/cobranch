@@ -27,11 +27,11 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { card, cardBody, cardNote, emptyState, notice, noticeWith, pageHeader } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyState, listOf, listRow, notice, noticeWith, pageHeader, rowAside } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
-import { codeChip, pill, statusIcon } from "../../lib/ui/status.js";
+import { pill, statusIcon } from "../../lib/ui/status.js";
 
 // branches/ shows a branch's page, and the repository's branches without a name: their address before they became
 // the repository's first tab (index.js), which they light.
@@ -131,12 +131,11 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   const row = (item) => {
     const s = reviewerStanding(item, b.commit.reviews, commitLink(at, b.head));
     const label = !item.agent || !item.username ? null : s.waiting ? "Start review" : s.open ? null : "Review again";
-    return h("li", { class: "reviewer-row" }, statusIcon(s.tone, s.icon),
-      principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), required.has(item.reviewer.id) ? pill("Required") : null,
-      h("span", { class: "reviewer-row-detail" }, s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null),
-      label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
+    return listRow({ lead: statusIcon(s.tone, s.icon), title: principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), line: true,
+      mark: required.has(item.reviewer.id) ? pill("Required") : null, meta: [s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null] },
+    label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
   };
-  return card({ title: "Reviewers", meta: h("code", {}, "on ", commitLink(at, b.head)), id: "reviewers" }, h("ul", { class: "list" }, reviewers.map(row)));
+  return card({ title: "Reviewers", meta: ["on ", h("code", {}, commitLink(at, b.head))], id: "reviewers" }, listOf(reviewers.map(row)));
 }
 
 // annotationPages answers the Console's page of each annotation on b's head that has one: a job's latest run there, or
@@ -249,7 +248,7 @@ function mergeStatus(ctx, b, tab, required, parts, headRuns) {
   return card({ class: "tone-" + statusTones[shown] },
     h("div", { class: "merge-status-reason" }, icon(s.icon), h("div", { class: "merge-status-text" }, h("strong", { class: "merge-status-title" }, title),
       message ? h("p", {}, message) : null), action),
-    rows.length ? h("ul", { class: "list" }, rows) : null);
+    rows.length ? listOf(rows) : null);
 }
 
 // statusReason is the title of b's merge card, the sentence beneath it, and the link to what it names, if any: the
@@ -414,10 +413,8 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
     const env = a.principal ? environments.get(a.principal.id) : null;
     const href = run ? at.run(run.number) : env ? at.environment(env.id) : null;
     const standing = [isRequired ? "Required" : "Not required", s ? s.word : "Not started", run ? "run #" + run.number : null].filter(Boolean).join(" · ");
-    const row = checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? link(a.name, href, { "data-nav": "" }) : a.name,
-      run ? [standing, " · ", times.shift()] : standing);
-    row.classList.add("check-row-candidate");
-    return row;
+    return checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? h("a", { href, "data-nav": "" }, a.name) : a.name,
+      run ? [standing, " · ", times.shift()] : standing, null, { class: "merge-status-candidate" });
   });
 }
 
@@ -430,10 +427,9 @@ function turnOffAutoMerge({ path, fail }, b, button) {
 }
 // reviewTaskLink links an agent's review task.
 const reviewTaskLink = (org, t) => link("task #" + t.taskNumber, base + org.slug + "/tasks/" + t.taskNumber, { inSentence: true, "data-nav": "" });
-// checkRow is one requirement of a branch's merge (Check row, until the Patterns page draws it): an icon in its tone,
-// what is required, and how it stands; and an action, when it has one.
-const checkRow = (iconName, tone, label, detail, action = null) => h("li", { class: "check-row" }, statusIcon(tone, iconName),
-  h("span", { class: "check-row-label" }, label), h("span", { class: "check-row-detail" }, detail), action);
+// checkRow is one requirement of a branch's merge: an icon in its tone, what is required, and how it stands; and an
+// action, when it has one.
+const checkRow = (glyph, tone, title, standing, action = null, attrs = {}) => listRow({ lead: statusIcon(tone, glyph), title, line: true, wrapped: true, ...attrs }, standing ? rowAside(standing) : null, action);
 
 // whyNot says, in a sentence, what holds b back when it is Blocked or Processing: the first requirement it fails, or
 // what it waits for. The sentence is parts, whose head links its commit through at.commit, or is its SHA alone.
@@ -467,7 +463,7 @@ async function branchCommits({ path, at }, b) {
   }
   const limit = Math.min(b.ahead, 100);
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit }));
-  commits.append(h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
+  commits.append(listOf(page.data.commits.map(commitListRow(at, b.name))));
   if (b.ahead > limit) commits.append(cardBody(secondaryButton("All its history", { size: "xs", href: at.history(b.name), "data-nav": "" })));
   return commits;
 }
@@ -475,7 +471,7 @@ async function branchCommits({ path, at }, b) {
 // recentCommits is the card of the default branch's newest commits, with a link to all its history.
 async function recentCommits({ path, at }, b) {
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: 10 }));
-  return card({ title: "Commits", actions: link("History", at.history(b.name), { "data-nav": "" }) }, h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
+  return card({ title: "Commits", actions: link("History", at.history(b.name), { "data-nav": "" }) }, listOf(page.data.commits.map(commitListRow(at, b.name))));
 }
 
 // noLiveBranch is what a name no live branch has shows: the page of the branch archived last under it, which it opens
@@ -558,10 +554,9 @@ function linkDialog({ org, path, fail }, b) {
   const issuesPath = path + "/branches/" + encodeURIComponent(b.name) + "/issues/";
   const settle = (call) => call.then(() => { el.close(); render(); }, (err) => { el.close(); fail(err); });
   const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
-  const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, codeChip(i.identifier), subjectLine(i.title, "small"),
-    issueStatusPill(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
-    ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "caption" }, linkHow(i)));
-  const now = b.issues && b.issues.length ? groupField("It works on", h("ul", {}, b.issues.map(row)), null, { class: "linked-issues" }) : null;
+  const row = (i) => listRow({ title: [i.identifier, " ", subjectLine(i.title)], meta: linkHow(i) },
+    issueStatusPill(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))), ghostButton("Unlink", { size: "xs", onclick: unlink(i) }));
+  const now = b.issues && b.issues.length ? groupField("It works on", listOf(b.issues.map(row), { flush: true }), null, { class: "linked-issues" }) : null;
   const issue = textField({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });
   let verb = "fixes";
   const verbField = groupField("Verb", verbChoice(verb, (picked) => { verb = picked; }));

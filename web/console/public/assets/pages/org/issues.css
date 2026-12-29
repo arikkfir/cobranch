@@ -50,8 +50,6 @@
 .issue-panel-note:has(> [hidden]) { display: none; }
 .issue-panel-failure { display: block; }
 .issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-.issue-panel > .issue-activity { gap: var(--space-8); padding-block: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
-.issue-panel > .issue-activity > :first-child { padding-inline: var(--space-16); }
 /* The view bar's menus and panels, and a cell's. */
 .issues-views-menu { width: 260px; }
 .issues-view-actions-menu { width: 240px; }
@@ -92,8 +90,6 @@
 .epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100vh - var(--inset-top) - var(--inset-bottom) - 256px)); }
 /* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
 .epic-meter { padding: var(--space-12) var(--space-16) var(--space-16); }
-.issue-activity { display: flex; flex-direction: column; gap: var(--space-24); }
-.issue-events { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 @media (max-width: 1100px) {
   .issue-columns { flex-direction: column; align-items: stretch; }
   .issue-side { width: auto; }

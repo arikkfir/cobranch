@@ -2,11 +2,10 @@ import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { plural } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { card, cardFooter, failure, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, failure, listOf, listRow, sectionHeader } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, optionsField, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 
@@ -39,22 +38,19 @@ async function showRoles(org, main, can, actions, open = null) {
     const mayDelete = !r.holderCount && r.id !== org.membershipRoleID;
     const reason = r.id === org.membershipRoleID ? "Everyone who joins gets it: pick another membership role first."
       : r.holderCount ? "Revoke it from everyone who holds it first." : "Delete " + r.name;
-    return h("div", { class: "card-row", "aria-selected": String(r.id === open) },
-      icon("users"),
-      h("div", { class: "card-row-text" },
-        h("span", { class: "card-row-title" }, r.name, r.builtIn ? pill("Built-in") : pill("Custom", { tone: "info" })),
-        h("span", { class: "card-row-meta" }, (r.permissions.length === labels.length ? "Everything" : plural(r.permissions.length, "permission")) + " · " + holdersLabel(r))),
-      h("div", { class: "card-row-actions" }, editable(r)
+    return listRow({ glyph: "users", title: r.name, mark: r.builtIn ? pill("Built-in") : pill("Custom", { tone: "info" }), selected: r.id === open,
+      meta: (r.permissions.length === labels.length ? "Everything" : plural(r.permissions.length, "permission")) + " · " + holdersLabel(r) },
+    editable(r)
         ? [ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: () => redraw(r.id) }),
           ghostButton("Delete", { size: "xs", disabled: !mayDelete, title: reason, onclick: () => openDialog({ title: "Delete " + r.name + "?", action: "Delete", danger: true,
             body: h("p", {}, "Nobody holds it, so nothing changes for anyone. Invitations that offer it are cancelled."),
             submit: () => api("DELETE", "/orgs/" + org.slug + "/roles/" + r.id).then(() => redraw(open === r.id ? null : open)) }) })]
-        : ghostButton("View", { size: "xs", onclick: () => redraw(r.id) })));
+        : ghostButton("View", { size: "xs", onclick: () => redraw(r.id) }));
   };
   const picked = roles.find((r) => r.id === open);
   main.replaceChildren(error.el,
     sectionHeader("Roles", "A role is a set of permissions. Built-in roles cannot change; a custom role can be edited, and deleted while nobody holds it."),
-    card({}, [...roles].sort(byWeight).map(row)),
+    card({}, listOf([...roles].sort(byWeight).map(row))),
     ...(picked ? editor(org, picked, labels, editable(picked), error, redraw) : []));
   if (!picked || !editable(picked)) followLists([[path, list.tag]], () => error.el.isConnected, () => redraw().catch(error.fail));
 }
@@ -77,8 +73,7 @@ function editor(org, r, labels, editable, error, redraw) {
       error.fail(err);
       showReady(save);
     }
-  } }, [...groups].map(([group, perms]) => h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, group),
-    h("div", { class: "card-row-picks" }, perms.map((p) => option(box(p.id), p.label))))),
+  } }, cardBody([...groups].map(([group, perms]) => optionsField(group, perms.map((p) => option(box(p.id), p.label))))),
   editable ? cardFooter(secondaryButton("Discard", { onclick: () => redraw() }), save) : null);
   const line = r.builtIn ? "Built-in role · " + holdersLabel(r) + ". It cannot change." : "Custom role · " + holdersLabel(r) + "." + (editable ? " Tick what it may do: only what you hold here yourself." : "");
   return [

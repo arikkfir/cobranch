@@ -12,7 +12,7 @@ import { repoLinks } from "../../lib/repository.js";
 import { reviewerState, reviewingShort, reviewsWhat } from "../../lib/reviewerdata.js";
 import { base } from "../../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, cardNote, emptyState } from "../../lib/ui/containers.js";
+import { card, cardNote, emptyState, eventRow, eventsOf, listOf, listRow, rowAside } from "../../lib/ui/containers.js";
 import { unclaimedAvatar } from "../../lib/ui/people.js";
 import { pill } from "../../lib/ui/status.js";
 
@@ -51,16 +51,14 @@ export default async function show({ org, main, can }) {
 // branches is how many branches n is, as a count says it.
 const branches = (n) => n + (n === 1 ? " branch" : " branches");
 
-// attentionCard is Needs your attention: each branch that needs the viewer as a Branch row, its name linked to its
+// attentionCard is Needs your attention: each branch that needs the viewer as a row, its name linked to its
 // page over its repository, its base and why it needs them, then its status and its head's author.
 // Copy branch name follows each name.
 function attentionCard(org, list) {
-  const row = ({ repository, branch: b, need }) => h("li", { class: "branch-row" }, icon("git-branch"), h("div", { class: "row-text" },
-    h("span", { class: "row-name" }, h("a", { class: "row-title", href: base + org.slug + "/" + repository + "/branches/" + b.name.split("/").map(encodeURIComponent).join("/"), "data-nav": "" }, b.name),
-      copyBranchName(b.name)),
-    h("span", { class: "row-meta" }, separated([repository, "into " + (b.base || "main"), ...why(repoLinks(org, { slug: repository }), b, need)]))),
+  const row = ({ repository, branch: b, need }) => listRow({ glyph: "git-branch", title: b.name, href: base + org.slug + "/" + repository + "/branches/" + b.name.split("/").map(encodeURIComponent).join("/"), code: true,
+    mark: copyBranchName(b.name), meta: separated([repository, "into " + (b.base || "main"), ...why(repoLinks(org, { slug: repository }), b, need)]) },
   b.status ? branchPill(b.status) : null, author(b));
-  return card({ title: "Needs your attention", meta: list.length ? branches(list.length) : null }, list.length ? h("ul", { class: "list" }, list.map(row)) : cardNote("Nothing needs you right now."));
+  return card({ title: "Needs your attention", meta: list.length ? branches(list.length) : null }, list.length ? listOf(list.map(row)) : cardNote("Nothing needs you right now."));
 }
 
 // author is the avatar of whoever wrote a branch's head, opening their card: an agent's, or a person's.
@@ -108,12 +106,9 @@ function repositoriesCard(org, list, can) {
   const shownRepos = [...list].sort((a, b) => last(b) - last(a) || a.slug.localeCompare(b.slug)).slice(0, shownRepositories);
   const meta = (s) => [branches(s?.openBranches || 0), s?.readyBranches ? s.readyBranches + " ready to merge" : null,
     s?.lastPushAt ? "updated " + since(s.lastPushAt) : "no pushes yet"].filter(Boolean).join(" · ");
-  const row = (r) => h("li", { class: "repository-row" }, icon("folder-git-2"), h("div", { class: "row-text" },
-    h("a", { class: "row-title", href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug),
-    r.description ? h("span", { class: "row-description" }, r.description) : null, h("span", { class: "row-meta" }, meta(r.summary))),
-  visibilityPill(r.visibility));
+  const row = (r) => listRow({ glyph: "folder-git-2", title: r.slug, href: base + org.slug + "/" + r.slug, meta: r.description, metaTitle: r.description }, rowAside(meta(r.summary)), visibilityPill(r.visibility));
   return card({ title: "Repositories", actions: list.length ? link("View all", base + org.slug + "/repos", { "data-nav": "" }) : null },
-    list.length ? h("ul", { class: "list" }, shownRepos.map(row)) : emptyState("folder-git-2", "No repository yet",
+    list.length ? listOf(shownRepos.map(row)) : emptyState("folder-git-2", "No repository yet",
       can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
       can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 }
@@ -137,21 +132,19 @@ function agentsCard(org, agents, working, reviewers, can) {
   };
   const rows = agents.map((a) => ({ a, ...at(a) })).sort((x, y) => agentStates.indexOf(x.state) - agentStates.indexOf(y.state) || x.a.name.localeCompare(y.a.name));
   const row = ({ a, state, does }) => {
-    const named = principalParts(a, { agent: true, org, size: 24, state: state.avatarState }, "row-title");
-    return h("li", { class: "agent-row" }, named.avatar, h("div", { class: "row-text" }, named.name, h("span", { class: "row-meta" }, does)),
-      pill(state.word, { tone: state.tone, glyph: state.icon }));
+    const named = principalParts(a, { agent: true, org, size: 24, state: state.avatarState });
+    return listRow({ lead: named.avatar, title: named.name, meta: does, wrapped: true }, pill(state.word, { tone: state.tone, glyph: state.icon }));
   };
-  return card({ title: "Agents at work" }, rows.length ? h("ul", { class: "list" }, rows.map(row)) : cardNote(["No agent yet.",
+  return card({ title: "Agents at work" }, rows.length ? listOf(rows.map(row)) : cardNote(["No agent yet.",
     can("agents.create") ? secondaryButton("Make an agent", { size: "xs", href: base + org.slug + "/agents", "data-nav": "" }) : null], "activity-none"));
 }
 
-// activityCard is Recent activity: what happened last, newest first, each an Activity/Item of whoever did it, through
+// activityCard is Recent activity: what happened last, newest first, each an Event of whoever did it, through
 // which app if one acted as them, what they did and how long ago.
-const activityCard = (org, list) => card({ title: "Recent activity" }, list.length ? h("ol", { class: "activity-list" }, list.map((x) => {
+const activityCard = (org, list) => card({ title: "Recent activity" }, list.length ? eventsOf(list.map((x) => {
   const who = x.actor.kind ? principalParts(x.actor) : { avatar: unclaimedAvatar(), name: "Someone since gone" };
-  return h("li", { class: "activity-item" }, who.avatar, h("span", { title: "In " + x.repository }, who.name, (x.app ? " via " + x.app.name : "") + " ",
-    happened(repoLinks(org, { slug: x.repository }), x)),
-    h("time", { datetime: x.at, title: whenExactly(x.at) }, capitalized(ago(x.at))));
+  return eventRow(who.avatar, h("span", { title: "In " + x.repository }, who.name, (x.app ? " via " + x.app.name : "") + " ", happened(repoLinks(org, { slug: x.repository }), x)),
+    { at: x.at, words: capitalized(ago(x.at)), exactly: whenExactly(x.at) });
 })) : cardNote("Nothing has happened yet."));
 
 // refName is a ref's name as people say it: a branch's or a tag's without its prefix.

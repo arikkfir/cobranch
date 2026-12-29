@@ -15,7 +15,7 @@ import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { card, emptyState, notice, pageHeader } from "./ui/containers.js";
+import { card, emptyState, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
@@ -111,10 +111,8 @@ function momentOf(t) {
 // taskRow is one of an agent's tasks as its page lists it: its number, title and where it works, its state, what it
 // spent against its cap, when, and who assigned it; it opens the task, unless it was asked in another's private
 // conversation.
-export const taskRow = (org, t) => taskLink(org, t, "agent-task",
-  h("span", { class: "agent-task-number" }, "#" + t.number),
-  h("span", { class: "row-text" }, h("span", { class: "row-title" }, taskTitle(t)), h("span", { class: "row-meta" }, place(t))),
-  taskWord(t.state), h("span", { class: "agent-task-spend" }, spendOf(t)), h("span", { class: "agent-task-when" }, momentOf(t)),
+export const taskRow = (org, t) => listRow({ title: taskTitle(t), meta: [h("code", {}, "#" + t.number), " · ", place(t)], ...(hiddenTask(t) ? {} : { href: taskPage(org, t), whole: true }) },
+  taskWord(t.state), rowAside(spendOf(t), { code: true, class: "agent-task-spend" }), rowAside(momentOf(t), { class: "agent-task-when" }),
   t.assignedBy ? principalFace(t.assignedBy, { nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
 
 // events are what happened to tasks, newest first: each was queued, perhaps started, and perhaps ended in its state.
@@ -230,7 +228,7 @@ function agentHeader(org, a, can, tasks, refresh) {
 // taskCards are an agent's tasks by where they stand: what it works on now, its queue, oldest first as it takes them,
 // and the latest ten it ended; a retired agent's, which works on nothing, the latest ten alone.
 function taskCards(org, a, can, tasks, working, refresh) {
-  const rows = (list) => h("div", {}, list.map((t) => taskRow(org, t)));
+  const rows = (tasks) => listOf(tasks.map((t) => taskRow(org, t)));
   const queuedTasks = tasks.filter((t) => t.state === "queued").sort((x, y) => x.number - y.number);
   const endedTasks = tasks.filter((t) => !activeTask(t)).slice(0, 10);
   const history = card({ title: "History", meta: endedTasks.length ? "latest " + endedTasks.length : "" },

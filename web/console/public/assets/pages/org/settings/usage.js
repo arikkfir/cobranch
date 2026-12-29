@@ -3,7 +3,7 @@ import { size } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
-import { card, emptyState, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, cardBody, emptyState, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, codeCell, meter, numberCell, shareMeter, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Usage", order: 70 };
@@ -13,9 +13,9 @@ export default ({ org, main }) => showUsage(org, main);
 // bytes is a size in binary units, as limits are written: 1 GiB, 2.5 MiB.
 const bytes = (n) => size(n).replace(".0 ", " ");
 
-// limitRow is one limit's row: a Meter of what is used against the limit; a limit of 0 caps nothing.
-export const limitRow = (label, { amount, limit }, format) => h("div", { class: "card-row" },
-  limit ? meter(label, format(amount), " of " + format(limit), amount / limit) : meter(label, format(amount), ", without a limit"));
+// limitMeter is what is used against one limit, as a Meter; a limit of 0 caps nothing.
+export const limitMeter = (label, { amount, limit }, format) => limit ? meter(label, format(amount), " of " + format(limit), amount / limit)
+  : meter(label, format(amount), ", without a limit");
 
 // showUsage is what the organization takes of what its limits cap, for anyone who reads it, and the Git data of each
 // repository the viewer reads, largest first, with its share of the organization's; it follows them while it shows.
@@ -32,8 +32,8 @@ async function showUsage(org, main) {
   };
   main.replaceChildren(
     sectionHeader("Limits", "What the organization uses against the limits this installation sets."),
-    card({}, limitRow("Repositories", usage.repositories, String), limitRow("Git data", usage.gitData, bytes), limitRow("Run artifacts", usage.runArtifacts, bytes),
-      limitRow("Artifact storage", usage.artifacts, bytes)),
+    card({}, cardBody([limitMeter("Repositories", usage.repositories, String), limitMeter("Git data", usage.gitData, bytes), limitMeter("Run artifacts", usage.runArtifacts, bytes),
+      limitMeter("Artifact storage", usage.artifacts, bytes)])),
     sectionHeader("Git data per repository", "Each repository's packs as the object store keeps them, and its share of the organization's."),
     list.length ? table("Git data per repository", ["Repository", { name: "Total", number: true, sorted: "descending" }, "Share"], tableBody(list.map(row)))
       : card({}, emptyState("folder-git-2", "No repositories yet", "Their Git data shows here once there are some.")),

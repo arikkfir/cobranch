@@ -7,7 +7,7 @@ import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
-import { card, emptyState, notice, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, emptyState, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
@@ -222,11 +222,11 @@ async function reviewPlan(item, m) {
   const order = ["move", "delete", "create"];
   const changes = [...plan.changes].sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
   const shown = changes.slice(0, 12);
-  const line = (c) => h("li", { class: "mirror-line" },
-    h("code", {}, c.ref, " ", c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA)), statusWord(...planned[c.action]));
+  const line = (c) => listRow({ title: c.ref, code: true, line: true, meta: c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA) },
+    statusWord(...planned[c.action]));
   openDialog({ title: "Review the sync", action: "Sync and overwrite", danger: true,
     body: [h("p", {}, remoteName(m) + " holds refs this repository doesn't. Syncing makes it an exact copy of the repository, so it changes what is there:"),
-      h("ul", { class: "mirror-lines" }, shown.map(line)),
+      listOf(shown.map(line), { flush: true }),
       changes.length > shown.length ? h("div", { class: "caption" }, "And " + plural(changes.length - shown.length, "more ref") + ".") : null],
     submit: () => api("POST", item + "/syncs", { planID: plan.id }).then(render) });
 }
@@ -240,9 +240,8 @@ async function showHistory(item, m) {
     .map(([n, verb], i) => verb + " " + (i ? n : plural(n, "ref"))).join(", "));
   const what = (s) => s.reason || [did(s), s.drift.length ? (s.result === "synced" ? "Put back " : "Found ") + plural(s.drift.length, "ref") + " someone else wrote" : ""].filter(Boolean).join(". ") + ".";
   const drifted = (d) => h("code", {}, d.ref, " ", d.foundSHA ? "found " + shortSHA(d.foundSHA) : "found deleted", ", ", d.expectedSHA ? "left at " + shortSHA(d.expectedSHA) : "not the mirror's");
-  const entry = (s) => h("li", { class: "mirror-sync" },
-    h("div", { class: "mirror-line" }, h("span", { title: new Date(s.finishedAt).toLocaleString() }, capitalized(fromNow(s.finishedAt)) + " · " + (triggers[s.trigger] || s.trigger)), statusWord(...results[s.result])),
-    h("span", {}, what(s)), s.drift.map(drifted));
+  const entry = (s) => listRow({ title: h("span", { title: new Date(s.finishedAt).toLocaleString() }, capitalized(fromNow(s.finishedAt)) + " · " + (triggers[s.trigger] || s.trigger)),
+    meta: [what(s), s.drift.map((d) => [h("br"), drifted(d)])], wrapped: true }, statusWord(...results[s.result]));
   openDialog({ title: "History of " + remoteName(m),
-    body: syncs.length ? h("ul", { class: "mirror-lines" }, syncs.map(entry)) : h("p", {}, "No sync of this mirror did or found anything yet.") });
+    body: syncs.length ? listOf(syncs.map(entry), { flush: true }) : h("p", {}, "No sync of this mirror did or found anything yet.") });
 }

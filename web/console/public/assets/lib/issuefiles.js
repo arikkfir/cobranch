@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
-import { card, cardNote, failure, notice } from "./ui/containers.js";
+import { card, cardNote, failure, listOf, listRow, notice } from "./ui/containers.js";
 import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -40,7 +40,7 @@ export function filesCard(page, files) {
   const write = page.can("issues.write");
   if (!write && !files.length) return null;
   const add = (picked) => addFiles(page.org, page.issue.number, picked).then((added) => { if (added.length) page.refresh(); }, page.fail);
-  const drawn = card({ title: "Files", meta: plural(files.length, "file"), actions: write ? addButton(page, files, add) : null }, files.length ? files.map((a) => fileRow(page, a, write))
+  const drawn = card({ title: "Files", meta: plural(files.length, "file"), actions: write ? addButton(page, files, add) : null }, files.length ? listOf(files.map((a) => fileRow(page, a, write)))
     : cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."));
   if (write) takeDrops(drawn, add);
   return drawn;
@@ -75,13 +75,12 @@ function fileRow(page, a, write) {
     a.manageable && a.openToReaders ? menuItem("lock", "Close to readers", () => change(setOpen(place, tag, false))) : null,
     write ? menuItem("trash-2", "Remove from issue", () => change(api("DELETE", place, undefined, tag)), true) : null].filter(Boolean);
   const more = items().length ? iconButton("ellipsis", "More for " + a.title, { "aria-haspopup": "menu", title: "More", onclick: () => popover(more, "end", items, "issue-more-menu") }) : null;
-  return h("div", { class: "file-row" }, h("span", { class: "file-row-lead" }, a.readable && isPicture(a) ? h("img", { src: fileHref(org, a), alt: "", loading: "lazy" }) : icon(kinds[a.kind].icon)),
-    h("div", { class: "file-row-text" }, a.readable ? h("a", { class: "file-row-name", href: artifactHref(org, a), "data-nav": "" }, a.title) : h("span", { class: "file-row-name" }, a.title),
-      h("span", { class: "file-row-meta", title: "Added " + whenExactly(a.attachedAt) },
-        separated([typeOf(a), size(a.size), (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt)]))),
-    h("div", { class: "file-row-actions" }, a.openToReaders ? pill("Everyone who reads this issue", { glyph: "users" })
-      : pill("Its own access", { glyph: "lock", title: "Its owner, and those it is shared with, open it" }),
-    a.manageable && !a.openToReaders ? ghostButton("Open to readers", { size: "xs", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }) : null, more));
+  const picture = a.readable && isPicture(a) ? fileHref(org, a) : null;
+  return listRow({ picture, glyph: picture ? null : kinds[a.kind].icon, title: a.title, href: a.readable ? artifactHref(org, a) : null, code: true,
+    meta: separated([typeOf(a), size(a.size), (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt)]), metaTitle: "Added " + whenExactly(a.attachedAt) },
+  a.openToReaders ? pill("Everyone who reads this issue", { glyph: "users" })
+    : pill("Its own access", { glyph: "lock", title: "Its owner, and those it is shared with, open it" }),
+  a.manageable && !a.openToReaders ? ghostButton("Open to readers", { size: "xs", onclick: () => openToReaders(page, a, () => setOpen(place, tag, true)) }) : null, more);
 }
 
 // setOpen opens the file at place, its API path on the issue, to the issue's readers, or closes it.

@@ -125,7 +125,7 @@ test("the overview's Environments card names each by its branch, or its tag, or 
   for (const c of cases) {
     await t.test(c.name, () => {
       const e = { id: "env-1", target: { id: "t-1", displayName: "release" }, health: "healthy", sync: "synced", state: "sync", ...c.env };
-      const name = all(overviewCard(at, "/acme/shop", [e])).find((el) => el.className === "row-name");
+      const name = all(overviewCard(at, "/acme/shop", [e])).find((el) => el.className.startsWith("list-row-title"));
       assert.equal(textOf(name.children[0]), c.want);
       assert.deepEqual(copyLabels(name), c.copy);
     });

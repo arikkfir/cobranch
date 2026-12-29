@@ -18,7 +18,7 @@ import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
-import { card, cardHeader, cardNote, notice } from "./ui/containers.js";
+import { card, cardHeader, cardNote, listOf, listRow, notice, rowAside } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -229,9 +229,9 @@ export function expiry(a, now = Date.now()) {
 // artifactsCard is a run's Artifacts card: a row for each artifact it kept, a link that downloads its archive, with
 // when it expires.
 export function artifactsCard(path, r, artifacts) {
-  const rows = artifacts.map((a) => sideRow("archive", a.name, expiry(a), { download: a.name + ".tar", title: "Download " + a.name + ", a tar of " + size(a.sizeBytes),
+  const rows = artifacts.map((a) => sideRow("archive", h("span", { title: "Download " + a.name + ", a tar of " + size(a.sizeBytes) }, a.name), expiry(a), { download: a.name + ".tar",
     href: config.restURL + "/v1" + path + "/runs/" + r.number + "/artifacts/" + encodeURIComponent(a.name) + "/content" }));
-  return card({ title: "Artifacts" }, h("nav", { "aria-label": "Artifacts" }, rows));
+  return card({ title: "Artifacts" }, h("nav", { "aria-label": "Artifacts" }, listOf(rows)));
 }
 
 // shownStep is the step whose log a run's page shows: the one the address names, else pick's; null while the page
@@ -243,17 +243,16 @@ function shownStep(steps) {
 
 // sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition. A name that
 // is longer than the row leaves ends in an ellipsis, before note.
-const sideRow = (glyph, name, note, attrs) => h("a", { class: "card-row run-side-row", ...attrs }, icon(glyph),
-  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, h("span", { class: "run-side-name" }, name))), note ? h("span", { class: "run-side-note" }, note) : null);
+const sideRow = (glyph, name, note, attrs) => listRow({ lead: icon(glyph), title: name, line: true, whole: true, ...attrs }, note ? rowAside(note) : null);
 
 // definitionRow is the row that shows a run's definition, selected while the page does.
-const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", "aria-current": String(selected), onclick: (e) => { e.preventDefault(); select(null); } });
+const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", selected, onclick: (e) => { e.preventDefault(); select(null); } });
 
 // stepsCard is a run's Steps card: a stop for each step, picked's selected, and Definition, selected when picked is
 // null. Its header says how long the run ran once its first step started.
 export function stepsCard(r, steps, picked, select) {
   return card({ title: "Steps", meta: began(r, steps) ? ran(r, steps) : null },
-    lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), definitionRow(picked === null, select));
+    lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), listOf(definitionRow(picked === null, select)));
 }
 
 // runTask is the task an agent's run started, as {t, transcript}, its transcript read; null for another run, one
@@ -293,7 +292,7 @@ export function taskCard(view, select) {
   const picked = !new URLSearchParams(location.search).has("definition");
   const stop = stepStop({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt }, picked, () => select(""));
   return card({ title: "Task", meta: t.startedAt ? duration(t) : null },
-    lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), definitionRow(!picked, select));
+    lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), listOf(definitionRow(!picked, select)));
 }
 
 // noTask is the Empty state of an agent's run with no task to show: it waits for a member or the controller, it ended

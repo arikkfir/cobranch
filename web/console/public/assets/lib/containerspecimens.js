@@ -5,10 +5,10 @@
 import { logo } from "./brand.js";
 import { icon } from "./icons.js";
 import { states } from "./specimens.js";
-import { iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, notice, noticeWith, pageHeader, panel, panelSection, sectionHeader } from "./ui/containers.js";
-import { agentAvatar, personAvatar } from "./ui/people.js";
-import { pill, statusWord } from "./ui/status.js";
+import { destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, eventRow, eventsOf, listOf, listRow, notice, noticeWith, pageHeader, panel, panelSection, rowAside, sectionHeader } from "./ui/containers.js";
+import { agentAvatar, personAvatar, principal } from "./ui/people.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // lines and titled are what a Notice of each tone says, in a line and under a title with what can be done about it.
 const lines = { neutral: "Without “Label is security”, two issues match.", info: "The publication check is running. Make public waits for it to end clean.", success: "The key was rotated. Both secrets work until tomorrow.",
@@ -17,6 +17,13 @@ const titled = { neutral: ["Nothing is delivered yet", "Its first push to main s
   success: ["Key “ci-publisher” made. Copy its secret now", "Cobranch keeps only a hash of it, so nobody sees it again.", "I copied it"], warning: ["One webhook fails", "It answered 500 to the last three events.", "See them"],
   danger: ["/cobranch.yaml doesn’t parse at 9f3c2e1", "Its jobs run nothing at this head until it does."], ai: ["This plan waits for a yes", "The plan binds Builder. For another branch or repository it posts a new one.", "Approve"] };
 const toneNames = { neutral: "Neutral", info: "Info", success: "Success", warning: "Warning", danger: "Danger", ai: "AI" };
+
+// noa is a member's row, held as attrs say, and passed a job's, a row of one line. shot is a picture of a file.
+const noa = (attrs) => listOf(listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · here 12 minutes ago", ...attrs }, rowAside("Developer"), iconButton("ellipsis", "More for Noa Levi")));
+const passed = (attrs) => listOf(listRow({ lead: statusIcon("success", "circle-check", "Successful"), title: "test", meta: "48 passed", line: true, ...attrs }, rowAside("1 min 12 s")));
+const shot = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#eaf1ff" d="M0 0h48v32H0z"/></svg>');
+// said is what happened at an Event's time.
+const said = (at, words) => ({ at, words, exactly: words });
 
 // containerSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const containerSpecimens = (section) => [
@@ -34,6 +41,18 @@ export const containerSpecimens = (section) => [
       ["A notice at its head", card({}, notice("danger", "/cobranch.yaml doesn’t parse at 9f3c2e1", "Its jobs run nothing at this head until it does."),
         cardBody("The jobs it declares, and what they run."))],
       ["Nothing yet", card({ title: "Files" }, cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."))])),
+  section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title, and a setting's wraps its words. An Event is what someone did, and when.",
+    [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow()"]],
+    states(["Default", card({}, noa())], ["Hover", card({}, noa({ "data-held": "hover" }))], ["Selected", card({}, noa({ selected: true }))], ["Focus", card({}, noa({ href: "#", whole: true, "data-held": "focus" }))],
+      ["A branch", card({}, listOf(listRow({ glyph: "git-branch", title: "feature/search", href: "#", code: true, meta: ["#412 · ", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" }), " wants to merge 4 commits into main"] },
+        pill("Ready", { tone: "success" }))))],
+      ["A file", card({}, listOf(listRow({ picture: shot, title: "checkout.png", href: "#", code: true, meta: "240 KB · added by Noa Levi 2 hours ago" }, ghostButton("Open"), iconButton("ellipsis", "More for checkout.png"))))],
+      ["A setting", card({}, listOf(listRow({ title: "Delete this repository", wrapped: true, meta: "Its branches, runs, issues’ links and settings go for good, and its address is free for another. It asks for the name first." }, destructiveButton("Delete"))))],
+      ["One line", card({}, passed())], ["One line, hover", card({}, passed({ "data-held": "hover" }))],
+      ["At its end, a SHA", card({}, listOf(listRow({ lead: personAvatar("Noa Levi", { size: 24 }), title: "Hand pushes to the push worker before returning", href: "#", meta: "Noa Levi committed 12 minutes ago" }, rowAside("9f3c2e1", { code: true }))))],
+      ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1" }, secondaryButton("Accept")), { flush: true })],
+      ["Events", card({ title: "Activity" }, eventsOf([eventRow(agentAvatar("Builder"), "Builder pushed 9f3c2e1 to feature/push-worker", said("2026-12-29T09:46:00Z", "14 minutes ago")),
+        eventRow(personAvatar("Noa Levi"), "Noa Levi approved the plan", said("2026-12-29T08:00:00Z", "2 hours ago")), eventRow(null, "The first push made this branch", said("2026-12-28T10:00:00Z", "yesterday"))]))])),
   section("Notices", "What a page, a card or a form says about itself, in the tone of what it says: an icon, one line or a title over its words, and what can be done about it at the end. Danger is an alert, and the others are read out when there is time. AI is an agent's own note, or Cobranch's where a model wrote for it, and leads with the agent's face where one speaks. A dismissible one ends in an x.",
     [["Notice", "notice() noticeWith() failure()"]],
     states(...Object.entries(lines).map(([tone, words]) => [toneNames[tone], notice(tone, null, words)]),

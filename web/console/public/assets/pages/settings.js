@@ -7,7 +7,7 @@ import { signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
-import { card, emptyState, failure, notice, pageHeader } from "../lib/ui/containers.js";
+import { card, emptyState, failure, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, formField, option, optionsField, select, textArea, textField } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
@@ -46,10 +46,8 @@ function showPreferences(main) {
   error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
   main.replaceChildren(pageHeader({ title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
-    card({ title: "Appearance" }, h("div", { class: "preference" },
-      h("div", { class: "row-text" }, h("span", { class: "row-title" }, "Theme"),
-        h("span", { class: "row-meta" }, "System follows your device; Light and Dark override it. The same switch is in the avatar menu.")),
-      themeSwitch({ onSaved: showSaveError }))));
+    card({ title: "Appearance" }, listOf(listRow({ title: "Theme", meta: "System follows your device; Light and Dark override it. The same switch is in the avatar menu.", wrapped: true },
+      themeSwitch({ onSaved: showSaveError })))));
 }
 
 // showAccount draws the viewer's account: who they are, their personal tokens, which act as them wherever a password
