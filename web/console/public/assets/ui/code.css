@@ -89,7 +89,7 @@ button.code-line-number { cursor: pointer; }
    header on the canvas; State=Folded, which a file its reader viewed has too, is the header alone. What the page pins
    above it (--diff-pinned-height) stays above its header, and above the card brought into view. */
 .diff-card { overflow: clip; scroll-margin-top: var(--diff-pinned-height, var(--space-16)); }
-.diff-card-header { position: sticky; top: calc(var(--sticky-top) + var(--diff-pinned-height, 0px)); z-index: 2; border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+.diff-card-header { position: sticky; top: calc(var(--sticky-top) + var(--diff-pinned-height, 0px)); z-index: var(--layer-part-header); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
 .diff-card:hover > .diff-card-header { background: var(--color-bg-canvas); }
 /* What takes the focus in a card comes into view under its header, not behind it. */
 .diff-card > :not(.diff-card-header) :is(a, button, input, summary, textarea) { scroll-margin-top: calc(var(--diff-pinned-height, 0px) + 52px + var(--space-8)); }
@@ -148,7 +148,7 @@ button.code-line-number { cursor: pointer; }
 .diff-no-newline { padding-left: var(--space-16); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 /* The button that comments on the line under the pointer, over its first number. */
 .diff-comment {
-  position: absolute; top: 1px; left: var(--space-4); z-index: 1; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0;
+  position: absolute; top: 1px; left: var(--space-4); z-index: var(--layer-part); display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; padding: 0;
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-bg-surface); color: var(--color-fg-link); cursor: pointer; opacity: 0;
 }
 .diff-comment .icon svg { width: var(--space-12); height: var(--space-12); }

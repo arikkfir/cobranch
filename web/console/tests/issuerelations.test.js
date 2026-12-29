@@ -3,41 +3,18 @@
 // and what the activity says about a relation, a file and the work of the issue's agent. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the page and its dialog (lib/dialog.js) use.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", textContent: "", value: "", children: [], attributes: new Map(), listeners: {},
-      dataset: {}, style: { setProperty() {}, removeProperty() {} } });
-    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
-  }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener(type, fn) { this.listeners[type] = fn; }
-  append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
-  prepend(...children) { this.replaceChildren(...children, ...this.children); }
-  replaceChildren(...children) { this.children = []; this.append(...children); }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
-  showModal() { this.open = true; }
-  close() { this.open = false; this.listeners.close?.(); }
-  focus() {}
-}
-// all are an element and every element under it.
-const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-// textOf is what an element says: its text and its children's, in order.
-const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
-const byClass = (el, name) => all(el).filter((x) => x.className.split(" ").includes(name));
-const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "BUTTON" && textOf(x).trim() === word);
+const { body } = document;
+const byClass = (el, name) => el.querySelectorAll("." + name);
+const buttonNamed = (el, word) => el.querySelectorAll("button").find((x) => x.textContent.trim() === word);
 
 let calls = []; // the REST API's calls: their methods and paths
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag),
-  addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: new Element("html"), body: new Element("body") };
 globalThis.window = globalThis;
 globalThis.location = { href: "http://console.test/acme/issues/ACME-2", origin: "http://console.test", pathname: "/acme/issues/ACME-2", search: "", hash: "" };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 globalThis.fetch = (url, { method = "GET" } = {}) => {
@@ -77,12 +54,12 @@ test("the Relations card shows each relation in the issue's own words", async (t
       const card = relationsCard(page(["issues.read"]), [c.relation]);
       const [row] = byClass(card, "list-row");
       const [title] = byClass(row, "list-row-name");
-      assert.equal(textOf(title).trim(), c.relation.issue.identifier + " Write docs");
+      assert.equal(title.textContent.trim(), c.relation.issue.identifier + " Write docs");
       assert.equal(title.getAttribute("href"), "/acme/issues/" + c.relation.issue.identifier);
       assert.equal(title.children[0].children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
       assert.equal(title.children[0].dataset.statusKey, "issue acme " + c.relation.issue.number, "the icon follows the issue's status");
-      assert.equal(textOf(byClass(row, "list-row-meta")[0]), c.meta);
-      assert.equal(textOf(byClass(card, "card-meta")[0]), "1 issue");
+      assert.equal(byClass(row, "list-row-meta")[0].textContent, c.meta);
+      assert.equal(byClass(card, "card-meta")[0].textContent, "1 issue");
     });
   }
 });
@@ -98,18 +75,32 @@ test("who holds issues.write adds and removes relations, and a reader only reads
     await t.test(c.name, () => {
       const card = relationsCard(page(c.permissions), c.relations);
       assert.equal(!!buttonNamed(card, "Add relation"), c.add);
-      assert.equal(all(card).filter((x) => x.tagName === "BUTTON" && textOf(x) === "Remove").length, c.removes);
+      assert.equal(card.querySelectorAll("button").filter((x) => x.textContent === "Remove").length, c.removes);
       assert.equal(byClass(card, "card-note").length, c.note ? 1 : 0);
     });
   }
   await t.test("a reader sees no card while the issue has no relation", () => {
     assert.equal(relationsCard(page(["issues.read"]), []), null);
   });
+  await t.test("Add relation asks for the other issue, with the focus there, and relates the two", async () => {
+    calls = [];
+    const p = page(["issues.read", "issues.write"]);
+    buttonNamed(relationsCard(p, []), "Add relation").click();
+    const dialog = body.children.at(-1);
+    const other = dialog.querySelector('[name="other"]');
+    assert.equal(document.activeElement, other);
+    dialog.querySelector('[name="kind"]').value = "blocks";
+    other.value = "ACME-1";
+    dialog.querySelector("form").dispatchEvent({ type: "submit" });
+    await settled();
+    assert.deepEqual(calls, [["PUT", "/v1/orgs/acme/issues/2/relations/blocks/1"]]);
+    assert.equal(p.refreshed.length, 1);
+  });
   await t.test("Remove takes off the relation by its name in the issue's words", async () => {
     calls = [];
     const p = page(["issues.read", "issues.write"]);
     const card = relationsCard(p, [relation("blocked_by", 5, "todo")]);
-    buttonNamed(card, "Remove").listeners.click();
+    buttonNamed(card, "Remove").click();
     await settled();
     assert.deepEqual(calls, [["DELETE", "/v1/orgs/acme/issues/2/relations/blocked_by/5"]]);
     assert.equal(p.refreshed.length, 1);
@@ -129,7 +120,7 @@ test("the header names the open issues that block the issue", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const header = issueHeader(page(["issues.read", "issues.write"], c.issue));
-      assert.deepEqual(byClass(header, "pill-warning").map((x) => [textOf(x), x.getAttribute("title")]), c.want);
+      assert.deepEqual(byClass(header, "pill-warning").map((x) => [x.textContent, x.getAttribute("title")]), c.want);
     });
   }
 });
@@ -147,7 +138,7 @@ test("Copy issue key follows the key in the header of an issue's page", async (t
       copied.length = 0;
       const key = c.issue.identifier ?? issue.identifier;
       const marks = byClass(issueHeader(page(c.permissions, c.issue)), "issue-marks")[0].children;
-      const button = marks[marks.findIndex((x) => x.tagName === "CODE" && textOf(x) === key) + 1];
+      const button = marks[marks.findIndex((x) => x.tagName === "CODE" && x.textContent === key) + 1];
       assert.equal(button.getAttribute("aria-label"), "Copy issue key " + key);
       await button.onclick();
       assert.deepEqual(copied, [key]);
@@ -158,29 +149,30 @@ test("Copy issue key follows the key in the header of an issue's page", async (t
 test("the Status menu's Duplicate asks which issue the issue duplicates", async (t) => {
   await t.test("every other status saves at once", () => {
     const chosen = [];
-    const items = statusItems(page(["issues.write"]), (value, patch) => chosen.push([value.map(textOf).join(""), patch]));
-    assert.deepEqual(items.map(textOf), ["Backlog", "Todo", "In progress", "Blocked", "In review", "Merged", "Delivered", "Canceled", "Duplicate"]);
-    items.find((x) => textOf(x) === "In review").listeners.click();
+    const items = statusItems(page(["issues.write"]), (value, patch) => chosen.push([value.map((x) => x.textContent ?? x).join(""), patch]));
+    assert.deepEqual(items.map((x) => x.textContent), ["Backlog", "Todo", "In progress", "Blocked", "In review", "Merged", "Delivered", "Canceled", "Duplicate"]);
+    items.find((x) => x.textContent === "In review").click();
     assert.deepEqual(chosen, [["In review", { status: "in_review" }]]);
   });
   await t.test("Duplicate opens the dialog, which relates the issue to the one named", async () => {
     calls = [];
     const chosen = [];
     const p = page(["issues.write"]);
-    statusItems(p, (word, patch) => chosen.push([word, patch])).find((x) => textOf(x) === "Duplicate").listeners.click();
+    statusItems(p, (word, patch) => chosen.push([word, patch])).find((x) => x.textContent === "Duplicate").click();
     assert.deepEqual(chosen, []);
-    const dialog = document.body.children.at(-1);
-    assert.equal(textOf(byClass(dialog, "dialog-title")[0]), "Mark ACME-2 a duplicate");
-    all(dialog).find((x) => x.tagName === "INPUT").value = "ACME-1";
-    await all(dialog).find((x) => x.tagName === "FORM").listeners.submit({ preventDefault() {} });
+    const dialog = body.children.at(-1);
+    assert.equal(byClass(dialog, "dialog-title")[0].textContent, "Mark ACME-2 a duplicate");
+    dialog.querySelector("input").value = "ACME-1";
+    dialog.querySelector("form").dispatchEvent({ type: "submit" });
+    await settled();
     assert.deepEqual(calls, [["PUT", "/v1/orgs/acme/issues/2/relations/duplicates/1"]]);
     assert.equal(p.refreshed.length, 1);
-    assert.equal(document.body.children.includes(dialog), false);
+    assert.equal(body.children.includes(dialog), false);
   });
   await t.test("a Duplicate's Duplicate opens nothing", () => {
-    const before = document.body.children.length;
-    statusItems(page(["issues.write"], { status: "duplicate" }), () => assert.fail("saved")).find((x) => textOf(x) === "Duplicate").listeners.click();
-    assert.equal(document.body.children.length, before);
+    const before = body.children.length;
+    statusItems(page(["issues.write"], { status: "duplicate" }), () => assert.fail("saved")).find((x) => x.textContent === "Duplicate").click();
+    assert.equal(body.children.length, before);
   });
 });
 
@@ -229,7 +221,7 @@ test("the activity says how the work of the issue's agent went", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const [words] = byClass(issueActivity(issue, [{ at: "2026-12-27T10:00:00Z", ...c.e }]), "event-words");
-      assert.equal(textOf(words), c.want);
+      assert.equal(words.textContent, c.want);
     });
   }
 });

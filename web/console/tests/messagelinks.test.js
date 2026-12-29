@@ -5,7 +5,7 @@
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
-// and opens in the Console only when it names one of its pages. Run with `node --test web/console/tests/`.
+// and opens in the Console, at its whole address, only when it names one of its pages. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScrolledPage } from "./support/scrolledpage.js";
@@ -136,13 +136,12 @@ const { conversation, messageNodes } = await import("../public/assets/lib/chat.j
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
+const { arrive } = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
 const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
 
-// addressing sets the page's address to one with anchor hash, a new address each time; opening, to the link of message
-// id.
-let opened = 0;
-const addressing = (hash) => Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x?n=" + ++opened + hash });
+// addressing has the viewer arrive at the page's address with anchor hash; opening, at the link of message id.
+const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); arrive(); };
 const opening = (id) => addressing("#message-" + id);
 
 // shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
@@ -233,6 +232,29 @@ test("the file a message's link showed stays shown in another layout", async (t)
   }
 });
 
+test("a message's link brings it into view on the lines once each time the viewer arrives at it", async (t) => {
+  const cases = [
+    { name: "by the link again, or on Back", before: () => opening("t1m2"), want: ["About t1m2.", "About t1m2."] },
+    { name: "but not as the page draws again", before() {}, want: ["About t1m2."] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      pages = [[thread("t1")]];
+      viewed = {};
+      scrolled.length = 0;
+      const drawn = async () => {
+        await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+        for (let i = 0; i < 3; i++) await tick();
+      };
+      opening("t1m2");
+      await drawn();
+      c.before();
+      await drawn();
+      assert.deepEqual(scrolled.map((el) => textOf(find(el, (p) => p.tagName === "p"))), c.want);
+    });
+  }
+});
+
 // linkShown is what the messages marked say, and whether the pane says the message a link names isn't there.
 const linkShown = (el) => ({ marked: all(el, hasClass("message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
   missing: !!find(el, (b) => hasClass("notice-info")(b) && !b.hidden) });
@@ -310,6 +332,7 @@ test("a link to a branch only archived opens it, on the tab and at the message i
   const cases = [
     { name: "a message's link on Files changed", search: "?tab=changes", hash: "#message-t1m2", archived, want: ["/acme/web/archived/a1?tab=changes#message-t1m2"] },
     { name: "a message's link on the overview", search: "", hash: "#message-t1m2", archived, want: ["/acme/web/archived/a1#message-t1m2"] },
+    { name: "all that the address asks for", search: "?tab=changes&x=1", hash: "#file-2", archived, want: ["/acme/web/archived/a1?tab=changes&x=1#file-2"] },
     { name: "a tab's link without a message", search: "?tab=jobs", hash: "", archived, want: ["/acme/web/archived/a1?tab=jobs"] },
     { name: "a name no branch has had stays", search: "", hash: "#message-t1m2", archived: [], want: [] },
   ];
@@ -374,6 +397,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
   const ownHosts = { restURL: "http://api.test", authURL: "http://auth.test" };
   const cases = [
     { name: "a branch's page", config: oneHost, href: "http://console.test/acme/web/412", console: true },
+    { name: "a message on a branch's changes, whose query names the tab", config: oneHost, href: "http://console.test/acme/web/branches/x?tab=changes#message-t1m1", console: true },
     { name: "a page whose path starts as the API's does", config: oneHost, href: "http://console.test/apiary/web", console: true },
     { name: "a file of the REST API, as a picture links to itself", config: oneHost, href: "http://console.test/api/v1/orgs/acme/repos/web/raw?path=a.webp", console: false },
     { name: "the auth server", config: oneHost, href: "http://console.test/auth/providers", console: false },
@@ -398,7 +422,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
       const opened = [], movedBefore = moved.length;
       globalThis.open = (url) => opened.push(url);
       follow({ target: { closest: () => ({ getAttribute: () => c.href }) }, preventDefault() {} }, null);
-      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + new URL(c.href).pathname] : []);
+      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + c.href.slice(location.origin.length)] : []);
       assert.deepEqual(opened, c.console ? [] : [c.href]);
     });
   }

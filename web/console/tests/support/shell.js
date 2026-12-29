@@ -7,7 +7,7 @@ import "./dom.js";
 // app is the element the Console draws into.
 export const app = document.createElement("div");
 document.body.append(app);
-Object.assign(document, { getElementById: (id) => (id === "app" ? app : null), querySelector: (selector) => document.body.querySelector(selector), querySelectorAll: (selector) => document.body.querySelectorAll(selector) });
+document.getElementById = (id) => (id === "app" ? app : null);
 const stored = new Map();
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} }, addEventListener() {},
   matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },

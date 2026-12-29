@@ -1,6 +1,8 @@
 import { citationLinksIn } from "./branchlinks.js";
 import { drawDiagrams, drawingWidth, markShrunkDiagrams, shrunkDiagram } from "./diagrams.js";
-import { selectTab } from "./mdx.js";
+import { showDialog } from "./dialog.js";
+import { decoded, idPrefix, selectTab } from "./mdx.js";
+import { arrival, placeIn } from "./place.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
 import { reveal, scrollTop } from "./scroll.js";
@@ -72,14 +74,12 @@ function enlarge(e) {
   e.preventDefault();
   const svg = figure.querySelector("svg");
   const full = renderedFrame(diagram(svg.cloneNode(true)).outerHTML, { title: "Diagram at full size" });
-  const el = diagramDialog(full, Math.ceil(drawingWidth(svg.getAttribute("viewBox"))), () => { frames.delete(full); el.remove(); figure.focus({ preventScroll: true }); });
-  document.body.append(el);
-  el.showModal();
+  showDialog(diagramDialog(full, Math.ceil(drawingWidth(svg.getAttribute("viewBox"))), () => { frames.delete(full); figure.focus({ preventScroll: true }); }));
   return true;
 }
 
-// follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, with
-// the anchor they name, which their frame scrolls to once it loads; an anchor of the document by scrolling to it;
+// follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, at their
+// whole address, whose anchor their frame scrolls to once it loads; an anchor of the document by scrolling to it;
 // any other web or mail address in a new tab, and nothing else, whatever the document holds.
 export function follow(e, frame) {
   const a = e.target.closest ? e.target.closest("a[href]") : null;
@@ -93,32 +93,32 @@ export function follow(e, frame) {
   }
   const url = new URL(href, location.href);
   if (!/^(https?|mailto):$/.test(url.protocol)) return;
-  if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
+  if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.search + url.hash);
   open(url.href, "_blank", "noopener");
 }
 
-// anchoredPages are the pages that have shown a document with the anchor their address names, each its main element,
-// which the shell makes anew for each page it opens (lib/layout.js frame).
-const anchoredPages = new WeakSet();
+// anchoredArrival is the arrival (lib/place.js) whose page last showed a document with the anchor its address names.
+let anchoredArrival = null;
 
-// openAtAnchor opens the page of a rendered document's frame at the anchor the address names, if the document has it:
-// once for each page, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
+// openAtAnchor opens the page of a rendered document's frame at the anchor the address names, if the document has it
+// and no part of the page goes by that name (lib/place.js):
+// once for each arrival, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
 // opens at its top, so one scrolled down as the document loads is being read already, and stays. Typefaces and diagrams
 // can move the anchor until the document is drawn whole, when drawnWhole resolves. The page goes to it again then,
 // unless its reader has scrolled, which moves the page, or the frame in the window when a part around it scrolls.
 function openAtAnchor(frame, drawnWhole) {
   const page = frame.closest("main"), target = anchorTarget(frame, location.hash.slice(1));
-  if (!page || !target || anchoredPages.has(page)) return;
-  anchoredPages.add(page);
+  if (!page || !target || anchoredArrival === arrival || placeIn(page)) return;
+  anchoredArrival = arrival;
   if (scrollTop() > 0) return;
   reveal(target, "start");
   const { top } = frame.getBoundingClientRect(), pageTop = scrollTop();
   drawnWhole.then(() => { if (frame.getBoundingClientRect().top === top && scrollTop() === pageTop) reveal(target, "start"); });
 }
 
-// anchorTarget is the element of a rendered document's frame whose id is the anchor, or null when it has none.
+// anchorTarget is the element of a rendered document's frame that the anchor names, by its id or by that id without
+// idPrefix, as documents and people write it; null when it has none.
 function anchorTarget(frame, anchor) {
-  let id = anchor;
-  try { id = decodeURIComponent(anchor); } catch { /* not percent-encoded: the id as written */ }
-  return frame.contentDocument && frame.contentDocument.getElementById(id);
+  const id = decoded(anchor), doc = frame.contentDocument;
+  return doc && (doc.getElementById(id) || doc.getElementById(idPrefix + id));
 }

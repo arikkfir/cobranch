@@ -123,6 +123,6 @@ export function filterChip([property, operator, value], { tone = "neutral", open
   const words = [h("span", {}, property), " ", h("span", {}, operator), value ? [" ", h("span", { class: "filter-chip-value" }, value)] : null];
   return h("span", { class: "filter-chip" + (tone === "neutral" ? "" : " filter-chip-" + tone), role: "group", "aria-label": [property, operator, value].filter(Boolean).join(" "),
     onkeydown: (e) => { if (e.key === "Delete" || e.key === "Backspace") remove(); } },
-  open ? h("button", { class: "filter-chip-words", type: "button", "aria-haspopup": "dialog", onclick: (e) => open(e.currentTarget) }, words) : h("span", { class: "filter-chip-words" }, words),
+  open ? h("button", { class: "filter-chip-words", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: (e) => open(e.currentTarget) }, words) : h("span", { class: "filter-chip-words" }, words),
   iconButton("x", "Remove this filter", { size: 24, onclick: () => remove() }));
 }

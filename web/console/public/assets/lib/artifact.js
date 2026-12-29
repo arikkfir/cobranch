@@ -15,7 +15,7 @@ import { separated, when } from "./format.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
-import { go } from "./router.js";
+import { go, redirect } from "./router.js";
 import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sections.js";
 import { agents, base, config } from "./state.js";
@@ -244,7 +244,7 @@ export async function showArtifact(org, main, can, id) {
   try {
     v = await api("GET", path + "/versions/" + askedVersion);
   } catch (err) {
-    if (err.status === 404 && askedVersion) return go(pathOf(org, a), true);
+    if (err.status === 404 && askedVersion) return redirect(pathOf(org, a), "version");
     throw err;
   }
   const [list, who] = await Promise.all([api("GET", path + "/versions").then((d) => d.versions), visitor ? null : api("GET", path + "/access")]);

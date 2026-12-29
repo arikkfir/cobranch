@@ -18,11 +18,11 @@
 import { conversation, noConversation } from "./chat.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
-import { popover } from "./menu.js";
 import { paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
 import { iconButton } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
 import { conversationEmpty, conversationMessages } from "./ui/conversation.js";
+import { menuButton, menuItem } from "./ui/overlay.js";
 
 const openKey = "cobranch.pane";
 const opened = () => { try { return localStorage.getItem(openKey) === "open"; } catch { return false; } };
@@ -115,16 +115,14 @@ const modes = { following: ["Following", "The conversation follows the page."], 
 // pinned, as a visitor's, whose other pages have no pane) and, while it lies over the content, the button that closes
 // it; then who sees it.
 function header(s) {
-  const mode = h("button", { class: "app-pane-mode", type: "button", "aria-haspopup": "menu", title: modes[pinned ? "pinned" : "following"][1] },
+  const button = h("button", { class: "app-pane-mode", type: "button", title: modes[pinned ? "pinned" : "following"][1] },
     pinned ? icon("pin") : null, h("span", {}, modes[pinned ? "pinned" : "following"][0]), icon("chevron-down"));
-  mode.addEventListener("click", () => popover(mode, "end", (close) => Object.entries(modes).map(([m, [word, title]]) =>
-    h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(pinned === (m === "pinned")), title, onclick: () => {
-      close();
-      pinned = m === "pinned";
-      if (!pinned && page) shownSubject = page;
-      pane.querySelector(".app-pane-header").replaceWith(header(shownSubject));
-      draw();
-    } }, icon(m === "pinned" ? "pin" : "message-square"), h("span", {}, word)))));
+  const mode = menuButton(button, () => Object.entries(modes).map(([m, [word, title]]) => menuItem(word, { glyph: m === "pinned" ? "pin" : "message-square", checked: pinned === (m === "pinned"), title, onclick: () => {
+    pinned = m === "pinned";
+    if (!pinned && page) shownSubject = page;
+    pane.querySelector(".app-pane-header").replaceWith(header(shownSubject));
+    draw();
+  } })), { name: "What the conversation follows", align: "end" });
   return h("header", { class: "app-pane-header" },
     h("div", { class: "app-pane-title" }, h("strong", {}, s.asks ? s.title : "Conversation"),
       s.title && !s.asks ? h(s.code ? "code" : "span", { class: "app-pane-subject" }, s.title) : null, s.pin === false ? null : mode,

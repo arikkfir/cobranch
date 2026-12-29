@@ -10,7 +10,7 @@ import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./
 import { takeFiles } from "./issuefiles.js";
 import { stateOf } from "./keepstate.js";
 import { renderedFrame } from "./markdown.js";
-import { popover } from "./menu.js";
+import { opens } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
@@ -19,10 +19,11 @@ import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure, notice } from "./ui/containers.js";
-import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
+import { answering, artifactCard, askMenu, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
   conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
   threadMessages } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
+import { menuHeading } from "./ui/overlay.js";
 import { agentAvatar, unclaimedAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
@@ -246,12 +247,11 @@ export function threadBoard(s, o) {
       showAsked(form, a && a.name, () => { pick(null); text.focus(); });
     };
     pick(null);
-    const menu = (list) => (close) => [askMenuHeading("Ask an agent"), list.length ? list.map((a) => askMenuRow(agentAvatar(a.name, { size: 24 }), a.name, a.description, { onclick: () => {
-      close();
+    const row = (a) => askMenuRow(agentAvatar(a.name, { size: 24 }), a.name, a.description, { onclick: () => {
       pick(a);
       text.focus();
-    } })) : askMenuNote("The organization has no agents yet.")];
-    ask.addEventListener("click", () => agentsToAsk().then((list) => { popover(ask, "above", menu(list), askMenuClass, null, form); }).catch(fail));
+    } });
+    opens(ask, () => agentsToAsk().then((list) => askMenu("Ask an agent", [menuHeading("Ask an agent"), list.length ? list.map(row) : askMenuNote("The organization has no agents yet.")])).catch(fail), { align: "above", box: form });
     // askMentioned asks the agent a choice of the @ menu names, when it works here.
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);

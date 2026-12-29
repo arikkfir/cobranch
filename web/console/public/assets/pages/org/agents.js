@@ -7,7 +7,7 @@ import { shownTask } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
-import { go } from "../../lib/router.js";
+import { redirect } from "../../lib/router.js";
 import { agents } from "../../lib/state.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 import { showTask } from "../../lib/task.js";
@@ -53,9 +53,9 @@ export const heading = ({ org, can, sub, root }) => {
 // the agents.
 export default function show({ org, main, can, sub, rest, head }) {
   if (agentID(sub) && taskOf(rest)) return showTask(org, main, can, sub.toLowerCase(), taskOf(rest));
-  if (agentID(sub)) return rest.length ? go("/" + org.slug + "/agents/" + sub.toLowerCase(), true) : showAgent(org, main, can, sub.toLowerCase());
+  if (agentID(sub)) return rest.length ? redirect("/" + org.slug + "/agents/" + sub.toLowerCase()) : showAgent(org, main, can, sub.toLowerCase());
   const tab = tabsOf("org/agents", can).find(([p]) => p === (sub || ""));
-  if (!tab) return go("/" + org.slug + "/agents", true);
+  if (!tab) return redirect("/" + org.slug + "/agents");
   return tab[1].default({ org, main, can, rest, actions: head.querySelector(".page-header-actions") });
 }
 

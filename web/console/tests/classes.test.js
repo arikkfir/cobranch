@@ -13,6 +13,7 @@ import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
+import * as overlay from "../public/assets/lib/ui/overlay.js";
 import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 import { ruledIn } from "./support/stylesheet.js";
@@ -140,8 +141,8 @@ test("only what is an agent's, or an agent does, is violet", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation and drawnData are what the builders of a family
-// draw, in every type, size, tone and state that changes a class.
+// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData and drawnOverlays are what the builders
+// of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
@@ -180,15 +181,14 @@ function drawnContainers() {
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
-  const { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
+  const { answering, artifactCard, askMenu, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
     markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
   markLinked(linked, true);
   const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
   const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
   showAsked(asks, "Builder", () => {});
-  const menu = Object.assign(document.createElement("div"), { className: askMenuClass });
-  menu.append(askMenuHeading("Agents"), askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."));
+  const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None.")]);
   return [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
     answering("", "Builder is answering you"), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
@@ -207,12 +207,18 @@ function drawnData() {
     ...[actionsCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
     groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, open: true, toggle() {} })];
 }
+function drawnOverlays() {
+  const { dialog, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, tooltip } = overlay;
+  return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
+    filesMenu(fileItem("web/app.js", [4])), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
+}
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
-  ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]]]) {
+  ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
+  ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());

@@ -1,19 +1,20 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
-import { cloneMenu } from "./code.js";
+import { cloneWays } from "./code.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { frame, nameCrumb, pageHeading } from "./layout.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { crumbsOf, subjectOf, visibilityPill, visiting } from "./organization.js";
 import { busyUntil, readStore } from "./reads.js";
-import { go, render } from "./router.js";
+import { redirect, render } from "./router.js";
 import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 import { secondaryButton } from "./ui/actions.js";
 import { failure } from "./ui/containers.js";
+import { popoverButton } from "./ui/overlay.js";
 import { pill } from "./ui/status.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
@@ -46,10 +47,10 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "muted-paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
       h("div", {}, secondaryButton("Back to " + org.name, { href: base + org.slug, "data-nav": "" })));
   }
-  if (repo.slug !== slug) return go("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"), true);
+  if (repo.slug !== slug) return redirect("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   if (/^[1-9]\d*$/.test(sub || "") && !rest.length) {
     const page = await numberedPage(org, repo, sub);
-    if (page) return go(page, true);
+    if (page) return redirect(page);
   }
   const can = (p) => repo.viewerPermissions.includes(p);
   const pageModule = repoPages.get(sub);
@@ -58,7 +59,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // A page shown under another's tab lights that tab, as a branch, a history and a commit light Branches and a file
   // Files.
   const tabOf = pageModule && pageModule.under !== undefined ? pageModule.under : sub;
-  if (!tabs.some(([t]) => t === tabOf) || (pageModule.accepts && !pageModule.accepts(rest))) return go("/" + org.slug + "/" + repo.slug, true);
+  if (!tabs.some(([t]) => t === tabOf) || (pageModule.accepts && !pageModule.accepts(rest))) return redirect("/" + org.slug + "/" + repo.slug);
   const root = base + org.slug + "/" + repo.slug;
   const path = "/orgs/" + org.slug + "/repos/" + repo.slug;
   const at = repoLinks(org, repo);
@@ -68,7 +69,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // A tab's count draws at once as it was read last, none for 0, and a count that fails to arrive leaves it so; a page
   // without the heading reads none.
   const counted = countTabs(tabLinks.filter(([, m]) => m.count).map(([a, m]) => [a, () => Promise.resolve(m.count(ctx)).then((n) => n || null)]));
-  const clone = secondaryButton("Clone", { size: "m", menu: true, "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) });
+  const clone = popoverButton(secondaryButton("Clone", { size: "m", menu: true }), () => cloneWays(org, repo, can("repo.push")), { name: "Clone " + repo.slug, class: "clone-ways", align: "end" });
   // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
   // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
   // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing
@@ -136,13 +137,13 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
 // mirrorCounts holds how many mirrors each repository had when its heading last counted them, by their list's API path.
 const mirrorCounts = readStore(0);
 
-// numberedPage is the page of the repository's branch of a number, live or archived, under the Console's root, at the
-// tab and place the address names; null for a number no branch has.
+// numberedPage is the page of the repository's branch of a number, live or archived, under the Console's root; null for a
+// number no branch has.
 async function numberedPage(org, repo, number) {
   try {
     const b = await api("GET", "/orgs/" + org.slug + "/repos/" + repo.slug + "/branch-numbers/" + number);
     const at = repoLinks(org, repo);
-    return (b.archived ? at.archived(b.id) : at.branchPage(b.name)).slice(base.length - 1) + location.search + location.hash;
+    return (b.archived ? at.archived(b.id) : at.branchPage(b.name)).slice(base.length - 1);
   } catch (err) {
     // A number past what the API takes names no branch either.
     if (err.status !== 404 && err.status !== 400) throw err;

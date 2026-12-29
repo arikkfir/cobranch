@@ -2,14 +2,12 @@ import { agentCell, declaredIn, heldCell, spendReport } from "../../lib/agent.js
 import { api } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { ago } from "../../lib/format.js";
-import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
-import { popover } from "../../lib/menu.js";
-import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
-import { iconButton, secondaryButton } from "../../lib/ui/actions.js";
+import { secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cellNothing, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
+import { menuItem, moreButton } from "../../lib/ui/overlay.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
 // declares.
@@ -57,11 +55,6 @@ function agentsTable(org, agents, report) {
 }
 
 // menu is an agent's menu: open its page, and its lines of main's /cobranch.yaml while main declares it.
-function menu(org, a) {
-  const items = [["Open its page", "bot", () => go("/" + org.slug + "/agents/" + a.id)],
-    a.retiredAt ? null : ["Open its lines", "file", () => go(declaredIn(org, a).slice(base.length - 1))]].filter(Boolean);
-  const button = iconButton("ellipsis", "More for " + a.name, { "aria-haspopup": "menu" });
-  button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run]) =>
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
-  return button;
-}
+const menu = (org, a) => moreButton("More for " + a.name, () => [
+  menuItem("Open its page", { glyph: "bot", href: base + org.slug + "/agents/" + a.id, "data-nav": "" }),
+  a.retiredAt ? null : menuItem("Open its lines", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })]);

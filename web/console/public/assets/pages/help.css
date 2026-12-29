@@ -14,7 +14,6 @@
 /* A component's states as Figma's page lists them: each one's name beside what it draws. */
 .specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }
 @media (max-width: 768px) { .specimens-states { grid-template-columns: minmax(0, 1fr); } }
-.specimens-menu { width: 240px; }
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
 .specimens-notices { width: 100%; max-width: 480px; align-items: stretch; }
 .specimens-card { width: 360px; }
@@ -24,4 +23,8 @@
 .specimens-title { margin: 0 0 var(--space-4); font: var(--text-body-semibold); }
 /* What is pointed at shows a card over itself. */
 .specimens-tipped { padding-top: var(--space-72); }
-.specimens .dialog[open]:not(:modal) { position: static; margin: 0; }
+/* A dialog that is drawn on the page rather than opened over it, and a menu under the button that opened it. */
+.specimens-dialog { position: static; margin: 0; }
+.specimens-long { max-height: calc(11 * var(--size-control-md)); }
+.specimens-opened { display: grid; gap: var(--space-4); justify-items: start; }
+.specimens-drawing { margin: 0; }

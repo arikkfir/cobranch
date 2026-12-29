@@ -155,10 +155,17 @@ a.message-agent:hover { text-decoration: underline; }
 
 /* Ask menu: over the composer and as wide. The row that Enter picks is marked, in an @ menu while the text keeps the
    focus. */
-.ask-menu { gap: 0; box-sizing: border-box; max-width: 320px; padding: var(--space-6); border: 0; }
-.ask-menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-medium); }
-.ask-menu-row { gap: var(--space-10); height: auto; padding: var(--space-6) var(--space-10); border-radius: var(--radius-xl); }
+.ask-menu {
+  box-sizing: border-box; max-width: 320px; padding: var(--space-6); overflow-y: auto; border-radius: var(--radius-3xl);
+  background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
+}
+.ask-menu:focus { outline: none; }
+.ask-menu-row {
+  display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; width: 100%; padding: var(--space-6) var(--space-10); border: 0; border-radius: var(--radius-xl);
+  background: none; color: inherit; text-align: left; white-space: nowrap; cursor: pointer;
+}
 .ask-menu-row:is(:hover, :focus-visible, [aria-selected="true"]) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.ask-menu-row:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 .ask-menu-words { display: grid; min-width: 0; }
 .ask-menu-words > * { overflow: hidden; text-overflow: ellipsis; }
 .ask-menu-words > strong { font: var(--text-body-medium); }

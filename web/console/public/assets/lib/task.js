@@ -16,7 +16,7 @@ import { recrumb } from "./layout.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
-import { go } from "./router.js";
+import { redirect } from "./router.js";
 import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
@@ -67,7 +67,7 @@ export async function showTask(org, main, can, agentID, number) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
   }
-  if (t.agent.id !== agentID) return go("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, true);
+  if (t.agent.id !== agentID) return redirect("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number);
   // The agent may be one that the organization's agents, as this viewer reads them, don't name.
   recrumb(main, [{ label: org.name, href: base + org.slug }, ...agentCrumbs(org, t.agent.id, t.agent.displayName), { label: "#" + t.number, windowTitle: "#" + t.number + " " + t.title }]);
   const transcript = transcriptCard(t, org);

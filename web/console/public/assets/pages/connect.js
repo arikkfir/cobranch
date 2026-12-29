@@ -2,7 +2,7 @@ import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { continueOnGitHub, forgetMirror, pendingMirror, repositoryPath } from "../lib/github.js";
 import { icon } from "../lib/icons.js";
-import { go } from "../lib/router.js";
+import { go, redirect } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { card, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
@@ -32,7 +32,7 @@ export const crumbs = ({ rest }) => {
 const retryable = new Set(["mirror.github_unauthorized", "mirror.github_not_installed", "mirror.github_not_admin", "mirror.github_public", "mirror.github_refused"]);
 
 export default async function show({ main, rest }) {
-  if (rest[0] !== "github") return go("/", true);
+  if (rest[0] !== "github") return redirect("/");
   const back = returned();
   const pending = pendingMirror(back.state);
   if (!pending) {

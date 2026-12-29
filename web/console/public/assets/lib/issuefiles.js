@@ -7,12 +7,11 @@ import { artifactHref, holdsWords, isPublic, kinds, listedOnly, readArtifact, re
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
-import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
-import { ghostButton, iconButton } from "./ui/actions.js";
+import { ghostButton } from "./ui/actions.js";
 import { card, cardNote, failure, listOf, listRow, notice } from "./ui/containers.js";
 import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
+import { menuButton, menuItem, moreButton } from "./ui/overlay.js";
 import { pill } from "./ui/status.js";
 
 // fileHref is the REST API's link to the bytes of a, a file or another artifact on an issue, as an attachment when
@@ -48,19 +47,13 @@ export function filesCard(page, files) {
 
 // addButton is Add files, which opens a menu: files to upload, which add takes, or an artifact that exists.
 function addButton(page, files, add) {
-  const button = ghostButton("Add files", { size: "xs", glyph: "plus", "aria-haspopup": "menu" });
   const pick = () => {
     const picker = h("input", { type: "file", multiple: true, onchange: () => add([...picker.files]) });
     picker.click();
   };
-  button.addEventListener("click", () => popover(button, "end", () => [menuItem("paperclip", "Upload files", pick),
-    menuItem("file", "Existing artifact", () => attachArtifact(page, files).catch(page.fail))], "issue-more-menu"));
-  return button;
+  return menuButton(ghostButton("Add files", { size: "xs", glyph: "plus" }), () => [menuItem("Upload files", { glyph: "paperclip", onclick: pick }),
+    menuItem("Existing artifact", { glyph: "file", onclick: () => attachArtifact(page, files).catch(page.fail) })], { align: "end" });
 }
-
-// menuItem is a Menu item that closes the menu and runs act.
-const menuItem = (glyph, word, act, danger = false) => h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem",
-  onclick: () => { closeMenu(); act(); } }, icon(glyph), h("span", {}, word));
 
 // fileRow is a File row: a picture of the file when it is one the viewer may open, its name, which opens its page, over
 // what it is, its size and who added it, then who may open it. Whoever manages the file opens it to the issue's readers
@@ -71,10 +64,10 @@ function fileRow(page, a, write) {
   const place = path + "/artifacts/" + a.id;
   const change = (call) => call.then(() => refresh(), (err) => (err.status === 412 ? refresh("Someone changed " + a.title + " meanwhile: here it is as they left it.") : fail(err)));
   const items = () => [
-    a.readable ? h("a", { class: "menu-item", role: "menuitem", href: fileHref(org, a, true), download: "", onclick: () => closeMenu() }, icon("external-link"), h("span", {}, "Download")) : null,
-    a.manageable && a.openToReaders ? menuItem("lock", "Close to readers", () => change(setOpen(place, tag, false))) : null,
-    write ? menuItem("trash-2", "Remove from issue", () => change(api("DELETE", place, undefined, tag)), true) : null].filter(Boolean);
-  const more = items().length ? iconButton("ellipsis", "More for " + a.title, { "aria-haspopup": "menu", title: "More", onclick: () => popover(more, "end", items, "issue-more-menu") }) : null;
+    a.readable ? menuItem("Download", { glyph: "external-link", href: fileHref(org, a, true), download: "" }) : null,
+    a.manageable && a.openToReaders ? menuItem("Close to readers", { glyph: "lock", onclick: () => change(setOpen(place, tag, false)) }) : null,
+    write ? menuItem("Remove from issue", { glyph: "trash-2", danger: true, onclick: () => change(api("DELETE", place, undefined, tag)) }) : null].filter(Boolean);
+  const more = items().length ? moreButton("More for " + a.title, items) : null;
   const picture = a.readable && isPicture(a) ? fileHref(org, a) : null;
   return listRow({ picture, glyph: picture ? null : kinds[a.kind].icon, title: a.title, href: a.readable ? artifactHref(org, a) : null, code: true,
     meta: separated([typeOf(a), size(a.size), h("span", { title: "Added " + whenExactly(a.attachedAt) }, (a.attachedBy ? a.attachedBy.displayName + ", " : "added ") + updatedLabel(a.attachedAt))]) },
@@ -209,13 +202,12 @@ async function attachArtifact({ org, issue, path, refresh }, files) {
     asked = question(issue, repositories, 1, "Those who may today", openersToday(org, issue, repositories, a), keeper);
     show(asked.el);
   };
-  const dialog = openDialog({ title, action: "Add artifact", body: [artifactSearch(offered, pick), place], submit: async () => {
+  openDialog({ title, action: "Add artifact", body: [artifactSearch(offered, pick), place], submit: async () => {
     if (!picked) throw new Error("Choose an artifact to add.");
     if (!asked) throw new Error(picked.title + " can’t be added before Cobranch has read it.");
     await api("POST", path + "/artifacts", { artifactID: picked.id, openToReaders: asked.open() });
     await refresh();
   } });
-  dialog.querySelector("input").focus();
 }
 
 // takeDrops has el take the files dropped on it, as add(files) does.

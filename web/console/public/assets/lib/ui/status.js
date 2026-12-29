@@ -8,9 +8,9 @@ import { h } from "../dom.js";
 import { icon } from "../icons.js";
 
 // spoken is an element of classes that says something: a link where its attributes hold an href, a button where they
-// hold an onclick, and words alone otherwise.
+// hold an onclick or it opens a menu, and words alone otherwise.
 function spoken(classes, { class: layoutClass, ...attrs }, ...children) {
-  const tag = attrs.href ? "a" : attrs.onclick ? "button" : "span";
+  const tag = attrs.href ? "a" : attrs.onclick || attrs["aria-haspopup"] ? "button" : "span";
   return h(tag, { class: layoutClass ? classes + " " + layoutClass : classes, ...(tag === "button" ? { type: "button" } : {}), ...attrs }, ...children);
 }
 

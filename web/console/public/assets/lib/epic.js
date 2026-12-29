@@ -6,10 +6,8 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { icon } from "./icons.js";
 import { changeIssue, createGroups, leafOf, placeLeaves, showGroups, stopGroups } from "./issuegroups.js";
 import { exampleOf, holdsIssues, issuePath, otherNumber, progressMeter, progressWords } from "./issues.js";
-import { closeMenu, popover } from "./menu.js";
 import { base } from "./state.js";
 import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
@@ -17,6 +15,7 @@ import { ghostButton } from "./ui/actions.js";
 import { card, cardHeader, cardNote, listOf, listRow, sectionHeader } from "./ui/containers.js";
 import { selectedRowClass } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
+import { menuButton, menuItem } from "./ui/overlay.js";
 
 // everyIssue is the definition of the list of an epic's issues: every one, in the epic's own order.
 const everyIssue = { filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["identifier"] };
@@ -73,15 +72,9 @@ const emptyNote = (org) => cardNote(holdsIssues(org, "issues.write")
   ? "No issue yet. Add a new one, or one that exists: the epic then takes its status from its issues, and shows how many are delivered." : "No issue yet.");
 
 // addIssueButton is Add issue, which opens a menu: a new issue in the epic of page, or one that exists.
-function addIssueButton(page) {
-  const button = ghostButton("Add issue", { size: "xs", glyph: "plus", "aria-haspopup": "menu" });
-  button.addEventListener("click", () => popover(button, "end", (close) => [
-    h("a", { class: "menu-item", href: base + page.org.slug + "/issues/new?epic=" + page.issue.number, "data-nav": "", role: "menuitem", onclick: () => closeMenu() },
-      icon("plus"), h("span", {}, "New issue")),
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); addIssueDialog(page); } }, icon("circle-dot"), h("span", {}, "Existing issue"))],
-  "epic-add-menu"));
-  return button;
-}
+const addIssueButton = (page) => menuButton(ghostButton("Add issue", { size: "xs", glyph: "plus" }), () => [
+  menuItem("New issue", { glyph: "plus", href: base + page.org.slug + "/issues/new?epic=" + page.issue.number, "data-nav": "" }),
+  menuItem("Existing issue", { glyph: "circle-dot", onclick: () => addIssueDialog(page) })], { align: "end" });
 
 // addIssueDialog puts an issue that exists in the epic of page, asking for it by its key and number, from the version
 // it has then.
@@ -94,5 +87,4 @@ function addIssueDialog({ org, issue: epic, refresh }) {
       await changeIssue({ org }, issue, { epicNumber: epic.number });
       refresh();
     } });
-  named.focus();
 }

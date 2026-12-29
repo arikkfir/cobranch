@@ -1,6 +1,6 @@
 import { tabPages } from "../../lib/assets.js";
 import { pageHeading } from "../../lib/layout.js";
-import { go } from "../../lib/router.js";
+import { redirect } from "../../lib/router.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 
 // Settings: one page with tabs, always about the organization shown, each tab a module of pages/org/settings/
@@ -27,6 +27,6 @@ export const heading = ({ org, can, sub, root }) => {
 // opens General.
 export default function show({ org, main, can, sub, rest, head }) {
   const tab = tabsOf("org/settings", can).find(([p]) => p === (sub || ""));
-  if (!tab) return go("/" + org.slug + "/settings", true);
+  if (!tab) return redirect("/" + org.slug + "/settings");
   return tab[1].default({ org, main, can, rest, actions: head.querySelector(".page-header-actions") });
 }

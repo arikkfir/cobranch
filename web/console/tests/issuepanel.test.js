@@ -1,51 +1,16 @@
 // Tests of the side panel beside a view of issues (lib/issuepanel.js): one issue in full, several with what they share,
-// a change of several and those it fails for, and its check menu of labels (lib/menu.js checkMenu). Run with
+// a change of several and those it fails for, and its menu of labels. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the panel and its menus use.
-class Element {
-  get firstChild() { return this.children[0] ?? null; }
-  get lastElementChild() { return this.children.at(-1) ?? null; }
-  get nextSibling() { return this.parent?.children[this.parent.children.indexOf(this) + 1] ?? null; }
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", text: "", children: [], attributes: new Map(), listeners: {}, parent: null,
-      dataset: {}, style: { setProperty() {}, removeProperty() {} } });
-    this.classList = { add: (...names) => { this.className += " " + names.join(" "); }, remove() {}, toggle() {}, contains: (name) => this.className.split(" ").includes(name) };
-  }
-  get childNodes() { return this.children; }
-  get textContent() { return this.text + this.children.map((c) => (c instanceof Element ? c.textContent : String(c))).join(""); }
-  set textContent(text) { this.children = []; this.text = text; }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener(type, fn) { this.listeners[type] = fn; }
-  append(...children) { for (const c of children) this.insertBefore(c, null); }
-  insertBefore(child, next) {
-    if (child instanceof Element) { child.remove(); child.parent = this; }
-    this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, child);
-  }
-  replaceChildren(...children) { this.children = []; this.append(...children); }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
-  contains(el) { return all(this).includes(el); }
-  closest(selector) { return this.classList.contains(selector.slice(1)) ? this : this.parent?.closest(selector) ?? null; }
-  querySelector() { return null; }
-  querySelectorAll() { return []; }
-  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0 }; }
-  focus() {}
-  click() { return this.listeners.click?.({ currentTarget: this, target: this, preventDefault() {}, stopPropagation() {} }); }
-}
+const { body } = document;
 // all are an element and every element under it.
-const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
+const all = (el) => [el, ...el.children.flatMap(all)];
 
-const body = new Element("body");
 const elementsByID = new Map();
-const documentListeners = {};
-globalThis.document = { createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag),
-  getElementById: (id) => elementsByID.get(id) || elementsByID.set(id, new Element("div")).get(id),
-  addEventListener: (type, fn) => { documentListeners[type] = fn; }, removeEventListener: (type) => { delete documentListeners[type]; },
-  querySelector: () => null, querySelectorAll: () => [], documentElement: new Element("html"), body, activeElement: null, visibilityState: "visible", hidden: false };
+Object.assign(document, { getElementById: (id) => elementsByID.get(id) || elementsByID.set(id, document.createElement("div")).get(id), visibilityState: "visible", hidden: false });
 globalThis.window = globalThis;
 globalThis.innerHeight = 900;
 globalThis.location = new URL("http://console.test/acme/issues");
@@ -55,7 +20,7 @@ globalThis.localStorage = { getItem: (key) => (key === "cobranch.pane" ? "open" 
 // The issues of an epic load whether or not they are in sight, so nothing here is.
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} };
 globalThis.CSS = { escape: (s) => s };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 
@@ -88,7 +53,6 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
-const { checkMenu } = await import("../public/assets/lib/menu.js");
 const { converse, paneElement } = await import("../public/assets/lib/pane.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
@@ -120,18 +84,18 @@ async function shown(numbers, permissions = ["issues.read", "issues.write"]) {
   const names = [];
   const selection = { numbers: new Set(numbers.map(String)), anchor: null };
   const panel = issuePanel({ org: { ...org, viewerIssuePermissions: permissions }, can: (p) => permissions.includes(p), choices, selection, onName: (name) => names.push(name), onClose() { selection.numbers = new Set(); } });
+  body.replaceChildren(panel.el);
   await panel.show();
   return { panel, selection, names, el: panel.el };
 }
 // factsOf are what the panel's Facts say, by their label, and rowOf the row of one.
 const rowOf = (el, label) => all(el).find((x) => x.className === "fact" && x.children[0].textContent === label);
 const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className === "fact").map((row) => [row.children[0].textContent, row.children[1].textContent]));
-const menuItems = () => all(body).filter((x) => x.className === "menu-item");
+const menuItems = () => body.querySelectorAll(".menu-item");
 const pick = (word) => menuItems().find((x) => x.textContent === word).click();
 const buttonIn = (el) => all(el).find((x) => x.tagName === "BUTTON");
-// closeMenus closes the open menu as a click outside does, and escape as Escape does.
-const closeMenus = () => documentListeners.pointerdown?.({ target: new Element("div") });
-const escape = () => documentListeners.keydown?.({ key: "Escape", preventDefault() {} });
+// closeMenus closes the open menu, as a press outside it does.
+const closeMenus = () => body.dispatchEvent({ type: "pointerdown" });
 
 test("the panel with one issue shows it in full", async () => {
   issues = [issueOf(2, { labels: [bug], assignee: alice })];
@@ -324,33 +288,10 @@ test("the labels of several issues", async (t) => {
       issues = [issueOf(2, { labels: [bug] }), issueOf(3)];
       const { el } = await shown([2, 3]);
       buttonIn(rowOf(el, "Labels")).click();
-      // An item leads with the label's own tag, so it says the name twice.
-      for (const word of c.picks) pick(word + word);
+      for (const word of c.picks) pick(word);
       closeMenus();
       await wait();
       assert.deepEqual(patches, c.want);
-    });
-  }
-});
-
-test("checkMenu saves the choices whose check changed", async (t) => {
-  const menu = [{ id: "a", name: "a", checked: true }, { id: "b", name: "b" }, { id: "c", name: "c", mixed: true }];
-  const cases = [
-    { name: "nothing picked", picks: [], marks: ["true", "false", "mixed"], want: null },
-    { name: "an unchecked one", picks: ["b"], marks: ["true", "true", "mixed"], want: [["b"], []] },
-    { name: "a checked one", picks: ["a"], marks: ["false", "false", "mixed"], want: [[], ["a"]] },
-    { name: "a mixed one, checked", picks: ["c"], marks: ["true", "false", "true"], want: [["c"], []] },
-    { name: "a mixed one, checked and unchecked", picks: ["c", "c"], marks: ["true", "false", "false"], want: [[], ["c"]] },
-    { name: "Escape saves nothing", picks: ["b", "c"], marks: ["true", "true", "true"], escapes: true, want: null },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      let saved = null;
-      checkMenu(new Element("button"), "start", menu, (added, removed) => { saved = [added.map((x) => x.id), removed.map((x) => x.id)]; });
-      c.picks.forEach(pick);
-      assert.deepEqual(menuItems().map((x) => x.getAttribute("aria-checked")), c.marks);
-      (c.escapes ? escape : closeMenus)();
-      assert.deepEqual(saved, c.want);
     });
   }
 });

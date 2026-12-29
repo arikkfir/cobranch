@@ -32,11 +32,11 @@ for (const { name, drawn, markup } of [
   { name: "a Copy field that was copied", drawn: copyField("/acme.git", { size: "s", copied: true }),
     markup: `<div class="copy-field copy-field-s"><code title="/acme.git">/acme.git</code><button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="Copied" title="Copied"><span class="icon" aria-hidden="true">…</span></button></div>` },
   { name: "an Editable word", drawn: editableWord("Name", "Acme", { field: () => null, save() {} }),
-    markup: `<button class="editable-word" type="button" aria-haspopup="dialog" aria-label="Name: Acme" aria-busy="false"><span>Acme</span></button>` },
+    markup: `<button class="editable-word" type="button" aria-label="Name: Acme" aria-busy="false" aria-haspopup="dialog" aria-expanded="false"><span>Acme</span></button>` },
   { name: "an Editable word that is code, one of a few choices, while it saves", drawn: editableWord("Address", "acme", { code: true, choices: [], save() {}, state: "saving", class: "org-slug" }),
-    markup: `<button class="editable-word editable-word-code org-slug" type="button" aria-haspopup="menu" aria-label="Address: acme, saving" aria-busy="true"><span>acme</span><span class="icon icon-spin" aria-hidden="true">…</span></button>` },
+    markup: `<button class="editable-word editable-word-code org-slug" type="button" aria-label="Address: acme, saving" aria-busy="true" aria-haspopup="menu" aria-expanded="false"><span>acme</span><span class="icon icon-spin" aria-hidden="true">…</span></button>` },
   { name: "an Editable word just saved", drawn: editableWord("Name", "Acme", { field: () => null, save() {}, state: "saved" }),
-    markup: `<button class="editable-word" type="button" aria-haspopup="dialog" aria-label="Name: Acme, saved" aria-busy="false"><span>Acme</span><span class="icon" aria-hidden="true">…</span></button>` },
+    markup: `<button class="editable-word" type="button" aria-label="Name: Acme, saved" aria-busy="false" aria-haspopup="dialog" aria-expanded="false"><span>Acme</span><span class="icon" aria-hidden="true">…</span></button>` },
   { name: "an Editable word that its reader can't change", drawn: editableWord("Address", "acme", { code: true }), markup: `<span class="editable-word editable-word-code">acme</span>` },
   { name: "a Sentence", drawn: sentence("At cobranch.example/", editableWord("Address", "acme"), "."),
     markup: `<div class="sentence"><p class="sentence-words">At cobranch.example/<span class="editable-word">acme</span>.</p><p class="sentence-refusal" role="alert"></p></div>` },
@@ -105,7 +105,6 @@ test("a Copy field copies its value and says so for two seconds, or selects it w
 // A Sentence whose words change, one picked and one typed: their saves wait in saves, for the test to keep or refuse.
 function changedSentence(t) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  globalThis.window = { innerHeight: 900 };
   const saves = [];
   const save = (value) => new Promise((resolve, reject) => saves.push({ value, keep: resolve, refuse: (why) => reject(new Error(why)) }));
   const readers = editableWord("Readers", "its members", { choices: [["private", "its members"], ["public", "everyone"]], save });
@@ -174,11 +173,11 @@ test("a change that is refused goes back to what the word was, and the Sentence 
   assert.equal(s.why(), "");
 });
 
-test("an Editable word that is typed opens a dialog without a menu's look, and goes to its field", (t) => {
+test("an Editable word that is typed opens a Popover, and goes to its field", (t) => {
   const s = changedSentence(t);
   s.name.click();
   const popover = s.panel().parentElement;
-  assert.deepEqual([popover.className, popover.getAttribute("role"), popover.getAttribute("aria-label"), document.activeElement], ["app-popover", "dialog", "Name", s.panel().querySelector("input")]);
+  assert.deepEqual([popover.className, popover.getAttribute("role"), popover.getAttribute("aria-label"), document.activeElement], ["popover app-popover", "dialog", "Name", s.panel().querySelector("input")]);
 });
 
 test("a Word panel stays open until what was typed is kept, and says why it is refused", async (t) => {

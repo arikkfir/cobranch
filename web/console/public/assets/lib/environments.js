@@ -8,14 +8,14 @@ import { healthWord, notesLog, releaseWord } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
-import { popover } from "./menu.js";
 import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
 import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
-import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardFootnote, cardNote, cardSection, emptyCard, fact, factsOf, listOf, listRow, rowAside } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
+import { menuItem, moreButton } from "./ui/overlay.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // An environment as the Figma file's Branch · Environment and Repository · Delivery screens draw it: its health and
@@ -205,8 +205,8 @@ function objectsTable(objects) {
 // chart's NOTES.txt for the revision, as Helm stores it.
 function openNotes(r) {
   const chart = chartOf(r);
-  openDialog({ title: "Notes · " + r.name, body: [h("div", { class: "caption" }, "NOTES.txt of revision " + r.revision + (chart ? ", chart " + chart : "") + ", as Helm rendered it."),
-    notesLog(r.notes)] }).classList.add("release-dialog");
+  openDialog({ title: "Notes · " + r.name, wide: true, body: [h("div", { class: "caption" }, "NOTES.txt of revision " + r.revision + (chart ? ", chart " + chart : "") + ", as Helm rendered it."),
+    notesLog(r.notes)] });
 }
 
 // releasesTable is the Helm releases e holds, each with its namespace, chart, revision and Helm's status of it, and
@@ -295,12 +295,9 @@ function actions(ctx, e, list, page) {
     : secondaryButton("Sync now", { size: "xs", glyph: "refresh-cw", disabled: tearing, title: "Deliver " + head + " to " + name + " again", onclick: (ev) => act(ctx, e, "redeliver", ev.currentTarget) });
   // On its own page, the menu holds only Pause or Resume, which a teardown takes away.
   if (page && (!may || tearing)) return [open, main];
-  const more = iconButton("ellipsis", "More", { "aria-haspopup": "menu" });
-  more.onclick = () => popover(more, "end", (close) => [
-    page ? null : h("a", { class: "menu-item", role: "menuitem", href: at.environment(e.id), "data-nav": "", onclick: close }, icon("globe"), h("span", {}, "Open its page")),
-    may && !tearing ? h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); act(ctx, e, e.paused ? "resume" : "pause"); } },
-      icon(e.paused ? "play" : "circle-pause"), h("span", {}, e.paused ? "Resume" : "Pause: take no delivery until resumed")) : null]);
-  return [open, main, more];
+  return [open, main, moreButton("More", () => [
+    page ? null : menuItem("Open its page", { glyph: "globe", href: at.environment(e.id), "data-nav": "" }),
+    may && !tearing ? menuItem(e.paused ? "Resume" : "Pause: take no delivery until resumed", { glyph: e.paused ? "play" : "circle-pause", onclick: () => act(ctx, e, e.paused ? "resume" : "pause") }) : null])];
 }
 
 // environmentCard is e's card: its target, and its branch or tag on its own page; Open, Sync now or Resume, and its menu;

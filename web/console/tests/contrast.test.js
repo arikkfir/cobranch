@@ -1,6 +1,6 @@
 // Tests that a change reads: what a diff and a changed document write on a tint passes WCAG AA on it, light and dark,
-// whatever ground the tint is laid on, and each tint tells what happened to what stands on it; and that a code chip shows
-// on whatever holds it. The colours are those the stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
+// whatever ground the tint is laid on, and each tint tells what happened to what stands on it; that a code chip shows
+// on whatever holds it; and that what opens over a page reads whatever is under it. The colours are those the stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
@@ -29,14 +29,14 @@ function contrast(...colours) {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-const sheets = { containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")) };
+const sheets = { containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")) };
 
-// tokenOf is the token that a rule of sheet, by its selector, gives property; for one that inherits it, the token of
-// around, the rule of what the element stands in.
+// tokenOf is the token that a rule of sheet, by its selector, gives property, alone or in a gradient of nothing else; for
+// one that inherits it, the token of around, the rule of what the element stands in.
 function tokenOf(sheet, selector, property, around) {
   const value = sheets[sheet].find((rule) => rule.selectorText === selector && rule.declarations[property])?.declarations[property];
   assert.ok(value, selector + " sets " + property);
-  return value === "inherit" ? tokenOf(...around) : value.slice(4, -1);
+  return value === "inherit" ? tokenOf(...around) : /var\((--[\w-]+)\)/.exec(value)[1];
 }
 
 // The rules that tell a change, each as tokenOf takes it: a line's, by its kind, its changed words' and its sign's, and
@@ -132,5 +132,48 @@ test("a code chip shows on the ground of what holds it, light and dark", async (
     await t.test(name, () => {
       for (const theme of [light, dark]) assert.notDeepEqual(colour(tokenOf(sheet, holder, "--fill-bg"), theme), colour(tokenOf(sheet, ...ground), theme));
     });
+  }
+});
+
+test("what opens over a page lies on an opaque ground, so that nothing beneath it shows through", async (t) => {
+  for (const holder of [".menu", ".popover", ".tooltip", ".dialog"]) {
+    await t.test(holder, () => {
+      for (const theme of [light, dark]) assert.equal(colour(tokenOf("overlay", holder, "background"), theme)[3], 1);
+    });
+  }
+});
+
+test("the text of what opens over a page passes AA, on a row pointed at or pressed too", async (t) => {
+  const enabled = ':not([aria-disabled="true"])', veil = [`.menu-item:active${enabled}`, "background-image"];
+  // The grounds of a row, each as what lies on the menu's own, the lowest first.
+  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"])${enabled}`, "background-color"]], pressed = [...pointed, veil];
+  const pointedDanger = [[`.menu-item-danger:is(:hover, :active)${enabled}`, "background-color"]], pressedDanger = [...pointedDanger, veil];
+  const cases = [
+    { name: "a menu's row", text: ".menu-item", holder: ".menu", on: [pointed, pressed] },
+    { name: "a row for what can't be undone", text: ".menu-item-danger", holder: ".menu", on: [pointedDanger, pressedDanger] },
+    { name: "what a row ends in", text: ".menu-item-tail", holder: ".menu", on: [pointed, pointedDanger] },
+    { name: "what a pressed row ends in", text: `.menu-item:active${enabled} > .menu-item-tail`, holder: ".menu", on: [pressed, pressedDanger] },
+    { name: "a file's path", text: ".menu-item-path", holder: ".menu", on: [pointed, pressed] },
+    { name: "the letters typed in it", text: ".menu-item-typed", holder: ".menu", on: [pointed, pressed] },
+    { name: "why a row can't be taken", text: ".menu-item-why", holder: ".menu" },
+    { name: "a menu's heading", text: ".menu-heading", holder: ".menu" },
+    { name: "a menu's note", text: ".menu-note", holder: ".menu" },
+    { name: "a popover", text: ".popover", holder: ".popover" },
+    { name: "a tooltip", text: ".tooltip", holder: ".tooltip" },
+    { name: "a dialog's title", text: ".dialog-title", holder: ".dialog" },
+    { name: "a dialog's body", text: ".dialog-body", holder: ".dialog" },
+    { name: "what a dialog asks", text: ".dialog-body > p", holder: ".dialog" },
+  ];
+  for (const { name, text, holder, on = [] } of cases) {
+    for (const [themeName, theme] of Object.entries({ light, dark })) {
+      await t.test(name + ", " + themeName, () => {
+        const ground = colour(tokenOf("overlay", holder, "background"), theme).slice(0, 3);
+        const layered = (layers) => layers.reduce((under, layer) => laidOn(colour(tokenOf("overlay", ...layer), theme), under), ground);
+        for (const under of [ground, ...on.map(layered)]) {
+          const ratio = contrast(laidOn(colour(tokenOf("overlay", text, "color"), theme), under), under);
+          assert.ok(ratio >= 4.5, "is " + ratio.toFixed(2) + " to 1");
+        }
+      });
+    }
   }
 });

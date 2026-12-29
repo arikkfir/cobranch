@@ -42,7 +42,6 @@ export function makePublic({ title, texts, scope, slug, publish }) {
   confirm = dialog.querySelector('[type="submit"]');
   typed.addEventListener("input", check);
   check();
-  typed.focus();
 }
 
 // makePrivate asks before it takes something public private again, in a dialog of texts, then calls unpublish: no

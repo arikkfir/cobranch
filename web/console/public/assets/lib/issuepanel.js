@@ -17,12 +17,12 @@ import { filesCard } from "./issuefiles.js";
 import { changeIssue, settled } from "./issuegroups.js";
 import { epicItems, issuesPath } from "./issues.js";
 import { pause, readTagged, watchLists } from "./live.js";
-import { checkMenu, saving, showSaving } from "./menu.js";
 import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
 import { iconButton, valueButton } from "./ui/actions.js";
 import { card, cardHeader, cardNote, fact, factsOf, failure, listOf, mixedValue, notice } from "./ui/containers.js";
+import { choicesButton, showSaving } from "./ui/overlay.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -245,7 +245,7 @@ function sharedFacts(p, issues) {
     issues.some((i) => i.kind === "epic") ? null : row("Epic", "epic", "epicNumber", (epicNumber, choose) => epicItems(choices.epics, epicNumber, choose))];
 }
 
-// labelsRow is the labels of issues as a Fact: those they share when each carries the same, or Mixed. Its check
+// labelsRow is the labels of issues as a Fact: those they share when each carries the same, or Mixed. Its
 // menu marks a label only some of them carry as mixed, which leaves it as each has it until the viewer checks it, for
 // all of them, or then unchecks it, for none.
 function labelsRow(p, issues) {
@@ -255,10 +255,8 @@ function labelsRow(p, issues) {
   const value = shared ? [issues[0].labels.map((l) => l.name).join(", ") || "None"] : mixed();
   if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return fact("Labels", value);
   const button = valueButton(value, { size: "xs", menu: true, "aria-label": "Labels: change them" });
-  button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
-    labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
-    (added, removed) => showSaving(button, value, changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added.map((l) => l.id), removed.map((l) => l.id))))));
-  return fact("Labels", button);
+  return fact("Labels", choicesButton(button, labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
+    (added, removed) => showSaving(button, value, changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added.map((l) => l.id), removed.map((l) => l.id)))), { name: "Labels" }));
 }
 
 // labelsPatch is the patch that gives an issue with labelIDs those added and takes off those removed, null when it

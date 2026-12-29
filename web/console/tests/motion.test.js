@@ -1,9 +1,10 @@
 // Test that whatever moves without end in the Console stands still for whoever asks for less motion: the rule that
-// starts such an animation has one after it, in the same stylesheet, which stops it. Run with
-// `node --test web/console/tests/`.
+// starts such an animation has one after it, in the same stylesheet, which stops it. And that what opens over a page
+// moves only for whoever doesn't. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { blocksOf, sourceOf } from "./support/stylesheet.js";
 
 const assets = new URL("../public/assets/", import.meta.url);
 
@@ -29,4 +30,10 @@ test("whatever moves without end stands still for whoever asks for less motion",
   const moving = sheets.flatMap(({ path, css }) => endlessIn(css).filter((selector) => !stoppedIn(css).includes(selector)).map((selector) => path + ": " + selector));
   assert.ok(sheets.some(({ css }) => endlessIn(css).length), "no stylesheet has an animation without end");
   assert.deepEqual(moving, []);
+});
+
+test("what opens over a page moves only for whoever doesn't ask for less motion", () => {
+  const moving = blocksOf(sourceOf("ui/overlay.css")).filter((block) => /\b(animation|transition):/.test(block));
+  assert.equal(moving.length, 1);
+  assert.match(moving[0], /^@media \(prefers-reduced-motion: no-preference\) \{/);
 });
