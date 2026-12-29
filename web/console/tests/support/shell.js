@@ -8,10 +8,12 @@ import "./dom.js";
 export const app = document.createElement("div");
 document.body.append(app);
 document.getElementById = (id) => (id === "app" ? app : null);
-const stored = new Map(), windowListeners = [];
+const stored = new Map(), windowListeners = [], mediaListeners = [];
+let windowWidth = 1440, windowMedia = "screen";
+const matches = (query) => query === windowMedia || windowWidth <= Number(/\(max-width: (\d+)px\)/.exec(query)?.[1]);
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
   addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
-  matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener) => mediaListeners.push({ query, listener }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
   // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
@@ -23,10 +25,22 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
       el.append = (...nodes) => { Object.getPrototypeOf(el).append.call(el, ...nodes); this.tell(); };
     }
     disconnect() { delete this.el.append; }
-  } });
+  },
+  // HTMLTextAreaElement keeps what is written, as lib/codemarks.js reads it.
+  HTMLTextAreaElement: class { get value() { return this.text ?? ""; } set value(text) { this.text = text; } }, requestAnimationFrame: () => 0, getComputedStyle: () => ({}) });
+Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, scrollIntoView() {}, requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
 
 // tellWindow has the window's listeners hear event.
 export const tellWindow = (event) => windowListeners.filter(({ type, signal }) => type === event.type && !signal?.aborted).forEach(({ listener }) => listener(event));
+
+// resizeWindow makes the window width wide, or lays it out for a sheet of paper that is, with media "print", and tells who
+// listens to a media query that it now matches, or no longer does.
+export function resizeWindow(width, media = "screen") {
+  const matched = mediaListeners.filter(({ query }) => matches(query));
+  windowWidth = width;
+  windowMedia = media;
+  mediaListeners.filter((listened) => matches(listened.query) !== matched.includes(listened)).forEach(({ listener }) => listener());
+}
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
@@ -34,6 +48,8 @@ export const answers = {};
 export const statuses = {};
 // asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
+// sent are the changes the API was asked for, in order, each its method, its path and what it holds.
+export const sent = [];
 // abandoned are the paths of the reads that their caller gave up before they answered, but for those that wait for a change.
 export const abandoned = [];
 const holds = new Map(), waits = new Map();
@@ -54,14 +70,15 @@ export function change(path) {
   return !!answer;
 }
 
-globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
+globalThis.fetch = async (url, { method = "GET", headers = {}, body: change, signal } = {}) => {
   const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
   if (headers["If-None-Match"]) {
     await new Promise((resolve, reject) => {
       waits.set(path, resolve);
-      signal.addEventListener("abort", () => reject(signal.reason));
+      signal.addEventListener("abort", () => { if (waits.get(path) === resolve) waits.delete(path); reject(signal.reason); });
     });
   } else asked.push(path);
+  if (method !== "GET") sent.push([method, path, change && JSON.parse(change)]);
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
   const held = holds.get(path);
   if (held && held.readCount-- > 0) {

@@ -64,7 +64,7 @@ func (s *Store) RunCounts(_ context.Context, repoID uuid.UUID) (code.RunCounts, 
 	}
 	byState := map[jobs.State]int{}
 	for _, r := range s.RunList[repoID] {
-		if r.EndedAt == nil || time.Since(*r.EndedAt) < 24*time.Hour {
+		if r.State.Active() || r.EndedAt != nil && time.Since(*r.EndedAt) < 24*time.Hour {
 			byState[r.State]++
 		}
 	}

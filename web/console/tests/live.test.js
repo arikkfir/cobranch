@@ -31,7 +31,7 @@ beforeEach(() => {
   island = h("header", { class: "island" });
   heading = h("div", { class: "app-page-heading" });
   main = h("main", { class: "page" });
-  pane = h("aside", { class: "app-pane" });
+  pane = h("aside", { class: "app-conversation" });
   body.replaceChildren(island, h("div", { class: "app-content" }, heading, main), pane);
   document.activeElement = body;
 });

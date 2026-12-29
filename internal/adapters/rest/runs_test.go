@@ -149,6 +149,13 @@ func TestRunCountsAPI(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "the first page says how the repository's runs stand, whatever its filters keep", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?job=ci&limit=1"),
 			wantStatus: 200, check: stand(&RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 1, CancelledCount: 1})},
+		{name: "someone who waits for one job's runs learns that another's ended", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?job=ci%2Fbuild&waitSeconds=1"),
+			headerFor: heldThen(runsPath+"?job=ci%2Fbuild", func(f *orgFixture) {
+				at := time.Now()
+				f.codeStore.AddRun(f.website.ID, code.Run{SHA: shaOf("c"), Ref: "refs/heads/main", State: jobs.StateFailed, QueuedAt: at, EndedAt: &at})
+			}), wantStatus: 200, check: stand(&RunCounts{WaitingCount: 1, QueuedCount: 1, RunningCount: 1, SucceededCount: 2, FailedCount: 2, CancelledCount: 1})},
+		{name: "someone who waits while nothing changes", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?job=ci%2Fbuild&waitSeconds=1"),
+			headerFor: held(maxReading, fixed(runsPath+"?job=ci%2Fbuild")), wantStatus: 304},
 		{name: "a later page doesn't say", viewer: withEndedRuns(maxReading), method: http.MethodGet, path: fixed(runsPath + "?cursor=2"), wantStatus: 200, check: stand(nil)},
 	})
 }

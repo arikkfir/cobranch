@@ -65,6 +65,15 @@ li:last-child > .line-stop::after { content: none; }
 .line-of-stops-large > ol > li, .line-of-stops-medium > ol > li { flex: 1 1 0; }
 .line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
 .line-of-stops-mini { display: inline-flex; align-items: center; vertical-align: middle; }
+/* A phone has no room for a page's own line across: there it runs down, each stop's word and note beside its disc. */
+@media screen and (max-width: 767px) {
+  .line-of-stops-large > ol { flex-direction: column; gap: var(--space-8); }
+  .line-stop-large { --stop-size: 32px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: var(--space-2); }
+  .line-stop-large > .line-stop-disc { grid-row: span 2; margin-left: 0; }
+  .line-stop-large > .line-stop-word { justify-self: start; margin-top: 0; }
+  .line-stop-large::after { top: 36px; right: auto; bottom: calc(-1 * var(--space-4)); left: 15px; width: 2px; height: auto; }
+}
+
 .line-of-stops-row { display: flex; align-items: center; min-width: 0; }
 
 /* Row of stops: what a thing is, how far it is, and how it stands, in columns that a list of them shares with the names of

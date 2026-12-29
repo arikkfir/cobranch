@@ -4,11 +4,11 @@
 
 import { taskPage } from "./agent.js";
 import { api } from "./api.js";
+import { openMessage, openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
 import { agentStateWord } from "./issues.js";
 import { agentStateOf, agentStates } from "./issueviews.js";
-import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, fact, factsOf, notice } from "./ui/containers.js";
@@ -24,7 +24,7 @@ const directsAgents = (can) => can("issues.write") && can("agents.assign");
 // before it was done.
 const waitsForResume = (drive) => Boolean(drive.pausedAt) || drive.needs === "resume";
 
-// messageLink is a link in a sentence to a message of the page's conversation, which opens the pane at it.
+// messageLink is a link in a sentence to a message of the page's conversation, which opens it there.
 const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: true, onclick: (e) => { e.preventDefault(); openMessage(id); } });
 
 // agentAtWork is an issue's Agent at work card, from page, its issueContext, and drive, its agent's work on it: where it

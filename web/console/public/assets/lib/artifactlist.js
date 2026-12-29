@@ -4,10 +4,10 @@
 
 import { taskPage } from "./agent.js";
 import { formats, holdsWords, isMine, isPublic, kinds, listedOnly, privateAudience } from "./artifacts.js";
+import { compose } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { compose } from "./pane.js";
 import { principalParts } from "./principal.js";
 import { noMatch } from "./sentences/artifacts.js";
 import { chooseSegment, link, secondaryButton, segmentedControl } from "./ui/actions.js";
@@ -37,10 +37,10 @@ export function writerOf(org, a, opts = {}) {
 }
 
 // taskOf is the task an artifact was written in, as a link to it, such as #16, whose tooltip names the branch it came
-// from; or that branch alone, as an icon; null where it names neither.
-export function taskOf(org, a) {
+// from; or that branch alone, as an icon, as for a visitor, who can't open a task; null where it names neither.
+export function taskOf(org, a, { visitor = false } = {}) {
   const on = a.branch ? "on branch " + a.branch : null;
-  if (a.taskNumber && a.agent) return link("#" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "", title: ["Written in task #" + a.taskNumber, on].filter(Boolean).join(", ") });
+  if (a.taskNumber && a.agent && !visitor) return link("#" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "", title: ["Written in task #" + a.taskNumber, on].filter(Boolean).join(", ") });
   return on ? icon("git-branch", "Written " + on) : null;
 }
 
@@ -68,9 +68,12 @@ const passes = {
 // those by agents, menus, a search and actions; then those left, as draw draws them, or that none is. Each of menus is
 // { name, label, any, choices }: the parameter its choice takes, what it chooses by, what it says without one, and its
 // choices, { value, words, glyph }. audience answers who reads one. A choice, and the words searched, show at once, and the
-// page's address keeps them.
+// page's address keeps them: the words once their typing pauses, since a browser limits how often an address may change.
 export function filteredArtifacts(artifacts, { audience, menus, actions, draw }) {
   const query = new URLSearchParams(location.search);
+  // A filter without a value is none, and so is one whose value no control offers, since nothing would say that it filters.
+  const offered = { kind: Object.keys(kinds), repository: [], mine: [], access: [], ...Object.fromEntries(menus.map(({ name, choices }) => [name, choices.map(({ value }) => value)])) };
+  for (const name of Object.keys(passes)) if (!query.get(name) || (offered[name] && !offered[name].includes(query.get(name)))) query.delete(name);
   const left = h("div");
   const chosenIn = (menu) => menu.choices.find((c) => c.value === query.get(menu.name));
   const show = () => {
@@ -80,14 +83,23 @@ export function filteredArtifacts(artifacts, { audience, menus, actions, draw })
     left.replaceChildren(shown.length ? draw(shown) : emptyCard("search", "No artifact matches", noMatch({ kind: kinds[query.get("kind")]?.word.toLowerCase(), byAgents: query.has("by"), mine: query.has("mine"),
       repositoryName: repository && chosenIn(repository)?.words, audience: query.get("access"), words: query.get("q") || "" }), secondaryButton("Clear the filters", { onclick: clear })));
   };
-  // choose keeps what changes say in the page's address, a parameter's value or none, and shows what is left.
-  const choose = (changes) => {
+  // change shows what is left under changes, a value or none for each parameter they name; keepQuery has the address of the
+  // page, while it shows, say the filters; and choose does both.
+  const change = (changes) => {
     for (const [name, value] of Object.entries(changes)) {
       if (value) query.set(name, value);
       else query.delete(name);
     }
-    history.replaceState(history.state, "", location.pathname + (query.size ? "?" + query : "") + location.hash);
     show();
+  };
+  let typing = 0;
+  const keepQuery = () => {
+    clearTimeout(typing);
+    if (left.isConnected) history.replaceState(history.state, "", location.pathname + (query.size ? "?" + query : "") + location.hash);
+  };
+  const choose = (changes) => {
+    change(changes);
+    keepQuery();
   };
 
   const chosenKind = () => (query.has("by") ? "agents" : query.get("kind") || "");
@@ -108,7 +120,11 @@ export function filteredArtifacts(artifacts, { audience, menus, actions, draw })
       say();
     } })), { name: menu.label }) };
   });
-  const search = searchField("Find an artifact", (words) => choose({ q: words }), { value: query.get("q") || "", class: "artifact-search" });
+  const search = searchField("Find an artifact", (words) => {
+    change({ q: words });
+    clearTimeout(typing);
+    typing = setTimeout(keepQuery, 250);
+  }, { value: query.get("q") || "", class: "artifact-search" });
   const clear = () => {
     choose(Object.fromEntries(Object.keys(passes).map((name) => [name, ""])));
     chooseSegment(kindControl, "");
