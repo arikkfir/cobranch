@@ -26,9 +26,9 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
-// asked are the paths the API was asked for, in order.
+// asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
-const holds = new Map();
+const holds = new Map(), waits = new Map();
 
 // hold keeps the next readCount reads of path from answering until the function it returns is called. Each answers what
 // answers held as it was asked.
@@ -38,9 +38,22 @@ export function hold(path, readCount = Infinity) {
   return resolve;
 }
 
-globalThis.fetch = async (url) => {
+// change answers the read that waits for path to change, and says whether one did.
+export function change(path) {
+  const answer = waits.get(path);
+  waits.delete(path);
+  answer?.();
+  return !!answer;
+}
+
+globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
   const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
-  asked.push(path);
+  if (headers["If-None-Match"]) {
+    await new Promise((resolve, reject) => {
+      waits.set(path, resolve);
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  } else asked.push(path);
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
   const held = holds.get(path);
   if (held && held.readCount-- > 0) await held.released;

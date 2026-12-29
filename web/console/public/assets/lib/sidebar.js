@@ -30,6 +30,8 @@ const watching = new Map();
 const shownRanges = new Map();
 // drawn is the slug of the organization whose sidebar was drawn last, so a section read for another starts no follower.
 let drawn = "";
+// sectionElements are the sections of that sidebar, by their part.
+const sectionElements = new Map();
 // railKey is where this browser keeps whether the viewer collapsed the sidebar to its rail: "collapsed" or "expanded".
 const railKey = "cobranch.sidebar";
 
@@ -97,8 +99,7 @@ function drawItems(org, part, section) {
 
 // A section the sidebar shows draws its items again at once when they change.
 onSectionChange((org, part) => {
-  const section = document.querySelector('.app-sidebar [data-section="' + part + '"]');
-  if (section && section.dataset.org === org.slug) drawItems(org, part, section);
+  if (org.slug === drawn && sectionElements.has(part)) drawItems(org, part, sectionElements.get(part));
 });
 
 // followed is the lists a section read, none once its read failed: the next page reads and follows it again.
@@ -193,6 +194,7 @@ function switcher(org) {
 // the places at the foot.
 export function sidebar(org, can, part) {
   drawn = org.slug;
+  sectionElements.clear();
   const places = [...orgPages].filter(([, m]) => m.nav && !m.nav.under && (!m.allowed || m.allowed(can, "", org))).sort(([, a], [, b]) => a.nav.order - b.nav.order);
   const nav = h("nav", { class: "app-sidebar-nav", "aria-label": org.name });
   let divided = false;
@@ -209,11 +211,12 @@ export function sidebar(org, can, part) {
     }
     // On the rail, hovering the section, or moving the focus into it, opens its rows beside it: the section's Nav item,
     // then its sub items. The menu is fixed, so it takes the section's top from where the rail has scrolled it.
-    const section = h("div", { class: "app-sidebar-section", "data-section": p, "data-org": org.slug, onmouseenter: placeFlyout, onfocusin: placeFlyout },
+    const section = h("div", { class: "app-sidebar-section", onmouseenter: placeFlyout, onfocusin: placeFlyout },
       navItem(org, p, m, p === part),
       h("div", { class: "nav-flyout" }, h("div", { class: "nav-flyout-menu" }, h("div", { class: "nav-flyout-heading" }, navItem(org, p, m, false)),
         h("div", { class: "nav-sub-items" }))));
     nav.append(section);
+    sectionElements.set(p, section);
     settled &&= !!sectionEntry(org, p)?.settled;
     drawItems(org, p, section);
     const anew = visitsChanged(org, p);
