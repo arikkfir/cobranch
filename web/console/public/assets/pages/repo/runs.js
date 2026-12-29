@@ -147,7 +147,8 @@ jobs:
 // firstRun is what the list says of a repository that ran nothing: its sentence, then, while main has no /cobranch.yaml,
 // the two ways to one: a first to copy, and an agent to ask, for a viewer who may ask the organization's.
 async function firstRun(repo, path, orgCan) {
-  const isConfigured = await api("GET", path + "/blob?" + new URLSearchParams({ ref: "main", path: "cobranch.yaml" })).then(() => true, (err) => err.status !== 404);
+  // A main without commits has no directory to read, and one that can't be read now says nothing of the file.
+  const isConfigured = await api("GET", path + "/tree?ref=main").then((d) => d.entries.some((e) => e.name === "cobranch.yaml"), (err) => err.code !== "ref.not_found");
   const sentence = noRuns(repo.slug, isConfigured);
   if (isConfigured) return [sentence];
   const ask = () => compose("Write a cobranch.yaml with the jobs this repository needs, and get them green on a branch.", true);
