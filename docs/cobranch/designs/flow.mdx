@@ -222,14 +222,55 @@ Where each part of the sidebar, the top bar and the pane goes, the credit line a
 - **The phone's shell ships with the island.** The sidebar's drawer goes with the sidebar, so the island must work at 390 wide in the same slice.
 - **The pane stays through Island,** opened from the island and by Cmd or Ctrl+J, until every subject has its new place.
 
-**Held requests have a budget.** A read that waits for a change keeps its request open for up to 15 seconds, then asks again. Today's shell holds six for as long as the tab lives: organizations, issues, repositories, agents, tasks and artifacts.
+### Held requests
 
-| Who       | At most                                                                                                        |
-| --------- | -------------------------------------------------------------------------------------------------------------- |
-| The shell | Two                                                                                                            |
-| A page    | Three. The issue table, which holds one for each group in sight, merges them or has its exception written here |
+A read that waits for a change keeps its request open for up to 15 seconds, then asks again at once. A stream, such as a running job's log, keeps its request until it ends. The server reads the list again at every ask, for as long as the tab shows, so the shell and the page each have a budget of held requests.
 
-So the island reads its menus once and follows a list only while its menu is open. The browser job counts the requests and fails past the budget. Held reads go to the REST API, so its address must be served over HTTP/2, and the Console's with it: over HTTP/1.1 a browser opens six connections to a host, and held reads use them up.
+| Who       | At most | What it spends them on                                                                                             |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| The shell | Two     | The organizations' list, for good, and one list of the menu that is open                                           |
+| A page    | Three   | The lists it follows and the streams it reads. Until the pane is removed, the conversation's count with the page's |
+
+- **The island reads its menus once and follows a list only while its menu is open.** A menu that shows several lists follows one of them, the one whose change means that the others may have changed: for Issues the issues, for Agents the tasks. When it answers, the menu reads the others again. A list without an ETag, such as the views and the pins, is read when its menu opens.
+- **What several parts of a page share counts once,** as the page's: the one request behind its status icons of up to a hundred issues, or behind its links to a repository's branches.
+- **Today's sidebar holds seven** for as long as the tab lives: the organizations, the count of open issues, the newest issues, the repositories, the agents, the tasks at work and the artifacts. It holds an eighth, for the issues opened last, once this browser has opened one.
+
+Held requests go to the REST API, so its address must be served over HTTP/2, and the Console's with it: over HTTP/1.1 a browser opens six connections to a host, and held requests use them up.
+
+**The browser job counts them at one moment,** once the page is drawn and still: for two turns, each a frame and then a timer, no read was in flight and no request started or ended. Watching each page for the 15 seconds that a request is held would take the job twelve minutes more, and tell nothing more:
+
+- Nothing is left of a page before, since each opens in a browser that has seen no other. A request that the page itself gives up, by a redirect or a draw, ends at once.
+- Nothing is still to come. A page starts to follow what it drew in the turn after it drew it.
+- Nothing is missed between two asks. A request is asked again within milliseconds of its answer, and a moment in which one started or ended isn't taken.
+
+**The shell's are those that a page which follows nothing holds.** The job opens `/help` as each viewer first, and takes what it holds there out of what every other page holds. That asks nothing of how the shell is made, so it goes on telling the two apart once the island replaces the sidebar. It counts with the menus closed.
+
+The job fails when a page holds more than three, or more than its number in the table below. Today's sidebar can't meet the shell's budget, so the job only says what the shell holds. The slice Island turns that check on, by giving `shellLimit` in `web/console/tools/shots/budget.js` its two, and has the job count again with each menu open.
+
+#### Pages over the budget
+
+These pages hold more than three today, and bringing each one down is the work of the slice that owns it. The numbers are the most that the job measured on the demo data, in a window of 1280 by 720, and the job reads them from here. The table can only shrink: a branch that makes a page hold fewer lowers its number, or takes its row out, and none adds a row or raises a number.
+
+| Page                               | Address                                         | Holds | With its conversation | What it follows                                                                                                                                                                            | Slice               |
+| ---------------------------------- | ----------------------------------------------- | ----- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| Activity                           | `/<org>/activity`                               | 6     | –                     | What needs the viewer, the repositories, the agents, their tasks, the reviewers, and what happened                                                                                         | Activity            |
+| Issues, as a table                 | `/<org>/issues`, `/<org>/issues/views/mine`     | 4     | –                     | The groups' counts, and each group in sight                                                                                                                                                | Issue table         |
+| Issues, as a board                 | `/<org>/issues/views/board`                     | 6     | –                     | The same                                                                                                                                                                                   | Issue board         |
+| Issues, with one in the side panel | `/<org>/issues?issue=<KEY>`                     | 10    | –                     | Each group in sight, then the issue, its activity, relations, branches and artifacts, and an epic's own issues                                                                             | Issue panel         |
+| An issue, an epic                  | `/<org>/issues/<KEY>`                           | 7     | 9                     | The issue, its activity, relations, branches, artifacts and readers, and an epic's own issues or the icons of the issues it names. Its conversation adds the messages and the agent's plan | Issue, Epic         |
+| A branch, Conversation             | `/<org>/<repo>/branches/<name>`                 | 3     | 4                     | The branch, its head's runs and its issue's icon. Its conversation adds the messages                                                                                                       | Branch              |
+| A branch, Files changed            | `/<org>/<repo>/branches/<name>?tab=changes`     | 4     | 5                     | The same, and the messages, for those on its lines. Its conversation follows them once more                                                                                                | Review              |
+| A branch, Jobs                     | `/<org>/<repo>/branches/<name>?tab=jobs`        | 4     | –                     | The same as Conversation, and every run of the branch                                                                                                                                      | Branch              |
+| A branch, Environment              | `/<org>/<repo>/branches/<name>?tab=environment` | 5     | –                     | The branch and its environments, then each one's objects, releases and deliveries                                                                                                          | Branch              |
+| Branches, as a repository's home   | `/<org>/<repo>`                                 | 4     | –                     | The branches, the archived ones, the merge queue and the mirrors                                                                                                                           | Repository root     |
+| Branches                           | `/<org>/<repo>/branches`                        | 4     | –                     | The same                                                                                                                                                                                   | Branches list       |
+| A commit                           | `/<org>/<repo>/commit/<sha>`                    | 4     | –                     | Its annotations and reviews, its branch's icon and the mirrors                                                                                                                             | Code                |
+| Delivery                           | `/<org>/<repo>/environments`                    | 4     | –                     | The environments, the targets, their branches' icons and the mirrors                                                                                                                       | Environments        |
+| An environment                     | `/<org>/<repo>/environments/<id>`               | 6     | –                     | The environment, its objects, releases and deliveries, its branch's icon and the mirrors                                                                                                   | Environments        |
+| A repository's Secrets             | `/<org>/<repo>/settings/secrets`                | 4     | –                     | The secrets, who reads each one, and the mirrors                                                                                                                                           | Repository settings |
+
+- **Real data holds more** where a page follows each thing it lists: each group of issues in sight, once for every 50 issues read of it; each environment of a branch; each secret; and each webhook, whose pages the demo data's one webhook leaves within three.
+- **The job doesn't see** what a page holds while something goes on, since everything in the demo data has ended: a run, a delivery or a task at work, whose page reads a stream, and a branch that the merge queue tests.
 
 ### Scrolling
 
@@ -339,7 +380,7 @@ Each merge keeps every link into a conversation working.
 
 | Slice              | Brings                                                                                                        | Needs                                           |
 | ------------------ | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Island             | The island, the crumbs in the page, the document that scrolls, the phone's shell, the budget of held requests | Scrolling, Redraw guards, the restyled families |
+| Island             | The island and its budget of held requests, crumbs in the page, the document that scrolls, the phone's shell  | Scrolling, Redraw guards, the restyled families |
 | Facets             | Facets in place of tabs                                                                                       | Island                                          |
 | Conversation host  | One owner of the message IDs, and the placements beside and over the page                                     | Island                                          |
 | Conversation pages | The pages of a repository, an agent and an organization, and the slug `conversation`                          | Conversation host                               |
@@ -545,7 +586,7 @@ Four of these states are drawn first, because the file lacks them: `failed`; `of
 
 - an error thrown on the page or written to the console, a module that didn't load, or a page without its landmarks;
 - a `var()` that names nothing;
-- more held requests than [the budget](#the-shell);
+- more held requests than [the budget](#held-requests);
 - a `#message-` link that doesn't open exactly one message.
 
 It waits for the page to say it is drawn, never for a time. It starts as a job run by hand, then runs on each push, and only then is required, with its time kept under the slowest job the merge queue already waits for. It compares no pictures: those are for a person, in the branch's description.
@@ -564,7 +605,7 @@ It waits for the page to say it is drawn, never for a time. It starts as a job r
 
 ## How a slice ships
 
-1. **Its brief names** the addresses, the rows of the ledger, the fields, the drawings and the tests that are its own, and what it leaves alone.
+1. **Its brief names** the addresses, the rows of the ledger, the fields, the drawings, [the pages over the budget](#pages-over-the-budget) and the tests that are its own, and what it leaves alone.
 2. **The drawing comes first** for every state its rows call "Draw first".
 3. **Its server read merges,** and is live.
 4. **The branch:** at most about 3,000 changed lines, generated files aside. A review agent gives up past 5,000 ([Review agents](./review-agents.mdx)), and a person long before. The token files say they are generated: `tokens.css` in its first lines, `tokens.json` in `.gitattributes`.
@@ -601,6 +642,8 @@ A date marks what the owner decided. The rest is this design's.
 | One owner of the message IDs                                                                                  | A link must open one element, and a draft must survive a redraw                                                                                                    | A board in each page, moved with it                                                                            |
 | The bar and the island are not popovers                                                                       | A popover holds every redraw while it is open, and these always are                                                                                                | Marking the ask bar as `.app-popover`                                                                          |
 | The document scrolls                                                                                          | A phone's own bars hide, anchors and find work as anywhere, and the island floats over it                                                                          | An inner scroller under the island                                                                             |
+| The shell holds two requests and a page three, and the pages over it are in a table that only shrinks         | A page that joins them fails at once, and each that is there has a slice that brings it down                                                                       | Failing them all from the first day; one budget for both, which hides a shell of three beside a page of two    |
+| A menu follows one of the lists it shows                                                                      | The shell stays at two whatever a menu shows, and what changed elsewhere still arrives                                                                             | Following each, three for Issues; dropping the organizations while a menu is open; a new read for each menu    |
 | In two columns, a replaced line is blue on both sides (owner, 2026-12-28)                                     | Red says that a line went and green that one came. What replaced a line is that line, changed, and its marked words say how                                        | Each side red or green, as in one column and as Figma first drew it                                            |
 | No comparison of pixels in CI                                                                                 | Fonts, times and data move pixels, so the job would cry wolf until nobody listens                                                                                  | Pictures approved by hand on every branch                                                                      |
 | A frame takes the page's own rules                                                                            | One source: a document in a frame looks as the page around it, whichever slice changes a component                                                                 | A stylesheet of its own for frames, which copies the components it draws and drifts from them                  |
@@ -619,7 +662,7 @@ The written decisions this design reverses, with who agreed, are in [Reversed de
 - **The consent page loses a warning.** What it says are rows of [the ledger](./flow/functions.mdx) (P14 to P19), and its tests hold each.
 - **A page stays blank.** The browser job fails on a module or a token that is missing. In a browser, a load that fails tries again ([Console](./console.mdx)), as today.
 - **Pages stop updating.** A guard that never lets go shows nothing wrong. A test holds a page's redraw while the bar and a menu of the island are open, and expects it to come.
-- **Held requests starve a page.** The budget holds in the browser job. An installation whose REST API is behind a proxy that speaks only HTTP/1.1 sees slow pages, today and after.
+- **Held requests starve a page.** The browser job holds each page to [its budget](#held-requests). An installation whose REST API is behind a proxy that speaks only HTTP/1.1 sees slow pages, today and after.
 - **The model is down, or answers nonsense.** The last overview stays, with its commit. The state says it failed, and nothing else on the page waits for it.
 - **An organization has no model, or an installation has no Git server.** The page says there is no overview. It shows no error.
 

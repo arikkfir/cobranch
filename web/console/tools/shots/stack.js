@@ -15,15 +15,28 @@ export const schemes = ["light", "dark"];
 export const pageSets = JSON.parse(readFileSync(join(import.meta.dirname, "pages.json"), "utf8"));
 const drawTimeoutMs = 30000;
 
-// pageDrawn runs in the page: whether the Console has drawn it whole. Its main part holds something, the line of a move
-// to it is gone (lib/progress.js), no part is busy, hidden until its read answers (lib/reads.js) or MDX that still
-// renders (lib/code.js mdxFile, lib/issue.js mdxDescription), and each document it shows in a frame is whole, its
-// diagrams drawn (lib/diagrams.js). A busy button is a component's state, which the catalogue holds.
-function pageDrawn() {
+// pageDrawn runs in the page: whether the Console has drawn it whole, a turn from now. Its main part holds something, the
+// line of a move to it is gone (lib/progress.js), no part is busy, hidden until its read answers (lib/reads.js) or MDX
+// that still renders (lib/code.js mdxFile, lib/issue.js mdxDescription), and each document it shows in a frame is whole,
+// its diagrams drawn (lib/diagrams.js). A busy button is a component's state, which the catalogue holds. A turn is a
+// frame, then a timer: a page starts to follow what it drew in a timer of its own (lib/live.js followLists), which was
+// set before this one and so runs before it.
+async function pageDrawn() {
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
   const unfinished = '.app-page-progress, [aria-busy="true"]:not(button), iframe[hidden], pre:not([data-diagram]) > code.language-mermaid';
   const whole = (doc) => doc.readyState === "complete" && doc.fonts.status === "loaded" && !doc.querySelector(unfinished)
     && [...doc.querySelectorAll("iframe.document-frame")].every((frame) => whole(frame.contentDocument));
   return Boolean(document.querySelector("#app main")?.childElementCount) && whole(document);
+}
+
+// isHeld is whether request r is one a page holds open: a read that waits for a change (waitSeconds), or a stream.
+const isHeld = (r) => new URL(r.url()).searchParams.has("waitSeconds") || r.headers().accept === "text/event-stream";
+
+// apiPathOf is the REST API's path that request r asks for, as a person reads it.
+function apiPathOf(r) {
+  const url = new URL(r.url());
+  url.searchParams.delete("waitSeconds");
+  return decodeURIComponent(url.pathname.replace(/^\/api\/v1/, "") + url.search);
 }
 
 // addressOf answers path with an ID in place of its *, since each stack makes its IDs anew: that of the first of its
@@ -38,22 +51,34 @@ async function addressOf(context, path) {
   return listPath + "/" + href.slice(listPath.length + 1).split(/[/?#]/)[0] + rest;
 }
 
-// open opens the Console's page at path and answers once it is drawn and still two frames later, with no read in
-// flight that would draw more of it. A read that waits for a change (waitSeconds, or a stream) says nothing of that.
+// open opens the Console's page at path and answers the API's paths of the requests it holds open, once it is drawn and
+// still: for two turns no read that would draw more of it is in flight, and no request started or ended. The requests
+// held at that moment are all that the page holds (docs/cobranch/designs/flow.mdx, "Held requests").
 export async function open(page, path) {
   const address = await addressOf(page.context(), path);
-  const reads = new Set();
+  const reads = new Set(), held = new Set();
+  let movedCount = 0, lastRequest; // how many requests started or ended, and the last to start
   page.on("request", (r) => {
-    if (!new URL(r.url()).searchParams.has("waitSeconds") && r.headers().accept !== "text/event-stream") reads.add(r);
+    (isHeld(r) ? held : reads).add(r);
+    movedCount++;
+    lastRequest = r;
   });
-  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => reads.delete(r));
+  for (const end of ["requestfinished", "requestfailed"]) {
+    page.on(end, (r) => {
+      reads.delete(r);
+      held.delete(r);
+      movedCount++;
+    });
+  }
   await page.goto(consoleURL + address);
   const deadline = Date.now() + drawTimeoutMs;
-  for (let drawnCount = 0; drawnCount < 2;) {
-    if (Date.now() > deadline) throw new Error("not drawn within " + drawTimeoutMs / 1000 + " s, reading " + ([...reads].map((r) => r.url()).join(" ") || "nothing"));
-    await page.evaluate(() => new Promise((frame) => requestAnimationFrame(frame)));
-    drawnCount = reads.size === 0 && await page.evaluate(pageDrawn) ? drawnCount + 1 : 0;
+  for (let stillCount = 0; stillCount < 2;) {
+    if (Date.now() > deadline) throw new Error(`not drawn within ${drawTimeoutMs / 1000} s, reading ${[...reads].map(apiPathOf).join(" ") || "nothing"}, last asked for ${apiPathOf(lastRequest)}`);
+    const countBefore = movedCount;
+    const drawn = await page.evaluate(pageDrawn);
+    stillCount = drawn && reads.size === 0 && movedCount === countBefore ? stillCount + 1 : 0;
   }
+  return [...held].map(apiPathOf);
 }
 
 // viewerContext answers a browser context for a page's viewer, in which the scheme alone picks the colours: a theme the
