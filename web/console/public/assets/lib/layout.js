@@ -30,10 +30,14 @@ export function showOutside({ class: className }, ...nodes) {
   app.replaceChildren(...nodes);
   if (outsideArrival !== arrival) setScrollTop(0);
   outsideArrival = arrival;
+  takeFocus();
 }
 
-// showPanel draws a page outside the shell, a Panel of what says and body (panel).
-export const showPanel = (says, ...body) => showOutside({ class: "centered" }, panel(says, ...body));
+// showPanel draws a page outside the shell, a Panel of what says and body (panel), and names the browser's tab after it.
+export function showPanel(says, ...body) {
+  showOutside({ class: "centered" }, panel(says, ...body));
+  document.title = says.title + " · Cobranch";
+}
 
 export function signOut() {
   fetch(config.authURL + "/sign-out", { method: "POST", credentials: "include" }).finally(() => location.replace(base));
@@ -97,10 +101,12 @@ function build() {
   return { root, content, ...parts };
 }
 
+// shown is the first element of the page shown that selector matches, but for one in what somebody wrote, as in a message.
+const shown = (selector) => [...(shell?.root.isConnected ? shell.content : app).querySelectorAll(selector)].find((el) => !el.closest(".app-pending, .message-body"));
+
 // focusPage puts the focus at the head of the page shown: on its own main heading, or else the one it shares with a group
-// of pages (pageHeading), or on its main element while it has neither. One in what somebody wrote, as in a message, is none.
+// of pages (pageHeading), or on its main element while it has neither.
 function focusPage(options) {
-  const shown = (selector) => [...shell.content.querySelectorAll(selector)].find((el) => !el.closest(".app-pending, .message-body"));
   const heading = shown("main h1") ?? shown("h1") ?? shown("main");
   heading.tabIndex = -1; // for code alone: Tab goes on from it, and never to it
   heading.focus(options);
@@ -116,11 +122,16 @@ export function showMove() {
   if (shell?.root.isConnected) tellShell();
 }
 
-// takeFocus has a page that shows after a move take the focus, unless its viewer put it elsewhere meanwhile, or writes in
+// takeFocus has a page that shows after a move take the focus, in the field that it says comes first (autofocus), which a
+// browser heeds only as the Console loads, or else at its head, unless its viewer put it elsewhere meanwhile, or writes in
 // the conversation, which stays as the page changes.
 function takeFocus() {
   const focused = document.activeElement, isWriting = !paneElement().hidden && paneElement().contains(focused) && focused.matches("textarea, input");
-  if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) focusPage({ preventScroll: true });
+  if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) {
+    const field = shown("main [autofocus]:enabled");
+    if (field) field.focus();
+    else focusPage({ preventScroll: true });
+  }
   movedFrom = null;
 }
 

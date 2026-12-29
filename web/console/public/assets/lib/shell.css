@@ -27,7 +27,7 @@ body.app-body-shell { min-height: 0; }
 .app-credit { flex: none; padding: 0 var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-caption-regular); text-align: center; }
 .app-crumbs { margin-bottom: calc(var(--space-14) - var(--space-24)); }
 .app-content > main.page { width: auto; margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
-:is(.app-content h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
+:is(.app-content h1, .centered h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
 /* The next page's parts, until it has drawn (lib/swap.js): the page before shows in their place. */
 .app-content > .app-pending { display: none; }
 
