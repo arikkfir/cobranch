@@ -2,7 +2,6 @@
 // and the avatar menu, the content area, which alone scrolls, and the conversation pane; and the Panel a page outside
 // it draws (signing in, the welcome, a page that couldn't load).
 
-import { logo } from "./brand.js";
 import { app, h } from "./dom.js";
 import { icon } from "./icons.js";
 import { replaceKeeping } from "./keepstate.js";
@@ -15,15 +14,14 @@ import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { pageHeader, panel } from "./ui/containers.js";
+import { pageHeader, panel, panelButtons } from "./ui/containers.js";
 import { personAvatar } from "./ui/people.js";
 
-// showPanel draws a page outside the shell, a Panel of title over text and children under the logo, with actions, on the
-// viewer's account, across from it.
-export function showPanel({ title, text, actions }, ...children) {
+// showPanel draws a page outside the shell, a Panel of what says and body (panel).
+export function showPanel(says, ...body) {
   leave();
   document.body.className = "centered";
-  app.replaceChildren(panel({ lead: h("div", { class: "row" }, logo(), actions), title, text }, ...children));
+  app.replaceChildren(panel(says, ...body));
 }
 
 export function signOut() {
@@ -31,7 +29,8 @@ export function signOut() {
 }
 
 export function notFound(slug) {
-  showPanel({ title: "No such organization", text: ["There is no organization ", h("code", {}, slug), " that you may see."] }, secondaryButton("Back", { size: "m", href: base, "data-nav": "" }));
+  showPanel({ title: "No such organization", text: ["There is no organization ", h("code", {}, slug), " that you may see."] },
+    panelButtons(secondaryButton("Back", { size: "l", href: base, "data-nav": "" })));
 }
 
 // themeNames name the themes lib/theme.js knows.

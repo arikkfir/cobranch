@@ -8,7 +8,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { card, cardBody, cardFootnote, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, panel,
-  panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+  panelButtons, panelSection, rowAside, sectionHeader, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
@@ -174,7 +174,7 @@ function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
     noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }),
-    pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in" }, panelSection("Ask to join")),
+    pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", actions: "Sign out" }, panelSection("Ask to join", panelButtons("Ask"))),
     card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
     listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: "3 commits", wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }),
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow(null, "It started", { words: "now" })]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];

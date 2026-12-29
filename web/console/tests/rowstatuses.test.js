@@ -7,7 +7,7 @@ import "./support/dom.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 new ScrolledPage();
-Object.assign(document, { createTextNode: (text) => text, createElementNS: (namespace, tag) => document.createElement(tag) });
+document.createTextNode = (text) => text;
 globalThis.window = globalThis;
 globalThis.location = new URL("https://console.test/acme");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });

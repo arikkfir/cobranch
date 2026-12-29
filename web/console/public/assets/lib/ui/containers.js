@@ -3,6 +3,7 @@
 // of a page is, with its rows, facts, events and wells, a Notice over what it is about, and an Empty state in place of
 // what isn't there. Every page draws them here, so a change to their markup is one change.
 
+import { logo } from "../brand.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { statusDisc } from "./status.js";
@@ -43,13 +44,16 @@ export const hero = (now, rest, { over, waits = false, actions } = {}) => h("hea
 export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, statusDisc(tone, glyph),
   h("p", { class: "status-sentence-words" }, h("strong", { class: "status-sentence-standing" }, standing), why ? [" ", why] : null), actions);
 
-// panel is a Panel, the main of a page without a shell around it, such as signing in: lead, such as the logo, over the
-// page's title and a text under it, then what the page asks.
-export const panel = ({ lead, title, text }, ...body) => h("main", { class: "panel" }, lead,
+// panel is a Panel, the main of a page without a shell around it, such as signing in: the logo, with actions, what the
+// viewer's account can do, across from it, over the page's title and a text under it, then what the page asks.
+export const panel = ({ title, text, actions }, ...body) => h("main", { class: "panel" }, h("div", { class: "panel-lead" }, logo(), actions ? h("div", { class: "panel-actions" }, actions) : null),
   h("div", { class: "panel-text" }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
 
 // panelSection is one of the things a panel asks, set off by a line, under a title when it has one.
 export const panelSection = (title, ...body) => h("section", { class: "panel-section" }, title ? h("h2", { class: "panel-section-title" }, title) : null, body);
+
+// panelButtons are the Buttons of size l that a panel, or one of the things it asks, ends with, each as wide as it.
+export const panelButtons = (...buttons) => h("div", { class: "panel-buttons" }, buttons);
 
 // card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
 // has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.

@@ -8,7 +8,7 @@ import "./support/dom.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 new ScrolledPage();
-Object.assign(document, { createTextNode: (text) => text, createElementNS: (namespace, tag) => document.createElement(tag) });
+document.createTextNode = (text) => text;
 globalThis.window = globalThis;
 globalThis.location = { href: "https://console.test/acme/web/blob/main/a.go", pathname: "/acme/web/blob/main/a.go", origin: "https://console.test", search: "", hash: "" };
 let anchor = ""; // what the page's address was last given

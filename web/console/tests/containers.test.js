@@ -6,11 +6,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
+import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice,
-  noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -97,9 +98,11 @@ for (const { name, drawn, markup } of [
   { name: "a Section header with a line and an action, but for one that isn't there", drawn: sectionHeader("Webhooks", "Who hears.", null, retry()),
     markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Webhooks</h2><p class="section-header-description">Who hears.</p></div><div class="section-header-actions">${retry().outerHTML}</div></header>` },
   { name: "a section's title that labels something", drawn: sectionTitle("Where", { id: "where" }), markup: `<h2 class="section-header-title" id="where">Where</h2>` },
-  { name: "a Panel, the page's main", drawn: panel({ lead: h("i"), title: "Sign in", text: "With your account." }, retry()),
-    markup: `<main class="panel"><i></i><div class="panel-text"><h1 class="panel-title">Sign in</h1><p>With your account.</p></div>${retry().outerHTML}</main>` },
-  { name: "a Panel without a text", drawn: panel({ title: "Sign in" }), markup: `<main class="panel"><div class="panel-text"><h1 class="panel-title">Sign in</h1></div></main>` },
+  { name: "a Panel, the page's main", drawn: panel({ title: "Sign in", text: "With your account." }, retry()),
+    markup: `<main class="panel"><div class="panel-lead">${logo().outerHTML}</div><div class="panel-text"><h1 class="panel-title">Sign in</h1><p>With your account.</p></div>${retry().outerHTML}</main>` },
+  { name: "a Panel without a text, with what the viewer's account can do", drawn: panel({ title: "Welcome", actions: [retry()] }),
+    markup: `<main class="panel"><div class="panel-lead">${logo().outerHTML}<div class="panel-actions">${retry().outerHTML}</div></div><div class="panel-text"><h1 class="panel-title">Welcome</h1></div></main>` },
+  { name: "a Panel's buttons", drawn: panelButtons(retry(), null), markup: `<div class="panel-buttons">${retry().outerHTML}</div>` },
   { name: "one of the things a Panel asks", drawn: panelSection("Ask to join", h("i")), markup: `<section class="panel-section"><h2 class="panel-section-title">Ask to join</h2><i></i></section>` },
   { name: "one of them without a title", drawn: panelSection(null, h("i")), markup: `<section class="panel-section"><i></i></section>` },
 ]) {

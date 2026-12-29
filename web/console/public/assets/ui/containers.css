@@ -43,14 +43,19 @@
 .card > .status-sentence { padding: var(--space-16) var(--space-16) var(--space-12); }
 
 /* Panel: the one thing on a page without a shell around it, over the page's ground. */
-.panel { display: grid; gap: var(--space-20); box-sizing: border-box; width: min(440px, calc(100vw - 2 * var(--space-16))); padding: var(--space-32); border-radius: var(--radius-5xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); box-sizing: border-box; width: min(440px, calc(100vw - 2 * var(--space-16))); padding: var(--space-32); border-radius: var(--radius-5xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.panel-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .panel-text { display: grid; gap: var(--space-4); }
 .panel-text > p { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .panel-title { margin: 0; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); overflow-wrap: anywhere; }
 
 /* What a panel asks beside its first thing, a line between them. */
-.panel-section { display: grid; gap: var(--space-12); padding-top: var(--space-20); border-top: 1px solid var(--color-border-default); }
+.panel-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); padding-top: var(--space-20); border-top: 1px solid var(--color-border-default); }
 .panel-section-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+/* A provider's or a person's name may be as long as it likes: its button wraps it, and grows with it. */
+.panel-buttons { display: grid; gap: var(--space-8); }
+.panel-buttons > * { height: auto; min-height: var(--size-control-lg); padding-block: var(--space-6); text-align: center; white-space: normal; overflow-wrap: anywhere; }
 
 /* Card: a surface that its shadow alone sets off, without an edge, and without a line under its header. */
 .card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); overflow: hidden; }
