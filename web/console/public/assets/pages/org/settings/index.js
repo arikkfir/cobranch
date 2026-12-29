@@ -1,16 +1,20 @@
+// Settings · General of an organization (Figma "Settings", General): what it is called, who finds it, who gets in and
+// how its members sign in, each a Sentence whose words change in place, and what deletes it. A viewer without
+// org.manage reads the same sentences, with nothing to change.
+
 import { api } from "../../../lib/api.js";
-import { confirmByName, dangerCard } from "../../../lib/danger.js";
-import { h } from "../../../lib/dom.js";
-import { roleSelect, visibilityPill } from "../../../lib/organization.js";
+import { confirmByName } from "../../../lib/danger.js";
+import { drawAgain } from "../../../lib/live.js";
 import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
-import { go, render } from "../../../lib/router.js";
-import { base, config } from "../../../lib/state.js";
-import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { card, cardBody, cardFooter, failure, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
-import { checkbox, formField, option, textField } from "../../../lib/ui/forms.js";
-import { pill } from "../../../lib/ui/status.js";
-import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
+import { andList } from "../../../lib/reviewerdata.js";
+import { render } from "../../../lib/router.js";
+import { saverOf } from "../../../lib/settingvalues.js";
+import { base, config, roles } from "../../../lib/state.js";
+import { destructiveButton, link } from "../../../lib/ui/actions.js";
+import { settingsCard } from "../../../lib/ui/containers.js";
+import { editableWord, formField, sentence, sentences, textField } from "../../../lib/ui/forms.js";
+import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };
 export const view = "organization.settings";
@@ -22,126 +26,95 @@ const installationProviders = () => config.authURL
   ? fetch(config.authURL + "/providers", { headers: { Accept: "application/json" } }).then((r) => r.ok ? r.json() : { providers: [] }).then((d) => d.providers || [], () => [])
   : Promise.resolve([]);
 
-// showGeneral is how the organization is named, who reads it and who may join it, a card each, the identity providers
-// its members may sign in with, a row each that turns one on or off, and the Danger zone, which deletes it. A viewer
-// without org.manage sees the rest as they are, with nothing to change.
-async function showGeneral(org, main, can) {
-  const manage = can("org.manage");
-  const error = failure();
-  const savedNotice = notice("success", null, "Saved.");
-  savedNotice.hidden = true;
-  const [providers, visibility] = await Promise.all([installationProviders(), org.visibility ? visibilitySection(org, manage) : null]);
-
-  // change sends one card's fields, and draws the tab again with what the API answers; a new slug opens its address.
-  const change = async (fields, button) => {
-    error.el.hidden = savedNotice.hidden = true;
-    showBusy(button);
-    try {
-      const updatedOrg = await api("PATCH", "/orgs/" + org.slug, fields, { "If-Match": `"${org.version}"` });
-      await readOrganizations();
-      if (updatedOrg.slug !== org.slug) return go("/" + updatedOrg.slug + "/settings");
-      // The whole page draws again, so the island, the breadcrumbs and the heading take a new name too.
-      await render();
-      document.querySelector("main .notice-success").hidden = false;
-    } catch (err) {
-      error.fail(err);
-      showReady(button);
-    }
-  };
-  // settingsForm is a card whose fields change together, with Save in its footer for a viewer who may.
-  const settingsForm = (body, fields) => {
-    const save = primaryButton("Save", { type: "submit" });
-    return card({ onsubmit: (e) => { e.preventDefault(); change(fields(), save); } }, cardBody(body), manage ? cardFooter(save) : null);
-  };
-
-  const name = textField({ name: "name", required: true, maxlength: 100, value: org.name, disabled: !manage });
-  const slug = textField({ name: "slug", required: true, value: org.slug, pattern: "[a-z0-9]+(-[a-z0-9]+)*", title: "Lower case letters and digits, joined by single hyphens.", minlength: 2, maxlength: 39, disabled: !manage });
-  const issueKey = textField({ name: "issueKey", required: true, value: org.issueKey, pattern: "[A-Z][A-Z0-9]{0,9}", title: "Capital letters and digits, starting with a letter.", maxlength: 10, disabled: !manage,
-    oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } });
-  const role = roleSelect(org.membershipRoleID);
-  role.disabled = !manage;
-  const acceptsInput = checkbox({ name: "acceptsJoinRequests", checked: org.acceptsJoinRequests, disabled: !manage });
-
-  main.replaceChildren(error.el, savedNotice,
-    sectionHeader("Organization", "How the organization appears across Cobranch."),
-    settingsForm(h("div", { class: "general-fields" },
-      formField("Name", name),
-      formField("Slug", slug, "Its address. The old slug keeps pointing here after a change."),
-      formField("Issue key", issueKey, "Issues are numbered " + org.issueKey + "-1, " + org.issueKey + "-2, …. A change renames every issue; links to the old identifiers still open them.")),
-    () => ({ name: name.value, slug: slug.value, issueKey: issueKey.value })),
-    ...(visibility ? [sectionHeader("Visibility", "Who reads " + org.name + ". Each repository is made public on its own, in its Settings."), visibility] : []),
-    sectionHeader("Membership", "Who gets in, and what they can do when they do."),
-    settingsForm([h("div", { class: "general-fields" }, formField("Default role", role, "Given to everyone who joins, by invitation or request.")),
-      option(acceptsInput, "Anyone signed in may request to join", "Anyone who manages members approves the requests, on the Members tab.")],
-    () => ({ membershipRoleID: role.value, acceptsJoinRequests: acceptsInput.checked })),
-    ...(providers.length ? [sectionHeader("Identity providers", "How members sign in. At least one stays enabled."), providerRows(org, providers, manage, change)] : []),
-    ...(manage ? [sectionHeader("Danger zone", "These cannot be undone."), dangerZone(org)] : []));
-}
-
 // publicRepositoryCount answers how many of the organization's repositories are public, or null when their list
-// can't be read: then the row and the dialog name its public repositories without counting them, never as none.
+// can't be read: then the sentence and the dialog name its public repositories without counting them, never as none.
 const publicRepositoryCount = (org) => api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories.filter((r) => r.visibility === "public").length, () => null);
 
-// visibilitySection is who reads the organization: Private, or Public, or Public and paused while the installation
-// doesn't allow public access, with the switch that turns it the other way for a viewer with org.manage. Making it
-// public waits for an installation that allows it; making it private takes its public repositories with it.
-async function visibilitySection(org, manage) {
-  const [allowed, publicCount] = await Promise.all([publicAccessAllowed(), org.visibility === "public" ? publicRepositoryCount(org) : 0]);
-  const path = "/orgs/" + org.slug;
-  const tag = `"${org.version}"`;
-  const theirs = publicCount === null ? "its public repositories" : publicCount ? "its " + countOfPublic(publicCount) : null;
+async function showGeneral(org, main, can) {
+  const [providers, allowed, publicCount] = await Promise.all([installationProviders(), publicAccessAllowed(), org.visibility === "public" ? publicRepositoryCount(org) : 0]);
+  const { name, slug } = org;
+  // The island, the breadcrumbs and the heading say the organization's name, and the address its slug, so a change of
+  // either draws the whole page; one of anything else draws the card, which leaves the page where it is.
+  const isRenamed = () => org.name !== name || org.slug !== slug;
+  const changed = () => drawAgain(() => isRenamed() ? readOrganizations().then(render) : showGeneral(org, main, can), () => card.isConnected);
+  const save = can("org.manage") ? saverOf(org, "/orgs/" + slug, { changed }) : null;
+  const card = settingsCard({ title: "General", about: "What the organization is called, and who finds it.",
+    ...(save ? { foot: "Deleting the organization removes its repositories, issues and artifacts for good. It asks for its name first.", footAction: destructiveButton("Delete organization", { onclick: () => askToDelete(org) }) } : {}) },
+  sentences(...nameSentences(org, save), visibilitySentence(org, { allowed, publicCount, changes: !!save }), ...joiningSentences(org, save), signInSentence(org, providers, save)));
+  main.replaceChildren(card);
+}
+
+// nameSentences say what the organization is called, where it is, and how its issues are numbered.
+function nameSentences(org, save) {
+  const root = location.host + base;
+  const name = editableWord("Name", org.name, { save: save?.("name"),
+    field: (value) => formField("Name", textField({ size: "l", value, required: true, maxlength: 100 }), "How the organization appears across Cobranch.") });
+  const address = editableWord("Address", root + org.slug, { code: true, value: org.slug, wordsOf: (slug) => root + slug, save: save?.("slug"),
+    field: (value) => formField("Address", textField({ size: "l", code: true, value, required: true, minlength: 2, maxlength: 39, pattern: "[a-z0-9]+(-[a-z0-9]+)*", title: "Lower case letters and digits, joined by single hyphens." }),
+      "What follows " + root + ". The old address keeps leading here.") });
+  const numbers = (key) => key + "-1, " + key + "-2";
+  const issueKey = editableWord("Issue key", numbers(org.issueKey), { code: true, value: org.issueKey, wordsOf: numbers, save: save?.("issueKey"),
+    field: (value) => formField("Issue key", textField({ size: "l", code: true, value, required: true, maxlength: 10, pattern: "[A-Z][A-Z0-9]*", title: "Capital letters and digits, starting with a letter.",
+      oninput: (e) => { e.target.value = e.target.value.toUpperCase(); } }), "A change renames every issue. Links to the old identifiers still open them.") });
+  return [sentence("It is called ", name, ", and its address is ", address, "."), sentence("Its issues are numbered ", issueKey, " and so on.")];
+}
+
+// publicRepositories names the organization's public repositories, publicCount of them, or null when nobody knows how many;
+// empty when it has none.
+const publicRepositories = (publicCount) => publicCount === null ? "its public repositories" : publicCount === 1 ? "its public repository" : publicCount ? "its " + publicCount + " public repositories" : "";
+
+// visibilitySentence says who finds the organization: its members, or everyone, or nobody else for now, while the
+// installation doesn't allow public access. Its word opens the dialog that turns it the other way, for a viewer who changes
+// it: to public only where the installation allows it.
+function visibilitySentence(org, { allowed, publicCount, changes }) {
+  const path = "/orgs/" + org.slug, tag = `"${org.version}"`, theirs = publicRepositories(publicCount);
   const toPrivate = () => makePrivate({ title: "Make " + org.name + " private?", unpublish: () => changeVisibility(path, "private", tag).then(render),
-    texts: [(theirs ? org.name + " and " + theirs + " go private at once" : org.name + " goes private at once") +
-      ": from the next request, visitors find nothing.", copiedText] });
+    texts: [(theirs ? org.name + " and " + theirs + " go private at once" : org.name + " goes private at once") + ": from the next request, visitors find nothing.", copiedText] });
+  const toPublic = () => makePublic({ title: "Make " + org.name + " public?", scope: { org }, slug: org.slug, publish: () => changeVisibility(path, "public", tag).then(render),
+    texts: ["Anyone, signed in or not, will read " + org.name + "’s name and slug, and the repositories you make public, each on its own, in its Settings. None is public until then.",
+      "Its members, roles, agents and their tasks, secrets, spend, usage, activity and Settings stay private, and only members change anything."] });
+  const word = (words, opens) => editableWord("Visibility", words, { opens: changes ? opens : null });
   if (org.visibility !== "public") {
-    const toPublic = () => makePublic({ title: "Make " + org.name + " public?", scope: { org }, slug: org.slug,
-      publish: () => changeVisibility(path, "public", tag).then(render),
-      texts: ["Anyone, signed in or not, will read " + org.name + "’s name and slug, and the repositories you make public, each on its own, in its Settings. None is public until then.",
-        "Its members, roles, agents and their tasks, secrets, spend, usage, activity and Settings stay private, and only members change anything."] });
-    return visibilityRow({ glyph: "lock", title: "Private",
-      meta: allowed ? "Only members read " + org.name + ", its repositories and its issues." : "Only members read " + org.name + ". This installation doesn’t allow public organizations; its administrator decides.",
-      action: manage ? switchButton(true, toPublic, !allowed) : null });
+    return sentence("It is ", word("private", allowed ? toPublic : null), ": only its members see that it exists.", allowed ? null : " This installation doesn’t allow public organizations; its administrator decides.");
   }
-  if (!allowed) return visibilityRow({ glyph: "globe", title: "Public, paused", aside: pausedPill(), action: manage ? switchButton(false, toPrivate) : null,
-    meta: "This installation doesn’t allow public organizations now, so visitors find nothing; its administrator decides. " +
-      (theirs ? org.name + " and " + theirs + " open again once it does." : org.name + " opens again once it does.") });
-  return visibilityRow({ glyph: "globe", title: "Public", aside: visibilityPill("public"), action: manage ? switchButton(false, toPrivate) : null,
-    meta: "Anyone, signed in or not, reads " + org.name + "’s name" +
-      (publicCount === null ? " and the repositories it made public" : publicCount ? " and the " + countOf(publicCount) + " it made public" : "; none of its repositories is public yet") +
-      ". Members, agents, spend and Settings stay private." });
+  if (!allowed) {
+    return sentence("It is ", word("public", toPrivate), " ", pausedPill(), ": this installation doesn’t allow public organizations now, so visitors find nothing; its administrator decides. It" +
+      (theirs ? " and " + theirs + " open" : " opens") + " again once it does.");
+  }
+  return sentence("It is ", word("public", toPrivate), ": anyone, signed in or not, reads its name" + (theirs ? " and " + theirs : "; none of its repositories is public yet") + ". Members, agents, spend and Settings stay private.");
 }
 
-// countOf and countOfPublic name a number of repositories, as the Visibility row and the dialogs count them.
-const countOf = (n) => n === 1 ? "repository" : n + " repositories";
-const countOfPublic = (n) => n === 1 ? "public repository" : n + " public repositories";
-
-// dangerZone is the card that deletes the organization, once the viewer typed its name, at the version they read, and
-// then opens the Console's home.
-const dangerZone = (org) => dangerCard({ title: "Delete this organization", action: "Delete organization",
-  meta: "Deletes its repositories, issues, agents and artifacts for every member. Members keep their accounts.",
-  open: () => confirmByName({ title: "Delete " + org.name + "?", action: "Delete organization", name: org.name, placeholder: org.name,
-    text: org.name + " goes for every member at once, with its repositories and their code, its issues, agents and their tasks, " +
-      "artifacts, secrets and API keys. Its environments are torn down, and its repositories’ mirrors on GitHub archived there; other mirrors keep what they hold. " +
-      "Members keep their accounts and their other organizations. This can’t be undone.",
-    submit: async () => {
-      await api("DELETE", "/orgs/" + org.slug, undefined, { "If-Match": `"${org.version}"` });
-      await readOrganizations();
-      location.replace(base);
-    } }) });
-
-// providerRows lists the installation's identity providers, each on or off for the organization's members, with what
-// turns it the other way: the organization keeps a list of the ones it allows, empty for all of them.
-function providerRows(org, providers, manage, change) {
-  const allowed = (p) => !org.providers || !org.providers.length || org.providers.includes(p.id);
-  const on = providers.filter(allowed).map((p) => p.id);
-  const toggle = (p, button) => {
-    const next = allowed(p) ? on.filter((id) => id !== p.id) : [...on, p.id];
-    change({ providers: next.length === providers.length ? [] : next }, button);
-  };
-  return card({}, listOf(providers.map((p) => {
-    const enabled = allowed(p);
-    const button = ghostButton(enabled ? "Disable" : "Enable", { size: "xs", disabled: enabled && on.length === 1, title: enabled && on.length === 1 ? "At least one provider stays enabled." : null, onclick: () => toggle(p, button) });
-    return listRow({ glyph: "globe", title: p.name || p.id, meta: enabled ? "Members may sign in with it" : "Members can't sign in with it" },
-      enabled ? pill("Enabled", { tone: "success", glyph: "circle-check" }) : pill("Off", { glyph: "circle-slash" }), manage ? button : null);
-  })));
+// joiningSentences say who may join, and what they may do once they do.
+function joiningSentences(org, save) {
+  const whoAsks = [[true, "anyone signed in"], [false, "nobody"]], roleNames = roles.map((role) => [role.id, role.name]);
+  const wordFor = (choices, value) => choices.find((choice) => choice[0] === value)?.[1];
+  return [sentence("New members are invited, and ", editableWord("Who may ask to join", wordFor(whoAsks, org.acceptsJoinRequests), { choices: whoAsks, save: save?.("acceptsJoinRequests") }), " may ask to join.",
+    org.acceptsJoinRequests ? [" Whoever manages members answers, under ", link("Members", base + org.slug + "/settings/members", { inSentence: true, "data-nav": "" }), "."] : null),
+  sentence("Whoever joins starts with the role ", editableWord("Default role", wordFor(roleNames, org.membershipRoleID), { choices: roleNames, save: save?.("membershipRoleID") }), ".")];
 }
+
+// signInSentence says which of the installation's identity providers members sign in with, and which are off; nothing
+// where it has none. The organization keeps those it allows, and none for all of them. Of one alone there is nothing to
+// pick.
+function signInSentence(org, providers, save) {
+  if (!providers.length) return null;
+  const all = providers.map((provider) => provider.id), nameOf = (id) => providers.find((provider) => provider.id === id).name || id;
+  const allowedIDs = (one) => one.providers?.length ? all.filter((id) => one.providers.includes(id)) : all;
+  const anyOf = (ids) => ids.length ? new Intl.ListFormat("en-GB", { type: "disjunction" }).format(ids.map(nameOf)) : "none of this installation’s providers";
+  const on = allowedIDs(org), off = all.filter((id) => !on.includes(id)).map(nameOf);
+  const keep = save?.("providers", (ids, ifMatch) => api("PATCH", "/orgs/" + org.slug, { providers: ids.length === all.length ? [] : ids }, ifMatch), allowedIDs);
+  return sentence("Members sign in with ", editableWord("How members sign in", anyOf(on), { picks: providers.map((provider) => ({ id: provider.id, name: nameOf(provider.id), checked: on.includes(provider.id) })),
+    keepOne: true, why: "At least one provider stays on.", wordsOf: anyOf, save: all.length > 1 ? keep : null }), ".", off.length ? " " + andList(off) + (off.length === 1 ? " is off." : " are off.") : null);
+}
+
+// askToDelete deletes the organization, once the viewer typed its name, at the version they read, and then opens the
+// Console's home.
+const askToDelete = (org) => confirmByName({ title: "Delete " + org.name + "?", action: "Delete organization", name: org.name, placeholder: org.name,
+  text: org.name + " goes for every member at once, with its repositories and their code, its issues, agents and their tasks, " +
+    "artifacts, secrets and API keys. Its environments are torn down, and its repositories’ mirrors on GitHub archived there; other mirrors keep what they hold. " +
+    "Members keep their accounts and their other organizations. This can’t be undone.",
+  submit: async () => {
+    await api("DELETE", "/orgs/" + org.slug, undefined, { "If-Match": `"${org.version}"` });
+    await readOrganizations();
+    location.replace(base);
+  } });
