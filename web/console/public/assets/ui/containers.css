@@ -74,7 +74,7 @@
 .card-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-left: auto; font: var(--text-small-regular); }
 .card-section { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-16) var(--space-16) var(--space-4); }
 .card-section-title { margin: 0; color: var(--color-fg-default); font: var(--text-small-semibold); letter-spacing: var(--text-small-semibold-tracking); }
-.card-body { display: grid; gap: var(--space-16); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
 .card-note { margin: 0; padding: var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
 .card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
@@ -111,10 +111,14 @@ a.list-row-name { margin: 0; padding: 0; border-radius: var(--radius-sm); }
 .list-row-name > .principal { font: inherit; }
 a.list-row-name:hover { text-decoration: underline; }
 .list-row-meta { color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.list-row-wrapped > .list-row-text > .list-row-meta { white-space: normal; }
 /* A row of one line says the rest beside its title. */
 .list-row-line > .list-row-text { flex-direction: row; align-items: center; gap: var(--space-10); }
 .list-row-line > .list-row-text > .list-row-meta { flex: 1; font: var(--text-small-regular); }
+/* A row that wraps its words cuts none, wherever they stand in it, and says the rest under its title where there is no
+   room beside. */
+.list-row-wrapped :is(.list-row-name, .list-row-meta, .list-row-aside) { white-space: normal; overflow-wrap: anywhere; }
+.list-row-wrapped.list-row-line > .list-row-text { flex-wrap: wrap; row-gap: 0; }
+.list-row-wrapped.list-row-line > .list-row-text > .list-row-meta { flex-basis: auto; }
 .list-row-ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8) var(--space-12); min-width: 0; margin-left: auto; }
 .list-row-aside { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 .list-row-aside-code { font: var(--text-code-small-regular); }

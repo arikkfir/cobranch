@@ -119,6 +119,7 @@ test("a line that is cut says the whole of it in its tooltip, and one that isn't
     { name: "a row's title", line: title(row()), want: "ACME-7 main" },
     { name: "a row's title that is a link", line: title(row({ href: "/7" })), want: "ACME-7 main" },
     { name: "a row's meta", line: meta(row()), want: "3 commits" },
+    { name: "the title of a row that wraps", line: title(row({ wrapped: true })), want: null },
     { name: "the meta of a row that wraps", line: meta(row({ wrapped: true })), want: null },
   ];
   for (const { name, line, want } of cases) {

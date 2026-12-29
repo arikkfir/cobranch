@@ -67,13 +67,13 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   };
   const memberRow = (m) => {
     const who = principalParts(m, { size: 32 }), meta = [m.email, m.userID === me.id ? "You" : null].filter(Boolean).join(" · ");
-    return listRow({ lead: who.avatar, title: who.name, meta, "data-filter": (m.displayName + " " + (m.email || "")).toLowerCase() }, rowAside(joinedLabel(m.joinedAt)), rolesButton(m),
+    return listRow({ lead: who.avatar, title: who.name, meta, wrapped: true, "data-filter": (m.displayName + " " + (m.email || "")).toLowerCase() }, rowAside(joinedLabel(m.joinedAt)), rolesButton(m),
       more("More for " + m.displayName, m.userID === me.id
         ? [["Leave " + org.name, "log-out", () => leave(org), true]]
         : manage ? [["Remove from " + org.name, "trash-2", () => remove(org, m, refresh), true]] : []));
   };
   const inviteLink = (inv) => location.origin + base + "invitations#" + inv.id;
-  const invitationRow = (inv) => listRow({ lead: personAvatar(inv.email, { size: 32 }), title: inv.email, meta: "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt),
+  const invitationRow = (inv) => listRow({ lead: personAvatar(inv.email, { size: 32 }), title: inv.email, meta: "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt), wrapped: true,
     "data-filter": inv.email.toLowerCase() }, rowAside("Invited · pending"), rowAside(inv.roleName || "A role since gone"),
     more("More for the invitation of " + inv.email, [
       ["Copy the invitation's link", "link", () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail)],

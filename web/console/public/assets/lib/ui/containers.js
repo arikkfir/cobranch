@@ -101,15 +101,16 @@ export const listOf = (rows, { flush = false } = {}) => h("ul", { class: "list" 
 // listRow is a List row: its title, which href makes a link, with mark after it, such as a Pill, over meta, what more
 // there is to say of it, and at its end how it stands and what can be done. lead, such as an avatar, stands before the
 // title, as do glyph, an icon in a square, and picture, the address of a small picture. What is longer than its line is
-// cut, but for a wrapped row's meta, such as a setting's explanation; line sets it beside the title, for a row of one
-// line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole the link is the
-// whole row. An external href is out of the Console, so it opens apart from it.
+// cut, unless wrapped, as a setting's words are, and those a page says nowhere else. line sets the meta beside the title,
+// for a row of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole
+// the link is the whole row. An external href is out of the Console, so it opens apart from it.
 export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
-  const name = { class: "list-row-name", ...cutLine };
+  const ofLine = wrapped ? {} : cutLine;
+  const name = { class: "list-row-name", ...ofLine };
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
     h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...(external ? { target: "_blank", rel: "noopener noreferrer" } : { "data-nav": "" }) }, title) : h("span", name, title), mark),
-      meta ? h("div", { class: "list-row-meta", ...(wrapped ? {} : cutLine) }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, "data-nav": "" }, parts)) : h("li", row, parts);
 }

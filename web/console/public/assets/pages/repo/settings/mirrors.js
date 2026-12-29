@@ -222,7 +222,7 @@ async function reviewPlan(item, m) {
   const order = ["move", "delete", "create"];
   const changes = [...plan.changes].sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
   const shown = changes.slice(0, 12);
-  const line = (c) => listRow({ title: c.ref, code: true, line: true, meta: c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA) },
+  const line = (c) => listRow({ title: c.ref, code: true, line: true, wrapped: true, meta: c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA) },
     statusWord(...planned[c.action]));
   openDialog({ title: "Review the sync", action: "Sync and overwrite", danger: true,
     body: [h("p", {}, remoteName(m) + " holds refs this repository doesn't. Syncing makes it an exact copy of the repository, so it changes what is there:"),

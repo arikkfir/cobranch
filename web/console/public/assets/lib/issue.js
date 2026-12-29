@@ -278,7 +278,7 @@ export function relationsCard(page, relations) {
   if (!write && !relations.length) return null;
   const remove = (r) => api("DELETE", path + "/relations/" + r.kind + "/" + r.issue.number).then(() => refresh(), fail);
   const row = (r) => listRow({ glyph: relationKinds[r.kind].icon, title: [issueIcon(org.slug, r.issue), " ", r.issue.identifier, " ", subjectLine(r.issue.title)],
-    href: base + issuePath(org, r.issue).slice(1), meta: relationKinds[r.kind].word },
+    href: base + issuePath(org, r.issue).slice(1), meta: relationKinds[r.kind].word, wrapped: true },
   write ? ghostButton("Remove", { size: "xs", onclick: () => remove(r) }) : null);
   return card({ title: "Relations", meta: relations.length === 1 ? "1 issue" : relations.length + " issues",
     actions: write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null },

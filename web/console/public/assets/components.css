@@ -242,7 +242,7 @@ a.row-branch:hover { text-decoration: underline; }
 .dialog-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-16) var(--space-20); }
 .dialog-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
 .dialog-header, .dialog-footer { flex: none; }
-.dialog-body { display: grid; gap: var(--space-16); min-height: 0; overflow-y: auto; padding: 0 var(--space-20) var(--space-20); color: var(--color-fg-default); font: var(--text-body-regular); }
+.dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-height: 0; overflow-y: auto; padding: 0 var(--space-20) var(--space-20); color: var(--color-fg-default); font: var(--text-body-regular); }
 .dialog-body p { margin: 0; color: inherit; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-20); border-top: 1px solid var(--color-border-default); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .dialog-footer-lead { margin-right: auto; }

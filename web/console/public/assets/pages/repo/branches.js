@@ -131,7 +131,7 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   const row = (item) => {
     const s = reviewerStanding(item, b.commit.reviews, commitLink(at, b.head));
     const label = !item.agent || !item.username ? null : s.waiting ? "Start review" : s.open ? null : "Review again";
-    return listRow({ lead: statusIcon(s.tone, s.icon), title: principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), line: true,
+    return listRow({ lead: statusIcon(s.tone, s.icon), title: principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), line: true, wrapped: true,
       mark: required.has(item.reviewer.id) ? pill("Required") : null, meta: [s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null] },
     label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
   };
@@ -550,7 +550,7 @@ function linkDialog({ org, path, fail }, b) {
   const issuesPath = path + "/branches/" + encodeURIComponent(b.name) + "/issues/";
   const settle = (call) => call.then(() => { el.close(); render(); }, (err) => { el.close(); fail(err); });
   const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
-  const row = (i) => listRow({ title: [i.identifier, " ", subjectLine(i.title)], meta: linkHow(i) },
+  const row = (i) => listRow({ title: [i.identifier, " ", subjectLine(i.title)], meta: linkHow(i), wrapped: true },
     issueStatusPill(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))), ghostButton("Unlink", { size: "xs", onclick: unlink(i) }));
   const now = b.issues && b.issues.length ? groupField("It works on", listOf(b.issues.map(row), { flush: true }), null, { class: "linked-issues" }) : null;
   const issue = textField({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });

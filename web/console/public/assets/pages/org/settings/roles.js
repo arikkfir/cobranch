@@ -38,7 +38,7 @@ async function showRoles(org, main, can, actions, open = null) {
     const mayDelete = !r.holderCount && r.id !== org.membershipRoleID;
     const reason = r.id === org.membershipRoleID ? "Everyone who joins gets it: pick another membership role first."
       : r.holderCount ? "Revoke it from everyone who holds it first." : "Delete " + r.name;
-    return listRow({ glyph: "users", title: r.name, mark: r.builtIn ? pill("Built-in") : pill("Custom", { tone: "info" }), selected: r.id === open,
+    return listRow({ glyph: "users", title: r.name, mark: r.builtIn ? pill("Built-in") : pill("Custom", { tone: "info" }), selected: r.id === open, wrapped: true,
       meta: (r.permissions.length === labels.length ? "Everything" : plural(r.permissions.length, "permission")) + " · " + holdersLabel(r) },
     editable(r)
         ? [ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: () => redraw(r.id) }),
