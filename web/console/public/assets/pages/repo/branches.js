@@ -3,7 +3,7 @@ import { api, apiPage } from "../../lib/api.js";
 import { archivedNamed } from "../../lib/archived.js";
 import { autoMergeOffParts, autoMergedFor, autoMergedHow, mergeMethods } from "../../lib/automerge.js";
 import { branchStatuses } from "../../lib/branchdata.js";
-import { archiveBranch, archiveDialog, archivePolicyHelp, branchNumber, branchPill, checkShort, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
+import { archiveBranch, archiveDialog, archivePolicyHelp, branchNumber, branchPill, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
 import { branchSubject, headAuthorOf } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
 import { dialog } from "../../lib/dialog.js";
@@ -27,7 +27,7 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { card, cardBody, cardNote, emptyCard, listOf, listRow, notice, noticeWith, pageHeader, rowAside } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyCard, listOf, listRow, notice, noticeWith, pageHeader, rowAside, statusSentence, well } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
@@ -176,7 +176,7 @@ function branchHeader(ctx, b, envs) {
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
   const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 32, "aria-haspopup": "menu" });
   if (more) more.onclick = () => branchMenu(more, ctx, b);
-  const environment = h("span", {});
+  const environment = h("span", { hidden: true });
   // Environments that fail to arrive leave the header without the button.
   envs.then((list) => {
     const open = list.filter((e) => e.url);
@@ -223,10 +223,10 @@ function branchMeta({ org, at }, b) {
 function settingsError(at, b) {
   if (!b.settingsError) return null;
   return noticeWith({ tone: "danger", lead: icon("octagon-alert"), title: ["/cobranch.yaml doesn't parse at ", commitLink(at, b.head)], text: "Its jobs run nothing at this head until it does:",
-    beneath: h("pre", { class: "settings-error" }, b.settingsError) });
+    beneath: well(b.settingsError, { code: true }) });
 }
 
-// The tone of each branch status's merge card: Merged and Empty have nothing left to hold them back.
+// The tone that each branch status's merge stands in: Merged and Empty have nothing left to hold them back.
 const statusTones = { blocked: "danger", processing: "info", ready: "success", queued: "info", empty: "neutral", merged: "neutral" };
 
 // checking are the statuses whose merge requirements a branch's page lists, as its checks stand against them.
@@ -241,43 +241,39 @@ function mergeStatus(ctx, b, tab, required, parts, headRuns) {
   const shown = shownStatus(b);
   const s = branchStatuses[shown];
   // A visitor reads no auto-merge, so the queue's next step for b isn't theirs to see.
-  const [title, message, action] = statusReason(ctx, b, tab, !visiting(ctx.org));
+  const [standing, why, action] = statusReason(ctx, b, tab, !visiting(ctx.org));
   const last = queueRows(ctx, b, required, parts);
   const rows = (checking.includes(b.status) ? [...checkRows(ctx, b, headRuns), last]
     : b.status === "empty" ? [last] : []).filter(Boolean);
-  return card({ class: "tone-" + statusTones[shown] },
-    h("div", { class: "merge-status-reason" }, icon(s.icon), h("div", { class: "merge-status-text" }, h("strong", { class: "merge-status-title" }, title),
-      message ? h("p", {}, message) : null), action),
-    rows.length ? listOf(rows) : null);
+  return card({}, statusSentence(statusTones[shown], s.icon, standing, why, action), rows.length ? listOf(rows) : null);
 }
 
-// statusReason is the title of b's merge card, the sentence beneath it, and the link to what it names, if any: the
-// reviews on the Overview and Files changed tabs, the annotations on the Overview, which alone show them, or the
-// button that links an issue, for a viewer who may link one. A Ready
-// branch's sentence says what the merge queue does with it next, for a viewer who reads its auto-merge (queued), and
-// one in the queue is titled so.
+// statusReason is how b's merge stands, why, and the button that opens what that names, if any: the reviews on the Overview
+// and Files changed tabs, the annotations on the Overview, which alone show them, or the one that links an issue, for a
+// viewer who may link one. A Ready branch's reason says what the merge queue does with it next, for a viewer who reads its
+// auto-merge (queued), and one in the queue stands so.
 function statusReason(ctx, b, tab, queued) {
   const { at } = ctx;
   const s = branchStatuses[b.status];
-  const go = (href, label) => ghostButton(label, { size: "xs", href, "data-nav": href.startsWith("#") ? null : "" });
+  const go = (href, label) => secondaryButton(label, { size: "m", href, "data-nav": href.startsWith("#") ? null : "" });
   if (b.status === "merged") {
     const holder = autoMergedFor(b);
-    return ["Merged into " + b.base, [holder ? [autoMergedHow(b).replace(/^./, (c) => c.toUpperCase()) + ", for ", principal(holder)] : ["By ", b.merge && b.merge.by ? principal(b.merge.by) : "a principal since gone"], " · ",
+    return ["Merged into " + b.base + ".", [holder ? [autoMergedHow(b).replace(/^./, (c) => c.toUpperCase()) + ", for ", principal(holder)] : ["By ", b.merge && b.merge.by ? principal(b.merge.by) : "a principal since gone"], " · ",
       b.merge ? whenExactly(b.merge.at) : whenExactly(b.updatedAt), ". Archive the branch to tear down its environments."], go(at.history(b.base), "History")];
   }
-  if (b.status === "empty") return ["Nothing to merge", ["Every commit of it is in ", h("code", {}, b.base), " already."], null];
-  if (b.status === "ready") return [shownStatus(b) === "queued" ? "In the merge queue" : "Ready to merge", ["It meets every requirement of ", h("code", {}, b.base), " at ", commitLink(at, b.head), ".",
+  if (b.status === "empty") return ["Nothing to merge.", ["Every commit of it is in ", h("code", {}, b.base), " already."], null];
+  if (b.status === "ready") return [shownStatus(b) === "queued" ? "In the merge queue." : "Ready to merge.", ["It meets every requirement of ", h("code", {}, b.base), " at ", commitLink(at, b.head), ".",
     queued ? " " + queueNext(b) : null], null];
   const c = b.status === "blocked" ? b.checks.find((c) => !c.met) : null;
-  if (b.status === "processing" || !c) return [s.word + ": " + processingWhat(b), [whyNot(at, b), " Every push checks the branch again."], null];
+  if (b.status === "processing" || !c) return [s.word + ":", [whyNot(at, b), " Every push checks the branch again."], null];
   // A required reviewer that doesn't review the branch, can't approve it or whose username no one has, has no review to
   // view.
   const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && !["not_reviewing", "missing", "cannot_approve"].includes(c.reviewerState));
   const action = reviewed && (tab === "" || tab === "changes") ? go("#reviews", "View reviews")
     : c.kind === "annotation" && tab === "" ? go("#annotations", "View annotations")
-    : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? ghostButton("Link to an issue", { size: "xs", onclick: () => linkDialog(ctx, b) }) : null;
+    : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? secondaryButton("Link to an issue", { size: "m", onclick: () => linkDialog(ctx, b) }) : null;
   const again = { threads: " Resolving the last one checks the branch again.", issue: " A link checks the branch again, without a push." };
-  return [s.word + ": " + checkShort(c), [whyNot(at, b), again[c.kind] || " Every push checks the branch again."], action];
+  return [s.word + ":", [whyNot(at, b), again[c.kind] || " Every push checks the branch again."], action];
 }
 
 // checkRows are b's merge requirements as check rows: its required annotations together, then its approvals, each

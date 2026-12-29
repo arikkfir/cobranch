@@ -54,7 +54,7 @@ function drawnTheme() {
 }
 
 // tokens are the tokens names of a document, as the page has them now, and its colour scheme. One the page has no value
-// for, such as --tone-bg, which only a tone sets, is left out: an empty value would keep its var() from falling back.
+// for, such as --tone-fg, which only a tone sets, is left out: an empty value would keep its var() from falling back.
 function tokens(names) {
   const style = getComputedStyle(document.documentElement);
   const values = names.map((name) => [name, style.getPropertyValue(name)]).filter(([, value]) => value);

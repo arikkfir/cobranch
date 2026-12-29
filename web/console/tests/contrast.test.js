@@ -1,6 +1,6 @@
 // Tests that a change reads: what a diff and a changed document write on a tint passes WCAG AA on it, light and dark,
-// whatever ground the tint is laid on, and each tint tells what happened to what stands on it. The colours are those the
-// stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
+// whatever ground the tint is laid on, and each tint tells what happened to what stands on it; and that a code chip shows
+// on whatever holds it. The colours are those the stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
@@ -29,7 +29,7 @@ function contrast(...colours) {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-const sheets = { diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")) };
+const sheets = { containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")) };
 
 // tokenOf is the token that a rule of sheet, by its selector, gives property; for one that inherits it, the token of
 // around, the rule of what the element stands in.
@@ -120,5 +120,17 @@ test("a change's text passes AA on its line and on its mark", async (t) => {
         });
       }
     }
+  }
+});
+
+test("a code chip shows on the ground of what holds it, light and dark", async (t) => {
+  const cases = [...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => ({ name: `a notice in ${tone}`, holder: ".notice", ground: [".notice-" + tone, "--notice-ground"] })),
+    ...[["a well", ".well"], ["a well in a notice", ".notice .well"], ["a row pointed at", '.list-row:hover, .list-row[data-held="hover"]'], ["a picked row", '.list-row[aria-current="true"]']]
+      .map(([name, holder]) => ({ name, holder, ground: [holder, "background"] })),
+    { name: "a card of a document that stands in one", sheet: "document", holder: ".document:not(.document-on-canvas) .card", ground: [".document:not(.document-on-canvas) .card", "background"] }];
+  for (const { name, sheet = "containers", holder, ground } of cases) {
+    await t.test(name, () => {
+      for (const theme of [light, dark]) assert.notDeepEqual(colour(tokenOf(sheet, holder, "--fill-bg"), theme), colour(tokenOf(sheet, ...ground), theme));
+    });
   }
 });

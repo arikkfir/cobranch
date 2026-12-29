@@ -20,6 +20,28 @@
 .page-header-cut { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-header-actions, .section-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 
+/* Hero: the sentence an area opens with, which is its page's title: what is true now, then the rest of it. */
+.hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-14); max-width: 900px; }
+.hero-over { margin: 0; color: var(--color-fg-subtle); font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
+.hero-title { margin: 0; color: var(--color-fg-default); font: var(--text-hero-semibold); letter-spacing: var(--text-hero-semibold-tracking); overflow-wrap: anywhere; }
+.hero-rest { color: var(--color-fg-muted); font: var(--text-hero-medium); letter-spacing: var(--text-hero-medium-tracking); }
+.hero-rest-waits { color: var(--color-status-warning-fg); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+
+/* Status sentence: how the thing a page or a card is about stands, in its tone, then why, and what to do about it at the
+   end, or under it where there is no room beside. */
+.status-sentence-neutral { --status-sentence-fg: var(--color-fg-default); }
+.status-sentence-info { --status-sentence-fg: var(--color-status-info-fg); }
+.status-sentence-success { --status-sentence-fg: var(--color-status-success-fg); }
+.status-sentence-warning { --status-sentence-fg: var(--color-status-warning-fg); }
+.status-sentence-danger { --status-sentence-fg: var(--color-status-danger-fg); }
+.status-sentence-ai { --status-sentence-fg: var(--color-status-ai-fg); }
+.status-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.status-sentence-words { flex: 1 1 200px; min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-medium); letter-spacing: var(--text-lead-medium-tracking); overflow-wrap: anywhere; }
+.status-sentence-standing { color: var(--status-sentence-fg); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); }
+.status-sentence-words code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
+.card > .status-sentence { padding: var(--space-16) var(--space-16) var(--space-12); }
+
 /* Panel: the one thing on a page without a shell around it, over the page's ground. */
 .panel { display: grid; gap: var(--space-20); box-sizing: border-box; width: min(440px, calc(100vw - 2 * var(--space-16))); padding: var(--space-32); border-radius: var(--radius-5xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
 .panel-text { display: grid; gap: var(--space-4); }
@@ -52,6 +74,12 @@
 .card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
 .card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
 .card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Well: a sunken part of a card, or of a notice, where it is on the surface, for words or lines apart from the rest. */
+.well { margin: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.well-code { color: var(--color-fg-default); font: var(--text-code-regular); white-space: pre-wrap; }
+.notice .well { background: var(--color-bg-surface); --fill-bg: var(--color-bg-sunken); }
+.notice .well-code { font: var(--text-code-small-regular); }
 
 /* List and List row: rows without lines between them, each one thing: what it is over what more there is to say, and at
    its end how it stands and what can be done, under it where there is no room beside. Pointing at a row tints it, and

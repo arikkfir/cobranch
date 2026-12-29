@@ -1,14 +1,16 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, a List's rows, an Event, an Empty state, the headers of a page and of a section, and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed stays
-// the one it shows. Run with `node --test web/console/tests/`.
+// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
+// sentence and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed
+// stays the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle, waysForward } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice,
+  noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -39,7 +41,7 @@ for (const { name, drawn, markup } of [
     markup: `<div class="empty-state">${statusDisc("danger", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h1 class="empty-state-title">No such agent</h1><p class="empty-state-description">It is <i></i>.</p></div>` +
       `<div class="empty-state-action">${retry().outerHTML}</div></div>` },
   { name: "an Empty state alone in a card", drawn: emptyCard("bot", "No agents yet", "Make one."), markup: `<section class="card">${emptyState("bot", "No agents yet", "Make one.").outerHTML}</section>` },
-  { name: "Ways forward, of which one isn't the viewer's", drawn: waysForward(h("i"), null, h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
+  { name: "Ways forward", drawn: waysForward(h("i"), h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
   { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-note">No file yet.</p>` },
   { name: "a card's note that a card sets apart", drawn: cardNote(["No agent yet.", h("a", { href: "/agents" }, "Make one")], "activity-none"),
     markup: `<p class="card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },
@@ -80,6 +82,16 @@ for (const { name, drawn, markup } of [
   { name: "a Page header led by whom it is about, whose line is cut and says its whole", drawn: pageHeader({ lead: h("i"), before: icon("eye"), title: "Builder", mark: [h("s"), null], description: ["Anthropic", " · no tasks"], cut: true }),
     markup: `<header class="page-header page-header-led"><i></i><div class="page-header-text"><div class="page-header-line">${glyph("eye")}<h1 class="page-header-title">Builder</h1><s></s></div><p class="page-header-description page-header-cut" title="Anthropic · no tasks">Anthropic · no tasks</p></div></header>` },
   { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
+  { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),
+    markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
+  { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
+    markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
+  ...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => ({ name: `a Status sentence in ${tone}`, drawn: statusSentence(tone, "circle-check", "Ready.", "Every check passed."),
+    markup: `<div class="status-sentence status-sentence-${tone}">${statusDisc(tone, "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong> Every check passed.</p></div>` })),
+  { name: "a Status sentence without a why, and an action", drawn: statusSentence("success", "circle-check", "Ready.", null, null, retry()),
+    markup: `<div class="status-sentence status-sentence-success">${statusDisc("success", "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong></p>${retry().outerHTML}</div>` },
+  { name: "a Well of words", drawn: well(["Merged once ", h("code", {}, "main")]), markup: `<div class="well">Merged once <code>main</code></div>` },
+  { name: "a Well of code", drawn: well("a\n  b", { code: true }), markup: `<pre class="well well-code">a\n  b</pre>` },
   { name: "a Section header of a title", drawn: sectionHeader("Activity"),
     markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Activity</h2></div></header>` },
   { name: "a Section header with a line and an action, but for one that isn't there", drawn: sectionHeader("Webhooks", "Who hears.", null, retry()),

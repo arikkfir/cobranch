@@ -20,7 +20,7 @@ const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
 // leaves its element with the browser's own look, and logs nothing.
 const styledElements = {
   "/acme/website/blob/main/README.md": { h1: "font-size", pre: "background-color", td: "padding-right", blockquote: "padding-left" },
-  "/acme/website/blob/main/docs/brand.mdx": { "[role=note]": "background-color", section: "border-top-width", "ol > li": "counter-increment", "[role=tab]": "cursor" },
+  "/acme/website/blob/main/docs/brand.mdx": { "[role=note]": "background-color", section: "background-color", "ol > li": "counter-increment", "[role=tab]": "cursor" },
 };
 
 // modulePaths are the paths of the Console's page modules, which it finds by their files' names (lib/assets.js), so that

@@ -25,7 +25,7 @@ export function branchPill(status) {
   return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
 
-// checkShort names an unmet check in a few words, as a merge card's title and a branch row say it.
+// checkShort names an unmet check in a few words, as a branch row says it.
 export function checkShort(c) {
   if (c.kind === "annotation") return c.name + (c.status ? " " + annotationStatuses[c.status].word.toLowerCase() : " missing");
   if (c.kind === "approvals") return c.count + " of " + plural(c.required, "approval");

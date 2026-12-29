@@ -1,7 +1,7 @@
-// What holds a page's words and its lists, as Figma's Components page draws it (ui/containers.css): the Card that most of
-// a page is, a Notice over what it is about, an Empty state or a card's note in place of what isn't there, the headers of
-// a page and of its sections, and the Panel of a page that stands alone. Every page draws them here, so a change to their
-// markup is one change.
+// What holds a page's words and its lists, as Figma's Components page draws it (ui/containers.css): the headers of a page
+// and of its sections, the sentences that say how things stand, the Panel of a page that stands alone, the Card that most
+// of a page is, with its rows, facts, events and wells, a Notice over what it is about, and an Empty state in place of
+// what isn't there. Every page draws them here, so a change to their markup is one change.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
@@ -31,6 +31,17 @@ export const sectionTitle = (content, attrs) => h("h2", { class: "section-header
 export const sectionHeader = (title, description, ...actions) => h("header", { class: "section-header" },
   h("div", { class: "section-header-text" }, sectionTitle(title), description ? h("p", { class: "section-header-description" }, description) : null),
   actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
+
+// hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
+// it, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it, when and
+// where, and actions are what can be done about it.
+export const hero = (now, rest, { over, waits = false, actions } = {}) => h("header", { class: "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
+  h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null);
+
+// statusSentence is a Status sentence: how the thing that a page or a card is about stands, in its tone, then why, muted,
+// and at its end what to do about it. The icon glyph names leads it in a disc, which says nothing by itself.
+export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, statusDisc(tone, glyph),
+  h("p", { class: "status-sentence-words" }, h("strong", { class: "status-sentence-standing" }, standing), why ? [" ", why] : null), actions);
 
 // panel is a Panel, the main of a page without a shell around it, such as signing in: lead, such as the logo, over the
 // page's title and a text under it, then what the page asks.
@@ -63,6 +74,9 @@ export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, 
 
 // cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
 export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
+
+// well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
+export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
 
 // listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
 // words line up with what is around it.
@@ -144,7 +158,7 @@ export const emptyCard = (...state) => card({}, emptyState(...state));
 
 // waysForward are the Ways forward of who starts with nothing: a card for each thing they can do, an Empty state (emptyState)
 // whose action does it, the primary one first.
-export const waysForward = (...states) => h("div", { class: "ways-forward" }, states.map((state) => (state ? card({}, state) : null)));
+export const waysForward = (...states) => h("div", { class: "ways-forward" }, states.map((state) => card({}, state)));
 
 // cardNote is the muted line a card shows in place of what it would list, or under it; layoutClass sets it apart where
 // a card spaces it otherwise.

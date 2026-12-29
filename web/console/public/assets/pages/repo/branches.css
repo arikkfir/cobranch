@@ -12,14 +12,6 @@
 .branch-older { display: flex; justify-content: center; padding: var(--space-12); border-top: 1px solid var(--color-border-default); }
 .branch-older:has(> [hidden]) { display: none; }
 
-.settings-error { margin: var(--space-4) 0 0; white-space: pre-wrap; font: var(--text-code-small-regular); }
-
-.merge-status-reason { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-12) var(--space-16); background: var(--tone-bg); --fill-bg: var(--color-bg-surface); }
-.merge-status-reason:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
-.merge-status-reason > .icon { margin-top: var(--space-2); color: var(--tone-fg); }
-.merge-status-text { display: grid; flex: 1; gap: var(--space-2); min-width: 0; }
-.merge-status-title { color: var(--tone-fg); font: var(--text-body-medium); }
-.merge-status-text > p { margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
 /* A merge queue candidate's annotations, a row each under the row that names the candidate, indented to its words. */
 .merge-status-candidate { padding-left: calc(var(--space-8) + var(--space-16) + var(--space-12)); }
 /* A queued branch's place in the merge queue, which leads its row. */

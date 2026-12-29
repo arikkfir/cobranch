@@ -7,7 +7,7 @@ import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, cardBody, cardNote, emptyCard } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyCard, emptyState, waysForward } from "../../lib/ui/containers.js";
 import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
@@ -50,7 +50,7 @@ function periodButton(org, period) {
 
 // An organization's Overview over a period, in the browser's time zone: how its work stands as Figures, its tasks, spend
 // and job minutes by day as Bars, and the repositories the viewer reads that saw anything, costliest first; or
-// an Empty state while it has nothing to count. It follows the figures while it shows.
+// what would give it something to count while it has nothing. It follows the figures while it shows.
 export default async function show({ org, main, can, head }) {
   const p = periodOf();
   const query = new URLSearchParams({ ...p.days(new Date()), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
@@ -71,11 +71,19 @@ export default async function show({ org, main, can, head }) {
   followLists([[path, tag]], still, () => drawAgain(() => show({ org, main, can, head }), still));
 }
 
-// nothingYet is the Card an organization shows until a repository, an issue or a task gives it something to count,
-// with New repository for a viewer who may make one.
-const nothingYet = (org, can) => emptyCard("folder-git-2", "Nothing to count yet",
-  "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will.",
-  can("repos.create") ? primaryButton("New repository", { size: "m", href: base + org.slug + "/new", "data-nav": "" }) : null);
+// nothingYet is what an organization shows until a repository, an issue or a task gives it something to count: the Ways
+// forward that the viewer's permissions open, or an Empty state for a viewer who has none.
+export function nothingYet(org, can) {
+  const to = (path) => ({ size: "m", href: base + org.slug + path, "data-nav": "" });
+  const ways = [
+    can("repos.create") ? emptyState("folder-git-2", "Bring code", "Start with a repository. Counters and charts fill in here once it has commits, issues or agent tasks.",
+      primaryButton("New repository", { glyph: "plus", ...to("/new") }), { tone: "info" }) : null,
+    can("org.members.manage") ? emptyState("users", "Bring people", "They sign in with the address you invite. Each gets a role, which you can change later.",
+      secondaryButton("Invite people", to("/settings/members"))) : null,
+    can("agents.create") ? emptyState("bot", "Bring agents", "An agent is a member that works: it reads issues, pushes branches and reviews.",
+      secondaryButton("New agent", to("/agents")), { tone: "ai" }) : null].filter(Boolean);
+  return ways.length ? waysForward(...ways) : emptyCard("folder-git-2", "Nothing to count yet", "Counters and charts fill in once a repository has commits, issues or agent tasks.");
+}
 
 // inCard is a Card of content alone.
 const inCard = (content) => card({}, cardBody(content));

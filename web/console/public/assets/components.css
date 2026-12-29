@@ -11,16 +11,16 @@
    background, and a part of it on bg/surface sets it back to initial. --fill-info-bg does the same for an info pill, on a
    picked row, card or message, whose ground is info's own. */
 
-/* Tones: the status language's six tones, and inverse, the ink of a meter's or a chart's bar. A card, a meter, a log's
+/* Tones: the status language's six tones, and inverse, the ink of a meter's or a chart's bar. A meter, a log's
    text or a note takes its colours from the tone class on it or around it; a status has its own
    (ui/status-and-people.css). */
-.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-solid: var(--color-fg-subtle); }
-.tone-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-solid: var(--color-status-info-solid); }
-.tone-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-solid: var(--color-status-success-solid); }
-.tone-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-solid: var(--color-status-warning-solid); }
-.tone-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-solid: var(--color-status-danger-solid); }
-.tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-solid: var(--color-status-ai-solid); }
-.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
+.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-solid: var(--color-fg-subtle); }
+.tone-info { --tone-fg: var(--color-status-info-fg); --tone-solid: var(--color-status-info-solid); }
+.tone-success { --tone-fg: var(--color-status-success-fg); --tone-solid: var(--color-status-success-solid); }
+.tone-warning { --tone-fg: var(--color-status-warning-fg); --tone-solid: var(--color-status-warning-solid); }
+.tone-danger { --tone-fg: var(--color-status-danger-fg); --tone-solid: var(--color-status-danger-solid); }
+.tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-solid: var(--color-status-ai-solid); }
+.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-solid: var(--color-bg-inverse); }
 
 /* icon/*: a Lucide icon, 16px with a 1.5px stroke at any size, in its tone's colour or its context's. */
 .icon { display: inline-flex; flex: none; color: var(--tone-fg, currentColor); vertical-align: -3px; }

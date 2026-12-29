@@ -8,7 +8,7 @@ import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
 import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
-import { answerLine } from "../lib/plan.js";
+import { answerLine, planAsks } from "../lib/plan.js";
 import { base } from "../lib/state.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusicons.js";
 import { statusSpecimens } from "../lib/statusspecimens.js";
@@ -271,16 +271,16 @@ const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), tit
   factsOf(fact("State", agentStateWord("needs_you")), fact("Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")),
     fact("Task", link("#41", "#")), fact("Assigned", "12 minutes ago by Arik Kfir")));
 
-// planAnswers are what became of a plan in each of its states: it waits, with its actions, then with what the viewer asks
-// for, then answered, replaced and closed.
+// planAnswers are what became of a plan in each of its states: it waits for the viewer, with its actions, then with what
+// they ask for, or for someone else, then answered, replaced and closed.
 const planAnswers = () => {
-  const answered = { answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
+  const waiting = { number: 1, state: "waiting" }, answered = { number: 1, answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
   const actions = (...words) => h("div", { class: "plan-answer-actions" }, words.map(([word, build]) => build(word, { size: "xs" })));
-  return [[{ number: 1, state: "waiting" }, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])],
-    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
-      actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))],
-    [{ number: 1, state: "approved", ...answered }], [{ number: 1, state: "changes_asked", ...answered }], [{ number: 1, state: "replaced" }], [{ number: 1, state: "closed" }]]
-    .map(([plan, more]) => h("div", { class: "plan-answer" }, answerLine(plan), more));
+  return [planAsks(waiting, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])),
+    planAsks(waiting, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
+      actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))),
+    ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map(answerLine)]
+    .map((shown) => h("div", { class: "plan-answer" }, shown));
 };
 
 function patterns() {
