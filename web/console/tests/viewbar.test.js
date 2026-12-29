@@ -68,6 +68,39 @@ test("a new condition's editor stays by Filter", async () => {
   assert.equal(document.activeElement.textContent, "Filter");
 });
 
+// choose picks value in the select named, as a reader does: the select has the focus, and says that it changed.
+const selectOf = (name) => body.querySelector(".app-popover").querySelector(`select[aria-label="${name}"]`);
+function choose(name, value) {
+  const select = selectOf(name);
+  select.focus();
+  select.value = value;
+  select.dispatchEvent({ type: "change", bubbles: true });
+}
+const focused = () => [document.activeElement.tagName, document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent];
+
+test("a condition's editor keeps the focus on the select that drew it again", async () => {
+  await show({ conditions: [{ property: "status", operator: "any_of", values: ["todo"] }] });
+  buttonOf("Status is Todo").click();
+  choose("Operator", "none_of");
+  assert.deepEqual([focused(), document.activeElement.isConnected], [["SELECT", "Operator"], true]);
+  choose("Property", "priority");
+  assert.deepEqual([focused(), document.activeElement.isConnected, !!body.querySelector(".app-popover")], [["SELECT", "Property"], true, true]);
+});
+
+test("Sort's panel keeps the focus in the row that drew it again, or on Add sort once the row is gone", async () => {
+  await show();
+  buttonOf("Sort: Newest first").click();
+  const panel = () => body.querySelector(".app-popover");
+  buttonOf("Add sort").click();
+  assert.deepEqual(focused(), ["SELECT", "Sort by"]);
+  choose("Sort by", "status");
+  assert.deepEqual([focused(), document.activeElement.isConnected], [["SELECT", "Sort by"], true]);
+  panel().querySelectorAll(".segment").find((segment) => segment.textContent === "Ascending").click();
+  assert.deepEqual([focused(), document.activeElement.isConnected], [["BUTTON", "Ascending"], true]);
+  panel().querySelector('[aria-label="Remove this sort"]').click();
+  assert.deepEqual([focused(), !!panel()], [["BUTTON", "Add sort"], true]);
+});
+
 test("the last property that a view shows is locked, and says why", async () => {
   await show({ properties: ["status", "priority"] });
   buttonOf("Properties").click();

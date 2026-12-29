@@ -196,9 +196,13 @@ function groupPanel(v) {
 function sortPanel(v) {
   const rows = h("div", { class: "issues-sort-rows" });
   const note = h("p", { class: "caption" });
-  const set = (sort) => {
+  // The rows are drawn again, so the focus goes on from the row at n, to what control finds there, or to Add sort once
+  // no row is there: what had it is gone, and what is open closes once the focus leaves it.
+  const set = (sort, n, control) => {
     change(v, { ...v.shown, sort });
     draw();
+    const at = rows.children[Math.min(n, sort.length)];
+    (at.matches("button") ? at : at.querySelector(control)).focus();
   };
   const draw = () => {
     const sort = v.shown.sort;
@@ -209,12 +213,12 @@ function sortPanel(v) {
     rows.replaceChildren(...sort.map((key, n) => {
       const property = used[n];
       const picker = select(offered.filter((p) => p === property || !used.includes(p)).map((p) => [p, propertyWords[p]]), { "aria-label": "Sort by", value: property,
-        onchange: () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + picker.value : k))) });
+        onchange: () => set(sort.map((k, m) => (m === n ? (k.startsWith("-") ? "-" : "") + picker.value : k)), n, "select") });
       return h("div", { class: "issues-sort-row" }, selectBox(picker),
         segmentedControl("Order", [{ value: "-", words: "Descending" }, { value: "", words: "Ascending" }], key.startsWith("-") ? "-" : "",
-          (way) => set(sort.map((k, m) => (m === n ? way + property : k))), { size: "s" }),
-        iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n)) }));
-    }), ghostButton("Add sort", { size: "xs", glyph: "plus", disabled: sort.length >= 3, onclick: () => set([...sort, "-" + ["priority", "updated", "created", "status", "estimate"].concat(offered).find((p) => !used.includes(p))]) }));
+          (way) => set(sort.map((k, m) => (m === n ? way + property : k)), n, '[aria-pressed="true"]'), { size: "s" }),
+        iconButton("x", "Remove this sort", { onclick: () => set(sort.filter((k, m) => m !== n), n, ".icon-button") }));
+    }), ghostButton("Add sort", { size: "xs", glyph: "plus", disabled: sort.length >= 3, onclick: () => set([...sort, "-" + ["priority", "updated", "created", "status", "estimate"].concat(offered).find((p) => !used.includes(p))], sort.length, "select") }));
   };
   draw();
   return [rows, note];
@@ -363,7 +367,12 @@ function conditionPanel(v, anchor, n, property) {
     change(v, withConditions(v, conditions));
     handOver(old ? v.filters.openerOf(state.placed ? state.n : -1) : anchor);
   };
-  const draw = () => body.replaceChildren(conditionHead(v, state, apply, draw), ...conditionValues(v, state, apply));
+  // Drawn again, the editor gives the focus to the select that changed it, named: the one that had it is gone, and
+  // what is open closes once the focus leaves it.
+  const draw = (changed) => {
+    body.replaceChildren(conditionHead(v, state, apply, draw), ...conditionValues(v, state, apply));
+    if (changed) body.querySelector(`select[aria-label="${changed}"]`).focus();
+  };
   draw();
   openPopover(anchor, "Filter", body);
 }
@@ -375,7 +384,7 @@ function conditionHead(v, state, apply, draw) {
   property.addEventListener("change", () => {
     Object.assign(state, { property: property.value, operator: operatorsOf(property.value)[0], values: [] });
     apply();
-    draw();
+    draw("Property");
   });
   // A day stays a day, and a value of the property stays one, from one operator to another.
   const kind = (o) => (!takesValues(o) ? "none" : ["before", "after"].includes(o) ? "day" : "values");
@@ -383,7 +392,7 @@ function conditionHead(v, state, apply, draw) {
     if (kind(operator.value) !== kind(state.operator)) state.values = [];
     state.operator = operator.value;
     apply();
-    draw();
+    draw("Operator");
   });
   return h("div", { class: "issues-condition-head" }, selectBox(property), selectBox(operator));
 }
