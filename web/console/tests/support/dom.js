@@ -1,12 +1,80 @@
 // The stand-in for the page's elements that the tests share: as much of the DOM as lib/dom.js, the builders of lib/ui/
-// and a dialog use. It puts its document in globalThis as it loads, so a test imports it before the Console's modules.
+// and what opens over a page use. It puts its document and its window in globalThis as it loads, so a test imports it
+// before the Console's modules.
 
 const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
-class Element {
+// split parts text at each separator, a regular expression, that stands in no bracket.
+function split(text, separator) {
+  const parts = [""];
+  let depth = 0;
+  for (const c of text) {
+    depth += "([".includes(c) ? 1 : ")]".includes(c) ? -1 : 0;
+    if (!depth && separator.test(c)) parts.push("");
+    else parts[parts.length - 1] += c;
+  }
+  return parts;
+}
+
+// The parts of a selector of one element: its tag, its id and its classes, attributes, with what each starts with or is,
+// the selectors that :is() lists or :not() rules out, and the states an element has here.
+const selectorPart = /^[a-z][\w-]*|[#.][\w-]+|\[([\w-]+)(?:(\^?)="?([^"\]]*)"?)?\]|:(is|not)\(((?:[^()]|\([^()]*\))*)\)|:[\w-]+/gi;
+const states = { ":enabled": (el) => !el.disabled, ":disabled": (el) => el.disabled, ":checked": (el) => el.checked, ":focus-visible": (el) => document.activeElement === el };
+
+// isOne says whether selector, of one element, finds el: "form", ".dialog", "p.card-note", 'a[href]:not([hidden])'.
+function isOne(el, selector) {
+  const parts = [...selector.matchAll(selectorPart)];
+  return parts.length > 0 && parts.every(([part, attribute, starts, value, pick, listed]) =>
+    attribute ? el.hasAttribute(attribute) && (value === undefined || (starts ? el.getAttribute(attribute).startsWith(value) : el.getAttribute(attribute) === value))
+      : pick ? el.matches(listed) === (pick === "is")
+        : part[0] === "." ? el.classList.contains(part.slice(1)) : part[0] === "#" ? el.id === part.slice(1) : part[0] === ":" ? Boolean(states[part]?.(el)) : el.tagName === part.toUpperCase());
+}
+
+// isIn says whether the last of selectors finds el, and those before it the elements around it, each in the one before
+// it, or right in it after a ">".
+function isIn(el, selectors) {
+  const within = selectors.slice(0, -1), isRight = within.at(-1) === ">";
+  if (!isOne(el, selectors.at(-1))) return false;
+  if (!within.length) return true;
+  for (let around = el.parentElement; around; around = isRight ? null : around.parentElement) if (isIn(around, isRight ? within.slice(0, -1) : within)) return true;
+  return false;
+}
+
+// tell tells the listeners of event that target and each of around, the nearest first, have: those that listen ahead of
+// it (capture) from the outermost in, then target's own, and those around it if the event bubbles, until one stops it.
+function tell(event, target, around) {
+  if (!event.target) Object.defineProperty(event, "target", { value: target, configurable: true });
+  event.stopPropagation ??= () => { event.cancelBubble = true; };
+  event.preventDefault ??= () => { event.defaultPrevented = true; };
+  const heard = (el, ahead) => {
+    if (event.cancelBubble) return;
+    Object.defineProperty(event, "currentTarget", { value: el, configurable: true });
+    for (const one of [...el.listeners]) if (one.type === event.type && ahead.includes(one.capture) && el.listeners.includes(one)) one.listener.call(el, event);
+  };
+  for (const el of around.toReversed()) heard(el, [true]);
+  heard(target, [true, false]);
+  if (event.bubbles) for (const el of around) heard(el, [false]);
+}
+
+// Listening is what an element, the document and the window have of an EventTarget.
+class Listening {
+  listeners = [];
+  addEventListener(type, listener, options = false) {
+    const capture = options === true || Boolean(options.capture);
+    this.listeners.push({ type, listener, capture });
+    options.signal?.addEventListener("abort", () => this.removeEventListener(type, listener, capture));
+  }
+  removeEventListener(type, listener, options = false) {
+    const capture = options === true || Boolean(options.capture);
+    this.listeners = this.listeners.filter((one) => one.type !== type || one.listener !== listener || one.capture !== capture);
+  }
+}
+
+class Element extends Listening {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
-    if (tagName === "input") this.value = "";
+    super();
+    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, checked: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), scrollLeft: 0, scrollTop: 0 });
+    if (tagName === "input" || tagName === "textarea") Object.assign(this, { value: "", defaultValue: "" });
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
   }
@@ -31,6 +99,8 @@ class Element {
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
+  get lastElementChild() { return this.children.at(-1) ?? null; }
+  get nextSibling() { return this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] ?? null; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
   set textContent(text) { this.replaceChildren(...(text === "" ? [] : [text])); }
   // Markup set as text stays text, read back before the nodes appended after it.
@@ -44,49 +114,84 @@ class Element {
     return `<${tag}${attributes.join("")}${this.disabled ? " disabled" : ""}${this.hidden ? " hidden" : ""}>${this.innerHTML}</${tag}>`;
   }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
-  setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = this.defaultValue = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
-  addEventListener(type, listener) { this.listeners.push([type, listener]); }
-  // dispatchEvent tells the element's listeners of event, and then those of each element around it if it bubbles.
+  hasAttribute(name) { return name === "hidden" || name === "disabled" ? this[name] : this.attributes.has(name); }
+  // dataset is the attributes that start with data-, by the rest of their names.
+  get dataset() {
+    const attribute = (name) => "data-" + name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+    return new Proxy(this, { get: (el, name) => el.attributes.get(attribute(name)), set: (el, name, value) => { el.setAttribute(attribute(name), value); return true; },
+      deleteProperty: (el, name) => { el.removeAttribute(attribute(name)); return true; } });
+  }
+  set dataset(values) { Object.assign(this.dataset, values); }
+  // title is the attribute's words, as a browser has it.
+  get title() { return this.getAttribute("title") ?? ""; }
+  set title(words) { this.setAttribute("title", words); }
   dispatchEvent(event) {
-    if (!event.target) Object.defineProperty(event, "target", { value: this, configurable: true });
-    for (let el = this; el; el = event.bubbles ? el.parentElement : null) {
-      for (const [type, listener] of el.listeners) if (type === event.type) listener(Object.defineProperty(event, "currentTarget", { value: el, configurable: true }));
-    }
+    const around = [];
+    for (let el = this.parentElement; el; el = el.parentElement) around.push(el);
+    tell(event, this, this.isConnected ? [...around, document] : around);
   }
   // click presses the element, which does nothing while it is disabled.
   click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }
-  append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
-  before(...nodes) { this.replaceWith(...nodes, this); }
-  after(...nodes) { this.replaceWith(this, ...nodes); }
-  replaceWith(...nodes) {
-    const { parentElement } = this;
-    this.parentElement = null;
-    parentElement?.replaceChildren(...parentElement.childNodes.flatMap((node) => (node === this ? nodes : [node])));
+  // insert puts nodes at index among the element's own, which stay where they are, and keep the focus, as in a browser.
+  insert(index, nodes) {
+    const [before, after] = [this.childNodes.slice(0, index), this.childNodes.slice(index)].map((held) => held.filter((node) => !(node instanceof Element && nodes.includes(node))));
+    for (const node of nodes) if (node instanceof Element) { node.remove(); node.parentElement = this; }
+    this.childNodes = [...before, ...nodes, ...after];
   }
-  prepend(...nodes) { const after = this.childNodes; this.childNodes = []; this.append(...nodes, ...after); }
-  replaceChildren(...nodes) { Object.assign(this, { innerMarkup: "", childNodes: [] }); this.append(...nodes); }
+  append(...nodes) { this.insert(this.childNodes.length, nodes); }
+  prepend(...nodes) { this.insert(0, nodes); }
+  insertBefore(node, next) { this.insert(next ? this.childNodes.indexOf(next) : this.childNodes.length, [node]); }
+  before(...nodes) { this.parentElement?.insert(this.parentElement.childNodes.indexOf(this), nodes); }
+  after(...nodes) { this.parentElement?.insert(this.parentElement.childNodes.indexOf(this) + 1, nodes); }
+  replaceWith(...nodes) { this.before(...nodes); this.remove(); }
+  replaceChildren(...nodes) {
+    for (const child of this.children) if (!nodes.includes(child)) child.remove();
+    Object.assign(this, { innerMarkup: "", childNodes: [] });
+    this.append(...nodes);
+  }
   contains(node) { return node === this || this.children.some((child) => child.contains(node)); }
-  remove() { if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this); this.parentElement = null; }
-  // matches says whether selector finds the element: by a tag, by classes, by a tag and its classes, or by one of
-  // several of those: "form", ".dialog", "p.card-note", "input, select". Each may end in an attribute that the
-  // element has: "a[href]". Any other selector finds nothing.
-  matches(selector) {
-    return selector.split(",").some((one) => {
-      const [, names, attribute] = one.trim().match(/^([^[]*)(?:\[([\w-]+)\])?$/) ?? [null, "none"];
-      const [tag, ...classes] = names.split(".");
-      return (!tag || this.tagName === tag.toUpperCase()) && classes.every((name) => this.className.split(" ").includes(name)) && (!attribute || this.attributes.has(attribute));
-    });
+  remove() {
+    if (this.contains(document.activeElement)) document.activeElement = document.body;
+    if (this.parentElement) this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this);
+    this.parentElement = null;
   }
+  matches(selector) { return split(selector, /,/).some((one) => isIn(this, split(one.replaceAll(">", " > ").trim(), /\s/).filter(Boolean))); }
   closest(selector) { return this.matches(selector) ? this : this.parentElement && this.parentElement.closest(selector); }
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   get isConnected() { return document.body.contains(this); }
-  focus() { document.activeElement = this; this.dispatchEvent({ type: "focusin", bubbles: true }); }
-  getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
-  showModal() { this.open = true; }
+  focus() {
+    const focused = document.activeElement;
+    document.activeElement = this;
+    if (focused && focused !== this) for (const event of [{ type: "blur" }, { type: "focusout", bubbles: true }]) focused.dispatchEvent(event);
+    for (const event of [{ type: "focus" }, { type: "focusin", bubbles: true }]) this.dispatchEvent(event);
+  }
+  blur() { if (document.activeElement === this) document.body.focus(); }
+  // The room that the element takes and where it stands, which a test sets.
+  left = 0;
+  top = 0;
+  offsetWidth = 0;
+  offsetHeight = 0;
+  clientWidth = 0;
+  clientHeight = 0;
+  scrollWidth = 0;
+  scrollHeight = 0;
+  getBoundingClientRect() {
+    const { left, top, offsetWidth: width, offsetHeight: height } = this;
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+  get open() { return this.hasAttribute("open"); }
+  set open(isOpen) { if (isOpen) this.setAttribute("open", ""); else this.removeAttribute("open"); }
+  showModal() {
+    this.open = true;
+    this.querySelector("[autofocus]")?.focus();
+  }
+  showPopover() {}
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
 
-globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName), createElementNS: (namespace, tagName) => new Element(tagName),
-  getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null };
+globalThis.document = Object.assign(new Listening(), { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
+  createElementNS: (namespace, tagName) => new Element(tagName), getElementById: () => null, querySelector: (selector) => document.body.querySelector(selector), querySelectorAll: (selector) => document.body.querySelectorAll(selector), activeElement: null });
+globalThis.window = Object.assign(new Listening(), { innerHeight: 900 });

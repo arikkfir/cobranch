@@ -5,42 +5,18 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the properties and their menus (lib/menu.js) use.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", textContent: "", children: [], attributes: new Map(), listeners: {},
-      dataset: {}, style: { setProperty() {} } });
-    this.classList = { add: (...names) => { this.className += " " + names.join(" "); }, contains: () => false };
-  }
-  get childNodes() { return this.children; }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener(type, fn) { this.listeners[type] = fn; }
-  append(...children) { this.children.push(...children); }
-  prepend(...children) { this.children.unshift(...children); }
-  replaceChildren(...children) { this.children = children; }
-  remove() {}
-  contains() { return false; }
-  querySelectorAll() { return []; }
-  showModal() {}
-  close() {}
-  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0 }; }
-}
-// all are an element and every element under it, textOf what it says, in order.
-const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
+const { body } = document, Element = body.constructor;
+// all are an element and every element under it.
+const all = (el) => [el, ...el.children.flatMap(all)];
 
-const body = new Element("body");
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, removeEventListener() {},
-  documentElement: new Element("html"), body };
 globalThis.window = globalThis;
 globalThis.innerHeight = 900;
 globalThis.location = new URL("http://console.test/acme/issues/ACME-2");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 // The status icons of a card's branches read their statuses (lib/statusicons.js). Those reads aren't found here.
@@ -67,12 +43,19 @@ const factsOf = (permissions, changes = {}, { repositories = choices.repositorie
   const shown = { ...issue, ...changes };
   const can = issueCan((p) => permissions.includes(p), repositories);
   const page = { org, issue: shown, can: (p, other = shown) => can(p, other), choices: { ...choices, repositories }, save: async (patch) => { saved.push(patch); }, path: "/orgs/acme/issues/2", refresh() {} };
-  return { saved, rows: new Map(issueFacts(page).filter(Boolean).map((row) => [textOf(row.children[0]), row.children[1]])) };
+  const rows = issueFacts(page).filter(Boolean);
+  body.replaceChildren(...rows);
+  return { saved, rows: new Map(rows.map((row) => [row.children[0].textContent, row.children[1]])) };
+};
+// opened are the rows of the menu that button opens.
+const opened = (button) => {
+  button.click();
+  return body.querySelectorAll("[role^=menuitem]");
 };
 // drawing is what an icon's name draws, its strokes, which tell it from the others; a person's initials, in capitals,
 // are drawn as they are. leadOf is the first that el shows.
 const drawing = (name) => (name === name.toUpperCase() ? name : icon(name).innerHTML);
-const leadOf = (el) => all(el).map((x) => x.innerHTML || x.getAttribute("data-initials")).find(Boolean);
+const leadOf = (el) => (el ? all(el) : []).map((x) => x.innerMarkup || x.getAttribute("data-initials")).find(Boolean);
 
 test("each property's value follows its icon", async (t) => {
   const cases = [
@@ -93,7 +76,7 @@ test("each property's value follows its icon", async (t) => {
     for (const [viewer, permissions] of [["a writer", ["issues.read", "issues.write"]], ["a reader", ["issues.read"]]]) {
       await t.test(c.name + ", for " + viewer, () => {
         const value = factsOf(permissions, c.changes).rows.get(c.label);
-        assert.equal(textOf(value), c.text);
+        assert.equal(value.textContent, c.text);
         assert.equal(leadOf(value), drawing(c.icon));
         assert.equal(all(value).filter((x) => x.className.startsWith("avatar")).map((x) => x.className)[0], c.avatar);
         assert.equal(all(value).some((x) => x.tagName === "BUTTON"), viewer === "a writer");
@@ -114,10 +97,9 @@ test("a property's menu offers each choice with its icon, and shows the one pick
     await t.test(c.label, () => {
       const { rows, saved } = factsOf(["issues.read", "issues.write"]);
       const button = rows.get(c.label).children[0];
-      button.listeners.click();
-      const items = body.children.at(-1).children;
+      const items = opened(button);
       assert.deepEqual(items.map(leadOf), c.icons.map(drawing));
-      items[c.pick].listeners.click();
+      items[c.pick].click();
       assert.deepEqual(saved, [c.patch]);
       assert.equal(leadOf(button), drawing(c.icons[c.pick]));
       assert.equal(button.ariaBusy, "true");
@@ -150,16 +132,15 @@ test("the Repository menu offers those where the viewer writes issues, and moves
       const button = all(rows.get("Repository")).find((x) => x.tagName === "BUTTON");
       assert.equal(Boolean(button), Boolean(c.offers));
       if (!button) return;
-      button.listeners.click();
-      const items = body.children.at(-1).children;
-      assert.deepEqual(items.map(textOf), c.offers);
-      items[c.pick].listeners.click();
+      const items = opened(button);
+      assert.deepEqual(items.map((x) => x.textContent), c.offers);
+      items[c.pick].click();
       assert.deepEqual(saved, []);
       const dialog = body.children.at(-1);
       await new Promise((resolve) => setTimeout(resolve, 0));
-      for (const words of [c.title, ...c.says, c.action]) assert.ok(textOf(dialog).includes(words), textOf(dialog));
-      assert.equal(textOf(dialog).includes("is public"), Boolean(c.warns));
-      await all(dialog).find((x) => x.tagName === "FORM").listeners.submit({ preventDefault() {} });
+      for (const words of [c.title, ...c.says, c.action]) assert.ok(dialog.textContent.includes(words), dialog.textContent);
+      assert.equal(dialog.textContent.includes("is public"), Boolean(c.warns));
+      dialog.querySelector("form").dispatchEvent({ type: "submit" });
       assert.deepEqual(saved, [c.patch]);
     });
   }
@@ -169,13 +150,13 @@ test("a table cell's menu offers the choices of the issue's page", async (t) => 
   for (const p of ["status", "priority", "estimate", "assignee", "epic"]) {
     await t.test(p, () => {
       const permissions = ["issues.read", "issues.write"];
-      const choicesOf = (button) => {
-        button.listeners.click();
-        return body.children.at(-1).children.map((item) => [textOf(item), leadOf(item), item.getAttribute("aria-checked")]);
+      const choicesOf = (el) => {
+        body.append(el);
+        return opened(el.children[0]).map((item) => [item.textContent, leadOf(item), item.getAttribute("aria-checked")]);
       };
       const cell = cellOf({ org, choices, can: (permission) => permissions.includes(permission) }, issue, p);
       const label = p[0].toUpperCase() + p.slice(1);
-      assert.deepEqual(choicesOf(cell.children[0]), choicesOf(factsOf(permissions).rows.get(label).children[0]));
+      assert.deepEqual(choicesOf(cell), choicesOf(factsOf(permissions).rows.get(label)));
     });
   }
 });
@@ -211,9 +192,10 @@ test("the views button and its menu say what a view is", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const button = viewsButton({ org: { ...org, name: "Acme" }, repository: null, view: c.view, views: c.views });
-      assert.equal(textOf(button), c.label);
-      button.listeners.click();
-      assert.deepEqual(body.children.at(-1).children.map(textOf), c.menu);
+      assert.equal(button.textContent, c.label);
+      body.replaceChildren(button);
+      button.click();
+      assert.deepEqual(body.querySelectorAll(".menu-heading, .menu-item, .menu-divider, .menu-note").map((x) => x.textContent), c.menu);
     });
   }
 });
@@ -228,8 +210,8 @@ test("an issue's key opens its page, and nothing else of its row or card does", 
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + " " + c.name, () => {
         const el = draw({ org, choices, shown: { properties: c.properties }, can: () => true }, issue);
-        assert.deepEqual(all(el).filter((x) => x.tagName === "A").map((x) => [textOf(x), x.getAttribute("href")]), c.want);
-        assert.match(textOf(el), /Fix the footer/);
+        assert.deepEqual(all(el).filter((x) => x.tagName === "A").map((x) => [x.textContent, x.getAttribute("href")]), c.want);
+        assert.match(el.textContent, /Fix the footer/);
       });
     }
   }
@@ -247,7 +229,7 @@ test("a table's row and a board's card say where the issue's agent stands", asyn
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + ": " + c.name, () => {
         const shows = (properties) => all(draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive }));
-        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("status-word ")).map(textOf), c.state, "property Agent");
+        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("status-word ")).map((x) => x.textContent), c.state, "property Agent");
         assert.equal(shows([]).filter((x) => x.getAttribute("title") === "Its agent waits for a person").length, c.needsYou, "the mark, whichever properties show");
       });
     }
@@ -260,7 +242,7 @@ test("a board's card names three branches, then says how many more there are", a
       const branches = Array.from({ length: c.count }, (_, n) => ({ name: "b" + n, repository: { slug: "website" }, stage: "active", deleted: false }));
       const card = issueCard({ org, choices, shown: { properties: ["branches"] }, can: () => true }, { ...issue, branches });
       assert.equal(all(card).filter((x) => x.className === "issue-card-branch").length, 3);
-      assert.equal(all(card).filter((x) => x.className === "issue-card-properties").map(textOf).join(), c.want);
+      assert.equal(all(card).filter((x) => x.className === "issue-card-properties").map((x) => x.textContent).join(), c.want);
     });
   }
 });
@@ -280,7 +262,7 @@ test("an epic shows its icon and its progress where an issue shows its epic", as
         const els = all(draw({ org, choices, shown: { properties: ["identifier", "epic", "progress"] }, can: () => true }, c.of));
         assert.equal(els.some((x) => x.className.includes("epic-icon")), c.icon);
         assert.equal(els.find((x) => x.className === "meter-bar")?.getAttribute("style"), c.width);
-        if (c.says) assert.ok(textOf(els[0]).includes(c.says), textOf(els[0]));
+        if (c.says) assert.ok(els[0].textContent.includes(c.says), els[0].textContent);
       });
     }
   }

@@ -17,7 +17,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: (key) => (key === "cobranch.diff.layout" ? layout : null), setItem() {} };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.ResizeObserver = class { observe() {} };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 globalThis.requestAnimationFrame = () => 0;
 globalThis.HTMLTextAreaElement = class { get value() { return ""; } set value(text) {} };
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.

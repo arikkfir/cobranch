@@ -2,49 +2,22 @@
 // table and the issues board. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as lib/issuegroups.js uses. Its selectors are those the module asks for: any
-// element with a number, one that shows, one of a given number, and the controls of an issue.
-class Element {
-  constructor(tag, number = null) {
-    Object.assign(this, { tag, dataset: number === null ? {} : { number: String(number) }, children: [], parent: null, hidden: false });
-    const classes = new Set();
-    this.classList = { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) };
-  }
-  get firstChild() { return this.children[0] || null; }
-  get lastElementChild() { return this.children.at(-1) || null; }
-  get nextSibling() { return this.parent?.children[this.parent.children.indexOf(this) + 1] || null; }
-  get isConnected() { return true; }
-  insertBefore(node, at) {
-    node.remove();
-    this.children.splice(at ? this.children.indexOf(at) : this.children.length, 0, node);
-    node.parent = this;
-  }
-  append(...nodes) { nodes.forEach((node) => this.insertBefore(node, null)); }
-  remove() {
-    if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1);
-    this.parent = null;
-  }
-  contains(el) { return el === this || this.children.some((c) => c.contains(el)); }
-  matches(selector) {
-    if (!selector.startsWith("[data-number")) return selector.split(", ").includes(this.tag);
-    const number = /"(\d+)"/.exec(selector)?.[1];
-    return "number" in this.dataset && (!number || this.dataset.number === number) && !(selector.endsWith(":not([hidden])") && this.hidden);
-  }
-  closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector) || null; }
-  querySelectorAll(selector) { return this.children.flatMap((c) => [...(c.matches(selector) ? [c] : []), ...c.querySelectorAll(selector)]); }
-  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
-  focus() { document.activeElement = this; }
+// elementOf is an element that a layout draws, of the issue of number where it is one's.
+function elementOf(tagName, number = null) {
+  const el = document.createElement(tagName);
+  if (number !== null) el.dataset.number = number;
+  return el;
 }
-
-const popovers = []; // the popovers open
-const plain = () => ({ children: [], style: { setProperty() {} }, classList: { add() {}, toggle() {} }, setAttribute() {}, addEventListener() {}, append() {} });
-globalThis.document = { getElementById: () => null, createElement: plain, createElementNS: plain, addEventListener() {}, querySelector: (selector) => (selector.includes(".app-popover") && popovers[0]) || null, querySelectorAll: () => popovers, hidden: false, activeElement: null };
+// namesOf are the tags of what el holds, in lower case.
+const namesOf = (el) => el.children.map(({ tagName }) => tagName.toLowerCase());
+Object.assign(document, { hidden: false });
 globalThis.window = globalThis;
 globalThis.location = new URL("https://cobranch.test/acme/issues");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = () => {};
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 
@@ -57,6 +30,7 @@ globalThis.IntersectionObserver = class {
 };
 const setInSight = (target, isIntersecting) => sights.get(target)([{ target, isIntersecting }]);
 
+const { h } = await import("../public/assets/lib/dom.js");
 const { showPopover } = await import("../public/assets/lib/popovers.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, putChildren, showGroups, shownNumbers } = await import("../public/assets/lib/issuegroups.js");
@@ -103,16 +77,17 @@ function fakeAPI(issues) {
 // for, in order.
 function layoutOf(options = {}) {
   const drawn = [];
-  const t = createGroups({ org: { slug: "acme" }, root: new Element("section"), selectedClass: "selected", onCount() {}, fail() {}, box: () => new Element("div"),
+  const t = createGroups({ org: { slug: "acme" }, root: elementOf("section"), selectedClass: "selected", onCount() {}, fail() {}, box: () => elementOf("div"),
     itemOf: (_, issue) => {
       drawn.push(issue.number);
-      return new Element("article", issue.number);
+      return elementOf("article", issue.number);
     },
     sync: (t, first) => {
       const wanted = new Map();
       t.root.append(leafOf(t, wanted, [], t.answer.count).box);
       return placeLeaves(t, wanted, first);
     }, ...options });
+  document.body.replaceChildren(t.root);
   return { t, drawn };
 }
 
@@ -136,7 +111,7 @@ test("issueAPIPath", () => assert.equal(issueAPIPath({ org: { slug: "acme" } }, 
 test("issueOf", async (t) => {
   const leaves = new Map([["todo", { items: new Map([[1, { issue: { number: 1 } }]]) }], ["done", { items: new Map([[2, { issue: { number: 2 } }]]) }]]);
   for (const c of [{ number: "1", want: { number: 1 } }, { number: "2", want: { number: 2 } }, { number: "3", want: null }]) {
-    await t.test(c.number, () => assert.deepEqual(issueOf({ leaves }, new Element("tr", c.number)), c.want));
+    await t.test(c.number, () => assert.deepEqual(issueOf({ leaves }, elementOf("tr", c.number)), c.want));
   }
 });
 
@@ -149,8 +124,8 @@ test("shownNumbers", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const root = new Element("section");
-      root.append(...c.items.map(([number, hidden = false]) => Object.assign(new Element("article", number), { hidden })));
+      const root = elementOf("section");
+      root.append(...c.items.map(([number, hidden = false]) => Object.assign(elementOf("article", number), { hidden })));
       assert.deepEqual(shownNumbers(root), c.want);
     });
   }
@@ -166,30 +141,30 @@ test("putChildren", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const nodes = Object.fromEntries(["a", "b", "c"].map((name) => [name, new Element(name)]));
-      const el = new Element("div");
+      const nodes = Object.fromEntries(["a", "b", "c"].map((name) => [name, elementOf(name)]));
+      const el = elementOf("div");
       el.append(...c.before.map((name) => nodes[name]));
       putChildren(el, c.after.map((name) => nodes[name]));
-      assert.deepEqual(el.children.map(({ tag }) => tag), c.after);
+      assert.deepEqual(namesOf(el), c.after);
     });
   }
 });
 
 test("putChildren leaves in place what stays, when what was before it goes", () => {
-  const [gone, stays, fresh] = ["gone", "stays", "fresh"].map((name) => new Element(name));
-  const el = new Element("div");
+  const [gone, stays, fresh] = ["gone", "stays", "fresh"].map((name) => elementOf(name));
+  const el = elementOf("div");
   el.append(gone, stays);
   const inserted = [];
   const { insertBefore } = el;
-  el.insertBefore = (node, at) => { inserted.push(node.tag); insertBefore.call(el, node, at); };
+  el.insertBefore = (node, at) => { inserted.push(node.tagName.toLowerCase()); insertBefore.call(el, node, at); };
   putChildren(el, [fresh, stays]);
-  assert.deepEqual([el.children.map(({ tag }) => tag), inserted], [["fresh", "stays"], ["fresh"]]);
+  assert.deepEqual([namesOf(el), inserted], [["fresh", "stays"], ["fresh"]]);
 });
 
 test("moveItem", async (t) => {
   for (const c of [{ index: 0, want: [3, 1, 2] }, { index: 1, want: [1, 3, 2] }, { index: 2, want: [1, 2, 3] }]) {
     await t.test("to " + c.index, () => {
-      const leaf = { head: new Element("tr"), box: new Element("tbody"), items: new Map([1, 2, 3].map((number) => [number, { el: new Element("tr", number) }])) };
+      const leaf = { head: elementOf("tr"), box: elementOf("tbody"), items: new Map([1, 2, 3].map((number) => [number, { el: elementOf("tr", number) }])) };
       moveItem(leaf, 3, c.index);
       assert.deepEqual([[...leaf.items.keys()], leaf.box.children.map((el) => Number(el.dataset.number) || "head")], [c.want, ["head", ...c.want]]);
     });
@@ -201,7 +176,7 @@ test("clickedIssue and keyedIssue", async (t) => {
     { name: "on the issue", at: (item) => item, wantSelected: ["2"], wantKeyed: "2" },
     { name: "on its text", at: (item) => item.children[0], wantSelected: ["2"], wantKeyed: "2" },
     { name: "on its link", at: (item) => item.children[1], wantSelected: [], wantKeyed: undefined },
-    { name: "on no issue", at: (item) => item.parent, wantSelected: [], wantKeyed: null },
+    { name: "on no issue", at: (item) => item.parentElement, wantSelected: [], wantKeyed: null },
     { name: "with Ctrl, adding it", at: (item) => item, modifiers: { ctrlKey: true }, before: ["1"], wantSelected: ["1", "2"], wantKeyed: "2" },
     { name: "with Shift, up to it", at: (item) => item, modifiers: { shiftKey: true }, before: ["4"], wantSelected: ["2", "3", "4"], wantKeyed: "2" },
   ];
@@ -209,8 +184,8 @@ test("clickedIssue and keyedIssue", async (t) => {
     await t.test(c.name, () => {
       const before = c.before || [];
       const { t: layout } = layoutOf({ selection: { numbers: new Set(before), anchor: before[0] || null } });
-      const items = [1, 2, 3, 4].map((number) => new Element("article", number));
-      items[1].append(new Element("span"), new Element("a"));
+      const items = [1, 2, 3, 4].map((number) => elementOf("article", number));
+      items[1].append(elementOf("span"), elementOf("a"));
       layout.root.append(...items);
       const target = c.at(items[1]);
       const keyed = keyedIssue({ target });
@@ -305,8 +280,8 @@ test("a change waits while the layout is busy", async () => {
 
 test("a change waits for a menu of the page, and for none of the shell's", async (t) => {
   const cases = [
-    { name: "the page's", part: "main.page", wantWaits: true },
-    { name: "the shell's", part: ".app-pane", wantWaits: false },
+    { name: "the page's", part: h("main", { class: "page" }), wantWaits: true },
+    { name: "the shell's", part: h("aside", { class: "app-pane" }), wantWaits: false },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -316,15 +291,17 @@ test("a change waits for a menu of the page, and for none of the shell's", async
       const [leaf] = layout.leaves.values();
       setInSight(leaf.box, true);
       await until(() => server.held.size === 2, "the layout follows its counts and its group");
-      showPopover({}, { isConnected: true, closest: (selector) => (selector.split(", ").includes(c.part) ? {} : null) }, { append: (el) => popovers.push(el) });
+      const menu = Object.assign(elementOf("div"), { className: "app-popover" });
+      document.body.append(c.part);
+      showPopover(menu, c.part);
       try {
         server.change([issue(2)]);
         await wait(600);
         assert.deepEqual(shownNumbers(layout.root), c.wantWaits ? ["1", "2"] : ["2"]);
-        popovers.length = 0;
+        menu.remove();
         await until(() => shownNumbers(layout.root).join() === "2", "the change shows once no menu is open");
       } finally {
-        popovers.length = 0;
+        menu.remove();
         layout.stop.abort();
       }
     });
