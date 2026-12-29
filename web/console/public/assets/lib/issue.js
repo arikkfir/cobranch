@@ -4,6 +4,7 @@
 
 import { taskPage, worksIn } from "./agent.js";
 import { api } from "./api.js";
+import { readArtifacts } from "./artifacts.js";
 import { branchPill } from "./branches.js";
 import { copyBranchName, copyIssueKey, designStyle } from "./code.js";
 import { markCode } from "./codemarks.js";
@@ -38,7 +39,7 @@ import { pill, statusWord } from "./ui/status.js";
 export async function readIssue(org, number, withGrants = false) {
   const path = "/orgs/" + org.slug + "/issues/" + number;
   const paths = ["", "/activity", "/relations", "/branches", "/artifacts", ...(withGrants ? ["/access"] : [])].map((part) => path + part);
-  const answers = await Promise.all(paths.map((p) => readTagged(p)));
+  const answers = await Promise.all(paths.map((p) => (p === path + "/artifacts" ? readArtifacts(p) : readTagged(p))));
   const [issue, { events }, { relations }, { branches }, { artifacts: files }, { grants } = { grants: [] }] = answers.map((a) => a.data);
   const drive = issue.drive ? await liveDrive(path) : null;
   return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]) };

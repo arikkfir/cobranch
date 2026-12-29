@@ -1,4 +1,5 @@
 import { api, apiPage } from "./api.js";
+import { readArtifact } from "./artifacts.js";
 import { orgPages } from "./assets.js";
 import { citationLink } from "./branchlinks.js";
 import { markCode } from "./codemarks.js";
@@ -224,7 +225,7 @@ export function threadBoard(s, o) {
   // for the others it goes on showing the kind alone, and opens nothing.
   const artifactOf = (a) => {
     const card = artifactCard(a.title, kinds[a.kind] || "Artifact");
-    if (!artifacts.has(a.id)) artifacts.set(a.id, api("GET", "/orgs/" + org + "/artifacts/" + a.id).catch(() => null));
+    if (!artifacts.has(a.id)) artifacts.set(a.id, readArtifact(org, a.id).catch(() => null));
     artifacts.get(a.id).then((full) => {
       if (full) card.replaceWith(artifactCard(a.title, separated([formats[full.mediaType], audienceOf(full)].filter(Boolean)), orgPages.has("artifacts") ? base + org + "/artifacts/" + a.id : null));
     });

@@ -1,5 +1,5 @@
-import { artifactItem, artifactSubject, readArtifacts, showArtifact, titleOf } from "../../lib/artifact.js";
-import { accessCell, artifactHref, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
+import { artifactItem, artifactSubject, showArtifact } from "../../lib/artifact.js";
+import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, readArtifacts, titleOf, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
@@ -26,7 +26,7 @@ export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, 
 // and the list they came from, which the sidebar follows.
 async function artifactItems({ org }) {
   const path = "/orgs/" + org.slug + "/artifacts";
-  const { artifacts: list, tag } = await readArtifacts(path);
+  const { data: { artifacts: list }, tag } = await readArtifacts(path);
   return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => artifactItem(org, a)),
     follow: [[path, tag]] };
 }
@@ -44,7 +44,7 @@ async function showArtifacts(org, main) {
   if (query.get("kind")) params.set("kind", query.get("kind"));
   if (query.get("mine")) params.set("mine", "true");
   const artifactsPath = "/orgs/" + org.slug + "/artifacts" + (params.size ? "?" + params : ""), reposPath = "/orgs/" + org.slug + "/repos";
-  const [{ artifacts: list, tag }, { data: { repositories: repos }, tag: reposTag }] = await Promise.all([readArtifacts(artifactsPath), readTagged(reposPath)]);
+  const [{ data: { artifacts: list }, tag }, { data: { repositories: repos }, tag: reposTag }] = await Promise.all([readArtifacts(artifactsPath), readTagged(reposPath)]);
   const reposByID = new Map(repos.map((r) => [r.id, r]));
   const repoCount = new Set(list.filter((a) => a.repository).map((a) => a.repository.id)).size;
   const description = list.length + (list.length === 1 ? " artifact" : " artifacts") + " across " + repoCount + (repoCount === 1 ? " repository" : " repositories") + " · what agents produced for you and your organization";

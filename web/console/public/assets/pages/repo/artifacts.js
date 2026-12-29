@@ -1,5 +1,4 @@
-import { readArtifacts } from "../../lib/artifact.js";
-import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
+import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { compose } from "../../lib/pane.js";
 import { go } from "../../lib/router.js";
@@ -25,7 +24,7 @@ const accesses = [{ value: "", word: "Any access" }, { value: "organization", wo
 export default async ({ org, repo, path, orgCan, follow }) => {
   const query = new URLSearchParams(location.search);
   const listPath = path + "/artifacts" + (query.get("kind") ? "?" + new URLSearchParams({ kind: query.get("kind") }) : "");
-  const { artifacts: list, tag } = await readArtifacts(listPath);
+  const { data: { artifacts: list }, tag } = await readArtifacts(listPath);
   follow(listPath, tag);
   const kind = kinds[query.get("kind")];
   const visitor = !orgCan("org.read");

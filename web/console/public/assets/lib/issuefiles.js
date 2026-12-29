@@ -3,7 +3,7 @@
 // from the card, or by a paste or a drop into the text of a description or a comment.
 
 import { api } from "./api.js";
-import { artifactHref, holdsWords, isPublic, kinds, listedOnly, updatedLabel } from "./artifacts.js";
+import { artifactHref, holdsWords, isPublic, kinds, listedOnly, readArtifact, readArtifacts, updatedLabel } from "./artifacts.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural, separated, size, whenExactly } from "./format.js";
@@ -186,7 +186,7 @@ function openersToday(org, issue, repositories, a) {
 // don't hold: it asks which, then who may open it there. Only someone who manages the artifact opens it to more, which
 // its list doesn't say: to anyone else the question names its owner.
 async function attachArtifact({ org, issue, path, refresh }, files) {
-  const [{ repositories }, { artifacts }] = await Promise.all([readForQuestion(org, issue.number), api("GET", "/orgs/" + org.slug + "/artifacts")]);
+  const [{ repositories }, { data: { artifacts } }] = await Promise.all([readForQuestion(org, issue.number), readArtifacts("/orgs/" + org.slug + "/artifacts")]);
   const offered = artifacts.filter((a) => !listedOnly(a) && !files.some((f) => f.id === a.id));
   const title = "Add an artifact to " + issue.identifier;
   if (!offered.length) return void openDialog({ title, body: h("p", {}, "There is no other artifact you can open.") });
@@ -201,7 +201,7 @@ async function attachArtifact({ org, issue, path, refresh }, files) {
     show();
     if (!a) return;
     const error = failure();
-    const read = await api("GET", "/orgs/" + org.slug + "/artifacts/" + a.id).catch(error.fail);
+    const read = await readArtifact(org.slug, a.id).catch(error.fail);
     if (picked !== a) return;
     if (!read) return show(error.el);
     const keeper = read.permissions.includes("artifacts.manage") ? "" : !a.owner ? "Someone who manages it"

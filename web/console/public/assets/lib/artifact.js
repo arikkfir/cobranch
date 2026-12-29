@@ -5,7 +5,7 @@
 // one as Public, without who reaches it or the task it came from.
 
 import { api } from "./api.js";
-import { artifactHref, formats, isPublic, kinds, privateAudience, updatedLabel } from "./artifacts.js";
+import { artifactHref, formats, isPublic, kinds, privateAudience, readArtifact, updatedLabel } from "./artifacts.js";
 import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { markCode } from "./codemarks.js";
@@ -13,7 +13,6 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
 import { recrumb } from "./layout.js";
-import { readTagged } from "./live.js";
 import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
 import { go } from "./router.js";
@@ -24,20 +23,6 @@ import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/ac
 import { card, cardNote, cardSection, emptyCard, fact, factsOf, failure, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { pill, statusDisc, statusWord } from "./ui/status.js";
-
-// titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
-// its artifact again: what a list of them (readArtifacts) or an artifact's own page (read) read last.
-const titles = new Map();
-export const titleOf = (id) => titles.get(id) || "Artifact";
-const knowTitle = (a) => titles.set(a.id, a.title);
-
-// readArtifacts reads the list of artifacts at path in the API: what it holds, and the ETag to follow it by ({ artifacts,
-// tag }). Whoever shows a list of artifacts reads it here.
-export async function readArtifacts(path) {
-  const { data: { artifacts }, tag } = await readTagged(path);
-  artifacts.forEach(knowTitle);
-  return { artifacts, tag };
-}
 
 // artifactItem is artifact a as a sub item of the section Artifacts (lib/sections.js): it opens the artifact's page.
 export const artifactItem = (org, a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" });
@@ -58,7 +43,7 @@ function read(org, id) {
   const pendingRead = reading && reading.key === key ? reading : null;
   reading = null;
   if (pendingRead) return pendingRead;
-  const r = api("GET", "/orgs/" + org.slug + "/artifacts/" + encodeURIComponent(id)).then((a) => (knowTitle(a), a));
+  const r = readArtifact(org.slug, id);
   return { read: r, repo: r.then((a) => repoOf(org, a), () => null) };
 }
 
