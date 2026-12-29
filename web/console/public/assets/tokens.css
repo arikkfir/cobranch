@@ -156,8 +156,8 @@
   --radius-md: 8px; /* Code chips, tooltips, agent avatars of 24 and 28 */
   --radius-lg: 10px; /* Menu items, agent avatars of 32 and 36 */
   --radius-xl: 12px; /* Inputs, wells, rows in a card, agent avatars of 40 */
-  --radius-2xl: 16px; /* Rows of a list, tiles, cards on a board */
-  --radius-3xl: 20px; /* Menus and popovers */
+  --radius-2xl: 16px; /* Rows of a list, tiles, menus, cards on a board */
+  --radius-3xl: 20px; /* Popovers, the Ask menu */
   --radius-4xl: 24px; /* Cards, dialogs */
   --radius-5xl: 28px; /* The sign-in panel */
   --radius-full: 999px; /* Buttons, pills, people */
