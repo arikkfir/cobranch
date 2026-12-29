@@ -9256,7 +9256,9 @@ paths:
       summary: >-
         A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every
         environment it had, whatever became of them, queued before another branch took its name, so the teardowns its
-        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is.
+        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is. With
+        If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client
+        follows the page by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -9284,6 +9286,7 @@ paths:
             maximum: 100
             default: 30
         - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
       responses:
         "200":
           description: The page's deliveries, newest first.

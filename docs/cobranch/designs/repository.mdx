@@ -166,6 +166,7 @@ Job `test-console` opens every page of the Console in Chromium, light and dark. 
 | A README or an MDX page drawn without its styles | An element whose style is the browser's own |
 | A link to a message (`#message-`) that doesn't open its thread | The message is visible, in a resolved thread, which is folded otherwise |
 | A page that holds more requests open than [its budget](./flow.mdx#held-requests) | The requests in flight once it is drawn and still, and again with its conversation open, without those of a page that follows nothing, which are the shell's |
+| A list that a page follows and that doesn't wait for a change, so that the page asks again without pause | An answer that nothing changed, in under half the time the page asked to wait |
 
 - **Every module's page, by itself.** The job takes the pages' addresses from the names of the Console's modules, as the Console does, and those that need more, such as a commit's, from `web/console/tools/shots/pages.json`. A page that shows at another address than its own fails the job, unless `movedPaths` of `check.js` names where it leads: a page that moved, or one of something, such as a commit, without it.
 - **Nothing sleeps.** The script asks each server whether it is ready, and a page is checked once it says it is drawn.
