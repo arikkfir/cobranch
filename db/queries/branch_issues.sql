@@ -4,7 +4,7 @@ SELECT sqlc.embed(i), o.slug AS org_slug, o.issue_key, a.display_name AS assigne
        c.display_name AS creator_name, c.username AS creator_username, r.slug AS repo_slug, r.name AS repo_name,
        (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'name', l.name, 'color', l.color) ORDER BY lower(l.name), l.id), '[]')
         FROM issue_labels il JOIN labels l ON l.id = il.label_id WHERE il.issue_id = i.id)::jsonb AS labels,
-       (SELECT coalesce(jsonb_agg(jsonb_build_object('repo', b.repo_id, 'slug', br.slug, 'name', b.name, 'deleted', b.archived_at IS NOT NULL, 'stage', b.stage)
+       (SELECT coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'number', b.number, 'repo', b.repo_id, 'slug', br.slug, 'name', b.name, 'status', b.status, 'deleted', b.archived_at IS NOT NULL, 'stage', b.stage)
                                   ORDER BY b.archived_at IS NOT NULL, bl.linked_at DESC, b.name, b.id), '[]')
         FROM branch_issues bl JOIN branches b ON b.id = bl.branch_id JOIN repositories br ON br.id = b.repo_id
         WHERE bl.issue_id = i.id AND NOT bl.unlinked)::jsonb AS branches,
@@ -24,9 +24,9 @@ FROM issues i
 WHERE i.id = $1;
 
 -- IssueBranches lists the branches linked to an issue, the live ones first, by repository and name, with their
--- repositories, their status as requests to merge, their stages and their links.
+-- repositories, their numbers, their status as requests to merge, their stages and their links.
 -- name: IssueBranches :many
-SELECT b.repo_id, r.slug AS repo_slug, r.name AS repo_name, b.name, b.head, b.status, b.archived_at, b.stage, l.verb, l.link_origin,
+SELECT b.id, coalesce(b.number, 0)::integer AS number, b.repo_id, r.slug AS repo_slug, r.name AS repo_name, b.name, b.head, b.status, b.archived_at, b.stage, l.verb, l.link_origin,
        l.verb_origin, l.linked_at
 FROM branch_issues l
     JOIN branches b ON b.id = l.branch_id

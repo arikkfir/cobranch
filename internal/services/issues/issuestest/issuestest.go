@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/agents/agentstest"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs/orgstest"
 	"cobranch.dev/internal/services/repos"
@@ -52,6 +53,8 @@ type Store struct {
 	last map[uuid.UUID]int
 	// Stages holds the stages of the live branches, by ID: Active for one it doesn't hold.
 	Stages map[uuid.UUID]issues.Stage
+	// Stops holds the stops of the branches, by ID: none for one it doesn't hold.
+	Stops map[uuid.UUID]*code.BranchStops
 	// linkOrder orders the live branches' links, by branch and issue, the higher the newer, up to links.
 	linkOrder map[[2]uuid.UUID]int
 	links     int
@@ -76,7 +79,7 @@ func NewStore(o *orgstest.Store) *Store {
 	s := &Store{Orgs: o, Repos: map[uuid.UUID]repos.Repository{}, Events: map[uuid.UUID][]issues.Event{}, Comments: map[uuid.UUID][]issues.ImportedComment{},
 		Live: map[uuid.UUID]issues.Branch{}, Archived: map[uuid.UUID]issues.Branch{}, Kept: map[uuid.UUID]issues.Label{}, Agents: map[uuid.UUID]uuid.UUID{}, last: map[uuid.UUID]int{},
 		Orders: map[uuid.UUID][]uuid.UUID{},
-		Stages: map[uuid.UUID]issues.Stage{}, linkOrder: map[[2]uuid.UUID]int{},
+		Stages: map[uuid.UUID]issues.Stage{}, Stops: map[uuid.UUID]*code.BranchStops{}, linkOrder: map[[2]uuid.UUID]int{},
 		views:       views{saved: map[uuid.UUID]issues.View{}, orgOf: map[uuid.UUID]uuid.UUID{}, pins: map[[2]uuid.UUID]bool{}},
 		attachments: attachments{known: map[uuid.UUID]issues.AttachedArtifact{}}}
 	o.OpenOn, o.IssueAt = s.openOn, s.issueAt
@@ -873,7 +876,7 @@ func (s *Store) Branches(_ context.Context, issueID uuid.UUID) ([]issues.LinkedB
 	var out []issues.LinkedBranch
 	for _, b := range s.Live {
 		if l, ok := linkOf(b, issueID); ok && !l.Unlinked {
-			out = append(out, issues.LinkedBranch{Repository: b.Repository, Name: b.Name, Stage: s.stage(b.ID), Verb: l.Verb, LinkOrigin: l.LinkOrigin,
+			out = append(out, issues.LinkedBranch{Repository: b.Repository, Name: b.Name, Stage: s.stage(b.ID), Stops: s.Stops[b.ID], Verb: l.Verb, LinkOrigin: l.LinkOrigin,
 				VerbOrigin: l.VerbOrigin})
 		}
 	}
@@ -908,7 +911,7 @@ func (s *Store) branchesOf(issueID uuid.UUID) []issues.BranchSummary {
 		})
 		for _, b := range linked {
 			_, live := s.Live[b.ID]
-			out = append(out, issues.BranchSummary{Repository: issues.Repository{ID: b.Repository.ID, Slug: b.Repository.Slug}, Name: b.Name, Deleted: !live, Stage: s.stage(b.ID)})
+			out = append(out, issues.BranchSummary{Repository: issues.Repository{ID: b.Repository.ID, Slug: b.Repository.Slug}, Name: b.Name, Deleted: !live, Stage: s.stage(b.ID), Stops: s.Stops[b.ID]})
 		}
 	}
 	return out

@@ -33,7 +33,7 @@ func (s *IssueStore) ByID(ctx context.Context, issueID uuid.UUID) (issues.Issue,
 		return issues.Issue{}, fmt.Errorf("finding issue %s: %w", issueID, err)
 	}
 	list := []issues.Issue{issueOf(queries.IssueByNumberRow(row))}
-	if err := withAgentWork(ctx, scope, list); err != nil {
+	if err := withWork(ctx, scope, list); err != nil {
 		return issues.Issue{}, err
 	}
 	return list[0], nil
@@ -41,13 +41,22 @@ func (s *IssueStore) ByID(ctx context.Context, issueID uuid.UUID) (issues.Issue,
 
 // Branches lists the branches linked to the issue, the live ones first, by repository and name (issues.Store).
 func (s *IssueStore) Branches(ctx context.Context, issueID uuid.UUID) ([]issues.LinkedBranch, error) {
-	rows, err := s.db.Of(Issues, issueID).IssueBranches(ctx, issueID)
+	scope := s.db.Of(Issues, issueID)
+	rows, err := scope.IssueBranches(ctx, issueID)
 	if err != nil {
 		return nil, fmt.Errorf("listing the issue's branches: %w", err)
 	}
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	stops, err := branchStopsOf(ctx, scope, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]issues.LinkedBranch, 0, len(rows))
 	for _, r := range rows {
-		b := issues.LinkedBranch{Repository: issues.Repository{ID: r.RepoID, Slug: r.RepoSlug, Name: r.RepoName}, Name: r.Name, Head: r.Head,
+		b := issues.LinkedBranch{ID: r.ID, Number: int(r.Number), Stops: stops[r.ID], Repository: issues.Repository{ID: r.RepoID, Slug: r.RepoSlug, Name: r.RepoName}, Name: r.Name, Head: r.Head,
 			Deleted: r.ArchivedAt != nil, Stage: issues.Stage(r.Stage), Verb: issues.Verb(r.Verb), LinkOrigin: issues.LinkOrigin(r.LinkOrigin),
 			VerbOrigin: issues.VerbOrigin(r.VerbOrigin), LinkedAt: r.LinkedAt}
 		if r.Status != nil {

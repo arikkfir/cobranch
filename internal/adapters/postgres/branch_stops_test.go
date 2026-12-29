@@ -1,0 +1,350 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/git"
+	"cobranch.dev/internal/services/issues"
+)
+
+// stopsFile delivers main to production and ACME-1's branches to previews, each at a URL.
+const stopsFile = `delivery:
+  targets:
+    production:
+      branches: [main]
+      namespace: shop
+      url: https://shop.example.com
+    previews:
+      branches: ["acme-*"]
+      namespace: shop-${branch.slug}
+      url: https://${branch.slug}.example.com
+  roots:
+    - path: deploy
+`
+
+// stopsRequirements are main's in newStopsFixture.
+var stopsRequirements = []git.Requirements{{Branch: git.DefaultBranch, Annotations: []string{"ci/build"}, Reviews: &git.ReviewRequirements{Approvals: 1}}}
+
+// newStopsFixture is stageFixture whose main, at a, takes a branch with ci/build successful and an approval, and which
+// anyone may read: Acme and its website are public.
+func newStopsFixture(t *testing.T) *stageFixture {
+	t.Helper()
+	f := &stageFixture{linkFixture: newLinkFixture(t)}
+	f.d = NewDeliveryStore(f.pool, testBackoff)
+	openToVisitors(t, f.gitFixture)
+	main := pushOf(f.website.ID, f.olivia, "pack-1", []git.RefUpdate{created("main", shaA)}, commit(shaA, person("Olivia", "olivia@example.com")))
+	main.Requirements = stopsRequirements
+	main.Settings, main.MayMerge = []git.TipSettings{tip(t, "main", "blob-1", stopsFile)}, true
+	f.recordPush(t, main)
+	f.deliverMain(t)
+	return f
+}
+
+// openToVisitors makes Acme and its website public.
+func openToVisitors(t *testing.T, f *gitFixture) {
+	t.Helper()
+	ctx := context.Background()
+	exec(ctx, t, f.pool, "UPDATE installation_settings SET public_access = 'allowed'")
+	for scope, grant := range map[string]struct{ role, id uuid.UUID }{"organization": {roleVisitor, f.acme.ID}, "repository": {rolePublicReader, f.website.ID}} {
+		exec(ctx, t, f.pool, "INSERT INTO grants (principal_id, role_id, scope, scope_id, source) VALUES ($1, $2, $3, $4, 'grant')", auth.AnonymousID, grant.role, scope, grant.id)
+	}
+}
+
+// recordPush records p and has the push worker process it.
+func (f *stageFixture) recordPush(t *testing.T, p git.Push) {
+	t.Helper()
+	if err := f.g.Record(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	f.process(t)
+}
+
+// stopsLine is s in a line: the stop it stands at, then each stop's state with what else it says.
+func (f *stageFixture) stopsLine(s *code.BranchStops) string {
+	names := map[uuid.UUID]string{f.olivia: "Olivia", f.max: "Max"} // every display name of the fixture is the same
+	if s == nil {
+		return "none"
+	}
+	push := "?"
+	if s.Push.CommitCount != nil {
+		push = fmt.Sprint(*s.Push.CommitCount)
+	}
+	parts := []string{"at " + string(s.At), fmt.Sprintf("push %s %s", s.Push.State, push),
+		fmt.Sprintf("checks %s %d/%d", s.Checks.State, s.Checks.RequiredPassedCount, s.Checks.RequiredCount)}
+	for _, stop := range []struct {
+		name         string
+		state        code.StopState
+		environments []code.StopEnvironment
+	}{{"preview", s.Preview.State, s.Preview.Environments}, {"live", s.Live.State, s.Live.Environments}} {
+		part := stop.name + " " + string(stop.state)
+		if stop.name == "preview" && s.Preview.TornDown {
+			part += " torn down"
+		}
+		for _, e := range stop.environments {
+			part += fmt.Sprintf(" [%s %s]", e.Name, e.URL)
+		}
+		parts = append(parts, part)
+	}
+	review := fmt.Sprintf("review %s %d/%d", s.Review.State, s.Review.ApprovalCount, s.Review.RequiredCount)
+	if s.Review.By != nil {
+		review += " by " + names[s.Review.By.ID]
+	}
+	queue := "no queue"
+	if q := s.Queue; q != nil {
+		queue = "queue " + string(q.State)
+		if q.Position > 0 {
+			queue += fmt.Sprintf(" #%d", q.Position)
+		}
+		if q.MergedBy != nil {
+			queue += " by " + names[q.MergedBy.ID]
+		}
+	}
+	return strings.Join(append(parts, review, queue), ", ")
+}
+
+// checkStops checks that every read of ACME-1's branch, live or archived, and of ACME-1 answers want, a stopsLine, to
+// whoever ctx reads as.
+func (f *stageFixture) checkStops(ctx context.Context, t *testing.T, step, want string) {
+	t.Helper()
+	got := map[string]*code.BranchStops{}
+	issue, err := f.is.Get(ctx, f.acme.ID, f.first.Number)
+	if err != nil || len(issue.Branches) != 1 {
+		t.Fatalf("%s: Get() = %d branches, %v; want one", step, len(issue.Branches), err)
+	}
+	branch := issue.Branches[0]
+	got["the issue's"] = branch.Stops
+	list, _, err := f.is.List(ctx, f.acme.ID, issues.Query{ScopeIDs: []uuid.UUID{f.website.ID}, ReadableIDs: []uuid.UUID{f.website.ID}, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, listed := range list {
+		if listed.ID == issue.ID && len(listed.Branches) == 1 {
+			got["the listed issue's"] = listed.Branches[0].Stops
+		}
+	}
+	linked, err := f.is.Branches(ctx, issue.ID)
+	if err != nil || len(linked) != 1 || linked[0].ID != branch.ID || linked[0].Number != branch.Number || branch.Number == 0 || linked[0].Status != branch.Status {
+		t.Fatalf("%s: Branches() = %+v, %v; want %+v alone", step, linked, err, branch)
+	}
+	got["the issue's branches'"] = linked[0].Stops
+	reads := f.liveStops
+	if branch.Deleted {
+		reads = f.archivedStops
+	}
+	for how, stops := range reads(ctx, t, branch.ID) {
+		got[how] = stops
+	}
+	if len(got) != 6 && !branch.Deleted || len(got) != 5 && branch.Deleted {
+		t.Errorf("%s: %d reads name the branch", step, len(got))
+	}
+	wrong := map[string][]string{}
+	for how, stops := range got {
+		if line := f.stopsLine(stops); line != want {
+			wrong[line] = append(wrong[line], how)
+		}
+	}
+	for line, hows := range wrong {
+		t.Errorf("%s: %s stops =\n%s, want\n%s", step, strings.Join(hows, ", "), line, want)
+	}
+}
+
+// liveStops are the stops the reads of website's live branches answer for ACME-1's, by the read.
+func (f *stageFixture) liveStops(ctx context.Context, t *testing.T, id uuid.UUID) map[string]*code.BranchStops {
+	t.Helper()
+	got := map[string]*code.BranchStops{}
+	b, err := f.cs.Branch(ctx, f.website.ID, "acme-1-login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got["the branch's"] = b.Stops
+	branches, err := f.cs.Branches(ctx, f.website.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, listed := range branches {
+		if listed.ID == id {
+			got["the listed branch's"] = listed.Stops
+		} else if listed.Stops != nil {
+			t.Errorf("%s has stops, want none for main", listed.Name)
+		}
+	}
+	open, err := f.cs.OpenBranches(ctx, []uuid.UUID{f.website.ID}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got["the open branch's"] = b.Stops // which a merged branch isn't
+	for _, listed := range open {
+		got["the open branch's"] = listed.Stops
+	}
+	return got
+}
+
+// archivedStops are the stops the reads of website's archived branches answer for ACME-1's, by the read.
+func (f *stageFixture) archivedStops(ctx context.Context, t *testing.T, id uuid.UUID) map[string]*code.BranchStops {
+	t.Helper()
+	got := map[string]*code.BranchStops{}
+	b, err := f.cs.ArchivedBranch(ctx, f.website.ID, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got["the archived branch's"] = b.Stops
+	list, err := f.cs.ArchivedBranches(ctx, f.website.ID, code.ArchivedFilter{}, code.ArchivedCursor{}, 10)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("ArchivedBranches() = %d, %v; want one", len(list), err)
+	}
+	got["the listed archived branch's"] = list[0].Stops
+	return got
+}
+
+// TestBranchStopsToLive takes a branch from its push to production, and archives it, and checks at each step that its
+// own reads and its issue's answer the same stops, to a member and to a visitor, who reads neither the merge queue nor
+// an agent at work.
+func TestBranchStopsToLive(t *testing.T) {
+	t.Parallel()
+	f := newStopsFixture(t)
+	ctx := context.Background()
+	const preview, production = "[previews https://acme-1-login.example.com]", "[production https://shop.example.com]"
+	for _, step := range []struct {
+		name, want string
+		// visitorWant is what a visitor reads instead, "" for the same but the queue.
+		visitorWant string
+		act         func()
+	}{
+		{name: "pushed", act: func() {
+			p := pushOf(f.website.ID, f.max, "pack-2", []git.RefUpdate{created("acme-1-login", shaB)}, commit(shaB, person("Max", "max@example.com"), shaA))
+			p.Facts, p.MayMerge, p.Settings = []git.Facts{{Branch: "acme-1-login", Ahead: 3}}, true, []git.TipSettings{tip(t, "acme-1-login", "blob-1", stopsFile)}
+			f.recordPush(t, p)
+		}, want: "at checks, push done 3, checks not_started 0/1, preview running " + preview + ", live not_started " + production + ", review waiting 0/1, queue not_started"},
+		{name: "built", act: func() {
+			if _, err := f.cs.SetAnnotation(ctx, f.olivia, f.website.ID, shaB, code.AnnotationInput{Name: "ci/build", Status: code.AnnotationSuccessful}); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "at review, push done 3, checks done 1/1, preview running " + preview + ", live not_started " + production + ", review waiting 0/1, queue not_started"},
+		{name: "previewed", act: func() { f.deliverMain(t) },
+			want: "at review, push done 3, checks done 1/1, preview done " + preview + ", live not_started " + production + ", review waiting 0/1, queue not_started"},
+		{name: "approved", act: func() { f.review(t, f.olivia) },
+			want: "at queue, push done 3, checks done 1/1, preview done " + preview + ", live not_started " + production + ", review done 1/1 by Olivia, queue waiting"},
+		{name: "queued", act: func() {
+			if _, _, err := f.cs.EnableAutoMerge(ctx, code.MergeHolder{Principal: auth.Principal{ID: f.max}}, f.website.ID, "acme-1-login", 0, ""); err != nil {
+				t.Fatal(err)
+			}
+		}, want: "at queue, push done 3, checks done 1/1, preview done " + preview + ", live not_started " + production + ", review done 1/1 by Olivia, queue running #1"},
+		{name: "merged", act: func() {
+			p := pushOf(f.website.ID, f.max, "", []git.RefUpdate{{Name: "refs/heads/main", Old: shaA, New: shaB}})
+			p.Brought = []git.Brought{{Branch: git.DefaultBranch, Heads: []git.Head{{Branch: "acme-1-login", SHA: shaB}}}}
+			p.Facts, p.MayMerge, p.Settings = []git.Facts{{Branch: "acme-1-login"}}, true, []git.TipSettings{tip(t, "main", "blob-1", stopsFile)}
+			p.Requirements = stopsRequirements
+			f.recordPush(t, p)
+		}, want: "at live, push done 3, checks done 1/1, preview done " + preview + ", live running " + production + ", review done 1/1 by Olivia, queue done by Max",
+			visitorWant: "at live, push done 3, checks done 1/1, preview done " + preview + ", live running " + production + ", review done 1/1 by Olivia, queue done by Max"},
+		{name: "delivered", act: func() { f.deliverMain(t) },
+			want:        "at live, push done 3, checks done 1/1, preview done " + preview + ", live done " + production + ", review done 1/1 by Olivia, queue done by Max",
+			visitorWant: "at live, push done 3, checks done 1/1, preview done " + preview + ", live done " + production + ", review done 1/1 by Olivia, queue done by Max"},
+		{name: "archived", act: func() { f.archive(t) },
+			want:        "at live, push done 3, checks done 1/1, preview done torn down, live done " + production + ", review done 1/1 by Olivia, queue done by Max",
+			visitorWant: "at live, push done 3, checks done 1/1, preview done torn down, live done " + production + ", review done 1/1 by Olivia, queue done by Max"},
+	} {
+		step.act()
+		f.checkStops(ctx, t, step.name, step.want)
+		if step.visitorWant == "" {
+			withoutQueue, _, _ := strings.Cut(step.want, ", queue ")
+			step.visitorWant = withoutQueue + ", no queue"
+		}
+		f.checkStops(auth.AsVisitor(ctx), t, step.name+", to a visitor", step.visitorWant)
+	}
+}
+
+// TestBranchStopsReader checks that a branch's stops name the agent that reads its head to a member, and that a visitor
+// reads that it is being read and not by whom.
+func TestBranchStopsReader(t *testing.T) {
+	t.Parallel()
+	f := newJobsFixture(t)
+	s := newReviewing(t, f, "scout", true, git.ReviewRequirements{Approvals: 1})
+	s.push(git.ZeroSHA, shaC, 1)()
+	s.run()
+	ctx := context.Background()
+	for visiting, want := range map[bool]code.ReviewStop{
+		false: {State: code.StopRunning, RequiredCount: 1, By: &code.Principal{ID: s.agent.ID, DisplayName: s.agent.Name, Username: s.agent.Name}},
+		true:  {State: code.StopRunning, RequiredCount: 1},
+	} {
+		readCtx := ctx
+		if visiting {
+			openToVisitors(t, f.gitFixture)
+			readCtx = auth.AsVisitor(ctx)
+		}
+		b, err := f.c.Branch(readCtx, f.website.ID, "feature")
+		if err != nil || b.Stops == nil || !reflect.DeepEqual(b.Stops.Review, want) || b.Stops.At != code.StopReview || (b.Stops.Queue == nil) != visiting {
+			t.Errorf("visiting %t: Branch() = %+v, %v; want at review, its review %+v", visiting, b.Stops, err, want)
+		}
+	}
+}
+
+// TestBranchStopsTakenOutOfQueue checks that a branch's stops say why the merge queue took it out, until its next push.
+func TestBranchStopsTakenOutOfQueue(t *testing.T) {
+	t.Parallel()
+	f := newAutoMergeFixture(t)
+	ctx := context.Background()
+	if _, err := f.enable(ctx, auth.Principal{ID: f.olivia}, "feature", 0, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.pass(t)
+	front, claimed, err := f.c.ClaimQueueFront(ctx, time.Now().Add(time.Minute))
+	if err != nil || !claimed {
+		t.Fatalf("ClaimQueueFront() = %t, %v", claimed, err)
+	}
+	if err := f.c.EndAutoMerge(ctx, front.Merge, code.AutoMergeRefused, "Merging would conflict"); err != nil {
+		t.Fatal(err)
+	}
+	queue := func() code.QueueStop {
+		b, err := f.c.Branch(ctx, f.website.ID, "feature")
+		if err != nil || b.Stops == nil || b.Stops.Queue == nil {
+			t.Fatalf("Branch() = %+v, %v; want its queue", b.Stops, err)
+		}
+		return *b.Stops.Queue
+	}
+	if got, want := queue(), (code.QueueStop{State: code.StopFailed, Message: "Merging would conflict"}); got != want {
+		t.Errorf("the queue = %+v, want %+v", got, want)
+	}
+	p := pushOf(f.website.ID, f.olivia, "pack-3", []git.RefUpdate{{Name: "refs/heads/feature", Old: shaB, New: shaC}}, commit(shaC, person("Ada Author", "ada@example.com"), shaB))
+	p.Facts, p.MayMerge = []git.Facts{{Branch: "feature", Ahead: 2}}, true
+	f.push(t, p)
+	if got, want := queue(), (code.QueueStop{State: code.StopNotStarted}); got != want {
+		t.Errorf("the queue after another push = %+v, want %+v", got, want)
+	}
+}
+
+// TestBranchStopsOfArchivedUnmerged checks that a branch archived without a merge keeps its stops for a member and has
+// none for a visitor, and that the branch pushed under its name later has none of its environments.
+func TestBranchStopsOfArchivedUnmerged(t *testing.T) {
+	t.Parallel()
+	f := newStopsFixture(t)
+	ctx := context.Background()
+	push := func(sha, pack string) {
+		p := pushOf(f.website.ID, f.max, pack, []git.RefUpdate{created("acme-1-login", sha)}, commit(sha, person("Max", "max@example.com"), shaA))
+		p.Facts, p.MayMerge, p.Settings = []git.Facts{{Branch: "acme-1-login", Ahead: 1}}, true, []git.TipSettings{tip(t, "acme-1-login", "blob-1", stopsFile)}
+		f.recordPush(t, p)
+	}
+	push(shaB, "pack-2")
+	f.deliverMain(t)
+	f.archive(t)
+	f.checkStops(ctx, t, "archived", "at checks, push done 1, checks not_started 0/1, preview done torn down, live skipped, review not_started 0/1, queue skipped")
+	f.checkStops(auth.AsVisitor(ctx), t, "archived, to a visitor", "none")
+	push(shaC, "pack-3")
+	b, err := f.cs.Branch(ctx, f.website.ID, "acme-1-login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "at checks, push done 1, checks not_started 0/1, preview running [previews https://acme-1-login.example.com], live not_started [production https://shop.example.com], review waiting 0/1, queue not_started"
+	if line := f.stopsLine(b.Stops); line != want {
+		t.Errorf("the next branch of its name has stops\n%s, want\n%s", line, want)
+	}
+}

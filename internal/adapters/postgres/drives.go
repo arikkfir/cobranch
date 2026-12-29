@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -328,6 +329,37 @@ func (s *IssueStore) DefaultHead(ctx context.Context, repoID uuid.UUID) (string,
 type agentWorkReader interface {
 	IssueTasks(ctx context.Context, issueIDs []uuid.UUID) ([]queries.IssueTasksRow, error)
 	IssueDrives(ctx context.Context, issueIDs []uuid.UUID) ([]queries.IssueDrivesRow, error)
+}
+
+// issueWorkReader reads the work on issues: a scope, or a transaction's queries.
+type issueWorkReader interface {
+	agentWorkReader
+	stopsReader
+}
+
+// withWork sets the work on each of list: what an agent does on it, and how far each branch linked to it got on its way
+// to live.
+func withWork(ctx context.Context, q issueWorkReader, list []issues.Issue) error {
+	if err := withAgentWork(ctx, q, list); err != nil {
+		return err
+	}
+	var ids []uuid.UUID
+	for _, issue := range list {
+		for _, b := range issue.Branches {
+			ids = append(ids, b.ID)
+		}
+	}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	stops, err := branchStopsOf(ctx, q, slices.Compact(ids)) // a branch may be linked to several of them
+	if err != nil {
+		return err
+	}
+	for _, issue := range list {
+		for i := range issue.Branches {
+			issue.Branches[i].Stops = stops[issue.Branches[i].ID]
+		}
+	}
+	return nil
 }
 
 // withAgentWork sets on each of list whose assignee is an agent the newest task it gave the agent on it and its live

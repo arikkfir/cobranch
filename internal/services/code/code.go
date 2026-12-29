@@ -131,6 +131,8 @@ type Branch struct {
 	// AutoMergeEnded is why and when its auto-merge last went off, until it is turned on again; nil when it never
 	// went off, and for a visitor.
 	AutoMergeEnded *AutoMergeEnded
+	// Stops are how far it got on its way to live; nil for the default branch.
+	Stops *BranchStops
 }
 
 // Merge is a merge of a branch into its base that a push made: the head it brought in, the base's tip it was made

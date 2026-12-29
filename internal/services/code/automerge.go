@@ -78,6 +78,11 @@ const (
 	AutoMergeEjected AutoMergeReason = "ejected"
 )
 
+// Refuses reports whether r is a merge that was tried and didn't go through, rather than someone's choice.
+func (r AutoMergeReason) Refuses() bool {
+	return r == AutoMergeEjected || r == AutoMergeRefused || r == AutoMergeHolderCannotMerge
+}
+
 // AutoMergeEnded is why and when a branch's auto-merge last went off, until it is turned on again: who stopped it
 // (who turned it off, pushed, merged or archived it, or the holder whose merge it couldn't make; nil once they are
 // gone), the head a push moved the branch to or a merge took in, and the refusal or the reason for the holder.

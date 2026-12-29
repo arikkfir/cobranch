@@ -17,6 +17,7 @@ import (
 
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
 )
 
@@ -143,10 +144,17 @@ type Repository struct {
 // BranchSummary is a branch linked to an issue, as the issue itself and the lists of issues show it: its repository, by
 // ID and slug, its name, whether it was deleted since, and how far it got.
 type BranchSummary struct {
+	ID uuid.UUID
+	// Number is its running number in its repository, which it keeps once it is deleted.
+	Number     int
 	Repository Repository
 	Name       string
-	Deleted    bool
-	Stage      Stage
+	// Status is where it stands as a request to merge, empty until a push works it out.
+	Status  string
+	Deleted bool
+	Stage   Stage
+	// Stops are how far it got on its way to live; nil for main, and for a visitor when it was deleted unmerged.
+	Stops *code.BranchStops
 }
 
 // Issue is a piece of an organization's work, or an epic, which holds the issues of a large one.

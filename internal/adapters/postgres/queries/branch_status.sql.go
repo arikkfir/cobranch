@@ -302,19 +302,22 @@ func (q *Queries) DeleteMergeRequirements(ctx context.Context, repoID uuid.UUID)
 }
 
 const incomingBranches = `-- name: IncomingBranches :many
-SELECT name, head, base, status, checks FROM branches WHERE repo_id = $1 AND name = ANY ($2::text[]) AND archived_at IS NULL
+SELECT id, name, head, base, ahead, status, checks FROM branches WHERE repo_id = $1 AND name = ANY ($2::text[]) AND archived_at IS NULL
 `
 
 type IncomingBranchesRow struct {
+	ID     uuid.UUID
 	Name   string
 	Head   string
 	Base   *string
+	Ahead  *int32
 	Status *string
 	Checks []byte
 }
 
 // IncomingBranches finds those of a repository's live branches that names name, as a push into a branch with merge
-// requirements finds them before it applies: their heads, bases, status and checks.
+// requirements finds them before it applies: their IDs, heads, bases, status and checks, and how many commits their base
+// lacks.
 func (q *Queries) IncomingBranches(ctx context.Context, repoID uuid.UUID, names []string) ([]IncomingBranchesRow, error) {
 	rows, err := q.db.Query(ctx, incomingBranches, repoID, names)
 	if err != nil {
@@ -325,9 +328,11 @@ func (q *Queries) IncomingBranches(ctx context.Context, repoID uuid.UUID, names 
 	for rows.Next() {
 		var i IncomingBranchesRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.Name,
 			&i.Head,
 			&i.Base,
+			&i.Ahead,
 			&i.Status,
 			&i.Checks,
 		); err != nil {

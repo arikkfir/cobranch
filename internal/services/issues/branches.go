@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/orgs"
 	"cobranch.dev/internal/services/repos"
@@ -59,15 +60,18 @@ const (
 )
 
 // LinkedBranch is a branch linked to an issue, as the issue's page lists it: its repository, its name, its head and
-// its status as a request to merge, empty until a push works it out, whether it was deleted since, its stage, and its
-// link.
+// its status as a request to merge, empty until a push works it out, whether it was deleted since, its stage, how far
+// it got on its way to live, as BranchSummary has it, and its link.
 type LinkedBranch struct {
+	ID         uuid.UUID
+	Number     int
 	Repository Repository
 	Name       string
 	Head       string
 	Status     string
 	Deleted    bool
 	Stage      Stage
+	Stops      *code.BranchStops
 	Verb       Verb
 	LinkOrigin LinkOrigin
 	VerbOrigin VerbOrigin
