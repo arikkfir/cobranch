@@ -17,11 +17,12 @@ const classed = (component, layoutClass) => component + (layoutClass ? " " + lay
 // menuItem is a Menu item, a row of a menu: words, or a Pill in their place, after the icon glyph names or lead, a Status
 // icon or an avatar, with tail at its end, a count, a state or a Key. It is a link where its attributes hold an href, and otherwise a button. danger is for what
 // can't be undone. With checked, true, false or "mixed", it is a choice, one of several where several may be checked, and
-// its mark says so. why locks it: it stays, does nothing, and says why under its words.
-export function menuItem(words, { glyph, lead = glyph ? icon(glyph) : null, tail, danger = false, checked, several = false, why, class: layoutClass, ...attrs } = {}) {
+// its mark says so. why locks it: it stays, does nothing, and says why under its words. With keepsOpen its menu stays open
+// as it is taken, for one that has its menu drawn again.
+export function menuItem(words, { glyph, lead = glyph ? icon(glyph) : null, tail, danger = false, checked, several = false, why, keepsOpen = false, class: layoutClass, ...attrs } = {}) {
   const isChoice = checked !== undefined, line = h("span", { class: "menu-item-words" }, words);
   const row = h(attrs.href ? "a" : "button", { class: classed("menu-item" + (danger ? " menu-item-danger" : ""), layoutClass), ...(attrs.href ? {} : { type: "button" }),
-    role: isChoice ? (several ? "menuitemcheckbox" : "menuitemradio") : "menuitem", ...(attrs.title ? {} : cutWords(line)), ...attrs },
+    role: isChoice ? (several ? "menuitemcheckbox" : "menuitemradio") : "menuitem", "data-keeps-open": keepsOpen ? "" : null, ...(attrs.title ? {} : cutWords(line)), ...attrs },
   lead, h("span", { class: "menu-item-text" }, line), tail ? h("span", { class: "menu-item-tail" }, tail) : null, isChoice ? h("span", { class: "menu-item-mark" }) : null);
   if (isChoice) showChecked(row, checked);
   if (why) lockItem(row, why);
@@ -71,14 +72,15 @@ export const popover = (name, content, { class: layoutClass } = {}) => h("div", 
 // nameOf is what a button is called.
 const nameOf = (button) => button.getAttribute("aria-label") || button.textContent;
 
-// menuButton makes button open a Menu under it of what rows answers, as it opens: rows, a promise of them, for those read
-// first, or nothing, when there is none to open. name says what the menu is of where the button doesn't. The rest is how
-// it opens (opens in lib/menu.js): align, hover and onClose.
-export function menuButton(button, rows, { name, ...opening } = {}) {
-  const draw = (drawn) => (drawn ? menu(name || nameOf(button), drawn) : null);
+// menuButton makes button, or a link, open a Menu under it of what rows answers, as it opens: rows, a promise of them, for
+// those read first, or nothing, when there is none to open. rows is given what has it asked again while its menu is open.
+// name says what the menu is of where the button doesn't, and class is the menu's. The rest is how it opens (opens in
+// lib/menu.js): align, gap, maxHeight, hover and onClose.
+export function menuButton(button, rows, { name, class: layoutClass, ...opening } = {}) {
+  const draw = (drawn) => (drawn ? menu(name || nameOf(button), drawn, { class: layoutClass }) : null);
   button.setAttribute("aria-haspopup", "menu");
-  return opens(button, () => {
-    const drawn = rows();
+  return opens(button, (redraw) => {
+    const drawn = rows(redraw);
     return drawn instanceof Promise ? drawn.then(draw) : draw(drawn);
   }, opening);
 }

@@ -36,6 +36,7 @@ for (const { name, drawn, markup } of [
   { name: "a Menu item that is a choice of some alone", drawn: menuItem("Bug", { checked: "mixed", several: true }), markup: `<button class="menu-item" type="button" role="menuitemcheckbox" aria-checked="mixed">${words("Bug")}${mark("minus")}</button>` },
   { name: "a Menu item that can't be taken now, and why", drawn: menuItem("Archive", { why: "It is main." }),
     markup: `<button class="menu-item" type="button" role="menuitem" aria-disabled="true"><span class="menu-item-text"><span class="menu-item-words">Archive</span><span class="menu-item-why">It is main.</span></span></button>` },
+  { name: "a Menu item that leaves its menu open", drawn: menuItem("Try again", { keepsOpen: true }), markup: `<button class="menu-item" type="button" role="menuitem" data-keeps-open="">${words("Try again")}</button>` },
   { name: "a Menu item that its page lays out", drawn: menuItem("Rename", { class: "row-pick", title: "Names it anew" }), markup: `<button class="menu-item row-pick" type="button" role="menuitem" title="Names it anew">${words("Rename")}</button>` },
   { name: "a Menu heading, which its group is named after", drawn: menuGroup("Built in", [menuDivider()]),
     markup: `<div role="group" aria-label="Built in"><div class="menu-heading" role="presentation">Built in</div><hr class="menu-divider"></hr></div>` },

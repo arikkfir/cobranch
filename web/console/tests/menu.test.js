@@ -6,8 +6,8 @@ import { beforeEach, test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu, handOver, openOver, place } from "../public/assets/lib/menu.js";
-import { secondaryButton, segmentedControl } from "../public/assets/lib/ui/actions.js";
-import { menu, menuButton, menuItem, openPopover, popoverButton } from "../public/assets/lib/ui/overlay.js";
+import { ghostButton, secondaryButton, segmentedControl } from "../public/assets/lib/ui/actions.js";
+import { choicesButton, menu, menuButton, menuItem, openPopover, popoverButton } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
 document.documentElement.clientWidth = 1200;
@@ -220,6 +220,155 @@ test("a menu that opens on a hover does so without the focus, and closes once th
   assert.equal(shown().getAttribute("aria-label"), "Sort", "it takes no other's place");
 });
 
+test("the mouse crosses the gap to a menu that opened on a hover over a bridge, which goes with it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const more = Object.assign(menuButton(secondaryButton("More"), () => [menuItem("Rename")], { hover: true, gap: 12 }), { left: 100, top: 20, offsetWidth: 80, offsetHeight: 36 });
+  const bridge = () => body.querySelector(".app-popover-bridge");
+  body.append(more);
+  more.click();
+  assert.equal(bridge(), null, "one that a click opened stays without");
+  closeMenu();
+  fire(more, "pointerenter", { pointerType: "mouse" });
+  t.mock.timers.tick(100);
+  Object.assign(shown(), { left: 60, top: 68, offsetWidth: 160, offsetHeight: 200 });
+  fire(window, "resize");
+  assert.deepEqual(["left", "top", "width", "height"].map((side) => bridge().style[side]), ["60px", "56px", "160px", "12px"], "as wide as both");
+  fire(bridge(), "pointerover");
+  fire(bridge(), "pointerdown");
+  t.mock.timers.tick(1000);
+  assert.ok(shown(), "the mouse may rest there, or press");
+  fire(after, "pointerover");
+  t.mock.timers.tick(200);
+  assert.deepEqual([shown(), bridge()], [null, null]);
+});
+
+test("a menu's rows are drawn again in place, and the one that had the focus keeps it", async (t) => {
+  const issue = (words, href) => menuItem(words, { href });
+  const reading = [issue("All issues", "/issues"), issue("Rotate keys", "/issues/61"), menuItem("New issue")];
+  const cases = [
+    { name: "by where it leads", focused: "Rotate keys", next: [issue("All issues", "/issues"), issue("Show pushes", "/issues/42"), issue("Rotate API keys", "/issues/61"), menuItem("New issue")], want: "Rotate API keys" },
+    { name: "by what it says, where it leads nowhere", focused: "New issue", next: [issue("All issues", "/issues"), menuItem("New issue")], want: "New issue" },
+    { name: "the menu itself, once it is gone", focused: "Rotate keys", next: [issue("All issues", "/issues"), menuItem("New issue")], want: "Issues" },
+  ];
+  for (const { name, focused, next, want } of cases) {
+    await t.test(name, () => {
+      closeMenu();
+      let rows = reading, redraw;
+      const button = menuButton(secondaryButton("Issues"), (again) => { redraw = again; return rows; });
+      body.append(button);
+      button.click();
+      const el = shown();
+      el.querySelectorAll(".menu-item").find((row) => row.textContent === focused).focus();
+      rows = next;
+      redraw();
+      assert.deepEqual([shown() === el, el.querySelectorAll(".menu-item").length], [true, next.length]);
+      assert.equal(document.activeElement === el ? el.getAttribute("aria-label") : focusedWords(), want);
+    });
+  }
+});
+
+test("only the opening that a menu's rows were read for has them drawn again", async () => {
+  const redraws = [];
+  let count = 0;
+  const button = menuButton(secondaryButton("Issues"), (redraw) => { redraws.push(redraw); return [menuItem("Issue " + ++count)]; }, { hover: true });
+  body.append(button);
+  button.click();
+  after.focus();
+  redraws[0]();
+  assert.deepEqual([shown(), count], [null, 1], "closed meanwhile");
+  button.click();
+  redraws[0]();
+  assert.equal(shown().textContent, "Issue 2", "opened again since");
+  redraws[1]();
+  assert.equal(shown().textContent, "Issue 3");
+  closeMenu();
+  const read = menuButton(secondaryButton("Agents"), (redraw) => { redraws.push(redraw); return Promise.resolve([menuItem("Agent " + ++count)]); });
+  body.append(read);
+  read.click();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(shown().textContent, "Agent 4");
+  redraws.at(-1)();
+  closeMenu();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(shown(), null, "closed while its rows were read again");
+});
+
+test("a row that has its menu drawn again leaves it open", () => {
+  let isFailed = true;
+  const button = menuButton(secondaryButton("Issues"), (redraw) => (isFailed ? menuItem("Try again", { keepsOpen: true, onclick: () => { isFailed = false; redraw(); } }) : menuItem("All issues")));
+  body.append(button);
+  button.click();
+  document.activeElement.click();
+  assert.deepEqual([shown().textContent, document.activeElement === shown()], ["All issues", true]);
+  pressKey("ArrowDown");
+  assert.equal(focusedWords(), "All issues");
+});
+
+test("a link's menu opens beside where the link leads", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const followed = [];
+  const heard = (e) => { if (e.target.closest("a")) followed.push(e.defaultPrevented); };
+  document.addEventListener("click", heard);
+  t.after(() => document.removeEventListener("click", heard));
+  const place = menuButton(ghostButton("Issues", { href: "/acme/issues" }), () => [menuItem("All issues", { href: "/acme/issues" }), menuItem("Epics")], { hover: true });
+  const press = (pointerType, detail = 1) => { if (pointerType) fire(place, "pointerdown", { pointerType }); fire(place, "click", { detail }); };
+  const rest = () => { fire(place, "pointerenter", { pointerType: "mouse" }); t.mock.timers.tick(100); };
+  const cases = [
+    { name: "a click leads there, and opens nothing", act: () => press("mouse"), followed: [false], open: false },
+    { name: "Enter too", act: () => press(null, 0), followed: [false], open: false },
+    { name: "a click before the mouse has rested opens nothing later", act: () => { fire(place, "pointerenter", { pointerType: "mouse" }); press("mouse"); t.mock.timers.tick(100); }, followed: [false], open: false },
+    { name: "a click closes what the hover opened, and leads there", act: () => { rest(); press("mouse"); }, followed: [false], open: false },
+    { name: "a finger's first tap opens its menu on its first row", act: () => press("touch"), followed: [], open: true, focused: "All issues" },
+    { name: "the next leads there", act: () => { press("touch"); press("touch"); }, followed: [false], open: false },
+    { name: "Enter leads there after a finger's press that came to nothing", act: () => { fire(place, "pointerdown", { pointerType: "touch" }); press(null, 0); }, followed: [false], open: false },
+    { name: "the down arrow opens its menu on its first row", act: () => { place.focus(); pressKey("ArrowDown"); }, followed: [], open: true, focused: "All issues" },
+    { name: "the down arrow goes into a menu that a hover opened", act: () => { place.focus(); rest(); pressKey("ArrowDown"); }, followed: [], open: true, focused: "All issues" },
+    { name: "a hover opens its menu, and leaves the focus", act: rest, followed: [], open: true, focused: "" },
+  ];
+  for (const { name, act, followed: want, open, focused } of cases) {
+    await t.test(name, () => {
+      body.append(place);
+      act();
+      assert.deepEqual([followed.splice(0), Boolean(shown())], [want, open]);
+      if (open) assert.equal(document.activeElement === body ? "" : focusedWords(), focused);
+      if (!open || !focused) return;
+      pressKey("Escape");
+      assert.deepEqual([shown(), document.activeElement === place], [null, true]);
+    });
+  }
+});
+
+test("a hover over a link leaves what the page has open, and what was picked in it", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saved = [];
+  const labels = choicesButton(secondaryButton("Labels"), [{ id: "bug", name: "Bug" }, { id: "chore", name: "Chore" }], (added) => saved.push(added.map((c) => c.name)));
+  const place = menuButton(ghostButton("Issues", { href: "/acme/issues" }), () => [menuItem("All issues")], { hover: true });
+  body.append(place, labels);
+  labels.click();
+  document.activeElement.click();
+  const { activeElement } = document;
+  fire(place, "pointerenter", { pointerType: "mouse" });
+  t.mock.timers.tick(1000);
+  assert.deepEqual([shown().getAttribute("aria-label"), document.activeElement === activeElement, saved], ["Labels", true, []]);
+  labels.click();
+  assert.deepEqual(saved, [["Bug"]]);
+});
+
+test("the mouse goes from one place's menu to the next one's", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const places = ["Issues", "Agents"].map((name) => menuButton(ghostButton(name, { href: "/" + name }), () => [menuItem("All of them")], { hover: true }));
+  body.append(...places);
+  for (const place of places) {
+    fire(place, "pointerenter", { pointerType: "mouse" });
+    fire(place, "pointerover");
+    t.mock.timers.tick(100);
+    assert.deepEqual([body.querySelectorAll(".app-popover").length, shown().getAttribute("aria-label")], [1, place.textContent]);
+    fire(place, "pointerleave");
+  }
+});
+
 test("a busy button opens nothing", () => {
   sort.setAttribute("aria-busy", "true");
   sort.click();
@@ -266,15 +415,20 @@ test("where a menu stands", async (t) => {
     { name: "over it, where it was told to", at: { left: 400, top: 500 }, align: "above", want: { left: "400px", top: "auto", bottom: "404px", maxHeight: "488px" } },
     { name: "over it, where only that has the room", at: { left: 400, top: 800 }, want: { left: "400px", top: "auto", bottom: "104px", maxHeight: "788px" } },
     { name: "under it, where only that has the room", at: { left: 400, top: 50 }, align: "above", want: { left: "400px", top: "86px", bottom: "auto", maxHeight: "806px" } },
+    { name: "with its middle at its button's", at: { left: 400, top: 100 }, align: "center", want: { left: "310px", top: "136px", bottom: "auto", maxHeight: "756px" } },
+    { name: "as far under it as it is told", at: { left: 400, top: 100 }, room: { gap: 12 }, want: { left: "400px", top: "144px", bottom: "auto", maxHeight: "748px" } },
+    { name: "as far over it", at: { left: 400, top: 840 }, room: { gap: 12 }, want: { left: "400px", top: "auto", bottom: "72px", maxHeight: "820px" } },
+    { name: "no higher than it is told", at: { left: 400, top: 100 }, room: { maxHeight: 480 }, want: { left: "400px", top: "136px", bottom: "auto", maxHeight: "480px" } },
+    { name: "under it, where that has the room for as high as it may be", at: { left: 400, top: 750 }, room: { maxHeight: 90 }, want: { left: "400px", top: "786px", bottom: "auto", maxHeight: "90px" } },
     { name: "within the window's end", at: { left: 1080, top: 100 }, want: { left: "912px", top: "136px", bottom: "auto", maxHeight: "756px" } },
     { name: "within the window's start", at: { left: 20, top: 100 }, align: "end", want: { left: "8px", top: "136px", bottom: "auto", maxHeight: "756px" } },
   ];
-  for (const { name, at, align, want } of cases) {
+  for (const { name, at, align, room, want } of cases) {
     await t.test(name, () => {
       const el = menu("Sort", []), button = secondaryButton("Sort");
       Object.assign(el, { offsetWidth: 280, offsetHeight: 200, clientHeight: 200, scrollHeight: 200 });
       Object.assign(button, { offsetWidth: 100, offsetHeight: 32, ...at });
-      place(el, button, align);
+      place(el, button, align, room);
       const { left, top, bottom, maxHeight } = el.style;
       assert.deepEqual({ left, top, bottom, maxHeight }, want);
     });
