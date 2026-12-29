@@ -1,0 +1,14 @@
+// The words that every page's sentences share: how a sentence says a count.
+
+import { capitalized } from "../format.js";
+
+const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+// inWords is a count as a sentence says it: none as no, up to ten in words, and more in figures.
+export const inWords = (count) => words[count] ?? count.toLocaleString();
+
+// countOf is a count of what one names, or many for any other number of them: "three artifacts", "no repositories".
+export const countOf = (count, one, many = one + "s") => inWords(count) + " " + (count === 1 ? one : many);
+
+// opening is a count as a sentence starts with it: "Three artifacts".
+export const opening = (count, one, many) => capitalized(countOf(count, one, many));
