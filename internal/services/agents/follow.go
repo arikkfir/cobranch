@@ -53,7 +53,7 @@ func (s *Service) FollowAgents(ctx context.Context, v Viewer, orgID uuid.UUID) (
 
 // FollowTasks sends the page of the organization's tasks that Tasks answers for the filter and limit at once, then
 // again each time it changes (a task assigned, started, ended or cancelled, or what one spent), until ctx ends or a
-// read fails, and then closes the channel. The Agents and Activity pages and the sidebar follow the tasks at work.
+// read fails, and then closes the channel. The Agents and Activity pages and the Agents menu follow the tasks at work.
 func (s *Service) FollowTasks(ctx context.Context, v Viewer, orgID uuid.UUID, f TaskFilter, limit int) (<-chan TaskPage, error) {
 	ctx, span := tracer.Start(ctx, "agents.Service.FollowTasks", onOrg(orgID))
 	defer span.End()

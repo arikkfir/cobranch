@@ -269,7 +269,7 @@ func (s *Service) saved(ctx context.Context, v Viewer, orgID uuid.UUID, key stri
 	return view, nil
 }
 
-// Pin pins one of the organization's saved views for v, which the Console shows under Issues in the sidebar. It takes
+// Pin pins one of the organization's saved views for v, which the Console shows in the Issues menu. It takes
 // a saved view v reads, and no visitor. A built-in view always shows there, so it is ErrBuiltInView.
 func (s *Service) Pin(ctx context.Context, v Viewer, orgID uuid.UUID, key string) (View, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.Pin")

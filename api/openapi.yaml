@@ -6810,7 +6810,7 @@ paths:
     put:
       operationId: pinIssueView
       summary: >-
-        Pins one of the organization's saved views for the viewer, which the Console shows under Issues in the sidebar.
+        Pins one of the organization's saved views for the viewer, which the Console shows in the Issues menu.
         It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows there, so it has no
         pin. Pinning a view again changes nothing.
       parameters:
