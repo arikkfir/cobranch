@@ -125,7 +125,7 @@ function misplacedParts(isPhone) {
   const [island, header, bar] = [".app-wide .island", ".app-phone .phone-header", ".app-phone .phone-bar"].map((selector) => shownBoxes(selector)[0]);
   const parts = { island: [island, !isPhone], "phone's header": [header, isPhone], "phone's bar": [bar, isPhone] };
   const problems = !document.querySelector(".app-wide") ? [] : Object.entries(parts).filter(([, [box, isExpected]]) => !box === isExpected).map(([name, [box]]) => `${box ? "shows" : "lacks"} the ${name}`);
-  const conversationCount = shownBoxes(".app-conversation").length, askBarCount = shownBoxes(".app-ask-bar > .ask-bar, .app-phone .ask-button").length;
+  const conversationCount = shownBoxes(".app-conversation").length, askBarCount = shownBoxes(".app-ask-bar > .ask-bar, .app-phone .ask-button[aria-expanded=false]").length;
   if (shownBoxes(':is(.app-wide, .app-phone) [aria-label="Conversation"][aria-pressed]').length && conversationCount + askBarCount !== 1) problems.push(`shows ${conversationCount} conversations and ${askBarCount} ask bars`);
   const top = (island ?? header)?.bottom ?? 0, bottom = bar?.top ?? innerHeight;
   return problems.concat(shownBoxes(".issue-panel").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"));
