@@ -92,7 +92,7 @@
   .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--sticky-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
     box-shadow: var(--shadow-floating); }
 }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .issues-filters { flex-wrap: wrap; }
   .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }

@@ -154,7 +154,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
    mark's place. A section's icon carries a pulsing dot while one of its items is working (Working), and hovering the
    section, or moving the focus into it, opens a menu beside it: the section's Nav item, then its sub items. Labels
    stay for assistive technology. A phone always shows the sidebar whole. */
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .app:has(.app-sidebar-rail) { --sidebar-column-width: calc(var(--space-40) + 2 * var(--space-8)); }
   .app-sidebar-rail { align-items: center; }
   .app-sidebar-rail > :is(.app-sidebar-divider, .app-sidebar-nav) { align-self: stretch; }
@@ -200,7 +200,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
   .app-body:has(> .app-pane:not([hidden])) { padding-right: 0; }
   .app-pane-close { display: inline-flex; }
 }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .app { --sidebar-column-width: 0px; }
   .app-sidebar-slot { width: var(--sidebar-width); transform: translateX(-100%); }
   .app.app-sidebar-open .app-sidebar-slot { transform: none; box-shadow: var(--shadow-floating); }

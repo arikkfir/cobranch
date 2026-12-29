@@ -192,6 +192,6 @@ a.row-branch:hover { text-decoration: underline; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); min-width: 0; }
 .filters-search { flex: 1 1 200px; max-width: 320px; margin-right: auto; }
 .filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .filters-search { flex-basis: 100%; max-width: none; }
 }

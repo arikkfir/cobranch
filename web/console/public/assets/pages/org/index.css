@@ -10,7 +10,7 @@
 @media (max-width: 1199px) {
   .overview-repositories th:not(:first-child) { width: 96px; }
 }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .overview-charts { grid-template-columns: minmax(0, 1fr); }
   .overview-repositories :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(6)) { display: none; }
   .overview-repositories th:not(:first-child) { width: 112px; }
