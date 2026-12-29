@@ -134,7 +134,7 @@ test("a number alone opens the page of the branch that has it", async (t) => {
     { name: "a live branch's, at the tab and message the address names", number: "412", search: "?tab=changes", hash: "#m1",
       want: "/acme/web/branches/feature/push%20worker?tab=changes#m1" },
     { name: "an archived branch's, by its ID", number: "7", want: "/acme/web/archived/b7" },
-    { name: "the repository's branches, for a number none has", number: "99", status: 404, want: "/acme/web" },
+    { name: "the repository's home, for a number no branch has", number: "99", status: 404, want: "/acme/web" },
   ];
   const { fetch } = globalThis;
   for (const c of cases) {
