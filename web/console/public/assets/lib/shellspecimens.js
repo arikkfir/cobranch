@@ -81,7 +81,12 @@ const named = (state) => {
 };
 const header = (held) => over(phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
 const phonePlaces = without("Artifacts");
-const bar = (currentHref) => over(phoneBar({ places: phonePlaces, currentHref }).el, { class: "specimens-phone specimens-phone-foot" });
+// bar is the Phone bar at currentHref, and with place, by its href, its menu open.
+function bar(currentHref, place) {
+  const { el } = phoneBar({ places: phonePlaces, currentHref });
+  if (place) el.querySelector(`[href="${place}"]`).setAttribute("aria-expanded", "true");
+  return over(el, { class: "specimens-phone specimens-phone-foot" });
+}
 
 // page is what scrolls under the shell: enough lines for it to, and labels to pick, whose menu a place's never closes.
 const labels = () => choicesButton(secondaryButton("Labels", { menu: true }), ["Bug", "Chore", "Feature"].map((name) => ({ id: name, name })), () => {});
@@ -144,7 +149,7 @@ export const shellSpecimens = (section) => [
       ["Cut", [{ label: "Artifacts", href: "#" }, { label: "How a delivery reaches production, from the push that starts it to the last environment" }]]].map(([name, steps, options]) => [name, boxed("specimens-crumbs", crumbTrail([{ label: "Acme", href: "#" }, ...steps], options))]))),
   section("Phone header and phone bar", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu.",
     [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"]],
-    states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })],
-      ["A visitor", header({ conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } })], ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)],
+    states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
+      ["A visitor", header({ conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } })], ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
       ["To use", over(phoneInUse(), { class: "specimens-phone", page: page() })])),
 ];

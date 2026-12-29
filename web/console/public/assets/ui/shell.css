@@ -71,7 +71,7 @@ a.crumbs-step:hover { text-decoration: underline; }
    and what else can be done there. */
 .phone-header { top: 0; right: 0; left: 0; gap: var(--space-10); height: var(--phone-header-height); padding: var(--space-14) var(--space-16) var(--space-10); }
 .phone-header > .island-start { flex: 1; gap: var(--space-2); padding: 0; }
-.phone-header :is(.island-name, .button.island-organization) { max-width: none; font: var(--text-reading-semibold); }
+.phone-header :is(.island-name, .button.island-organization) { font: var(--text-reading-semibold); }
 .phone-header-parent { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
 
 /* Phone bar: the island's places over a phone's foot, an icon each, and the current one its name too. */
