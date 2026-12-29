@@ -1,7 +1,7 @@
 import { citationLinksIn } from "./branchlinks.js";
 import { drawDiagrams, drawingWidth, markShrunkDiagrams, shrunkDiagram } from "./diagrams.js";
 import { decoded, idPrefix, selectTab } from "./mdx.js";
-import { placeIn } from "./place.js";
+import { arrival, placeIn } from "./place.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
 import { reveal, scrollTop } from "./scroll.js";
@@ -98,20 +98,19 @@ export function follow(e, frame) {
   open(url.href, "_blank", "noopener");
 }
 
-// anchoredPages are the pages that have shown a document with the anchor their address names, each its main element,
-// which the shell makes anew for each page it opens (lib/layout.js frame).
-const anchoredPages = new WeakSet();
+// anchoredArrival is the arrival (lib/place.js) whose page last showed a document with the anchor its address names.
+let anchoredArrival = null;
 
 // openAtAnchor opens the page of a rendered document's frame at the anchor the address names, if the document has it
 // and no part of the page goes by that name (lib/place.js):
-// once for each page, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
+// once for each arrival, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
 // opens at its top, so one scrolled down as the document loads is being read already, and stays. Typefaces and diagrams
 // can move the anchor until the document is drawn whole, when drawnWhole resolves. The page goes to it again then,
 // unless its reader has scrolled, which moves the page, or the frame in the window when a part around it scrolls.
 function openAtAnchor(frame, drawnWhole) {
   const page = frame.closest("main"), target = anchorTarget(frame, location.hash.slice(1));
-  if (!page || !target || anchoredPages.has(page) || placeIn(page)) return;
-  anchoredPages.add(page);
+  if (!page || !target || anchoredArrival === arrival || placeIn(page)) return;
+  anchoredArrival = arrival;
   if (scrollTop() > 0) return;
   reveal(target, "start");
   const { top } = frame.getBoundingClientRect(), pageTop = scrollTop();

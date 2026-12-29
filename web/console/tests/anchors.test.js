@@ -26,6 +26,7 @@ globalThis.ResizeObserver = class { observe() {} };
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { follow, renderedFrame } = await import("../public/assets/lib/markdown.js");
+const { arrive } = await import("../public/assets/lib/place.js");
 
 // documentIn is the frame of a rendered document in page, its page's main element, or in none, as in a dialog. top is
 // where the frame is in the window, asked is how its heading "usage" was asked into view each time, and whole draws the
@@ -63,7 +64,8 @@ test("a page opens at the anchor its address names, once", async (t) => {
   const redrawn = {}, twofold = {};
   // A page with a part of its own that has the heading's name, such as a branch's reviews over a description's Reviews.
   const parted = { contains: () => true };
-  // Each document loads in turn; opened says for each whether it takes the page to its heading.
+  // Each document loads in turn, and the reader arrives at the address before the first, or before each; opened says for
+  // each whether it takes the page to its heading.
   const cases = [
     { name: "a page's document", hash: "#usage", documents: [documentIn({})], opened: [true] },
     { name: "a heading named as its document writes it, whose id is prefixed", hash: "#usage", documents: [documentIn({}, "user-content-usage")], opened: [true] },
@@ -73,7 +75,8 @@ test("a page opens at the anchor its address names, once", async (t) => {
     { name: "a document outside the page, as a dialog's", hash: "#usage", documents: [documentIn(null)], opened: [false] },
     { name: "a document drawn again, after a line in its place", hash: "#usage", documents: [documentIn(redrawn), documentIn(redrawn)], opened: [true, false] },
     { name: "the second document of a page, when only it has the anchor", hash: "#usage", documents: [documentIn(twofold, "other"), documentIn(twofold)], opened: [false, true] },
-    { name: "the next page at the same address", hash: "#usage", documents: [documentIn({}), documentIn({})], opened: [true, true] },
+    { name: "the page drawn again at the address, as after an action on it", hash: "#usage", documents: [documentIn({}), documentIn({})], opened: [true, false] },
+    { name: "the page of another arrival at the address", hash: "#usage", arrivesAgain: true, documents: [documentIn({}), documentIn({})], opened: [true, true] },
     { name: "a page its reader scrolled before the document loaded", hash: "#usage", scrolledTo: 200, documents: [documentIn({})], opened: [false] },
   ];
   for (const c of cases) {
@@ -81,7 +84,10 @@ test("a page opens at the anchor its address names, once", async (t) => {
       location.hash = c.hash;
       document.getElementById = () => c.part || null;
       new ScrolledPage().scrollTo({ top: c.scrolledTo || 0 });
-      c.documents.forEach(({ frame }) => frame.listeners.load());
+      c.documents.forEach(({ frame }, i) => {
+        if (!i || c.arrivesAgain) arrive();
+        frame.listeners.load();
+      });
       assert.deepEqual(c.documents.map(({ asked }) => asked), c.opened.map((opened) => opened ? [{ block: "start", behavior: "auto" }] : []));
     });
   }
@@ -96,6 +102,7 @@ test("a page that opened at an anchor goes back to it once its document is drawn
   for (const c of cases) {
     await t.test(c.name, async () => {
       location.hash = "#usage";
+      arrive();
       const page = new ScrolledPage();
       const opened = documentIn({});
       opened.frame.listeners.load();
