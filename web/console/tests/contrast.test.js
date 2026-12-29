@@ -1,6 +1,7 @@
 // Tests that a change reads: what a diff and a changed document write on a tint passes WCAG AA on it, light and dark,
 // whatever ground the tint is laid on, and each tint tells what happened to what stands on it; that a code chip shows
-// on whatever holds it; and that what opens over a page reads whatever is under it. The colours are those the stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
+// on whatever holds it; and that what lies over a page reads whatever is under it. The colours are those the stylesheets
+// give, as tokens.css has them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
@@ -29,7 +30,7 @@ function contrast(...colours) {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-const sheets = { containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")) };
+const sheets = { actions: rulesOf(sourceOf("ui/actions.css")), containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")), shell: rulesOf(sourceOf("ui/shell.css")) };
 
 // tokenOf is the token that a rule of sheet, by its selector, gives property, alone or in a gradient of nothing else; for
 // one that inherits it, the token of around, the rule of what the element stands in.
@@ -146,7 +147,7 @@ test("what opens over a page lies on an opaque ground, so that nothing beneath i
 test("the text of what opens over a page passes AA, on a row pointed at or pressed too", async (t) => {
   const enabled = ':not([aria-disabled="true"])', veil = [`.menu-item:active${enabled}`, "background-image"];
   // The grounds of a row, each as what lies on the menu's own, the lowest first.
-  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"])${enabled}`, "background-color"]], pressed = [...pointed, veil];
+  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"], [aria-current="page"])${enabled}`, "background-color"]], pressed = [...pointed, veil];
   const pointedDanger = [[`.menu-item-danger:is(:hover, :active)${enabled}`, "background-color"]], pressedDanger = [...pointedDanger, veil];
   const cases = [
     { name: "a menu's row", text: ".menu-item", holder: ".menu", on: [pointed, pressed] },
@@ -172,6 +173,29 @@ test("the text of what opens over a page passes AA, on a row pointed at or press
         for (const under of [ground, ...on.map(layered)]) {
           const ratio = contrast(laidOn(colour(tokenOf("overlay", text, "color"), theme), under), under);
           assert.ok(ratio >= 4.5, "is " + ratio.toFixed(2) + " to 1");
+        }
+      });
+    }
+  }
+});
+
+test("what is written on glass passes AA whatever scrolls under it, and so does an icon", async (t) => {
+  const glass = [".island, .phone-header, .phone-bar", "background"];
+  const cases = [
+    { name: "an organization's name", text: ["shell", ".island-start > .island-name", "color"] },
+    { name: "the button of an organization's name, a place pointed at and an icon button", text: ["actions", ".button, .icon-button, .segment, .facet, .tile", "color"] },
+    { name: "a place", text: ["actions", ".button-ghost, .icon-button-soft", "color"] },
+    { name: "what a phone's page is in", text: ["shell", ".phone-header-parent", "color"] },
+    { name: "a place's icon on the phone's bar", text: ["shell", '.phone-bar-place:not([aria-current="page"])', "color"], needs: 3 },
+    { name: "an icon button", text: ["actions", ".icon-button-ghost", "color"], needs: 3 },
+  ];
+  for (const { name, text, needs = 4.5 } of cases) {
+    for (const [themeName, theme] of Object.entries({ light, dark })) {
+      await t.test(name + ", " + themeName, () => {
+        for (const beneath of [[0, 0, 0], [255, 255, 255]]) {
+          const ground = laidOn(colour(tokenOf("shell", ...glass), theme), beneath);
+          const ratio = contrast(laidOn(colour(tokenOf(...text), theme), ground), ground);
+          assert.ok(ratio >= needs, "is " + ratio.toFixed(2) + " to 1");
         }
       });
     }

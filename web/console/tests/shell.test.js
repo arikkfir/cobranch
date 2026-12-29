@@ -1,0 +1,278 @@
+// Tests of the way around (lib/ui/shell.js): what the Island, the Phone header and the Phone bar hold for whom sees them,
+// what is drawn again as the page changes and what stays, what their menus open with, and the Crumbs. How a menu opens
+// and closes is in menu.test.js. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import "./support/dom.js";
+import { mark } from "../public/assets/lib/brand.js";
+import { icon } from "../public/assets/lib/icons.js";
+import { closeMenu } from "../public/assets/lib/menu.js";
+import { iconButton } from "../public/assets/lib/ui/actions.js";
+import { menuItem } from "../public/assets/lib/ui/overlay.js";
+import { crumbTrail, island, islandMenu, latestAgent, latestFailed, latestIssue, latestLoading, latestRepository, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+
+const { body } = document;
+const shown = () => body.querySelector(".app-popover");
+const rowsOf = (el) => el.querySelectorAll("[role^=menuitem]").map((row) => row.textContent);
+const conversationButton = () => iconButton("message-square", "Conversation", { size: 36 });
+const placeOf = (el, name) => el.querySelectorAll("nav a, a.phone-bar-place").find((a) => a.textContent === name);
+
+// member is what holds for a member of an organization at Today, whose places say what each menu's rows were asked by.
+const all = [["Today", "house"], ["Issues", "circle-dot"], ["Repositories", "folder-git-2"], ["Agents", "bot"], ["Artifacts", "file"]];
+const placesOf = (names, says = "") => all.filter(([name]) => names.includes(name)).map(([name, glyph]) => ({ name, glyph, href: "/acme/" + name.toLowerCase(), ...(name === "Today" ? {} : { rows: () => menuItem("All " + name.toLowerCase() + says) }) }));
+const everyPlace = all.map(([name]) => name);
+const member = (now = {}) => ({ homeHref: "/", conversation: conversationButton(), organization: { name: "Acme", rows: () => menuItem("Settings") }, places: placesOf(everyPlace), currentHref: "/acme/today",
+  viewer: { name: "Noa Levi", rows: () => menuItem("Sign out") }, ...now });
+const visitor = (now = {}) => ({ homeHref: "/", organization: { name: "Acme" }, places: [{ name: "Repositories", href: "/acme/repositories", glyph: "folder-git-2" }], currentHref: "/acme/repositories", viewer: { signInHref: "/sign-in" }, ...now });
+
+beforeEach(() => {
+  closeMenu();
+  body.replaceChildren();
+  body.focus();
+});
+
+// pressDown opens the menu of link, or of a button, from the keyboard.
+const pressDown = (link) => { link.focus(); link.dispatchEvent({ type: "keydown", key: "ArrowDown", bubbles: true }); };
+
+// said is what el holds, in order: each link by where it leads, each button by its name, with what it opens and how it
+// stands, and the words that are neither.
+const said = (el) => el.querySelectorAll("a, button, .island-name, .phone-header-parent, .island-divider, .island-room").flatMap((part) => {
+  if (part.matches("hr")) return "|";
+  if (part.matches(".island-room")) return part.children.every((child) => child.hidden) ? "(room)" : [];
+  if (part.matches("span")) return part.closest("button") ? [] : part.textContent;
+  const name = part.getAttribute("aria-label") ?? part.textContent;
+  return [name, part.getAttribute("href") && "to " + part.getAttribute("href"), part.getAttribute("aria-haspopup") && "opens", part.getAttribute("aria-current") && "current"].filter(Boolean).join(" ");
+});
+
+test("what stands on the island and on a phone's bars, for whom", async (t) => {
+  const home = "Cobranch: home to /";
+  const hidden = conversationButton();
+  hidden.hidden = true;
+  const cases = [
+    { name: "a member's island", el: () => island(member()).el, want: [home, "Acme opens", "|", "Today to /acme/today current", "Issues to /acme/issues opens", "Repositories to /acme/repositories opens", "Agents to /acme/agents opens",
+      "Artifacts to /acme/artifacts opens", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a member who may not see the agents", el: () => island(member({ places: placesOf(["Today", "Issues"]) })).el, want: [home, "Acme opens", "|", "Today to /acme/today current", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a page with no conversation, whose button leaves its room", el: () => island(member({ conversation: hidden, places: [] })).el, want: [home, "Acme opens", "|", "(room)", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a page that is none of the places", el: () => island(member({ places: placesOf(["Issues"]), currentHref: null })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a visitor's island", el: () => island(visitor()).el, want: [home, "Acme", "|", "Repositories to /acme/repositories current", "|", "Sign in to /sign-in"] },
+    { name: "a phone's header at a place", el: () => phoneHeader(member()).el, want: [home, "Acme opens", "Conversation", "Your account, Noa Levi opens"] },
+    { name: "a phone's header inside a place", el: () => phoneHeader(member({ parent: { name: "Issues / KF-61", href: "/acme/issues" }, more: () => [] })).el, want: ["Back to Issues / KF-61 to /acme/issues", "Issues / KF-61", "Conversation", "More opens"] },
+    { name: "a phone's header inside a place with nothing else to do", el: () => phoneHeader(member({ parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Conversation"] },
+    { name: "a visitor's phone header", el: () => phoneHeader(visitor()).el, want: [home, "Acme", "Sign in to /sign-in"] },
+    { name: "a phone's bar", el: () => phoneBar(member({ places: placesOf(["Today", "Issues"]), currentHref: "/acme/issues" })).el, want: ["Today to /acme/today", "Issues to /acme/issues opens current"] },
+  ];
+  for (const { name, el, want } of cases) await t.test(name, () => assert.deepEqual(said(el()), want));
+});
+
+test("a phone's bar has an icon for each place, and its words for whoever can't see it", () => {
+  const [today, issues] = phoneBar(member({ places: placesOf(["Today", "Issues"]) })).el.children;
+  assert.deepEqual([today.firstElementChild.outerHTML, issues.firstElementChild.outerHTML], [icon("house").outerHTML, icon("circle-dot").outerHTML]);
+  assert.deepEqual([issues.textContent, issues.title], ["Issues", "Issues"]);
+});
+
+test("a move to another page marks its place, and draws nothing else again", async (t) => {
+  for (const [name, build] of Object.entries({ island, phoneBar })) {
+    await t.test(name, () => {
+      const { el, show } = build(member());
+      body.append(el);
+      const [today, issues] = ["Today", "Issues"].map((place) => placeOf(el, place));
+      const parts = el.querySelectorAll("*").length;
+      issues.focus();
+      show(member({ currentHref: "/acme/issues" }));
+      assert.deepEqual([today.getAttribute("aria-current"), issues.getAttribute("aria-current")], [null, "page"]);
+      assert.deepEqual([placeOf(el, "Issues") === issues, document.activeElement === issues, el.querySelectorAll("*").length], [true, true, parts]);
+      show(member({ currentHref: null }));
+      assert.equal(el.querySelector("[aria-current]"), null);
+    });
+  }
+});
+
+test("show draws again only what changed", async (t) => {
+  // parts are the island's that show may draw again, by a name for each.
+  const parts = { organization: ".island-start", places: "nav", viewer: ".island-end" };
+  const cases = [
+    { name: "nothing", now: {}, drawn: [] },
+    { name: "rows that a page answers anew", now: { places: placesOf(everyPlace, ", read again") }, drawn: [] },
+    { name: "the organization's name", now: { organization: { name: "Globex", rows() {} } }, drawn: ["organization"] },
+    { name: "an organization without a menu", now: { organization: { name: "Acme" } }, drawn: ["organization"] },
+    { name: "a place that is gone", now: { places: placesOf(["Today", "Issues"]) }, drawn: ["places"] },
+    { name: "the viewer signed out", now: { viewer: { signInHref: "/sign-in" } }, drawn: ["viewer"] },
+  ];
+  for (const { name, now, drawn } of cases) {
+    await t.test(name, () => {
+      const { el, show } = island(member());
+      const before = Object.values(parts).map((part) => el.querySelector(part).lastElementChild);
+      show(member(now));
+      assert.deepEqual(Object.keys(parts).filter((part, i) => el.querySelector(parts[part]).lastElementChild !== before[i]), drawn);
+    });
+  }
+  await t.test("a phone's header that goes inside a place, and back", () => {
+    const { el, show } = phoneHeader(member());
+    const start = el.firstElementChild;
+    show(member({ parent: { name: "Issues", href: "/acme/issues" } }));
+    assert.equal(el.querySelector(".phone-header-parent").textContent, "Issues");
+    show(member());
+    assert.deepEqual([el.firstElementChild === start, el.querySelector(".phone-header-parent")], [true, null]);
+  });
+});
+
+test("the focus stays where it was as what holds changes", async (t) => {
+  const elsewhere = placesOf(everyPlace).map((place) => ({ ...place, href: place.href.replace("/acme", "/globex") }));
+  const inside = { parent: { name: "Issues", href: "/acme/issues" }, more: () => [] };
+  // Each focuses the one of label, and then finds that of want, the same element where it isSame.
+  const cases = [
+    { name: "a place, beside one more", build: island, held: { places: placesOf(["Issues", "Artifacts"]) }, label: "Artifacts", now: {}, isSame: true },
+    { name: "a place, beside one less", build: phoneBar, held: {}, label: "Issues", now: { places: placesOf(["Issues"]) }, isSame: true },
+    { name: "a place, of another organization", build: island, held: {}, label: "Issues", now: { places: elsewhere } },
+    { name: "the organization's name", build: island, held: {}, label: "Acme", now: { organization: { name: "Globex", rows() {} } }, want: "Globex" },
+    { name: "the mark, beside the organization's name", build: island, held: {}, label: "Cobranch: home", now: { organization: { name: "Globex" } }, isSame: true },
+    { name: "Sign in, which leads back to another page", build: phoneHeader, held: { viewer: { signInHref: "/sign-in" } }, label: "Sign in", now: { viewer: { signInHref: "/sign-in?next=/acme" } } },
+    { name: "the avatar, once its viewer signed out", build: island, held: {}, label: "Your account, Noa Levi", now: { viewer: { signInHref: "/sign-in" } }, want: "Sign in" },
+    { name: "a phone's conversation button, going inside a place", build: phoneHeader, held: {}, label: "Conversation", now: inside, isSame: true },
+    { name: "and back", build: phoneHeader, held: inside, label: "Conversation", now: {}, isSame: true },
+    { name: "a phone's More, as the page's parent is renamed", build: phoneHeader, held: inside, label: "More", now: { ...inside, parent: { name: "Epics", href: "/acme/epics" } }, isSame: true },
+    { name: "a phone's way back", build: phoneHeader, held: inside, label: "Back to Issues", now: { parent: { name: "Epics", href: "/acme/epics" } }, want: "Back to Epics" },
+  ];
+  const labelOf = (part) => part.getAttribute("aria-label") ?? part.textContent;
+  for (const { name, build, held, label, now, want = label, isSame = false } of cases) {
+    await t.test(name, () => {
+      const conversation = conversationButton();
+      const { el, show } = build(member({ conversation, ...held }));
+      body.append(el);
+      const had = el.querySelectorAll("a, button").find((part) => labelOf(part) === label);
+      // As in a browser, one that is taken out loses the focus, wherever it is put.
+      let blurCount = 0;
+      const { remove } = had;
+      had.remove = () => { blurCount++; remove.call(had); };
+      had.focus();
+      show(member({ conversation, ...now }));
+      assert.deepEqual([labelOf(document.activeElement), document.activeElement === had, blurCount], [want, isSame, isSame ? 0 : 1]);
+    });
+  }
+});
+
+test("an open menu stays as what holds changes, and closes with what it opened from", async (t) => {
+  const closed = [];
+  const places = (names) => placesOf(names).map((place) => ({ ...place, onClose: () => closed.push(place.name) }));
+  const held = () => member({ places: places(["Issues", "Agents"]), organization: { name: "Acme", rows: () => menuItem("Settings"), onClose: () => closed.push("Acme") }, viewer: { name: "Noa Levi", rows: () => menuItem("Sign out"), onClose: () => closed.push("Noa Levi") } });
+  const cases = [
+    { name: "with one place more", label: "Issues", now: { places: places(everyPlace) }, stays: true, focus: "All issues" },
+    { name: "with another place gone", label: "Issues", now: { places: places(["Issues"]) }, stays: true, focus: "All issues" },
+    { name: "its place gone", label: "Issues", now: { places: places(["Agents"]) }, focus: "" },
+    { name: "the organization renamed", label: "Acme", now: { organization: { name: "Globex", rows() {} } }, focus: "Globex" },
+    { name: "the viewer signed out", label: "Your account, Noa Levi", now: { viewer: { signInHref: "/sign-in" } }, focus: "Sign in" },
+  ];
+  for (const { name, label, now, stays = false, focus } of cases) {
+    await t.test(name, () => {
+      closed.length = 0;
+      const { el, show } = island(held());
+      body.append(el);
+      const opener = el.querySelectorAll("a, button").find((part) => (part.getAttribute("aria-label") ?? part.textContent) === label);
+      pressDown(opener);
+      const menu = shown();
+      show({ ...held(), ...now });
+      assert.deepEqual([shown() === menu, opener.isConnected && opener.getAttribute("aria-expanded") === "true", closed], [stays, stays, stays ? [] : [label.split(", ").at(-1)]]);
+      assert.equal(document.activeElement === body ? "" : document.activeElement.textContent, focus);
+      if (!stays) return;
+      document.activeElement.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+      assert.equal(document.activeElement === opener, true);
+    });
+  }
+  await t.test("its place gone while its rows are read", () => {
+    let redraw;
+    const { el, show } = island(member({ places: [{ name: "Issues", href: "/acme/issues", glyph: "circle-dot", rows: (again) => { redraw = again; return latestLoading(); } }] }));
+    body.append(el);
+    pressDown(placeOf(el, "Issues"));
+    show(member({ places: [] }));
+    redraw();
+    assert.equal(shown(), null);
+  });
+  await t.test("one that a hover opened takes no focus as it closes", () => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { el, show } = island(held());
+    body.append(el);
+    placeOf(el, "Issues").dispatchEvent({ type: "pointerenter", pointerType: "mouse" });
+    t.mock.timers.tick(100);
+    assert.ok(shown());
+    show({ ...held(), places: places(["Issues"]).map((place) => ({ ...place, href: "/globex/issues" })) });
+    assert.deepEqual([shown(), document.activeElement === body], [null, true]);
+  });
+});
+
+test("a menu asks what holds as it opens, for its rows and as it closes", () => {
+  const closed = [];
+  const now = (says) => ({ places: placesOf(["Issues"], says).map((place) => ({ ...place, onClose: () => closed.push(says) })) });
+  const { el, show } = island(member(now(", first")));
+  body.append(el);
+  const issues = placeOf(el, "Issues");
+  pressDown(issues);
+  assert.deepEqual(rowsOf(shown()), ["All issues, first"]);
+  show(member(now(", second")));
+  assert.deepEqual([issues.getAttribute("aria-expanded"), rowsOf(shown())], ["true", ["All issues, first"]], "open as it was");
+  closeMenu();
+  assert.deepEqual(closed, [", second"]);
+  pressDown(issues);
+  assert.deepEqual(rowsOf(shown()), ["All issues, second"]);
+});
+
+test("where each menu of the island stands", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  document.documentElement.clientWidth = 1200;
+  t.after(() => { document.documentElement.clientWidth = 0; });
+  // Each stands by its button, from 500 to 600 and down to 66 from the window's top.
+  const cases = [
+    { name: "a place's, centred on it", button: (el) => placeOf(el, "Issues"), label: "Issues", classes: "menu island-menu app-popover", left: "550px" },
+    { name: "the organization's, from its start", button: (el) => el.querySelector(".island-organization"), label: "Acme", classes: "menu app-popover", left: "500px" },
+    { name: "the account's, to its end", button: (el) => el.querySelector(".island-account"), label: "Your account", classes: "menu app-popover", left: "600px" },
+  ];
+  for (const { name, button, label, classes, left } of cases) {
+    await t.test(name, () => {
+      const { el } = island(member());
+      body.append(el);
+      const by = Object.assign(button(el), { left: 500, top: 16, offsetWidth: 100, offsetHeight: 50 });
+      by.dispatchEvent({ type: "pointerenter", pointerType: "mouse" });
+      t.mock.timers.tick(100);
+      const { style } = shown();
+      assert.deepEqual([shown().getAttribute("aria-label"), shown().className, style.left, style.top, style.maxHeight], [label, classes, left, "78px", "480px"]);
+    });
+  }
+});
+
+test("the rows of the island's menus", async (t) => {
+  const cases = [
+    { name: "an issue, by its key and its title", row: latestIssue("KF-61", "Rotate API keys", { href: "/acme/issues/KF-61" }), words: "KF-61 Rotate API keys" },
+    { name: "a repository, by its name, who may read it and how it stands", row: latestRepository("api", { glyph: "folder-git-2", visibility: ["globe", "Public"], tail: "quiet" }), words: "apiquiet" },
+    { name: "an agent at work, by what on", row: latestAgent("Builder", { works: "fixing #412" }), words: "Builderfixing #412" },
+    { name: "an agent with nothing to do", row: latestAgent("Builder"), words: "Builderfree" },
+    { name: "the organization the viewer is in", row: organizationChoice("Acme", { current: true }), words: "AAcme", checked: "true" },
+    { name: "another of the viewer's organizations", row: organizationChoice("Globex", { href: "/globex" }), words: "GGlobex", checked: "false" },
+  ];
+  for (const { name, row, words, checked = null } of cases) await t.test(name, () => assert.deepEqual([row.textContent, row.getAttribute("aria-checked")], [words, checked]));
+  await t.test("a repository's row says who may read it", () => assert.equal(latestRepository("api", { visibility: ["lock", "Private"] }).querySelector(".icon").outerHTML, icon("lock", "Private").outerHTML));
+  await t.test("what stands in the place of its latest", () => {
+    assert.equal(latestLoading().textContent, "Loading");
+    let count = 0;
+    const [note, again] = latestFailed("The issues didn’t load", () => count++);
+    assert.deepEqual([note.textContent, again.textContent, again.hasAttribute("data-keeps-open")], ["The issues didn’t load", "Try again", true]);
+    again.click();
+    assert.equal(count, 1);
+  });
+  await t.test("a menu of a place, and a setting in one", () => assert.equal(islandMenu("Issues", menuSetting("Theme", "Light")).outerHTML,
+    '<div class="menu island-menu" role="menu" aria-label="Issues" tabindex="-1"><div class="island-menu-setting"><span>Theme</span>Light</div></div>'));
+});
+
+test("the crumbs lead to each page above this one, which is the last", async (t) => {
+  const cases = [
+    { name: "words", steps: [{ label: "Acme", href: "/acme" }, { label: "Settings", href: "/acme/settings" }, { label: "Members", href: "/acme/members" }],
+      markup: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li><li><a class="crumbs-step" href="/acme/settings" data-nav="">Settings</a></li><li aria-current="page"><span class="crumbs-step">Members</span></li>' },
+    { name: "a step whose name is code, and one with no page of its own", steps: [{ label: "api", href: "/acme/api", code: true }, { label: "Branches" }, { label: "main", code: true }],
+      markup: '<li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li><li><span class="crumbs-step">Branches</span></li><li aria-current="page"><span class="crumbs-step crumbs-code">main</span></li>' },
+    { name: "with a button that copies the last", steps: [{ label: "KF-42", code: true }], options: { copyButton: "Copy" }, markup: '<li aria-current="page"><span class="crumbs-step crumbs-code">KF-42</span><span class="crumbs-copy">Copy</span></li>' },
+  ];
+  for (const { name, steps, options, markup } of cases) await t.test(name, () => assert.equal(crumbTrail(steps, options).outerHTML, `<nav class="crumbs" aria-label="Breadcrumb"><ol>${markup}</ol></nav>`));
+});
+
+test("the mark leads home, and says so", () => {
+  const { el } = island(member({ homeHref: "/home" }));
+  assert.equal(el.querySelector(".island-home").outerHTML, `<a class="island-home" href="/home" data-nav="" aria-label="Cobranch: home">${mark().outerHTML}</a>`);
+});

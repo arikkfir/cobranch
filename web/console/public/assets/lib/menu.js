@@ -2,29 +2,49 @@
 // open the same way, such as a Word panel. It says where such a thing stands, what the keys do in it and what closes it;
 // the builders say what it is and what it holds (lib/ui/overlay.js). One is open at a time.
 
+import { h } from "./dom.js";
 import { showPopover } from "./popovers.js";
 
-const gap = 4, edge = 8; // between what opens and what it opens from, and between it and the window's edges
+const edge = 8; // between what opens and the window's edges
 const restTimeout = 100, leaveTimeout = 200; // how long a mouse rests on a button that opens on a hover, and how long after it left the menu stays
 
-let open = null; // what is open now: { el, anchor, close, focusWithin, hovered }, anchor the button it stands by
+let open = null; // what is open now: { el, anchor, close, focusWithin, stand, hovered, redraw }, anchor the button or the link it stands by, hovered while a hover alone holds it open
 
 // closeMenu closes what is open now, if anything.
 export function closeMenu() {
   if (open) open.close();
 }
 
-// place puts el by box, 4 under it, or over it with align above, and on the other side where only that has the room; its
-// start is at box's start, or its end at box's end with align end, within the window. It is at most as high as its room.
-export function place(el, box, align = "start") {
+// closeMenuIn closes what is open where it opened from in holder, which is about to go. The focus in it goes back to what
+// it opened from, so that whoever takes holder away can hand it on.
+export function closeMenuIn(holder) {
+  if (!open || !holder.contains(open.anchor)) return;
+  const { el, anchor, close } = open, isFocusIn = el.contains(document.activeElement);
+  close();
+  if (isFocusIn) anchor.focus({ preventScroll: true });
+}
+
+// place puts el by box, gap under it, or over it with align above, and on the other side where only that has the room;
+// its start is at box's start, or with align end its end at box's end, or center its middle at box's middle, within the
+// window. It is at most as high as its room, and as maxHeight.
+export function place(el, box, align = "start", { gap = 4, maxHeight = Infinity } = {}) {
   const { left, right, top, bottom } = box.getBoundingClientRect();
-  const height = el.scrollHeight + el.offsetHeight - el.clientHeight;
+  const height = Math.min(maxHeight, el.scrollHeight + el.offsetHeight - el.clientHeight);
   const rooms = { over: top - gap - edge, under: window.innerHeight - bottom - gap - edge };
   const [side, other] = align === "above" ? ["over", "under"] : ["under", "over"];
   const isOver = (height > rooms[side] && rooms[other] > rooms[side] ? other : side) === "over";
+  const start = { center: (left + right - el.offsetWidth) / 2, end: right - el.offsetWidth }[align] ?? left;
   const last = document.documentElement.clientWidth - edge - el.offsetWidth;
-  Object.assign(el.style, { left: Math.round(Math.max(edge, Math.min(last, align === "end" ? right - el.offsetWidth : left))) + "px",
-    top: isOver ? "auto" : Math.round(bottom + gap) + "px", bottom: isOver ? Math.round(window.innerHeight - top + gap) + "px" : "auto", maxHeight: Math.floor(isOver ? rooms.over : rooms.under) + "px" });
+  Object.assign(el.style, { left: Math.round(Math.max(edge, Math.min(last, start))) + "px",
+    top: isOver ? "auto" : Math.round(bottom + gap) + "px", bottom: isOver ? Math.round(window.innerHeight - top + gap) + "px" : "auto",
+    maxHeight: Math.floor(Math.min(maxHeight, isOver ? rooms.over : rooms.under)) + "px" });
+}
+
+// span has bridge fill what is between el and box, as wide as the two together.
+function span(bridge, el, box) {
+  const ends = [el, box].map((one) => one.getBoundingClientRect());
+  const left = Math.min(...ends.map((end) => end.left)), top = Math.min(...ends.map((end) => end.bottom));
+  Object.assign(bridge.style, { left: left + "px", top: top + "px", width: Math.max(...ends.map((end) => end.right)) - left + "px", height: Math.max(...ends.map((end) => end.top)) - top + "px" });
 }
 
 // rowsOf are what the arrows move through in el: the rows of a menu, those that are locked too, the values that a panel
@@ -35,19 +55,23 @@ const isMenu = (el) => el.getAttribute("role") === "menu";
 // stopsOf are what Tab moves through in el, a panel.
 const stopsOf = (el) => [...el.querySelectorAll("a[href], button, select, input, textarea")].filter((stop) => !stop.disabled && !stop.closest("[hidden]"));
 
-// openOver opens el, a Menu or a panel, from anchor, a button, by which it stands (place), or by box and as wide as it,
-// when given. focusOn is which of a menu's rows takes the focus, first or last, or none for one that opened under a
-// resting mouse; a panel's first stop does. onClose hears it close, however it does, told whether Escape closed it.
-export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null } = {}) {
+// openOver opens el, a Menu or a panel, from anchor, a button, by which it stands (place, whose options the rest are), or
+// by box and as wide as it, when given. focusOn is which of a menu's rows takes the focus, first or last, or none for one
+// that opened under a resting mouse; a panel's first stop does. onClose hears it close, however it does, told whether
+// Escape closed it.
+export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null, ...room } = {}) {
   closeMenu();
   const listening = new AbortController();
   const listen = (target, type, heard) => target.addEventListener(type, heard, { capture: true, signal: listening.signal });
-  const holds = (target) => el.contains(target) || shown.anchor.contains(target);
+  // What the mouse crosses, unseen, from anchor to a menu that opened as it rested there, which would close meanwhile.
+  const bridge = focusOn === "none" ? h("div", { class: "app-popover-bridge" }) : null;
+  const holds = (target) => [el, shown.anchor, bridge].some((held) => held?.contains(target));
   const close = (escaped = false) => {
     if (open !== shown) return;
     open = null;
     listening.abort();
     el.remove();
+    bridge?.remove();
     shown.anchor.setAttribute("aria-expanded", "false");
     onClose?.(escaped);
   };
@@ -59,33 +83,43 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   const focusWithin = (which) => ((isMenu(el) ? rowsOf(el).at(which === "last" ? -1 : 0) : null) ?? stopsOf(el)[0] ?? el).focus();
   const stand = () => {
     const by = box || shown.anchor;
-    if (by.isConnected) place(el, by, align);
+    if (!by.isConnected) return;
+    place(el, by, align, room);
+    if (bridge?.isConnected) span(bridge, el, by);
   };
   const shown = { el, anchor, close, focusWithin, stand, hovered: focusOn === "none" };
 
   if (box) el.style.width = box.offsetWidth + "px";
   showPopover(el, anchor);
+  if (bridge) el.before(bridge);
   stand();
   open = shown;
   anchor.setAttribute("aria-expanded", "true");
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
-  listen(document, "focusin", (e) => { if (!holds(e.target)) close(); });
+  listen(document, "focusin", (e) => {
+    if (!holds(e.target)) close();
+    else if (el.contains(e.target)) {
+      shown.hovered = false; // its viewer is in it now, and no mouse closes it
+      bridge?.remove(); // nor crosses to it, and what lies under the bridge is the page's again
+    }
+  });
   listen(document, "keydown", (e) => pressed(e, el, shown.anchor, leave));
   let leaving = 0;
   listen(document, "pointerover", (e) => {
-    if (open.hovered && !holds(e.target) && !el.contains(document.activeElement)) leaving ||= setTimeout(close, leaveTimeout);
+    if (open.hovered && !holds(e.target)) leaving ||= setTimeout(() => { if (shown.hovered) close(); }, leaveTimeout);
     else leaving = clearTimeout(leaving);
   });
   listen(window, "resize", stand);
   listen(window, "scroll", (e) => { if (!el.contains(e.target)) stand(); });
   // A row that acts, leads somewhere or is one choice closes its menu before it does what it is for, so that a dialog it
-  // opens hands the focus back to the button. One of several choices leaves it open, and a locked one does nothing.
+  // opens hands the focus back to the button. One of several choices leaves it open, as does one that says so, and a
+  // locked one does nothing.
   listen(el, "click", (e) => {
     const row = e.target.closest("[role^=menuitem]");
     if (row?.getAttribute("aria-disabled") === "true") {
       e.preventDefault();
       e.stopPropagation();
-    } else if (row && row.getAttribute("role") !== "menuitemcheckbox") leave();
+    } else if (row && !row.matches("[role=menuitemcheckbox], [data-keeps-open]")) leave();
   });
   if (focusOn !== "none") focusWithin(focusOn);
 }
@@ -125,36 +159,81 @@ function pressed(e, el, anchor, leave) {
 }
 
 // toggleOver opens what build answers from anchor, or closes it when it is open from there. build may answer a promise of
-// it, for one whose rows are read first, and nothing, for one that can't open.
-export function toggleOver(anchor, build, options) {
+// it, for one whose rows are read first, and nothing, for one that can't open. It is given redraw, which has it answer
+// again, for as long as what it answered is open, and shows that in its place (replaceRows): what is read once its menu
+// opened calls it as it comes. isWanted, where given, is asked as it is about to open, whether it still should.
+export function toggleOver(anchor, build, { isWanted = () => true, ...options } = {}) {
   if (open?.anchor === anchor) return closeMenu();
-  const show = (el) => { if (el && anchor.isConnected && open?.anchor !== anchor) openOver(el, anchor, options); };
-  const built = build();
-  if (built instanceof Promise) built.then(show);
-  else show(built);
+  const draw = (show) => {
+    const built = build(redraw);
+    if (built instanceof Promise) built.then((el) => el && show(el));
+    else if (built) show(built);
+  };
+  const redraw = () => { if (open?.redraw === redraw) draw((el) => { if (open?.redraw === redraw) replaceRows(el); }); };
+  draw((el) => {
+    if (!anchor.isConnected || open?.anchor === anchor || !isWanted()) return;
+    openOver(el, anchor, options);
+    open.redraw = redraw;
+  });
+}
+
+// nameOf is what tells a row from its menu's others across two draws: where it leads, or what it is called, but never its
+// tail, which says how that stands by now.
+const nameOf = (row) => row.getAttribute("href") ?? row.getAttribute("aria-label") ?? (row.querySelector(".menu-item-words") ?? row).textContent;
+
+// replaceRows has what is open hold what drawn, the same menu drawn anew, holds, in its place, scrolled as it was. The row
+// that had the focus has it again (nameOf). Where it is gone the menu itself takes the focus, so that no key meant for it
+// presses another.
+function replaceRows(drawn) {
+  const { el, stand } = open;
+  const had = rowsOf(el).find((row) => row === document.activeElement);
+  const top = el.scrollTop;
+  el.replaceChildren(...drawn.childNodes);
+  stand();
+  el.scrollTop = top;
+  if (!had) return;
+  (rowsOf(el).find((row) => nameOf(row) === nameOf(had)) ?? el).focus({ preventScroll: true });
 }
 
 // opens makes anchor, a button, open what build answers (toggleOver): on a click, which Enter, Space and a touch are too,
 // and on the arrows where it opens a menu. With hover, it also opens while a mouse rests on the button, without taking
-// the focus, and closes once the mouse left them both; a click then keeps it open. A busy button opens nothing.
+// the focus or the place of one that opened otherwise or has the focus, and closes once the mouse left them both; a click
+// then keeps it open. A busy button opens nothing.
+//
+// Where anchor is a link, a click and Enter lead to its page, and its menu opens on the arrows, on a hover, and on a
+// finger's first tap, since no finger hovers: the next one leads there, as one of the menu's rows does.
 export function opens(anchor, build, { hover = false, ...options } = {}) {
-  let resting = 0;
+  let resting = 0; // the timer of a mouse that rests on anchor, until it leaves, or a press or a key asks for more
+  let isTapped = false;
+  const isLink = anchor.tagName === "A";
   const isOpen = () => open?.anchor === anchor;
-  const toggle = (focusOn) => { if (anchor.getAttribute("aria-busy") !== "true") toggleOver(anchor, build, { ...options, focusOn }); };
+  const toggle = (focusOn, isWanted) => { if (anchor.getAttribute("aria-busy") !== "true") toggleOver(anchor, build, { ...options, focusOn, isWanted }); };
+  const endRest = () => { resting = clearTimeout(resting); };
   anchor.setAttribute("aria-expanded", "false");
-  anchor.addEventListener("click", () => {
-    clearTimeout(resting);
-    if (!isOpen() || !open.hovered) return toggle("first");
-    open.hovered = false;
-    open.focusWithin("first");
+  if (isLink) anchor.addEventListener("pointerdown", (e) => { isTapped = e.pointerType !== "mouse"; });
+  anchor.addEventListener("click", (e) => {
+    endRest();
+    if (isLink) {
+      const isFirstTap = isTapped && e.detail !== 0 && !isOpen(); // a click whose detail is 0 is the keyboard's
+      if (!isFirstTap) {
+        if (isOpen()) closeMenu();
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation(); // the router follows a link whatever became of its click
+    }
+    if (isOpen() && open.hovered) open.focusWithin("first");
+    else toggle("first");
   });
   anchor.addEventListener("keydown", (e) => {
     if (isOpen() || anchor.getAttribute("aria-haspopup") !== "menu" || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     e.preventDefault();
+    endRest();
     toggle(e.key === "ArrowUp" ? "last" : "first");
   });
   if (!hover) return anchor;
-  anchor.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") resting = setTimeout(() => { if (!open || (open.hovered && !isOpen())) toggle("none"); }, restTimeout); });
-  anchor.addEventListener("pointerleave", () => clearTimeout(resting));
+  const mayHover = () => Boolean(resting) && (!open || (open.hovered && !isOpen()));
+  anchor.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") resting = setTimeout(() => { if (mayHover()) toggle("none", mayHover); }, restTimeout); });
+  anchor.addEventListener("pointerleave", endRest);
   return anchor;
 }

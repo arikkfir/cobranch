@@ -23,3 +23,18 @@ export const replaceKeepingScroll = (el, selector, ...children) => {
   const after = el.querySelector(selector);
   if (after) after.scrollTop = top;
 };
+
+// putChildren makes nodes the children of el, in their order, leaving in place each that is there already, so that it
+// keeps its focus, its scroll and the drag it is in. Those gone go first, or one that stays would move past them.
+export function putChildren(el, nodes) {
+  const kept = new Set(nodes);
+  for (let child = el.firstChild; child;) {
+    const next = child.nextSibling;
+    if (!kept.has(child)) child.remove();
+    child = next;
+  }
+  let at = el.firstChild;
+  for (const node of nodes) {
+    if (node === at) at = at.nextSibling; else el.insertBefore(node, at);
+  }
+}

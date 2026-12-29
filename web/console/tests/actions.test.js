@@ -8,6 +8,7 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   setIcon, showBusy, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
+import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const removeButton = `<button class="icon-button icon-button-ghost icon-button-24" type="button" aria-label="Remove this filter" title="Remove this filter">${glyph("x")}</button>`;
@@ -142,4 +143,22 @@ test("words that a button is given while busy stay", () => {
   button.textContent = "Confirm and archive";
   showReady(button);
   assert.equal(button.outerHTML, `<button class="button button-destructive button-s" type="button">Confirm and archive</button>`);
+});
+
+// weightOf is what a selector of classes, attributes and pseudo-classes weighs against another: how many it names, where
+// :is() and :not() weigh as much as the heaviest they hold, and :where() nothing.
+function weightOf(selector) {
+  let rest = selector;
+  for (let list; (list = /:(is|not|where)\(([^()]*)\)/.exec(rest)); ) rest = rest.replace(list[0], ".x".repeat(list[1] === "where" ? 0 : Math.max(...list[2].split(",").map(weightOf))));
+  return (rest.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g) ?? []).length;
+}
+
+test("weightOf", () => {
+  for (const [selector, want] of [[".a", 1], [":is(.a, .b):active", 2], [".a:is(:hover, [b][c=\"d\"]):not(:disabled)", 4], [".a:is(:hover, :where([b][c]))", 2]]) assert.equal(weightOf(selector), want, selector);
+});
+
+test("a press shows over the hover it comes with", () => {
+  const rules = rulesOf(sourceOf("ui/actions.css")).filter(({ selectorText, declarations }) => selectorText.startsWith(":is(.button, .icon-button, ") && declarations.background);
+  const [hovered, pressed] = [":hover", ":active"].map((state) => rules.findIndex(({ selectorText }) => selectorText.includes(state)));
+  assert.ok(pressed > hovered && weightOf(rules[pressed].selectorText) >= weightOf(rules[hovered].selectorText));
 });

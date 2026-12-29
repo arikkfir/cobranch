@@ -13,7 +13,7 @@ const layerIndex = Object.fromEntries(ladder.map(([name, index]) => [`var(${name
 const layered = sheets.flatMap((path) => rulesOf(sourceOf(path)).filter(({ declarations }) => declarations["z-index"]).map(({ selectorText, declarations }) => ({ path, selectorText, layer: declarations["z-index"] })));
 
 test("the ladder of layers rises one step at a time, and each step holds something", () => {
-  assert.deepEqual(ladder, ["part", "part-header", "page-header", "panel", "conversation", "scrim", "sidebar", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
+  assert.deepEqual(ladder, ["part", "part-header", "page-header", "panel", "conversation", "island", "scrim", "sidebar", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
   assert.deepEqual(Object.keys(layerIndex).filter((layer) => !layered.some((rule) => rule.layer === layer)), []);
 });
 
@@ -28,6 +28,8 @@ test("what lies over what", async (t) => {
   const indexOf = (selector) => layerIndex[layered.find(({ selectorText }) => selectorText === selector).layer];
   const cases = [
     { name: "a menu over the conversation pane, over the content", over: ".app-popover", under: ".app-pane" },
+    { name: "the island and the phone's bars over the conversation pane", over: ".island, .phone-header, .phone-bar", under: ".app-pane" },
+    { name: "a menu over the island and the phone's bars", over: ".app-popover", under: ".island, .phone-header, .phone-bar" },
     { name: "a menu over the scrim behind a phone's sidebar", over: ".app-popover", under: ".app.app-sidebar-open .app-scrim" },
     { name: "a menu over a phone's sidebar", over: ".app-popover", under: ".app-sidebar-slot" },
     { name: "a phone's sidebar over its scrim", over: ".app-sidebar-slot", under: ".app.app-sidebar-open .app-scrim" },

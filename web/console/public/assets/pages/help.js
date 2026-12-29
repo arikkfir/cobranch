@@ -9,6 +9,7 @@ import { icon } from "../lib/icons.js";
 import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { answerLine, planAsks } from "../lib/plan.js";
+import { shellSpecimens } from "../lib/shellspecimens.js";
 import { base } from "../lib/state.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusicons.js";
 import { statusSpecimens } from "../lib/statusspecimens.js";
@@ -28,8 +29,7 @@ import { pill } from "../lib/ui/status.js";
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
 // Components page, in either theme, and a designer finds which code a component is. A family with builders (lib/ui/) is
 // drawn by them, in each state the file draws; the others by their classes alone (components.css), until their slice.
-// What differs from Figma is a bug here or in the file. The app shell's own components are the shell's to draw, not
-// specimens here.
+// What differs from Figma is a bug here or in the file. Today's shell (lib/shell.css) is drawn around the page, not on it.
 
 export const view = (rest) => ({ components: "help.components" })[rest[0]] || "help";
 export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help", href: base + "help" }, { label: "Components" }] : [{ label: "Help" }];
@@ -71,12 +71,12 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The sidebar and the top bar are drawn around this page; what takes their place is under Island and after it."),
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), shellSpecimens(section), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
-  return section("Brand", "The mark is an ink square with a person and an agent on one trunk, for 24px and up; the logo sets the wordmark beside it. The small mark, the branch graph, is for 16px and the favicon. Both follow the theme. Brand/Credit is the app shell's.",
+  return section("Brand", "The mark is an ink square with a person and an agent on one trunk, for 24px and up; the logo sets the wordmark beside it. The small mark, the branch graph, is for 16px and the favicon. Both follow the theme.",
     [["Brand/Logo", "logo() mark()"], ["Brand/Mark small", "markSmall()"]],
     grid(["Brand/Logo", "The mark alone", "Brand/Mark small"], [[logo(), mark("Cobranch"), markSmall("Cobranch")]]));
 }

@@ -42,6 +42,8 @@ const drawn = [
   ["composerNote", "composer-note"], ["askMenu", "ask-menu"], ["askMenuRow", "ask-menu-(?:row|words)"], ["askMenuNote", "ask-menu-note"],
   ["conversationFrame", "conversation-(?:notices|foot)", "conversation"], ["conversationMessages", "conversation-messages"], ["conversationThreads", "conversation-threads"], ["conversationEmpty", "conversation-empty"],
   ["menuItem", "menu-item(?:-[a-z]+)?"], ["menuHeading", "menu-heading"], ["menuDivider", "menu-divider"], ["menuNote", "menu-note"], ["menu", "(?!)", "menu"], ["popover", "(?!)", "popover"], ["tooltip", "(?!)", "tooltip"],
+  ["island", "island-(?:start|home|name|places|end|divider|room|account|signed-out|organization)", "island"], ["islandMenu", "island-menu"], ["latestIssue", "island-menu-key"], ["latestRepository", "island-menu-(?:repository|code)"], ["latestAgent", "island-menu-agent"],
+  ["organizationChoice", "island-menu-mark(?:-current)?"], ["menuSetting", "island-menu-setting"], ["crumbTrail", "crumbs-(?:step|code|copy)", "crumbs"], ["phoneHeader", "phone-header(?:-parent)?"], ["phoneBar", "phone-bar(?:-[a-z]+)?"],
   ["dialog", "dialog-(?:wide|header|title|body|actions|lead)", "dialog"], ["fullSizeDialog", "dialog-(?:full-size|drawing)"],
   ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
   ["numberedSteps", "(?!)", "steps"], ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
