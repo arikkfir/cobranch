@@ -9,6 +9,7 @@ import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { card, cardBody, cardFootnote, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel,
   panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { askBar, askBarNotice, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, switchControl, textArea, textField,
@@ -131,9 +132,9 @@ test("no module's or page's stylesheet names a component's class", () => {
 });
 
 test("only what is an agent's, or an agent does, is violet", () => {
-  // Agents' own: the tone and the parts named after them, what they do in a terminal, the way to ask one, and one that
+  // Agents' own: the tone and the parts named after them, what they do in a terminal, the ways to ask one, and one that
   // answers.
-  const isAgents = (selector) => /\.(terminal|answering|[\w-]+-(ai|agent|ask))(?![a-z])/.test(selector);
+  const isAgents = (selector) => /\.(terminal|answering|ask-button|[\w-]+-(ai|agent|ask))(?![a-z])/.test(selector);
   const violet = [...texts("public/assets/", ".css")].flatMap(([path, css]) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*var\(--color-(?:status-ai|avatar-agent)-[^{}]*\}/g)]
     .flatMap(([, selectors]) => selectors.trim().split(/,\s*/)).filter((selector) => /\./.test(selector) && !isAgents(selector)).map((selector) => path + ": " + selector));
   assert.deepEqual(violet, []);
@@ -142,7 +143,7 @@ test("only what is an agent's, or an agent does, is violet", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays and drawnShell are what the builders
+// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell and drawnAskBar are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, facets, tile, filterChip, showBusy } = actions;
@@ -183,14 +184,14 @@ function drawnContainers() {
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
-  const { answering, artifactCard, askMenu, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
+  const { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
     markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
   markLinked(linked, true);
   const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
   const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
   showAsked(asks, "Builder", () => {});
-  const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None.")]);
+  const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."), askMenuNobody("No agent", "Only you read it")], { isWide: true });
   return [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
     answering("", "Builder is answering you"), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
@@ -222,13 +223,20 @@ function drawnShell() {
     islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), ["loading", "failed"].map((state) => latestRows("issues", [], { state }))]),
     crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true }], { copyButton: "Copy" })];
 }
+function drawnAskBar() {
+  const { composer, composerSend, composerText, showAsked } = conversation;
+  const asks = composer(composerText("Ask", "Ask"), { end: [composerSend("Ask", 40)] });
+  showAsked(asks, "Builder", () => {});
+  return [askBar(asks, { readers: { thing: "this branch", name: "#419", words: "everyone who reads it" }, isAsking: true, close() {} }), askBarNotice("It didn’t send.", () => {}), askButton()];
+}
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
   ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
-  ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
+  ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
+  ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());

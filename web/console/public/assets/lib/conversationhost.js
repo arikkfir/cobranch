@@ -10,7 +10,7 @@
 // in the pane (lib/pane.js), until the slices that give those a page of their own. A window too narrow for two has over
 // the page what others have beside it.
 //
-// A subject is { key, title, code, scope, placement, chat, post, moderate, ask, pin, asks, placeholder, gone, at, note }: two pages whose
+// A subject is { key, title, code, scope, placement, chat, post, moderate, ask, pin, asks, placeholder, gone, at, note, readers, hint }: two pages whose
 // subjects have the same key share the conversation the host shows; title names it in the header, in code type when
 // code is set, and scope says under it who sees it. chat is the REST API's path of its conversation; post and moderate are what the viewer may do there, and ask whether they may ask the
 // organization's agents there (the page's agents.assign, unless the subject says); pin false leaves the pane's header without
@@ -18,7 +18,8 @@
 // conversation, whose name heads it and which every thread asks; placeholder is the composer's text; gone shows
 // the conversation to be read, as it was; at holds the repository's links, for threads on lines of its files; none
 // says, under the empty state, what would start the subject's conversation; note, for a viewer who may not post,
-// says in the composer's place who may (a visitor's).
+// says in the composer's place who may (a visitor's). readers and hint are the ask bar's, which stands in for the
+// conversation while it doesn't show (lib/askbar.js).
 
 import { conversation } from "./chat.js";
 import { h } from "./dom.js";
@@ -45,11 +46,20 @@ let ownPath = null; // the path of the page that gave it
 // placementNow is where the page has its conversation now, or the pane while it is open and pinned to another.
 const placementNow = () => pinnedSubject && isOpenIn.pane ? "pane" : ownSubject?.placement === "beside" && narrowQuery.matches ? "over" : ownSubject?.placement ?? "pane";
 let given = null; // { subject } that a page gave and the host doesn't show yet: its subject is undefined until it is known
+let isKnown = true; // whether ownSubject is that of the page on screen, rather than of the one before while its own is still worked out
 let pageSubject = null; // what converse was last given, which converseOn returns to
 let drawn = null; // { key, look, stop, el } of the conversation drawn, while it is open: look is what its header was drawn for, and el is it, once it is read
+let entering = null; // where the focus goes in the conversation once it is read: "thread", the one the ask bar started (enterThread), or "composer", for whoever wrote in the bar as it went
 let composed = null; // { key, text, pick }: the text compose leaves for the composer of the page's conversation, of key, until it is drawn
 const drafts = new Map(); // what the viewer wrote and hasn't sent, by its subject's key (lib/chat.js threadBoard), until the Console loads again
 const host = h("aside", { "aria-label": "Conversation", hidden: true });
+let askBar = null; // the ask bar, by what the host tells it: show, fill and writeOn (lib/askbar.js)
+export const setAskBar = (bar) => { askBar = bar; };
+// draftsOf are the drafts of s's conversation, which its composer and the ask bar hand each other.
+function draftsOf(s) {
+  if (!drafts.has(s.key)) drafts.set(s.key, new Map());
+  return drafts.get(s.key);
+}
 const toggles = []; // the buttons that open and close it, in step: one for each part of the shell that has it (conversationToggle)
 const shownToggle = () => toggles.find((toggle) => toggle.getClientRects().length); // the island's, or a phone's header's
 
@@ -84,6 +94,7 @@ export function closeOverPage() {
 const stop = () => {
   if (drawn) drawn.stop.abort();
   drawn = null;
+  entering = null;
   // A read that was stopped never says that it ended.
   host.removeAttribute("aria-busy");
 };
@@ -92,6 +103,7 @@ const stop = () => {
 // draws its own again.
 export function leave() {
   ownSubject = given = null;
+  isKnown = true;
   show();
 }
 
@@ -129,7 +141,8 @@ function give(subject, ask) {
 // stands beside it or over it, but for a page that draws itself again, which keeps its own.
 export function showGiven() {
   if (!given) return;
-  if (given.subject === undefined) {
+  isKnown = given.subject !== undefined;
+  if (!isKnown) {
     if (ownSubject?.placement && ownPath !== location.pathname) ownSubject = null;
     return show();
   }
@@ -144,7 +157,9 @@ export function showGiven() {
 
 // show shows the page's conversation, or the one the pane is pinned to, if the viewer has it open there. A page
 // without one has neither it nor its buttons, which keep their room (ui/shell.css); whether it was open, and what the
-// pane is pinned to, stay as the viewer left them for the next page that has one.
+// pane is pinned to, stay as the viewer left them for the next page that has one. While none shows, the ask bar is told
+// the page's subject, null where it has none, or undefined until it is known. Whichever of the two goes does so first,
+// so that the other finds its draft, and the focus of whoever writes it.
 function show() {
   const placement = placementNow(), isOpen = isOpenIn[placement];
   host.hidden = !ownSubject || !isOpen;
@@ -152,8 +167,16 @@ function show() {
     toggle.hidden = !ownSubject;
     toggle.setAttribute("aria-pressed", String(isOpen));
   });
-  if (host.hidden) stop();
-  else draw(placement === "pane" ? pinnedSubject ?? ownSubject : ownSubject, placement);
+  if (host.hidden) {
+    const isWriting = drawn?.el?.isWriting?.();
+    stop();
+    askBar?.show(isKnown ? ownSubject : undefined, ownSubject && draftsOf(ownSubject));
+    if (isWriting) askBar?.writeOn();
+  } else {
+    const isWriting = askBar?.show(null);
+    draw(placement === "pane" ? pinnedSubject ?? ownSubject : ownSubject, placement);
+    if (isWriting) enter("composer");
+  }
 }
 
 // draw draws s's conversation in placement, out of sight until it is read but for the pane, which stands beside what the
@@ -172,18 +195,19 @@ function draw(s, placement) {
   drawn = { key: s.key, look, stop: signal };
   host.replaceChildren(header(), body);
   host.setAttribute("aria-busy", "true");
-  if (!drafts.has(s.key)) drafts.set(s.key, new Map());
-  conversation(s, signal.signal, drafts.get(s.key)).then((el) => {
+  conversation(s, signal.signal, draftsOf(s)).then((el) => {
     if (signal.signal.aborted) return;
     body.replaceWith(el);
     host.removeAttribute("aria-busy");
     // One that is gone has nothing to reveal.
     if (el.reveal) drawn.el = el;
     fill();
+    enter(entering);
   }, (err) => {
     if (signal.signal.aborted) return;
     body.replaceChildren(notice("danger", null, err.message));
     host.removeAttribute("aria-busy");
+    enter(entering);
   });
 }
 
@@ -207,9 +231,11 @@ function openPage() {
   setOpen(true);
 }
 
-// compose opens the page's conversation with text in its composer, for the viewer to finish and send, and,
-// when pick is set, the menu of the agents to ask, as a page's "Ask an agent for one" does.
+// compose puts text in the ask bar, for the viewer to finish and send, which asks whom to ask; or, where the page's
+// conversation shows, in its composer, and, when pick is set, opens the menu of the agents to ask, as a page's "Ask an
+// agent for one" does.
 export function compose(text, pick) {
+  if (host.hidden && askBar?.fill(text)) return;
   composed = { key: ownSubject?.key, text, pick };
   openPage();
   fill();
@@ -219,6 +245,24 @@ export function compose(text, pick) {
 // address names it, and the conversation opens it (openLinked).
 export function openThread(id) {
   openAt("#thread-" + id);
+}
+
+// enterThread opens it at the thread that the ask bar started, as openThread does. The bar goes as the conversation shows,
+// so the focus moves on to the conversation, once it is read, unless its viewer put it elsewhere meanwhile.
+export function enterThread(id) {
+  openThread(id);
+  enter("thread");
+}
+// enter gives the focus to where in the conversation, if anywhere, once it is read, unless its viewer put it elsewhere
+// meanwhile.
+function enter(where) {
+  entering = where;
+  if (!where || host.hidden || host.hasAttribute("aria-busy")) return;
+  entering = null;
+  if (document.activeElement && document.activeElement !== document.body) return;
+  if (where === "composer" && drawn.el?.write) return drawn.el.write();
+  host.tabIndex = -1; // for code alone, as a page's heading is (lib/layout.js focusPage)
+  host.focus({ preventScroll: true });
 }
 
 // openMessage opens it at one of its messages, marked, as a link to it does.

@@ -4,7 +4,8 @@
    and a menu a Menu of ui/overlay.css. */
 
 /* Where the island and the phone's bars stand, and what they cover of the window with the room of a focus ring: whatever
-   holds them sets --inset-top and --inset-bottom to theirs. The island is higher with Sign in on it. */
+   holds them sets --inset-top and --inset-bottom to theirs, and places the phone's bar. The island is higher with Sign in
+   on it. */
 :root {
   --island-offset: var(--space-16); --island-height: 50px; --island-height-with-sign-in: 54px;
   --phone-header-height: 60px;
@@ -17,9 +18,10 @@
 
 /* They lie on glass, over whatever scrolls under them: words on it are fg/default or fg/muted, which read over anything,
    and fg/subtle is for icons alone. */
-.island, .phone-header, .phone-bar { position: fixed; z-index: var(--layer-island); display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
+.island, .phone-header { position: fixed; z-index: var(--layer-island); }
+.island, .phone-header, .phone-bar { display: flex; align-items: center; box-sizing: border-box; background: var(--color-bg-glass); backdrop-filter: var(--blur-glass); }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) { .island, .phone-header, .phone-bar { background: var(--color-bg-surface); backdrop-filter: none; } }
-@media print { .island, .phone-header, .phone-bar { display: none; } }
+@media print { .island, .phone-header { display: none; } }
 
 /* Island: the mark and the organization's name, the places, the conversation's button, and the avatar or Sign in. As the
    window narrows the name gives way, and the places never do. */
@@ -76,7 +78,7 @@ a.crumbs-step:hover { text-decoration: underline; }
 
 /* Phone bar: the island's places over a phone's foot, an icon each, and the current one its name too. */
 .phone-bar {
-  right: 0; bottom: var(--phone-bar-offset); left: 0; gap: var(--space-2); width: fit-content; height: var(--phone-bar-height); margin: 0 auto; padding: 0 var(--space-6);
+  gap: var(--space-2); min-width: 0; height: var(--phone-bar-height); padding: 0 var(--space-6);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-full); box-shadow: var(--shadow-floating);
 }
 .phone-bar-place { position: relative; }

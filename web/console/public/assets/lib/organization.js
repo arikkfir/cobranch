@@ -67,10 +67,12 @@ export const crumbsOf = (m, ctx) => (typeof m.crumbs === "function" ? m.crumbs(c
 
 // subjectOf is the conversation a page's module names for its page (lib/conversationhost.js), from its subject export, which
 // may answer a promise of it, with where the page shows it, its placement export ("beside" or "over"); or else fallback:
-// its organization's, or its repository's, which show in the pane. A visitor has a conversation only
-// where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read;
-// nowhere else, since every other conversation is a member's own.
+// its organization's, or its repository's, which show in the pane, and whose ask bar says what the module's hint export
+// does, as a list's. A visitor has a conversation only where the module says visitors see its subject
+// (visitorsSeeSubject: a branch's chat, an issue's comments), to read; nowhere else, since every other conversation is a
+// member's own.
 export function subjectOf(m, ctx, fallback) {
+  if (fallback && m.hint) fallback.hint = m.hint;
   const placed = (s) => s && Object.assign(s, { placement: m.placement });
   if (visiting(ctx.org)) return m.visitorsSeeSubject && m.subject ? Promise.resolve(m.subject(ctx)).then((s) => s && placed(readOnly(s, ctx.org)), () => null) : null;
   const s = m.subject ? m.subject(ctx) : null;

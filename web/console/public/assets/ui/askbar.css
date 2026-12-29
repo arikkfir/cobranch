@@ -1,0 +1,52 @@
+/* The Ask bar, of Getting around (ui/shell.css), as Figma's Components page draws it: Ask bar, Ask bar mark and Ask button.
+   The builders of lib/ui/askbar.js write these classes, and no page does. In it is a Composer of ui/conversation.css, larger
+   than a conversation's. It lies on an opaque ground, so that what is written reads alike over anything. */
+
+/* Ask bar: the composer. As the words take more lines, the mark stays by the first, the button by
+   the last, and the corners as round as one line has them. */
+.ask-bar { container: ask-bar / inline-size; }
+.ask-bar > .composer {
+  flex-wrap: nowrap; gap: var(--space-12); padding: var(--space-10) var(--space-10) var(--space-10) var(--space-20);
+  border: 1px solid var(--color-border-default); border-radius: calc(var(--size-control-lg) / 2 + var(--space-10) + 1px); background: var(--color-bg-surface); box-shadow: var(--shadow-floating);
+}
+.ask-bar > .composer:has(.composer-text:focus-visible) { box-shadow: var(--shadow-focus-ring), var(--shadow-floating); }
+.ask-bar .composer-field { align-self: center; min-width: 40%; } /* however long the names beside the words */
+.ask-bar .composer-text { font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
+@media (max-height: 640px) { .ask-bar .composer-text { max-height: calc(4lh + 2 * var(--space-8)); } } /* so that the agents have room over it */
+.ask-bar .composer-send { margin: 0; }
+.ask-bar .composer-asked { display: flex; align-items: center; flex: 0 1 auto; align-self: flex-start; max-width: 30%; height: var(--size-control-lg); padding: 0; }
+.ask-bar-lead { display: flex; align-items: center; align-self: flex-start; flex: 0 1 auto; gap: var(--space-12); min-width: 0; max-width: 50%; height: var(--size-control-lg); color: var(--color-fg-muted); }
+.ask-bar-lead > .icon svg { width: 18px; height: 18px; }
+.ask-bar-lead-agent > .icon { color: var(--color-status-ai-fg); }
+.ask-bar-close { display: none; }
+/* Why something didn't go stands on the surface, since a notice's tint lets the page through. */
+.ask-bar-notice { border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+
+/* Ask bar mark: who reads what is written, by an icon and in words. */
+.ask-bar-mark { display: flex; align-items: center; gap: var(--space-6); min-width: 0; padding: var(--space-2) var(--space-8); border-radius: var(--radius-md); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-caption-medium); white-space: nowrap; }
+.ask-bar-mark > .icon svg { width: var(--space-14); height: var(--space-14); }
+.ask-bar-mark-name { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; }
+.ask-bar-mark-readers { overflow: hidden; text-overflow: ellipsis; }
+.ask-bar-mark-name ~ .ask-bar-mark-readers { flex: none; }
+
+/* On a phone: the mark and what closes the bar over the words, and an agent that they ask between the two. */
+@container ask-bar (max-width: 480px) {
+  .ask-bar > .composer { display: grid; grid-template: "lead close" "asked asked" "field end" / minmax(0, 1fr) auto; gap: 0 var(--space-8); padding-left: var(--space-16); border-radius: var(--radius-5xl); }
+  .ask-bar-lead { grid-area: lead; align-self: center; max-width: none; height: auto; }
+  .ask-bar-lead > .icon { display: none; }
+  .ask-bar-close { display: inline-flex; grid-area: close; justify-self: end; }
+  .ask-bar .composer-asked { grid-area: asked; max-width: none; height: auto; padding-top: var(--space-4); }
+  .ask-bar .composer-field { grid-area: field; align-self: end; min-width: 0; margin-top: var(--space-4); }
+  .ask-bar .composer-end { grid-area: end; align-self: end; }
+}
+
+/* Ask button: what opens the bar on a phone. */
+.ask-button {
+  display: grid; flex: none; place-items: center; box-sizing: border-box; width: 56px; height: 56px; padding: 0; border: 0; border-radius: var(--radius-full);
+  background: var(--color-status-ai-solid); color: var(--color-fg-on-solid); box-shadow: var(--shadow-floating); cursor: pointer;
+}
+.ask-button > .icon { color: inherit; }
+.ask-button > .icon svg { width: var(--space-24); height: var(--space-24); }
+.ask-button:hover { background: linear-gradient(var(--color-bg-veil) 0 0) var(--color-status-ai-solid); }
+.ask-button:active { background: linear-gradient(var(--color-bg-veil) 0 0), linear-gradient(var(--color-bg-veil) 0 0) var(--color-status-ai-solid); }
+.ask-button:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring), var(--shadow-floating); }

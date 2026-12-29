@@ -85,7 +85,7 @@ const phonePlaces = without("Artifacts");
 function bar(currentHref, place) {
   const { el } = phoneBar({ places: phonePlaces, currentHref });
   if (place) el.querySelector(`[href="${place}"]`).setAttribute("aria-expanded", "true");
-  return over(el, { class: "specimens-phone specimens-phone-foot" });
+  return over(h("div", { class: "app-phone-foot" }, el), { class: "specimens-phone specimens-phone-foot" });
 }
 
 // page is what scrolls under the shell: enough lines for it to, and labels to pick, whose menu a place's never closes.
@@ -120,7 +120,7 @@ function inUse(build, shown) {
   });
   return standing.el;
 }
-const phoneInUse = () => [phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer }).el, inUse(phoneBar, phonePlaces)];
+const phoneInUse = () => [phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer }).el, h("div", { class: "app-phone-foot" }, inUse(phoneBar, phonePlaces))];
 
 const longName = "Acme International Holdings and Sons";
 const copyButton = () => iconButton("copy", "Copy the issue’s key", { size: 24 });

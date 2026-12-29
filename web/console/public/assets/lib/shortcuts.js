@@ -12,13 +12,14 @@ export const paneKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
 
 // togglePane answers key event e when it is the conversation's shortcut, pressed once, on a page that shows toggle, one of the
 // conversation's: it opens or closes pane, which holds it, with setOpen, and closing from inside it hands the focus to the toggle, which
-// stays on screen. Any other event is left to the page and the browser.
+// stays on screen, unless setOpen gave it to something else. Any other event is left to the page and the browser.
 export function togglePane(e, toggle, pane, setOpen, onMac = mac()) {
   if (e.repeat || !paneKey(e, onMac) || !toggle) return;
   e.preventDefault();
-  const within = !pane.hidden && pane.contains(pane.ownerDocument.activeElement);
+  const { ownerDocument } = pane, isFocusIn = () => pane.contains(ownerDocument.activeElement);
+  const within = !pane.hidden && isFocusIn();
   setOpen(pane.hidden);
-  if (within) toggle.focus();
+  if (within && (isFocusIn() || ownerDocument.activeElement === ownerDocument.body)) toggle.focus();
 }
 
 // sendKey is whether key event e is the shortcut that sends a text area's form: ⌘Enter on a Mac, Ctrl+Enter elsewhere,

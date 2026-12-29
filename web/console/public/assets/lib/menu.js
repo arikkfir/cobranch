@@ -62,10 +62,11 @@ const isMenu = (el) => el.getAttribute("role") === "menu";
 const stopsOf = (el) => [...el.querySelectorAll("a[href], button, select, input, textarea")].filter((stop) => !stop.disabled && !stop.closest("[hidden]"));
 
 // openOver opens el, a Menu or a panel, from anchor, a button, by which it stands (place, whose options the rest are), or
-// by box and as wide as it, when given. focusOn is which of a menu's rows takes the focus, first or last, or none for one
-// that opened under a resting mouse; a panel's first stop does. onClose hears it close, however it does, told whether
-// Escape closed it.
-export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null, ...room } = {}) {
+// by box and as wide as it, when given. focusOn is which of a menu's rows takes the focus, first or last, itself for the
+// menu, where a key goes to a row before one can press it, or none for one that opened under a resting mouse; a panel's
+// first stop does. heir is what the focus goes to from it, in anchor's stead, as a form's field that sending it opened el
+// from, in which whoever writes on goes on. onClose hears it close, however it does, told whether Escape closed it.
+export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", heir = anchor, onClose = null, ...room } = {}) {
   open?.close();
   const listening = new AbortController();
   const listen = (target, type, heard) => target.addEventListener(type, heard, { capture: true, signal: listening.signal });
@@ -85,9 +86,9 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
     const isFocusHere = holds(document.activeElement) || document.activeElement === document.body;
     askCount++;
     close(escaped);
-    if (isFocusHere) shown.anchor.focus({ preventScroll: true });
+    if (isFocusHere) (heir === anchor ? shown.anchor : heir).focus({ preventScroll: true });
   };
-  const focusWithin = (which) => ((isMenu(el) ? rowsOf(el).at(which === "last" ? -1 : 0) : null) ?? stopsOf(el)[0] ?? el).focus();
+  const focusWithin = (which) => (which === "itself" ? el : (isMenu(el) ? rowsOf(el).at(which === "last" ? -1 : 0) : null) ?? stopsOf(el)[0] ?? el).focus();
   const stand = () => {
     const by = box || shown.anchor;
     if (!by.isConnected) return;
@@ -112,7 +113,10 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
       bridge?.remove(); // nor crosses to it, and what lies under the bridge is the page's again
     }
   });
-  listen(document, "keydown", (e) => pressed(e, el, shown.anchor, leave));
+  listen(document, "keydown", (e) => {
+    if (heir !== anchor && writes(e) && el.contains(document.activeElement)) leave(); // before the key writes, so that it does in heir
+    else pressed(e, el, shown.anchor, leave);
+  });
   let leaving = 0;
   listen(document, "pointerover", (e) => {
     if (open.hovered && !holds(e.target)) leaving ||= setTimeout(() => { if (shown.hovered) close(); }, leaveTimeout);
@@ -146,6 +150,9 @@ export function handOver(next) {
   next.setAttribute("aria-expanded", "true");
   open.stand();
 }
+
+// writes is whether key event e writes or rubs out in a field that has the focus, but for a Space that presses a menu's row.
+const writes = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && (e.isComposing || [...e.key].length === 1 || ["Backspace", "Dead", "Process"].includes(e.key)) && !(e.key === " " && document.activeElement.matches("[role^=menuitem]"));
 
 // pressed is what a key does while el is open from anchor. Escape closes it, and only it, and leave hands the focus back.
 // In a menu the arrows, Home and End move between its rows, and Tab leaves it, as it leaves a panel past its last stop:

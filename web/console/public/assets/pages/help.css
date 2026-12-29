@@ -44,6 +44,7 @@
 .specimens-phone-top { --inset-bottom: 0px; }
 .specimens-phone-foot { --inset-top: 0px; }
 .specimens-crumbs { max-width: 460px; }
+.specimens-ask-phone { width: 358px; }
 .specimens-states:has(.specimens-shell, .specimens-menus) { row-gap: 0; max-width: none; }
 .specimens-menus { align-items: flex-start; padding-bottom: var(--space-32); }
 /* A page under it, scrolled as the window is. */

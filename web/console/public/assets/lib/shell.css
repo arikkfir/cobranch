@@ -18,6 +18,23 @@ html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inse
   .app-phone { display: block; }
 }
 
+/* The ask bar (lib/askbar.js) at the window's foot, while the page's conversation doesn't show, and what it covers there
+   with the room of a focus ring. On a phone a round button beside the bar of places opens it over the page, in their
+   place. More than one line of words lies over the page for as long as they are written, and so does what the bar says
+   failed, which shows without the bar too. */
+:root { --ask-bar-offset: var(--space-24); --ask-bar-height: calc(var(--size-control-lg) + 2 * var(--space-10) + 2px); }
+@media screen and (min-width: 768px) { html:has(> body.app-body-shell .app-ask-bar:not([hidden])) { --inset-bottom: calc(var(--ask-bar-offset) + var(--ask-bar-height) + var(--space-4)); } }
+.app-ask-bar { position: fixed; z-index: var(--layer-ask-bar); right: var(--space-24); bottom: var(--ask-bar-offset); left: var(--space-24); display: flex; flex-direction: column; gap: var(--space-10); max-width: 720px; margin: 0 auto; }
+@media screen and (min-width: 768px) { .app-body:has(> .app-conversation:not([hidden])) > .app-ask-bar { right: calc(max(0px, (100% - var(--page-width)) / 2) + var(--space-32) + var(--conversation-width) + var(--space-24)); } } /* what failed, clear of a conversation */
+.app-phone-foot { position: fixed; z-index: var(--layer-island); right: 0; bottom: var(--phone-bar-offset); left: 0; display: flex; justify-content: center; gap: var(--space-10); padding: 0 var(--space-8); pointer-events: none; }
+.app-phone-foot > * { pointer-events: auto; }
+@media screen and (max-width: 767px) {
+  .app-ask-bar { right: var(--space-16); bottom: var(--phone-bar-offset); left: var(--space-16); max-width: 480px; }
+  .app-ask-bar:not(.app-ask-bar-open) { bottom: var(--inset-bottom); }
+  .app-ask-bar:not(.app-ask-bar-open) > .app-ask-bar-composer { display: none; }
+  .app-phone-foot:has(> [aria-expanded="true"]) { visibility: hidden; }
+}
+
 /* The page and the conversation beside it, at least as high as the window. The document scrolls the page. The insets hold
    the room of a focus ring, which the room over the page counts as its own. A wider window has the page in the middle,
    the room of a conversation beside it included, or in the middle of what the pane leaves it. Under the page is the
@@ -95,7 +112,7 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
    kept for one, and its width, a phone's or not, never lays a page out as a phone does. It has margins of its own, and
    nothing on it scrolls: what is wider than it is shows whole, and the browser shrinks the page to fit, by a third at most. */
 @media print {
-  .app-conversation, .app-popover { display: none; }
+  .app-ask-bar, .app-phone-foot, .app-conversation, .app-popover { display: none; }
   .app-body { padding-block: 0; }
   .app-content { --app-content-padding: 0px; padding-top: 0; }
   .app-content > main.page { display: flex; flex-direction: column; } /* in a grid, what a browser moves whole to the next sheet lies over what follows it */

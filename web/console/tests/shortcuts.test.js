@@ -38,6 +38,7 @@ test("togglePane", () => {
     { name: "opens a closed pane", paneHidden: true, wantOpen: true },
     { name: "closes an open pane", paneHidden: false, wantOpen: false },
     { name: "closing from inside the pane focuses the toggle", paneHidden: false, within: true, wantOpen: false, wantFocus: true },
+    { name: "unless closing it gave the focus to something else, such as the ask bar", paneHidden: false, within: true, given: {}, wantOpen: false },
     { name: "opening never moves the focus", paneHidden: true, within: true, wantOpen: true },
     { name: "a held key toggles once", e: { repeat: true }, paneHidden: true },
     { name: "another key", e: { key: "k" }, paneHidden: true },
@@ -45,10 +46,10 @@ test("togglePane", () => {
   ];
   for (const c of cases) {
     const seen = { prevented: false, focused: false, open: undefined };
-    const inside = {};
+    const inside = {}, body = {};
     const toggle = c.toggleShown === false ? undefined : { focus: () => { seen.focused = true; } };
-    const pane = { hidden: c.paneHidden, ownerDocument: { activeElement: c.within ? inside : null }, contains: (el) => el === inside };
-    togglePane({ ...key({ metaKey: true }), preventDefault: () => { seen.prevented = true; }, ...c.e }, toggle, pane, (open) => { seen.open = open; }, true);
+    const pane = { hidden: c.paneHidden, ownerDocument: { body, activeElement: c.within ? inside : null }, contains: (el) => el === inside };
+    togglePane({ ...key({ metaKey: true }), preventDefault: () => { seen.prevented = true; }, ...c.e }, toggle, pane, (open) => { seen.open = open; if (c.given) pane.ownerDocument.activeElement = c.given; }, true);
     assert.equal(seen.open, c.wantOpen, c.name);
     assert.equal(seen.prevented, c.wantOpen !== undefined, c.name + ": preventDefault");
     assert.equal(seen.focused, !!c.wantFocus, c.name + ": focus");

@@ -51,6 +51,7 @@ export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }]
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
 export const visitorsSeeSubject = true;
 export const placement = "beside";
+export const hint = "Ask about these issues, or give an agent work";
 export const subject = ({ org, can, sub }) => {
   const number = sub && /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(sub);
   if (!number) return null;
