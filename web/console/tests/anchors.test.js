@@ -64,6 +64,8 @@ test("a page opens at the anchor its address names, once", async (t) => {
   // Each document loads in turn; opened says for each whether it takes the page to its heading.
   const cases = [
     { name: "a page's document", hash: "#usage", documents: [documentIn({})], opened: [true] },
+    { name: "a heading named as its document writes it, whose id is prefixed", hash: "#usage", documents: [documentIn({}, "user-content-usage")], opened: [true] },
+    { name: "a heading named by its prefixed id", hash: "#user-content-usage", documents: [documentIn({}, "user-content-usage")], opened: [true] },
     { name: "without an anchor", hash: "", documents: [documentIn({})], opened: [false] },
     { name: "a document outside the page, as a dialog's", hash: "#usage", documents: [documentIn(null)], opened: [false] },
     { name: "a document drawn again, after a line in its place", hash: "#usage", documents: [documentIn(redrawn), documentIn(redrawn)], opened: [true, false] },

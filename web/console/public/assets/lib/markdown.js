@@ -1,6 +1,6 @@
 import { citationLinksIn } from "./branchlinks.js";
 import { drawDiagrams, drawingWidth, markShrunkDiagrams, shrunkDiagram } from "./diagrams.js";
-import { selectTab } from "./mdx.js";
+import { decoded, idPrefix, selectTab } from "./mdx.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
 import { reveal, scrollTop } from "./scroll.js";
@@ -116,9 +116,9 @@ function openAtAnchor(frame, drawnWhole) {
   drawnWhole.then(() => { if (frame.getBoundingClientRect().top === top && scrollTop() === pageTop) reveal(target, "start"); });
 }
 
-// anchorTarget is the element of a rendered document's frame whose id is the anchor, or null when it has none.
+// anchorTarget is the element of a rendered document's frame that the anchor names, by its id or by that id without
+// idPrefix, as documents and people write it; null when it has none.
 function anchorTarget(frame, anchor) {
-  let id = anchor;
-  try { id = decodeURIComponent(anchor); } catch { /* not percent-encoded: the id as written */ }
-  return frame.contentDocument && frame.contentDocument.getElementById(id);
+  const id = decoded(anchor), doc = frame.contentDocument;
+  return doc && (doc.getElementById(id) || doc.getElementById(idPrefix + id));
 }
