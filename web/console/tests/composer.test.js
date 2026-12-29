@@ -175,6 +175,16 @@ test("a page starts a message in the pane, for its viewer to finish", async () =
   assert.equal(document.activeElement === text, true, "the words have it once an agent is picked");
 });
 
+test("words a page started stay with its own conversation", async () => {
+  body.replaceChildren(conversationElement());
+  converse({ ...subject, key: "issue:acme/8" });
+  compose("Write a report about ", true);
+  converse({ ...subject, key: "issue:acme/9" });
+  await settled();
+  assert.equal(conversationElement().querySelector(".composer-text").value, "", "the next page's composer is empty");
+  assert.equal(body.querySelectorAll(".ask-menu-row").length, 0, "and no menu of agents opens");
+});
+
 test("what its viewer wrote and didn't send waits for them", async (t) => {
   threads = [{ id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [] }];
   t.after(() => { threads = []; });

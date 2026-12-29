@@ -47,7 +47,7 @@ const placementNow = () => pinnedSubject && isOpenIn.pane ? "pane" : ownSubject?
 let given = null; // { subject } that a page gave and the host doesn't show yet: its subject is undefined until it is known
 let pageSubject = null; // what converse was last given, which converseOn returns to
 let drawn = null; // { key, look, stop, el } of the conversation drawn, while it is open: look is what its header was drawn for, and el is it, once it is read
-let composed = null; // the text compose leaves for the composer of the page's conversation, until it is drawn
+let composed = null; // { key, text, pick }: the text compose leaves for the composer of the page's conversation, of key, until it is drawn
 const drafts = new Map(); // what the viewer wrote and hasn't sent, by its subject's key (lib/chat.js threadBoard), until the Console loads again
 const host = h("aside", { "aria-label": "Conversation", hidden: true });
 const toggles = []; // the buttons that open and close it, in step: one for each part of the shell that has it (conversationToggle)
@@ -84,6 +84,8 @@ export function closeOverPage() {
 const stop = () => {
   if (drawn) drawn.stop.abort();
   drawn = null;
+  // A read that was stopped never says that it ended.
+  host.removeAttribute("aria-busy");
 };
 
 // leave stops following the conversation shown, as a card that replaces the shell does (showOutside): a page in the shell
@@ -208,7 +210,7 @@ function openPage() {
 // compose opens the page's conversation with text in its composer, for the viewer to finish and send, and,
 // when pick is set, the menu of the agents to ask, as a page's "Ask an agent for one" does.
 export function compose(text, pick) {
-  composed = { text, pick };
+  composed = { key: ownSubject?.key, text, pick };
   openPage();
   fill();
 }
@@ -236,8 +238,10 @@ function openLinked() {
   drawn?.el?.reveal();
 }
 
-// fill puts the text compose left in the composer that starts a thread, once the conversation shows one.
+// fill puts the text compose left in the composer that starts a thread, once the conversation shows one. Another
+// conversation drawn first drops it: the words were for the page that started them.
 function fill() {
+  if (composed && drawn && composed.key !== drawn.key) composed = null;
   if (!composed || !drawn?.el?.compose) return;
   const { text, pick } = composed;
   composed = null;
