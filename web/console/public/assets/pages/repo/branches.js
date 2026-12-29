@@ -101,7 +101,7 @@ async function tabContent(ctx, b, tab, envs) {
     const branch = path + "/branches/" + encodeURIComponent(b.name);
     // Only a signed-in viewer keeps Viewed marks.
     return [...await diffView(branch + "/diff", at, drafting, branchSubject(org, repo, path, at, b.name, can, headAuthorOf(b)), me ? branch + "/viewed" : null),
-      b.commit ? commitReviews(path, b.commit, can, fail, drafting, at) : null];
+      b.commit ? commitReviews(path, b.commit, can, fail, { drafting, at }) : null];
   }
   if (tab === "jobs") return branchJobs(path, at, b, can, fail, ctx.follow);
   if (tab === "environment") {
@@ -109,10 +109,10 @@ async function tabContent(ctx, b, tab, envs) {
     ctx.follow(envs.path, tag);
     return environmentsOf(ctx, b, data.environments);
   }
-  const annotations = b.commit ? commitAnnotations(path, b.commit, can, fail, await annotationPages(ctx, b, envs), at) : null;
+  const annotations = b.commit ? commitAnnotations(path, b.commit, can, fail, { pageOf: await annotationPages(ctx, b, envs), at }) : null;
   if (!b.status) return [await recentCommits(ctx, b), mergeCard(ctx, b), annotations];
   return [descriptionCard(path, b, can, true, render), b.status === "merged" ? null : await branchCommits(ctx, b), annotations, reviewersCard(ctx, b),
-    b.commit ? commitReviews(path, b.commit, can, fail, reviewDrafting(path, b, can), at) : null];
+    b.commit ? commitReviews(path, b.commit, can, fail, { drafting: reviewDrafting(path, b, can), at }) : null];
 }
 
 // reviewersCard is Reviewers: each person and agent reviewing b's head, a row each (Pattern/Reviewer row), with how

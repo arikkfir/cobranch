@@ -206,11 +206,11 @@ function archivedRow({ path, at, can }, b) {
   return listRow({ glyph: "archive", title: b.name, href: at.archived(b.id), code: true, mark: copyBranchName(b.name),
     meta: [branchNumber(b), archivedMeta(b)], metaTitle: "Archived " + whenExactly(b.archivedAt) },
   b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
-  can("repo.push") ? restoreButton(path, at, b, true) : null);
+  can("repo.push") ? restoreButton(path, at, b, { inRow: true }) : null);
 }
 
 // restoreButton is Restore, which opens the dialog that restores b: a quiet one in a row, and a Secondary in b's notice.
-export const restoreButton = (path, at, b, inRow = false) => (inRow ? ghostButton : secondaryButton)("Restore", { size: inRow ? "xs" : "s", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
+export const restoreButton = (path, at, b, { inRow = false } = {}) => (inRow ? ghostButton : secondaryButton)("Restore", { size: inRow ? "xs" : "s", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
 
 // restoreDialog asks for the name the archived branch b of the repository at path comes back under, the name it was
 // archived with until another is typed, and restores it: the same branch, live again at the head it was archived at,

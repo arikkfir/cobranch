@@ -468,7 +468,7 @@ test("submitting a review sends its drafted replies with its comments", async ()
   const comment = { anchor: { sha: "h1", path: "a.go", startLine: 1, endLine: 1 }, body: "Rename" };
   d.comments.push(comment);
   d.replies.push({ threadID: "t1", body: "Fixed." }, { threadID: "t2", body: "Agreed." });
-  const card = commitReviews("/orgs/acme/repos/web", { sha: "h1", reviews: [] }, () => true, () => {}, d);
+  const card = commitReviews("/orgs/acme/repos/web", { sha: "h1", reviews: [] }, () => true, () => {}, { drafting: d });
   const form = find(card, hasClass("review-form"));
   assert.equal(textOf(find(form, hasClass("caption"))), "With 1 comment and 2 replies on the changes.");
   globalThis.FormData = class { get() { return "approved"; } };

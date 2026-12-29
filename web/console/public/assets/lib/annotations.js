@@ -40,7 +40,7 @@ function annotationName(a, pageOf) {
 // commitAnnotations is the card of a commit's annotations: each its status, its name,
 // linking to its page (annotationName), its summary, the principal that set it and how long its run took, and Delete
 // for a viewer who may. Its SHA links the commit's page through at.commit, away from that page.
-export function commitAnnotations(path, c, can, fail, pageOf = () => null, at = null) {
+export function commitAnnotations(path, c, can, fail, { pageOf = () => null, at = null } = {}) {
   const deletable = (a) => can("annotations.delete_any") || (can("annotations.write") && a.principal && a.principal.id === me.id);
   // It deletes the version it shows: one changed meanwhile is refused, saying so.
   const remove = (a) => api("DELETE", path + "/commits/" + c.sha + "/annotations/" + encodeURIComponent(a.name), undefined, { "If-Match": `"${a.version}"` })

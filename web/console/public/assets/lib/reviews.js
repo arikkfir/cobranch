@@ -37,8 +37,8 @@ export function reviewDrafting(path, b, can) {
 // commitReviews is the card of a commit's reviews (Review), their bodies rendered as Markdown: each reviewer's latest,
 // the one that counts, in the order they first reviewed it, with their earlier ones folded beneath; and, for a viewer
 // holding reviews.submit, a form to submit one, with the comments drafting holds. Its SHA links the commit's page
-// through at.commit, away from that page.
-export function commitReviews(path, c, can, fail, drafting, at = null, action = null) {
+// through at.commit, away from that page, and action stands at its header's end.
+export function commitReviews(path, c, can, fail, { drafting = null, at = null, action = null } = {}) {
   const latest = [];
   for (const r of c.reviews) {
     const i = r.reviewer ? latest.findIndex((l) => l.reviewer && l.reviewer.id === r.reviewer.id) : -1;

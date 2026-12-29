@@ -50,8 +50,8 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
       secondaryButton("Browse files", { glyph: "folder", href: at.tree(c.sha, ""), "data-nav": "" }), shaButton(c.sha)),
     body ? h("p", { class: "commit-body" }, body) : null, commitMeta(at, c), jobs.line);
   const branch = (c.push.branches || [])[0]; // a REST server of the release before answers none, mid-upgrade
-  const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail, null, null,
-    branch ? link("Review on " + branch, at.changes(branch), { "data-nav": "" }) : null) : null;
+  const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail,
+    { action: branch ? link("Review on " + branch, at.changes(branch), { "data-nav": "" }) : null }) : null;
   const folds = foldedFiles(foldsKeyPrefix + path + "/commits/" + c.sha);
   // The page draws once its jobs are counted too, so its jobs line draws with them.
   const [diff] = await Promise.all([diffView(path + "/commits/" + c.sha + "/diff", at, null, null, null, null, folds), jobs.counted]);

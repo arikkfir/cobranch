@@ -132,7 +132,7 @@ test("a review draws its reviewer by what they are", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const review = { reviewer: { id: "p9", displayName: "Rey", username: "rey" }, reviewerKind: c.kind, byPerson: c.byPerson, state: "approved", submittedAt: moment };
-      const header = commitReviews("/orgs/acme/repos/web", { sha: "9f3c2e1", reviews: [review] }, () => false, assert.fail, null, at).querySelector(".review-header");
+      const header = commitReviews("/orgs/acme/repos/web", { sha: "9f3c2e1", reviews: [review] }, () => false, assert.fail, { at }).querySelector(".review-header");
       assert.equal(faceOf(header.querySelector(".avatar"))[0], c.want);
       assert.equal(header.querySelectorAll(".pill").some((el) => el.textContent === "Not a person"), c.isMarked);
     });

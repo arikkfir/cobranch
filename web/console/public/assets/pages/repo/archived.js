@@ -92,7 +92,7 @@ async function tabContent(ctx, b, tab) {
   if (tab === "environment") return archivedDeliveries({ ...ctx, at: codeAt }, b);
   // A head whose commit can't be read any more leaves the overview to the notice, which names it.
   const commit = await api("GET", path + "/commits/" + b.head).catch(() => null);
-  const head = [descriptionCard(path, b, can, false), ...commit ? [commitAnnotations(path, commit, nobody, fail, undefined, at), commitReviews(path, commit, nobody, fail, null, at)] : []];
+  const head = [descriptionCard(path, b, can, false), ...commit ? [commitAnnotations(path, commit, nobody, fail, { at }), commitReviews(path, commit, nobody, fail, { at })] : []];
   return can("repo.manage") ? [...head, deleteCard(ctx, b)] : head;
 }
 
