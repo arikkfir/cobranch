@@ -7,6 +7,7 @@ import { plural } from "./format.js";
 import { frame, nameCrumb, pageHeading } from "./layout.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { crumbsOf, subjectOf, visibilityPill, visiting } from "./organization.js";
+import { showNothing } from "./pagefailure.js";
 import { busyUntil, readStore } from "./reads.js";
 import { redirect, render } from "./router.js";
 import { base, carried, config, setCarried } from "./state.js";
@@ -44,8 +45,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   } catch (err) {
     if (err.status !== 404) throw err;
     const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: slug, code: true }], subject: visiting(org) ? null : orgSubject });
-    return main.replaceChildren(h("h1", { class: "display-title" }, "No such repository"), h("p", { class: "muted-paragraph" }, "There is no repository ", h("code", {}, org.slug + "/" + slug), " that you may read."),
-      h("div", {}, secondaryButton("Back to " + org.name, { href: base + org.slug, "data-nav": "" })));
+    return showNothing({ main, org, can: orgCan });
   }
   if (repo.slug !== slug) return redirect("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   if (/^[1-9]\d*$/.test(sub || "") && !rest.length) {

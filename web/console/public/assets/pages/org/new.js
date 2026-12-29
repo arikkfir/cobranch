@@ -19,7 +19,7 @@ function showNewRepository(org, main) {
   const error = failure();
   const where = (slug) => "Lower case letters, digits, dots, underscores and hyphens. It becomes the URL, " + org.slug + "/" + (slug || "website") + ", and the clone path.";
   const help = h("span", { "aria-live": "off" }, where("")); // it follows each letter typed
-  const slug = textField({ name: "slug", required: true, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", title: "Lower case letters, digits, dots, underscores and hyphens, starting with a letter or a digit.", maxlength: 100, autocomplete: "off",
+  const slug = textField({ name: "slug", required: true, autofocus: true, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", title: "Lower case letters, digits, dots, underscores and hyphens, starting with a letter or a digit.", maxlength: 100, autocomplete: "off",
     oninput: () => { help.textContent = where(slug.value); } });
   const description = textArea({ name: "description", maxlength: 500, rows: 4 });
   const create = primaryButton("Create repository", { type: "submit" });
@@ -31,5 +31,4 @@ function showNewRepository(org, main) {
   } },
   cardBody([formField("Name", slug, help), formField("Description", description, "One line, shown in lists.")]),
   cardFooter(secondaryButton("Cancel", { href: base + org.slug + "/repos", "data-nav": "" }), create)));
-  slug.focus();
 }

@@ -27,7 +27,7 @@ body.app-body-shell { min-height: 0; }
 .app-credit { flex: none; padding: 0 var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-caption-regular); text-align: center; }
 .app-crumbs { margin-bottom: calc(var(--space-14) - var(--space-24)); }
 .app-content > main.page { width: auto; margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
-:is(.app-content h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
+:is(.app-content h1, .centered h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
 /* The next page's parts, until it has drawn (lib/swap.js): the page before shows in their place. */
 .app-content > .app-pending { display: none; }
 
@@ -77,10 +77,14 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-close { display: none; }
 
 /* A browser prints what is fixed on each sheet of paper, over the page's own words. Paper has no shell, so no room is
-   kept for one, and its width, a phone's or not, lays a page out as a wide window does. */
+   kept for one, and its width, a phone's or not, never lays a page out as a phone does. It has margins of its own, and
+   nothing on it scrolls: what is wider than it is shows whole, and the browser shrinks the page to fit, by a third at most. */
 @media print {
   .app-pane, .app-popover { display: none; }
   .app-body { padding-block: 0; }
+  .app-content { --app-content-padding: 0px; padding-top: 0; }
+  .app-content > main.page { display: flex; flex-direction: column; } /* in a grid, what a browser moves whole to the next sheet lies over what follows it */
+  .app-content > main.page > * { flex: none; }
 }
 
 /* Narrower windows: below 1100px the pane lies over the page, with its close button, and on a phone all of it. */

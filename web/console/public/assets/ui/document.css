@@ -76,6 +76,12 @@
 .document-on-canvas .card pre { background: var(--color-bg-canvas); }
 .document-table { margin: 0 calc(-1 * var(--space-4)) var(--space-14); padding: 0 var(--space-4); overflow: auto; }
 .document-change .document-table { margin-inline: 0; padding-inline: 0; }
+@media print {
+  :where(.document) pre { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+  :where(.document) pre code { width: auto; }
+  .document-table { overflow: visible; }
+  .document-table-wide :is(th, td) { padding-right: var(--space-8); overflow-wrap: anywhere; }
+}
 :where(.document) table { width: 100%; border-collapse: collapse; font: var(--text-body-large-regular); }
 :where(.document) :is(th, td) { padding: var(--space-10) var(--space-20) var(--space-10) 0; vertical-align: baseline; }
 :where(.document) th { color: var(--color-fg-subtle); font: var(--text-small-semibold); }

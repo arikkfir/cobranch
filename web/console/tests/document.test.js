@@ -17,12 +17,12 @@ const listed = [styleRule(".menu-item, .facet:hover", "color: inherit"), styleRu
 const inside = [styleRule(".menu .facet", "margin: 0"), styleRule(".menu-item:is(.facet, .card)", "margin: 0"), styleRule(".menu-item .icon, .field .tag", "margin: 0")];
 const mentionRules = rulesOf(sourceOf("ui/conversation.css")).filter(({ selectorText }) => selectorText.startsWith(".mention"));
 const stepRules = rulesOf(sourceOf("ui/data.css")).filter(({ selectorText }) => selectorText.startsWith(".steps"));
-const lessMotion = media("(prefers-reduced-motion: reduce)", spinning);
+const lessMotion = media("(prefers-reduced-motion: reduce)", spinning), onPaper = media("print", styleRule(".facets", "flex-wrap: wrap"));
 const ownColours = media("(forced-colors: active)", styleRule(".facet[aria-selected]", "color: HighlightText"));
-const otherRules = [button, ...inside, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
-document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, ownColours, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
+const otherRules = [button, ...inside, keyframes("terminal-cursor"), media("(prefers-reduced-motion: reduce)", button), media("print", button), media("(max-width: 768px)", card), { cssText: "@font-face {}" }];
+document.styleSheets.push({ cssRules: [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, onPaper, ownColours, ...otherRules] }, { get cssRules() { throw new Error("another origin's"); } });
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === "--unset" ? "" : "the page's " + name), colorScheme: "dark" });
-const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk } = await import("../public/assets/lib/ui/document.js");
+const { diagram, diagramDialog, diagramError, diagramRenderer, documentFrame, documentTables, documentTitles, drawInTheme, markShrunk, markWideTables } = await import("../public/assets/lib/ui/document.js");
 const { h } = await import("../public/assets/lib/dom.js");
 
 test("documentFrame", async (t) => {
@@ -54,7 +54,7 @@ test("a document draws with the rules of the page around it, then with its own",
   assert.deepEqual(mentionRules.map(({ selectorText }) => selectorText), [".mention.mention", ".mention.mention-agent", ".mention:focus-visible"]);
   assert.ok(stepRules.length);
   const style = "h1{color:var(--ink)}", source = documentFrame("<p>Hi</p>", { style }).getAttribute("srcdoc");
-  for (const { cssText } of [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, ownColours]) assert.ok(source.includes(cssText), cssText);
+  for (const { cssText } of [...sheet, ...mentionRules, ...stepRules, card, ...listed, keyframes("icon-spin"), lessMotion, onPaper, ownColours]) assert.ok(source.includes(cssText), cssText);
   for (const { cssText } of otherRules) assert.ok(!source.includes(cssText), cssText);
   assert.ok(source.indexOf(style) > source.indexOf(sheet.at(-1).cssText));
 });
@@ -90,6 +90,19 @@ test("documentTables gives each table a box to scroll in, which takes the marks 
   const doc = h("body", {}, h("p", {}, "Paths"), h("table", { class: "md-added" }, h("tr", {}, h("td", {}, "web"))), h("table", {}, h("tr", { class: "md-removed" })));
   documentTables(doc);
   assert.equal(doc.innerHTML, '<p>Paths</p><div class="document-table md-added"><table><tr><td>web</td></tr></table></div><div class="document-table"><table><tr class="md-removed"></tr></table></div>');
+});
+
+test("markWideTables marks the tables that are wider than their box, as it is now", () => {
+  const doc = h("body", {}, h("table"), h("table"));
+  documentTables(doc);
+  const [wide, fits] = doc.querySelectorAll(".document-table"), marked = () => [wide, fits].map((box) => box.matches(".document-table-wide"));
+  Object.assign(wide, { scrollWidth: 1100, clientWidth: 718 });
+  Object.assign(fits, { scrollWidth: 718, clientWidth: 718 });
+  markWideTables(doc);
+  assert.deepEqual(marked(), [true, false]);
+  wide.clientWidth = 1200;
+  markWideTables(doc);
+  assert.deepEqual(marked(), [false, false]);
 });
 
 test("a diagram, and the line that says why one can't be drawn", () => {
@@ -142,10 +155,11 @@ test("a side's frame is named after it", () => assert.deepEqual(Object.keys(docu
 const partsOf = { font: /^(font-|line-height$)/, background: /^background-/, margin: /^margin-/, padding: /^padding-/, "border-radius": /^border-.*-radius$/, outline: /^outline-(color|style|width)$/ };
 
 test("every rule a document draws with can be taken from the page", async (t) => {
-  // A frame takes the rules at the top of a sheet, so one inside an at-rule or another rule would stay behind.
+  // A frame takes the rules at the top of a sheet, and those for paper, so one inside another at-rule or another rule would
+  // stay behind.
   await t.test("each stands by itself", () => {
     const blocks = [...blocksOf(sourceOf("ui/document.css")), ...blocksOf(sourceOf("ui/conversation.css")).filter((block) => block.includes(".mention")), ...blocksOf(sourceOf("ui/data.css")).filter((block) => block.includes(".steps"))];
-    for (const block of blocks) assert.match(block, /^[^@{}]+\{[^{}]*\}$/);
+    for (const block of blocks) assert.match(block, /^([^@{}]+\{[^{}]*\}|@media print \{([^@{}]+\{[^{}]*\})+\s*\})$/);
   });
   // A browser writes a rule without a shorthand's var() when the rule sets a part of the shorthand again.
   await t.test("none sets a shorthand from a token and a part of it again", () => {

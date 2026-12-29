@@ -22,15 +22,25 @@ export function followingBranch(branches, name) {
   };
 }
 
-// untilShown waits until the tab shows.
-export async function untilShown() {
-  while (document.hidden) await new Promise((resolve) => document.addEventListener("visibilitychange", resolve, { once: true }));
+// untilShown waits until the tab shows, or signal, when given, aborts.
+export async function untilShown(signal) {
+  while (document.hidden && !signal?.aborted) {
+    await new Promise((resolve) => {
+      document.addEventListener("visibilitychange", resolve, { once: true, signal });
+      signal?.addEventListener("abort", resolve, { once: true });
+    });
+  }
 }
 
-// pause waits delay milliseconds before asking again after a failure, and answers the next delay: twice as long, at
-// most a minute.
-export async function pause(delay) {
-  await new Promise((resolve) => setTimeout(resolve, delay));
+// pause waits delay milliseconds before asking again after a failure, or until signal, when given, aborts, and answers the
+// next delay: twice as long, at most a minute.
+export async function pause(delay, signal) {
+  if (!signal?.aborted) {
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, delay);
+      signal?.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
+  }
   return Math.min(delay * 2, 60000);
 }
 

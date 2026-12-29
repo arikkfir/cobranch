@@ -20,7 +20,7 @@
 <section>
   <div class="facts">
     <div class="fact"><b>Runs as</b>Deployment, 2 replicas, image <code>cobranch-console</code> (Caddy)</div>
-    <div class="fact"><b>Size</b>26.5k lines of JavaScript, 3.2k of CSS, a 99-line shell</div>
+    <div class="fact"><b>Size</b>26.7k lines of JavaScript, 3.2k of CSS, a 99-line shell</div>
     <div class="fact"><b>Calls</b><a href="rest-server.html">REST</a> for data, the <a href="auth-server.html">auth-server</a> to sign in. No GraphQL</div>
     <div class="fact"><b>Look</b>Tokens generated from the Figma file; a class per Figma component</div>
     <div class="fact"><b>Adding a page</b>A new file. No list in code names it</div>
@@ -75,9 +75,9 @@
   <div class="tw"><table>
     <tr><th>File</th><th>Lines</th><th>Holds</th><th>Changes how</th></tr>
     <tr><td class="p">tokens.css</td><td class="n">405</td><td>Every colour, size, radius, text style and shadow, light and dark</td><td>Generated from the Figma export by <code>web/console/tools</code>. Never by hand</td></tr>
-    <tr><td class="p">components.css</td><td class="n">178</td><td>One class per Figma component: <code>Issue card</code> is <code>.issue-card</code>, for the families that have not moved to Flow yet</td><td>With the component in Figma, first</td></tr>
-    <tr><td class="p">ui/*.css</td><td class="n">1,621</td><td>A moved family's classes: <code>ui/actions.css</code>, <code>ui/forms.css</code>, <code>ui/status-and-people.css</code>, <code>ui/containers.css</code>, Code's <code>ui/code.css</code> and <code>ui/document.css</code>, <code>ui/conversation.css</code>, <code>ui/data.css</code>, <code>ui/overlay.css</code> and <code>ui/shell.css</code>, so far. Its builders in <code>lib/ui/</code> draw them</td><td>With the component in Figma, first</td></tr>
-    <tr><td class="p">console.css · lib/shell.css</td><td class="n">125</td><td>The base, and the page's room under the island, with the pane</td><td></td></tr>
+    <tr><td class="p">components.css</td><td class="n">179</td><td>One class per Figma component: <code>Issue card</code> is <code>.issue-card</code>, for the families that have not moved to Flow yet</td><td>With the component in Figma, first</td></tr>
+    <tr><td class="p">ui/*.css</td><td class="n">1,653</td><td>A moved family's classes: <code>ui/actions.css</code>, <code>ui/forms.css</code>, <code>ui/status-and-people.css</code>, <code>ui/containers.css</code>, Code's <code>ui/code.css</code> and <code>ui/document.css</code>, <code>ui/conversation.css</code>, <code>ui/data.css</code>, <code>ui/overlay.css</code> and <code>ui/shell.css</code>, so far. Its builders in <code>lib/ui/</code> draw them</td><td>With the component in Figma, first</td></tr>
+    <tr><td class="p">console.css · lib/shell.css</td><td class="n">131</td><td>The base, and the page's room under the island, with the pane</td><td></td></tr>
     <tr><td class="p">lib/*.css · pages/**/*.css</td><td class="n">about 700</td><td>Layout of one feature or page, beside its module</td><td>Found by file name, linked after the four above</td></tr>
   </table></div>
   <p class="cap"><code>/help/components</code> shows every component live, for comparison with the Figma file.</p>
@@ -92,6 +92,7 @@
     <li><b>Each page view is timed</b> and its Git reads counted from <code>Server-Timing</code>, then posted in batches to <code>/v1/page-views</code> without the cookie. Nothing names who viewed what.</li>
     <li><b>Theme is the person's, not the browser's.</b> <code>lib/theme.js</code> keeps it in their preferences through the API and mirrors it in <code>localStorage</code> so the first paint is right.</li>
     <li><b>The document scrolls the page,</b> which only <code>lib/scroll.js</code> knows. Back returns to where the page was left (<code>lib/place.js</code>), so whoever writes over an entry of the history keeps its state.</li>
+    <li><b>A page that can't show says so in its place</b> (<code>lib/pagefailure.js</code>): the router catches what a render rejects with, so a page lets a failed read reach it rather than draw nothing.</li>
     <li><b>Links marked <code>data-nav</code></b> route in the browser; anything else is a normal link.</li>
   </ul>
 </section>

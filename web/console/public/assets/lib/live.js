@@ -2,7 +2,7 @@
 // and the API answers once the list changes, or 304 when the wait ends without a change. A tab out of sight stops
 // asking until it shows again, and its first ask then answers at once with what changed meanwhile.
 
-import { answer } from "./api.js";
+import { answer, namingPath } from "./api.js";
 import { changeSettled, pause, untilShown, watchLists as watchRead } from "./listchange.js";
 import { pageCovered } from "./popovers.js";
 import { previewHeaders } from "./preview.js";
@@ -12,7 +12,8 @@ export { pause, untilShown };
 
 // readTagged reads the list at the API's path, waiting up to wait seconds for it to differ from the one tag names, and
 // answers its data and ETag, or null when it is still the one tag names; signal, when given, abandons the read.
-export async function readTagged(path, tag = null, wait = 0, signal = undefined) {
+export const readTagged = (path, tag = null, wait = 0, signal = undefined) => namingPath(path, readDiffering(path, tag, wait, signal));
+async function readDiffering(path, tag, wait, signal) {
   const headers = { Accept: "application/json", ...previewHeaders() };
   if (tag) headers["If-None-Match"] = tag;
   const query = wait ? (path.includes("?") ? "&" : "?") + "waitSeconds=" + wait : "";

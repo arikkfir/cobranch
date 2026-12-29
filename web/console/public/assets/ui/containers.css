@@ -30,7 +30,14 @@
 .hero-title { margin: 0; color: var(--color-fg-default); font: var(--text-hero-semibold); letter-spacing: var(--text-hero-semibold-tracking); overflow-wrap: anywhere; }
 .hero-rest { color: var(--color-fg-muted); font: var(--text-hero-medium); letter-spacing: var(--text-hero-medium-tracking); }
 .hero-rest-waits { color: var(--color-status-warning-fg); }
-.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.hero-actions, .page-hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.page-hero { display: flex; flex-direction: column; gap: var(--space-32); }
+.page-hero-actions { align-items: center; }
+.page-hero-note { margin: 0 0 0 var(--space-4); color: var(--color-fg-muted); font: var(--text-small-regular); }
+@media screen and (max-width: 767px) {
+  .hero-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+  .hero-rest { font: var(--text-title-medium); letter-spacing: var(--text-title-medium-tracking); }
+}
 
 /* Status sentence: how the thing a page or a card is about stands, in its tone, then why, and what to do about it at the
    end, or under it where there is no room beside. */

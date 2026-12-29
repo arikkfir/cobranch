@@ -20,7 +20,7 @@ let pendingPage = null;
 // they show as they are. A page that another takes the place of before it drew never shows. Showing a page ends the
 // line that shows a move to it (lib/progress.js), once the router has drawn the latest move's page, and calls onShow.
 export function showPage(content, parts, main, shown, { onShow = () => {}, longestMillis = pageLongestMillis } = {}) {
-  if (pendingPage) pendingPage();
+  dropPendingPage();
   if (!shown || !content.childElementCount) {
     content.replaceChildren(...parts);
     setScrollTop(0);
@@ -52,6 +52,12 @@ export function showPage(content, parts, main, shown, { onShow = () => {}, longe
     settle();
     parts.forEach((el) => el.remove());
   };
+}
+
+// dropPendingPage drops the page that showPage holds back until it draws, if any, which then never shows: what is shown
+// in the shell's own place calls it too.
+export function dropPendingPage() {
+  if (pendingPage) pendingPage();
 }
 
 // pagePending is whether showPage holds a page back until it draws.
