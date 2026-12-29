@@ -37,13 +37,14 @@ import { pill, statusIcon } from "../../lib/ui/status.js";
 // the repository's first tab (index.js), which they light.
 export const under = "";
 export const view = (rest) => rest.length ? branchView() : "repository.branches";
-// A branch's page has a heading of its own, and the pane shows its conversation.
+// A branch's page has a heading of its own, and its conversation beside it.
 export const heading = (rest) => !rest.length;
 // A branch's page names the branch last in the breadcrumbs, with Copy branch name after it.
 export const crumbs = ({ root, rest }) => rest.length ? [{ label: "Branches", href: root }, { label: rest.join("/"), code: true, copyButton: copyBranchName(rest.join("/")) }]
   : [{ label: "Branches" }];
 // visitorsSeeSubject says that a visitor reads a branch's chat on its page, as anyone who reads the repository does.
 export const visitorsSeeSubject = true;
+export const placement = "beside";
 export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? branchSubject(org, repo, path, at, rest.join("/"), can) : null;
 export default (ctx) => ctx.rest.length ? repositoryBranch(ctx, ctx.rest.join("/")) : repositoryBranches(ctx);
 

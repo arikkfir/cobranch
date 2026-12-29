@@ -33,7 +33,8 @@ export const heading = false;
 export const accepts = (rest) => rest.length === 1;
 // The branch's name takes the last crumb's place once the page has read it, with Copy branch name after it.
 export const crumbs = ({ root }) => [{ label: "Branches", href: root + "?state=archived" }, { label: "Archived branch" }];
-// The pane shows the conversation the branch had, or the repository's when the branch can't be read.
+// Beside the page is the conversation the branch had, or in the pane the repository's when the branch can't be read.
+export const placement = "beside";
 // visitorsSeeSubject says that a visitor reads an archived branch's chat on its page, as on a live branch's.
 export const visitorsSeeSubject = true;
 export const subject = ({ org, repo, path, at, rest, can }) => readArchived(path, rest[0])

@@ -25,8 +25,8 @@ test("the shell says once what it covers of the window, on its own pages alone",
 
 test("the shell says once how wide a page is, and no page goes past it", () => {
   assert.deepEqual(setters("--page-width"), [":root"]);
-  const wide = rules.filter(({ cssText }) => cssText.includes("var(--page-width)")).map(({ selectorText, declarations }) => [selectorText, declarations["max-width"], declarations["margin-inline"]]);
-  assert.deepEqual(wide, [[".app-content", "var(--page-width)", "auto"]]);
+  const wide = rules.filter(({ declarations }) => declarations["max-width"] === "var(--page-width)").map(({ selectorText, declarations }) => [selectorText, declarations["margin-inline"]]);
+  assert.deepEqual(wide, [[".app-content", "auto"]]);
   assert.equal(rules.filter(({ selectorText, declarations }) => /\.app-content$/.test(selectorText) && "max-width" in declarations).length, 1);
 });
 
@@ -39,7 +39,7 @@ test("what stays in the window as the page scrolls goes by what the shell covers
 
 // A sticky part moves with the page as far as a browser that brings its focused control into view can tell.
 test("the focus moving into the shell leaves the page where it is", async (t) => {
-  for (const selector of [".app-skip", ".island, .phone-header, .phone-bar", ".app-pane"]) {
+  for (const selector of [".app-skip", ".island, .phone-header, .phone-bar", ".app-conversation"]) {
     await t.test(selector, () => {
       const positions = rules.filter(({ selectorText, declarations }) => selectorText === selector && "position" in declarations).map(({ declarations }) => declarations.position);
       assert.deepEqual(positions, ["fixed"]);
@@ -55,15 +55,17 @@ test("an issue's side panel ends as far over the window's foot as it starts unde
 
 // What is fixed takes no room by itself.
 test("the page leaves the conversation its room beside it on a screen, and none on paper or once a narrow window has it over the page", () => {
-  const roomMaking = blocksOf(sourceOf("lib/shell.css")).filter((block) => block.includes("padding-right: var(--pane-width)"));
-  assert.deepEqual(roomMaking, ["@media screen and (min-width: 1101px) { .app-body:has(> .app-pane:not([hidden])) { padding-right: var(--pane-width); } }"]);
-  assert.equal(rules.find(({ selectorText }) => selectorText === ".app-pane").declarations.width, "var(--pane-width)");
+  const roomMaking = blocksOf(sourceOf("lib/shell.css")).filter((block) => /:not\(\[hidden\]\)\)[^{]*\{ padding-right/.test(block));
+  assert.deepEqual(roomMaking, [
+    "@media screen { .app-body:has(> .app-conversation-beside:not([hidden])) > .app-content { padding-right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-40)); } }",
+    "@media screen and (min-width: 1101px) { .app-body:has(> .app-conversation-pane:not([hidden])) { padding-right: var(--pane-width); } }"]);
+  assert.deepEqual([".app-conversation", ".app-conversation-pane"].map((selector) => rules.find(({ selectorText }) => selectorText === selector).declarations.width), ["var(--conversation-width)", "var(--pane-width)"]);
 });
 
 test("what is over the page isn't on its print", () => {
   const unprinted = ["ui/shell.css", "lib/shell.css"].flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print"))
     .flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1))).filter(({ declarations }) => declarations.display === "none").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-pane", ".app-popover"]);
+  assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-conversation", ".app-popover"]);
 });
 
 // printed are the rules for paper alone.

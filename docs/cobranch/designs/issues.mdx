@@ -337,7 +337,7 @@ An issue's comments are a chat, as a branch's are ([agents](./agents.mdx#branch-
 - **Live, as a branch chat is.** Each change appends its event, `chat.thread.started` to `chat.thread.reopened`, naming the issue as its subject, under a lock on the issue's chat, so followers read them in order; GraphQL's `issueChatUpdates` and REST's `…/chat/updates?waitSeconds=15` follow them. Each read checks the viewer's permissions again, and reads the issue again: a deleted issue ends its followers.
 - **Messages render as the description does,** in the Markdown the Console renders a repository's in, with no repository of their own to link into.
 - **They go with the issue.** Deleting an issue deletes its chat, its messages and their events with it; the audit log keeps what they said. A comment made while the issue is deleted either lands first, and goes with it, or finds no issue.
-- **The conversation pane shows them** beside the issue page, newest thread first, with a box to comment for `issues.write`.
+- **The issue's conversation shows them** beside its page, newest thread first, with a box to comment for `issues.write`.
 
 ## Agents
 

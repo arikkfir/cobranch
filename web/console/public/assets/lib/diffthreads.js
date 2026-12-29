@@ -1,12 +1,12 @@
 // A branch's chat's threads on the lines of its diff, as Branch · Files changed draws them: each thread about a line
-// shows under that line (Diff thread), drawn as the conversation pane draws it (lib/chat.js threadBoard): its messages
+// shows under that line (Diff thread), drawn as the conversation draws it (lib/chat.js threadBoard): its messages
 // oldest first, then Reply, Resolve and Open in conversation. A resolved thread folds to a row. A thread is drawn where
 // the API says its lines are in the branch's diff now (its position), which follows them from the commit it names
 // through every push. One whose lines were rewritten since shows under the lines that took their place, folded as
 // outdated, with the line and commit it was written on. One whose lines the branch no longer shows has no position,
 // and shows folded at the top of its file as outdated, with the line and commit it names; so does one whose line is
 // outside the change. The diff follows the chat's updates itself, so what anyone posts, edits, resolves or
-// reopens shows without a reload, whether the pane is open or not. A reviewer may also draft a reply to a thread
+// reopens shows without a reload, whether the conversation is open or not. A reviewer may also draft a reply to a thread
 // (Add to review), which shows under its messages until their review sends it.
 
 import { apiPage } from "./api.js";

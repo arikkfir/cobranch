@@ -3,7 +3,7 @@
 // the Panel a page outside it draws (signing in, the welcome, a page that couldn't load).
 
 import { credit } from "./brand.js";
-import { closeOverPage, conversationElement, conversationToggle, converse, leave } from "./conversationhost.js";
+import { closeOverPage, conversationElement, conversationToggle, converse, leave, showGiven } from "./conversationhost.js";
 import { app, h } from "./dom.js";
 import { currentHref, shellOf } from "./island.js";
 import { replaceKeeping } from "./keepstate.js";
@@ -182,7 +182,7 @@ export function frame({ org, can, crumbs, subject, head }) {
   const notice = previewing() && org ? previewNotice(org) : null;
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
-  showPage(shell.content, [latest.trail, head, header ? null : notice, main].filter(Boolean), main, isDrawn, { onShow: takeFocus });
+  showPage(shell.content, [latest.trail, head, header ? null : notice, main].filter(Boolean), main, isDrawn, { onShow: () => { showGiven(); takeFocus(); } });
   tellShell();
   nameWindow();
   openAtPlace(main);

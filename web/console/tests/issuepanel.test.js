@@ -158,7 +158,7 @@ test("the panel follows the selection", async (t) => {
 });
 
 // paneTitle is what the conversation pane is about.
-const paneTitle = () => all(conversationElement()).find((x) => x.className === "app-pane-subject")?.textContent;
+const paneTitle = () => all(conversationElement()).find((x) => x.className === "app-conversation-subject")?.textContent;
 
 test("a read of an issue that fails says why, and leaves another issue's comments", async (t) => {
   const cases = [

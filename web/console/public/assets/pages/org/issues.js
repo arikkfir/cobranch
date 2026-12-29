@@ -66,6 +66,7 @@ const visitorCrumbs = (org, main, issue) => recrumb(main, [{ label: org.name, hr
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
 export const visitorsSeeSubject = true;
+export const placement = "beside";
 export const subject = ({ org, can, sub }) => {
   const number = sub && /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(sub);
   if (!number) return null;
@@ -176,8 +177,8 @@ async function labelsNamed(org, labels, text, manage) {
 
 // showIssue is an issue's page: its key, status and title over its rendered description, its files, its relations to
 // other issues, the branches linked to it and its activity, oldest first, under a notice while its agent waits for the
-// viewer, without its comments, which the conversation
-// pane holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
+// viewer, without its comments, which the
+// conversation holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
 // version the page shows, the agent that works on it (agentAtWork) or Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
 // width, in place of branches and of Assign to an agent, in the view of viewID; epic is the section that shows them
 // already, when the page draws itself again, with message, what it has to say. It opens the issue by the number its

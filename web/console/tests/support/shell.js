@@ -8,10 +8,12 @@ import "./dom.js";
 export const app = document.createElement("div");
 document.body.append(app);
 document.getElementById = (id) => (id === "app" ? app : null);
-const stored = new Map(), windowListeners = [];
+const stored = new Map(), windowListeners = [], mediaListeners = [];
+let windowWidth = 1440;
+const matches = (query) => windowWidth <= Number(/\(max-width: (\d+)px\)/.exec(query)?.[1]);
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
   addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
-  matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener) => mediaListeners.push({ query, listener }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
   // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
@@ -25,11 +27,18 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
     disconnect() { delete this.el.append; }
   },
   // HTMLTextAreaElement keeps what is written, as lib/codemarks.js reads it.
-  HTMLTextAreaElement: class { get value() { return this.text ?? ""; } set value(text) { this.text = text; } }, requestAnimationFrame: () => 0 });
-Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
+  HTMLTextAreaElement: class { get value() { return this.text ?? ""; } set value(text) { this.text = text; } }, requestAnimationFrame: () => 0, getComputedStyle: () => ({}) });
+Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, scrollIntoView() {}, requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
 
 // tellWindow has the window's listeners hear event.
 export const tellWindow = (event) => windowListeners.filter(({ type, signal }) => type === event.type && !signal?.aborted).forEach(({ listener }) => listener(event));
+
+// resizeWindow makes the window width wide, and tells who listens to a media query that it now matches, or no longer does.
+export function resizeWindow(width) {
+  const matched = mediaListeners.filter(({ query }) => matches(query));
+  windowWidth = width;
+  mediaListeners.filter((media) => matches(media.query) !== matched.includes(media)).forEach(({ listener }) => listener());
+}
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
