@@ -17274,7 +17274,7 @@ components:
           $ref: "#/components/schemas/RunState"
         reason:
           type: string
-          description: Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+          description: Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
         startProblem:
           description: Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; absent without one.
           allOf:
