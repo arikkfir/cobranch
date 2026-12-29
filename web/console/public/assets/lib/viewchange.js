@@ -17,16 +17,19 @@ export const viewHref = (org, { repository, epic }, id) => (epic ? issuePath(org
 // phoneWidth is whether the window is as narrow as a phone's, where quick choices narrow a list (lib/sentences/issues.js).
 // Paper isn't, however narrow.
 export const phoneWidth = matchMedia("screen and (max-width: 767px)");
+// choiceOn is the quick choice of id that the definition shown makes of saved there, or null: a wide window has none, so its
+// address names none, and a phone that opens it shows as a condition what it asks for.
+const choiceOn = (saved, shown, id) => (phoneWidth.matches ? quickChoiceOf(saved.filter, shown.filter, id) : null);
 // pickedChoice is the quick choice that the viewer made there, v's choiceID, or null, and unpicked the definition v shows
 // without it: what they would keep of their changes, and what the counts over the list are of.
-export const pickedChoice = (v) => (phoneWidth.matches ? quickChoiceOf(v.saved.filter, v.shown.filter, v.choiceID) : null);
+export const pickedChoice = (v) => choiceOn(v.saved, v.shown, v.choiceID);
 export const unpicked = (v) => (phoneWidth.matches ? { ...v.shown, filter: withoutChoice(v.saved.filter, v.shown.filter, v.choiceID) } : v.shown);
 
 // addressOf is the address of v with the definition shown and the quick choice of choiceID, as what the viewer changed of
 // saved, and keepAddress writes v to the address. It holds the issue that v's side panel shows too.
 export function addressOf(v, shown, choiceID = v.choiceID, saved = v.saved) {
   const params = changesOf(saved, shown, v.q);
-  if (quickChoiceOf(saved.filter, shown.filter, choiceID)) params.set("choice", choiceID);
+  if (choiceOn(saved, shown, choiceID)) params.set("choice", choiceID);
   return viewAddress(v.path, v.issueKey, params);
 }
 export const keepAddress = (v, hash = "") => history.replaceState(history.state, "", base + addressOf(v, v.shown).slice(1) + hash);
@@ -35,7 +38,7 @@ export const keepAddress = (v, hash = "") => history.replaceState(history.state,
 // ones before. A choice that the filter no longer asks for is over.
 export function change(v, shown, choiceID = v.choiceID) {
   v.error.el.hidden = true;
-  v.choiceID = quickChoiceOf(v.saved.filter, shown.filter, choiceID)?.id ?? null;
+  v.choiceID = choiceOn(v.saved, shown, choiceID)?.id ?? null;
   v.shown = shown;
   keepAddress(v);
   v.head.refresh();

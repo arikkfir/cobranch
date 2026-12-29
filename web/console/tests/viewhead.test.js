@@ -286,3 +286,21 @@ test("a wide window has no quick choices, and shows as a condition what a phone'
   await settled();
   assert.deepEqual([shownOf(".facet").length, conditionsShown(), wordsOf(".change-note-words")], [0, ["Agent is Needs you"], ["Changed"]]);
 });
+
+test("a wide window's address names no quick choice, so that a phone shows what its link asks for as a condition", async (t) => {
+  const choiceIn = (address) => new URL(address, "https://console.test").searchParams.get("choice");
+  await t.test("as the sentence narrows the list", async () => {
+    await show();
+    const part = shownOf(".lead-sentence-waits")[0];
+    assert.equal(choiceIn(part.getAttribute("href")), null);
+    part.click();
+    await settled();
+    assert.deepEqual([conditionsShown(), choiceIn(location.search || "/")], [["Agent is Needs you"], null]);
+  });
+  await t.test("as a view opened with a phone's choice changes", async () => {
+    await show({ address: "/acme/issues?choice=needs-you&filter=" + encodeURIComponent(JSON.stringify({ match: "all", conditions: [needsYou] })) });
+    button("Board").click();
+    await settled();
+    assert.deepEqual([conditionsShown(), choiceIn(location.search)], [["Agent is Needs you"], null]);
+  });
+});
