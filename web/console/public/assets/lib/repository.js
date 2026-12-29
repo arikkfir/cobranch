@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
-import { cloneWays } from "./code.js";
+import { cloneWays } from "./clone.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
 import { frame, nameCrumb, pageHeading } from "./layout.js";
@@ -22,11 +22,11 @@ import { pill } from "./ui/status.js";
 // viewer's own, private to them, where the agents they ask work in the repository.
 const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "/" + repo.slug, repo.slug, true, "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", orgCan);
 
-// A repository's pages, each a module of pages/repo/ (its branches index.js), in the app shell, under the
+// A repository's pages, each a module of pages/repo/ (its home index.js), in the app shell, under the
 // repository's heading and its tabs. A page's module answers the sections it shows from its default export, given the
 // organization, the repository, its API path, its links, the route's parts after the page's own (rest), can, orgCan,
 // the repository's root and fail; its nav ({ label, order }) makes it a tab, its under names the tab it shows under
-// instead ("" for Branches), its allowed(can, orgCan), when it has one, says whether the viewer may open it, and its accepts(rest), when it has one,
+// instead, its allowed(can, orgCan), when it has one, says whether the viewer may open it, and its accepts(rest), when it has one,
 // which parts it shows. Its heading, true or a function of rest, says whether the repository's heading and tabs show
 // above it (a page about one branch, commit or run shows its own instead); its crumbs name it in the breadcrumbs after
 // the repository, and its subject and placement the conversation that shows with it (lib/conversationhost.js); its count(ctx), when it has one,
@@ -37,7 +37,7 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // answers false for the list as it is then. again says that the page is drawn again, in place of itself as it shows.
 // A page that follows two queries of one list names a key for one of them,
 // ctx.follow(path, tag, same, key), so that the other doesn't take its place. Any
-// other route opens the repository's branches, its first tab, but a number alone opens the page of the branch that has it.
+// other route opens the repository's home, but a number alone opens the page of the branch that has it.
 export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, sub, rest) {
   let repo;
   try {

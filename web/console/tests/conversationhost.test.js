@@ -248,6 +248,19 @@ test("a conversation is out of sight until it is read, or fails to be", async (t
   }
 });
 
+test("a conversation closed before it is read no longer says it is busy", async () => {
+  await show(subjectOf("org:acme"));
+  const release = hold("/chats/branch:z", 1);
+  await show(placed("branch:z", "beside"));
+  assert.equal(conversationElement().getAttribute("aria-busy"), "true");
+  setOpen(false);
+  assert.equal(conversationElement().getAttribute("aria-busy"), null);
+  release();
+  await settled();
+  setOpen(true);
+  await settled();
+});
+
 test("who may ask an agent in a conversation: who may on its page, unless its subject says", async () => {
   const cases = [
     { name: "on the page", can: () => true, want: true },

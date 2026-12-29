@@ -13,8 +13,8 @@ const { showArtifact } = await import("../public/assets/lib/artifact.js");
 const { showRepository } = await import("../public/assets/lib/repository.js");
 const { showTask } = await import("../public/assets/lib/task.js");
 const issues = await import("../public/assets/pages/org/issues.js");
-// Branches, the tab an archived branch's page is under.
-repoPages.set("", await import("../public/assets/pages/repo/index.js"));
+// Branches, the page an archived branch's is under.
+repoPages.set("branches", await import("../public/assets/pages/repo/branches.js"));
 repoPages.set("runs", await import("../public/assets/pages/repo/runs.js"));
 repoPages.set("archived", await import("../public/assets/pages/repo/archived.js"));
 
@@ -104,7 +104,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", draw: () => repositoryPage("runs", "24"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Build #24"], title: "Build #24 · Cobranch" } },
     { name: "an archived branch's page", path: "/orgs/acme/repos/web/archived-branches/b1", draw: () => repositoryPage("archived", "b1"),
-      want: { crumbs: ["Acme → /acme", "web → /acme/web", "Branches → /acme/web?state=archived", "fix/login"], title: "fix/login · Cobranch" } },
+      want: { crumbs: ["Acme → /acme", "web → /acme/web", "Branches → /acme/web/branches?state=archived", "fix/login"], title: "fix/login · Cobranch" } },
     { name: "an issue's page as a visitor reads it", path: "/orgs/acme/issues/2", draw: () => issues.default({ org: visitor, main: page(visitor, { label: "ACME-2" }), can: nobody, sub: "ACME-2", rest: [] }),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Issues → /acme/web/issues", "ACME-2"], title: "ACME-2 · Cobranch" } },
   ];

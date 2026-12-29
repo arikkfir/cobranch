@@ -31,11 +31,12 @@ export async function archivedNamed(path, name) {
   return null;
 }
 
-// stateSwitch is the Branches tab's switch between the repository's active branches and its archived ones (Segmented
+// stateSwitch is the Branches page's switch between the repository's active branches and its archived ones (Segmented
 // control, with counts): the one shown is pressed, the other opens it, and a count that isn't known stays out.
 export function stateSwitch(root, archivedShown, activeCount, archivedCount) {
-  return segmentedControl("Branches shown", [{ value: root, words: "Active", count: activeCount }, { value: root + "?state=archived", words: "Archived", count: archivedCount }],
-    archivedShown ? root + "?state=archived" : root, (href) => go(href.slice(base.length - 1)));
+  const activeHref = root + "/branches", archivedHref = activeHref + "?state=archived";
+  return segmentedControl("Branches shown", [{ value: activeHref, words: "Active", count: activeCount }, { value: archivedHref, words: "Archived", count: archivedCount }],
+    archivedShown ? archivedHref : activeHref, (href) => go(href.slice(base.length - 1)));
 }
 
 // filterNames are the archived list's filters, which the address names beside state=archived: a part of a name, merged
