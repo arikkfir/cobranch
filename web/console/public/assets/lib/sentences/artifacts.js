@@ -6,8 +6,8 @@ import { inWords, opening } from "./words.js";
 
 const week = 7 * 24 * 60 * 60 * 1000;
 
-// writers says who wrote artifacts, people, agents or both, and nothing where that isn't known of each: one that the
-// viewer may only list doesn't say its writer, nor does one whose writer is gone.
+// writers says who wrote artifacts, people, agents or both. One that the viewer may only list doesn't say its writer, nor
+// does one whose writer is gone, so with one of those it says nothing, unless the others already have both.
 function writers(artifacts) {
   const byAgent = artifacts.some((a) => a.agent), byPerson = artifacts.some((a) => !a.agent && a.createdBy);
   if (byAgent && byPerson) return " by people and agents";
@@ -18,10 +18,10 @@ function writers(artifacts) {
 
 // news says how many of artifacts are new this week, or else when the last of them changed. Those that the viewer may
 // only list say neither.
-function news(artifacts, now) {
+function news(artifacts) {
   const dated = artifacts.filter((a) => a.createdAt);
   if (!dated.length) return artifacts.length === 1 ? "You may see that it exists, not open it." : "You may see that they exist, not open them.";
-  const newCount = dated.filter((a) => now - Date.parse(a.createdAt) < week).length;
+  const newCount = dated.filter((a) => Date.now() - Date.parse(a.createdAt) < week).length;
   if (artifacts.length === 1) return newCount ? "It is new this week." : "It last changed " + fromNow(artifacts[0].updatedAt) + ".";
   if (newCount === artifacts.length) return "All are new this week.";
   if (newCount) return capitalized(inWords(newCount)) + (newCount === 1 ? " is" : " are") + " new this week.";
@@ -30,12 +30,12 @@ function news(artifacts, now) {
 
 // organizationArtifacts is what an organization's Artifacts opens with, for artifacts, every one of them that the viewer
 // may list. A visitor lists the public ones alone.
-export function organizationArtifacts(artifacts, { visitor = false, now = Date.now() } = {}) {
+export function organizationArtifacts(artifacts, { visitor = false } = {}) {
   if (!artifacts.length) {
     return visitor ? ["No public artifacts.", "What people and agents write shows here once it is made public."]
       : ["No artifacts yet.", "Ask an agent in a conversation for a document, a diagram, a report or a page, and it shows here."];
   }
-  return [opening(artifacts.length, visitor ? "public artifact" : "artifact") + writers(artifacts) + ".", news(artifacts, now)];
+  return [opening(artifacts.length, visitor ? "public artifact" : "artifact") + writers(artifacts) + ".", news(artifacts)];
 }
 
 // repositoryArtifacts is what a repository's Artifacts opens with, for the count of them that the viewer may list.

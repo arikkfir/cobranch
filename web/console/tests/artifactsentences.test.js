@@ -29,6 +29,7 @@ test("organizationArtifacts", async (t) => {
     { name: "many, all old", artifacts: [by(person, 90, 45), by(person, 60, 50)], want: ["Two artifacts by people.", "The last change was on " + when(daysAgo(45)) + "."] },
     { name: "many, for a visitor", artifacts: [by(person, 1), by(person, 9)], visitor: true, want: ["Two public artifacts by people.", "One is new this week."] },
     { name: "a writer who is unknown", artifacts: [by(agent, 1), listed], want: ["Two artifacts.", "One is new this week."] },
+    { name: "a writer who is unknown, beside both", artifacts: [by(agent, 1), by(person, 2), listed], want: ["Three artifacts by people and agents.", "Two are new this week."] },
     { name: "one that only lists", artifacts: [listed], want: ["One artifact.", "You may see that it exists, not open it."] },
     { name: "many that only list", artifacts: [listed, listed], want: ["Two artifacts.", "You may see that they exist, not open them."] },
   ];
