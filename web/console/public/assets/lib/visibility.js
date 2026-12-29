@@ -1,5 +1,5 @@
-// The switches that make an organization or a repository public and private again, in their Settings · General: a row
-// that says who reads it, with the action that changes that, and the dialogs the actions open (the public access
+// The switches that make an organization or a repository public and private again, in their Settings · General: the
+// dialogs they open, and a repository's row, which says who reads it beside the action that changes that (the public access
 // design, docs/cobranch/designs/public-access.mdx, "Making something public").
 
 import { api } from "./api.js";
