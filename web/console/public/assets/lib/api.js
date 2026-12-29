@@ -27,11 +27,11 @@ export async function answer(response) {
 }
 // apiPage reads a page of a list the REST API pages, at the API's path or at the URL a previous page linked, and
 // the URL of the next page, as its Link names it: null after the last; and the page's ETag, which a page that follows
-// it waits on (lib/live.js).
-export const apiPage = (pathOrURL) => namingPath(pathOrURL, readPage(pathOrURL));
-async function readPage(pathOrURL) {
+// it waits on (lib/live.js). signal, when given, abandons the read.
+export const apiPage = (pathOrURL, signal) => namingPath(pathOrURL, readPage(pathOrURL, signal));
+async function readPage(pathOrURL, signal) {
   const url = new URL(pathOrURL.startsWith("/") ? config.restURL + "/v1" + pathOrURL : pathOrURL, location.href).href;
-  const r = await fetch(url, { credentials: "include", headers: { Accept: "application/json", ...previewHeaders() } });
+  const r = await fetch(url, { credentials: "include", headers: { Accept: "application/json", ...previewHeaders() }, signal });
   countReads(r);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.detail || data.title || r.statusText), { status: r.status, code: data.code });

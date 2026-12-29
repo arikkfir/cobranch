@@ -3,7 +3,7 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, app, asked, statuses } from "./support/shell.js";
+import { abandoned, answers, app, asked, hold, statuses } from "./support/shell.js";
 
 const { orgPages, repoPages } = await import("../public/assets/lib/assets.js");
 const { api } = await import("../public/assets/lib/api.js");
@@ -100,4 +100,28 @@ test("a page out of reach is asked for again until it answers", async (t) => {
   delete statuses["/orgs/acme/things"];
   await pass(1);
   assert.equal(says(), "A thing");
+});
+
+test("a page out of reach stops at once as its viewer moves on", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const pass = () => { t.mock.timers.tick(1000); return turns(); };
+  const waitsForTab = () => document.listeners.filter(({ type }) => type === "visibilitychange").length;
+  const before = waitsForTab();
+  const cases = [
+    { name: "in the middle of the countdown", async wait() {} },
+    { name: "while its tab is out of sight", async wait() { document.hidden = true; await pass(); assert.equal(waitsForTab(), before + 1); } },
+    { name: "while Cobranch is asked again", async wait() { t.after(hold("/orgs/acme/things", 1)); await pass(); }, want: ["/orgs/acme/things"] },
+  ];
+  for (const { name, wait, want = [] } of cases) {
+    document.hidden = false;
+    statuses["/orgs/acme/things"] = 0;
+    await moveTo("/acme/things");
+    await wait();
+    abandoned.length = 0;
+    const note = main().querySelector("p"), words = note.textContent;
+    await moveTo("/acme");
+    await pass();
+    assert.deepEqual([note.textContent, waitsForTab(), abandoned], [words, before, want], name);
+  }
+  document.hidden = false;
 });

@@ -30,23 +30,26 @@ export function showFailure(err) {
 const whyOf = (err) => (err.status && err.message) || "The Console couldn’t draw it.";
 
 // tryUntilAnswered says in main that Cobranch doesn't answer, and asks it again for the read of path that failed, a second
-// later at first and twice as long after each try, or at once as the viewer asks. Once it answers, the page draws.
+// later at first and twice as long after each try, or at once as the viewer asks. Once it answers, the page draws. All of
+// it stops as the viewer moves on.
 async function tryUntilAnswered(main, path) {
   const stop = new AbortController(), since = Date.now();
   follows(stop);
-  let secondsLeft = 0, endSecond = () => {};
+  let press = new AbortController(); // aborts as the viewer asks for a try at once
   const tried = h("span", {}, "It tries again by itself."), next = h("span");
   main.replaceChildren(pageHero("Cobranch doesn’t answer.", tried,
-    primaryButton("Try now", { size: "l", glyph: "refresh-cw", onclick: () => { secondsLeft = 0; endSecond(); } }), next));
+    primaryButton("Try now", { size: "l", glyph: "refresh-cw", onclick: () => press.abort() }), next));
   for (let seconds = 1; ; seconds = Math.min(seconds * 2, 60)) {
-    for (secondsLeft = seconds; secondsLeft > 0; secondsLeft--) {
+    press = new AbortController();
+    const waiting = AbortSignal.any([stop.signal, press.signal]);
+    for (let secondsLeft = seconds; secondsLeft > 0 && !waiting.aborted; secondsLeft--) {
       next.textContent = "Next try in " + plural(secondsLeft, "second");
-      await Promise.race([pause(1000), new Promise((resolve) => { endSecond = resolve; })]);
+      await pause(1000, waiting);
     }
-    next.textContent = "Trying now";
-    await untilShown();
+    await untilShown(stop.signal);
     if (stop.signal.aborted) return;
-    const isAnswered = await apiPage(path).then(() => true, (err) => err.status < 500);
+    next.textContent = "Trying now";
+    const isAnswered = await apiPage(path, stop.signal).then(() => true, (err) => err.status < 500);
     if (stop.signal.aborted) return;
     if (isAnswered) return show("route");
     tried.textContent = "It has tried for " + plural(Math.round((Date.now() - since) / 1000), "second") + ", and tries again by itself.";

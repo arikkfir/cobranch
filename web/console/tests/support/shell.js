@@ -34,6 +34,8 @@ export const answers = {};
 export const statuses = {};
 // asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
+// abandoned are the paths of the reads that their caller gave up before they answered, but for those that wait for a change.
+export const abandoned = [];
 const holds = new Map(), waits = new Map();
 
 // hold keeps the next readCount reads of path from answering until the function it returns is called. Each answers what
@@ -62,7 +64,11 @@ globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
   } else asked.push(path);
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
   const held = holds.get(path);
-  if (held && held.readCount-- > 0) await held.released;
+  if (held && held.readCount-- > 0) {
+    const { promise, reject } = Promise.withResolvers();
+    signal?.addEventListener("abort", () => { abandoned.push(path); reject(signal.reason); });
+    await Promise.race([held.released, promise]);
+  }
   if (Object.hasOwn(statuses, path)) {
     if (!statuses[path]) throw new TypeError("Failed to fetch");
     return { status: statuses[path], ok: false, statusText: "", headers: { get: () => null }, json: async () => ({ title: "Refused" }) };
