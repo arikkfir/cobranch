@@ -130,7 +130,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
 - **PKCE and a nonce** on every sign-in, so neither a stolen code nor a replayed ID token signs anyone in.
 - **The person chooses the account.** Every sign-in asks the provider for `prompt=select_account`, so signing out of Cobranch and in again offers the provider's account chooser instead of returning the account that just left. A provider whose discovery document lists its prompts without `select_account` gets no prompt, since it may refuse one it doesn't know.
 - **An identity is its provider's issuer and subject.** **Agreed:** OpenID Connect's own unique pair, never the email, so renaming a provider in the chart's values keeps its users.
-- **The return path** is a path of the Console's own URL, or a URL under the Back-office's ([Back-office](./back-office.mdx#sign-in)); anything else returns to the Console's home.
+- **The return path** is a path of the Console's own URL, with its query and its fragment, or a URL under the Back-office's ([Back-office](./back-office.mdx#sign-in)); anything else returns to the Console's home.
 
 ### Identity providers
 
