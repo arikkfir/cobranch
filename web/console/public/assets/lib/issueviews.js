@@ -310,6 +310,16 @@ export const sortWords = (sort, inEpic = false) => (sort.length ? sort.map((k) =
 // groupWords says what a grouping groups by, as the Group button names it.
 export const groupWords = (groupBy) => (groupBy.length ? groupBy.map((p) => propertyWords[p]).join(", ") : "None");
 
+// viewWords says what a view with the definition shown lists, issues, and how it lays them out, layout, as the dialog that
+// saves one does: "Agent is Needs you", then "Grouped by Repository, newest first".
+export function viewWords({ filter, layout, groupBy, sort }, choices, { meID = null, inEpic = false } = {}) {
+  const [first, second] = groupBy.map((p) => propertyWords[p]);
+  const groups = layout === "board" ? "A board by " + first + (second ? ", in lanes by " + second : "")
+    : first ? "Grouped by " + first + (second ? ", then by " + second : "") : "In one list";
+  return { issues: filter.conditions.map((c) => conditionWords(c, choices, meID).join(" ")).join(filter.match === "any" ? " or " : ", ") || "Every issue",
+    layout: groups + ", " + (sort.length ? "sorted by " + sortWords(sort) : inEpic ? "in the epic’s order" : "newest first") };
+}
+
 // groupWord is the word for a group of a grouping by property, from what the group names.
 export function groupWord(property, g) {
   switch (property) {

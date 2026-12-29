@@ -44,8 +44,9 @@ export const withConditions = (v, conditions) => ({ ...v.shown, filter: { ...v.s
 // view uses one, in used.
 export const offeredProperties = (v, properties, used = []) => properties.filter((p) => !alikeProperties(v).includes(p) || used.includes(p));
 
-// editsView is whether the viewer may change v's view and delete it: a personal view is its owner's alone, a shared
-// one takes issues.write on any repository for its owner and issues.manage at the organization for anyone else, and nobody changes a built-in view.
+// editsView is whether the viewer may change v's view and delete it: a personal view is its owner's alone, a shared one
+// takes issues.write on any repository for its owner and issues.manage at the organization for anyone else, and nobody
+// changes a built-in view.
 export function editsView(v) {
   const { view } = v;
   if (view.builtIn || !me || visiting(v.org)) return false;

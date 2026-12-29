@@ -16,7 +16,7 @@ globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
 const { agentStateOf, boardOf, changedParts, changesOf, conditionOf, conditionWords, listedKind, defaultProperties, editedCondition, filterParams, groupsPath, groupWords, issueNumber, laidOut, leafPath, movedCounts, movedIssue, movedPlace, movedProperty,
   placeAmong, movedSelection, operatorOf,
-  patchOf, savedDefinition, selectedAfter, shownDefinition, shownGroups, sortWords, toggledProperty, viewAddress } = await import("../public/assets/lib/issueviews.js");
+  patchOf, savedDefinition, selectedAfter, shownDefinition, shownGroups, sortWords, toggledProperty, viewAddress, viewWords } = await import("../public/assets/lib/issueviews.js");
 
 const org = { slug: "acme" };
 const saved = savedDefinition({ definition: { groupBy: ["status"], sort: ["-priority"] } });
@@ -211,6 +211,24 @@ test("conditionWords, sortWords and groupWords", () => {
   for (const { name, c, meID, want } of tt) assert.deepEqual(conditionWords(c, choices, meID), want, name);
   assert.deepEqual([sortWords([]), sortWords([], true), sortWords(["-priority", "title"], true), groupWords([]), groupWords(["status", "assignee"])],
     ["Newest first", "Manual", "Priority, Subject line", "None", "Status, Assignee"]);
+});
+
+test("viewWords", () => {
+  const waits = { property: "agent", operator: "is", values: ["needs_you"] }, todo = { property: "status", operator: "is", values: ["todo"] };
+  const shown = { filter: { match: "all", conditions: [] }, layout: "table", groupBy: [], sort: [] };
+  const tt = [
+    { name: "every issue", want: ["Every issue", "In one list, newest first"] },
+    { name: "in an epic, by hand", options: { inEpic: true }, want: ["Every issue", "In one list, in the epic’s order"] },
+    { name: "one condition, in groups", shown: { filter: { match: "all", conditions: [waits] }, groupBy: ["repository"] }, want: ["Agent is Needs you", "Grouped by Repository, newest first"] },
+    { name: "all of two, in groups of groups", shown: { filter: { match: "all", conditions: [waits, todo] }, groupBy: ["status", "assignee"], sort: ["-priority"] },
+      want: ["Agent is Needs you, Status is Todo", "Grouped by Status, then by Assignee, sorted by Priority"] },
+    { name: "any of two, on a board", shown: { filter: { match: "any", conditions: [waits, todo] }, layout: "board", groupBy: ["status"] }, want: ["Agent is Needs you or Status is Todo", "A board by Status, newest first"] },
+    { name: "a board in lanes", shown: { layout: "board", groupBy: ["status", "agent"] }, want: ["Every issue", "A board by Status, in lanes by Agent, newest first"] },
+  ];
+  for (const { name, shown: changes, options, want } of tt) {
+    const { issues, layout } = viewWords({ ...shown, ...changes }, choices, options);
+    assert.deepEqual([issues, layout], want, name);
+  }
 });
 
 test("placeAmong", () => {

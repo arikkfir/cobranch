@@ -43,8 +43,9 @@ function pinnedViews(views) {
 // allowed opens the list and the labels to a member with issues.read at the organization or on any of its repositories,
 // and an issue's page to anyone else too: a visitor reads the issues of the repositories it makes public, one by one, and the API answers no other.
 export const allowed = (can, sub, org) => (!visiting(org) && holdsIssues(org, "issues.read")) || (!!sub && sub !== "new" && sub !== "labels" && sub !== "views");
-// crumbs names the list, whose own title says where the viewer is, its labels, its form or an issue; a visitor's issue alone, until its page names its repository's
-// issues before it (visitorCrumbs), since a visitor has no list of the organization's.
+// crumbs names the list, whose own title says where the viewer is, its labels, its form or an issue; a visitor's issue
+// alone, until its page names its repository's issues before it (visitorCrumbs), since a visitor has no list of the
+// organization's.
 export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }] : visiting(org) ? [{ label: sub, code: true }] : [{ label: "Issues", href: base + org.slug + "/issues", trailHidden: !sub || sub === "views" },
   ...(sub === "new" ? [{ label: "New" }] : sub === "views" ? [] : sub ? [{ label: sub, code: true }] : [])];
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what

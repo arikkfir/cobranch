@@ -19,6 +19,11 @@
 .view-stops { padding: var(--space-28) var(--space-20); }
 .view-first-step { max-width: calc(50% - var(--space-8)); }
 .view-none { padding-block: var(--space-4); }
+/* What the dialog that saves a view says the view lists. */
+.view-saved { display: grid; grid-template-columns: var(--space-28) minmax(0, 1fr); column-gap: var(--space-10); align-items: center; padding: var(--space-12) var(--space-14); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.view-saved > .icon { justify-self: center; color: var(--color-fg-subtle); }
+.view-saved-issues { margin: 0; color: var(--color-fg-default); font: var(--text-small-medium); }
+.view-saved-layout { margin: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 /* The panels that the bar opens. The values of a condition are as high as the statuses, the longest list that is always the
    same, with room for a row's focus ring around them. */
 .view-sort-panel { --popover-width: 420px; }

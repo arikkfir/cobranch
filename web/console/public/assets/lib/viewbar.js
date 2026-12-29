@@ -9,12 +9,13 @@
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 import { issueBoard } from "./issueboard.js";
 import { issuePanel } from "./issuepanel.js";
 import { holdsIssues, issueCan, issueChoices } from "./issues.js";
 import { issueTable } from "./issuetable.js";
 import { changedParts, changesOf, groupProperties, groupWords, issueNumber, laidOut, laneProperties, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
-  toggledProperty, viewAddress } from "./issueviews.js";
+  toggledProperty, viewAddress, viewWords } from "./issueviews.js";
 import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
@@ -69,7 +70,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   } });
   v.head.refresh();
   await Promise.all([v.body.show(v.shown, v.q), v.panel.show(), v.head.read()]);
-  return [v.error.el, v.head.el, v.bar.el, h("div", { class: "issues-body" }, v.body.el, v.panel.el)];
+  return [v.head.el, v.bar.el, v.error.el, h("div", { class: "issues-body" }, v.body.el, v.panel.el)];
 }
 
 // issuesBody is a view's issues in one element, whatever their layout: as a table or as a board, each made of options
@@ -94,10 +95,10 @@ const maxSearch = 200;
 // viewBar is the bar of v: el; refresh(), which draws it again as v shows its issues now; showStanding(), which only shows
 // or hides what goes by how many there are, once v has counted them, so that a chip keeps the focus and its open editor;
 // openerOf(n), the button that opens the editor of the condition at n; and focusCondition(property), which gives the focus
-// to that of the condition on property. In it are, first, what decides which issues show, Table or Board, the conditions, Filter and the search; then
-// how they show: that the view is changed, Match, once there are several conditions to meet, Group, Sort, Labels and
-// Properties. While nothing matches, Clear all takes away every condition and the search. A list with no issue to show
-// has no bar.
+// to that of the condition on property. In it are, first, what decides which issues show, Table or Board, the conditions,
+// Filter and the search; then how they show: that the view is changed, Match, once there are several conditions to meet,
+// Group, Sort, Labels and Properties. While nothing matches, Clear all takes away every condition and the search. A list
+// with no issue to show has no bar.
 function viewBar(v) {
   const layout = segmentedControl("Layout", [{ value: "table", words: "Table", glyph: "table" }, { value: "board", words: "Board", glyph: "kanban" }], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked)));
   const conditions = viewConditions(v), search = searchPart(v);
@@ -273,15 +274,16 @@ function editActions(v) {
   return editsView(v) ? [save, saveNew, reset] : [saveNew, reset];
 }
 
-// saveDialog saves the view as the address shows it as a new view, by the name the viewer gives it: shared with the
-// organization, for a viewer with issues.write on any of its repositories who leaves it ticked, or their own.
+// saveDialog saves the view as the address shows it as a new view, by the name the viewer gives it, over what it will list:
+// shared with the organization, for a viewer with issues.write on any of its repositories who leaves it ticked, or their own.
 function saveDialog(v) {
-  const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
+  const name = textField({ size: "l", name: "name", required: true, maxlength: 100, value: v.view.builtIn ? "" : v.view.name + " (copy)", autocomplete: "off" });
   const sharing = holdsIssues(v.org, "issues.write");
   const shared = checkbox({ name: "shared", checked: sharing });
-  openDialog({ title: "Save as new view", action: "Save view",
-    body: [formField("Name", name), sharing ? option(shared, "Share it with everyone in " + v.org.name,
-      "A shared view belongs to the organization: its members read it and pin it. Leave it unticked to keep the view to yourself.") : null],
+  const words = viewWords(unpicked(v), v.choices, { meID: me?.id, inEpic: Boolean(v.epic) });
+  openDialog({ title: "Save as a new view", action: "Save view",
+    body: [formField("Name", name), h("div", { class: "view-saved" }, icon("list-filter"), h("div", {}, h("p", { class: "view-saved-issues" }, words.issues), h("p", { class: "view-saved-layout" }, words.layout))), sharing ? option(shared, "Share it with everyone in " + v.org.name,
+      "A shared view belongs to the organization: its members read it and pin it.") : null],
     submit: async () => {
       const view = await api("POST", "/orgs/" + v.org.slug + "/issue-views", { name: name.value.trim(), shared: sharing && shared.checked, definition: unpicked(v) });
       go(viewHref(v.org, v, view.id));

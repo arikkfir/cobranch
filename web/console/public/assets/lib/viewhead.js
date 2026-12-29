@@ -183,7 +183,7 @@ function viewActions(v) {
 
 // renameDialog renames v's view.
 function renameDialog(v, patch, again) {
-  const name = textField({ name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
+  const name = textField({ size: "l", name: "name", required: true, maxlength: 100, value: v.view.name, autocomplete: "off" });
   openDialog({ title: "Rename view", action: "Rename", body: [formField("Name", name)],
     submit: () => patch({ name: name.value.trim() }).then(() => { readSection(v.org, "issues"); again(); }) });
   name.select();
