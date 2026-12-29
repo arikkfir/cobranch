@@ -84,6 +84,7 @@ test("signing in says what stands in its way", async (t) => {
   const cases = [
     { name: "no provider", answer: { providers: [], seeded: [] }, want: ["Sign-in isn't set up yet"] },
     { name: "an Auth server that fails", answer: { status: 503 }, want: ["Sign-in isn't answering"] },
+    { name: "something else in its place", answer: { message: "Coming back soon" }, want: ["Sign-in isn't answering"] },
     { name: "demo users alone", answer: { providers: [], seeded: [{ subject: "noa", displayName: "Noa Levi" }] }, want: [], ways: ["Noa Levinoa"] },
   ];
   for (const { name, answer, want, ways = [] } of cases) await t.test(name, async () => {
@@ -250,7 +251,18 @@ test("the consent page says what the viewer must know before they answer", async
   answers["POST /auth/authorizations/t1"] = { status: 500 };
   await press("Allow");
   assert.deepEqual([refusals(), button("Allow").disabled, button("Not now").disabled], [["Cobranch couldn't record your answer. Try again."], false, false]);
-  answers["POST /auth/authorizations/t1"] = { status: 404 };
-  await press("Not now");
-  assert.equal(title(), "Cobranch can't ask you about this app");
+});
+
+test("an answer that comes too late starts another step, with the focus on its title", async (t) => {
+  const cases = [
+    { name: "a request that ended", status: 404, want: "Cobranch can't ask you about this app" },
+    { name: "a session that ended", status: 401, want: "Sign in to Cobranch" },
+  ];
+  for (const { name, status, want } of cases) await t.test(name, async () => {
+    setMe(noa);
+    await asked();
+    Object.assign(answers, { "GET /auth/providers": { providers, seeded: [] }, "POST /auth/authorizations/t1": { status } });
+    await press("Allow");
+    assert.deepEqual([title(), document.activeElement.tagName], [want, "H1"]);
+  });
 });

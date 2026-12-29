@@ -1,4 +1,4 @@
-import { showArrival } from "../lib/arrival.js";
+import { showArrival, startStep } from "../lib/arrival.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { h } from "../lib/dom.js";
 import { replaceKeeping } from "../lib/keepstate.js";
@@ -81,8 +81,10 @@ function showConsent(token, request) {
     error.el.hidden = true;
     const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? picked : null));
     if (next.redirectURL) return location.assign(next.redirectURL);
-    if (next.status === 401) return showSignIn();
-    if (next.status === 404) return showCantAsk("expired");
+    if (next.status === 401 || next.status === 404) {
+      await (next.status === 401 ? showSignIn() : showCantAsk("expired"));
+      return startStep();
+    }
     error.fail(next);
     showReady(allowed ? allow : deny);
     deny.disabled = false;

@@ -52,11 +52,11 @@ export async function showSignIn() {
 }
 
 // readWays reads who one may sign in through here, providers, and as, seeded: nobody where nothing is set up, nor while the
-// Auth server doesn't answer, which isDown says.
+// Auth server doesn't answer, or something else answers in its place, which isDown says.
 async function readWays() {
   if (!config.authURL) return { providers: [], seeded: [] };
   const answer = await fetch(config.authURL + "/providers", { headers: { Accept: "application/json" } }).then((r) => r.ok ? r.json() : null).catch(() => null);
-  return answer ?? { providers: [], seeded: [], isDown: true };
+  return Array.isArray(answer?.providers) && Array.isArray(answer.seeded) ? answer : { providers: [], seeded: [], isDown: true };
 }
 
 // unanswered says that the Auth server doesn't answer, over a button that asks it again.
