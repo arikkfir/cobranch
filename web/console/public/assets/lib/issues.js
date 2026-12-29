@@ -2,26 +2,23 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { closeMenu } from "./menu.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
-import { issueIcon, issueStatuses, statusIcon } from "./statusicons.js";
+import { issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
 import { banner } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // issueStatuses are the issue statuses, as lib/statusicons.js draws them.
 export { issueStatuses };
-// issueTag is an issue's status as a Tag in its tone, as a branch's link dialog shows it.
-export const issueTag = (status) => h("span", { class: "tag tone-" + issueStatuses[status].tone }, issueStatuses[status].word);
-// issueStatusTag is an issue's status as a Tag in its tone that leads with the status's icon, as the issue's page shows
-// it.
-export const issueStatusTag = (status) => h("span", { class: "tag tone-" + issueStatuses[status].tone }, icon(issueStatuses[status].icon), issueStatuses[status].word);
+// issueStatusPill is an issue's status as a Pill, as its page and a branch's link dialog show it.
+export const issueStatusPill = (status) => pill(issueStatuses[status].word, { tone: issueStatuses[status].tone, glyph: issueStatuses[status].icon });
 
 // linkVerbs are the words for what a branch does for an issue it links to, by the link's verb, in the order a branch
 // lists its issues: those it fixes, then those it is part of.
@@ -32,7 +29,7 @@ export const linkOrigins = { name: "by its name", description: "by its descripti
 // live status icon: those it fixes, then those it is part of, such as " · fixes ACME-42, ACME-43 · part of ACME-30".
 export const branchIssueLinks = (org, issues) => Object.keys(linkVerbs).map((verb) => {
   const linked = issues.filter((i) => i.verb === verb);
-  return linked.length ? [" · " + linkVerbs[verb] + " ", linked.flatMap((i, n) => [n ? ", " : null, issueIcon(org.slug, i), "\u00a0",
+  return linked.length ? [" · " + linkVerbs[verb] + " ", linked.flatMap((i, n) => [n ? ", " : null, issueIcon(org.slug, i, { size: 14 }), "\u00a0",
     link(i.identifier, base + org.slug + "/issues/" + i.identifier, { inSentence: true, "data-nav": "", title: plainSubject(i.title) })])] : null;
 });
 
@@ -71,20 +68,20 @@ export function causeWords(c) {
   return what + " " + (branchEvents[c.event] || c.event);
 }
 
-// blockedByMark is the mark of an issue that open issues block: a Warning Tag that names the first and counts the
+// blockedByMark is the mark of an issue that open issues block: a Warning Pill that names the first and counts the
 // others, whose title names them all; null while none does. Its status says Blocked only once someone sets it.
 export function blockedByMark(issue) {
   const [first, ...others] = issue.blockedBy || [];
   if (!first) return null;
-  return h("span", { class: "tag tone-warning", title: "Blocked by " + issue.blockedBy.join(", ") }, icon("arrow-left"),
-    h("span", { class: "tag-words" }, "Blocked by "), h("span", {}, first + (others.length ? " +" + others.length : "")));
+  return pill([h("span", { class: "issue-mark-words" }, "Blocked by "), h("span", {}, first + (others.length ? " +" + others.length : ""))],
+    { tone: "warning", glyph: "arrow-left", title: "Blocked by " + issue.blockedBy.join(", "), class: "issue-mark" });
 }
 
-// needsYouTag is the mark of an issue whose agent waits for a person; null for any other issue, a paused agent's included.
-export const needsYouTag = (issue) => (agentStateOf(issue.drive) === "needs_you" ? h("span", { class: "tag tone-warning", title: "Its agent waits for a person" },
-  icon("hand"), h("span", { class: "tag-words" }, agentStates.needs_you.word)) : null);
-// agentStateBadge is where an issue's agent stands (agentStates), after a dot in its tone.
-export const agentStateBadge = (state) => statusWord(agentStates[state].tone, agentStates[state].word);
+// needsYouMark is the mark of an issue whose agent waits for a person; null for any other issue, a paused agent's included.
+export const needsYouMark = (issue) => (agentStateOf(issue.drive) === "needs_you" ? pill(h("span", { class: "issue-mark-words" }, agentStates.needs_you.word),
+  { tone: agentStates.needs_you.tone, glyph: agentStates.needs_you.icon, title: "Its agent waits for a person", class: "issue-mark" }) : null);
+// agentStateWord is where an issue's agent stands (agentStates), as a Status word.
+export const agentStateWord = (state) => statusWord(agentStates[state].tone, agentStates[state].icon, agentStates[state].word);
 
 // epicIcon is the icon that tells an epic from an issue, before its identifier; null for an issue.
 export function epicIcon(issue) {
@@ -93,9 +90,9 @@ export function epicIcon(issue) {
   el.className += " epic-icon";
   return el;
 }
-// epicMark is the mark of an issue in an epic: a Tag that names the epic and opens it; null in none.
-export const epicMark = (org, { epic }) => (epic ? h("a", { class: "tag", href: base + issuePath(org, epic).slice(1), "data-nav": "", title: "In epic " + epic.identifier },
-  icon(issueKinds.epic.icon), h("span", { class: "tag-words" }, plainSubject(epic.title))) : null);
+// epicMark is the mark of an issue in an epic: a Pill that names the epic and opens it; null in none.
+export const epicMark = (org, { epic }) => (epic ? pill(h("span", { class: "issue-mark-words" }, plainSubject(epic.title)),
+  { glyph: issueKinds.epic.icon, href: base + issuePath(org, epic).slice(1), "data-nav": "", title: "In epic " + epic.identifier, class: "issue-mark" }) : null);
 // progressWords say how many of an epic's issues are delivered, and progressMeter shows it as a Meter, with words beside
 // it unless the page says them already; attrs are its attributes.
 export const progressWords = ({ deliveredCount, issueCount }) => deliveredCount + " of " + issueCount;
@@ -134,12 +131,13 @@ export function issuesPath(org, { filter, groups, ...query } = {}) {
   return "/orgs/" + org.slug + "/issues" + (groups ? "/groups" : "") + (params.toString() ? "?" + params : "");
 }
 // propertyIcon is the icon that leads the value of an issue's property wherever the Console shows it with one, in its
-// row or its menu: a status's Status icon, a priority's own icon, the ruler of every estimate, a kind's own icon, the
-// epic's of every epic, and a repository's own icon, or the folder of one that has none. A repository's value is the
-// repository as the API lists it.
-export function propertyIcon(property, value) {
+// row or its menu, where the value's word says what it means: a status's Status icon, a priority's own icon, the ruler
+// of every estimate, a kind's own icon, the epic's of every epic, and a repository's own icon, or the folder of one
+// that has none. A repository's value is the repository as the API lists it. size is the Status icon's: 14 in a Value
+// button or on a card, whose other icons are smaller.
+export function propertyIcon(property, value, size = 16) {
   switch (property) {
-    case "status": return statusIcon(issueStatuses[value]);
+    case "status": return statusIcon(issueStatuses[value].tone, issueStatuses[value].icon, null, { size });
     case "priority": return icon(issuePriorities[value]?.icon || "minus");
     case "estimate": return icon("ruler");
     case "kind": return icon(issueKinds[value].icon);
@@ -147,12 +145,6 @@ export function propertyIcon(property, value) {
     case "repository": return icon(value?.summary?.icon || "folder-git-2");
   }
   return null;
-}
-// nobodyAvatar is the avatar of an issue without an assignee: a dashed circle, at size as avatar takes it.
-export function nobodyAvatar(size = 20) {
-  const el = avatar("Nobody", false, size);
-  el.className += " avatar-unclaimed";
-  return el;
 }
 // issuePath is an issue's page under the Console's root: by its identifier, though the page reads only its number.
 export const issuePath = (org, i) => "/" + org.slug + "/issues/" + i.identifier;
@@ -190,10 +182,10 @@ export const issueCan = (can, repositories) => (p, issue) => can(p) || !!issue?.
 export const mayMove = (can, issue, repository) => [issue.repository, repository].every((r) => can("issues.write", { repository: r }));
 // A label's colour is one of the design system's tones, so it reads in both themes.
 export const labelTones = { gray: "neutral", blue: "info", green: "success", yellow: "warning", red: "danger" };
-// labelTag is a label as a Tag in its colour's tone.
-export const labelTag = (l) => h("span", { class: "tag tone-" + labelTones[l.color], title: l.description || l.name }, l.name);
+// labelPill is a label as a Pill in its colour's tone.
+export const labelPill = (l) => pill(l.name, { tone: labelTones[l.color], title: l.description || l.name });
 // item is a Menu item that checks one choice of several (radio) or toggles one (checkbox), and runs pick; its word
-// may be a node, such as a label's Tag.
+// may be a node, such as a label's Pill.
 export const item = (word, checked, pick, lead, role = "menuitemradio") => h("button", { class: "menu-item", type: "button", role, "aria-checked": String(checked), onclick: pick },
   lead || null, h("span", {}, word));
 // epicItems are the items of a menu that puts an issue in one of epics, those still open and the one of epicNumber, or in
@@ -248,5 +240,5 @@ export function moveDialog({ org, issue, repository, move }) {
 // choose(value, patch) saves the one picked, shown as value, but Duplicate opens duplicateDialog, since an issue is a Duplicate only of
 // another.
 export const statusItems = (page, choose) => Object.entries(issueStatuses).map(([s, st]) =>
-  item(st.word, s === page.issue.status, s !== "duplicate" ? () => choose([statusIcon(st), st.word], { status: s })
-    : () => { closeMenu(); if (page.issue.status !== "duplicate") duplicateDialog(page); }, statusIcon(st)));
+  item(st.word, s === page.issue.status, s !== "duplicate" ? () => choose([propertyIcon("status", s, 14), st.word], { status: s })
+    : () => { closeMenu(); if (page.issue.status !== "duplicate") duplicateDialog(page); }, propertyIcon("status", s)));

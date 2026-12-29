@@ -11,6 +11,8 @@
 .run-actions { display: flex; align-items: center; gap: var(--space-12); flex: none; margin-left: auto; }
 .run-meta { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .run-meta > .icon { color: var(--color-fg-muted); }
+/* What the run ran leads with an icon, which stays on the first of the lines the rest wraps into. */
+.run-meta > :first-child { margin-block: calc((1lh - var(--size-icon-sm)) / 2); }
 /* Copy branch name is taller than the meta line. It overflows the line evenly, so the line stays as tall as its text. */
 .run-meta > button { font: inherit; margin-block: calc((1lh - var(--size-control-xs)) / 2); }
 .run-meta-code { padding-top: 1px; font: var(--text-code-small-regular); white-space: nowrap; }
@@ -30,14 +32,15 @@
 .runs-page { display: flex; flex-direction: column; gap: var(--space-24); container-type: inline-size; }
 .runs-table th:nth-child(2) { width: 240px; }
 .runs-table th:nth-child(3) { width: 90px; }
-.runs-table th:nth-child(4) { width: 120px; }
+.runs-table th:nth-child(4) { width: 140px; }
 .runs-table th:nth-child(5) { width: 110px; }
 .runs-table th:nth-child(6) { width: 90px; }
 .runs-table th:nth-child(7) { width: 190px; }
 .runs-table th:nth-child(8) { width: 56px; }
 .runs-menu { width: 260px; max-height: 360px; overflow-y: auto; }
 /* Narrower, as beside the conversation pane, the table drops its Commit column and narrows Branch, then drops Branch
-   and Started and narrows Duration, which cuts how long a run has left, so a run's job keeps its room. */
+   and Started and narrows Duration, which cuts how long a run has left, and on a phone drops Waited and Duration, so a
+   run's job keeps its room. */
 @container (max-width: 1000px) {
   .runs-table :is(th, td):nth-child(3) { display: none; }
   .runs-table th:nth-child(2) { width: 180px; }
@@ -46,6 +49,9 @@
   .runs-table :is(th, td):is(:nth-child(2), :nth-child(5)) { display: none; }
   .runs-table th:nth-child(7) { width: 90px; }
   .runs-filters > .filters-count { flex-basis: 100%; }
+}
+@container (max-width: 540px) {
+  .runs-table :is(th, td):is(:nth-child(6), :nth-child(7)) { display: none; }
 }
 
 /* A branch's Jobs tab: a card per push, a job its head starts by hand in a row of the Annotation row's box around an

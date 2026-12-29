@@ -1,5 +1,5 @@
 // An agent's page, and what the Agents pages share (pages/org/agents.js, its tabs, Settings · Agents): money and
-// tokens as the Console writes them, a task's state as a quiet badge, a task as a row of its agent's page, what happened
+// tokens as the Console writes them, a task's state as a Status word, a task as a row of its agent's page, what happened
 // to tasks as events, the month's spend report, and the dialogs that make an agent and give one a task.
 
 import { api } from "./api.js";
@@ -8,7 +8,6 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask } from "./format.js";
-import { avatar, icon } from "./icons.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
 import { opensCard, principal, principalFace } from "./principal.js";
@@ -20,7 +19,8 @@ import { banner, emptyState } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { agentAvatar, agentPill } from "./ui/people.js";
+import { statusIcon, statusWord } from "./ui/status.js";
 import { suggestedUsername } from "./usernamedata.js";
 import { usernameField } from "./usernames.js";
 
@@ -46,14 +46,14 @@ export function lasted(from, to) {
   return Math.floor(s / 3600) + " h " + Math.round((s % 3600) / 60) + " min";
 }
 
-// taskWords are the tones and words a task's state shows in (Badge/Quiet), as the agent's screens name them.
-export const taskWords = { queued: ["neutral", "Queued"], running: ["ai", "Working"], waiting: ["warning", "Waiting"],
-  succeeded: ["success", "Done"], failed: ["danger", "Failed"], cancelled: ["neutral", "Cancelled"] };
+// taskStatuses are a task's states as a Status word says them on the agent's screens.
+export const taskStatuses = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Working"], waiting: ["warning", "circle-pause", "Waiting"],
+  succeeded: ["success", "circle-check", "Done"], failed: ["danger", "circle-x", "Failed"], cancelled: ["neutral", "ban", "Cancelled"] };
 export const activeTask = (t) => ["queued", "running", "waiting"].includes(t.state);
 export const workingTask = (t) => t.state === "running" || t.state === "waiting";
-export const stateBadge = (state) => statusWord(...(taskWords[state] || ["neutral", state]));
-// statusBadge is an agent's status: Working while one of its tasks runs or waits for an answer, Idle otherwise.
-export const statusBadge = (working) => working ? statusWord("ai", "Working") : statusWord("neutral", "Idle");
+export const taskWord = (state) => statusWord(...(taskStatuses[state] || ["neutral", "circle-dashed", state]));
+// agentWord is an agent's status: Working while one of its tasks runs or waits for an answer, Idle otherwise.
+export const agentWord = (working) => working ? statusWord("ai", "loader-circle", "Working") : statusWord("neutral", "circle", "Idle");
 
 // declaredIn is where a repository's agent a is declared: the lines of main's /cobranch.yaml that name it, as a
 // repository's Files show them.
@@ -61,15 +61,15 @@ export const declaredIn = (org, a) => base + org.slug + "/" + a.repositorySlug +
 // worksIn says whether agent a takes a task in the repository of ID repoID, or anywhere when there is none: an
 // organization's agent works anywhere, a repository's in its repository alone, and a retired one nowhere.
 export const worksIn = (a, repoID) => !a.retiredAt && (!a.repositoryID || a.repositoryID === repoID);
-// retiredBadge is a retired agent's status (Badge/Quiet), Retired; none for one main's /cobranch.yaml declares.
-export const retiredBadge = (a) => a.retiredAt ? statusWord("neutral", "Retired") : null;
+// retiredWord is a retired agent's status, Retired; none for one main's /cobranch.yaml declares.
+export const retiredWord = (a) => a.retiredAt ? statusWord("neutral", "archive", "Retired") : null;
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
 
 // agentCell is the cell of a table that names agent a of org: its avatar beside its name over line, all a link to its
-// page that opens its card.
-export const agentCell = (org, a, line, attrs) => cell(opensCard(cellLed(avatar(a.name || a.displayName, true, 32),
+// page that opens its card. state is its avatar's, on a page that shows who works.
+export const agentCell = (org, a, line, { state, ...attrs } = {}) => cell(opensCard(cellLed(agentAvatar(a.name || a.displayName, { size: 32, state }),
   cellLines(a.name || a.displayName, line), { href: agentPage(org, a.id), "data-nav": "" }), a, { agent: true, org }), attrs);
 // heldCell is the cell beside it for what the agent holds, such as its secrets, in code on one line: nothing, a dash
 // unless it says it better, when it holds none.
@@ -114,8 +114,8 @@ function momentOf(t) {
 export const taskRow = (org, t) => taskLink(org, t, "agent-task",
   h("span", { class: "agent-task-number" }, "#" + t.number),
   h("span", { class: "row-text" }, h("span", { class: "row-title" }, taskTitle(t)), h("span", { class: "row-meta" }, place(t))),
-  stateBadge(t.state), h("span", { class: "agent-task-spend" }, spendOf(t)), h("span", { class: "agent-task-when" }, momentOf(t)),
-  t.assignedBy ? principalFace(t.assignedBy, { machine: t.kind === "job", nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
+  taskWord(t.state), h("span", { class: "agent-task-spend" }, spendOf(t)), h("span", { class: "agent-task-when" }, momentOf(t)),
+  t.assignedBy ? principalFace(t.assignedBy, { nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
 
 // events are what happened to tasks, newest first: each was queued, perhaps started, and perhaps ended in its state.
 // The tasks' own moments are all there is, so a task that waited and went on shows no event for it.
@@ -148,8 +148,8 @@ export function eventParts(e, numbered, who = (p) => p.displayName) {
   return [head + reason];
 }
 export const eventText = (e, numbered) => eventParts(e, numbered).join("");
-// eventIcon is an event's icon in its tone.
-export const eventIcon = (e) => h("span", { class: "event-icon tone-" + eventGlyphs[e.kind][1] }, icon(eventGlyphs[e.kind][0]));
+// eventIcon is an event's icon in its tone, before the words that say what happened.
+export const eventIcon = (e) => statusIcon(eventGlyphs[e.kind][1], eventGlyphs[e.kind][0]);
 
 // spendReport is what the organization's agents and models spent this month in the viewer's time zone (GET
 // /orgs/{org}/spend), or in UTC when the API doesn't know the zone.
@@ -215,7 +215,7 @@ function showName(org, a) {
   if (!a.retiredAt) remember(org, "agents", { key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
 }
 
-// agentHeader is the top of an agent's page: its avatar, name, Agent tag and status, what it runs on, who made it, or
+// agentHeader is the top of an agent's page: its avatar, name, Agent pill and status, what it runs on, who made it, or
 // the file that declares it, and what it is for, then Edit, or a repository's agent's lines of its file, and Assign a
 // task for a viewer who may.
 function agentHeader(org, a, can, tasks, refresh) {
@@ -226,10 +226,11 @@ function agentHeader(org, a, can, tasks, refresh) {
     a.description || (tasks.length ? "" : "no tasks")]));
   meta.title = meta.textContent;
   const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
-  return h("header", { class: "page-header agent-header" }, avatar(a.name, true, 40),
+  const working = tasks.some(workingTask);
+  return h("header", { class: "page-header agent-header" }, agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }),
     h("div", { class: "page-header-text" },
-      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent"),
-        retiredBadge(a) || statusBadge(tasks.some(workingTask))),
+      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), agentPill(),
+        retiredWord(a) || agentWord(working)),
       meta),
     h("div", { class: "page-header-actions" },
       a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })
@@ -286,7 +287,7 @@ function activityCard(a, tasks) {
   const latest = events(tasks).slice(0, 5);
   const rendered = (e) => e.kind === "succeeded" && e.task.summaryHTML;
   const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageNodes(e.task.summaryHTML)]
-    : eventParts(e, true, (p) => principal(p, { machine: e.task.kind === "job" }));
+    : eventParts(e, true, principal);
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
   const event = (e) => messageBody(parts(e), { small: true, class: "fact-row-clamp", title: title(e) });

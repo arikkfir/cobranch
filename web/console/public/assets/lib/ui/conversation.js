@@ -74,7 +74,7 @@ export const threadFoot = (...actions) => h("div", { class: "thread-foot" }, act
 // which note explains.
 export const threadLines = (words, attrs) => h("a", { class: "thread-lines", ...attrs }, icon("file"), h("code", {}, words));
 export const threadAnchor = ({ lines, inReview, outdated, note }) => h("div", { class: "thread-anchor" }, lines,
-  inReview ? h("span", { title: "A comment of a review, which opened this thread." }, "From a review") : null, outdated ? statusWord("warning", "Outdated") : null,
+  inReview ? h("span", { title: "A comment of a review, which opened this thread." }, "From a review") : null, outdated ? statusWord("warning", "history", "Outdated", { size: "s" }) : null,
   note ? h("p", { class: "thread-note" }, note) : null);
 
 // threadFold is the row that a resolved thread's messages fold into, or that those of one on lines a diff doesn't show do:

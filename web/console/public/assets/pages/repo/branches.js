@@ -3,7 +3,7 @@ import { api, apiPage } from "../../lib/api.js";
 import { archivedNamed } from "../../lib/archived.js";
 import { autoMergeOffParts, autoMergedFor, autoMergedHow, mergeMethods } from "../../lib/automerge.js";
 import { branchStatuses } from "../../lib/branchdata.js";
-import { branchBadge, branchNumber, archiveBranch, archiveDialog, archivePolicyHelp, checkShort, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
+import { archiveBranch, archiveDialog, archivePolicyHelp, branchNumber, branchPill, checkShort, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
 import { branchSubject, headAuthorOf } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
 import { dialog } from "../../lib/dialog.js";
@@ -13,7 +13,7 @@ import { environmentsOf } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";
-import { branchIssueLinks, holdsIssues, issueTag, linkHow } from "../../lib/issues.js";
+import { branchIssueLinks, holdsIssues, issueStatusPill, linkHow } from "../../lib/issues.js";
 import { readTagged } from "../../lib/live.js";
 import { popover } from "../../lib/menu.js";
 import { candidateAnnotations, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus } from "../../lib/mergequeue.js";
@@ -31,6 +31,7 @@ import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
+import { codeChip, pill, statusIcon } from "../../lib/ui/status.js";
 
 // branches/ shows a branch's page, and the repository's branches without a name: their address before they became
 // the repository's first tab (index.js), which they light.
@@ -130,8 +131,8 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   const row = (item) => {
     const s = reviewerStanding(item, b.commit.reviews, commitLink(at, b.head));
     const label = !item.agent || !item.username ? null : s.waiting ? "Start review" : s.open ? null : "Review again";
-    return h("li", { class: "reviewer-row" }, h("span", { class: "tone-" + s.tone }, icon(s.icon)),
-      principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), required.has(item.reviewer.id) ? h("span", { class: "tag" }, "Required") : null,
+    return h("li", { class: "reviewer-row" }, statusIcon(s.tone, s.icon),
+      principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), required.has(item.reviewer.id) ? pill("Required") : null,
       h("span", { class: "reviewer-row-detail" }, s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null),
       label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
   };
@@ -176,7 +177,7 @@ function branchTabBar({ path, at }, b, shownTab) {
 // Copy branch name follows the name.
 function branchHeader(ctx, b, envs) {
   const title = h("div", { class: "branch-title" }, icon("git-branch"), h("h1", {}, b.name), copyBranchName(b.name),
-    b.status ? branchBadge(shownStatus(b)) : h("span", { class: "tag" }, "Default branch"));
+    b.status ? branchPill(shownStatus(b)) : pill("Default branch"));
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
   const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 32, "aria-haspopup": "menu" });
   if (more) more.onclick = () => branchMenu(more, ctx, b);
@@ -435,7 +436,7 @@ function turnOffAutoMerge({ path, fail }, b, button) {
 const reviewTaskLink = (org, t) => link("task #" + t.taskNumber, base + org.slug + "/tasks/" + t.taskNumber, { inSentence: true, "data-nav": "" });
 // checkRow is one requirement of a branch's merge (Check row, until the Patterns page draws it): an icon in its tone,
 // what is required, and how it stands; and an action, when it has one.
-const checkRow = (iconName, tone, label, detail, action = null) => h("li", { class: "check-row" }, h("span", { class: "tone-" + tone }, icon(iconName)),
+const checkRow = (iconName, tone, label, detail, action = null) => h("li", { class: "check-row" }, statusIcon(tone, iconName),
   h("span", { class: "check-row-label" }, label), h("span", { class: "check-row-detail" }, detail), action);
 
 // whyNot says, in a sentence, what holds b back when it is Blocked or Processing: the first requirement it fails, or
@@ -564,8 +565,8 @@ function linkDialog({ org, path, fail }, b) {
   const issuesPath = path + "/branches/" + encodeURIComponent(b.name) + "/issues/";
   const settle = (call) => call.then(() => { el.close(); render(); }, (err) => { el.close(); fail(err); });
   const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
-  const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, h("code", { class: "inline-code" }, i.identifier), subjectLine(i.title, "small"),
-    issueTag(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
+  const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, codeChip(i.identifier), subjectLine(i.title, "small"),
+    issueStatusPill(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
     ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "caption" }, linkHow(i)));
   const now = b.issues && b.issues.length ? groupField("It works on", h("ul", {}, b.issues.map(row)), null, { class: "linked-issues" }) : null;
   const issue = textField({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });

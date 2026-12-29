@@ -1,15 +1,14 @@
-// Status icons (Status icon): the status of an issue or a branch beside each link to it, with the status's word on
-// hover (docs/cobranch/designs/issue-management.mdx, "Status icons"). An issue's is an icon of its status, in its
-// tone's solid colour. A branch's is its branch icon in the colour of its status, as a branch cited in a text shows it
+// Status icons (lib/ui/status.js statusIcon): the status of an issue or a branch beside each link to it, with the
+// status's word on hover (docs/cobranch/designs/issue-management.mdx, "Status icons"). An issue's is an icon of its
+// status. A branch's is its branch icon in the colour of its status, as a branch cited in a text shows it
 // (lib/branchlinks.js). An icon that issueIcon or branchIcon draws stays current. The page follows the statuses of the
 // issues and branches it shows icons of: one list for an organization's issues and one for a repository's branches.
 // It draws an icon again in place once its status changes.
 
 import { branchLinkStatus, branchStatuses } from "./branchdata.js";
-import { h } from "./dom.js";
-import { icon } from "./icons.js";
 import { pause, readTagged, untilShown } from "./live.js";
 import { shownStatus } from "./mergequeue.js";
+import { statusIcon } from "./ui/status.js";
 
 // The issue statuses as the design system draws them, in the order the side column offers them (Issue · Status menu):
 // Delivered, Canceled and Duplicate close an issue. Merged is still open: its work waits for its delivery. An issue
@@ -36,29 +35,13 @@ export function branchStatusOf(b) {
 // archivedBranch is how a branch's icon shows a branch that has left its repository's live branches.
 export const archivedBranch = branchStatusOf({ archived: true });
 
-// statusIcon is an issue's status as a Status icon, from issueStatuses: its icon in its tone's solid colour, named by
-// its word.
-export function statusIcon(s) {
-  const el = icon(s.icon, s.word);
-  el.classList.add("status-icon", "tone-" + s.tone);
-  return el;
-}
+// issueStatusIcon is an issue's status as a Status icon, from issueStatuses, or the room of one whose status the page
+// hasn't read yet, so the link beside it doesn't move once it has. opts are statusIcon's, such as size.
+export const issueStatusIcon = (s, opts) => (s ? statusIcon(s.tone, s.icon, s.word, opts) : statusIcon("neutral", null, null, opts));
 
 // branchStatusIcon is a branch's status as a Status icon, from branchStatusOf: its branch icon in its tone, named by its
 // word when it has one.
-export function branchStatusIcon(s) {
-  const el = icon("git-branch", s.word || undefined);
-  el.classList.add("tone-" + s.tone);
-  return el;
-}
-
-// blank is the room of an issue's Status icon whose status the page hasn't read yet, so the link beside it doesn't move
-// once it has.
-function blank() {
-  const el = h("span", { class: "icon status-icon", "aria-hidden": "true" });
-  el.innerHTML = '<svg viewBox="0 0 24 24"></svg>';
-  return el;
-}
+export const branchStatusIcon = (s, opts) => statusIcon(s.tone, "git-branch", s.word, opts);
 
 // shownStatuses holds each status the page read of an issue or a branch it shows a live icon of, by the icon's key.
 // An issue the list doesn't hold, gone or hidden from the viewer, holds null. A branch it doesn't hold holds
@@ -80,39 +63,40 @@ const lateMillis = 60000;
 const issueKey = (org, number) => "issue " + org + " " + number;
 const branchKey = (scope, name) => "branch " + scope + " " + name;
 
-// drawn is the icon that status s draws for a subject of scope: an issue's, or blank while s is null, or a branch's,
-// grey and without a word while s is null.
-const drawn = (scope, s) => scope.startsWith("issues ") ? (s ? statusIcon(s) : blank()) : branchStatusIcon(s || { word: null, tone: "neutral" });
+// drawn is the icon that status s draws for a subject of scope, at size: an issue's, or its room while s is null, or a
+// branch's, grey and without a word while s is null.
+const drawn = (scope, s, size) => scope.startsWith("issues ") ? issueStatusIcon(s, { size }) : branchStatusIcon(s || { word: null, tone: "neutral" }, { size });
 
 // shownAs says what an icon shows, so that a new read draws again only the icons whose status changed.
 const shownAs = (s) => (s ? s.word + " " + s.tone : "");
 
-// liveIcon is the icon of the subject key names, which the list of scope holds: as the page read it last, or as
-// status says until it has.
-function liveIcon(scope, key, status, data = {}) {
+// liveIcon is the icon of the subject key names, which the list of scope holds, at size: as the page read it last, or
+// as status says until it has.
+function liveIcon(scope, key, status, size, data = {}) {
   const s = shownStatuses.has(key) ? shownStatuses.get(key) : status;
-  const el = drawn(scope, s);
-  Object.assign(el.dataset, { statusScope: scope, statusKey: key, statusShown: shownAs(s), ...data });
+  const el = drawn(scope, s, size);
+  Object.assign(el.dataset, { statusScope: scope, statusKey: key, statusShown: shownAs(s), statusSize: String(size), ...data });
   drawnIcons.add({ el, drawnAt: Date.now(), entered: false });
   syncSoon();
   return el;
 }
 
 // issueIcon is the live icon of an issue of the organization of slug org: i holds its number or its identifier, such
-// as ACME-42, and its status when the page read one.
-export function issueIcon(org, i) {
+// as ACME-42, and its status when the page read one. size is 16, or 14 within a text.
+export function issueIcon(org, i, { size = 16 } = {}) {
   const number = i.number ?? Number(/(\d+)$/.exec(i.identifier)?.[1]);
   // A number past what an issue may have names none: the list would refuse it.
-  if (!(number >= 1 && number < 2 ** 31)) return blank();
-  return liveIcon("issues " + org, issueKey(org, number), issueStatuses[i.status], { statusNumber: String(number) });
+  if (!(number >= 1 && number < 2 ** 31)) return issueStatusIcon(null, { size });
+  return liveIcon("issues " + org, issueKey(org, number), issueStatuses[i.status], size, { statusNumber: String(number) });
 }
 
 // branchIcon is the icon of a branch of repository repo of the organization of slug org: b holds its name, and its
-// status when the page read one. An archived branch's icon stays as it is. A live branch's icon is live.
-export function branchIcon(org, repo, b) {
-  if (b.archived) return branchStatusIcon(archivedBranch);
+// status when the page read one. An archived branch's icon stays as it is. A live branch's icon is live. size is
+// issueIcon's.
+export function branchIcon(org, repo, b, { size = 16 } = {}) {
+  if (b.archived) return branchStatusIcon(archivedBranch, { size });
   const scope = "branches " + org + "/" + repo;
-  return liveIcon(scope, branchKey(scope, b.name), b.status ? branchStatusOf(b) : null);
+  return liveIcon(scope, branchKey(scope, b.name), b.status ? branchStatusOf(b) : null, size);
 }
 
 // onPage is whether drawnIcon is on the page, or may yet enter it. One that was there and left was replaced, or its
@@ -250,7 +234,7 @@ function recordStatuses(scope, keys, data) {
     if (el.dataset.statusScope !== scope || !keys.includes(el.dataset.statusKey)) continue;
     const s = shownStatuses.get(el.dataset.statusKey);
     if (shownAs(s) === el.dataset.statusShown) continue;
-    redraw(el, drawn(scope, s));
+    redraw(el, drawn(scope, s, Number(el.dataset.statusSize)));
     el.dataset.statusShown = shownAs(s);
   }
 }
@@ -259,11 +243,5 @@ function recordStatuses(scope, keys, data) {
 // the new status too.
 function redraw(el, next) {
   el.className = next.className;
-  el.innerHTML = next.innerHTML;
-  for (const name of ["role", "aria-label", "aria-hidden", "title"]) {
-    const value = next.getAttribute(name);
-    if (value === null) el.removeAttribute(name);
-    else el.setAttribute(name, value);
-  }
-  el.style.setProperty("--spin-phase", next.style.getPropertyValue("--spin-phase"));
+  el.replaceChildren(...next.childNodes);
 }

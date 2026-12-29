@@ -4,15 +4,15 @@
 
 import { taskPage, worksIn } from "./agent.js";
 import { api } from "./api.js";
-import { branchBadge } from "./branches.js";
+import { branchPill } from "./branches.js";
 import { copyBranchName, copyIssueKey, designStyle } from "./code.js";
 import { markCode } from "./codemarks.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
-import { avatar, icon, principalAvatar } from "./icons.js";
-import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusTag, item, labelTag, linkEventWords,
-  linkOrigins, linkVerbs, mayMove, moveDialog, needsYouTag, nobodyAvatar, otherNumber, propertyIcon, statusItems } from "./issues.js";
+import { icon } from "./icons.js";
+import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, item, labelPill, linkEventWords,
+  linkOrigins, linkVerbs, mayMove, moveDialog, needsYouMark, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
 import { readTagged } from "./live.js";
@@ -21,14 +21,15 @@ import { renderDescription, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { checkButton, closeMenu, popover, saving, showSaving } from "./menu.js";
 import { visiting } from "./organization.js";
-import { principal, principalParts } from "./principal.js";
+import { principal, principalAvatar, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { banner, cardNote } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
+import { pill, statusWord } from "./ui/status.js";
 
 // readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
 // and its files, for withGrants whom it is shared with (grants), and its agent's work on it (drive), null when no agent
@@ -58,8 +59,8 @@ export function issueContext({ issue, path }, { org, can, choices, refresh, fail
   return { org, issue, can: (p, other = issue) => can(p, other), choices, save, fail, path, tag, refresh, onDelete };
 }
 
-// taskAtWork are the states of a task still at work on its issue, which the issue's Task row shows as a Quiet badge.
-const taskAtWork = { queued: { word: "Queued", tone: "neutral" }, running: { word: "Running", tone: "ai" }, waiting: { word: "Waiting", tone: "neutral" } };
+// taskAtWork are the states of a task still at work on its issue, which the issue's Task row shows as a Status word.
+const taskAtWork = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Running"], waiting: ["neutral", "circle-pause", "Waiting"] };
 
 // createdLabel is when an issue was opened, as its properties say it: how long ago on its first day, its date after.
 const createdLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 * 1000 ? capitalized(since(at)) : when(at);
@@ -67,8 +68,8 @@ const createdLabel = (at) => Date.now() - new Date(at).getTime() < 24 * 60 * 60 
 // propertyValue is an issue's value of property (status, priority, estimate, assignee or epic) after its icon.
 export function propertyValue(property, issue) {
   if (property === "epic") return [propertyIcon("epic"), issue.epic ? subjectLine(issue.epic.title) : "No epic"];
-  if (property === "assignee") return issue.assignee ? [principalAvatar(issue.assignee, 16), issue.assignee.displayName] : [nobodyAvatar(16), "Nobody yet"];
-  return [propertyIcon(property, issue[property]), propertyChoices[property][issue[property]].word];
+  if (property === "assignee") return issue.assignee ? [principalAvatar(issue.assignee), issue.assignee.displayName] : [unclaimedAvatar(), "Nobody yet"];
+  return [propertyIcon(property, issue[property], 14), propertyChoices[property][issue[property]].word];
 }
 // propertyChoices are the values of the properties that take one of a few, each with its word.
 export const propertyChoices = { status: issueStatuses, priority: issuePriorities, estimate: issueEstimates };
@@ -87,19 +88,19 @@ export function factMenu(label, value, build, save) {
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
 // icon, the one at value checked.
 export const choiceItems = (property, choices, value, choose) => Object.entries(choices).map(([v, { word }]) =>
-  item(word, v === value, () => choose([propertyIcon(property, v), word], { [property]: v }), propertyIcon(property, v)));
+  item(word, v === value, () => choose([propertyIcon(property, v, 14), word], { [property]: v }), propertyIcon(property, v)));
 
 // assigneeItems are the items of a menu that assigns to nobody, to one of members or to one of agents, the one of ID
 // assigneeID checked: null for nobody, undefined for none of them.
 export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
-  item("Nobody", assigneeID === null, () => choose([nobodyAvatar(16), "Nobody yet"], { assigneeID: null }), nobodyAvatar()),
+  item("Nobody", assigneeID === null, () => choose([unclaimedAvatar(), "Nobody yet"], { assigneeID: null }), unclaimedAvatar()),
   members.map((m) => item(m.displayName + (m.userID === me.id ? " (you)" : ""), m.userID === assigneeID,
-    () => choose([avatar(m.displayName, false, 16), m.displayName], { assigneeID: m.userID }), avatar(m.displayName))),
-  agents.map((a) => item(a.name, a.id === assigneeID, () => choose([avatar(a.name, true, 16), a.name], { assigneeID: a.id }), avatar(a.name, true)))];
+    () => choose([personAvatar(m.displayName), m.displayName], { assigneeID: m.userID }), personAvatar(m.displayName))),
+  agents.map((a) => item(a.name, a.id === assigneeID, () => choose([agentAvatar(a.name), a.name], { assigneeID: a.id }), agentAvatar(a.name)))];
 
 // labelChoices are the organization's labels as the choices of a check menu (lib/menu.js checkMenu), marks(label)
 // saying how each is marked.
-export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelTag(l), ...marks(l) }));
+export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelPill(l), ...marks(l) }));
 
 // issueFacts are an issue's properties as Fact rows: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
@@ -128,7 +129,7 @@ export function issueFacts(page) {
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
-      statusWord(taskAtWork[issue.task.state].tone, taskAtWork[issue.task.state].word)) : null,
+      statusWord(...taskAtWork[issue.task.state])) : null,
     write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
       empty: "None", "aria-label": "Labels: change them" }))
@@ -227,7 +228,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
   const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
     : ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: edit });
   return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", { class: "row-mono" }, issue.identifier), copyIssueKey(issue.identifier)],
-    issueStatusTag(issue.status), blockedByMark(issue), needsYouTag(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
+    issueStatusPill(issue.status), blockedByMark(issue), needsYouMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
 }
 
 // issueHeader is the top of an issue's page: its key line, then its subject line.
@@ -311,7 +312,7 @@ export function branchesCard(org, issue, branches) {
   const row = (b) => h("li", { class: "branch-row" }, icon("git-branch"), h("div", { class: "row-text" },
     h("span", { class: "row-name" }, h("a", { class: "row-title", href: branchHref(org, b.repository.slug, b.name), "data-nav": "" }, b.name), copyBranchName(b.name)),
     h("span", { class: "row-meta", title: "Linked " + whenExactly(b.linkedAt) }, b.repository.slug + " · " + linkVerbs[b.verb] + " · linked " + linkOrigins[b.linkOrigin])),
-  b.deleted ? h("span", { class: "tag" }, "Archived") : b.status ? branchBadge(b.status) : null);
+  b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchPill(b.status) : null);
   const key = issue.identifier;
   return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Fixed by"),
     h("span", { class: "card-meta" }, branches.length === 1 ? "1 branch" : branches.length + " branches")),
@@ -402,6 +403,6 @@ export function assignToAgent({ issue, can, choices, save }) {
   if (issue.kind === "epic" || issue.drive || !can("issues.write") || !can("agents.assign") || !choices.agents.some((a) => worksIn(a, issue.repository?.id))) return null;
   const button = aiButton("Assign to an agent", { glyph: "sparkles", class: "issue-assign", "aria-haspopup": "menu" });
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => choices.agents.filter((a) => worksIn(a, issue.repository?.id)).map((a) =>
-    item(a.name, a.id === issue.assignee?.id, () => { close(); showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })); }, avatar(a.name, true)))));
+    item(a.name, a.id === issue.assignee?.id, () => { close(); showSaving(button, [icon("sparkles"), "Assigning to " + a.name], save({ assigneeID: a.id })); }, agentAvatar(a.name)))));
   return button;
 }

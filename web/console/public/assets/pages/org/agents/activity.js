@@ -54,7 +54,7 @@ async function showActivity(org, main) {
   const row = (e) => tableRow([
     mutedCell(ago(e.at), { cut: true }),
     cell(principal(e.task.agent, { agent: true, org })),
-    cell(h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, (p) => principal(p, { machine: e.task.kind === "job" }))))),
+    cell(h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, principal)))),
     cell(taskTitleLink(org, e.task, "activity-task")),
     numberCell(ended(e) ? dollars(e.task.spentUSD) : cellNothing())],
   { "data-filter": [e.task.agent.displayName, eventText(e), "#" + e.task.number, taskTitle(e.task)].join(" ").toLowerCase() });

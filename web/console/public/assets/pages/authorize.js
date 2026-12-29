@@ -1,12 +1,12 @@
 import { logo } from "../lib/brand.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { app, h } from "../lib/dom.js";
-import { avatar } from "../lib/icons.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { banner, failure } from "../lib/ui/containers.js";
 import { checkbox, option, radio } from "../lib/ui/forms.js";
+import { personAvatar } from "../lib/ui/people.js";
 import { showSignIn } from "./sign-in.js";
 
 // The consent page (Authorize): where the Auth server sends a person whom an app, such as Claude, asks to act as,
@@ -61,7 +61,7 @@ const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class
 
 // whoFact is the Fact row of the viewer the app would act as: their avatar, name and email.
 const whoFact = () => h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "As"),
-  h("div", { class: "fact-value" }, avatar(me.displayName, false, 32), h("div", { class: "fact-person" },
+  h("div", { class: "fact-value" }, personAvatar(me.displayName, { size: 32 }), h("div", { class: "fact-person" },
     h("span", { class: "fact-person-name" }, me.displayName), me.emails && me.emails.length ? h("span", { class: "fact-person-email" }, me.emails[0].email) : null)));
 
 // showConsent asks the viewer about the request the token names: the app, and what it may do where.

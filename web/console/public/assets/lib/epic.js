@@ -11,7 +11,7 @@ import { changeIssue, createGroups, leafOf, placeLeaves, showGroups, stopGroups 
 import { exampleOf, holdsIssues, issuePath, otherNumber, progressMeter, progressWords } from "./issues.js";
 import { closeMenu, popover } from "./menu.js";
 import { base } from "./state.js";
-import { issueStatuses, statusIcon } from "./statusicons.js";
+import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
 import { cardNote } from "./ui/containers.js";
@@ -23,7 +23,7 @@ const everyIssue = { filter: { match: "all", conditions: [] }, groupBy: [], sort
 
 // issueCardRow is an issue as a Card/Row of org's issues: its status's icon, then its identifier and its subject line,
 // which open it.
-export const issueCardRow = (org, i) => h("div", { class: "card-row", "data-number": String(i.number) }, statusIcon(issueStatuses[i.status]), h("div", { class: "card-row-text" },
+export const issueCardRow = (org, i) => h("div", { class: "card-row", "data-number": String(i.number) }, issueStatusIcon(issueStatuses[i.status]), h("div", { class: "card-row-text" },
   h("a", { class: "card-row-title", href: base + issuePath(org, i).slice(1), "data-nav": "" }, h("span", {}, i.identifier, " ", subjectLine(i.title)))));
 
 // epicHead is what stands over an epic's issues, those of page's issue: their heading, how many are delivered, or words

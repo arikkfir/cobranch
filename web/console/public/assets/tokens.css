@@ -77,7 +77,7 @@
   /* Color, Light */
   --color-bg-canvas: var(--gray-25); /* The page, behind everything. */
   --color-bg-surface: var(--gray-0); /* Cards, menus, dialogs, the hovered row. */
-  --color-bg-sunken: var(--gray-100); /* Wells, tags, hover, code chips. */
+  --color-bg-sunken: var(--gray-100); /* Wells, neutral pills, hover, code chips. */
   --color-bg-glass: var(--gray-alpha-white-82); /* The island and the ask bar, over an 18 px blur. */
   --color-bg-inverse: var(--gray-900); /* The chosen facet, a finished stop, the send button. */
   --color-bg-overlay: var(--gray-alpha-scrim-34); /* Behind a dialog or the open ask bar. */
@@ -120,11 +120,11 @@
   --color-action-primary-bg-hover: var(--blue-700); /* action/primary/bg under the pointer. */
   --color-action-danger-bg-hover: var(--red-700); /* action/danger/bg under the pointer. */
   --color-action-danger-fg: var(--gray-0); /* The label and icon of a Destructive button. */
-  --color-avatar-machine-bg: var(--gray-700); /* A job, an API key, an app, an unknown author. */
+  --color-avatar-machine-bg: var(--gray-700); /* A job, an API key or an app: a rounded square. */
   --color-avatar-machine-fg: var(--gray-0); /* The icon of a machine. */
   --color-status-success-mark: var(--green-alpha-26); /* Added words inside an added line. */
   --color-status-danger-mark: var(--red-500-alpha-26); /* Removed words inside a removed line. */
-  --color-status-merged-fg: var(--violet-700); /* A merged branch’s icon, the one violet that isn’t an agent’s. */
+  --color-status-merged-fg: var(--gray-900); /* A merged or archived branch: final, so ink. Text and icon. */
   --color-bg-veil: var(--gray-alpha-ink-9); /* Over a control’s own ground: under the pointer where no hovered ground is named, and while it’s pressed. */
   --color-bg-veil-inverse: var(--gray-alpha-white-10); /* bg/veil, on bg/inverse. */
   --color-border-control: var(--gray-500); /* The outline of a control that nothing else draws, such as a tick box: 3:1 or more on every ground. */
@@ -153,7 +153,7 @@
   --radius-2xs: 2px; /* Bars and lines */
   --radius-xs: 4px; /* Small bars */
   --radius-sm: 6px; /* Agent avatars, keys */
-  --radius-md: 8px; /* Code chips, tags */
+  --radius-md: 8px; /* Code chips, tooltips, agent avatars of 24 and 28 */
   --radius-lg: 10px; /* Menu items, agent avatars of 32 and 36 */
   --radius-xl: 12px; /* Inputs, wells, rows in a card, agent avatars of 40 */
   --radius-2xl: 16px; /* Rows of a list, tiles, cards on a board */
@@ -341,7 +341,7 @@
     --color-avatar-machine-fg: var(--gray-0);
     --color-status-success-mark: var(--green-400-alpha-26);
     --color-status-danger-mark: var(--red-400-alpha-26);
-    --color-status-merged-fg: var(--violet-300);
+    --color-status-merged-fg: var(--gray-50);
     --color-bg-veil: var(--gray-alpha-white-10);
     --color-bg-veil-inverse: var(--gray-alpha-ink-9);
     --color-border-control: var(--gray-500);
@@ -398,7 +398,7 @@
   --color-avatar-machine-fg: var(--gray-0);
   --color-status-success-mark: var(--green-400-alpha-26);
   --color-status-danger-mark: var(--red-400-alpha-26);
-  --color-status-merged-fg: var(--violet-300);
+  --color-status-merged-fg: var(--gray-50);
   --color-bg-veil: var(--gray-alpha-white-10);
   --color-bg-veil-inverse: var(--gray-alpha-ink-9);
   --color-border-control: var(--gray-500);

@@ -1,6 +1,6 @@
 import { api, apiPage } from "./api.js";
 import { autoMergedFor, autoMergedHow } from "./automerge.js";
-import { branchBadge, branchNumber } from "./branches.js";
+import { branchNumber, branchPill } from "./branches.js";
 import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
@@ -13,6 +13,7 @@ import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
+import { pill } from "./ui/status.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
 // that shows the count follows; undefined from an API that doesn't count them yet, or when the read fails, which
@@ -209,7 +210,7 @@ function archivedRow({ path, at, can }, b) {
     h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.archived(b.id), "data-nav": "" }, b.name),
       copyBranchName(b.name)),
       h("span", { class: "row-meta", title: "Archived " + whenExactly(b.archivedAt) }, branchNumber(b), meta)),
-    b.merged ? branchBadge("merged") : h("span", { class: "tag" }, "Not merged"), b.archivedBy ? principalFace(b.archivedBy) : null,
+    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
     can("repo.push") ? restoreButton(path, at, b) : null);
 }
 

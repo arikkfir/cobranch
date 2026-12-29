@@ -79,6 +79,17 @@ test("the agent's card says where it stands", async (t) => {
   assert.equal(buttonNamed(agentAtWork(pageOf(["issues.write"]), driveOf()), "Pause"), undefined, "a viewer who may not assign agents");
 });
 
+test("the agent's avatar shows what it does", () => {
+  const cases = [
+    { name: "it plans", drive: driveOf(), want: "avatar-agent-working" },
+    { name: "it works", drive: driveOf({ state: "working" }), want: "avatar-agent-working" },
+    { name: "it waits for a person", drive: driveOf({ state: "needs_you", needs: "approval" }), want: "avatar-agent-present" },
+    { name: "it is asleep", drive: driveOf({ state: "asleep" }), want: "avatar-agent-free" },
+    { name: "it is paused while it works", drive: driveOf({ state: "working", pausedAt: at }), want: "avatar-agent-free" },
+  ];
+  for (const c of cases) assert.ok(all(agentAtWork(pageOf(directs), c.drive)).some((x) => x.className.split(" ").includes(c.want)), c.name);
+});
+
 test("Pause and Resume ask the API, and the page shows what came of it", async (t) => {
   const cases = [
     { name: "Pause", drive: driveOf(), want: "/v1/orgs/acme/issues/2/drive/pause" },

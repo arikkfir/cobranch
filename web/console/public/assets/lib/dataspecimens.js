@@ -3,12 +3,13 @@
 // state that a page needs and Figma lacks is drawn there first, then here.
 
 import { h } from "./dom.js";
-import { avatar, icon } from "./icons.js";
-import { branchStatusIcon, issueStatuses, statusIcon } from "./statusicons.js";
+import { icon } from "./icons.js";
+import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, valueButton } from "./ui/actions.js";
 import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
-import { statusWord } from "./ui/status.js";
+import { agentAvatar, personAvatar } from "./ui/people.js";
+import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // ground is the raised surface that a component stands on in Figma's section.
 const ground = (...parts) => h("section", { class: "card specimens-ground" }, parts);
@@ -48,8 +49,7 @@ const commits = daily([0, 2, 5, 3, 4, 3, 6, 1, 0, 4, 6, 3, 7, 4, 0, 0, 4, 5, 6, 
 const pointedAt = (days, index, held) => days.map((day, i) => (i === index ? { ...day, "data-held": held } : day));
 const lone = (amount) => daily(tasks.map((_, i) => (i === tasks.length - 1 ? amount : 0)), "tasks");
 
-const noa = () => cellLed(avatar("Noa Levi"), "Noa Levi"), builder = () => cellLed(avatar("Builder", true), "Builder");
-const tag = (tone, words) => h("span", { class: "tag tone-" + tone }, words);
+const noa = () => cellLed(personAvatar("Noa Levi"), "Noa Levi"), builder = () => cellLed(agentAvatar("Builder"), "Builder");
 const issueKey = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
 
 // repositories is a Table of three rows, the second one pointed at.
@@ -67,22 +67,24 @@ const heads = () => {
 // cells are the Table cell in each of its kinds, by the kind's name.
 const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Cut", cell("Rotate the signing keys, then tell each repository that takes a delivery from the old ones when they stop working, and what its next delivery needs so that nobody waits for one that can no longer start", { cut: true })], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
   ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
-  ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
+  ["Unassigned", cell(cellNothing("Unassigned"))], ["Nothing", cell(cellNothing())], ["Status word", cell(statusWord("success", "circle-check", "Succeeded"))], ["Two lines", cell(cellLines("release-bot", "Pushes the version tags"))],
   ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
-  ["Two lines with agent", cell(cellLed(avatar("Builder", true, 32), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
-  ["Issue", cell(cellIssue([statusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [tag("warning", "Blocked by KF-57")]), { wide: true })],
+  ["Two lines with agent", cell(cellLed(agentAvatar("Builder", { size: 32 }), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
+  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [pill("Blocked by KF-57", { tone: "warning" })]), { wide: true })],
   ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))],
-  ["Tags", cell(cellTags([tag("danger", "bug"), tag("info", "api")]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
+  ["Tags", cell(cellTags([pill("bug", { tone: "danger" }), pill("api", { tone: "info" })]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
   ["Menu", menuCell(valueButton("High", { size: "xs" }))], ["Actions", actionsCell([ghostButton("Rotate", { size: "xs" }), iconButton("ellipsis", "More")])]];
 // rows are the Table row in each of its states, by the state's name.
 const rows = [["Default", {}], ["Hover", { "data-held": "hover" }], ["Selected", { selected: true }], ["Muted", { muted: true }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([name, state]) => tableRow([cell(name), cell("Rotate the signing keys"), cell(noa()), mutedCell("35 min ago"), numberCell("12")], state));
-const inReview = () => [statusIcon(issueStatuses.in_review), "In review", 2];
+// groupIcon is a status's icon before a group's name, which says its word.
+const groupIcon = (s) => statusIcon(s.tone, s.icon);
+const inReview = () => [groupIcon(issueStatuses.in_review), "In review", 2];
 // groups are the Table group as a row of a table, in each of its states.
-const groups = (columnCount) => [groupRow(...inReview(), columnCount, { open: true, toggle: () => null }), tableRow([cell("Open"), cell(noa())]), groupRow(avatar("Noa Levi"), "Noa Levi", 1, columnCount, { level: 2, open: true, toggle: () => null }), tableRow([cell("Second level"), cell(noa())]),
-  groupRow(statusIcon(issueStatuses.delivered), "Delivered", 14, columnCount, { open: false, toggle: () => null }), groupRow(...inReview(), columnCount, { open: true, toggle: () => null, "data-held": "focus" }), tableRow([cell("Focus"), cell(noa())]),
-  groupRow(statusIcon(issueStatuses.delivered), "Delivered", 0, columnCount, { open: false, toggle: () => null })];
+const groups = (columnCount) => [groupRow(...inReview(), columnCount, { open: true, toggle: () => null }), tableRow([cell("Open"), cell(noa())]), groupRow(personAvatar("Noa Levi"), "Noa Levi", 1, columnCount, { level: 2, open: true, toggle: () => null }), tableRow([cell("Second level"), cell(noa())]),
+  groupRow(groupIcon(issueStatuses.delivered), "Delivered", 14, columnCount, { open: false, toggle: () => null }), groupRow(...inReview(), columnCount, { open: true, toggle: () => null, "data-held": "focus" }), tableRow([cell("Focus"), cell(noa())]),
+  groupRow(groupIcon(issueStatuses.delivered), "Delivered", 0, columnCount, { open: false, toggle: () => null })];
 
 // dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const dataSpecimens = (section) => [

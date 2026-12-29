@@ -12,8 +12,8 @@
 
 /* The graph: a gutter of 64px, wider for more lanes, left of each day's header and rows, the lanes 16px apart from
    24px in; 2px lines, 45° bends and 10px dots ringed by the surface. Lane 0, history's main line, is border/strong
-   with fg/muted dots, the others take the ai, info, success and warning solids in turn; the newest commit's dot is
-   info's. */
+   with fg/muted dots, the others take the success, warning and info solids in turn, never agents' ai; the newest
+   commit's dot is info's. */
 .commits-graphed :is(.card-header, .commit-row) { position: relative; padding-left: var(--commits-gutter, 64px); }
 .commits-graph { position: absolute; top: 0; bottom: -1px; left: 0; width: var(--commits-gutter, 64px); pointer-events: none; }
 .commit-row:last-child > .commits-graph { bottom: 0; }
@@ -22,10 +22,9 @@
 .graph-bend line { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .graph-dot { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: var(--radius-full); background: currentColor; box-shadow: 0 0 0 2px var(--color-bg-surface); transform: translate(-50%, -50%); }
 .lane-0 { color: var(--color-border-strong); }
-.lane-1 { color: var(--color-status-ai-solid); }
-.lane-2 { color: var(--color-status-info-solid); }
-.lane-3 { color: var(--color-status-success-solid); }
-.lane-4 { color: var(--color-status-warning-solid); }
+.lane-1 { color: var(--color-status-success-solid); }
+.lane-2 { color: var(--color-status-warning-solid); }
+.lane-3 { color: var(--color-status-info-solid); }
 .graph-dot-main { color: var(--color-fg-muted); }
 .graph-dot-newest { color: var(--color-status-info-solid); }
 
@@ -36,11 +35,8 @@
 .commit-body { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
 .commit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .commit-meta-part { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-width: 0; }
-.commit-meta :is(strong, .principal) { color: var(--color-fg-default); font: var(--text-body-medium); }
-.commit-meta > .commit-meta-part > .icon { color: var(--color-fg-link); }
+.commit-meta strong { color: var(--color-fg-default); font: var(--text-body-medium); }
 .commit-meta-shas { font: var(--text-code-small-regular); }
 .commit-jobs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); min-height: 20px; }
-.commit-annotation { display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; }
-.commit-annotation:hover .badge-quiet { text-decoration: underline; }
 .commit-annotation-menu { width: 220px; }
 .commit-jobs-count { font: var(--text-small-regular); }

@@ -24,7 +24,9 @@ test("no builder loads the REST API's client", () => {
 // of its whole where that is a common word too, which counts only as an element's class. A frame draws with React, in a
 // worker that can't import these (frames/starlight.js).
 const drawn = [
-  ["statusWord", "badge-quiet"], ["pill", "badge"], ["banner", "banner"], ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
+  ["pill", "pill-[a-z]+", "pill"], ["statusWord", "status-word(?:-[a-z]+)*"], ["statusIcon", "status-icon(?:-[a-z0-9]+)*"], ["statusDisc", "status-disc(?:-[a-z0-9]+)?"],
+  ["codeChip", "code-chip"], ["key", "kbd"], ["personAvatar", "avatar-(?!stack)[a-z0-9-]+", "avatar"], ["avatarStack", "avatar-stack(?:-[0-9]+)?"], ["principal", "principal-(?:name|face)", "principal"],
+  ["principalCard", "principal-card-[a-z]+"], ["banner", "banner"], ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
   ["fileCard", "file-card(?:-[a-z]+)?"], ["codeLines", "code-line(?:s|-[a-z]+)?"], ["blameCell", "blame-[a-z]+", "blame"], ["treeRow", "tree-row(?:-[a-z]+)?", "tree"],
   ["diffStat", "diff-stat(?:-[a-z]+)?"], ["changedFile", "changed-files?(?:-(?:path|check|binary|viewed))?"], ["diffCard", "diff-card(?:-(?:header|path|folded))?"], ["diffNote", "diff-note"],
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],
@@ -50,17 +52,13 @@ test("each of them is a builder that a page can call", async () => {
   assert.deepEqual(drawn.map(({ builder }) => builder).filter((name) => !exported.includes(name)), []);
 });
 
-// waiting are the modules that still write one: lib/icons.js its badgeOf, which nothing calls and which goes once its
-// owner says so (docs/cobranch/designs/flow/functions.mdx, S83).
-const waiting = { "lib/icons.js": ["pill"] };
-
 const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !/^(frames|vendor|lib\/ui)\//.test(path));
 
 test("only a builder writes the classes it draws", () => {
   for (const module of modules) {
     const source = readFileSync(new URL(module, assets), "utf8").replace(/^\s*\/\/.*$/gm, ""), strings = source.match(/"[^"\n]*"|'[^'\n]*'|`[^`]*`/g) || [];
     const byHand = drawn.filter(({ classes, whole }) => whole?.test(source) || strings.some((written) => classes.test(written))).map(({ builder }) => builder);
-    assert.deepEqual(byHand, waiting[module] || [], module + " writes by hand what these draw");
+    assert.deepEqual(byHand, [], module + " writes by hand what these draw");
   }
 });
 

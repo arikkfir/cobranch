@@ -79,7 +79,7 @@ test("the Relations card shows each relation in the issue's own words", async (t
       const [title] = byClass(row, "card-row-title");
       assert.equal(textOf(title), c.relation.issue.identifier + " Write docs");
       assert.equal(title.getAttribute("href"), "/acme/issues/" + c.relation.issue.identifier);
-      assert.equal(title.children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
+      assert.equal(title.children[0].children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
       assert.equal(title.children[0].dataset.statusKey, "issue acme " + c.relation.issue.number, "the icon follows the issue's status");
       assert.equal(textOf(byClass(row, "card-row-meta")[0]), c.meta);
       assert.equal(textOf(byClass(card, "card-meta")[0]), "1 issue");
@@ -129,7 +129,7 @@ test("the header names the open issues that block the issue", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const header = issueHeader(page(["issues.read", "issues.write"], c.issue));
-      assert.deepEqual(byClass(header, "tone-warning").map((x) => [textOf(x), x.getAttribute("title")]), c.want);
+      assert.deepEqual(byClass(header, "pill-warning").map((x) => [textOf(x), x.getAttribute("title")]), c.want);
     });
   }
 });

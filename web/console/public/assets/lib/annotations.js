@@ -2,11 +2,11 @@ import { plainText } from "./ansi.js";
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { commitLink, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
 import { principalFace } from "./principal.js";
 import { render } from "./router.js";
 import { me } from "./state.js";
 import { iconButton } from "./ui/actions.js";
+import { statusIcon } from "./ui/status.js";
 
 // The annotation statuses as the design system draws them: a word, a Lucide icon (ISC licence) and a tone.
 export const annotationStatuses = {
@@ -18,7 +18,7 @@ export const annotationStatuses = {
 // annotationIcons are a commit's annotations as icons alone, each named in its tooltip, as a history row shows them.
 export const annotationIcons = (annotations) => annotations.length ? h("span", { class: "icons row-icons" }, annotations.map((a) => {
   const s = annotationStatuses[a.status];
-  return h("span", { class: "tone-" + s.tone }, icon(s.icon, a.name + ": " + s.word));
+  return statusIcon(s.tone, s.icon, a.name + ": " + s.word);
 })) : null;
 // took says how long an annotation's run took, as 1m 12s, or since when it runs.
 function took(a) {
@@ -47,7 +47,7 @@ export function commitAnnotations(path, c, can, fail, pageOf = () => null, at = 
     .then(render).catch(fail);
   const row = (a) => {
     const s = annotationStatuses[a.status];
-    return h("li", { class: "annotation-row" }, h("span", { class: "tone-" + s.tone }, icon(s.icon, s.word)),
+    return h("li", { class: "annotation-row" }, statusIcon(s.tone, s.icon, s.word),
       annotationName(a, pageOf), h("span", { class: "row-description", title: plainText(a.summary) || null }, plainText(a.summary) || ""),
       a.principal ? principalFace(a.principal) : null,
       h("span", { class: "row-aside", title: (a.principal ? a.principal.displayName : "A principal since gone") + " · started " + whenExactly(a.startedAt) }, took(a)),

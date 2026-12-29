@@ -1,6 +1,5 @@
 import { activeTask } from "./agent.js";
 import { ansiLines, ansiReader } from "./ansi.js";
-import { annotationStatuses } from "./annotations.js";
 import { api } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
@@ -12,7 +11,7 @@ import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
 import { logFindingsBanner, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
-import { began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, runStates, runStatuses, waited, waitedThenRan } from "./runs.js";
+import { annotationStatusOf, began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
@@ -114,19 +113,15 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   const downloadable = podStarted && (r.state === "running" || (Array.isArray(logs) && logs.length > 0));
   const header = h("header", { class: "run-header" },
     h("div", { class: "run-title-line" }, icon("bot"), h("h1", { class: "run-title" }, h("span", {}, r.job.displayName), h("span", { class: "run-number" }, "#" + r.number)),
-      statusBadge(r), h("div", { class: "run-actions" }, runActions(path, at, r, can, fail), downloadable ? downloadButton(runPath, r, fail) : null)),
+      statusPill(r), h("div", { class: "run-actions" }, runActions(path, at, r, can, fail), downloadable ? downloadButton(runPath, r, fail) : null)),
     meta);
   if (streamed) await followRun(runPath, view, refresh);
   else if (active.includes(r.state)) followAgentRun(runPath, view, refreshTask);
   return [h("div", { class: "run-page" }, header, body)];
 }
 
-// statusBadge is a run's status as its job's annotation says it (Badge/Annotation), its state and why in its tooltip.
-function statusBadge(r) {
-  const status = Object.entries(runStatuses).find(([, v]) => v.states.includes(r.state))[0];
-  const s = annotationStatuses[status];
-  return pill(s.tone, s.icon, s.word, runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : ""));
-}
+// statusPill is a run's status as its job's annotation says it, its state and why in its tooltip.
+const statusPill = (r) => { const s = annotationStatusOf(r); return pill(s.word, { tone: s.tone, glyph: s.icon, title: stateWords(r) }); };
 
 // metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
 // queued it, when it started or why it hasn't, how long it waited and then ran, by steps as the page has them, how long it has left, for a
@@ -369,7 +364,7 @@ function stepLogHeader(path, r, s, log, streamed) {
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
     s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
-    streamed || (log && log.live) ? statusWord("info", "Live") : null,
+    streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
     hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null);
 }
 

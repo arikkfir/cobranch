@@ -69,9 +69,10 @@ const factsOf = (permissions, changes = {}, { repositories = choices.repositorie
   const page = { org, issue: shown, can: (p, other = shown) => can(p, other), choices: { ...choices, repositories }, save: async (patch) => { saved.push(patch); }, path: "/orgs/acme/issues/2", refresh() {} };
   return { saved, rows: new Map(issueFacts(page).filter(Boolean).map((row) => [textOf(row.children[0]), row.children[1]])) };
 };
-// drawing is an icon's strokes, which tell it from the others.
-const drawing = (name) => icon(name).innerHTML;
-const leadOf = (el) => all(el).find((x) => x.innerHTML)?.innerHTML;
+// drawing is what an icon's name draws, its strokes, which tell it from the others; a person's initials, in capitals,
+// are drawn as they are. leadOf is the first that el shows.
+const drawing = (name) => (name === name.toUpperCase() ? name : icon(name).innerHTML);
+const leadOf = (el) => all(el).map((x) => x.innerHTML || x.getAttribute("data-initials")).find(Boolean);
 
 test("each property's value follows its icon", async (t) => {
   const cases = [
@@ -80,8 +81,8 @@ test("each property's value follows its icon", async (t) => {
     { name: "no priority", label: "Priority", changes: { priority: "none" }, icon: "minus", text: "No priority" },
     { name: "estimate", label: "Estimate", icon: "ruler", text: "M" },
     { name: "no estimate", label: "Estimate", changes: { estimate: "none" }, icon: "ruler", text: "No estimate" },
-    { name: "assignee", label: "Assignee", changes: { assignee: { id: "u1", displayName: "Alice" } }, icon: "user", text: "Alice", avatar: "avatar avatar-16" },
-    { name: "nobody", label: "Assignee", icon: "user", text: "Nobody yet", avatar: "avatar avatar-16 avatar-unclaimed" },
+    { name: "assignee", label: "Assignee", changes: { assignee: { id: "u1", displayName: "Alice", username: "alice" } }, icon: "A", text: "Alice", avatar: "avatar avatar-20 avatar-person" },
+    { name: "nobody", label: "Assignee", icon: "user", text: "Nobody yet", avatar: "avatar avatar-20 avatar-unclaimed" },
     { name: "an epic", label: "Epic", changes: { epic: { number: 7, identifier: "ACME-7", title: "Billing" } }, icon: "boxes", text: "Billing" },
     { name: "no epic", label: "Epic", icon: "boxes", text: "No epic" },
     { name: "a repository with an icon of its own", label: "Repository", changes: { repository: { id: "r1", slug: "website" } }, icon: "app-window", text: "website" },
@@ -106,7 +107,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
     { label: "Status", icons: ["circle-dashed", "circle", "loader-circle", "octagon-alert", "eye", "git-merge", "circle-check", "circle-slash", "copy"], pick: 1, patch: { status: "todo" } },
     { label: "Priority", icons: ["triangle-alert", "signal-high", "signal-medium", "signal-low", "minus"], pick: 0, patch: { priority: "urgent" } },
     { label: "Estimate", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" } },
-    { label: "Assignee", icons: ["user", "user"], pick: 1, patch: { assigneeID: "u1" } },
+    { label: "Assignee", icons: ["user", "A"], pick: 1, patch: { assigneeID: "u1" } },
     { label: "Epic", icons: ["boxes", "boxes"], pick: 1, patch: { epicNumber: 7 } },
   ];
   for (const c of cases) {
@@ -187,7 +188,7 @@ test("a filter's values each lead with their icon", async (t) => {
     { property: "repository", icons: ["app-window", "folder-git-2"] },
     { property: "kind", icons: ["circle-dot", "boxes"] },
     { property: "epic", icons: ["boxes", "boxes"] },
-    { property: "agent", icons: Array(5).fill(null) }, // their badges lead with a dot of their own
+    { property: "agent", icons: Array(5).fill(null) }, // their Status words lead with an icon of their own
   ];
   for (const c of cases) {
     await t.test(c.property, () => {
@@ -246,7 +247,7 @@ test("a table's row and a board's card say where the issue's agent stands", asyn
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + ": " + c.name, () => {
         const shows = (properties) => all(draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive }));
-        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("badge-quiet")).map(textOf), c.state, "property Agent");
+        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("status-word ")).map(textOf), c.state, "property Agent");
         assert.equal(shows([]).filter((x) => x.getAttribute("title") === "Its agent waits for a person").length, c.needsYou, "the mark, whichever properties show");
       });
     }

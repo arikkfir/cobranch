@@ -1,18 +1,18 @@
 // What the Console makes of a Helm release's data, apart from the pages that draw it (lib/facts.js, lib/environments.js,
-// lib/deliveryroots.js): the tone and word of Helm's status of a revision, the chart it was made from, the lines of its
+// lib/deliveryroots.js): how Helm's status of a revision reads, the chart it was made from, the lines of its
 // chart's notes, what a dry run would change as one sentence, and why a delivery's release shows no notes.
 import { capitalized } from "./format.js";
 import { andList } from "./reviewerdata.js";
 
-// releaseTones are the tones of Helm's statuses of a release's revision in a Badge/Quiet: deployed, failed, at work,
-// and the rest, as uninstalled and superseded, neutral.
-const releaseTones = { deployed: "success", failed: "danger", "pending-install": "info", "pending-upgrade": "info", "pending-rollback": "info", uninstalling: "info" };
+// releaseLooks are the tone and the icon of Helm's statuses of a release's revision: deployed, failed, at work, and those
+// that are over.
+const atWork = ["info", "loader-circle"];
+const releaseLooks = { deployed: ["success", "circle-check"], failed: ["danger", "circle-x"], "pending-install": atWork, "pending-upgrade": atWork, "pending-rollback": atWork,
+  uninstalling: atWork, uninstalled: ["neutral", "trash-2"], superseded: ["neutral", "history"] };
 
-// releaseTone is the tone Helm's status of a revision draws in.
-export const releaseTone = (status) => releaseTones[status] || "neutral";
-
-// releaseWord is Helm's status of a revision as a Badge/Quiet says it: Deployed, Failed, Pending upgrade.
-export const releaseWord = (status) => capitalized(status.replace(/-/g, " "));
+// releaseStatus is Helm's status of a revision as a Status word says it, by its tone, its icon and its word: Deployed,
+// Failed, Pending upgrade.
+export const releaseStatus = (status) => [...(releaseLooks[status] || ["neutral", "circle-dashed"]), capitalized(status.replace(/-/g, " "))];
 
 // chartOf is the chart a release's revision was made from, its name and version, or null before deliveries reported it.
 export const chartOf = (r) => (r.chart ? r.chart + (r.chartVersion ? " " + r.chartVersion : "") : null);

@@ -117,7 +117,7 @@ export function threadCount() {
     const words = plural(open, "open thread") + ", " + plural(resolved, "resolved thread");
     el.hidden = !open && !resolved;
     el.setAttribute("aria-label", words);
-    el.replaceChildren(pill(open ? "warning" : "neutral", "message-square", open + " / " + resolved, words));
+    el.replaceChildren(pill(open + " / " + resolved, { tone: open ? "warning" : "neutral", glyph: "message-square", title: words }));
   } };
 }
 

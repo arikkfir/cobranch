@@ -24,7 +24,7 @@
 .fact-rows .fact-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); }
 .fact-rows .fact-row dt { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .fact-rows .fact-row dd { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
-.fact-row-tags { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.fact-row-pills { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .fact-row-mono { display: block; overflow: hidden; color: var(--color-fg-muted); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 
 .environment-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
@@ -40,7 +40,6 @@
 .branch-header .page-header-text { gap: var(--space-8); }
 .branch-meta code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
 .branch-meta a { text-decoration: none; }
-.branch-meta .status-icon svg { width: var(--space-12); height: var(--space-12); }
 .settings-error { margin: var(--space-4) 0 0; white-space: pre-wrap; font: var(--text-code-small-regular); }
 
 .merge-status-reason { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-12) var(--space-16); background: var(--tone-bg); --fill-bg: var(--color-bg-surface); }

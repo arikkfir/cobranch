@@ -13,6 +13,8 @@ class Element {
   // className is text whatever it is set to, as a browser has it: null reads "null".
   get className() { return this.classNames; }
   set className(names) { this.classNames = String(names); }
+  get id() { return this.getAttribute("id") ?? ""; }
+  set id(id) { this.setAttribute("id", id); }
   // classList changes className's names.
   get classList() {
     const names = this.className.split(" ").filter(Boolean);
@@ -28,6 +30,7 @@ class Element {
   }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
+  get firstElementChild() { return this.children[0] ?? null; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
   set textContent(text) { this.replaceChildren(...(text === "" ? [] : [text])); }
   // Markup set as text stays text, read back before the nodes appended after it.

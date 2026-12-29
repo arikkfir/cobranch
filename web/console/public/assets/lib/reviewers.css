@@ -1,7 +1,8 @@
 /* Settings · Reviewers, an organization's and a repository's (lib/reviewers.js): the table's columns at the widths the
    screens draw them, a reviewer's name over its instructions, the patterns that narrow what it reviews, label beside
    value, the line under its name and the repositories it takes, which wrap, and the Add and Change dialog's fields.
-   Layout only: the table is ui/data.css's, and tags, card and dialog are components.css's. */
+   Layout only: the table is ui/data.css's, the pills are ui/status-and-people.css's, and card and dialog are
+   components.css's. */
 .reviewers-table th:first-child { width: 336px; }
 .reviewers-table-org th:nth-child(2) { width: 376px; }
 .reviewers-table-org th:nth-child(3):not(:last-child) { width: 266px; }

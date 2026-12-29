@@ -1,0 +1,104 @@
+/* Status and people: how a thing stands, what it is, and who is behind it, as Figma's Components page draws them. Each
+   component is one class named after it: Pill, Status word, Status icon, Status disc, Code chip and Key, which the
+   builders of lib/ui/status.js write; Person, Agent, Machine and Unclaimed (the avatars), Avatar stack, Principal and
+   Principal card, which those of lib/ui/people.js write. No page writes them. */
+
+/* The tones: --status-fg for a word and its icon, --status-bg for the tint under them, --status-solid for an icon that
+   stands before a name. Violet is agents' alone. Merged is ink, since what merged is final. On a tinted ground --fill-bg
+   takes the place of bg/sunken, and on a ground of status/info/bg itself --fill-info-bg that of Info's tint: neither would
+   show there. */
+.pill-neutral, .status-word-neutral, .status-icon-neutral, .status-disc-neutral { --status-fg: var(--color-fg-muted); --status-bg: var(--fill-bg, var(--color-bg-sunken)); --status-solid: var(--color-fg-subtle); }
+.pill-info, .status-word-info, .status-icon-info, .status-disc-info { --status-fg: var(--color-status-info-fg); --status-bg: var(--fill-info-bg, var(--color-status-info-bg)); --status-solid: var(--color-status-info-solid); }
+.pill-success, .status-word-success, .status-icon-success, .status-disc-success { --status-fg: var(--color-status-success-fg); --status-bg: var(--color-status-success-bg); --status-solid: var(--color-status-success-solid); }
+.pill-warning, .status-word-warning, .status-icon-warning, .status-disc-warning { --status-fg: var(--color-status-warning-fg); --status-bg: var(--color-status-warning-bg); --status-solid: var(--color-status-warning-solid); }
+.pill-danger, .status-word-danger, .status-icon-danger, .status-disc-danger { --status-fg: var(--color-status-danger-fg); --status-bg: var(--color-status-danger-bg); --status-solid: var(--color-status-danger-solid); }
+.pill-ai, .status-word-ai, .status-icon-ai, .status-disc-ai { --status-fg: var(--color-status-ai-fg); --status-bg: var(--color-status-ai-bg); --status-solid: var(--color-status-ai-solid); }
+.pill-quiet { --status-fg: var(--color-fg-muted); --status-bg: var(--color-bg-canvas); }
+.pill-merged { --status-fg: var(--color-fg-inverse); --status-bg: var(--color-bg-inverse); }
+.status-word-merged, .status-icon-merged { --status-fg: var(--color-status-merged-fg); --status-solid: var(--color-status-merged-fg); }
+
+/* Pill: a status or a label. One that leads somewhere underlines its word under the pointer. */
+.pill {
+  --status-glyph: var(--space-12);
+  display: inline-flex; align-items: center; gap: var(--space-4); flex: none; box-sizing: border-box; height: 22px; padding: 0 var(--space-8);
+  border-radius: var(--radius-full); background: var(--status-bg); color: var(--status-fg); font: var(--text-caption-medium); text-decoration: none; white-space: nowrap;
+}
+
+/* Status word: an icon, a word and a colour, always the three. */
+.status-word { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-xs); color: var(--status-fg); text-decoration: none; white-space: nowrap; }
+.status-word-m { --status-glyph: var(--space-14); gap: var(--space-6); font: var(--text-small-medium); }
+.status-word-s { --status-glyph: var(--space-12); gap: var(--space-4); font: var(--text-caption-medium); }
+button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
+:is(a, button):is(.pill, .status-word):hover { text-decoration: underline; }
+
+/* Status icon: before the name of an issue or a branch. An amber one stands with its word, which it is too faint for. The
+   word is an inline block in one, for the underline of a link around it to run under the name alone. */
+.status-icon { display: inline-block; flex: none; min-width: var(--status-glyph); height: var(--status-glyph); color: var(--status-solid); vertical-align: text-bottom; white-space: nowrap; }
+.status-icon > * { vertical-align: top; }
+.status-icon-16 { --status-glyph: var(--size-icon-sm); }
+.status-icon-14 { --status-glyph: var(--space-14); }
+.status-icon-word { display: inline-block; margin-left: var(--space-4); color: var(--status-fg); font: var(--text-caption-medium); }
+.status-icon > .status-icon-word { line-height: var(--status-glyph); }
+
+/* Status disc: at the head of a row, whose words say what it means. */
+.status-disc { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--status-disc-size); height: var(--status-disc-size); border-radius: var(--radius-full); background: var(--status-bg); color: var(--status-fg); }
+.status-disc-24 { --status-disc-size: var(--space-24); --status-glyph: var(--space-14); }
+.status-disc-32 { --status-disc-size: var(--space-32); --status-glyph: var(--size-icon-sm); }
+.status-disc-40 { --status-disc-size: var(--space-40); --status-glyph: var(--space-20); }
+
+/* An icon's lines are 1/12 of its size, as Figma scales them. */
+:is(.pill, .status-word, .status-icon, .status-disc) > .icon { color: inherit; }
+:is(.pill, .status-word, .status-icon, .status-disc) > .icon svg { width: var(--status-glyph); height: var(--status-glyph); stroke-width: calc(var(--status-glyph) / 12); }
+
+/* Code chip: the name of a branch, a file, a commit or a key. Key: a keyboard shortcut. */
+.code-chip, .key { display: inline-flex; align-items: center; flex: none; box-sizing: border-box; background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); white-space: nowrap; }
+.code-chip { height: 22px; padding: 0 var(--space-8); border-radius: var(--radius-md); font: var(--text-code-small-regular); }
+.key { height: var(--space-20); padding: 0 var(--space-6); border-radius: var(--radius-sm); font: var(--text-caption-regular); }
+
+/* Avatar: a person is a circle with their initials, or a person's icon where their name holds no letter; an agent a
+   violet rounded square, a machine a grey one, and the unclaimed a dashed circle. */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: var(--avatar-size); height: var(--avatar-size); border-radius: var(--radius-full); user-select: none; }
+.avatar-20 { --avatar-size: var(--space-20); --avatar-glyph: var(--space-12); --avatar-corner: var(--radius-sm); font: var(--text-nano-semibold); }
+.avatar-24 { --avatar-size: var(--space-24); --avatar-glyph: var(--space-14); --avatar-corner: var(--radius-md); font: var(--text-nano-semibold); }
+.avatar-28 { --avatar-size: var(--space-28); --avatar-glyph: var(--size-icon-sm); --avatar-corner: var(--radius-md); font: var(--text-micro-semibold); }
+.avatar-32 { --avatar-size: var(--space-32); --avatar-glyph: 18px; --avatar-corner: var(--radius-lg); font: var(--text-caption-semibold); }
+.avatar-36 { --avatar-size: 36px; --avatar-glyph: var(--space-20); --avatar-corner: var(--radius-lg); font: var(--text-small-semibold); }
+.avatar-40 { --avatar-size: var(--space-40); --avatar-glyph: 22px; --avatar-corner: var(--radius-xl); font: var(--text-body-semibold); }
+.avatar-person { background: var(--fill-bg, var(--color-avatar-person-bg)); color: var(--row-fg, var(--color-avatar-person-fg)); }
+.avatar-unclaimed { border: 1px dashed var(--color-fg-subtle); color: var(--color-fg-muted); }
+.avatar-agent, .avatar-machine { border-radius: var(--avatar-corner); }
+.avatar-machine { background: var(--color-avatar-machine-bg); color: var(--color-avatar-machine-fg); }
+.avatar-agent-present, .avatar-agent-working { background: var(--color-avatar-agent-bg); color: var(--color-avatar-agent-fg); }
+/* At work right now, and its ring pulses; it stands still for whoever asks for less motion. */
+.avatar-agent-working { box-shadow: 0 0 0 3px var(--color-status-ai-bg); animation: avatar-pulse var(--duration-pulse) var(--easing-out) infinite; }
+@keyframes avatar-pulse { from { box-shadow: 0 0 0 0 var(--color-status-ai-bg); } 50%, to { box-shadow: 0 0 0 3px var(--color-status-ai-bg); } }
+@media (prefers-reduced-motion: reduce) { .avatar-agent-working { animation: none; } }
+.avatar-agent-free { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+/* A link around an avatar may underline its words: the initials are a box of their own in a line, which no underline
+   from around it reaches. */
+.avatar[data-initials] { display: inline-block; align-content: center; text-align: center; }
+.avatar[data-initials]::before { display: inline-block; content: attr(data-initials); }
+.avatar > .icon { color: inherit; vertical-align: 0; }
+.avatar > .icon svg { width: var(--avatar-glyph); height: var(--avatar-glyph); stroke-width: calc(var(--avatar-glyph) / 12); }
+
+/* Avatar stack: who works on something, people before agents. */
+.avatar-stack { display: inline-flex; flex: none; }
+.avatar-stack-24 { gap: 0; }
+.avatar-stack-28 { gap: var(--space-4); }
+
+/* Principal: a person or an agent wherever a page names one, the face, then the name. One that opens a card, a link or
+   one that takes the focus, underlines its name under the pointer. Its face, of 20, may stand
+   apart from its name. It is as high as the name's line, and the name gives the baseline, for a sentence that names one to
+   read level. */
+.principal { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; max-width: 100%; border-radius: var(--radius-sm); color: var(--color-fg-default); font: var(--text-small-medium); text-decoration: none; }
+.principal-name { align-self: baseline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(a.principal, .principal[tabindex]):hover .principal-name { text-decoration: underline; }
+.principal-face { display: inline-flex; flex: none; border-radius: var(--radius-sm); text-decoration: none; }
+
+/* Principal card: what hovering or focusing a Principal opens. */
+.principal-card { box-sizing: border-box; width: 320px; max-width: calc(100vw - var(--space-16)); padding: var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating); overflow-wrap: anywhere; }
+.principal-card-head { display: flex; align-items: center; gap: var(--space-12); }
+.principal-card-names { display: grid; flex: 1; min-width: 0; }
+.principal-card-name { font: var(--text-body-large-semibold); }
+.principal-card-username { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.principal-card-words { margin: var(--space-10) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); }

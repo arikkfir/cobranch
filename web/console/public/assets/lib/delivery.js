@@ -5,7 +5,7 @@ import { h, replaceKeepingScroll } from "./dom.js";
 import { cantStart, cantStartText, capitalized, doing, fromNow, plural, subject, whenExactly } from "./format.js";
 import { rootCard } from "./deliveryroots.js";
 import { awaitedRuns, busyDelivery, rootWaitNote, waitParts, waitReason } from "./deliverywaits.js";
-import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryBadge, emptyCentred, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
+import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryRunWord, emptyCentred, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
 import { icon } from "./icons.js";
 import { newLines, shownLog } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
@@ -110,17 +110,17 @@ export async function deliveryPage(ctx) {
   const header = h("header", { class: "run-header" },
     h("div", { class: "run-title-line" }, icon("globe"), h("h1", { class: "run-title" },
       h("a", { class: "delivery-target", href: at.environment(d.environmentID), "data-nav": "", title: "Open the environment" }, d.target), h("span", { class: "run-number" }, "#" + d.number)),
-      stateBadge(d), d.dryRun ? dryBadge() : null),
+      statePill(d), d.dryRun ? dryRunWord() : null),
     meta);
   if (streamed) await followDelivery(path, deliveryPath, view, visitor, refresh);
   return [h("div", { class: "run-page" }, header, body)];
 }
 
-// stateBadge is a delivery's state as a pill, why in its tooltip.
-function stateBadge(d) {
+// statePill is a delivery's state as a pill, why in its tooltip.
+function statePill(d) {
   const [glyph, tone, word] = d.kind === "teardown" && !ended(d) ? ["trash-2", "info", "Deleting"] : deliveryGlyphs[d.state];
   const said = capitalized(doing(d));
-  return pill(tone || "neutral", glyph, said || word, d.reason && !said ? capitalized(plainText(d.reason)) : null);
+  return pill(said || word, { tone, glyph, title: d.reason && !said ? capitalized(plainText(d.reason)) : null });
 }
 
 // metaLine is the line under a delivery's title: its branch, or the tag it delivers, and its commit, linked, then the
@@ -290,7 +290,7 @@ function rootLogHeader(path, d, r, log, streamed) {
   const hasText = streamed ? Boolean(log && log.count) : Boolean(log && log.text);
   return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, rootName(r)),
     meta ? h("span", { class: "card-meta" }, meta) : null,
-    live ? statusWord("info", "Live") : null,
+    live ? statusWord("info", "activity", "Live") : null,
     hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }) : null);
 }
 

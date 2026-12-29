@@ -4,7 +4,7 @@
 
 import { logo } from "./brand.js";
 import { app, h } from "./dom.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, popover } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
@@ -15,6 +15,7 @@ import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { personAvatar } from "./ui/people.js";
 
 export function showCard(...children) {
   leave();
@@ -55,16 +56,16 @@ function userMenu(anchor) {
 }
 
 // pageHeading is the heading a group of pages shares above their tabs, as a repository's and Settings' do: B's Page
-// header, its title with a tag beside it, what it is and the actions at its end, then its tabs (B's Tab), each a link
+// header, its title with a mark beside it, such as a Pill, what it is and the actions at its end, then its tabs (B's Tab), each a link
 // to its page.
-export const pageHeading = ({ title, tag, description, actions, tabs }) => h("div", { class: "app-page-heading" },
-  pageHeader({ title, tag, description, actions }), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": title }, tabs) : null);
+export const pageHeading = ({ title, mark, description, actions, tabs }) => h("div", { class: "app-page-heading" },
+  pageHeader({ title, mark, description, actions }), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": title }, tabs) : null);
 
-// pageHeader is B's Page header, the top of a page's content: its title, with a tag beside it, a line on what the page
+// pageHeader is B's Page header, the top of a page's content: its title, with a mark beside it, a line on what the page
 // holds, and its actions on the right, primary last.
-export const pageHeader = ({ title, tag, description, actions }) => h("header", { class: "page-header" },
+export const pageHeader = ({ title, mark, description, actions }) => h("header", { class: "page-header" },
   h("div", { class: "page-header-text" },
-    tag ? h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, title), tag) : h("h1", { class: "page-header-title" }, title),
+    mark ? h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, title), mark) : h("h1", { class: "page-header-title" }, title),
     description ? h("p", { class: "page-header-description" }, description) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
@@ -84,7 +85,7 @@ function build() {
   const menu = iconButton("menu", "Menu", { size: 32, class: "app-sidebar-toggle", onclick: () => shell.root.classList.toggle("app-sidebar-open") });
   // A signed-out visitor has no account to open: Sign in takes its place, and comes back to the page they read.
   const viewer = me ? h("button", { class: "app-avatar-button", type: "button", "aria-haspopup": "menu", "aria-label": "Your account, " + me.displayName, title: me.displayName,
-    onclick: () => userMenu(viewer) }, avatar(me.displayName, false, 24))
+    onclick: () => userMenu(viewer) }, personAvatar(me.displayName, { size: 24 }))
     : primaryButton("Sign in", { size: "xs", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } });
   const crumbs = h("ol");
   const content = h("div", { class: "app-content" });

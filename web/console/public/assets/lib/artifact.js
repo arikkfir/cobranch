@@ -5,25 +5,25 @@
 // one as Public, without who reaches it or the task it came from.
 
 import { api } from "./api.js";
-import { artifactHref, emptyCard, formats, isPublic, kinds, updatedLabel } from "./artifacts.js";
+import { artifactHref, emptyCard, formats, isPublic, kinds, privateAudience, updatedLabel } from "./artifacts.js";
 import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { separated, when } from "./format.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
 import { go } from "./router.js";
-import { visibilityTag, visiting } from "./organization.js";
+import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
-import { agents, base, config, me } from "./state.js";
+import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { banner, failure } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
-import { statusWord } from "./ui/status.js";
+import { pill, statusDisc, statusWord } from "./ui/status.js";
 
 // titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
 // its artifact again.
@@ -60,7 +60,7 @@ export function artifactSubject(org, can, id) {
     "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", can) : null));
 }
 
-// reaches say how far an audience reaches an artifact: as its header's badge, its Access card and Share say it.
+// reaches say how far an audience reaches an artifact: as its header's Status word, its Access card and Share say it.
 const reaches = { view: "can view", edit: "can edit" };
 const reachRoles = { view: "View", edit: "Edit" };
 const reachWords = { none: "No access", view: "Can view", edit: "Can edit" };
@@ -68,12 +68,12 @@ const reachWords = { none: "No access", view: "Can view", edit: "Can edit" };
 // roles are the roles an artifact grants, as its Access card names them.
 const roles = { owner: "Owner", editor: "Editor", viewer: "Viewer", lister: "Lister" };
 
-// reachBadge is an artifact's widest audience as a quiet badge: its organization's, its repository's, or nobody past
+// reachWord is an artifact's widest audience as a Status word: its organization's, its repository's, or nobody past
 // those it is shared with.
-function reachBadge(a) {
-  if (a.organizationAccess && a.organizationAccess !== "none") return statusWord("success", "Organization " + reaches[a.organizationAccess]);
-  if (a.repositoryAccess && a.repositoryAccess !== "none") return statusWord("info", "Repository " + reaches[a.repositoryAccess]);
-  return statusWord("neutral", a.audience === "private" && me && a.owner && a.owner.id === me.id ? "Only you" : "Shared with you");
+function reachWord(a) {
+  if (a.organizationAccess && a.organizationAccess !== "none") return statusWord("success", "building-2", "Organization " + reaches[a.organizationAccess]);
+  if (a.repositoryAccess && a.repositoryAccess !== "none") return statusWord("info", "folder-git-2", "Repository " + reaches[a.repositoryAccess]);
+  return statusWord(...privateAudience(a));
 }
 
 // origin is the line under an artifact's title: who wrote it and from where (to a visitor, its branch alone), the
@@ -143,7 +143,7 @@ function access(org, a, who, repo, manage, share, refresh, fail) {
   const grants = who.grants.filter((g) => !a.owner || g.principalID !== a.owner.id)
     .map((g) => person(g, g.kind === "agent", roles[g.role], manage ? unshare(g) : null));
   const audience = (label, reach, glyph, meta) => reach && reach !== "none"
-    ? row(h("span", { class: "avatar avatar-24 avatar-machine", "aria-hidden": "true" }, icon(glyph)),
+    ? row(statusDisc("neutral", glyph, { size: 24 }),
       [h("span", { class: "row-title" }, label), meta ? h("span", { class: "row-meta" }, meta) : null],
       h("span", { class: "row-aside" }, reachRoles[reach])) : null;
   const audiences = [a.repository ? audience(a.repository.slug + " · repository", who.repositoryAccess, "folder-git-2") : null,
@@ -282,7 +282,7 @@ export async function showArtifact(org, main, can, id) {
   const originLine = h("p", { class: "page-header-description artifact-origin" }, origin(a, v.number, visitor));
   const header = h("header", { class: "page-header artifact-header" }, h("div", { class: "page-header-text" },
     h("div", { class: "app-page-heading-title artifact-heading" }, icon(kinds[a.kind].icon), h("h1", { class: "page-header-title" }, a.title),
-      h("span", { class: "tag" }, kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityTag("public") : reachBadge(a)),
+      pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)),
     originLine), h("div", { class: "page-header-actions" }, actions));
   originLine.title = originLine.textContent;
   const older = v.number !== a.head ? banner("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",

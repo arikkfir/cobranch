@@ -26,7 +26,7 @@
 .button-m { --action-icon: var(--size-icon-sm); gap: var(--space-8); height: var(--size-control-md); padding: 0 calc(var(--space-14) - 1px); font: var(--text-body-medium); }
 .button-s { --action-icon: var(--space-14); gap: var(--space-6); height: var(--size-control-sm); padding: 0 calc(var(--space-12) - 1px); font: var(--text-small-medium); }
 .button-xs { --action-icon: var(--space-12); gap: var(--space-6); height: var(--size-control-xs); padding: 0 calc(var(--space-10) - 1px); font: var(--text-caption-medium); }
-/* A hovered button is a tinted ground for the avatar or the tags in it. */
+/* A hovered button is a tinted ground for the avatar or the pills in it. */
 .button:hover:not(:disabled, [aria-busy="true"]) > * { --fill-bg: var(--color-bg-surface); }
 
 /* Icon button: one icon in a circle. */

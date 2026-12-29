@@ -10,17 +10,18 @@ import { previewButton } from "./preview.js";
 import { publicationGate } from "./publication.js";
 import { ghostButton, secondaryButton } from "./ui/actions.js";
 import { formField, textField } from "./ui/forms.js";
+import { pill } from "./ui/status.js";
 
-// visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), a Tag
-// beside it when there is one, and the action that changes it, when the viewer may take one.
-export const visibilityRow = ({ glyph, title, meta, tag, action }) => h("section", { class: "card" },
+// visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), aside,
+// a Pill beside it, when there is one, and the action that changes it, when the viewer may take one.
+export const visibilityRow = ({ glyph, title, meta, aside, action }) => h("section", { class: "card" },
   h("div", { class: "card-row card-row-wrapped" }, icon(glyph),
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, title), h("span", { class: "card-row-meta" }, meta)),
-    tag || null, action ? h("div", { class: "card-row-actions" }, action) : null));
+    aside || null, action ? h("div", { class: "card-row-actions" }, action) : null));
 
-// pausedTag is the Tag of something public that nobody outside reads for now, since the installation doesn't allow
+// pausedPill is the Pill of something public that nobody outside reads for now, since the installation doesn't allow
 // public access.
-export const pausedTag = () => h("span", { class: "tag tone-warning" }, "Paused");
+export const pausedPill = () => pill("Paused", { tone: "warning", glyph: "circle-pause" });
 
 // switchButton is the button that opens a switch's dialog: Make public…, a secondary button, which disabled keeps shut
 // while the switch can't be taken, or Make private…, a ghost one.

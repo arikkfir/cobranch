@@ -1,5 +1,4 @@
 import { h } from "./dom.js";
-import { agents } from "./state.js";
 import { repositoryIconPaths } from "./repository-icons.js";
 
 const iconPaths = {
@@ -111,24 +110,3 @@ export function icon(name, label) {
   if (spin) el.style.setProperty("--spin-phase", -(Date.now() % spinMillis) + "ms");
   return el;
 }
-// badgeOf is a value as a badge, as one of the tables above draws it.
-export function badgeOf(table, value) {
-  const s = table[value];
-  return h("span", { class: "badge tone-" + s.tone }, icon(s.icon), s.word);
-}
-
-// avatar is a principal's avatar (B's Avatar): a person's glyph in a circle, or an agent's bot in a violet square,
-// until people have pictures and agents images; size is 20 (the default), 16, 24, 28, 32 or 40. Its name shows on hover.
-export const avatar = (name, agent, size = 20) => h("span", { class: "avatar" + (agent ? " avatar-agent" : "") + (size !== 20 ? " avatar-" + size : ""), "aria-hidden": "true", title: name },
-  icon(agent ? "bot" : "user"));
-// machineAvatar is a machine's avatar, the ink square with a cog: a principal Cobranch can't tell for a person or an
-// agent, such as the CI system an annotation came from, or a job; glyph swaps the cog, as key-round does for an API key.
-export const machineAvatar = (name, size = 20, glyph = "cog") => h("span", { class: "avatar avatar-machine" + (size !== 20 ? " avatar-" + size : ""), "aria-hidden": "true", title: name }, icon(glyph));
-// principalAvatar is a principal's avatar, an agent's when the organization's agents (state.js) count it among them,
-// a person's otherwise, or machine's when it is neither, as a key's.
-export const principalAvatar = (p, size = 20, machine = false) => agents.has(p.id) ? avatar(p.displayName, true, size)
-  : machine ? machineAvatar(p.displayName, size) : avatar(p.displayName, false, size);
-// authorAvatar is a commit author's or committer's avatar: their user's, or the dashed one of an author no account
-// holds.
-export const authorAvatar = (person, size = 20) => person.principal ? principalAvatar(person.principal, size)
-  : h("span", { class: "avatar avatar-unclaimed" + (size !== 20 ? " avatar-" + size : ""), "aria-hidden": "true", title: person.name }, icon("user"));

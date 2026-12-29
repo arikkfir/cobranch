@@ -1,7 +1,7 @@
 /* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
    organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane,
    and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
-   components inside them are components.css's (menus, avatars, tags, tabs) and ui/'s (buttons, icon buttons, the
+   components inside them are components.css's (menus, tabs) and ui/'s (avatars, pills, buttons, icon buttons, the
    segmented control). */
 
 /* The frame: the sidebar, then the top bar over the content, which alone scrolls, and the pane beside it. */
@@ -64,8 +64,8 @@ body.app-body-shell { height: 100vh; overflow: hidden; }
 /* State=More: the row at an end of a section's window that shows more of its items. */
 button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: start; }
 .nav-sub-item code.nav-sub-item-label { font: var(--text-code-small-regular); color: inherit; }
-.nav-sub-item .avatar { width: var(--size-icon-sm); height: var(--size-icon-sm); flex: none; }
-.nav-sub-item .avatar svg { width: var(--space-12); height: var(--space-12); }
+/* An agent's avatar, 20px, stands over the 16px that the other rows' icons take, so that every label lines up. */
+.nav-sub-item-avatar { margin-inline: calc(-1 * var(--space-2)); }
 /* Badge: a small icon at the row's end, after its dot, such as a repository's visibility. */
 .nav-sub-item-badge { display: flex; flex: none; color: var(--color-fg-muted); }
 .nav-sub-item-badge > .icon svg { width: var(--space-12); height: var(--space-12); }
@@ -117,7 +117,7 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-user-menu-theme { display: grid; gap: var(--space-6); padding: var(--space-4) calc(var(--space-8) + var(--space-2)) var(--space-8); }
 .app-user-menu-theme > span { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
-/* The heading a group of pages shares (a repository's, Settings'): B's Page header, a tag beside its title, and its
+/* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
    tabs under it, with a preview's banner between them (lib/preview.js). */
 .app-page-heading { display: grid; }
 /* A heading whose counts were never read yet (lib/repository.js) keeps its place hidden, so it draws once, with them. */

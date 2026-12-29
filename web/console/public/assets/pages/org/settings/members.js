@@ -2,7 +2,7 @@ import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { ago, when } from "../../../lib/format.js";
-import { avatar, icon } from "../../../lib/icons.js";
+import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { popover } from "../../../lib/menu.js";
 import { changeRoles, roleSelect, rolesMenu } from "../../../lib/organization.js";
@@ -13,6 +13,7 @@ import { recount } from "../../../lib/tabs.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
 import { bannerLedBy, failure } from "../../../lib/ui/containers.js";
 import { formField, textField } from "../../../lib/ui/forms.js";
+import { personAvatar } from "../../../lib/ui/people.js";
 
 export const tab = { label: "Members", order: 10 };
 export const count = ({ org }) => api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.length);
@@ -75,12 +76,12 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   };
   const inviteLink = (inv) => location.origin + base + "invitations#" + inv.id;
   const invitationRow = (inv) => h("li", { class: "member-row", "data-filter": inv.email.toLowerCase() },
-    avatar(inv.email, false, 32), text(inv.email, "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt)), h("span", { class: "row-aside" }, "Invited · pending"),
+    personAvatar(inv.email, { size: 32 }), text(inv.email, "Invited " + ago(inv.createdAt) + " · until " + when(inv.expiresAt)), h("span", { class: "row-aside" }, "Invited · pending"),
     h("span", { class: "row-aside" }, inv.roleName || "A role since gone"),
     more("More for the invitation of " + inv.email, [
       ["Copy the invitation's link", "link", () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail)],
       ["Cancel the invitation", "x", () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)), true]]));
-  const requestBanner = (r) => bannerLedBy(avatar(r.userName, false, 32), "info", r.userName + " asked to join " + org.name,
+  const requestBanner = (r) => bannerLedBy(personAvatar(r.userName, { size: 32 }), "info", r.userName + " asked to join " + org.name,
     [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · "),
     ghostButton("Decline", { size: "xs", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }),
     secondaryButton("Approve as " + (membership ? membership.name : "a member"), { size: "xs", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/approve", { roleID: org.membershipRoleID })) }));

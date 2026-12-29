@@ -2,7 +2,7 @@ import { annotationIcons } from "../../lib/annotations.js";
 import { api } from "../../lib/api.js";
 import { archivedCount, archivedList, stateSwitch } from "../../lib/archived.js";
 import { autoMergedFor, autoMergedHow } from "../../lib/automerge.js";
-import { archiveDialog, branchBadge, branchNumber, checkShort, mayArchive, processingWhat } from "../../lib/branches.js";
+import { archiveDialog, branchNumber, branchPill, checkShort, mayArchive, processingWhat } from "../../lib/branches.js";
 import { copyBranchName, copyTagName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { commitLink, fromNow, plural } from "../../lib/format.js";
@@ -17,7 +17,7 @@ import { config, me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
 import { emptyState } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
-import { statusWord } from "../../lib/ui/status.js";
+import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const nav = { label: "Branches", order: 0 };
 export const view = "repository.branches";
@@ -114,19 +114,19 @@ function branchRow({ org, path, at, can }, b) {
   return h("li", { class: "branch-row" }, icon("git-branch"),
     h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.branchPage(b.name), "data-nav": "" }, b.name),
       copyBranchName(b.name)), meta),
-    autoMergeBadge(b),
-    b.status ? branchBadge(shownStatus(b)) : null, author ? authorFace(author) : null,
+    autoMergeWord(b),
+    b.status ? branchPill(shownStatus(b)) : null, author ? authorFace(author) : null,
     mayArchive(b, can) ? iconButton("archive", label, { onclick: () => archiveDialog({ org, path }, b, render) }) : null);
 }
 
-// autoMergeBadge is the badge a branch's row shows while its auto-merge is on: the branch's place in the merge queue,
+// autoMergeWord is the Status word a branch's row shows while its auto-merge is on: its place in the merge queue,
 // or that it joins the queue once Ready. It is null while the auto-merge is off.
-function autoMergeBadge(b) {
+function autoMergeWord(b) {
   const a = b.autoMerge;
   if (!a) return null;
-  const badge = (title, label) => statusWord("info", label, title + ", for " + a.holder.displayName);
-  if (a.queue) return badge("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
-  return badge("Joins the merge queue once Ready", "Queues once Ready");
+  const word = (title, label) => statusWord("info", "list-ordered", label, { title: title + ", for " + a.holder.displayName });
+  if (a.queue) return word("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
+  return word("Joins the merge queue once Ready", "Queues once Ready");
 }
 
 // queueCard is main's merge queue, as Repository · Merge queue draws it: a row for each branch in the queue, in order.
@@ -175,7 +175,7 @@ function branchMeta(at, b) {
 // where to clone the repository from.
 export function mergeCard({ org, repo }, main) {
   const r = main.requirements;
-  const requires = r.annotations.length ? h("span", { class: "fact-row-tags" }, r.annotations.map((n) => h("span", { class: "tag" }, n)))
+  const requires = r.annotations.length ? h("span", { class: "fact-row-pills" }, r.annotations.map((n) => pill(n)))
     : "Nothing besides the queue";
   const reviews = reviewsWords(r.reviews);
   const url = config.gitURL ? config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : config.gitSSHURL ? config.gitSSHURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
@@ -204,15 +204,17 @@ export function environmentsCard(at, root, environments) {
     return h("li", { class: "environment-row" },
       h("span", { class: "row-name" }, h("a", { class: "row-mono", href: at.environment(e.id), "data-nav": "", title: ref ? e.target.displayName + " · " + ref : name }, name),
         candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null),
-      environmentTag(e));
+      environmentPill(e));
   }))
     : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches.")));
 }
 
-// environmentTag is how an environment stands, as a tag: Paused, its health when it is degraded or missing, Syncing
+// environmentPill is how an environment stands, as a Pill: Paused, its health when it is degraded or missing, Syncing
 // while a delivery runs, else Synced, Error once the controller gave up, or Drift.
-function environmentTag(e) {
-  const [tone, word] = e.paused ? ["neutral", "Paused"] : e.health === "degraded" ? ["danger", "Degraded"] : e.health === "missing" ? ["danger", "Missing"]
-    : e.latestDelivery && ["queued", "rendering", "applying"].includes(e.latestDelivery.state) ? ["info", "Syncing"] : e.state === "sync" ? ["success", "Synced"] : e.state === "error" ? ["danger", "Error"] : ["neutral", "Drift"];
-  return h("span", { class: "tag tone-" + tone }, word);
+function environmentPill(e) {
+  const [tone, glyph, word] = e.paused ? ["neutral", "circle-pause", "Paused"] : e.health === "degraded" ? ["danger", "circle-x", "Degraded"]
+    : e.health === "missing" ? ["danger", "circle-slash", "Missing"]
+      : e.latestDelivery && ["queued", "rendering", "applying"].includes(e.latestDelivery.state) ? ["info", "loader-circle", "Syncing"]
+        : e.state === "sync" ? ["success", "circle-check", "Synced"] : e.state === "error" ? ["danger", "circle-x", "Error"] : ["neutral", "triangle-alert", "Drift"];
+  return pill(word, { tone, glyph });
 }

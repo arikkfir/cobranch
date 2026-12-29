@@ -26,7 +26,7 @@ export function providerLists(connected, available) {
   return { all, unconnected };
 }
 
-// retires is the day, as the catalog writes it (2027-02-01), that a model's provider retires it, as its tag says it on
+// retires is the day, as the catalog writes it (2027-02-01), that a model's provider retires it, as its Pill says it on
 // today: Retires Feb 1, or Retired once the day is gone, with its year when that isn't today's.
 export function retires(date, today = new Date()) {
   const [year, month, day] = date.split("-").map(Number);

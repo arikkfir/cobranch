@@ -6,7 +6,6 @@ import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
 import { h } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
-import { avatar } from "./icons.js";
 import { takeFiles } from "./issuefiles.js";
 import { stateOf } from "./keepstate.js";
 import { renderedFrame } from "./markdown.js";
@@ -23,6 +22,7 @@ import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, ask
   conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
   threadMessages } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
+import { agentAvatar, unclaimedAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
@@ -80,9 +80,9 @@ export function messageNodes(html, { onCanvas = false } = {}) {
   return [...new DOMParser().parseFromString(html, "text/html").body.childNodes].map(copy).flat(Infinity).filter(Boolean);
 }
 
-// taskStates are the tone and word of a task's state, on the row of the message that asked for it.
-const taskStates = { queued: ["neutral", "Queued"], running: ["info", "Working"], waiting: ["warning", "Waiting for an answer"],
-  succeeded: ["success", "Done"], failed: ["danger", "Failed"], cancelled: ["neutral", "Cancelled"] };
+// taskStates are a task's states as a Status word says them, on the row of the message that asked for it.
+const taskStates = { queued: ["neutral", "clock", "Queued"], running: ["ai", "loader-circle", "Working"], waiting: ["warning", "circle-pause", "Waiting for an answer"],
+  succeeded: ["success", "circle-check", "Done"], failed: ["danger", "circle-x", "Failed"], cancelled: ["neutral", "ban", "Cancelled"] };
 
 // kinds and formats name an artifact's kind and the format its versions are written in, as its card shows them.
 const kinds = { document: "Document", diagram: "Diagram", report: "Report", page: "Page" };
@@ -245,7 +245,7 @@ export function threadBoard(s, o) {
       showAsked(form, a && a.name, () => { pick(null); text.focus(); });
     };
     pick(null);
-    const menu = (list) => (close) => [askMenuHeading("Ask an agent"), list.length ? list.map((a) => askMenuRow(avatar(a.name, true, 24), a.name, a.description, { onclick: () => {
+    const menu = (list) => (close) => [askMenuHeading("Ask an agent"), list.length ? list.map((a) => askMenuRow(agentAvatar(a.name, { size: 24 }), a.name, a.description, { onclick: () => {
       close();
       pick(a);
       text.focus();
@@ -316,7 +316,7 @@ export function threadBoard(s, o) {
     const at = ms.findLastIndex((m) => m.askedTaskNumber);
     if (at >= 0) {
       const e = askedTasks.get(ms[at].askedTaskNumber), t = e && e.task;
-      if (t && t.state === "running" && t.agent) return answering(avatar(nameOf(t.agent), true, faceSize), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""));
+      if (t && t.state === "running" && t.agent) return answering(agentAvatar(nameOf(t.agent), { size: faceSize }), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""));
       if (!t || !ended(t)) return null;
       // A task that failed or was cancelled says so whatever its agent posted first; one that succeeded, only when its
       // agent posted nothing after the ask.
@@ -341,8 +341,7 @@ export function threadBoard(s, o) {
   };
   // taskState shows task t's state in askedState, under a message that asked for it.
   const taskState = (askedState, t) => {
-    const [tone, word] = taskStates[t.state] || ["neutral", t.state];
-    askedState.replaceChildren(statusWord(tone, word, t.reason));
+    askedState.replaceChildren(statusWord(...(taskStates[t.state] || ["neutral", "circle-dashed", t.state]), { title: t.reason || null }));
     askedState.hidden = false;
   };
   // messageView is the element of m, one of the messages of v's thread, and the button that edits it, if the viewer may.
@@ -391,7 +390,7 @@ export function threadBoard(s, o) {
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
       editButton, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
     const gone = "Someone since gone";
-    const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: avatar(gone, agent, faceSize), name: gone };
+    const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: agent ? agentAvatar(gone, { size: faceSize }) : unclaimedAvatar("", { size: faceSize }), name: gone };
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
     const askedState = h("span", { hidden: true });
     if (m.askedTaskNumber && !m.deletedAt) {

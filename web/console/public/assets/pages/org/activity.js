@@ -1,18 +1,20 @@
 import { workingTask } from "../../lib/agent.js";
-import { branchBadge, reviewingCheck } from "../../lib/branches.js";
+import { branchPill, reviewingCheck } from "../../lib/branches.js";
 import { copyBranchName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { ago, capitalized, commitLink, plural, separated, shownTask, since, whenExactly } from "../../lib/format.js";
-import { icon, machineAvatar } from "../../lib/icons.js";
+import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { visibilities } from "../../lib/organization.js";
+import { visibilityPill } from "../../lib/organization.js";
 import { author as principalAuthor, authorFace, principalParts } from "../../lib/principal.js";
 import { repoLinks } from "../../lib/repository.js";
 import { reviewerState, reviewingShort, reviewsWhat } from "../../lib/reviewerdata.js";
 import { base } from "../../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { unclaimedAvatar } from "../../lib/ui/people.js";
+import { pill } from "../../lib/ui/status.js";
 
 // nav puts Activity in the sidebar beside Overview.
 export const nav = { label: "Activity", order: 5, icon: "activity" };
@@ -60,7 +62,7 @@ function attentionCard(org, list) {
     h("span", { class: "row-name" }, h("a", { class: "row-title", href: base + org.slug + "/" + repository + "/branches/" + b.name.split("/").map(encodeURIComponent).join("/"), "data-nav": "" }, b.name),
       copyBranchName(b.name)),
     h("span", { class: "row-meta" }, separated([repository, "into " + (b.base || "main"), ...why(repoLinks(org, { slug: repository }), b, need)]))),
-  b.status ? branchBadge(b.status) : null, author(b));
+  b.status ? branchPill(b.status) : null, author(b));
   return card("Needs your attention", list.length ? h("span", { class: "card-meta" }, branches(list.length)) : null,
     list.length ? h("ul", { class: "list" }, list.map(row)) : cardNote("Nothing needs you right now."));
 }
@@ -113,15 +115,16 @@ function repositoriesCard(org, list, can) {
   const row = (r) => h("li", { class: "repository-row" }, icon("folder-git-2"), h("div", { class: "row-text" },
     h("a", { class: "row-title", href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug),
     r.description ? h("span", { class: "row-description" }, r.description) : null, h("span", { class: "row-meta" }, meta(r.summary))),
-  h("span", { class: "tag", title: visibilities[r.visibility]?.title }, visibilities[r.visibility]?.name || capitalized(r.visibility)));
+  visibilityPill(r.visibility));
   return card("Repositories", list.length ? link("View all", base + org.slug + "/repos", { "data-nav": "" }) : null,
     list.length ? h("ul", { class: "list" }, shownRepos.map(row)) : emptyState("folder-git-2", "No repository yet",
       can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
       can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 }
 
-// The states an agent at work shows, as its Tag says them, in the order the card lists them.
-const agentStates = [{ word: "Working", tone: "info" }, { word: "Watching", tone: "ai" }, { word: "Idle", tone: "neutral" }];
+// The states an agent at work shows, as its Pill says them and its avatar shows them, in the order the card lists them.
+const agentStates = [{ word: "Working", icon: "loader-circle", tone: "ai", avatarState: "working" }, { word: "Watching", icon: "eye", tone: "ai", avatarState: "present" },
+  { word: "Idle", icon: "circle", tone: "neutral", avatarState: "free" }];
 
 // agentsCard is Agents at work: each agent as an Agent row, its name linked to its page over what it does now, and
 // whether it works on a task (running, or waiting for an answer, as its own page counts it; a running one is named
@@ -138,9 +141,9 @@ function agentsCard(org, agents, working, reviewers, can) {
   };
   const rows = agents.map((a) => ({ a, ...at(a) })).sort((x, y) => agentStates.indexOf(x.state) - agentStates.indexOf(y.state) || x.a.name.localeCompare(y.a.name));
   const row = ({ a, state, does }) => {
-    const named = principalParts(a, { agent: true, org, size: 24 }, "row-title");
+    const named = principalParts(a, { agent: true, org, size: 24, state: state.avatarState }, "row-title");
     return h("li", { class: "agent-row" }, named.avatar, h("div", { class: "row-text" }, named.name, h("span", { class: "row-meta" }, does)),
-      h("span", { class: "tag tone-" + state.tone }, state.word));
+      pill(state.word, { tone: state.tone, glyph: state.icon }));
   };
   return card("Agents at work", null, rows.length ? h("ul", { class: "list" }, rows.map(row)) : cardNote(["No agent yet.",
     can("agents.create") ? secondaryButton("Make an agent", { size: "xs", href: base + org.slug + "/agents", "data-nav": "" }) : null], "activity-none"));
@@ -149,7 +152,7 @@ function agentsCard(org, agents, working, reviewers, can) {
 // activityCard is Recent activity: what happened last, newest first, each an Activity/Item of whoever did it, through
 // which app if one acted as them, what they did and how long ago.
 const activityCard = (org, list) => card("Recent activity", null, list.length ? h("ol", { class: "activity-list" }, list.map((x) => {
-  const who = x.actor.kind ? principalParts(x.actor) : { avatar: machineAvatar("Someone since gone", 20, "server"), name: "Someone since gone" };
+  const who = x.actor.kind ? principalParts(x.actor) : { avatar: unclaimedAvatar(), name: "Someone since gone" };
   return h("li", { class: "activity-item" }, who.avatar, h("span", { title: "In " + x.repository }, who.name, (x.app ? " via " + x.app.name : "") + " ",
     happened(repoLinks(org, { slug: x.repository }), x)),
     h("time", { datetime: x.at, title: whenExactly(x.at) }, capitalized(ago(x.at))));

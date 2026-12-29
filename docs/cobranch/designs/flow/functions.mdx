@@ -28,8 +28,8 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Agents and conversations | 59      | 30      | 29         | 0     |
 | Artifacts                | 23      | 9       | 14         | 0     |
 | Settings                 | 66      | 27      | 39         | 0     |
-| Sign-in and public       | 38      | 19      | 19         | 0     |
-| **All**                  | **600** | **254** | **339**    | **7** |
+| Sign-in and public       | 38      | 20      | 18         | 0     |
+| **All**                  | **600** | **255** | **338**    | **7** |
 
 ## Waiting for the owner's yes
 
@@ -43,7 +43,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | S40 | Following or Pinned: a conversation pinned stays while the viewer moves between pages     | Conversations get pages and addresses, and the pane goes. Until the slice Pane removed it stays                                             | not yet         |
 | S47 | "Nothing to follow on this page" on a page without a conversation                         | Without a pane, such a page shows no aside and no bar                                                                                       | not yet         |
 | S82 | `lib/tasks.js` (`taskStates`, `taskBadge`)                                                | Dead: no module and no test imports it                                                                                                      | not yet         |
-| S83 | `badgeOf` and `who`                                                                       | Dead: no module and no test imports them                                                                                                    | not yet         |
+| S83 | `badgeOf` and `who`                                                                       | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf`                                                           | not yet         |
 
 ## Shell
 
@@ -160,10 +160,10 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Dead code
 
-| #   | Function                                   | Fate  | In the new design                        | Slice | Where today                     |
-| --- | ------------------------------------------ | ----- | ---------------------------------------- | ----- | ------------------------------- |
-| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`) | Drop? | Dead: no module and no test imports it   | Audit | `lib/tasks.js`                  |
-| S83 | `badgeOf` and `who`                        | Drop? | Dead: no module and no test imports them | Audit | `lib/icons.js`, `lib/format.js` |
+| #   | Function                                   | Fate  | In the new design                                                                 | Slice | Where today                     |
+| --- | ------------------------------------------ | ----- | --------------------------------------------------------------------------------- | ----- | ------------------------------- |
+| S82 | `lib/tasks.js` (`taskStates`, `taskBadge`) | Drop? | Dead: no module and no test imports it                                            | Audit | `lib/tasks.js`                  |
+| S83 | `badgeOf` and `who`                        | Drop? | Dead: no module and no test imports them; `taskBadge` (S82) alone calls `badgeOf` | Audit | `lib/tasks.js`, `lib/format.js` |
 
 ## Home and repositories
 
@@ -304,7 +304,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | --- | ------------------------------------------------------------------------------------------------------ | ---------- | -------------------------------------------------------- | ----- | -------------------------------------- |
 | C27 | History by day, newest first, of a branch, a tag or a commit                                           | Keep       | Code, History                                            | Code  | `pages/repo/commits.js`                |
 | C28 | Every parent, or First parent alone                                                                    | Draw first | The drawn history shows merges alone                     | Code  | `pages/repo/commits.js`                |
-| C29 | The graph of parallel lines                                                                            | Draw first | Not drawn                                                | Code  | `pages/repo/commits.js`                |
+| C29 | The graph of parallel lines                                                                            | Draw first | Not drawn; its lines are never violet, which is agents'  | Code  | `pages/repo/commits.js`                |
 | C30 | Filter by message, kept in the address; the count                                                      | Draw first | Not drawn                                                | Code  | `pages/repo/commits.js`                |
 | C31 | History of a path (`?path=`), and of a tag                                                             | Draw first | This file's line covers a file, not a directory or a tag | Code  | `pages/repo/commits.js`                |
 | C32 | A row's annotations as icons, copy the SHA, the branch that brought it                                 | Draw first | The branch is drawn; the first two are not               | Code  | `lib/history.js`, `lib/annotations.js` |
@@ -931,8 +931,8 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | P23 | A person: avatar, name, username, the organizations the viewer reads    | Keep       | A person                          | A person                            | `pages/person.js`                                        |
 | P24 | No one by that username, said alike for one the viewer may not see      | Draw first | Nothing is here must not say more | A person                            | `pages/person.js`                                        |
 | P25 | An agent's username opens the agent                                     | Keep       | Unchanged                         | A person                            | `pages/person.js`                                        |
-| P26 | The card behind a name: on hover and on focus, for a person or an agent | Keep       | Drawn                             | Restyle: status and people          | `lib/principal.js`                                       |
-| P27 | The faces of a job, an API key, an app, and an author no account holds  | Draw first | Not drawn                         | Tokens, Restyle: status and people  | `lib/principal.js`, `lib/icons.js`                       |
+| P26 | The card behind a name: on hover and on focus, for a person or an agent | Keep       | Drawn: Principal, Principal card  | Restyle: status and people          | `lib/principal.js`, `lib/ui/people.js`                   |
+| P27 | The faces of a job, an API key, an app, and an author no account holds  | Keep       | Drawn: Machine and Unclaimed      | Restyle: status and people          | `lib/principal.js`, `lib/ui/people.js`                   |
 | P28 | `/help/components`: every component, by its Figma name                  | Keep       | Rebuilt with each family          | Restyle, Help                       | `pages/help.js`                                          |
 
 ### Documents, wherever they show
@@ -943,7 +943,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | P30 | Mermaid diagrams, in the theme's colours; opened at full size                    | Keep       | Unchanged; draw the full-size panel                            | Tokens, Restyle: overlay    | `lib/diagrams.js`, `lib/markdown.js`                     |
 | P31 | A diagram that can't be drawn, with why and its source                           | Keep       | Drawn: Diagram, Failed                                         | Restyle: code               | `lib/diagrams.js`, `lib/ui/document.js`                  |
 | P32 | MDX pages with their own components, tabs, steps, cards and design diagrams      | Keep       | The document components sheet                                  | Tokens, Restyle: containers | `lib/mdx.js`, `frames/starlight.js`, `frames/designs.js` |
-| P33 | Links to branches and issues show their live status                              | Keep       | Unchanged                                                      | Restyle: status and people  | `lib/branchlinks.js`, `lib/statusicons.js`               |
+| P33 | Links to branches and issues show their live status                              | Keep       | Drawn: Status icon                                             | Restyle: status and people  | `lib/branchlinks.js`, `lib/statusicons.js`               |
 
 ### Shared behaviour of forms and dialogs
 

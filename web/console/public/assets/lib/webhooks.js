@@ -10,7 +10,7 @@ import { emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
-import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventTags, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchTags, webhookBody } from "./webhookdata.js";
+import { branchField, clock, copyLabel, copySources, deliveryLine, eventKinds, eventPills, isRepositoryPath, kindLabels, standingOf, wantedEvents, watchHelp, watchPills, webhookBody } from "./webhookdata.js";
 
 // maxHeaders is the most headers a webhook's posts carry, as the API holds them.
 const maxHeaders = 4;
@@ -67,8 +67,8 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   const ifMatch = (w) => ({ "If-Match": '"' + w.version + '"' });
   const row = (w, i) => tableRow([
     cell(cellLines(h("code", { title: w.url }, w.url), formatOf(w)), { wide: true }),
-    cell([h("div", { class: "webhook-events" }, eventTags(w.events)),
-      w.branches.length || w.issues.length ? h("div", { class: "webhook-watch" }, h("span", {}, "Only"), watchTags(w)) : null]),
+    cell([h("div", { class: "webhook-events" }, eventPills(w.events)),
+      w.branches.length || w.issues.length ? h("div", { class: "webhook-watch" }, h("span", {}, "Only"), watchPills(w)) : null]),
     cell(lasts[i] ? lastDelivery(lasts[i].data.deliveries[0]) : null),
     actionsCell([lasts[i] ? ghostButton("Deliveries", { size: "xs", onclick: () => showDeliveries(item(w), w).catch(fail) }) : null,
       ghostButton("Change", { size: "xs", onclick: () => changeWebhook(item(w), w, ifMatch(w), list, inRepository) }),

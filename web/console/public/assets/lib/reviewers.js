@@ -8,8 +8,8 @@ import { cell, cellLines } from "./ui/data.js";
 export const sectionHeader = (title, description) => h("header", { class: "section-header" },
   h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
 
-// reviewerCell is a reviewer's first cell: its agent's name, with its tags, over a line about it.
-export const reviewerCell = (name, tags, line) => cell(cellLines(h("span", { class: "reviewer-name" }, name, tags), h("span", { class: "reviewer-line", title: line }, line)));
+// reviewerCell is a reviewer's first cell: its agent's name, with its Pills, over a line about it.
+export const reviewerCell = (name, pills, line) => cell(cellLines(h("span", { class: "reviewer-name" }, name, pills), h("span", { class: "reviewer-line", title: line }, line)));
 
 // reviewsCell is what a reviewer reviews: every push, or the lists of patterns that narrow them, each beside its label
 // with its patterns spaced apart.

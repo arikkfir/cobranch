@@ -9,6 +9,7 @@ import { ghostButton, primaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
+import { pill } from "./ui/status.js";
 
 // secretsSections lists the secrets at path, an organization's or a repository's, who may read each and when it last
 // changed, with Add secret, in actions when the page gives its heading's actions, otherwise beside the section's
@@ -35,8 +36,8 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const add = primaryButton("Add secret", { glyph: "plus", onclick: () => addSecret(path) });
   if (actions) actions.replaceChildren(add);
   const row = (s, i) => tableRow([cell(cellLines(h("code", {}, s.name), "Value set")),
-    readers ? cell(access[i].length ? access[i].map((a) => h("span", { class: "tag", title: kinds[a.kind] || "Member" }, a.displayName))
-      : h("span", { class: "tag tone-warning", title: "Only those who read every secret here, by a role, read it" }, "Nobody yet")) : null,
+    readers ? cell(access[i].length ? access[i].map((a) => pill(a.displayName, { title: kinds[a.kind] || "Member" }))
+      : pill("Nobody yet", { tone: "warning", glyph: "circle-alert", title: "Only those who read every secret here, by a role, read it" })) : null,
     mutedCell(ago(s.updatedAt) + (names.has(s.updatedBy) ? " by " + names.get(s.updatedBy) : "")),
     actionsCell([ghostButton("Change", { size: "xs", onclick: () => changeSecret(item(s), s, ifMatch(s), grants ? { access: access[i], members, keys, agents, jobs } : null, fail) }),
       ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete " + s.name + "?", action: "Delete", danger: true, body: h("p", {}, "Jobs and agents that name it get no value from their next run on."),

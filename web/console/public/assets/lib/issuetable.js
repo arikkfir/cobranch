@@ -13,21 +13,22 @@ import { worksIn } from "./agent.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { since, whenExactly } from "./format.js";
-import { avatar, icon, principalAvatar } from "./icons.js";
+import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { agentStateBadge, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelTag, needsYouTag, progressMeter, propertyIcon, statusItems } from "./issues.js";
+import { agentStateWord, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { checkMenu, popover, saving, showSaving } from "./menu.js";
-import { principal } from "./principal.js";
+import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { base, me } from "./state.js";
-import { branchIcon, issueStatuses, statusIcon } from "./statusicons.js";
+import { branchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { valueButton } from "./ui/actions.js";
 import { cell, cellBranch, cellIssue, cellNothing, cellTags, codeCell, draggedRowClass, groupHead, groupRow, menuCell, mutedCell, selectedRowClass, table, tableBody, tableRow } from "./ui/data.js";
+import { unclaimedAvatar } from "./ui/people.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its cells' menus: show(shown, q) draws it for a definition shown (lib/issueviews.js) and the search text q, and
@@ -179,9 +180,9 @@ function resize(t, p, e) {
 // the icon of a label, an epic or a repository; an estimate's group has none, nor has one of an agent's states.
 export function groupLeading(property, g) {
   switch (property) {
-    case "status": return issueStatuses[g.value] ? statusIcon(issueStatuses[g.value]) : null;
+    case "status": return issueStatuses[g.value] ? propertyIcon("status", g.value) : null;
     case "priority": return propertyIcon("priority", g.value);
-    case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : avatar("Nobody", false);
+    case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : unclaimedAvatar();
     case "labels": return icon("tag");
     case "epic": return propertyIcon("epic");
     case "repository": return icon("folder-git-2");
@@ -215,8 +216,8 @@ export function issueRow(t, i) {
 // subject line and its Blocked by mark, those the definition shows, then that its agent waits for a person.
 export function issueCell(t, i) {
   const shown = t.shown.properties;
-  return cell(cellIssue([shown.includes("status") ? null : statusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
-    subjectLine(i.title), [shown.includes("blocked_by") ? blockedByMark(i) : null, needsYouTag(i)]), { wide: true });
+  return cell(cellIssue([shown.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
+    subjectLine(i.title), [shown.includes("blocked_by") ? blockedByMark(i) : null, needsYouMark(i)]), { wide: true });
 }
 
 // timeCell is a time as a Muted cell: how long ago, and the time itself on hover.
@@ -225,7 +226,7 @@ const timeCell = (at) => (at ? mutedCell(since(at), { title: whenExactly(at) }) 
 // cellOf is an issue's cell of column p: a Menu cell for what edits in place, a Person, Mono or Muted cell for the rest.
 export function cellOf(t, i, p) {
   switch (p) {
-    case "status": return propertyCell(t, i, "Status", [propertyIcon("status", i.status), issueStatuses[i.status].word],
+    case "status": return propertyCell(t, i, "Status", [propertyIcon("status", i.status, 14), issueStatuses[i.status].word],
       (choose) => statusItems({ issue: i, path: issueAPIPath(t, i), refresh: () => null }, choose));
     case "priority": return propertyCell(t, i, "Priority", [propertyIcon("priority", i.priority), issuePriorities[i.priority].word],
       (choose) => choiceItems("priority", issuePriorities, i.priority, choose));
@@ -233,7 +234,7 @@ export function cellOf(t, i, p) {
       (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
     case "assignee": return propertyCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : cellNothing("Unassigned"),
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));
-    case "agent": return cell(agentStateOf(i.drive) ? agentStateBadge(agentStateOf(i.drive)) : cellNothing());
+    case "agent": return cell(agentStateOf(i.drive) ? agentStateWord(agentStateOf(i.drive)) : cellNothing());
     case "labels": return labelsCell(t, i);
     case "epic": return i.kind === "epic" ? cell(cellNothing()) : propertyCell(t, i, "Epic", i.epic ? propertyValue("epic", i) : cellNothing(),
       (choose) => epicItems(t.choices.epics, i.epic?.number ?? null, choose));
@@ -271,14 +272,14 @@ const agentsFor = (t, i) => t.choices.agents.filter((a) => (t.can("agents.assign
 // labelsCell is an issue's labels as a Table cell Kind=Tags, which a viewer with issues.write changes from a check
 // menu of the organization's labels; it saves them all once the menu closes.
 function labelsCell(t, i) {
-  const tags = (labels) => (labels.length ? cellTags(labels.map(labelTag)) : cellNothing());
+  const pills = (labels) => (labels.length ? cellTags(labels.map(labelPill)) : cellNothing());
   const write = t.can("issues.write", i) && t.choices.labels.length > 0;
-  const button = valueButton(tags(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
+  const button = valueButton(pills(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
   if (write) {
     const labelIDs = i.labels.map((l) => l.id);
     button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
       labelChoices(t.choices.labels, (l) => ({ checked: labelIDs.includes(l.id) })),
-      (added, removed, picked) => showSaving(button, tags(picked.map((c) => t.choices.labels.find((l) => l.id === c.id))),
+      (added, removed, picked) => showSaving(button, pills(picked.map((c) => t.choices.labels.find((l) => l.id === c.id))),
         save(t, i, { labelIDs: picked.map((c) => c.id) }))));
   }
   return menuCell(button);

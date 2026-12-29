@@ -10,6 +10,7 @@ import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, textArea, textField } from "../../../lib/ui/forms.js";
+import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Reviewers", order: 45 };
 export const view = "organization.settings";
@@ -31,7 +32,7 @@ async function showReviewers(org, main, can, actions) {
   const row = (r) => {
     const [count, slugs] = takesWords(r);
     return tableRow([
-      reviewerCell(principal(r.agent, { agent: true, org }), r.required ? h("span", { class: "tag" }, "Required") : null, instructionsLine(r)),
+      reviewerCell(principal(r.agent, { agent: true, org }), r.required ? pill("Required") : null, instructionsLine(r)),
       reviewsCell(r),
       cell(cellLines(count, slugs ? h("code", { title: r.takes.join(", ") }, slugs) : null)),
       manage ? actionsCell([ghostButton("Change", { size: "xs", onclick: () => reviewerDialog(org, item(r), r).catch(error.fail) }),

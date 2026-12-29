@@ -3,13 +3,13 @@ import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
 import { groupsPath } from "../../../lib/issueviews.js";
 import { readTagged } from "../../../lib/live.js";
-import { visibilityTag } from "../../../lib/organization.js";
+import { visibilityPill } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
 import { banner, failure } from "../../../lib/ui/containers.js";
 import { formField, textArea, textField } from "../../../lib/ui/forms.js";
-import { changeVisibility, copiedText, makePrivate, makePublic, pausedTag, switchButton, visibilityRow } from "../../../lib/visibility.js";
+import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
 export const tab = { label: "General", order: 0 };
 
@@ -95,9 +95,9 @@ function publicAccess(org, repo, path, tag, manage, allowed) {
       meta: !orgPublic ? org.name + " is private. Once an Owner makes it public, in its Settings, " + repo.slug + " can be too."
         : allowed ? "Only those its grants name read " + repo.slug + "."
           : "Only those its grants name read " + repo.slug + ". This installation doesn’t allow public access now; its administrator decides." })
-    : allowed ? visibilityRow({ glyph: "globe", title: "Public", tag: visibilityTag("public"), action: manage ? switchButton(false, toPrivate) : null,
+    : allowed ? visibilityRow({ glyph: "globe", title: "Public", aside: visibilityPill("public"), action: manage ? switchButton(false, toPrivate) : null,
       meta: "Anyone reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public." })
-      : visibilityRow({ glyph: "globe", title: "Public, paused", tag: pausedTag(), action: manage ? switchButton(false, toPrivate) : null,
+      : visibilityRow({ glyph: "globe", title: "Public, paused", aside: pausedPill(), action: manage ? switchButton(false, toPrivate) : null,
         meta: "This installation doesn’t allow public access now, so visitors find nothing of " + repo.slug + "; its administrator decides. It opens again once it does." });
   row.classList.add("repo-public-access");
   return [header, row];

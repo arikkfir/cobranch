@@ -18,6 +18,8 @@ class Element {
   removeAttribute(k) { this.attributes.delete(k); }
   addEventListener() {}
   append(...children) { this.children.push(...children); }
+  get childNodes() { return this.children; }
+  replaceChildren(...children) { this.children = children; }
 }
 
 globalThis.document = { hidden: false, getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {} };
@@ -92,34 +94,33 @@ test("statusesOf says each subject's status as its list holds it", () => {
   assert.deepEqual(archivedBranch, { word: "Archived", tone: "merged" }, "an archived branch shows as a merged one does");
 });
 
+// shown is what an icon shows: its tone, and its word, under the pointer or beside it; null for one that shows nothing but its
+// room, or a branch's icon alone.
+const shown = (el) => [el.className.split("status-icon-").at(-1), el.children.map((c) => c.getAttribute("aria-label") ?? c.children.join("")).join("") || null];
+
 test("an icon says its status, and names what the page follows it by", () => {
-  const branch = (name) => ({ statusScope: "branches acme/website", statusKey: "branch branches acme/website " + name });
+  const branch = (name) => ({ statusSize: "16", statusScope: "branches acme/website", statusKey: "branch branches acme/website " + name });
   const cases = [
-    { name: "an issue by its number", el: issueIcon("acme", { number: 42, status: "in_progress" }), kind: "issue", label: "In progress", tone: "tone-info",
-      data: { statusScope: "issues acme", statusKey: "issue acme 42", statusShown: "In progress info", statusNumber: "42" } },
-    { name: "an issue by its identifier, before its list is read", el: issueIcon("acme", { identifier: "ACME-7" }), kind: "issue", label: null, tone: null,
-      data: { statusScope: "issues acme", statusKey: "issue acme 7", statusShown: "", statusNumber: "7" } },
-    { name: "a branch in the merge queue", el: branchIcon("acme", "website", { name: "fix", status: "ready", autoMerge: { queue: { position: 2 } } }), kind: "branch",
-      label: "In queue", tone: "tone-info", data: { ...branch("fix"), statusShown: "In queue info" } },
-    { name: "a branch before its list is read", el: branchIcon("acme", "website", { name: "new" }), kind: "branch", label: null, tone: "tone-neutral",
+    { name: "an issue by its number", el: issueIcon("acme", { number: 42, status: "in_progress" }), label: "In progress", tone: "info",
+      data: { statusScope: "issues acme", statusKey: "issue acme 42", statusSize: "16", statusShown: "In progress info", statusNumber: "42" } },
+    { name: "an issue by its identifier, before its list is read", el: issueIcon("acme", { identifier: "ACME-7" }), label: null, tone: "neutral",
+      data: { statusScope: "issues acme", statusKey: "issue acme 7", statusSize: "16", statusShown: "", statusNumber: "7" } },
+    { name: "a branch in the merge queue", el: branchIcon("acme", "website", { name: "fix", status: "ready", autoMerge: { queue: { position: 2 } } }),
+      label: "In queue", tone: "info", data: { ...branch("fix"), statusShown: "In queue info" } },
+    { name: "a branch before its list is read", el: branchIcon("acme", "website", { name: "new" }), label: null, tone: "neutral",
       data: { ...branch("new"), statusShown: "" } },
-    { name: "a merged branch", el: branchIcon("acme", "website", { name: "done", status: "merged" }), kind: "branch", label: "Merged", tone: "tone-merged",
+    { name: "a merged branch", el: branchIcon("acme", "website", { name: "done", status: "merged" }), label: "Merged", tone: "merged",
       data: { ...branch("done"), statusShown: "Merged merged" } },
-    { name: "an archived branch, which stays as it is", el: branchIcon("acme", "website", { name: "old", archived: true }), kind: "branch", label: "Archived",
-      tone: "tone-merged", data: {} },
-    { name: "an issue number past what an issue has", el: issueIcon("acme", { number: 2 ** 31 }), kind: "issue", label: null, tone: null, data: {} },
+    { name: "an archived branch, which stays as it is", el: branchIcon("acme", "website", { name: "old", archived: true }), label: "Archived",
+      tone: "merged", data: {} },
+    { name: "an issue number past what an issue has", el: issueIcon("acme", { number: 2 ** 31 }), label: null, tone: "neutral", data: {} },
   ];
   for (const c of cases) {
-    const classes = c.el.className.split(" ").filter(Boolean);
-    assert.equal(classes.includes("status-icon"), c.kind === "issue", c.name + ": an issue's Status icon, or a branch's icon");
-    assert.equal(c.el.getAttribute("aria-label"), c.label, c.name + ": its word");
-    assert.equal(classes.find((name) => name.startsWith("tone-")) ?? null, c.tone, c.name + ": its tone");
+    assert.deepEqual(shown(c.el), [c.tone, c.label], c.name + ": its tone and its word");
     assert.deepEqual({ ...c.el.dataset }, c.data, c.name + ": what the page follows it by");
   }
 });
 
-// shown is what an icon shows: its tone, and its word.
-const shown = (el) => [el.className.split(" ").find((name) => name.startsWith("tone-")) ?? null, el.getAttribute("aria-label")];
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
 const changeBranches = (next) => {
   branches = next;
@@ -146,20 +147,20 @@ test("a branch's icon follows its status, and only the icons whose status change
   const fix = drawnIcon(branchIcon("beta", "web", { name: "fix" }));
   const main = drawnIcon(branchIcon("beta", "web", { name: "main" }));
   const gone = drawnIcon(branchIcon("beta", "web", { name: "gone", status: "ready" }));
-  assert.deepEqual(shown(fix), ["tone-neutral", null], "grey before the list is read");
-  assert.deepEqual(shown(gone), ["tone-success", "Ready"], "as the page read it, before the list is read");
+  assert.deepEqual(shown(fix), ["neutral", null], "grey before the list is read");
+  assert.deepEqual(shown(gone), ["success", "Ready"], "as the page read it, before the list is read");
   await settled();
-  assert.deepEqual(shown(fix), ["tone-info", "Processing"]);
-  assert.deepEqual(shown(main), ["tone-neutral", null], "main has no status");
-  assert.deepEqual(shown(gone), ["tone-merged", "Archived"], "a branch the list doesn't hold was archived");
-  main.innerHTML = "as drawn";
+  assert.deepEqual(shown(fix), ["info", "Processing"]);
+  assert.deepEqual(shown(main), ["neutral", null], "main has no status");
+  assert.deepEqual(shown(gone), ["merged", "Archived"], "a branch the list doesn't hold was archived");
+  const [mainGlyph] = main.children;
   await changeBranches([{ name: "main" }, { name: "fix", status: "ready" }]);
-  assert.deepEqual(shown(fix), ["tone-success", "Ready"], "the same element, drawn again in place");
-  assert.equal(main.innerHTML, "as drawn", "an icon whose status didn't change isn't drawn again");
-  assert.deepEqual(shown(drawnIcon(branchIcon("beta", "web", { name: "fix", status: "processing" }))), ["tone-success", "Ready"],
+  assert.deepEqual(shown(fix), ["success", "Ready"], "the same element, drawn again in place");
+  assert.equal(main.children[0], mainGlyph, "an icon whose status didn't change isn't drawn again");
+  assert.deepEqual(shown(drawnIcon(branchIcon("beta", "web", { name: "fix", status: "processing" }))), ["success", "Ready"],
     "an icon drawn later shows the status read last, at once");
   await changeBranches([{ name: "main" }]);
-  assert.deepEqual(shown(fix), ["tone-merged", "Archived"]);
+  assert.deepEqual(shown(fix), ["merged", "Archived"]);
   assert.equal(asks("/orgs/beta/repos/web/branches"), 4, "one read, then one after each answer, which waits for the next change");
 });
 
@@ -169,7 +170,7 @@ test("a branch pushed since the list was read is read again at once", async () =
   const before = asks("/orgs/beta/repos/web/branches");
   const pushed = drawnIcon(branchIcon("beta", "web", { name: "new" }));
   await settled();
-  assert.deepEqual(shown(pushed), ["tone-danger", "Blocked"], "not shown as archived");
+  assert.deepEqual(shown(pushed), ["danger", "Blocked"], "not shown as archived");
   assert.equal(asks("/orgs/beta/repos/web/branches"), before + 2, "a read that answers at once, then one that waits");
 });
 
@@ -177,16 +178,26 @@ test("an issue's icon follows its status, and goes once the issue does", async (
   issues = { 7: "in_review", 42: "in_progress" };
   const seven = drawnIcon(issueIcon("beta", { number: 7 }));
   const fortyTwo = drawnIcon(issueIcon("beta", { identifier: "BETA-42" }));
-  assert.deepEqual(shown(fortyTwo), [null, null], "blank before the list is read");
+  assert.deepEqual([shown(fortyTwo), fortyTwo.children], [["neutral", null], []], "blank before the list is read");
   await settled();
-  assert.deepEqual(shown(seven), ["tone-warning", "In review"]);
-  assert.deepEqual(shown(fortyTwo), ["tone-info", "In progress"]);
-  assert.ok(fortyTwo.className.includes("icon-spin"), "In progress spins");
+  assert.deepEqual(shown(seven), ["warning", "In review"]);
+  assert.deepEqual(shown(fortyTwo), ["info", "In progress"]);
+  assert.ok(fortyTwo.children[0].className.includes("icon-spin"), "In progress spins");
   assert.equal(asks("/orgs/beta/issues"), 2, "one list for the organization's issues: a read, then one that waits");
   await changeIssues({ 7: "merged" });
-  assert.deepEqual(shown(seven), ["tone-success", "Merged"]);
-  assert.deepEqual(shown(fortyTwo), [null, null], "an issue gone, or hidden from the viewer, shows none");
-  assert.ok(!fortyTwo.className.includes("icon-spin"), "a blank icon doesn't spin");
+  assert.deepEqual(shown(seven), ["success", "Merged"]);
+  assert.deepEqual([shown(fortyTwo), fortyTwo.children], [["neutral", null], []], "an issue gone, or hidden from the viewer, shows none");
+});
+
+test("an icon within a text keeps the text's size as it is drawn again", async () => {
+  issues = { 8: "todo" };
+  issuesVersion++;
+  branches = [{ name: "main" }, { name: "small", status: "ready" }];
+  branchesVersion++;
+  const icons = [issueIcon("beta", { number: 8 }, { size: 14 }), branchIcon("beta", "web", { name: "small" }, { size: 14 })].map(drawnIcon);
+  await settled();
+  assert.deepEqual(icons.map(shown), [["neutral", "Todo"], ["success", "Ready"]], "drawn again, each with its status");
+  for (const el of icons) assert.ok(el.className.split(" ").includes("status-icon-14"), el.className);
 });
 
 test("a repository the viewer may not read is asked once, and its icons stay as they are", async () => {
@@ -194,7 +205,7 @@ test("a repository the viewer may not read is asked once, and its icons stay as 
   await settled();
   const x = drawnIcon(branchIcon("beta", "secret", { name: "x", status: "ready" }));
   await settled();
-  assert.deepEqual(shown(x), ["tone-success", "Ready"]);
+  assert.deepEqual(shown(x), ["success", "Ready"]);
   assert.equal(asks("/orgs/beta/repos/secret/branches"), 1);
 });
 
@@ -202,7 +213,7 @@ test("a list without an ETag is read once, since it can't be waited on", async (
   const five = drawnIcon(branchIcon("beta", "untagged", { name: "five" }));
   await settled();
   await settled();
-  assert.deepEqual(shown(five), ["tone-success", "Ready"]);
+  assert.deepEqual(shown(five), ["success", "Ready"]);
   assert.equal(asks("/orgs/beta/repos/untagged/branches"), 1);
 });
 

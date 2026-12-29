@@ -11,6 +11,7 @@ import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
 import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, copyField, dateField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
+import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "API keys", order: 30 };
 export const allowed = (can) => can("org.principals.manage");
@@ -64,10 +65,10 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
     const keyGone = !working.length;
     return tableRow([
       cell(cellLines(k.name, hint ? h("code", {}, "cbk_…" + hint) : null)),
-      cell(keyGone ? h("span", { class: "tag" }, revokedAt ? "Revoked" : "Expired")
+      cell(keyGone ? revokedAt ? pill("Revoked", { glyph: "ban" }) : pill("Expired", { glyph: "circle-x" })
         : grants ? rolesMenu(k.roles, "The roles " + k.name + " holds", (grantedRoles, revokedRoles) =>
           saveRoles(changeRoles(grantedRoles, revokedRoles, (r) => api("POST", path + "/" + k.id + "/roles", { roleID: r.id }), (r) => api("DELETE", path + "/" + k.id + "/roles/" + r.id))), true)
-          : k.roles.length ? k.roles.map((r) => h("span", { class: "tag tone-info" }, r.name)) : cellNothing("No role")),
+          : k.roles.length ? k.roles.map((r) => pill(r.name, { tone: "info" })) : cellNothing("No role")),
       mutedCell(when(k.createdAt)),
       mutedCell(keyGone ? (revokedAt ? "revoked " + ago(revokedAt) : "expired " + ago(newest(k, (s) => s.expiresAt))) : usedAt ? ago(usedAt) : "never"),
       actionsCell(keyGone

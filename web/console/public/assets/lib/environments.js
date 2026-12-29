@@ -4,7 +4,7 @@ import { copyBranchName, copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fact, healthBadge, notesLog, releaseBadge, section } from "./facts.js";
+import { fact, healthWord, notesLog, releaseWord, section } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
@@ -16,28 +16,28 @@ import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { cardNote, emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
-import { statusWord } from "./ui/status.js";
+import { statusIcon, statusWord } from "./ui/status.js";
 
 // An environment as the Figma file's Branch · Environment and Repository · Delivery screens draw it: its health and
-// how it stands as Badge/Quiet, its facts as Fact rows, its objects in a table, and its deliveries, resyncs left out.
+// how it stands as Status words, its facts as Fact rows, its objects in a table, and its deliveries, resyncs left out.
 
-// dryBadge marks an environment in dry mode, and a delivery that ran in it: it observed its roots and applied nothing.
-export const dryBadge = () => statusWord("info", "Dry run", "Plans and compares, and applies nothing");
+// dryRunWord marks an environment in dry mode, and a delivery that ran in it: it observed its roots and applied nothing.
+export const dryRunWord = () => statusWord("info", "eye", "Dry run", { title: "Plans and compares, and applies nothing" });
 
 // wouldChange is what a dry delivery that succeeded found: what would change, or that nothing would.
 export const wouldChange = (d) => (d.reason ? plainText(d.reason).replace(/^dry run: /i, "") : "nothing would change");
 
-// states are each reconciliation state's Badge/Quiet: Synced, Drift while the controller applies or waits to try
+// states are each reconciliation state's Status word: Synced, Drift while the controller applies or waits to try
 // again, Error once it gave up, and Paused.
 const states = {
-  sync: ["neutral", "Synced"],
-  drift: ["warning", "Drift"],
-  error: ["danger", "Error"],
-  paused: ["warning", "Paused"],
+  sync: ["neutral", "circle-check", "Synced"],
+  drift: ["warning", "triangle-alert", "Drift"],
+  error: ["danger", "circle-x", "Error"],
+  paused: ["warning", "circle-pause", "Paused"],
 };
-// stateBadge is how e stands; Can't start in its place while d, its delivery that hasn't ended, has failed to start for
-// ten minutes.
-const stateBadge = (e, d) => [cantStart(d) ? statusWord("warning", "Can't start") : statusWord(...(states[e.state] || states.drift)), e.dryRun ? dryBadge() : null];
+// environmentWords is how e stands; Can't start in its place while d, its delivery that hasn't ended, has failed to
+// start for ten minutes.
+const environmentWords = (e, d) => [cantStart(d) ? statusWord("warning", "triangle-alert", "Can't start") : statusWord(...(states[e.state] || states.drift)), e.dryRun ? dryRunWord() : null];
 
 // tries is when the controller tries e again after a failed delivery, in minutes from now, or null when it doesn't.
 export const tries = (e) => (e.state === "drift" && e.retryAt ? Math.ceil((new Date(e.retryAt) - Date.now()) / 60000) : null);
@@ -52,14 +52,14 @@ function retrying(e) {
 
 // glyphs are each delivery state's icon and tone in a Delivery row.
 export const deliveryGlyphs = {
-  waiting: ["clock", null, "Waiting"],
-  queued: ["circle-dashed", null, "Queued"],
+  waiting: ["clock", "neutral", "Waiting"],
+  queued: ["circle-dashed", "neutral", "Queued"],
   rendering: ["loader-circle", "info", "Rendering"],
   applying: ["loader-circle", "info", "Applying"],
   deleting: ["loader-circle", "info", "Deleting"],
   succeeded: ["circle-check", "success", "Succeeded"],
   failed: ["circle-x", "danger", "Failed"],
-  cancelled: ["ban", null, "Cancelled"],
+  cancelled: ["ban", "neutral", "Cancelled"],
 };
 export const ended = (d) => ["succeeded", "failed", "cancelled"].includes(d.state);
 const running = (d) => ["rendering", "applying", "deleting"].includes(d.state);
@@ -147,11 +147,11 @@ function statusLines(at, e, list, head) {
   const teardown = list[0] && list[0].kind === "teardown" && !ended(list[0]) ? list[0] : null;
   const url = e.url ? h("p", { class: "environment-line" }, icon("globe"), link(e.url, e.url, { class: "environment-url", target: "_blank", rel: "noopener" })) : null;
   if (teardown) {
-    return [h("p", { class: "environment-line" }, statusWord("info", "Deleting"), h("span", { class: "environment-text" }, "Teardown #" + teardown.number +
+    return [h("p", { class: "environment-line" }, statusWord("info", "loader-circle", "Deleting"), h("span", { class: "environment-text" }, "Teardown #" + teardown.number +
       " deletes what the environment holds · " + (teardown.startedAt ? "started " + fromNow(teardown.startedAt) : "queued " + fromNow(teardown.queuedAt))))];
   }
   const [text, danger] = statusText(at, e, list, head);
-  return [h("p", { class: "environment-line" }, healthBadge(e.health), stateBadge(e, list.find((d) => !ended(d))), e.revision ? ["at", sha(at, e.revision)] : null,
+  return [h("p", { class: "environment-line" }, healthWord(e.health), environmentWords(e, list.find((d) => !ended(d))), e.revision ? ["at", sha(at, e.revision)] : null,
     h("span", { class: "environment-text" + (danger ? " tone-danger" : "") }, e.revision ? "· " : "", text)), url];
 }
 
@@ -194,7 +194,7 @@ function objectsTable(objects) {
   const row = (o) => tableRow([
     codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }),
     mutedCell(o.kind),
-    cell([healthBadge(o.health), o.message ? h("p", { class: "environment-message" + (o.health === "degraded" ? " tone-danger" : "") }, o.message) : null]),
+    cell([healthWord(o.health), o.message ? h("p", { class: "environment-message" + (o.health === "degraded" ? " tone-danger" : "") }, o.message) : null]),
     cell(o.readiness || cellNothing()),
     mutedCell(o.createdAt ? age(o.createdAt) : cellNothing(), { title: o.createdAt ? whenExactly(o.createdAt) : null })]);
   return [section("Objects", objects.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "")),
@@ -218,7 +218,7 @@ function releasesTable(releases) {
     codeCell(r.namespace, { title: r.namespace }),
     mutedCell(chartOf(r) || cellNothing()),
     cell(String(r.revision)),
-    cell(r.status ? releaseBadge(r.status) : cellNothing()),
+    cell(r.status ? releaseWord(r.status) : cellNothing()),
     actionsCell(r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null)]);
   return [section("Releases", plural(releases.length, "release")),
     table("Releases", ["Release", "Namespace", "Chart", "Revision", "Status", actionsColumn], tableBody(releases.map(row)), { fixed: true, cut: true, class: "environment-releases" })];
@@ -238,9 +238,7 @@ function deliveryAside(d) {
 // deliveryRow is one of e's deliveries: its state's icon, its number, linking to its page, its commit and the commit's
 // subject, or what tears it down, Dry run when it applied nothing, and how it went; Start while it waits, for a viewer holding delivery.run.
 function deliveryRow({ path, at, can, fail }, e, d, live) {
-  const [glyph, tone, word] = d.kind === "teardown" && d.state !== "failed" ? ["trash-2", null, "Teardown"] : deliveryGlyphs[d.state];
-  const mark = icon(glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : ""));
-  if (tone) mark.classList.add("tone-" + tone);
+  const [glyph, tone, word] = d.kind === "teardown" && d.state !== "failed" ? ["trash-2", "neutral", "Teardown"] : deliveryGlyphs[d.state];
   const what = d.kind === "teardown" ? h("span", { class: "delivery-subject" }, "Teardown: " + why(e, live))
     : [sha(at, d.sha), h("span", { class: "delivery-subject", title: d.subject }, d.subject)];
   const [aside, danger] = deliveryAside(d);
@@ -248,9 +246,9 @@ function deliveryRow({ path, at, can, fail }, e, d, live) {
       showBusy(start);
       api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(start); fail(err); });
     } }) : null;
-  return h("li", { class: "delivery-row" }, mark,
+  return h("li", { class: "delivery-row" }, statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")),
     h("a", { class: "delivery-number", href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), what,
-    d.dryRun ? dryBadge() : null, h("span", { class: "delivery-aside" + (danger ? " tone-danger" : ""), title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }, aside), start);
+    d.dryRun ? dryRunWord() : null, h("span", { class: "delivery-aside" + (danger ? " tone-danger" : ""), title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }, aside), start);
 }
 
 // deliveriesList is e's deliveries of commits and teardowns, newest first, with a button that lists older ones; the
@@ -379,7 +377,7 @@ function environmentBranch(at, e, tab) {
 const environmentRow = (at, e) => h("li", { class: "card-row environment-row" }, icon("globe"),
   h("div", { class: "card-row-text" },
     h("div", { class: "card-row-title" }, h("a", { class: "environment-name", href: at.environment(e.id), "data-nav": "" }, e.target.displayName),
-      healthBadge(e.health), stateBadge(e, e.latestDelivery), refIcon(e), environmentBranch(at, e, "environment")),
+      healthWord(e.health), environmentWords(e, e.latestDelivery), refIcon(e), environmentBranch(at, e, "environment")),
     h("div", { class: "card-row-meta environment-meta" }, e.url ? [h("span", {}, e.url), "·"] : null, e.revision ? sha(at, e.revision) : null,
       h("span", { class: e.latestDelivery && e.latestDelivery.state === "failed" ? "tone-danger" : null }, shortStanding(at, e)))),
   h("div", { class: "card-row-actions" }, e.url && !(e.latestDelivery && e.latestDelivery.kind === "teardown" && !ended(e.latestDelivery))

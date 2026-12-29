@@ -23,11 +23,14 @@ export const issueEstimates = {
 // The kinds: an issue, or an epic, which holds the issues of one large piece of work.
 export const issueKinds = { issue: { word: "Issue", icon: "circle-dot" }, epic: { word: "Epic", icon: "boxes" } };
 
-// agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word
-// and its tone.
+// agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word,
+// its icon and its tone, and the state its avatar shows (lib/ui/people.js agentAvatar).
 export const agentStates = {
-  needs_you: { word: "Needs you", tone: "warning", rank: "1" }, planning: { word: "Planning", tone: "ai", rank: "2" },
-  working: { word: "Working", tone: "ai", rank: "3" }, asleep: { word: "Asleep", tone: "neutral", rank: "4" }, paused: { word: "Paused", tone: "neutral", rank: "5" },
+  needs_you: { word: "Needs you", icon: "hand", tone: "warning", avatarState: "present", rank: "1" },
+  planning: { word: "Planning", icon: "loader-circle", tone: "ai", avatarState: "working", rank: "2" },
+  working: { word: "Working", icon: "loader-circle", tone: "ai", avatarState: "working", rank: "3" },
+  asleep: { word: "Asleep", icon: "circle", tone: "neutral", avatarState: "free", rank: "4" },
+  paused: { word: "Paused", icon: "circle-pause", tone: "neutral", avatarState: "free", rank: "5" },
 };
 // agentStateOf is the state among agentStates of an agent's work on an issue, as the issue or the work itself (its drive)
 // says it: paused hides where it stands; null without one, or once it ended.
@@ -62,7 +65,7 @@ export const filterProperties = ["identifier", "kind", "status", "priority", "es
 export const laneProperties = ["agent", "creator"];
 // columnWidths are each column's width in pixels as the design system draws it, until the viewer resizes it. The Issue
 // column takes the width the others leave.
-export const columnWidths = { status: 136, priority: 120, estimate: 92, assignee: 150, agent: 116, creator: 150, labels: 116, epic: 206, progress: 160, repository: 120,
+export const columnWidths = { status: 136, priority: 120, estimate: 92, assignee: 150, agent: 116, creator: 150, labels: 124, epic: 206, progress: 160, repository: 120,
   branches: 220, created: 100, updated: 100, closed: 100 };
 // alikeProperties are the properties that every issue of a list has alike, so the list neither shows nor offers them: the
 // repository on a repository's tab, and on an epic's page the epic, the kind and the progress, which only an epic has.

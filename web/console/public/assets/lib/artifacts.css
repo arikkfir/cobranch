@@ -1,5 +1,5 @@
 /* The layout of the artifacts' pages (lib/artifacts.js, lib/artifact.js), which compose B's components: the space that
-   puts a list's filters on the right, a row's Access badge and Public tag side by side, and an artifact's page, its version beside
+   puts a list's filters on the right, a row's audience and Public pill side by side, and an artifact's page, its version beside
    the side column of its About, Access and Versions cards, which stacks under it when narrow. */
 .artifact-spacer { flex: 1; }
 .artifact-access { display: flex; align-items: center; gap: var(--space-8); }
@@ -15,4 +15,5 @@
   .artifact-columns { grid-template-columns: minmax(0, 1fr); }
 }
 .artifact-header { min-width: 0; }
-.artifact-origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* It is cut with 4px to spare around it, for the focus ring of whom it names. */
+.artifact-origin { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

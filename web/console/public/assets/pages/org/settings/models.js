@@ -13,7 +13,7 @@ import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/
 import { emptyState, failure } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
-import { statusWord } from "../../../lib/ui/status.js";
+import { pill, statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
 export const allowed = (can) => can("org.manage");
@@ -71,7 +71,7 @@ function providerRow(org, p, models, keys, refresh) {
   return h("div", { class: "card-row" },
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(p.name)),
       h("span", { class: "card-row-meta" }, "Secret ", secret, " · " + plural(count, "model"))),
-    p.broken ? statusWord("danger", "Its key is gone") : statusWord("success", "Connected"),
+    p.broken ? statusWord("danger", "circle-x", "Its key is gone") : statusWord("success", "circle-check", "Connected"),
     ghostButton("Manage", { size: "xs", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }));
 }
 
@@ -79,7 +79,7 @@ function providerRow(org, p, models, keys, refresh) {
 // connects it.
 function unconnectedRow(name, connect) {
   return h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(name)),
-    h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "Not configured"),
+    h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "circle-dashed", "Not configured"),
     secondaryButton("Connect", { size: "xs", onclick: () => connect(name) }));
 }
 
@@ -106,18 +106,18 @@ function removeProvider(org, p, refresh) {
 
 // modelsTable is the organization's models under a filter of their names (Filters), with how many there are: each one's
 // provider, what a million fresh input tokens, tokens read from its provider's cache and output tokens cost, the agents
-// on it, whether it is the default, and a tag on one its provider retires or the catalog no longer lists, which the
+// on it, whether it is the default, and a mark on one its provider retires or the catalog no longer lists, which the
 // note under them explains; a listed one that isn't the default has a menu that makes it the default. fail shows what
 // failed.
 function modelsTable(org, models, providers, refresh, fail) {
   const usedBy = (m) => m.agents.length ? h("span", { class: "settings-models-agents" }, m.agents.map((a) =>
     principal(a, { agent: true, org }))) : cellNothing("No agent");
-  const tag = (m) => !m.listed ? h("span", { class: "tag tone-warning" }, "Unlisted")
-    : m.deprecationDate ? h("span", { class: "tag tone-warning" }, retires(m.deprecationDate)) : "";
+  const mark = (m) => !m.listed ? pill("Unlisted", { tone: "warning", glyph: "triangle-alert" })
+    : m.deprecationDate ? pill(retires(m.deprecationDate), { tone: "warning", glyph: "clock" }) : "";
   const row = (m) => tableRow([
-    cell(h("span", { class: "settings-models-name" }, h("code", {}, m.name), tag(m))), cell(providerName(m.provider)),
+    cell(h("span", { class: "settings-models-name" }, h("code", {}, m.name), mark(m))), cell(providerName(m.provider)),
     ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => numberCell(dollars(price))), cell(usedBy(m)),
-    cell(m.default ? h("span", { class: "tag tone-info" }, icon("check"), "Default") : null),
+    cell(m.default ? pill("Default", { tone: "info", glyph: "check" }) : null),
     actionsCell(m.default || !m.listed ? null : more("More for " + m.name, [
       ["Make default", "check", () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail)]]))], { "data-filter": m.name.toLowerCase() });
   const rows = models.map(row);

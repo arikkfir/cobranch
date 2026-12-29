@@ -46,9 +46,12 @@ const at = { environment: (id) => "/environments/" + id, delivery: (id, n) => "/
 // copyLabels are the Copy buttons' labels under an element.
 const copyLabels = (el) => all(el).map((x) => x.getAttribute("aria-label")).filter((label) => label && label.startsWith("Copy"));
 // glyphs are the globe, branch and tag icons under an element, by the icon each draws, and "status" for a branch's
-// live status icon.
-const glyphs = (el) => all(el).map((x) => (x.className === "icon" ? ["git-branch", "tag", "globe"].find((name) => icon(name).innerHTML === x.innerHTML)
-  : x.dataset?.statusKey ? "status" : null)).filter(Boolean);
+// live status icon, whose own icon isn't one of them.
+const glyphs = (el) => {
+  const live = all(el).filter((x) => x.dataset?.statusKey);
+  return all(el).filter((x) => !live.some((status) => status.children.includes(x))).map((x) => (x.className === "icon" ? ["git-branch", "tag", "globe"].find((name) => icon(name).innerHTML === x.innerHTML)
+    : live.includes(x) ? "status" : null)).filter(Boolean);
+};
 
 test("an environment's row names its branch, or the tag it runs, or neither before its first tag", async (t) => {
   const cases = [

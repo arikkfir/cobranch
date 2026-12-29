@@ -1,5 +1,5 @@
 import { api } from "../../../lib/api.js";
-import { agentCell, spendReport, statusBadge, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
+import { agentCell, agentWord, spendReport, taskLink, taskTitle, workingTask } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural, shownTask } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
@@ -33,9 +33,9 @@ async function showAgents(org, main) {
   const row = (a) => {
     const t = on.get(a.id);
     return tableRow([
-      agentCell(org, a, a.description, { wide: true }),
+      agentCell(org, a, a.description, { state: t ? "working" : "free", wide: true }),
       a.model ? codeCell(a.model) : cell(cellNothing("Not set")),
-      cell(statusBadge(!!t)),
+      cell(agentWord(!!t)),
       cell(t ? taskLink(org, t, "", "#" + t.number + " " + taskTitle(t)) : cellNothing()),
       numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing(), { title: "Tasks it was given this month" })],
     { "data-filter": (a.name + " " + a.description).toLowerCase() });

@@ -3,7 +3,7 @@ import { plural, since } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
-import { visibilities, visibilityIcon, visibilityTag, visiting } from "../../lib/organization.js";
+import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { banner, emptyState } from "../../lib/ui/containers.js";
@@ -12,12 +12,12 @@ import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
 
 // mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
-// the word and the tone; one without pipelines has no dot.
+// the word, the icon and the tone; one without pipelines has no dot.
 export const mainStatuses = {
-  failing: { word: "Failing", tone: "danger" },
-  running: { word: "Running", tone: "info" },
-  passing: { word: "Passing", tone: "success" },
-  none: { word: "No pipelines", tone: "neutral" },
+  failing: { word: "Failing", icon: "circle-x", tone: "danger" },
+  running: { word: "Running", icon: "loader-circle", tone: "info" },
+  passing: { word: "Passing", icon: "circle-check", tone: "success" },
+  none: { word: "No pipelines", icon: "circle-dashed", tone: "neutral" },
 };
 
 // nav puts Repositories in the sidebar, with the repositories the viewer may read under it in alphabetical order, ten of
@@ -47,7 +47,7 @@ export const crumbs = [{ label: "Repositories" }];
 
 // heading is the page's title, what it holds and New repository, for a viewer holding repos.create; for a visitor, whose
 // home it is, the organization's name, as public, over what it shows them.
-export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, tag: visibilityTag("public"),
+export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, mark: visibilityPill("public"),
   description: "The repositories " + org.name + " makes public. Anyone may read them; its members change them." }) : pageHeading({ title: "Repositories",
   description: "Every repository " + org.name + " hosts. Push to one and Cobranch runs its pipelines, reviews the push and keeps the branch status current.",
   actions: can("repos.create") ? [primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
@@ -120,9 +120,9 @@ function repositoryRow(org, r, withVisibility) {
   const main = mainStatuses[s.mainStatus] || mainStatuses.none;
   return tableRow([
     cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, h("a", { href: base + org.slug + "/" + r.slug, "data-nav": "" }, r.slug)), r.description)), { wide: true }),
-    withVisibility ? cell(visibilityTag(r.visibility)) : null,
+    withVisibility ? cell(visibilityPill(r.visibility)) : null,
     codeCell("main"),
     cell(s.openBranches + (s.readyBranches ? " · " + s.readyBranches + " ready" : "")),
-    cell(statusWord(main.tone, main.word)),
+    cell(statusWord(main.tone, main.icon, main.word)),
     mutedCell(s.lastPushAt ? since(s.lastPushAt) : "never")]);
 }

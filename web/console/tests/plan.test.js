@@ -88,18 +88,18 @@ async function shown(t, drive, { answers = true, message = { id: "m1", taskNumbe
 
 test("a plan's line says what became of it", async (t) => {
   const cases = [
-    { name: "it waits", plan: plan("waiting"), want: "Plan 1 waits for a yes", tone: "tone-warning" },
-    { name: "approved", plan: plan("approved", answered), want: /^Dana approved it /, tone: "tone-success" },
-    { name: "changes asked", plan: plan("changes_asked", answered), want: /^Dana asked for changes /, tone: "tone-warning" },
-    { name: "approved by someone who left since", plan: plan("approved", { ...answered, answeredBy: undefined }), want: /^Someone since gone approved it /, tone: "tone-success" },
-    { name: "replaced", plan: plan("replaced"), want: "A newer plan took its place", tone: "tone-neutral" },
-    { name: "closed", plan: plan("closed"), want: "The agent’s work ended before anyone answered it", tone: "tone-neutral" },
+    { name: "it waits", plan: plan("waiting"), want: "Plan 1 waits for a yes", tone: "warning" },
+    { name: "approved", plan: plan("approved", answered), want: /^Dana approved it /, tone: "success" },
+    { name: "changes asked", plan: plan("changes_asked", answered), want: /^Dana asked for changes /, tone: "warning" },
+    { name: "approved by someone who left since", plan: plan("approved", { ...answered, answeredBy: undefined }), want: /^Someone since gone approved it /, tone: "success" },
+    { name: "replaced", plan: plan("replaced"), want: "A newer plan took its place", tone: "neutral" },
+    { name: "closed", plan: plan("closed"), want: "The agent’s work ended before anyone answered it", tone: "neutral" },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
       const line = answerLine(c.plan);
       assert[c.want instanceof RegExp ? "match" : "equal"](textOf(line), c.want);
-      assert.ok(line.className.includes(c.tone), line.className);
+      assert.deepEqual(all(line).filter((x) => x.className.startsWith("status-icon ")).map((x) => x.className), ["status-icon status-icon-16 status-icon-" + c.tone]);
     });
   }
 });

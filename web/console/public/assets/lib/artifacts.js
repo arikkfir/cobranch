@@ -3,10 +3,10 @@
 // design system names them, the cells of their tables, and the menus that filter those.
 
 import { h } from "./dom.js";
-import { avatar, icon } from "./icons.js";
+import { icon } from "./icons.js";
 import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
-import { visibilityTag } from "./organization.js";
+import { visibilityPill } from "./organization.js";
 import { base, me } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
 import { emptyState } from "./ui/containers.js";
@@ -26,13 +26,12 @@ export const kinds = {
 // formats name the media types a version is written in.
 export const formats = { "text/markdown": "Markdown", "image/svg+xml": "SVG", "text/html": "HTML" };
 
-// audiences are an artifact's widest audience as its list's Access column says it, a quiet badge: the organization's
-// readers, its repository's, or nobody past those it is shared with, which is "Only you" to its owner.
-export const audiences = {
-  organization: { word: "Organization", tone: "success" },
-  repository: { word: "Repository", tone: "info" },
-  private: { word: "Shared with you", tone: "neutral" },
-};
+// audiences are an artifact's widest audience, the organization's readers or its repository's, as the Status word of its
+// list's Access column says it.
+const audiences = { organization: ["success", "building-2", "Organization"], repository: ["info", "folder-git-2", "Repository"] };
+// privateAudience is how the Status word says it of an artifact that nobody reads past those it is shared with: a private
+// one is its owner's alone.
+export const privateAudience = (a) => a.audience === "private" && me && a.owner && a.owner.id === me.id ? ["neutral", "user", "Only you"] : ["neutral", "users", "Shared with you"];
 
 // listedOnly is whether the viewer may list an artifact but not open it: such an item holds only its ID, title, kind
 // and owner.
@@ -41,21 +40,20 @@ export const listedOnly = (a) => !a.permissions || !a.permissions.includes("arti
 // artifactHref is the Console's page of an artifact, at its version n when given.
 export const artifactHref = (org, a, n) => base + org.slug + "/artifacts/" + a.id + (n ? "?version=" + n : "");
 
-// audienceBadge is an artifact's widest audience as a quiet badge.
-function audienceBadge(a) {
-  if (listedOnly(a)) return statusWord("neutral", "Listed", "You may see that it exists, not open it");
-  const s = a.audience === "private" && me && a.owner && a.owner.id === me.id ? { word: "Only you", tone: "neutral" } : audiences[a.audience] || audiences.private;
-  return statusWord(s.tone, s.word);
+// audienceWord is an artifact's widest audience as a Status word.
+function audienceWord(a) {
+  if (listedOnly(a)) return statusWord("neutral", "lock", "Listed", { title: "You may see that it exists, not open it" });
+  return statusWord(...(audiences[a.audience] || privateAudience(a)));
 }
 
 // isPublic is whether everyone reads an artifact, signed in or not: its public audience can view it, and repository, the
 // repository it is attached to as the viewer read it, is public. A public audience counts for nothing until then.
 export const isPublic = (a, repository) => a.publicAccess === "view" && !!repository && repository.visibility === "public";
 
-// accessCell is an artifact's row's Access cell: its widest audience as a quiet badge, then the Public tag while
-// everyone reads it (isPublic); a visitor, who lists only what everyone reads, sees the tag alone.
-export const accessCell = (a, repository, visitor) => cell(h("div", { class: "artifact-access" }, visitor ? null : audienceBadge(a),
-  visitor || isPublic(a, repository) ? visibilityTag("public") : null));
+// accessCell is an artifact's row's Access cell: its widest audience, then the Public pill while
+// everyone reads it (isPublic); a visitor, who lists only what everyone reads, sees the pill alone.
+export const accessCell = (a, repository, visitor) => cell(h("div", { class: "artifact-access" }, visitor ? null : audienceWord(a),
+  visitor || isPublic(a, repository) ? visibilityPill("public") : null));
 
 // updatedLabel is how long ago a moment was, as a list of artifacts says it: 14 minutes ago, yesterday, last week.
 export function updatedLabel(at) {

@@ -5,7 +5,6 @@
 import { conversationGone, messageNodes, noConversation } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
-import { avatar } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { principal } from "./principal.js";
 import { states } from "./specimens.js";
@@ -14,6 +13,7 @@ import { diffThread, diffThreads } from "./ui/code.js";
 import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
   markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
+import { agentAvatar, personAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
 const noa = { id: "noa", kind: "user", displayName: "Noa Levi" }, builder = { id: "builder", kind: "agent", displayName: "Builder" }, reviewer = { id: "reviewer", kind: "agent", displayName: "Reviewer" };
@@ -48,7 +48,7 @@ const blocks = () => ({ Words: [h("p", {}, asMention(principal(builder), true), 
 const diagramOf = (source) => renderedFrame(`<pre><code class="language-mermaid">${source}</code></pre>`);
 
 // said is a Message of p's, content, that they said when; more says what else is known of it.
-const said = (p, when, content, more = {}) => message({ avatar: avatar(p.displayName, p.kind === "agent", more.onLine ? 24 : 28), name: p.displayName, label: p.displayName, when: h("time", {}, when), agent: p.kind === "agent" ? {} : null, ...more },
+const said = (p, when, content, more = {}) => message({ avatar: (p.kind === "agent" ? agentAvatar : personAvatar)(p.displayName, { size: more.onLine ? 24 : 28 }), name: p.displayName, label: p.displayName, when: h("time", {}, when), agent: p.kind === "agent" ? {} : null, ...more },
   ...[content].flat().map((words) => typeof words === "string" ? messageBody(words, { plain: true, small: !!more.onLine }) : words));
 const push = "The push should not return until the branch status is recomputed.", graph = "A crash between acknowledging and writing the graph loses the push. Write the graph first.";
 const leaks = "A plain == on the hashes leaks how many bytes match, through timing.";
@@ -56,7 +56,7 @@ const done = () => said(builder, "14 minutes ago", "Done. The worker recomputes 
 const actions = () => [["copy", "Copy"], ["link", "Copy link"], ["pencil", "Edit"], ["x", "Delete"]].map(([glyph, words]) => iconButton(glyph, words, { size: 24 }));
 const linked = (el) => { markLinked(el, true); return el; };
 // asked is a Message that asked the agent called name.
-const asked = (name) => said(noa, "2 minutes ago", ["Move the acknowledgement after the graph write.", messageAsked(principal({ ...builder, displayName: name }), link("#212", "#"), statusWord("info", "Working"))]);
+const asked = (name) => said(noa, "2 minutes ago", ["Move the acknowledgement after the graph write.", messageAsked(principal({ ...builder, displayName: name }), link("#212", "#"), statusWord("ai", "loader-circle", "Working"))]);
 function editedMessage() {
   const text = textArea({ value: push, "aria-label": "Message", "data-held": "focus" });
   return said(noa, "yesterday", messageForm(text, [ghost("Cancel"), primaryButton("Save", { size: "xs", type: "submit" })], (e) => e.preventDefault()));
@@ -74,7 +74,7 @@ const open = () => talk([said(noa, "yesterday", push), done()], ["Reply", "Resol
 const onLines = (more, options) => talk([said(reviewer, "12 minutes ago", [graph, threadAnchor({ lines: lines(), ...more })])], ["Reply", "Resolve"], options);
 const resolved = (shown) => threadFold({ resolved: true, words: ["Resolved by ", principal(reviewer), " · 2 hours ago · 2 messages"], anchor: threadAnchor({ lines: lines(), inReview: true }), open: shown, toggle() {} });
 const outdatedNote = ["The lines changed after ", link(h("code", {}, "9f3c2e1"), "#"), "; this thread is about that version."];
-const answeringNoa = (size = 28) => answering(avatar("Builder", true, size), "Builder is answering Noa Levi");
+const answeringNoa = (size = 28) => answering(agentAvatar("Builder", { size }), "Builder is answering Noa Levi");
 const failed = () => statusReply("failed", [principal(builder), " couldn't answer: task ", link("#212", "#", { inSentence: true }), " failed: the model's limit was reached."], h("time", {}, "2 minutes ago"));
 
 // writing is a Composer that holds words, whose buttons are end.
@@ -90,7 +90,7 @@ const busy = (button) => { showBusy(button); return button; };
 const send = () => composerSend("Send");
 
 const menuOf = (...rows) => h("div", { class: "menu specimens-pane " + askMenuClass, role: "menu" }, rows);
-const agentRow = (name, note, attrs) => askMenuRow(avatar(name, true, 24), name, note, attrs);
+const agentRow = (name, note, attrs) => askMenuRow(agentAvatar(name, { size: 24 }), name, note, attrs);
 // talking is a Conversation of threads, with a button for older ones, if any.
 function talking(threads, older = null) {
   const list = conversationThreads();
@@ -138,6 +138,6 @@ export const conversationSpecimens = (section) => [
       ["Read-only", ground(writing("", [], { placeholder: "Read-only: the branch was archived", disabled: true }))], ["Not a member", ground(composerNote("Only members of Acme write here."))]),
     states(["Ask", menuOf(askMenuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "hover" }), agentRow("Reviewer", "Reviews every push"))],
       ["Ask, focus", menuOf(askMenuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "focus" }), agentRow("Reviewer", "Reviews every push"))],
-      ["An @", menuOf(askMenuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), askMenuHeading("People"), askMenuRow(avatar("Noa Levi", false, 24), "Noa Levi", "@noa"))],
+      ["An @", menuOf(askMenuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), askMenuHeading("People"), askMenuRow(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", "@noa"))],
       ["No agents yet", menuOf(askMenuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])),
 ];

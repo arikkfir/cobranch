@@ -51,7 +51,7 @@ button.code-line-number { cursor: pointer; }
 /* Blame: who last changed a line, before its number. Its strip is as strong as the commit is recent among the file's.
    Line=First opens a run of lines from one commit, Line=Branch names the branch that brought it, Line=Rest is empty, and
    Line=Unknown has only the commit's name. */
-.blame { display: flex; flex: none; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 300px; height: 100%; padding-right: var(--space-12); overflow: hidden; }
+.blame { display: flex; flex: none; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 300px; height: 100%; padding-right: var(--space-12); }
 .blame-first { box-shadow: inset 0 1px 0 var(--color-border-default); }
 .code-line:first-child > .blame-first { box-shadow: none; }
 .blame-age { flex: none; width: 3px; height: 100%; background: var(--color-status-info-solid); }

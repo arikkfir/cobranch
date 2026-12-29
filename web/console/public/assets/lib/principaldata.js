@@ -4,9 +4,10 @@
 // shownPrincipal is principal p as the Console shows it, from whichever shape the API named it in (Principal, Actor,
 // Member, Agent): its ID, name and username, its kind (person, agent, or machine for an API key or a job), and for an
 // agent its description and the repository whose /cobranch.yaml declares it, from agent, the organization's own record
-// of it, when the Console holds one. Without a kind of its own, p is an agent when agent is given, a person otherwise.
+// of it, when the Console holds one. Without a kind of its own, p is an agent when agent is given, a person when it is a
+// Member or has a username, which everyone who signs in does, and a machine otherwise.
 export function shownPrincipal(p, agent = null) {
-  const kind = p.kind ? ({ user: "person", agent: "agent" }[p.kind] || "machine") : agent ? "agent" : "person";
+  const kind = p.kind ? ({ user: "person", agent: "agent" }[p.kind] || "machine") : agent ? "agent" : p.username || p.userID ? "person" : "machine";
   return {
     id: p.id || p.userID || p.principalID || null,
     name: p.displayName || p.name || "",
@@ -17,12 +18,13 @@ export function shownPrincipal(p, agent = null) {
   };
 }
 
-// principalKind is the line of a Principal card that says what a shown principal is: a person, or an agent of the
-// organization named orgName, or of the repository whose /cobranch.yaml declares it.
-export function principalKind(shown, orgName) {
-  if (shown.kind === "person") return "Person";
-  if (shown.repositorySlug) return "Agent of repository " + shown.repositorySlug;
-  return orgName ? "Agent of " + orgName : "Agent";
+// cardWords are the words of a Principal card under the name of a shown principal: whose agent it is, the repository's
+// whose /cobranch.yaml declares it or the organization's named orgName, and what it says of itself. A person's card has
+// none.
+export function cardWords(shown, orgName) {
+  if (shown.kind !== "agent") return null;
+  const whose = shown.repositorySlug ? "An agent of repository " + shown.repositorySlug + "." : orgName ? "An agent of " + orgName + "." : null;
+  return [whose, shown.description].filter(Boolean).join(" ") || null;
 }
 
 // principalPath is the Console path, under its root, of a shown principal's page: an agent's in the organization

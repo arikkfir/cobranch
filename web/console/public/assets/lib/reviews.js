@@ -4,7 +4,6 @@ import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { draftedNote, draftsOf } from "./drafts.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
@@ -12,6 +11,7 @@ import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
 import { messageBody } from "./ui/conversation.js";
 import { formField, option, radio, textArea } from "./ui/forms.js";
+import { agentPill } from "./ui/people.js";
 import { pill } from "./ui/status.js";
 
 // The review states as the design system draws them, the same way.
@@ -20,10 +20,10 @@ export const reviewStates = {
   changes_requested: { word: "Changes requested", icon: "circle-alert", tone: "warning", count: "change request" },
   neutral: { word: "Neutral", icon: "message-square", tone: "neutral", count: "comment" },
 };
-// reviewBadge is a review's state as a pill, the same way.
-function reviewBadge(state) {
+// reviewPill is a review's state as a pill, the same way.
+function reviewPill(state) {
   const s = reviewStates[state];
-  return pill(s.tone, s.icon, s.word);
+  return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
 
 // reviewDrafting is the drafting of comments on branch b's changes and replies to its threads, for a viewer who may
@@ -68,12 +68,12 @@ const notPersonTitles = {
 function reviewItem(at, c, r, older) {
   const reviewer = r.reviewer;
   const agent = reviewer && agents.has(reviewer.id);
-  const kind = agent ? h("span", { class: "tag tone-ai" }, icon("sparkles"), "Agent")
-    : r.byPerson ? null : h("span", { class: "tag", title: notPersonTitles[r.reviewerKind] || notPersonTitles.job }, "Not a person");
+  const kind = agent ? agentPill()
+    : r.byPerson ? null : pill("Not a person", { title: notPersonTitles[r.reviewerKind] || notPersonTitles.job });
   return h("li", { class: "review" + (older ? " earlier" : "") },
-    h("div", { class: "review-header" }, reviewer ? principal(reviewer, { size: 24, agent, machine: !r.byPerson })
+    h("div", { class: "review-header" }, reviewer ? principal({ ...reviewer, kind: r.reviewerKind })
       : h("strong", { class: "review-who" }, "A principal since gone"), kind,
-      h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewBadge(r.state)),
+      h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewPill(r.state)),
     r.html ? messageBody(messageNodes(r.html), { class: "review-body" }) : r.body ? h("pre", { class: "review-body" }, r.body) : null);
 }
 

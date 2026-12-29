@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { fact, healthBadge, healths, notesLog, releaseBadge, section } from "./facts.js";
+import { fact, healthWord, healths, notesLog, releaseWord, section } from "./facts.js";
 import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
 import { ghostButton } from "./ui/actions.js";
@@ -16,37 +16,41 @@ const shownObjectCount = 8;
 // reportedResourceCount is how many of a plan's resources a Terraform root's pod reports at most.
 const reportedResourceCount = 500;
 
-// imageStates, bucketStates and terraformStates are each kind's root states as Badge/Quiet draws them.
-const imageStates = { copying: ["info", "Copying"], published: ["success", "Published"], unchanged: ["neutral", "Unchanged"],
-  pending: ["warning", "Would copy"], failed: ["danger", "Failed"] };
-const bucketStates = { publishing: ["info", "Publishing"], published: ["success", "Published"], unchanged: ["neutral", "Unchanged"],
-  pending: ["warning", "Would publish"], failed: ["danger", "Failed"] };
-const terraformStates = { unchanged: ["neutral", "Unchanged"], planned: ["warning", "Planned"], applying: ["info", "Applying"],
-  applied: ["success", "Applied"], destroying: ["info", "Destroying"], destroyed: ["neutral", "Destroyed"], failed: ["danger", "Failed"] };
+// imageStates, bucketStates and terraformStates are each kind's root states as a Status word says them.
+const imageStates = { copying: ["info", "loader-circle", "Copying"], published: ["success", "circle-check", "Published"], unchanged: ["neutral", "minus", "Unchanged"],
+  pending: ["warning", "clock", "Would copy"], failed: ["danger", "circle-x", "Failed"] };
+const bucketStates = { publishing: ["info", "loader-circle", "Publishing"], published: ["success", "circle-check", "Published"], unchanged: ["neutral", "minus", "Unchanged"],
+  pending: ["warning", "clock", "Would publish"], failed: ["danger", "circle-x", "Failed"] };
+const terraformStates = { unchanged: ["neutral", "minus", "Unchanged"], planned: ["warning", "clock", "Planned"], applying: ["info", "loader-circle", "Applying"],
+  applied: ["success", "circle-check", "Applied"], destroying: ["info", "loader-circle", "Destroying"], destroyed: ["neutral", "trash-2", "Destroyed"],
+  failed: ["danger", "circle-x", "Failed"] };
 // destinationStates are what an image root's pod did or found at a destination.
-const destinationStates = { copied: ["success", "Copied"], present: ["neutral", "Already in place"], missing: ["warning", "Missing"],
-  differs: ["warning", "Differs"] };
+const destinationStates = { copied: ["success", "circle-check", "Copied"], present: ["neutral", "minus", "Already in place"], missing: ["warning", "circle-slash", "Missing"],
+  differs: ["warning", "triangle-alert", "Differs"] };
 // objectStates are what a bucket root's pod did to an object or found of it, each with the word its count takes and
 // what a delivery would do about one a dry delivery found.
 const objectStates = {
-  written: { tone: "success", word: "Written", counted: "written" },
-  deleted: { tone: "warning", word: "Deleted", counted: "deleted" },
-  missing: { tone: "warning", word: "Missing", counted: "missing", would: "Write it" },
-  differs: { tone: "warning", word: "Differs", counted: "differ", would: "Write it" },
-  extra: { tone: "warning", word: "Extra", counted: "extra", would: "Delete it" },
-  unchanged: { tone: "neutral", word: "Unchanged", counted: "unchanged" },
+  written: { status: ["success", "circle-check", "Written"], counted: "written" },
+  deleted: { status: ["warning", "trash-2", "Deleted"], counted: "deleted" },
+  missing: { status: ["warning", "circle-slash", "Missing"], counted: "missing", would: "Write it" },
+  differs: { status: ["warning", "triangle-alert", "Differs"], counted: "differ", would: "Write it" },
+  extra: { status: ["warning", "circle-alert", "Extra"], counted: "extra", would: "Delete it" },
+  unchanged: { status: ["neutral", "minus", "Unchanged"], counted: "unchanged" },
 };
 // resourceActions are what a Terraform plan does to a resource; one it deletes and creates, it replaces.
-const resourceActions = { create: ["success", "Create"], update: ["info", "Update"], delete: ["danger", "Delete"], replace: ["warning", "Replace"] };
+const resourceActions = { create: ["success", "plus", "Create"], update: ["info", "pencil", "Update"], delete: ["danger", "trash-2", "Delete"],
+  replace: ["warning", "refresh-cw", "Replace"] };
 // resourceResults are how the apply of a plan ended for a resource.
-const resourceResults = { applied: ["success", "Applied"], failed: ["danger", "Failed"], unreached: ["neutral", "Not reached"] };
+const resourceResults = { applied: ["success", "circle-check", "Applied"], failed: ["danger", "circle-x", "Failed"], unreached: ["neutral", "circle-dashed", "Not reached"] };
 // objectActions are what a root's apply did to an object.
-const objectActions = { created: ["success", "Created"], configured: ["info", "Configured"], unchanged: ["neutral", "Unchanged"],
-  pruned: ["warning", "Pruned"] };
+const objectActions = { created: ["success", "plus", "Created"], configured: ["info", "pencil", "Configured"], unchanged: ["neutral", "minus", "Unchanged"],
+  pruned: ["warning", "trash-2", "Pruned"] };
 // worstFirst are an object's healths, the one a root's card takes first.
 const worstFirst = ["degraded", "missing", "progressing", "unknown", "healthy"];
 
-const badge = (states, state) => statusWord(...(states[state] || ["neutral", capitalized(state)]));
+// unknownStatus is a state the Console doesn't list yet, by the API's name.
+const unknownStatus = (state) => ["neutral", "circle-dashed", capitalized(state)];
+const stateWord = (states, state) => statusWord(...(states[state] || unknownStatus(state)));
 // shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
 const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
 
@@ -83,10 +87,10 @@ function imageCard(r, image, look) {
   const replacedCount = destinations.filter((d) => d.replacedDigest).length;
   const changeCount = destinations.filter((d) => d.state !== "present").length;
   const would = (d) => (d.state === "differs" ? "Replace it" : d.state === "missing" ? "Copy it" : cellNothing());
-  const row = (d) => tableRow([codeCell(d.reference, { cut: true, title: d.reference }), cell(badge(destinationStates, d.state)),
+  const row = (d) => tableRow([codeCell(d.reference, { cut: true, title: d.reference }), cell(stateWord(destinationStates, d.state)),
     dry ? mutedCell(would(d), { title: d.state === "differs" ? "It holds " + d.digest : null })
       : d.replacedDigest ? codeCell(shortDigest(d.replacedDigest), { title: d.replacedDigest }) : cell(cellNothing())]);
-  return card("Image", badge(imageStates, image.state), image.reportedAt,
+  return card("Image", stateWord(imageStates, image.state), image.reportedAt,
     h("div", { class: "facts" }, fact("Source", image.source, true), image.sourceDigest ? fact("Digest", image.sourceDigest, true) : null,
       look && !dry && replacedCount ? fact("Drift", replacedCount + " of " + plural(destinations.length, "tag") + " held another image, and "
         + (replacedCount === 1 ? "was" : "were") + " put back") : null,
@@ -111,15 +115,15 @@ function bucketCard(r, bucket) {
   const changedCount = totalCount - (counts.unchanged || 0);
   const changed = (bucket.objects || []).filter((o) => o.state !== "unchanged");
   const row = (o) => {
-    const st = objectStates[o.state] || { tone: "neutral", word: capitalized(o.state) };
-    return tableRow([codeCell(o.key, { cut: true, title: o.key }), cell(statusWord(st.tone, st.word)), dry ? mutedCell(st.would || cellNothing()) : null]);
+    const st = objectStates[o.state] || { status: unknownStatus(o.state) };
+    return tableRow([codeCell(o.key, { cut: true, title: o.key }), cell(statusWord(...st.status)), dry ? mutedCell(st.would || cellNothing()) : null]);
   };
   const body = tableBody(changed.slice(0, shownObjectCount).map(row));
   const more = changed.length > shownObjectCount ? cardNote([
     h("span", {}, "Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
       + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : "")),
     ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { body.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })], "root-more") : null;
-  return card("Bucket", badge(bucketStates, bucket.state), bucket.reportedAt,
+  return card("Bucket", stateWord(bucketStates, bucket.state), bucket.reportedAt,
     h("div", { class: "facts" }, fact("Source", bucket.source, true),
       fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, true),
       fact("Objects", countsSentence(counts)), dry ? fact("Dry run", "Nothing was written or deleted") : null, dependsOn(r)),
@@ -138,15 +142,15 @@ export const resourceAction = (actions) => (actions.includes("delete") && action
 // resultsSentence counts a plan's resources by how its apply ended for them: 4 planned · 1 applied · 1 failed · 2 not
 // reached.
 export const resultsSentence = (resources) => [resources.length + " planned", ...Object.entries(resourceResults)
-  .map(([result, [, word]]) => [resources.filter((res) => res.result === result).length, word.toLowerCase()])
+  .map(([result, [,, word]]) => [resources.filter((res) => res.result === result).length, word.toLowerCase()])
   .filter(([n]) => n).map(([n, word]) => n + " " + word)].join(" · ");
 
-// resultCell is how the apply ended for a resource, with Terraform's error beneath the badge of one that failed.
-const resultCell = (res) => cell(res.error ? cellLines(badge(resourceResults, res.result), res.error) : res.result ? badge(resourceResults, res.result) : cellNothing());
+// resultCell is how the apply ended for a resource, with Terraform's error beneath the word of one that failed.
+const resultCell = (res) => cell(res.error ? cellLines(stateWord(resourceResults, res.result), res.error) : res.result ? stateWord(resourceResults, res.result) : cellNothing());
 
 // outputsTable is a Terraform root's outputs: each one's name, and its value or that it is sensitive.
 const outputsTable = (outputs) => rootTable("Outputs", "root-outputs", ["Output", "Value"], tableBody(outputs.map((o) => tableRow([codeCell(o.name, { cut: true, title: o.name }),
-  o.sensitive ? cell(statusWord("neutral", "Sensitive")) : codeCell(o.value || cellNothing())]))));
+  o.sensitive ? cell(statusWord("neutral", "lock", "Sensitive")) : codeCell(o.value || cellNothing())]))));
 
 // terraformCard is a Terraform root's card: why it failed, its plan's counts, each resource the plan touches with what
 // it does to it, the names of the attributes it changes and, once its apply ended, how it ended for the resource, and
@@ -157,14 +161,14 @@ function terraformCard(r, terraform) {
   const outputs = terraform.outputs || [];
   const failed = terraform.state === "failed";
   const ended = resources.some((res) => res.result);
-  const row = (res) => tableRow([codeCell(res.address, { cut: true, title: res.address }), cell(badge(resourceActions, resourceAction(res.actions || []))),
+  const row = (res) => tableRow([codeCell(res.address, { cut: true, title: res.address }), cell(stateWord(resourceActions, resourceAction(res.actions || []))),
     codeCell(res.attributes && res.attributes.length ? res.attributes.join(", ") : cellNothing()), ended ? resultCell(res) : null]);
   const meta = !resources.length ? "none touched" : failed && ended ? resultsSentence(resources)
     : failed ? resources.length + " planned · which of them were applied is only in the log"
       : resources.length + (terraform.state === "planned" || terraform.state === "applying" ? " planned" : " touched") + " · the plan’s values are never shown";
   const reason = [r.reason ? capitalized(r.reason).replace(/[.!?]?$/, ".") : "", ended ? "" : "The log says how far the apply got."].filter(Boolean).join(" ");
   const sensitiveCount = outputs.filter((o) => o.sensitive).length;
-  return card("Terraform", badge(terraformStates, terraform.state), terraform.reportedAt,
+  return card("Terraform", stateWord(terraformStates, terraform.state), terraform.reportedAt,
     h("div", { class: "facts" }, failed && reason ? fact("Reason", reason) : null, fact("Plan", planSentence(terraform)), dependsOn(r)),
     section("Resources", meta),
     resources.length ? [rootTable("Resources", ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null], tableBody(resources.map(row))),
@@ -193,8 +197,8 @@ export const objectsSentence = (objects) => [objects.length + " applied", ...wor
 // a torn-down environment's last inventory still holds what it last read of it.
 const objectsTable = (objects) => rootTable("Objects", "root-objects", ["Object", "Kind", "Apply", "Health", "Ready"], tableBody(objects.map((o) => {
   const pruned = o.action === "pruned";
-  return tableRow([codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }), mutedCell(o.kind), cell(o.action ? badge(objectActions, o.action) : cellNothing()),
-    cell(pruned ? cellNothing() : healthBadge(o.health), { title: pruned ? null : o.message || null }), cell(pruned ? cellNothing() : o.readiness || cellNothing())]);
+  return tableRow([codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }), mutedCell(o.kind), cell(o.action ? stateWord(objectActions, o.action) : cellNothing()),
+    cell(pruned ? cellNothing() : healthWord(o.health), { title: pruned ? null : o.message || null }), cell(pruned ? cellNothing() : o.readiness || cellNothing())]);
 })));
 
 // prunedSentence counts the objects of a root that holds none but those its delivery pruned: 3 objects pruned.
@@ -208,7 +212,7 @@ function kubernetesCard(r, e, objects) {
   const held = objects.filter((o) => o.action !== "pruned");
   const worst = worstFirst.find((health) => held.some((o) => (healths[o.health] ? o.health : "unknown") === health));
   const latestDelivery = Math.max(0, ...held.map((o) => o.delivery || 0));
-  return card("Kubernetes", worst ? healthBadge(worst) : null, null,
+  return card("Kubernetes", worst ? healthWord(worst) : null, null,
     h("div", { class: "facts" }, e && e.namespace ? fact("Namespace", e.namespace, true) : null,
       fact("Objects", held.length ? objectsSentence(held) : prunedSentence(objects)), dependsOn(r)),
     section("Objects", held.length ? held.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "") : prunedSentence(objects)),
@@ -226,7 +230,7 @@ function releaseCard(r, objects, ended) {
   const noteText = rel.notes ? null : releaseNoteText(rel, r.state, ended);
   const heldCount = objects.filter((o) => o.action !== "pruned").length;
   return h("section", { class: "card root-card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Release", rel.status ? releaseBadge(rel.status) : null),
+    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Release", rel.status ? releaseWord(rel.status) : null),
       rel.revision ? h("span", { class: "card-meta" }, "revision " + rel.revision) : null),
     h("div", { class: "facts" }, fact("Name", rel.name, true), fact("Namespace", rel.namespace, true), chart ? fact("Chart", chart, true) : null,
       changes.length ? fact("Would change", changesSentence(changes)) : null, dependsOn(r)),

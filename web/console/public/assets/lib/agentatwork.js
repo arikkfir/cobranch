@@ -7,8 +7,8 @@ import { api } from "./api.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
 import { factRow } from "./issue.js";
-import { agentStateBadge } from "./issues.js";
-import { agentStateOf } from "./issueviews.js";
+import { agentStateWord } from "./issues.js";
+import { agentStateOf, agentStates } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
 import { ghostButton, link, showBusy, showReady } from "./ui/actions.js";
@@ -34,7 +34,8 @@ const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: t
 export function agentAtWork({ org, can, path, refresh, fail }, drive) {
   if (!drive) return null;
   const moment = (label, at, who) => factRow(label, h("span", { title: whenExactly(at) }, capitalized(since(at))), " by ", who ? principal(who) : "someone since gone");
-  const { avatar, name } = principalParts(drive.agent, { agent: true, size: 24 });
+  const state = agentStateOf(drive);
+  const { avatar, name } = principalParts(drive.agent, { agent: true, size: 24, state: agentStates[state].avatarState });
   const [act, glyph, word] = waitsForResume(drive) ? ["resume", "play", "Resume"] : ["pause", "pause", "Pause"];
   const button = !directsAgents(can) ? null : ghostButton(word, { size: "xs", glyph, onclick: () => {
     showBusy(button);
@@ -43,7 +44,7 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
   const plan = drive.plans.at(-1);
   return h("section", { class: "card agent-at-work" }, h("header", { class: "card-header" }, avatar, h("h2", { class: "card-title" }, name), button),
     h("div", { class: "facts" },
-      factRow("State", agentStateBadge(agentStateOf(drive))),
+      factRow("State", agentStateWord(state)),
       factRow("Plan", plan ? h("span", {}, messageLink(plan.messageID, "Version " + plan.number), ", " + planWords[plan.state]) : waitsForResume(drive) ? "None yet" : "Being written"),
       drive.task ? factRow("Task", link("#" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" })) : null,
       moment("Assigned", drive.createdAt, drive.assignedBy),
