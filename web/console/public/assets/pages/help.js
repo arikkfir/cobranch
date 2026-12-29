@@ -19,7 +19,7 @@ import { aiButton, changeNote, chooseSegment, dangerButton, destructiveButton, f
   showBusy, settingButton, softButton, tile, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
-import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
+import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
 import { popover } from "../lib/ui/overlay.js";
 import { agentAvatar, personAvatar } from "../lib/ui/people.js";
@@ -72,7 +72,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), shellSpecimens(section), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentenceSpecimens(), shellSpecimens(section), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -180,9 +180,9 @@ function fields() {
     h("div", { class: "specimens-stack specimens-notices" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => notice("success", "Copy it now", "What it is for", el))));
 }
 
-// sentences draws a Sentence whose words can be changed, for as long as the page is open: its name is kept, and its
-// address and its readers are refused.
-function sentences() {
+// sentenceSpecimens draws Sentences whose words can be changed, for as long as the page is open: its name and how its members
+// sign in are kept, and its address and its readers are refused.
+function sentenceSpecimens() {
   const kept = () => new Promise((resolve) => setTimeout(resolve, 1000));
   const refused = (why) => () => kept().then(() => { throw new Error(why); });
   const typed = (label, help) => (value) => formField(label, textField({ size: "l", value, required: true, maxlength: 100 }), help);
@@ -199,15 +199,18 @@ function sentences() {
     if (busy) showBusy(el.querySelector(".button-primary"));
     return el;
   };
+  const providers = { google: "Google", github: "GitHub", okta: "Okta" };
   const address = editableWord("Address", "acme", { code: true, field: typed("Address"), save: kept });
   const refusedSentence = sentence("The organization is at cobranch.example/", address, ".");
   showRefusal(address, "The address stays acme: orchard is taken.");
-  return section("Sentences", "A setting that reads as a sentence: its Editable words are what it is set to, and a press on one opens what changes it, a menu where it is one of a few and a Word panel where it is typed. While it saves it shows what it will be; then a check, for a moment. What is refused goes back to what it was, and says why: in the panel while it is open, and under the sentence once it isn't. A word that its reader can't change is plain.",
-    [["Editable word", "editableWord()"], ["Sentence", "sentence() showRefusal()"], ["Word panel", "wordPanel()"]],
+  return section("Sentences", "A setting that reads as a sentence: its Editable words are what it is set to, and a press on one opens what changes it, a menu where it is one or several of a few, a Word panel where it is typed, and a Dialog where it asks more first. While it saves it shows what it will be; then a check, for a moment. What is refused goes back to what it was, and says why: in the panel while it is open, and under the sentence once it isn't. A word that its reader can't change is plain.",
+    [["Editable word", "editableWord()"], ["Sentence", "sentence() sentences() showRefusal()"], ["Word panel", "wordPanel()"]],
     grid(["Editable word", "Default", "Hover", "Pressed", "Focus", "Saving", "Saved", "Read-only"], [["Words", ...states.map(word(false))], ["Code", ...states.map(word(true))]]),
-    sentence("The organization is ", editableWord("Name", "Acme", { field: typed("Name", "How the organization appears across Cobranch."), save: kept }), ", at cobranch.example/",
+    sentences(sentence("The organization is ", editableWord("Name", "Acme", { field: typed("Name", "How the organization appears across Cobranch."), save: kept }), ", at cobranch.example/",
       editableWord("Address", "acme", { code: true, field: typed("Address", "The old one keeps redirecting here."), save: refused("The address stays acme: that one is taken.") }), ", and ",
-      editableWord("Readers", "only its members", { choices: [["private", "only its members"], ["public", "everyone"]], save: refused("Its readers stay its members: only an Owner opens it to everyone.") }), " may read it."), refusedSentence,
+      editableWord("Readers", "only its members", { choices: [["private", "only its members"], ["public", "everyone"]], save: refused("Its readers stay its members: only an Owner opens it to everyone.") }), " may read it."),
+    sentence("Members sign in with ", editableWord("How members sign in", "Google or GitHub", { picks: Object.entries(providers).map(([id, name]) => ({ id, name, checked: id !== "okta" })), keepOne: true, why: "At least one stays on.",
+      wordsOf: (ids) => new Intl.ListFormat("en-GB", { type: "disjunction" }).format(ids.map((id) => providers[id])), save: kept }), "."), refusedSentence),
     h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do")));
 }
 

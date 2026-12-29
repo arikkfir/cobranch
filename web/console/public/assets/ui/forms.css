@@ -111,7 +111,9 @@
 .option:has(> :disabled) { color: var(--color-fg-disabled); cursor: default; }
 .option-help { grid-column: 2; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
-/* Sentence: a setting read as words, and under them why a change to one was refused. */
+/* Sentences: those of one part of the settings, at the width they read well in. Sentence: a setting read as words, and
+   under them why a change to one was refused. */
+.sentences { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); max-width: 880px; }
 .sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
 .sentence-refusal { display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
