@@ -120,7 +120,7 @@ function choices() {
       const own = (attrs) => build({ chosen, ...attrs });
       return [name + (chosen ? ", on" : ""), own({}), ...heldStates(own)];
     }))),
-    grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#" })))]]),
+    grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#", "data-nav": null })))]]),
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])));
 }
 
