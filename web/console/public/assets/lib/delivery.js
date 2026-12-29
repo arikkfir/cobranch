@@ -9,10 +9,11 @@ import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryRunWord, ended,
 import { icon } from "./icons.js";
 import { newLines, shownLog } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
+import { readsEnd } from "./place.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { candidateParts, duration, ratesLine } from "./runs.js";
-import { endShows, showEnd } from "./scroll.js";
+import { showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
@@ -320,7 +321,7 @@ export function addRootLines(live, lines) {
   const log = live.get(name);
   const { texts } = newLines(log.count, lines);
   if (!texts.length) return;
-  const atEnd = log.el.isConnected && endShows();
+  const atEnd = log.el.isConnected && readsEnd();
   log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(log.count + i + 1, runs)));
   log.count += texts.length;
   if (atEnd) showEnd();

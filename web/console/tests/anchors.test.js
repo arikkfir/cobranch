@@ -18,6 +18,7 @@ class Element {
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), addEventListener() {}, styleSheets: [], documentElement: { dataset: { theme: "light" } } };
 globalThis.window = globalThis;
 globalThis.location = { href: "https://console.test/acme/web/blob/main/a.md", hash: "" };
+globalThis.history = { state: null };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.localStorage = { getItem: () => null, setItem() {} };

@@ -1,6 +1,6 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
-import { arrive, goToPlace } from "./place.js";
+import { arrive, goToPlace, keepPlace } from "./place.js";
 import { inPreview, leavePreview, previewing } from "./preview.js";
 import { drawnProgress, startProgress } from "./progress.js";
 import { base, config, me, unfollow } from "./state.js";
@@ -14,20 +14,25 @@ import { showWelcome } from "../pages/welcome.js";
 // The Console's own paths, which no organization's slug is (orgs.ReservedSlugs), besides those of its pages in the
 // app shell (consolePages).
 const reserved = ["sign-in", "new", "join", "invitations", "me", "authorize"];
-// go navigates within the Console; render draws the page for the path.
+// addressAt is the address of path under the Console's root.
+const addressAt = (path) => base + path.replace(/^\//, "");
+// go navigates within the Console, to the top of the page at path; render draws the page for the path.
 export function go(path, replace) {
-  history[replace ? "replaceState" : "pushState"](null, "", base + path.replace(/^\//, ""));
+  keepPlace();
+  history[replace ? "replaceState" : "pushState"](null, "", addressAt(path));
   show("route");
 }
 // redirect goes to path in place of the address shown, whose page is at path now, and keeps that address's query and
-// fragment, so a link someone kept still opens the tab, the filters and the message it names. A parameter that path's own
-// query sets wins over the address's, and those of spentNames, which path says already, are left out.
+// fragment, so a link someone kept still opens the tab, the filters and the message it names, and the place its page was
+// left at (lib/place.js). A parameter that path's own query sets wins over the address's, and those of spentNames, which
+// path says already, are left out.
 export function redirect(path, ...spentNames) {
   const [pagePath, query = ""] = path.split("?");
   const leftOut = [...new URLSearchParams(query).keys(), ...spentNames];
   const kept = location.search.slice(1).split("&").filter((pair) => pair && !leftOut.includes([...new URLSearchParams(pair).keys()][0]));
   const whole = [query, ...kept].filter(Boolean).join("&");
-  go(pagePath + (whole ? "?" + whole : "") + location.hash, true);
+  history.replaceState(history.state, "", addressAt(pagePath + (whole ? "?" + whole : "") + location.hash));
+  show("route");
 }
 
 // The page views the Console times for the installation's metrics: how long each page took to show and how many
@@ -40,7 +45,7 @@ const views = [];
 // first load, from now for a move inside it. A move that starts while another is in flight, as a redirect does,
 // continues that one's wait. A page that fails to draw reports nothing. A move inside the Console shows a line until
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
-// Every move is an arrival at its address, whose page opens at the part it names (lib/place.js).
+// Every move is an arrival at its address, whose page opens at the part it names, or where it was left (lib/place.js).
 export function show(navigation) {
   arrive();
   const v = view || (view = { navigation, started: navigation === "load" ? 0 : performance.now(), reads: 0 });

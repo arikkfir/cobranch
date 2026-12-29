@@ -94,7 +94,7 @@ function issuesBody(options) {
 }
 
 // keepAddress writes v to the address: what the viewer changed of the view, and the issue its side panel shows.
-const keepAddress = (v, hash = "") => history.replaceState(null, "", base + viewAddress(v.path, v.issueKey, changesOf(v.saved, v.shown, v.q)).slice(1) + hash);
+const keepAddress = (v, hash = "") => history.replaceState(history.state, "", base + viewAddress(v.path, v.issueKey, changesOf(v.saved, v.shown, v.q)).slice(1) + hash);
 
 // change shows v with the definition shown, writing its changes to the address in place of the ones before.
 function change(v, shown) {

@@ -104,15 +104,17 @@ class Element {
 
 // page is the page shown, which shows 600 px of itself: a transcript cardHeight tall at its top and 300 px of other cards
 // under it, as on a narrow window. grow makes the transcript taller, and open shows a page anew, which nothing follows
-// yet.
+// yet: one that its reader comes back to, when place says where they left it.
 let page;
 const scrollListeners = new Set(); // what the document tells that the page scrolled
 const grow = (height) => {
   page.cardHeight += height;
   page.scrollHeight += height;
 };
-const open = (cardHeight) => {
+const open = (cardHeight, place = null) => {
   scrollListeners.clear();
+  history.state = place && { place };
+  arrive();
   page = Object.assign(new ScrolledPage({ height: 300 }), { cardHeight: 0 });
   grow(cardHeight);
 };
@@ -124,11 +126,13 @@ globalThis.document = { getElementById: () => null, createElement: (tag) => new 
 globalThis.window = globalThis;
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light" });
 globalThis.location = { href: "https://console.test/", pathname: "/", search: "", hash: "" };
+globalThis.history = { state: null };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
+const { arrive } = await import("../public/assets/lib/place.js");
 const { transcriptCard } = await import("../public/assets/lib/task.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
@@ -224,11 +228,13 @@ test("a transcript draws what the model thought before what it did", async (t) =
 test("a task that works opens at its newest step, and one that ended at its top", async (t) => {
   const cases = [
     { name: "running", state: "running", scrollCount: 1, cursorCount: 1 },
+    { name: "running, where its reader left it at its end", state: "running", place: { scrollTop: 700, atEnd: true }, scrollCount: 1, cursorCount: 1 },
+    { name: "running, but back where its reader left it above its end", state: "running", place: { scrollTop: 700, atEnd: false }, scrollCount: 0, cursorCount: 1 },
     { name: "succeeded", state: "succeeded", scrollCount: 0, cursorCount: 0 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      open(1000);
+      open(1000, c.place);
       const el = await drawn(c.state, [call("a", "shell", { command: "make" })]);
       assert.equal(el.scrollCount, c.scrollCount);
       assert.equal(named(el, "terminal-cursor").length, c.cursorCount);
@@ -243,10 +249,11 @@ test("a working task's page follows its newest step until the viewer scrolls up"
     { name: "scrolled up and back to the end", cardHeight: 1000, scroll: [200, 400], want: 500 },
     { name: "scrolled up with the end still in view", cardHeight: 590, scroll: [100, 50], want: 50 },
     { name: "scrolled down to what is under the transcript", cardHeight: 1000, scroll: [650], want: 650 },
+    { name: "going back to a place it is still too short for", cardHeight: 1000, place: { scrollTop: 900, atEnd: false }, scroll: [400], want: 400 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      open(c.cardHeight);
+      open(c.cardHeight, c.place);
       const { card, task } = await drawnCard("running", [call("a", "shell", { command: "make" })]);
       for (const top of c.scroll) page.scrollTo({ top });
       // A step comes, 100 px tall.

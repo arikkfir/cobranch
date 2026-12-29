@@ -1,28 +1,37 @@
-// The part of a page that its address names by a fragment, the ID of the part: a branch's reviews (#reviews), a file's
-// changes (#file-2). A page opens there, and a link to a part of the page shown goes there, without drawing it again.
+// Where on its page the reader is: the part that the address names by a fragment, the ID of the part, as a branch's
+// reviews (#reviews) or a file's changes (#file-2), and the place they left a page at, which Back and Forward take them
+// back to. A page opens at its part, else at the place it was left at, else at its top, where a link starts; and a link to
+// a part of the page shown goes there, without drawing it again.
 //
 // What an address names opens each time the reader arrives at it, and once. A page that draws itself again, as it does
 // after an action on it, is no arrival, and doesn't take the reader back to it.
+//
+// The place is in the entry that the browser's history has for the address (history.state), so whoever writes over that
+// entry keeps its state.
 //
 // Other fragments are others' to open: a message's and a thread's (lib/pane.js, lib/diff.js), a file's lines (lib/code.js)
 // and a rendered document's heading (lib/markdown.js), none of which is a part of the page by its ID alone.
 //
 // It imports only lib/scroll.js, which imports nothing.
 
-import { onScroll, reveal, scrollTop, shows } from "./scroll.js";
+import { endShows, onScroll, reveal, scrollTop, setAnchored, setScrollTop, shows } from "./scroll.js";
 
-// settleMillis is how long, in milliseconds, a page that has drawn waits for its part, and keeps its place there while
-// the parts above it draw, as a description does in its frame.
+// settleMillis is how long, in milliseconds, a page that has drawn waits for its part, or to be as tall as the place it
+// was left at, and keeps to it while the parts above it draw, as a description does in its frame.
 const settleMillis = 5000;
+// restMillis is how long, in milliseconds, the page stands still before its place is kept: a browser refuses to write
+// its history many times a second.
+const restMillis = 200;
 
 // arrival is the reader's last move to an address: the Console's first load, a link, Back, Forward or a redirect. A
 // module that opens what an address names keeps the arrival it did so in, to do it once in each. settled is whether the
-// page has stopped going to its part.
-export let arrival = { settled: true };
+// page has stopped going to its part or to its place; place is where it was left, how far it was scrolled (scrollTop) and
+// whether its end showed (atEnd), or null when it is new to the reader, or its address names a part of it.
+export let arrival = { settled: true, place: null };
 // page is the page the shell shows: its main element, and its address when it opened, without the fragment; null from
 // an arrival until its page opens.
 let page = null;
-// stopWatching lets go of the page that is going to its part.
+// stopWatching lets go of the page that is going to its part or its place.
 let stopWatching = () => {};
 
 // openers holds what shows a part that its page may hide or fold, by the part.
@@ -32,19 +41,54 @@ export const setOpener = (part, open) => openers.set(part, open);
 
 const addressOfPage = () => location.pathname + location.search;
 
+// namesPart is whether the address names something of its page. A message or a thread is its conversation's, beside the
+// page.
+const namesPart = () => /^#(?!(?:message|thread)-)./.test(location.hash);
+
+// keepPlaces has the Console, and not the browser, take the reader back to where they left a page: the browser would
+// do so before the page has drawn. The place is kept as the page comes to rest, since Back leaves the address first and
+// tells after.
+export function keepPlaces() {
+  history.scrollRestoration = "manual";
+  let resting = 0;
+  onScroll(() => {
+    clearTimeout(resting);
+    resting = setTimeout(keepPlace, restMillis);
+  });
+}
+
+// keepPlace keeps where the page shown is with its address. A page that is still going to its place has it kept.
+export function keepPlace() {
+  if (!page || !arrival.settled || !shows(page.main)) return;
+  history.replaceState({ ...history.state, place: { scrollTop: scrollTop(), atEnd: endShows() } }, "");
+}
+
 // arrive says that the reader moved to the address shown, whose page isn't drawn yet: the one before it, which may still
 // show, is no longer where they are.
 export function arrive() {
   stopWatching();
-  arrival = { settled: !location.hash };
+  const place = namesPart() ? null : history.state?.place ?? null;
+  arrival = { settled: !place && !namesPart(), place };
   page = null;
 }
+
+// settle ends the page's way to its part or its place: its reader scrolled, or a module brought what the address names
+// into view by itself.
+export function settle() {
+  arrival.settled = true;
+  stopWatching();
+}
+
+// holdsPlace is whether the page is going back to a place that its reader left above its end. While it is short, its end
+// shows, and what follows the end of a log or a transcript that grows would take it there.
+export const holdsPlace = () => !arrival.settled && arrival.place !== null && !arrival.place.atEnd;
+// readsEnd is whether the reader reads the page's end, where a log that grows keeps them.
+export const readsEnd = () => !holdsPlace() && endShows();
 
 // partOf is the part of main, a page's main element, that the address names, whether it shows or not; null when the page
 // has none.
 function partOf(main) {
-  const id = location.hash.slice(1);
-  const part = id && !/^(message|thread)-/.test(id) ? document.getElementById(id) : null;
+  const part = namesPart() ? document.getElementById(location.hash.slice(1)) : null;
   return part && main.contains(part) ? part : null;
 }
 
@@ -54,19 +98,11 @@ export function placeIn(main) {
   return part && shows(part) ? part : null;
 }
 
-// openAtPlace opens the page that draws into main. The page of an arrival opens at the part its address names, once that
-// shows, and goes to it again as the page grows, until the reader scrolls or settleMillis pass since the page drew. It
-// answers whether the page is at its part already.
-export function openAtPlace(main) {
-  stopWatching();
-  page = { main, address: addressOfPage() };
-  if (arrival.settled) return false;
-  let part = null, atPart = false, top = 0, timer = 0;
-  const settle = () => { arrival.settled = true; stopWatching(); };
+// toPart takes main's page to the part its address names, once that shows: go goes there, atPart says whether it is there
+// already, and left whether its reader has scrolled away. sizes is the observer that has the page go there again.
+function toPart(main, sizes) {
+  let part = null, atPart = false, top = 0;
   const go = () => {
-    // The shell holds a page back until it draws (lib/swap.js).
-    if (!main.childNodes.length || !shows(main)) return;
-    timer ||= setTimeout(settle, settleMillis);
     const named = partOf(main);
     if (!named) return;
     if (named !== part) {
@@ -83,19 +119,52 @@ export function openAtPlace(main) {
   };
   // A page opens at its top, so a scroll before its part shows is its reader's, who reads it already. Later, the page's
   // own scrolls leave the part where it was put in the window; its reader's move it.
-  const scrolledByReader = () => atPart ? shows(part) && Math.abs(part.getBoundingClientRect().top - top) > 1
-    : shows(main) && scrollTop() > 0;
-  const unhear = onScroll(() => { if (scrolledByReader()) settle(); });
-  const sizes = new ResizeObserver(go);
+  const left = () => atPart ? shows(part) && Math.abs(part.getBoundingClientRect().top - top) > 1 : scrollTop() > 0;
+  return { go, left, atPart: () => atPart };
+}
+
+// toPlace takes the page back to where it was left, or to its end while it is shorter than that. A page that gets
+// shorter takes its end up with it, which isn't its reader's scroll.
+function toPlace(place) {
+  let top = 0; // where the page was put: it opens at its top
+  const go = () => {
+    top = place.scrollTop;
+    setScrollTop(top);
+    top = scrollTop();
+  };
+  const left = () => Math.abs(scrollTop() - top) > 1 && !(scrollTop() < top && endShows(1));
+  return { go, left, atPart: () => false };
+}
+
+// openAtPlace opens the page that draws into main. The page of an arrival opens at the part its address names, or at the
+// place it was left at, and goes there again as it grows, until the reader scrolls or settleMillis pass since it drew. It
+// answers whether the page is at its part already.
+export function openAtPlace(main) {
+  stopWatching();
+  page = { main, address: addressOfPage() };
+  if (arrival.settled) return false;
+  let timer = 0;
+  const sizes = new ResizeObserver(() => go());
+  const way = arrival.place ? toPlace(arrival.place) : toPart(main, sizes);
+  const go = () => {
+    // The shell holds a page back until it draws (lib/swap.js).
+    if (!main.childNodes.length || !shows(main)) return;
+    timer ||= setTimeout(settle, settleMillis);
+    way.go();
+  };
+  const unhear = onScroll(() => { if (shows(main) && way.left()) settle(); });
+  // The browser would hold what shows of a page still as it draws, and so move the page off its place.
+  if (arrival.place) setAnchored(false);
   stopWatching = () => {
     sizes.disconnect();
     unhear();
     clearTimeout(timer);
+    setAnchored(true);
     stopWatching = () => {};
   };
   sizes.observe(main);
   go();
-  return atPart;
+  return way.atPart();
 }
 
 // goToPlace brings the part that the address names into view on the page shown, and answers whether that page has it: a

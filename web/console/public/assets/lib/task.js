@@ -13,6 +13,7 @@ import { h } from "./dom.js";
 import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, shownTask, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
+import { holdsPlace } from "./place.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { redirect } from "./router.js";
@@ -162,7 +163,8 @@ export function spendCard(t, turns, calls) {
 // agent ran and what they printed, and every other step as a card between them. Its steps are read a page at a time from the API and then from
 // its stream while t works. Its header stays in view, with how many turns t took and what it spent, and Follow while t
 // hasn't ended. A task that works opens at its newest step and keeps it in view (Following) until the viewer scrolls
-// up or opens a step. Scrolling back to the end, or Follow, takes them there again. Its assigner, org.principals.manage
+// up or opens a step, unless they come back to a place above its end. Scrolling back to the end, or Follow, takes them
+// there again. Its assigner, org.principals.manage
 // and its repository's readers read it; anyone else sees a note that says so. A step that names the commit t works at
 // links its page in t's repository of org.
 export function transcriptCard(t, org) {
@@ -172,7 +174,7 @@ export function transcriptCard(t, org) {
   const drawn = new Map();
   let task = t;
   let readable = null;
-  let following = activeTask(t);
+  let following = activeTask(t) && !holdsPlace();
   let stopWatching = null; // stops watchScroll, while it watches
   const list = terminal();
   const meta = h("span", {});
@@ -207,7 +209,7 @@ export function transcriptCard(t, org) {
         return;
       }
       const end = el.getBoundingClientRect().bottom, shown = viewport(), top = scrollTop();
-      const now = followsEnd(following, { endInView: end > shown.top && end - shown.bottom < 24, atPageEnd: endShows(1), top, lastTop });
+      const now = holdsPlace() ? following : followsEnd(following, { endInView: end > shown.top && end - shown.bottom < 24, atPageEnd: endShows(1), top, lastTop });
       lastTop = top;
       if (now !== following) setFollowing(now);
     });

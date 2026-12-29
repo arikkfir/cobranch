@@ -381,7 +381,7 @@ function blameButton(path, at, f, rows, source) {
     button.setAttribute("aria-pressed", String(want));
     button.title = want ? "Hide who last changed each line" : "Show who last changed each line";
     button.replaceChildren(...(want ? ["Blame", icon("x")] : ["Blame"]));
-    history.replaceState(null, "", location.pathname + (want ? "?blame" : "") + location.hash);
+    history.replaceState(history.state, "", location.pathname + (want ? "?blame" : "") + location.hash);
   };
   button.addEventListener("click", () => set(!on));
   if (new URLSearchParams(location.search).has("blame")) set(true);
@@ -489,7 +489,7 @@ function linePicker(path, at, branch, f, can, again) {
     range = [Math.min(from, n), Math.max(from, n)];
     [start, end].forEach((line, i) => showValue(line, range[i]));
     drawn.mark(range);
-    history.replaceState(null, "", linesAnchor(...range));
+    history.replaceState(history.state, "", linesAnchor(...range));
   };
   // The marked lines come into view once the page shows them, which it does only after the calls that draw it: until
   // then, each frame looks again, for up to two seconds.

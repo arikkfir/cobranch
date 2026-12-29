@@ -1,8 +1,10 @@
 // Tests of lib/place.js, which brings the part of a page that its address names by a fragment, such as a branch's reviews
 // (#reviews) or a file's changes (#file-2), into view: once each time the reader arrives at the address, and in place,
-// without drawing the page again, for a link to a part of the page shown. Each test opens its pages through the router and
-// the shell, as a browser does. Run with `node --test web/console/tests/`.
+// without drawing the page again, for a link to a part of the page shown. A page without one opens where its reader left
+// it, on Back, Forward and a reload, and at its top by a link. Each test opens its pages through the router and the shell,
+// as a browser does. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import "./support/dom.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
@@ -21,7 +23,19 @@ const addressing = (to) => {
   Object.assign(location, { href, pathname, search, hash });
 };
 addressing("/");
-globalThis.history = { state: null, replaceState: (state, title, to) => addressing(to), pushState: (state, title, to) => addressing(to) };
+// The browser's history: its entries, each an address and its state, and the index of the one shown.
+let entries = [{ address: "/", state: null }], shownIndex = 0;
+globalThis.history = {
+  get state() { return entries[shownIndex].state; },
+  replaceState(state, title, address = entries[shownIndex].address) {
+    entries[shownIndex] = { address, state };
+    addressing(address);
+  },
+  pushState(state, title, address) {
+    entries = [...entries.slice(0, ++shownIndex), { address, state }];
+    addressing(address);
+  },
+};
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const stored = new Map(); // what this browser keeps, by key
 globalThis.localStorage = { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) };
@@ -84,40 +98,50 @@ globalThis.fetch = async (url) => {
 const { repoPages } = await import("../public/assets/lib/assets.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { foldedFiles } = await import("../public/assets/lib/folds.js");
-const { go, render, show } = await import("../public/assets/lib/router.js");
+const { keepPlaces, readsEnd } = await import("../public/assets/lib/place.js");
+const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
 let sections; // answers what a branch's page shows, each time it draws
 let drawnCount = 0; // how many times a branch's page drew
-repoPages.set("branches", { nav: { label: "Branches", order: 1 }, default: () => { drawnCount++; return sections(); } });
-repoPages.set("commits", { nav: { label: "Commits", order: 2 }, default: () => [part("commits")] });
+let heldSections = null; // what a page waits for to draw, once the shell has it
+repoPages.set("branches", { nav: { label: "Branches", order: 1 }, default: async () => { drawnCount++; await heldSections; return sections(); } });
+repoPages.set("commits", { nav: { label: "Commits", order: 2 }, default: async () => { await heldSections; return [part("commits")]; } });
 
 // part is a part of a page, top pixels down it.
 function part(id, { top = 900, hidden = false } = {}) {
   return Object.assign(document.createElement("section"), { id, top, hidden });
 }
 const main = () => app.querySelector("main");
-// loaded is the Console's first load at address, whose page shows what drawnSections answers.
-async function loaded(address, drawnSections) {
+// loaded is the Console's load at address, whose page shows what drawnSections answers: its first, or a reload, which the
+// browser's history has state for.
+async function loaded(address, drawnSections, state = null) {
   app.replaceChildren();
   observers.clear();
   scrolled = new ScrolledPage({ height: 3000 });
   sections = drawnSections;
-  addressing(address);
+  history.replaceState(state, "", address);
   show("load");
   await drawn();
 }
-// linked is a link followed to address, and cameBack Back or Forward to it, or a link to a fragment, each of which the
-// browser follows by itself and says so with popstate.
+// linked is a link followed to address; cameTo an address new to the reader that the browser goes to by itself, as it does
+// for a link to a fragment, and stepped so many entries of its history back or forward: it says both with popstate.
 async function linked(address) {
   go(address);
   await drawn();
 }
-async function cameBack(address) {
-  addressing(address);
+async function cameTo(address) {
+  history.pushState(null, "", address);
+  listeners.popstate();
+  await drawn();
+}
+async function stepped(count) {
+  shownIndex += count;
+  addressing(entries[shownIndex].address);
   listeners.popstate();
   await drawn();
 }
 // The first page builds the shell, which names what scrolls it; each test puts a page of its own in its place.
 await loaded("/acme/web/branches/x", () => []);
+keepPlaces();
 
 test("a page opens at the part its address names", async (t) => {
   const cases = [
@@ -191,7 +215,7 @@ test("a page drawn again at the address shown goes to its part no more", async (
   const cases = [
     { name: "once its reader scrolled", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
     { name: "once it has long been drawn", first: () => loaded(reviewed, sections), then: () => mock.timers.tick(5000), want: 0 },
-    { name: "after a link to the part, in place", first: () => loaded("/acme/web/branches/x", sections).then(() => cameBack(reviewed)), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
+    { name: "after a link to the part, in place", first: () => loaded("/acme/web/branches/x", sections).then(() => cameTo(reviewed)), then: () => scrolled.scrollTo({ top: 300 }), want: 0 },
     { name: "but for one still opening", first: () => loaded(reviewed, sections), then() {}, want: 900 },
     { name: "but for a link to its address, which arrives there again", first: () => loaded(reviewed, sections), then: () => scrolled.scrollTo({ top: 300 }), again: () => linked(reviewed), want: 900 },
   ];
@@ -227,7 +251,7 @@ test("a move to a part of the page shown brings it into view and draws nothing",
       scrolled.scrollTo({ top: 40 });
       await c.before?.();
       drawnCount = 0;
-      await cameBack(c.to);
+      await cameTo(c.to);
       assert.deepEqual({ drawnCount, top: scrolled.scrollTop }, c.want);
     });
   }
@@ -239,11 +263,58 @@ test("Back to a part of the page left draws that page, though the next one still
   held = promise;
   await linked("/acme/web/commits");
   assert.ok(document.getElementById("reviews"), "the page left shows until the next one draws");
-  await cameBack("/acme/web/branches/x#reviews");
+  await cameTo("/acme/web/branches/x#reviews");
   resolve();
   held = null;
   await drawn();
   assert.deepEqual({ reviews: !!document.getElementById("reviews"), commits: !!document.getElementById("commits"), top: scrolled.scrollTop }, { reviews: true, commits: false, top: 900 });
+});
+
+test("the browser leaves its reader's place to the Console, which has pages to draw first", () => {
+  assert.equal(history.scrollRestoration, "manual");
+});
+
+test("a page opens where its reader left it", async (t) => {
+  const page = "/acme/web/branches/x", next = "/acme/web/commits";
+  // rested has the page stand still at top until its place is kept.
+  const rested = (top) => {
+    scrolled.scrollTo({ top });
+    mock.timers.tick(200);
+  };
+  // scrolledBefore has the reader move to another page by move, and scroll the one before it, which shows until the other
+  // has read its repository and drawn.
+  const scrolledBefore = async (move) => {
+    const reads = Promise.withResolvers(), draws = Promise.withResolvers();
+    [held, heldSections] = [reads.promise, draws.promise];
+    await move();
+    rested(500);
+    reads.resolve();
+    await drawn();
+    rested(400);
+    draws.resolve();
+    held = heldSections = null;
+    await drawn();
+  };
+  const cases = [
+    { name: "on Back from a link, clicked as soon as it scrolled", moves: [() => scrolled.scrollTo({ top: 700 }), () => linked(next), () => stepped(-1)], want: 700 },
+    { name: "on Forward", moves: [() => linked(next), () => rested(400), () => stepped(-1), () => stepped(1)], want: 400 },
+    { name: "at its top, below which it had been", moves: [() => rested(700), () => rested(0), () => linked(next), () => scrolled.scrollTo({ top: 300 }), () => stepped(-1)], want: 0 },
+    { name: "on Back to its first tab", moves: [() => rested(700), () => linked(page + "?tab=changes"), () => stepped(-1)], want: 700 },
+    { name: "on a reload", moves: [() => rested(700), () => loaded(page, sections, history.state)], want: 700 },
+    { name: "beside a message that its conversation opens", from: page + "#message-m1", moves: [() => rested(700), () => linked(next), () => stepped(-1)], want: 700 },
+    { name: "at an address that leads on to its new one", moves: [() => rested(700), () => linked(next), () => stepped(-1), async () => { redirect("/acme/web/branches/y"); await drawn(); }], want: 700 },
+    { name: "whatever its reader did to the page before it, which still showed", moves: [() => rested(700), () => linked(next), () => scrolledBefore(() => stepped(-1))], want: 700 },
+    { name: "but at its top by a link", moves: [() => rested(700), () => linked(next), () => linked(page)], want: 0 },
+    { name: "at its top on Forward, though the page before it was scrolled while it still showed", moves: [() => scrolledBefore(() => linked(next)), () => stepped(-1), () => stepped(1)], want: 0 },
+    { name: "but at the part its address names, which wins", from: page + "#reviews", moves: [() => rested(300), () => linked(next), () => stepped(-1)], want: 900 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      await loaded(c.from ?? page, () => [part("reviews"), part("message-m1")]);
+      for (const move of c.moves) await move();
+      assert.equal(scrolled.scrollTop, c.want);
+    });
+  }
 });
 
 test("a page outside the shell opens at its top, and stays where it is read as it draws again", async () => {
@@ -255,6 +326,80 @@ test("a page outside the shell opens at its top, and stays where it is read as i
   render();
   await drawn();
   assert.equal(scrolled.scrollTop, 120);
+});
+
+// The place is in the state of the address's entry, which a change of the address in place would otherwise drop.
+test("whoever writes over the address shown keeps its state", () => {
+  const assets = new URL("../public/assets/", import.meta.url);
+  const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !path.startsWith("vendor/"));
+  const written = modules.flatMap((path) => [...readFileSync(new URL(path, assets), "utf8").matchAll(/history\.replaceState\(.*/g)].map(([call]) => ({ path, call })));
+  assert.ok(written.length > 0);
+  assert.deepEqual(written.filter(({ call }) => !/^history\.replaceState\((history\.state,|\{ \.\.\.history\.state,)/.test(call)), []);
+});
+
+// A page that draws in steps is shorter at first than it was, and what draws above its reader's place moves it.
+test("a page goes back to its place as it draws", async (t) => {
+  // Each page shows 600 of its pixels, so one of 800 is scrolled to 200 at most.
+  const cases = [
+    { name: "as far as it is tall", then() {}, want: 200 },
+    { name: "once it is tall enough", then: () => grown(3000), want: 700 },
+    { name: "again as the parts above it draw", then: async () => { await grown(3000); scrolled.scrollTop = 1100; await drawn(); }, want: 700 },
+    { name: "though it gets shorter meanwhile", then: async () => { scrolled.scrollHeight = 700; scrolled.scrollTo({ top: 200 }); await grown(3000); }, want: 700 },
+    { name: "unless its reader scrolled", then: async () => { scrolled.scrollTo({ top: 90 }); await grown(3000); }, want: 90 },
+    { name: "unless it has long been drawn", then: async () => { mock.timers.tick(5000); await grown(3000); }, want: 200 },
+    { name: "and keeps that place, though its reader left before it was as tall", then: async () => { await linked("/acme/web/commits"); scrolled.scrollHeight = 3000; await stepped(-1); }, want: 700 },
+  ];
+  const grown = async (height) => {
+    scrolled.scrollHeight = height;
+    await drawn();
+  };
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      await loaded("/acme/web/branches/x", () => [part("reviews")]);
+      scrolled.scrollTo({ top: 700 });
+      await linked("/acme/web/commits");
+      scrolled.scrollHeight = 800;
+      await stepped(-1);
+      await c.then();
+      assert.equal(scrolled.scrollTop, c.want);
+    });
+  }
+});
+
+test("a page's scroll anchoring is off only while it goes back to its place", async () => {
+  await loaded("/acme/web/branches/x#reviews", () => [part("reviews")]);
+  assert.equal(scrolled.style.overflowAnchor, "");
+  await loaded("/acme/web/branches/x", () => [part("reviews")]);
+  scrolled.scrollTo({ top: 700 });
+  await linked("/acme/web/commits");
+  assert.equal(scrolled.style.overflowAnchor, "");
+  await stepped(-1);
+  assert.equal(scrolled.style.overflowAnchor, "none");
+  scrolled.scrollTo({ top: 500 });
+  assert.equal(scrolled.style.overflowAnchor, "");
+});
+
+// A log that grows keeps whoever reads the page's end there (lib/run.js, lib/delivery.js).
+test("readsEnd", async (t) => {
+  const cases = [
+    { name: "a page opened by a link, short until its log fills", moves: [() => linked("/acme/web/commits")], want: true },
+    { name: "a page on its way back to a place above its end", top: 700, moves: [() => linked("/acme/web/commits"), () => stepped(-1)], want: false },
+    { name: "a page on its way back to its end", top: 2400, moves: [() => linked("/acme/web/commits"), () => stepped(-1)], want: true },
+    { name: "a page back at its place, whose reader scrolled on to its end", top: 700, moves: [() => linked("/acme/web/commits"), () => stepped(-1), () => scrolled.scrollTo({ top: 100 }), () => scrolled.scrollTo({ top: 200 })], want: true },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      await loaded("/acme/web/branches/x", () => [part("reviews")]);
+      if (c.top) scrolled.scrollTo({ top: c.top });
+      scrolled.scrollHeight = c.top ? 3000 : 800;
+      const [leave, ...others] = c.moves;
+      await leave();
+      scrolled.scrollHeight = 800;
+      scrolled.scrollTo({ top: 200 });
+      for (const move of others) await move();
+      assert.equal(readsEnd(), c.want);
+    });
+  }
 });
 
 test("a file's changes show, unfolded, each time the reader arrives at them", async (t) => {
@@ -275,10 +420,10 @@ test("a file's changes show, unfolded, each time the reader arrives at them", as
     { name: "a file Not viewed hides", shown: "not-viewed", viewed: secondViewed, moves: [], want: atIt },
     { name: "a file With comments leaves out", shown: "with-comments", viewed: {}, moves: [], want: atIt },
     { name: "a file viewed, which its page folds", shown: "all", viewed: secondViewed, moves: [], want: atIt },
-    { name: "on Back from another page", shown: "not-viewed", viewed: secondViewed, moves: [() => linked("/acme/web/commits"), () => cameBack(secondFile)], want: atIt },
+    { name: "on Back from another page", shown: "not-viewed", viewed: secondViewed, moves: [() => linked("/acme/web/commits"), () => cameTo(secondFile)], want: atIt },
     { name: "by another link to them", shown: "not-viewed", viewed: secondViewed, moves: [() => linked("/acme/web/commits"), () => linked(secondFile)], want: atIt },
-    { name: "in place, by a link to a file hidden", from: changes, shown: "not-viewed", viewed: secondViewed, moves: [() => cameBack(secondFile)], want: atIt, drawnCount: 1 },
-    { name: "in place, by a link to a file folded", from: changes, shown: "all", viewed: secondViewed, moves: [() => cameBack(secondFile)], want: atIt, drawnCount: 1 },
+    { name: "in place, by a link to a file hidden", from: changes, shown: "not-viewed", viewed: secondViewed, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
+    { name: "in place, by a link to a file folded", from: changes, shown: "all", viewed: secondViewed, moves: [() => cameTo(secondFile)], want: atIt, drawnCount: 1 },
     { name: "but not as the page draws again once it is read", shown: "not-viewed", viewed: secondViewed,
       moves: [() => mock.timers.tick(5000), async () => { render(); await drawn(); }], want: { showing: false, folded: true, top: 0 } },
     { name: "but not for another file", from: changes + "#file-1", shown: "not-viewed", viewed: secondViewed, moves: [], want: { showing: false, folded: true, top: 0 } },
