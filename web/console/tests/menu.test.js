@@ -174,7 +174,6 @@ test("what is open goes on from what its page drew in its button's place", () =>
   const drawn = Object.assign(secondaryButton("Sort: name"), { left: 300, top: 100, offsetWidth: 100, offsetHeight: 32 });
   sort.replaceWith(drawn);
   handOver(drawn);
-  fire(window, "resize");
   assert.deepEqual([shown().style.left, shown().style.top, drawn.getAttribute("aria-expanded"), sort.getAttribute("aria-expanded")], ["300px", "136px", "true", "false"]);
   fire(drawn, "pointerdown");
   assert.ok(shown(), "a press on it is no press elsewhere");

@@ -361,7 +361,7 @@ function conditionPanel(v, anchor, n, property) {
     conditions.splice(state.n, state.placed ? 1 : 0, ...(c ? [c] : []));
     state.placed = Boolean(c);
     change(v, withConditions(v, conditions));
-    if (old) handOver(v.filters.openerOf(state.placed ? state.n : -1));
+    handOver(old ? v.filters.openerOf(state.placed ? state.n : -1) : anchor);
   };
   const draw = () => body.replaceChildren(conditionHead(v, state, apply, draw), ...conditionValues(v, state, apply));
   draw();

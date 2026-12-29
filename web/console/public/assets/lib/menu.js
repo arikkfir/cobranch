@@ -61,7 +61,7 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
     const by = box || shown.anchor;
     if (by.isConnected) place(el, by, align);
   };
-  const shown = { el, anchor, close, focusWithin, hovered: focusOn === "none" };
+  const shown = { el, anchor, close, focusWithin, stand, hovered: focusOn === "none" };
 
   if (box) el.style.width = box.offsetWidth + "px";
   showPopover(el, anchor);
@@ -97,6 +97,7 @@ export function handOver(next) {
   open.anchor.setAttribute("aria-expanded", "false");
   open.anchor = next;
   next.setAttribute("aria-expanded", "true");
+  open.stand();
 }
 
 // pressed is what a key does while el is open from anchor. Escape closes it, and only it, and leave hands the focus back.
