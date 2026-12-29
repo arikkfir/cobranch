@@ -38,13 +38,18 @@ test("remember puts what the viewer opens first among a section's items", async 
   await t.test("each organization's section has its own, ten at most", () => {
     const org = organization(), other = organization();
     for (let n = 1; n <= 12; n++) remember(org, "things", item(String(n)));
-    assert.equal(JSON.parse(localStorage.getItem("cobranch.recent." + org.id + ".things")).length, 10);
+    assert.equal(JSON.parse(localStorage.getItem("cobranch.recent.2." + org.id + ".things")).length, 10);
     assert.deepEqual(titles(other), []);
+  });
+  await t.test("what the sidebar kept, under its own key, is no item", () => {
+    const org = organization();
+    localStorage.setItem("cobranch.recent." + org.id + ".things", JSON.stringify([{ key: "1", label: "ACME-1", href: "/acme/issues/ACME-1" }]));
+    assert.deepEqual(titles(org), []);
   });
   await t.test("what this browser kept of another shape is no item", () => {
     const org = organization();
     for (const kept of ["not JSON", '{"key":"1"}', '[null, {"key": 1, "href": "/"}, {"key": "1"}]']) {
-      localStorage.setItem("cobranch.recent." + org.id + ".things", kept);
+      localStorage.setItem("cobranch.recent.2." + org.id + ".things", kept);
       assert.deepEqual(titles(org), []);
     }
   });

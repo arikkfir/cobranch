@@ -86,7 +86,7 @@ test("this browser remembers what a page showed", async (t) => {
       for (const [path, body] of Object.entries(parts)) answers["/orgs/" + org.slug + path] = body;
       await move(org, page, sub);
       state.unfollow();
-      const remembered = JSON.parse(localStorage.getItem("cobranch.recent." + org.id + "." + page) ?? "[]");
+      const remembered = JSON.parse(localStorage.getItem("cobranch.recent.2." + org.id + "." + page) ?? "[]");
       assert.partialDeepStrictEqual(remembered, want ? [want] : []);
       assert.equal(remembered.length, want ? 1 : 0);
     });

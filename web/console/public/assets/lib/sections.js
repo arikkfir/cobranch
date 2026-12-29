@@ -21,8 +21,9 @@ const sectionKey = (org, part) => org.slug + "/" + part;
 // failed, and the read in flight; undefined before the first.
 export const sectionEntry = (org, part) => sections.entry(sectionKey(org, part));
 
-// recentKey is where this browser keeps the items of an organization's section the viewer opened last.
-const recentKey = (org, part) => "cobranch.recent." + org.id + "." + part;
+// recentKey is where this browser keeps the items of an organization's section the viewer opened last. Its 2 keeps out
+// what the sidebar kept under "cobranch.recent.", items of another shape that the menus' rows can't draw.
+const recentKey = (org, part) => "cobranch.recent.2." + org.id + "." + part;
 
 // recent is the items of an organization's section the viewer opened last in this browser, the last first.
 function recent(org, part) {
