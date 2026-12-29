@@ -10,7 +10,7 @@ const { currentHref, shellOf } = await import("../public/assets/lib/island.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const state = await import("../public/assets/lib/state.js");
 for (const page of ["", "activity", "agents", "artifacts", "issues", "new", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
-const { standsTail } = await import("../public/assets/pages/org/repos.js");
+const { repoItem, standsTail } = await import("../public/assets/pages/org/repos.js");
 
 const everything = ["org.read", "issues.read", "repos.create"];
 const noa = { id: "u1", username: "noa", displayName: "Noa Levi", emails: [{ email: "noa@acme.test" }] };
@@ -243,9 +243,14 @@ test("how a repository stands, at the end of its row", async (t) => {
     { name: "its main passes", stands: { mainStatus: "passing", lastPushAt: pushed(30) }, want: "main passing" },
     { name: "nothing to say, a day after a push", stands: { mainStatus: "none", lastPushAt: pushed(1) }, want: null },
     { name: "nothing for a week", stands: { mainStatus: "none", lastPushAt: pushed(8) }, want: "quiet" },
-    { name: "nobody pushed to it yet", stands: {}, want: "quiet" },
+    { name: "nobody pushed to it yet, a day after it was made", stands: { createdAt: pushed(1) }, want: null },
+    { name: "nobody pushed to it in the week since it was made", stands: { createdAt: pushed(8) }, want: "quiet" },
   ];
   for (const { name, stands, want } of cases) {
     await t.test(name, () => { const tail = standsTail(stands); assert.equal(tail?.textContent ?? tail, want); });
   }
+  await t.test("by what the API says of it", () => {
+    const { createdAt, lastPushAt } = repoItem({ slug: "acme" }, { slug: "web", visibility: "private", createdAt: "2026-12-01T09:00:00Z", summary: { lastPushAt: "2026-12-02T09:00:00Z" } });
+    assert.deepEqual([createdAt, lastPushAt], ["2026-12-01T09:00:00Z", "2026-12-02T09:00:00Z"]);
+  });
 });

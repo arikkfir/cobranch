@@ -37,18 +37,19 @@ export const nav = { label: "Repositories", order: 20, icon: "folder-git-2", sho
 // default model picked from its README, or else a folder; who may read it, an icon and its word; and what its summary says
 // of how it stands (standsTail).
 export const repoItem = (org, r) => ({ key: r.slug, href: base + org.slug + "/" + r.slug, icon: r.summary?.icon || "folder-git-2",
-  visibility: [visibilityIcon(r.visibility), visibilities[r.visibility].name], mainStatus: r.summary?.mainStatus, working: !!r.summary?.working, lastPushAt: r.summary?.lastPushAt });
+  visibility: [visibilityIcon(r.visibility), visibilities[r.visibility].name], mainStatus: r.summary?.mainStatus, working: !!r.summary?.working, lastPushAt: r.summary?.lastPushAt, createdAt: r.createdAt });
 
-// quietMillis is how long after its last push a repository with no status counts as quiet.
+// quietMillis is how long after its last push, or after it was made while it has none, a repository with no status counts
+// as quiet.
 const quietMillis = 7 * 24 * 3600 * 1000;
 // standsTail is how a repository stands at the end of its row, by what matters most of it: that its main fails, that a job
 // or a delivery of any of its branches runs, that its main passes, or that nobody pushed to it lately.
-export function standsTail({ mainStatus, working, lastPushAt }) {
+export function standsTail({ mainStatus, working, lastPushAt, createdAt }) {
   const says = (status, words) => statusWord(mainStatuses[status].tone, mainStatuses[status].icon, words, { size: "s" });
   if (mainStatus === "failing") return says("failing", "main failing");
   if (working || mainStatus === "running") return says("running", "running");
   if (mainStatus === "passing") return says("passing", "main passing");
-  return Date.now() - Date.parse(lastPushAt) < quietMillis ? null : "quiet";
+  return Date.now() - Date.parse(lastPushAt ?? createdAt) < quietMillis ? null : "quiet";
 }
 
 // reposPath is the API's path of the organization's repositories.
