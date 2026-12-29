@@ -37,10 +37,10 @@ export function writerOf(org, a, opts = {}) {
 }
 
 // taskOf is the task an artifact was written in, as a link to it, such as #16, whose tooltip names the branch it came
-// from; or that branch alone, as an icon; null where it names neither.
-export function taskOf(org, a) {
+// from; or that branch alone, as an icon, as for a visitor, who can't open a task; null where it names neither.
+export function taskOf(org, a, { visitor = false } = {}) {
   const on = a.branch ? "on branch " + a.branch : null;
-  if (a.taskNumber && a.agent) return link("#" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "", title: ["Written in task #" + a.taskNumber, on].filter(Boolean).join(", ") });
+  if (a.taskNumber && a.agent && !visitor) return link("#" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "", title: ["Written in task #" + a.taskNumber, on].filter(Boolean).join(", ") });
   return on ? icon("git-branch", "Written " + on) : null;
 }
 
@@ -71,8 +71,9 @@ const passes = {
 // page's address keeps them: the words once their typing pauses, since a browser limits how often an address may change.
 export function filteredArtifacts(artifacts, { audience, menus, actions, draw }) {
   const query = new URLSearchParams(location.search);
-  // A filter without a value is none.
-  for (const name of Object.keys(passes)) if (!query.get(name)) query.delete(name);
+  // A filter without a value is none, and so is one whose value no control offers, since nothing would say that it filters.
+  const offered = { kind: Object.keys(kinds), repository: [], mine: [], access: [], ...Object.fromEntries(menus.map(({ name, choices }) => [name, choices.map(({ value }) => value)])) };
+  for (const name of Object.keys(passes)) if (!query.get(name) || (offered[name] && !offered[name].includes(query.get(name)))) query.delete(name);
   const left = h("div");
   const chosenIn = (menu) => menu.choices.find((c) => c.value === query.get(menu.name));
   const show = () => {
