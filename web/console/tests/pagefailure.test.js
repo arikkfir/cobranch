@@ -49,15 +49,16 @@ test("what a move to a page that can't show leaves", async (t) => {
     { name: "the page's own read isn't allowed", path: "/acme/things", fails: { "/orgs/acme/things": 403 }, want: "This page didn’t load. Refused", label: "Things" },
     { name: "the page fails by itself", path: "/acme/broken", fails: {}, want: "This page didn’t load. The Console couldn’t draw it.", label: "Broken" },
     { name: "what the page shows isn't there", path: "/acme/things", fails: { "/orgs/acme/things": 404 }, want: nothing, label: "Things" },
+    { name: "home doesn't answer", path: "/", fails: { "/home": 0 }, want: outOfReach, label: "Home", trail: "Home" },
     { name: "no such organization", path: "/nowhere/web", fails: {}, want: nothing, label: "nowhere/web" },
     { name: "no such repository", path: "/acme/nothing", fails: {}, want: nothing, label: "nothing" },
     { name: "a page that drew part of what it shows keeps it", path: "/acme/half", fails: { "/orgs/acme/things": 503 }, want: "Drawn", label: "Half" },
   ];
-  for (const { name, path, fails, want, label } of cases) {
+  for (const { name, path, fails, want, label, trail = "Acme" + label } of cases) {
     await t.test(name, async () => {
       Object.assign(statuses, fails);
       await moveTo(path);
-      assert.deepEqual([says(), crumbs()], [want, "Acme" + label]);
+      assert.deepEqual([says(), crumbs()], [want, trail]);
       assert.equal(document.title, label + " · Cobranch");
     });
   }

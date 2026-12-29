@@ -187,9 +187,12 @@ export function frame({ org, can, crumbs, subject, head }) {
 }
 
 // frameAddress draws the shell for a page that nothing names but its address, under org, where the viewer acts with can,
-// or under no organization, and answers what frame does.
-export const frameAddress = (org, can) => frame({ org, can, subject: null,
-  crumbs: [...(org ? [{ label: org.name, href: base + org.slug }] : []), { label: location.pathname.slice(base.length), code: true }] });
+// or under no organization, and answers what frame does. The Console's root is Home, as its page says, and no organization's.
+export function frameAddress(org, can) {
+  const address = location.pathname.slice(base.length);
+  const crumbs = address ? [...(org ? [{ label: org.name, href: base + org.slug }] : []), { label: address, code: true }] : [{ label: "Home" }];
+  return frame({ org, can, crumbs, subject: null });
+}
 
 // frameAgain draws the shell for what stands in the place of a page that can't show, and answers its main element, with
 // org and can: under that page's own breadcrumbs once its address drew them, or else under the organization shown last;
