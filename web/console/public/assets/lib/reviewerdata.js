@@ -2,10 +2,7 @@
 // repository's Settings › Reviewers and a branch's page): how a reviewer's patterns and the repositories it takes read,
 // the body its form sends, how a required reviewer's check and a person's or an agent's review of a branch's head
 // stand, and which change requests are only advice.
-import { capitalized, plural } from "./format.js";
-
-// andList joins names as a sentence lists them: "A", "A and B", "A, B and C".
-export const andList = (names) => names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+import { andList, capitalized, plural } from "./format.js";
 
 // repositoryCount names a number of repositories.
 const repositoryCount = (n) => n === 1 ? "1 repository" : n + " repositories";

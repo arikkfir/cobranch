@@ -21,7 +21,7 @@ export const nav = { label: "Activity", order: 5, icon: "history", inMenu: "alwa
 // allowed keeps the activity to members: a visitor reads no agent, task or member.
 export const allowed = (can) => can("org.read");
 export const crumbs = [{ label: "Activity" }];
-export const view = "organization";
+export const view = "organization.activity";
 
 export const heading = () => pageHeading({ title: "Activity", description: "What needs you, what the agents are doing, and what happened" });
 

@@ -122,6 +122,9 @@ export function latestIssueOrder(a, b) {
   const changedAt = (i) => Date.parse(i.updatedAt) || 0;
   return closed(a) - closed(b) || changedAt(b) - changedAt(a);
 }
+// issueItem is an issue as one of the latest of the section Issues (lib/sections.js), which its status and the time it last
+// changed order.
+export const issueItem = (org, i) => ({ key: String(i.number), identifier: i.identifier, title: i.title, href: base + issuePath(org, i).slice(1), status: i.status, updatedAt: i.updatedAt });
 // issuesPath is the API's path of an organization's issues, or with groups of how many there are by status, that
 // filter shows, with the query's other parameters.
 export function issuesPath(org, { filter, groups, ...query } = {}) {

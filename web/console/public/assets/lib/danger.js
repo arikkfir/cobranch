@@ -1,6 +1,6 @@
 // What can't be undone, as a page offers it: a card whose button opens a dialog that asks for a name
-// typed out before it does it. An organization's and a repository's Danger zones and an archived branch's Delete for
-// good draw theirs with these.
+// typed out before it does it. A repository's Danger zone and an archived branch's Delete for good draw theirs with
+// these, and an organization's General opens the dialog from its foot.
 
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";

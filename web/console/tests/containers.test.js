@@ -1,10 +1,10 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
-// sentence, a Lead sentence, which says something else in place, a Cover card and a Panel; that a line which is cut says
-// the whole of it in its tooltip, and shows a link in it that the keyboard reaches; and what a form's failure shows of an
-// error, in which tone, and that the element its page placed stays the one it shows. Run with
-// `node --test web/console/tests/`.
+// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a
+// Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card and a Panel; that
+// a line which is cut says the whole of it in its tooltip, and shows a link in it that the keyboard reaches; and what a
+// form's failure shows of an error, in which tone, and that the element its page placed stays the one it shows. Run
+// with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -12,8 +12,8 @@ import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue, notice,
-  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue,
+  notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -45,6 +45,10 @@ for (const { name, drawn, markup } of [
       `<div class="empty-state-action">${retry().outerHTML}</div></div>` },
   { name: "an Empty state alone in a card", drawn: emptyCard("bot", "No agents yet", "Make one."), markup: `<section class="card">${emptyState("bot", "No agents yet", "Make one.").outerHTML}</section>` },
   { name: "Ways forward", drawn: waysForward(h("i"), h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
+  { name: "a Settings card", drawn: settingsCard({ title: "Models" }, h("i"), null), markup: `<section class="card settings-card"><header class="settings-card-header"><div class="settings-card-text"><h2 class="settings-card-title">Models</h2></div></header><i></i></section>` },
+  { name: "a Settings card of all it may hold", drawn: settingsCard({ title: "Going public", about: ["What ", h("i"), " finds."], actions: [null, retry()], foot: "It asks first.", footAction: retry() }, [h("b"), h("s")]),
+    markup: `<section class="card settings-card"><header class="settings-card-header"><div class="settings-card-text"><h2 class="settings-card-title">Going public</h2><p class="settings-card-about">What <i></i> finds.</p></div>` +
+      `<div class="settings-card-actions">${retry().outerHTML}</div></header><b></b><s></s><footer class="settings-card-foot"><p>It asks first.</p>${retry().outerHTML}</footer></section>` },
   { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-note">No file yet.</p>` },
   { name: "a card's note that a card sets apart", drawn: cardNote(["No agent yet.", h("a", { href: "/agents" }, "Make one")], "activity-none"),
     markup: `<p class="card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },

@@ -105,6 +105,21 @@
 .card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
 .card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
+/* Settings card: one part of the settings, with more room around what it says than another card has, since it is all that its
+   page shows. */
+.settings-card { gap: var(--space-20); padding: var(--space-28); }
+.settings-card-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12) var(--space-14); }
+.settings-card-text { display: grid; flex: 1 1 min(280px, 100%); gap: var(--space-4); min-width: 0; }
+.settings-card-title { margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
+.settings-card-about { max-width: 680px; margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.settings-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.settings-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12) var(--space-16); padding-top: var(--space-16); border-top: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.settings-card-foot > p { flex: 1 1 min(280px, 100%); margin: 0; }
+.settings-card > .status-sentence { padding: 0; }
+@media screen and (max-width: 767px) {
+  .settings-card { padding: var(--space-20) var(--space-16); }
+}
+
 /* Well: a sunken part of a card, or of a notice, where it is on the surface, for words or lines apart from the rest. */
 .well { margin: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .well-code { color: var(--color-fg-default); font: var(--text-code-regular); white-space: pre-wrap; }

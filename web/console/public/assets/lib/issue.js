@@ -1,4 +1,4 @@
-// An issue in full, as its page (pages/org/issues.js) and the side panel beside a view of issues (lib/issuepanel.js)
+// An issue in full, as its page (lib/issuepage.js) and the side panel beside a view of issues (lib/issuepanel.js)
 // show it: what they read of it, and its parts. Its header, description, properties, relations, branches and activity
 // are each built from what was read, and save each change at once, from the version read.
 
