@@ -10,9 +10,15 @@ const restTimeout = 100, leaveTimeout = 200; // how long a mouse rests on a butt
 
 let open = null; // what is open now: { el, anchor, close, focusWithin, stand, hovered, redraw }, anchor the button or the link it stands by, hovered while a hover alone holds it open
 
-// closeMenu closes what is open now, if anything.
+// askCount counts what the viewer asked for: that something opens, stays open or closes, a dialog, another page. The last
+// one wins over a press whose rows are still read (toggleOver). A mouse that rests on a button or leaves it asks nothing.
+let askCount = 0;
+
+// closeMenu closes what is open now, if anything, for what the viewer asked for since: whatever covers the page or takes
+// its place calls it, open menu or not.
 export function closeMenu() {
-  if (open) open.close();
+  askCount++;
+  open?.close();
 }
 
 // closeMenuIn closes what is open where it opened from in holder, which is about to go. The focus in it goes back to what
@@ -60,7 +66,7 @@ const stopsOf = (el) => [...el.querySelectorAll("a[href], button, select, input,
 // that opened under a resting mouse; a panel's first stop does. onClose hears it close, however it does, told whether
 // Escape closed it.
 export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null, ...room } = {}) {
-  closeMenu();
+  open?.close();
   const listening = new AbortController();
   const listen = (target, type, heard) => target.addEventListener(type, heard, { capture: true, signal: listening.signal });
   // What the mouse crosses, unseen, from anchor to a menu that opened as it rested there, which would close meanwhile.
@@ -77,6 +83,7 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   };
   const leave = (escaped) => {
     const isFocusHere = holds(document.activeElement) || document.activeElement === document.body;
+    askCount++;
     close(escaped);
     if (isFocusHere) shown.anchor.focus({ preventScroll: true });
   };
@@ -95,11 +102,12 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   stand();
   open = shown;
   anchor.setAttribute("aria-expanded", "true");
-  listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
+  listen(document, "pointerdown", (e) => { if (!holds(e.target)) closeMenu(); });
   listen(document, "focusin", (e) => {
     if (!holds(e.target)) {
       if (!shown.hovered) close(); // the mouse alone holds one that it opened, wherever the focus goes, as to a page that shows
     } else if (el.contains(e.target)) {
+      if (shown.hovered) askCount++;
       shown.hovered = false; // its viewer is in it now, and no mouse closes it
       bridge?.remove(); // nor crosses to it, and what lies under the bridge is the page's again
     }
@@ -163,18 +171,15 @@ function pressed(e, el, anchor, leave) {
   }
 }
 
-// pressCount counts what was asked to open or close by other than a hover, so that the last one wins.
-let pressCount = 0;
-
 // toggleOver opens what build answers from anchor, or closes it when it is open from there. build may answer a promise of
 // it, for one whose rows are read first, and nothing, for one that can't open. It is given redraw, which has it answer
 // again, for as long as what it answered is open, and shows that in its place (replaceRows): what is read once its menu
 // opened calls it as it comes. isWanted, where given, is asked as it is about to open, whether it still should: unless
-// given, for as long as nothing else was pressed.
+// given, for as long as the viewer asked for nothing else.
 export function toggleOver(anchor, build, { isWanted, ...options } = {}) {
   if (!isWanted) {
-    const press = ++pressCount;
-    isWanted = () => press === pressCount;
+    const ask = ++askCount;
+    isWanted = () => ask === askCount;
   }
   if (open?.anchor === anchor) return closeMenu();
   const draw = (show) => {

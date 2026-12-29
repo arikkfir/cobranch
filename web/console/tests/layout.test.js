@@ -11,7 +11,7 @@ const { frame, nameCrumb, pageHeading, recrumb, showMove, showPanel } = await im
 const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { go } = await import("../public/assets/lib/router.js");
 const state = await import("../public/assets/lib/state.js");
-const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
+const { menu, menuButton, menuItem } = await import("../public/assets/lib/ui/overlay.js");
 for (const page of ["", "artifacts", "issues", "repos", "settings"]) orgPages.set(page, await import("../public/assets/pages/org/" + (page || "index") + ".js"));
 
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read"], viewerIssuePermissions: ["issues.read"] };
@@ -51,6 +51,19 @@ test("a press of a link says at once where it leads, and the page follows once i
   assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Issues"]]);
   release();
   await settled(); // the API of this test has no organization, which the Console says before the next one draws
+});
+
+test("a move wins over a menu of the island whose rows are still read", async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const ask = menuButton(h("button", {}, "Ask an agent"), () => promise);
+  app.querySelector(".island").append(ask);
+  ask.click();
+  moveTo("/acme/issues");
+  page("Issues").draws();
+  resolve([menuItem("Designer")]);
+  await settled();
+  assert.deepEqual(openMenus(), []);
+  ask.remove();
 });
 
 test("the island, and what has it, stay as the page changes", () => {
