@@ -173,6 +173,19 @@ test("the last choice still checked stays, and says why, where one must", () => 
   assert.deepEqual(saved, [["b"], ["a"]]);
 });
 
+test("a choice that must stay as it is does nothing, and says why, whatever else is picked", () => {
+  let saved = null;
+  opened(choicesButton(secondaryButton("Roles"), [{ ...choices[0], why: "Acme keeps an Owner." }, choices[1]], (added, removed) => { saved = [added, removed].map((list) => list.map(({ id }) => id)); }));
+  const whys = () => rows().map((row) => [row.getAttribute("aria-checked"), row.querySelector(".menu-item-why")?.textContent ?? null]);
+  press("a");
+  assert.deepEqual(whys(), [["true", "Acme keeps an Owner."], ["false", null]]);
+  press("b");
+  press("a");
+  assert.deepEqual(whys(), [["true", "Acme keeps an Owner."], ["true", null]]);
+  pressOutside();
+  assert.deepEqual(saved, [["b"], []]);
+});
+
 test("a value of several choices says those checked, and those picked while they save", async () => {
   const saving = Promise.withResolvers();
   const button = choicesValue({ choices: choices.slice(0, 2), save: () => saving.promise, empty: "None", name: "Labels" });
