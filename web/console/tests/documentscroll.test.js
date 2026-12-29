@@ -78,6 +78,13 @@ test("what scrolls on a screen is whole on paper", () => {
   assert.deepEqual(whole.sort(), [".code-lines", ".delivery-roots > nav", ".diff-lines", ".document-table", ".issues-board", ".issues-groups", ".message-body pre", ".message-body table", ".tab-bar", ".table", ".terminal-answer", ":where(.document) pre"]);
 });
 
+test("a board is as high on paper as its cards, wherever a screen gives it a height", () => {
+  const heights = (these) => these.filter(({ selectorText, declarations }) => selectorText.endsWith(":has(.issues-board)") && "height" in declarations).map(({ selectorText, declarations }) => [selectorText, declarations.height]);
+  const onPaper = heights(printed), onScreen = heights(rules).filter(([, height]) => height !== "auto");
+  assert.ok(onScreen.length > 0);
+  assert.deepEqual(onPaper, onScreen.map(([selector]) => [selector, "auto"]));
+});
+
 test("an issue's side panel, which lies over a narrow window's page, lies over none on paper", () => {
   const fixing = blocksOf(sourceOf("pages/org/issues.css")).filter((block) => /\.issue-panel \{ position: fixed/.test(block));
   assert.deepEqual(fixing.map((block) => block.slice(0, block.indexOf("{")).trim()), ["@media screen and (max-width: 1100px)"]);

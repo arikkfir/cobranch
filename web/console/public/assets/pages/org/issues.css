@@ -99,9 +99,13 @@
   .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }
-/* On paper, which scrolls nowhere, the groups and the board show as far as it goes, and the side panel follows them. */
+/* On paper, which scrolls nowhere, the groups and the board show as far as it goes, a board as high as its cards, and what
+   follows them on the page comes after, the side panel too. */
 @media print {
   .issues-groups, .issues-board { overflow: visible; }
   .issues-body { flex-direction: column; align-items: stretch; }
+  .issues-view-content:has(> .issues-board) { display: block; flex: none; } /* in a row, a card that goes to the next sheet lies over what follows */
+  .issues-body:has(.issues-board) { height: auto; }
+  .epic-section > .issues-body:has(.issues-board) { height: auto; }
   .issue-panel { position: static; width: auto; max-height: none; }
 }
