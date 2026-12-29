@@ -1,4 +1,4 @@
-import { artifactSubject, readArtifacts, showArtifact, titleOf } from "../../lib/artifact.js";
+import { artifactItem, artifactSubject, readArtifacts, showArtifact, titleOf } from "../../lib/artifact.js";
 import { accessCell, artifactHref, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
@@ -27,7 +27,7 @@ export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, 
 async function artifactItems({ org }) {
   const path = "/orgs/" + org.slug + "/artifacts";
   const { artifacts: list, tag } = await readArtifacts(path);
-  return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" })),
+  return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => artifactItem(org, a)),
     follow: [[path, tag]] };
 }
 

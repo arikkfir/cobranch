@@ -15,7 +15,7 @@ import { putChildren } from "../../lib/issuegroups.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visiting } from "../../lib/organization.js";
 import { go } from "../../lib/router.js";
-import { remember } from "../../lib/sidebar.js";
+import { remember } from "../../lib/sections.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { card, cardBody, cardFooter, emptyCard, factsOf, failure, notice } from "../../lib/ui/containers.js";

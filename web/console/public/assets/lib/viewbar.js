@@ -22,7 +22,7 @@ import { readTagged } from "./live.js";
 import { closeMenu, popover } from "./menu.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
-import { readSectionAgain } from "./sidebar.js";
+import { readSectionAgain } from "./sections.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";

@@ -1,5 +1,5 @@
 // What reads answered, by key, for the parts of a page the Console draws again on every page, such as the sidebar's
-// sections (lib/sidebar.js) and a tab bar's counts (lib/tabs.js): a part draws at once what its read last answered,
+// sections (lib/sections.js) and a tab bar's counts (lib/tabs.js): a part draws at once what its read last answered,
 // and, until a read of its own first settles, nothing, so it draws once, as it is, never one thing and then another.
 //
 // It imports nothing of the browser's, so its tests run in Node (web/console/tests/reads.test.js).

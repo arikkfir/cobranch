@@ -18,7 +18,7 @@ import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
 import { go } from "./router.js";
 import { visibilityPill, visiting } from "./organization.js";
-import { remember } from "./sidebar.js";
+import { remember } from "./sections.js";
 import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { card, cardNote, cardSection, emptyCard, fact, factsOf, failure, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
@@ -38,6 +38,9 @@ export async function readArtifacts(path) {
   artifacts.forEach(knowTitle);
   return { artifacts, tag };
 }
+
+// artifactItem is artifact a as a sub item of the section Artifacts (lib/sections.js): it opens the artifact's page.
+export const artifactItem = (org, a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" });
 
 // reading is the read of the artifact the page shows, and whether the viewer reads its repository, which its subject
 // starts and its body takes, so the two make one call each: { key, read, repo }.
@@ -249,7 +252,7 @@ export async function showArtifact(org, main, can, id) {
     { label: "Artifacts", href: base + org.slug + "/" + repo.slug + "/artifacts" }, { label: a.title }]
     : [orgCrumb, { label: "Artifacts", href: base + org.slug + "/artifacts" }, { label: a.title }]);
   const visitor = visiting(org);
-  if (!visitor) remember(org, "artifacts", { key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" });
+  if (!visitor) remember(org, "artifacts", artifactItem(org, a));
   const askedVersion = Number(new URLSearchParams(location.search).get("version")) || 0;
   const path = "/orgs/" + org.slug + "/artifacts/" + a.id;
   let v;

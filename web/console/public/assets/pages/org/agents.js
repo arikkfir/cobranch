@@ -1,5 +1,5 @@
 import { api } from "../../lib/api.js";
-import { agentCrumbs, agentPage, newAgent, showAgent, workingTask } from "../../lib/agent.js";
+import { agentCrumbs, agentItem, newAgent, showAgent, workingTask } from "../../lib/agent.js";
 import { readAgents } from "../../lib/agents.js";
 import { tabPages } from "../../lib/assets.js";
 import { agentSubject } from "../../lib/chat.js";
@@ -71,6 +71,3 @@ async function agentItems({ org, again }) {
     pulsing: ids.has(a.id) })),
     follow: [read.follow, ...(running ? [[runningPath, running.tag]] : [])] };
 }
-
-// agentItem is agent a as a sub item of the sidebar's Agents: it opens the agent's page.
-export const agentItem = (org, a) => ({ key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });

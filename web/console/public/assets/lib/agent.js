@@ -13,7 +13,7 @@ import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
 import { opensCard, principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
-import { remember } from "./sidebar.js";
+import { remember } from "./sections.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
 import { card, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
@@ -69,6 +69,8 @@ export const retiredWord = (a) => a.retiredAt ? statusWord("neutral", "archive",
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
 // agentCrumbs are the breadcrumbs after the organization's that lead to the page of the agent of id, by its name.
 export const agentCrumbs = (org, id, name) => [{ label: "Agents", href: base + org.slug + "/agents" }, { label: name, href: agentPage(org, id) }];
+// agentItem is agent a as a sub item of the section Agents (lib/sections.js): it opens the agent's page.
+export const agentItem = (org, a) => ({ key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
 
 // agentCell is the cell of a table that names agent a of org: its avatar beside its name over line, all a link to its
 // page that opens its card. state is its avatar's, on a page that shows who works.
@@ -188,7 +190,7 @@ export async function showAgent(org, main, can, id) {
   ]);
   const tasks = data.tasks.map((t) => shownTask(t));
   nameCrumb(main, { label: a.name });
-  if (!a.retiredAt) remember(org, "agents", { key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
+  if (!a.retiredAt) remember(org, "agents", agentItem(org, a));
   const refresh = () => showAgent(org, main, can, id);
   const working = tasks.filter(workingTask);
   main.replaceChildren(agentHeader(org, a, can, tasks, refresh),
