@@ -8,7 +8,7 @@ import { showPopover } from "./popovers.js";
 const edge = 8; // between what opens and the window's edges
 const restTimeout = 100, leaveTimeout = 200; // how long a mouse rests on a button that opens on a hover, and how long after it left the menu stays
 
-let open = null; // what is open now: { el, anchor, close, focusWithin, stand, hovered, redraw }, anchor the button or the link it stands by
+let open = null; // what is open now: { el, anchor, close, focusWithin, stand, hovered, redraw }, anchor the button or the link it stands by, hovered while a hover alone holds it open
 
 // closeMenu closes what is open now, if anything.
 export function closeMenu() {
@@ -87,11 +87,14 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   open = shown;
   anchor.setAttribute("aria-expanded", "true");
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
-  listen(document, "focusin", (e) => { if (!holds(e.target)) close(); });
+  listen(document, "focusin", (e) => {
+    if (!holds(e.target)) close();
+    else if (el.contains(e.target)) shown.hovered = false; // its viewer is in it now, and no mouse closes it
+  });
   listen(document, "keydown", (e) => pressed(e, el, shown.anchor, leave));
   let leaving = 0;
   listen(document, "pointerover", (e) => {
-    if (open.hovered && !holds(e.target) && !el.contains(document.activeElement)) leaving ||= setTimeout(close, leaveTimeout);
+    if (open.hovered && !holds(e.target)) leaving ||= setTimeout(() => { if (shown.hovered) close(); }, leaveTimeout);
     else leaving = clearTimeout(leaving);
   });
   listen(window, "resize", stand);
@@ -146,8 +149,8 @@ function pressed(e, el, anchor, leave) {
 // toggleOver opens what build answers from anchor, or closes it when it is open from there. build may answer a promise of
 // it, for one whose rows are read first, and nothing, for one that can't open. It is given redraw, which has it answer
 // again, for as long as what it answered is open, and shows that in its place (replaceRows): what is read once its menu
-// opened calls it as it comes.
-export function toggleOver(anchor, build, options) {
+// opened calls it as it comes. isWanted, where given, is asked as it is about to open, whether it still should.
+export function toggleOver(anchor, build, { isWanted = () => true, ...options } = {}) {
   if (open?.anchor === anchor) return closeMenu();
   const draw = (show) => {
     const built = build(redraw);
@@ -156,7 +159,7 @@ export function toggleOver(anchor, build, options) {
   };
   const redraw = () => { if (open?.redraw === redraw) draw((el) => { if (open?.redraw === redraw) replaceRows(el); }); };
   draw((el) => {
-    if (!anchor.isConnected || open?.anchor === anchor) return;
+    if (!anchor.isConnected || open?.anchor === anchor || !isWanted()) return;
     openOver(el, anchor, options);
     open.redraw = redraw;
   });
@@ -177,20 +180,22 @@ function replaceRows(drawn) {
 
 // opens makes anchor, a button, open what build answers (toggleOver): on a click, which Enter, Space and a touch are too,
 // and on the arrows where it opens a menu. With hover, it also opens while a mouse rests on the button, without taking
-// the focus or the place of one that opened otherwise, and closes once the mouse left them both; a click then keeps it
-// open. A busy button opens nothing.
+// the focus or the place of one that opened otherwise or has the focus, and closes once the mouse left them both; a click
+// then keeps it open. A busy button opens nothing.
 //
 // Where anchor is a link, a click and Enter lead to its page, and its menu opens on the arrows, on a hover, and on a
 // finger's first tap, since no finger hovers: the next one leads there, as one of the menu's rows does.
 export function opens(anchor, build, { hover = false, ...options } = {}) {
-  let resting = 0, isTapped = false;
+  let resting = 0; // the timer of a mouse that rests on anchor, until it leaves, or a press or a key asks for more
+  let isTapped = false;
   const isLink = anchor.tagName === "A";
   const isOpen = () => open?.anchor === anchor;
-  const toggle = (focusOn) => { if (anchor.getAttribute("aria-busy") !== "true") toggleOver(anchor, build, { ...options, focusOn }); };
+  const toggle = (focusOn, isWanted) => { if (anchor.getAttribute("aria-busy") !== "true") toggleOver(anchor, build, { ...options, focusOn, isWanted }); };
+  const endRest = () => { resting = clearTimeout(resting); };
   anchor.setAttribute("aria-expanded", "false");
   if (isLink) anchor.addEventListener("pointerdown", (e) => { isTapped = e.pointerType !== "mouse"; });
   anchor.addEventListener("click", (e) => {
-    clearTimeout(resting);
+    endRest();
     if (isLink) {
       const isFirstTap = isTapped && e.detail !== 0 && !isOpen(); // a click whose detail is 0 is the keyboard's
       isTapped = false;
@@ -201,17 +206,18 @@ export function opens(anchor, build, { hover = false, ...options } = {}) {
       e.preventDefault();
       e.stopPropagation(); // the router follows a link whatever became of its click
     }
-    if (!isOpen() || !open.hovered) return toggle("first");
-    open.hovered = false;
-    open.focusWithin("first");
+    if (isOpen() && open.hovered) open.focusWithin("first");
+    else toggle("first");
   });
   anchor.addEventListener("keydown", (e) => {
     if (isOpen() || anchor.getAttribute("aria-haspopup") !== "menu" || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     e.preventDefault();
+    endRest();
     toggle(e.key === "ArrowUp" ? "last" : "first");
   });
   if (!hover) return anchor;
-  anchor.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") resting = setTimeout(() => { if (!open || (open.hovered && !isOpen())) toggle("none"); }, restTimeout); });
-  anchor.addEventListener("pointerleave", () => clearTimeout(resting));
+  const mayHover = () => Boolean(resting) && (!open || (open.hovered && !isOpen()));
+  anchor.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") resting = setTimeout(() => { if (mayHover()) toggle("none", mayHover); }, restTimeout); });
+  anchor.addEventListener("pointerleave", endRest);
   return anchor;
 }

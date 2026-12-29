@@ -369,6 +369,64 @@ test("the mouse goes from one place's menu to the next one's", (t) => {
   }
 });
 
+test("a menu that the focus went into stays as the mouse leaves it, and as it rests on another place", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const [issues, agents] = ["Issues", "Agents"].map((name) => menuButton(ghostButton(name, { href: "/" + name }), () => [menuItem("All of them"), menuItem("One")], { hover: true }));
+  const rest = (place) => { fire(place, "pointerenter", { pointerType: "mouse" }); fire(place, "pointerover"); t.mock.timers.tick(100); };
+  const leave = () => { fire(issues, "pointerleave"); fire(after, "pointerover"); t.mock.timers.tick(150); };
+  const pressDown = () => { issues.focus(); pressKey("ArrowDown"); };
+  const cases = [
+    { name: "by the down arrow", act: () => { pressDown(); leave(); } },
+    { name: "by the down arrow, right after the mouse left", act: () => { leave(); pressDown(); } },
+    { name: "by a press in it", act: () => { shown().querySelector(".menu-item").focus(); leave(); } },
+  ];
+  for (const { name, act } of cases) {
+    await t.test(name, () => {
+      body.append(issues, agents);
+      rest(issues);
+      act();
+      t.mock.timers.tick(1000);
+      rest(agents);
+      t.mock.timers.tick(1000);
+      assert.deepEqual([shown()?.getAttribute("aria-label"), focusedWords()], ["Issues", "All of them"]);
+      closeMenu();
+    });
+  }
+});
+
+test("a hover whose rows are read first opens its menu only where it still would", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const saved = [];
+  const choose = () => choicesButton(secondaryButton("Labels"), [{ id: "bug", name: "Bug" }, { id: "chore", name: "Chore" }], (added) => saved.push(added.map((c) => c.name)));
+  const link = () => ghostButton("Issues", { href: "/acme/issues" });
+  const cases = [
+    { name: "where the mouse still rests", act() {}, want: "Issues", focused: false },
+    { name: "in the place of another that a hover opened", act: ({ other }) => { fire(other, "pointerenter", { pointerType: "mouse" }); t.mock.timers.tick(100); }, want: "Issues", focused: false },
+    { name: "not once the mouse left", act: ({ place }) => fire(place, "pointerleave"), want: null },
+    { name: "not over what a press opened, whose choice stays unsaved", act: ({ labels }) => { labels.click(); document.activeElement.click(); }, want: "Labels", focused: true },
+    { name: "not once a click led to the place", act: ({ place }) => fire(place, "click", { detail: 1 }), want: null },
+    { name: "with the focus, once a click asked for it", draw: () => secondaryButton("Issues"), act: ({ place }) => place.click(), want: "Issues", focused: true },
+    { name: "with the focus, once the down arrow asked for it", act: ({ place }) => { place.focus(); pressKey("ArrowDown"); }, want: "Issues", focused: true },
+  ];
+  for (const { name, draw = link, act, want, focused = false } of cases) {
+    await t.test(name, async () => {
+      closeMenu();
+      saved.length = 0;
+      const answers = [];
+      const place = menuButton(draw(), () => new Promise((resolve) => answers.push(() => resolve([menuItem("All issues")]))), { hover: true });
+      const other = menuButton(ghostButton("Agents", { href: "/acme/agents" }), () => [menuItem("All agents")], { hover: true }), labels = choose();
+      body.replaceChildren(place, other, labels);
+      body.focus();
+      fire(place, "pointerenter", { pointerType: "mouse" });
+      t.mock.timers.tick(100);
+      act({ place, other, labels });
+      answers.forEach((answer) => answer());
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      assert.deepEqual([shown()?.getAttribute("aria-label") ?? null, Boolean(shown()?.contains(document.activeElement)), saved], [want, focused, []]);
+    });
+  }
+});
+
 test("a busy button opens nothing", () => {
   sort.setAttribute("aria-busy", "true");
   sort.click();
