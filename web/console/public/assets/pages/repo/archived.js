@@ -24,13 +24,13 @@ import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { pill } from "../../lib/ui/status.js";
 
 // archived/<id> shows an archived branch's page, as the Branch · Archived screens draw it. Its ID names it, since its
-// name is free for another branch; the page lights the repository's Branches tab, as a live branch's does.
-export const under = "";
+// name is free for another branch; the page lights the repository's Branches, as a live branch's does.
+export const under = "branches";
 export const view = () => branchTabs[tabShown()].view || "repository.branch";
 export const heading = false;
 export const accepts = (rest) => rest.length === 1;
 // The branch's name takes the last crumb's place once the page has read it, with Copy branch name after it.
-export const crumbs = ({ root }) => [{ label: "Branches", href: root + "?state=archived" }, { label: "Archived branch" }];
+export const crumbs = ({ root }) => [{ label: "Branches", href: root + "/branches?state=archived" }, { label: "Archived branch" }];
 // The pane shows the conversation the branch had, or the repository's when the branch can't be read.
 // visitorsSeeSubject says that a visitor reads an archived branch's chat on its page, as on a live branch's.
 export const visitorsSeeSubject = true;
@@ -63,7 +63,7 @@ async function archivedBranch(ctx, id) {
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     return [emptyCard("archive", "No such archived branch", "This repository has no archived branch at this address.",
-      secondaryButton("Archived branches", { size: "m", href: ctx.root + "?state=archived", "data-nav": "" }), { titleTag: "h1" })];
+      secondaryButton("Archived branches", { size: "m", href: ctx.root + "/branches?state=archived", "data-nav": "" }), { titleTag: "h1" })];
   }
   ctx.nameCrumb({ label: b.name, code: true, copyButton: copyBranchName(b.name) });
   // A branch archived unmerged while the repository had no main has no changes to show.
@@ -117,7 +117,7 @@ const deleteCard = ({ path, root }, b) => dangerCard({ title: "Delete this branc
       "of what was deleted. This can’t be undone.",
     submit: async () => {
       await api("DELETE", path + "/archived-branches/" + encodeURIComponent(b.id), undefined, { "If-Match": `"${b.head}"` });
-      go((root + "?state=archived").slice(base.length - 1), true);
+      go((root + "/branches?state=archived").slice(base.length - 1), true);
     } }) });
 
 // archivedHeader is b's heading: its name, that it is archived, and Merged or Not merged; its number, who merged it into main, or
