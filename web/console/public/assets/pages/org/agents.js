@@ -8,7 +8,7 @@ import { icon } from "../../lib/icons.js";
 import { leadsTo } from "../../lib/island.js";
 import { pageHeading } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
-import { monthOf, readMonth } from "../../lib/month.js";
+import { monthOf } from "../../lib/month.js";
 import { redirect } from "../../lib/router.js";
 import { agents } from "../../lib/state.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
@@ -20,7 +20,7 @@ import { latestAgent } from "../../lib/ui/shell.js";
 // Agents: one page with tabs, each a module of pages/org/agents/ (lib/tabs.js): the agents (its index.js) at
 // /<organization>/agents, what they did at agents/activity and what they spent at agents/quotas; one agent's page
 // (lib/agent.js) at agents/<its ID>, and one of its tasks (lib/task.js) at agents/<its ID>/tasks/<number>.
-export const nav = { label: "Agents", order: 50, icon: "bot", items: readLatest, rows: agentRows };
+export const nav = { label: "Agents", order: 50, icon: "bot", items: readLatest, rows: agentRows, monthShown: true };
 // allowed keeps the agents, their tasks and their spend to members.
 export const allowed = (can) => can("org.read");
 
@@ -67,7 +67,7 @@ export default function show({ org, main, can, sub, rest, head }) {
 // that it works on, if any. It follows the running tasks, which say who is at work, or the agents where it can't read them.
 async function readLatest({ org }) {
   const runningPath = "/orgs/" + org.slug + "/tasks?state=running&limit=100";
-  const [{ agents: all, follow }, running] = await Promise.all([readAgents(org, true), readTagged(runningPath).catch(() => null), readMonth(org)]);
+  const [{ agents: all, follow }, running] = await Promise.all([readAgents(org, true), readTagged(runningPath).catch(() => null)]);
   const tasks = new Map((running?.data.tasks ?? []).map((t) => shownTask(t)).filter(workingTask).map((t) => [t.agent.id, t.number]));
   return { whole: true, items: all.filter((a) => !a.retiredAt).map((a) => ({ ...agentItem(org, a), taskNumber: tasks.get(a.id) })), follow: running ? [runningPath, running.tag] : follow };
 }

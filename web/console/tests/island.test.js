@@ -3,7 +3,7 @@
 // only while it is open. How the island draws them is in shell.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, asked, change, settled } from "./support/shell.js";
+import { answers, asked, change, hold, settled } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { currentHref, shellOf } = await import("../public/assets/lib/island.js");
@@ -129,6 +129,19 @@ test("what each menu says", async (t) => {
       assert.deepEqual(read.slice(read.length - (name === "Issues" || name === "Repositories" ? 3 : 2)).slice(0, 2), [`The ${name.toLowerCase()} didn’t load`, "Try again"]);
     });
   }
+});
+
+test("Agents shows the agents at once, and what they spent once the month is read", async () => {
+  const org = organization(), prefix = "/orgs/" + org.slug;
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [{ id: "a1", name: "Builder" }] }, [prefix + "/tasks"]: { tasks: [] }, [prefix + "/overview"]: { members: 1, totals: { spentUSD: "41.204" } } });
+  const release = hold(prefix + "/overview");
+  const { says, close } = opened(placeOf(org, "Agents"));
+  await settled();
+  assert.deepEqual(says(), ["All agents | 1", "Builder | free", "What the agents did today", "Spend this month"]);
+  release();
+  await settled();
+  assert.equal(says().at(-1), "Spend this month | $41.20");
+  close();
 });
 
 test("a menu follows its list while it is open, and nothing once it closed", async () => {

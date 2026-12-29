@@ -49,10 +49,14 @@ function readingMenu(key, read, draw) {
   };
 }
 
-// placeMenu is the menu of the place at href, org's page part, where the viewer acts with can.
+// placeMenu is the menu of the place at href, org's page part, where the viewer acts with can. One whose rows say
+// something of the month (nav.monthShown) reads it beside its section, which shows without waiting for it.
 function placeMenu(org, can, part, href) {
   const { nav } = orgPages.get(part);
-  const read = (redraw, signal) => followSection(org, part, redraw, signal);
+  const read = (redraw, signal) => {
+    if (nav.monthShown) readMonth(org).then(redraw);
+    followSection(org, part, redraw, signal);
+  };
   return readingMenu(org.slug + "/" + part, read, (redraw, signal) => {
     const { value, failed, reading } = sectionEntry(org, part);
     // latest is what the menu holds of its latest: a row, which draw answers, for each, or what stands in their place.

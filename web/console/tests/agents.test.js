@@ -104,7 +104,6 @@ test("the island's Agents reads the agents anew, with who is at work", async (t)
       reads[0].answer("builder");
       await pageRead;
       const items = nav.items({ org: acme, visited: [] });
-      await new Promise((resolve) => setImmediate(resolve)); // the month is read a turn later
       for (const read of reads.slice(1)) {
         if (read.path === "/orgs/acme/agents") read.respond(200, { agents: [{ id: "builder", name: "builder" }, { id: "critic", name: "critic" }, { id: "gone", name: "gone", retiredAt: "2026-12-01T00:00:00Z" }] });
         else if (read.path === tasksPath && tasks) read.respond(200, { tasks });
