@@ -28,7 +28,11 @@ const visitor = (now = {}) => ({ homeHref: "/", organization: { name: "Acme" }, 
 beforeEach(() => {
   closeMenu();
   body.replaceChildren();
+  body.focus();
 });
+
+// pressDown opens the menu of link, or of a button, from the keyboard.
+const pressDown = (link) => { link.focus(); link.dispatchEvent({ type: "keydown", key: "ArrowDown", bubbles: true }); };
 
 // said is what el holds, in order: each link by where it leads, each button by its name, with what it opens and how it
 // stands, and the words that are neither.
@@ -112,20 +116,102 @@ test("show draws again only what changed", async (t) => {
   });
 });
 
+test("the focus stays where it was as what holds changes", async (t) => {
+  const elsewhere = placesOf(everyPlace).map((place) => ({ ...place, href: place.href.replace("/acme", "/globex") }));
+  const inside = { parent: { name: "Issues", href: "/acme/issues" }, more: () => [] };
+  // Each focuses the one of label, and then finds that of want, the same element where it isSame.
+  const cases = [
+    { name: "a place, beside one more", build: island, held: { places: placesOf(["Issues", "Artifacts"]) }, label: "Artifacts", now: {}, isSame: true },
+    { name: "a place, beside one less", build: phoneBar, held: {}, label: "Issues", now: { places: placesOf(["Issues"]) }, isSame: true },
+    { name: "a place, of another organization", build: island, held: {}, label: "Issues", now: { places: elsewhere } },
+    { name: "the organization's name", build: island, held: {}, label: "Acme", now: { organization: { name: "Globex", rows() {} } }, want: "Globex" },
+    { name: "the mark, beside the organization's name", build: island, held: {}, label: "Cobranch: home", now: { organization: { name: "Globex" } }, isSame: true },
+    { name: "Sign in, which leads back to another page", build: phoneHeader, held: { viewer: { signInHref: "/sign-in" } }, label: "Sign in", now: { viewer: { signInHref: "/sign-in?next=/acme" } } },
+    { name: "the avatar, once its viewer signed out", build: island, held: {}, label: "Your account, Noa Levi", now: { viewer: { signInHref: "/sign-in" } }, want: "Sign in" },
+    { name: "a phone's conversation button, going inside a place", build: phoneHeader, held: {}, label: "Conversation", now: inside, isSame: true },
+    { name: "and back", build: phoneHeader, held: inside, label: "Conversation", now: {}, isSame: true },
+    { name: "a phone's More, as the page's parent is renamed", build: phoneHeader, held: inside, label: "More", now: { ...inside, parent: { name: "Epics", href: "/acme/epics" } }, isSame: true },
+    { name: "a phone's way back", build: phoneHeader, held: inside, label: "Back to Issues", now: { parent: { name: "Epics", href: "/acme/epics" } }, want: "Back to Epics" },
+  ];
+  const labelOf = (part) => part.getAttribute("aria-label") ?? part.textContent;
+  for (const { name, build, held, label, now, want = label, isSame = false } of cases) {
+    await t.test(name, () => {
+      const conversation = conversationButton();
+      const { el, show } = build(member({ conversation, ...held }));
+      body.append(el);
+      const had = el.querySelectorAll("a, button").find((part) => labelOf(part) === label);
+      // As in a browser, one that is taken out loses the focus, wherever it is put.
+      let blurCount = 0;
+      const { remove } = had;
+      had.remove = () => { blurCount++; remove.call(had); };
+      had.focus();
+      show(member({ conversation, ...now }));
+      assert.deepEqual([labelOf(document.activeElement), document.activeElement === had, blurCount], [want, isSame, isSame ? 0 : 1]);
+    });
+  }
+});
+
+test("an open menu stays as what holds changes, and closes with what it opened from", async (t) => {
+  const closed = [];
+  const places = (names) => placesOf(names).map((place) => ({ ...place, onClose: () => closed.push(place.name) }));
+  const held = () => member({ places: places(["Issues", "Agents"]), organization: { name: "Acme", rows: () => menuItem("Settings"), onClose: () => closed.push("Acme") }, viewer: { name: "Noa Levi", rows: () => menuItem("Sign out"), onClose: () => closed.push("Noa Levi") } });
+  const cases = [
+    { name: "with one place more", label: "Issues", now: { places: places(everyPlace) }, stays: true, focus: "All issues" },
+    { name: "with another place gone", label: "Issues", now: { places: places(["Issues"]) }, stays: true, focus: "All issues" },
+    { name: "its place gone", label: "Issues", now: { places: places(["Agents"]) }, focus: "" },
+    { name: "the organization renamed", label: "Acme", now: { organization: { name: "Globex", rows() {} } }, focus: "Globex" },
+    { name: "the viewer signed out", label: "Your account, Noa Levi", now: { viewer: { signInHref: "/sign-in" } }, focus: "Sign in" },
+  ];
+  for (const { name, label, now, stays = false, focus } of cases) {
+    await t.test(name, () => {
+      closed.length = 0;
+      const { el, show } = island(held());
+      body.append(el);
+      const opener = el.querySelectorAll("a, button").find((part) => (part.getAttribute("aria-label") ?? part.textContent) === label);
+      pressDown(opener);
+      const menu = shown();
+      show({ ...held(), ...now });
+      assert.deepEqual([shown() === menu, opener.isConnected && opener.getAttribute("aria-expanded") === "true", closed], [stays, stays, stays ? [] : [label.split(", ").at(-1)]]);
+      assert.equal(document.activeElement === body ? "" : document.activeElement.textContent, focus);
+      if (!stays) return;
+      document.activeElement.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+      assert.equal(document.activeElement === opener, true);
+    });
+  }
+  await t.test("its place gone while its rows are read", () => {
+    let redraw;
+    const { el, show } = island(member({ places: [{ name: "Issues", href: "/acme/issues", glyph: "circle-dot", rows: (again) => { redraw = again; return latestLoading(); } }] }));
+    body.append(el);
+    pressDown(placeOf(el, "Issues"));
+    show(member({ places: [] }));
+    redraw();
+    assert.equal(shown(), null);
+  });
+  await t.test("one that a hover opened takes no focus as it closes", () => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { el, show } = island(held());
+    body.append(el);
+    placeOf(el, "Issues").dispatchEvent({ type: "pointerenter", pointerType: "mouse" });
+    t.mock.timers.tick(100);
+    assert.ok(shown());
+    show({ ...held(), places: places(["Issues"]).map((place) => ({ ...place, href: "/globex/issues" })) });
+    assert.deepEqual([shown(), document.activeElement === body], [null, true]);
+  });
+});
+
 test("a menu asks what holds as it opens, for its rows and as it closes", () => {
   const closed = [];
   const now = (says) => ({ places: placesOf(["Issues"], says).map((place) => ({ ...place, onClose: () => closed.push(says) })) });
   const { el, show } = island(member(now(", first")));
   body.append(el);
   const issues = placeOf(el, "Issues");
-  const openIt = () => { issues.focus(); issues.dispatchEvent({ type: "keydown", key: "ArrowDown", bubbles: true, preventDefault() {}, stopPropagation() {} }); };
-  openIt();
+  pressDown(issues);
   assert.deepEqual(rowsOf(shown()), ["All issues, first"]);
   show(member(now(", second")));
   assert.deepEqual([issues.getAttribute("aria-expanded"), rowsOf(shown())], ["true", ["All issues, first"]], "open as it was");
   closeMenu();
   assert.deepEqual(closed, [", second"]);
-  openIt();
+  pressDown(issues);
   assert.deepEqual(rowsOf(shown()), ["All issues, second"]);
 });
 

@@ -2,15 +2,17 @@
 // the Phone header and the Phone bar. The shell draws them here, so a change to their markup is one change. They draw what
 // they are given and know no page: lib/menu.js says how a menu opens, and the shell what its rows are.
 //
-// The island and the phone's bars stand as the page changes. Each builder answers el, and show, which tells it what holds
-// now. An organization is { name, rows }, without rows where it opens no menu, as for a visitor. A place is { name, href,
-// glyph, rows }, a link to its page whose menu opens beside it, or without rows a link alone. A viewer is { name, rows },
-// or, signed out, { signInHref }. Every rows answers a menu's rows as it opens, and is given what has it asked again while
-// the menu is open, for rows that are read meanwhile; onClose beside it hears the menu close.
+// The island and the phone's bars stand as the page changes. Each builder answers el, and show, which is told each time all
+// that holds now but what is the builder's alone (homeHref, conversation), and draws again only what changed. An
+// organization is { name, rows }, without rows where it opens no menu, as for a visitor. A place is { name, href, glyph,
+// rows }, a link to its page whose menu opens beside it, or without rows a link alone. A viewer is { name, rows }, or,
+// signed out, { signInHref }. Every rows answers a menu's rows as it opens, and is given what has it asked again while the
+// menu is open, for rows that are read meanwhile; onClose beside it hears the menu close.
 
 import { mark } from "../brand.js";
-import { h } from "../dom.js";
+import { h, putChildren } from "../dom.js";
 import { icon } from "../icons.js";
+import { closeMenuIn } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, valueButton } from "./actions.js";
 import { cutWords } from "./containers.js";
 import { menu, menuButton, menuItem, menuNote, moreButton } from "./overlay.js";
@@ -25,87 +27,111 @@ const placeOpening = { ...opening, align: "center", class: "island-menu" };
 // islandMenu is an Island menu, what the place name opens, as its rows are now.
 export const islandMenu = (name, rows) => menu(name, rows, { class: placeOpening.class });
 
-// standing answers el with show, which draws again only those of parts whose data changed, so that a hover, the focus and
-// an open menu outlive a move to another page. Each of parts is what it is of, out of what holds, and how it is drawn: from
-// that, and from what answers it as it is by then, which its menus ask, since what they call isn't compared. held is what
-// holds as el is built.
-function standing(el, held, ...parts) {
-  const drawn = [];
-  const dataOf = (value) => JSON.stringify(value, (key, part) => (typeof part === "function" ? "" : part));
-  const show = (now) => parts.forEach(([of, draw], i) => {
-    const value = of(now), data = dataOf(value), isSame = drawn[i]?.data === data;
-    drawn[i] = { value, data };
-    if (!isSame) draw(value, () => drawn[i].value);
-  });
+// standing answers what puts parts in el, in their order: each a name, the data that it shows and what draws it. A part
+// whose data are as they were stays where it is, so that a hover, the focus and an open menu outlive a move to another
+// page. Another is drawn anew, and the focus goes to it from the one that had its name. The menu of one that goes closes
+// first. draw is given latest, which answers the data as they are by then, for its menu: what that calls isn't compared.
+function standing(el) {
+  let parts = new Map();
+  const sourceOf = (data) => JSON.stringify(data, (key, value) => (typeof value === "function" ? "" : value));
+  return (shown) => {
+    const before = parts;
+    parts = new Map(shown.filter(Boolean).map(([name, data, draw]) => {
+      const source = sourceOf(data), was = before.get(name);
+      if (was?.source === source) return [name, Object.assign(was, { data })];
+      const part = { source, data };
+      part.el = draw(data, () => part.data);
+      return [name, part];
+    }));
+    const gone = [...before].filter(([name, part]) => parts.get(name) !== part);
+    for (const [, part] of gone) closeMenuIn(part.el);
+    const [focused] = gone.find(([, part]) => part.el.contains(document.activeElement)) ?? [];
+    putChildren(el, [...parts.values()].map((part) => part.el));
+    parts.get(focused)?.el.focus({ preventScroll: true });
+  };
+}
+
+// opensRows makes button open the menu of what latest answers by then, an organization, a place or a viewer.
+const opensRows = (button, latest, options = opening) => menuButton(button, (redraw) => latest().rows(redraw), { ...options, onClose: () => latest().onClose?.() });
+
+// startOf are the parts of the start: the mark, a link to homeHref, and organization's name, which opens its menu.
+const startOf = (homeHref, organization) => [
+  ["home", homeHref, () => h("a", { class: "island-home", href: homeHref, "data-nav": "", "aria-label": "Cobranch: home" }, mark())],
+  ["organization", organization, ({ name, rows }, latest) => {
+    const words = h("span", { class: "island-name" }, name);
+    return rows ? opensRows(valueButton(words, { size: "m", menu: true, class: "island-organization", ...cutWords(words) }), latest) : words;
+  }]];
+
+// viewerPart is the avatar of viewer, which opens their menu, or Sign in, each of its size.
+const viewerPart = (viewer, { avatarSize, signInSize }) => ["viewer", viewer, ({ name, signInHref }, latest) => {
+  if (signInHref) return primaryButton("Sign in", { size: signInSize, href: signInHref, "data-nav": "" });
+  const button = h("button", { class: "island-account", type: "button", "aria-label": "Your account, " + name, title: name }, personAvatar(name, { size: avatarSize }));
+  return opensRows(button, latest, { ...opening, name: "Your account", align: "end" });
+}];
+
+// roomOf is the room of conversation, the button that opens the page's, where there is one.
+const roomOf = (conversation) => (conversation ? h("div", { class: "island-room" }, conversation) : null);
+
+// placesIn answers what has el hold places, each by what link draws for it, and marks the one at currentHref, if any.
+function placesIn(el, link) {
+  const showPlaces = standing(el);
+  return ({ places, currentHref }) => {
+    showPlaces(places.map((place) => [place.name, place, ({ href, rows }, latest) => {
+      const drawn = link(place, { href, "data-nav": "" });
+      return rows ? opensRows(drawn, latest, placeOpening) : drawn;
+    }]));
+    for (const place of el.children) {
+      if (place.getAttribute("href") === currentHref) place.setAttribute("aria-current", "page");
+      else place.removeAttribute("aria-current");
+    }
+  };
+}
+
+const divider = () => h("hr", { class: "island-divider" });
+
+// island is the Island: organization's name beside the mark, places, the one at currentHref the current one, and viewer.
+// conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
+// none; homeHref is where the mark leads.
+export function island({ homeHref, conversation, ...held }) {
+  const start = h("div", { class: "island-start" }), nav = h("nav", { class: "island-places", "aria-label": "Places" }), end = h("div", { class: "island-end" });
+  const el = h("header", { class: "island" }, start, divider(), nav, roomOf(conversation), end);
+  const showStart = standing(start), showPlaces = placesIn(nav, ({ name }, attrs) => ghostButton(name, { size: "m", ...attrs })), showEnd = standing(end);
+  const show = ({ organization, places, currentHref, viewer }) => {
+    const isSignedOut = Boolean(viewer.signInHref);
+    el.classList.toggle("island-signed-out", isSignedOut);
+    showStart(startOf(homeHref, organization));
+    showPlaces({ places, currentHref });
+    showEnd([isSignedOut && ["divider", null, divider], viewerPart(viewer, { avatarSize: 32, signInSize: "l" })]);
+  };
   show(held);
   return { el, show };
 }
 
-// opensRows makes button open the menu of what latest answers by then, an organization, a place or a viewer.
-const opensRows = (button, latest, options = opening) => menuButton(button, (redraw) => latest().rows(redraw), { ...options, onClose: () => latest()?.onClose?.() });
-
-// drawsStart draws in el the mark, a link to homeHref, and the name of an organization, which opens its menu.
-const drawsStart = (el, homeHref) => (organization, latest) => {
-  const name = h("span", { class: "island-name" }, organization.name);
-  el.replaceChildren(h("a", { class: "island-home", href: homeHref, "data-nav": "", "aria-label": "Cobranch: home" }, mark()),
-    organization.rows ? opensRows(valueButton(name, { size: "m", menu: true, class: "island-organization", ...cutWords(name) }), latest) : name);
-};
-
-// viewerButton is the avatar of a viewer, which opens their menu, or Sign in, of size.
-function viewerButton(viewer, latest, { avatarSize, signInSize }) {
-  if (viewer.signInHref) return primaryButton("Sign in", { size: signInSize, href: viewer.signInHref, "data-nav": "" });
-  const button = h("button", { class: "island-account", type: "button", "aria-label": "Your account, " + viewer.name, title: viewer.name }, personAvatar(viewer.name, { size: avatarSize }));
-  return opensRows(button, latest, { ...opening, name: "Your account", align: "end" });
-}
-
-// drawsPlaces draws in el the places, each by what link answers for it, which opens its menu.
-const drawsPlaces = (el, link) => (places, latest) => el.replaceChildren(...places.map((place) => {
-  const drawn = link(place, { href: place.href, "data-nav": "" });
-  return place.rows ? opensRows(drawn, () => latest().find(({ name }) => name === place.name), placeOpening) : drawn;
-}));
-
-// marksCurrent marks the one of el's places that leads to currentHref, if any does.
-const marksCurrent = (el) => ({ currentHref }) => {
-  for (const place of el.children) {
-    if (place.getAttribute("href") === currentHref) place.setAttribute("aria-current", "page");
-    else place.removeAttribute("aria-current");
-  }
-};
-
-// island is the Island: organization's name beside the mark, places, the one at currentHref the current one, and viewer.
-// conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
-// none; homeHref is where the mark leads. show takes what changed with the page: organization, places, currentHref, viewer.
-export function island({ homeHref, conversation, ...held }) {
-  const start = h("div", { class: "island-start" }), places = h("nav", { class: "island-places", "aria-label": "Places" }), end = h("div", { class: "island-end" });
-  const room = conversation ? h("div", { class: "island-room" }, conversation) : null;
-  const el = h("header", { class: "island" }, start, h("hr", { class: "island-divider" }), places, room, end);
-  return standing(el, held, [(now) => now.organization, drawsStart(start, homeHref)], [(now) => now.places, drawsPlaces(places, ({ name }, attrs) => ghostButton(name, { size: "m", ...attrs }))],
-    [({ places: all, currentHref }) => ({ all, currentHref }), marksCurrent(places)],
-    [(now) => now.viewer, (viewer, latest) => {
-      el.classList.toggle("island-signed-out", Boolean(viewer.signInHref));
-      end.replaceChildren(...[viewer.signInHref ? h("hr", { class: "island-divider" }) : null, viewerButton(viewer, latest, { avatarSize: 32, signInSize: "l" })].filter(Boolean));
-    }]);
-}
-
 // phoneHeader is the Phone header: the island's ends, or, on a page inside a place, the way back to parent, { name, href },
 // and what else can be done on the page, which more answers the rows of. conversation and homeHref are as the island's.
-// show takes organization, viewer, parent and more.
 export function phoneHeader({ homeHref, conversation, ...held }) {
-  const start = h("div", { class: "island-start" }), end = h("div", { class: "island-end" });
-  const room = conversation ? h("div", { class: "island-room" }, conversation) : null;
-  const el = h("header", { class: "phone-header" });
-  const drawStart = drawsStart(start, homeHref);
-  return standing(el, held, [(now) => now.organization, drawStart], [(now) => now.viewer, (viewer, latest) => end.replaceChildren(viewerButton(viewer, latest, { avatarSize: 36, signInSize: "m" }))],
-    [({ parent, more }) => ({ parent, more }), ({ parent, more }, latest) => el.replaceChildren(...(parent ? [
-      iconButton("arrow-left", "Back to " + parent.name, { type: "outlined", size: 36, href: parent.href, "data-nav": "" }), h("span", { class: "phone-header-parent" }, parent.name), room,
-      more ? moreButton("More", (redraw) => latest().more(redraw), { type: "soft", size: 36 }) : null] : [start, room, end]).filter(Boolean))]);
+  const start = h("div", { class: "island-start" }), end = h("div", { class: "island-end" }), el = h("header", { class: "phone-header" });
+  const room = roomOf(conversation), roomPart = room && ["room", null, () => room];
+  const showStart = standing(start), showEnd = standing(end), showParts = standing(el);
+  const show = ({ organization, viewer, parent, more }) => {
+    showStart(startOf(homeHref, organization));
+    showEnd([viewerPart(viewer, { avatarSize: 36, signInSize: "m" })]);
+    showParts(parent ? [
+      ["back", parent, ({ name, href }) => iconButton("arrow-left", "Back to " + name, { type: "outlined", size: 36, href, "data-nav": "" })],
+      ["parent", parent.name, (name) => h("span", { class: "phone-header-parent" }, name)], roomPart,
+      more && ["more", more, (_, latest) => moreButton("More", (redraw) => latest()(redraw), { type: "soft", size: 36 })],
+    ] : [["start", null, () => start], roomPart, ["end", null, () => end]]);
+  };
+  show(held);
+  return { el, show };
 }
 
-// phoneBar is the Phone bar: places, each with its icon, and the one at currentHref with its name. show takes them both.
+// phoneBar is the Phone bar: places, each with its icon, and the one at currentHref with its name.
 export function phoneBar(held) {
   const el = h("nav", { class: "phone-bar", "aria-label": "Places" });
-  const link = ({ name, glyph }, attrs) => ghostButton(h("span", { class: "phone-bar-name" }, name), { size: "l", glyph, class: "phone-bar-place", title: name, ...attrs });
-  return standing(el, held, [(now) => now.places, drawsPlaces(el, link)], [({ places, currentHref }) => ({ places, currentHref }), marksCurrent(el)]);
+  const show = placesIn(el, ({ name, glyph }, attrs) => ghostButton(h("span", { class: "phone-bar-name" }, name), { size: "l", glyph, class: "phone-bar-place", title: name, ...attrs }));
+  show(held);
+  return { el, show };
 }
 
 // The rows of the island's menus that are more than a Menu item's words. latestIssue is an issue: its key and its title,

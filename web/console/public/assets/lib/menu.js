@@ -15,6 +15,15 @@ export function closeMenu() {
   if (open) open.close();
 }
 
+// closeMenuIn closes what is open where it opened from in holder, which is about to go. The focus in it goes back to what
+// it opened from, so that whoever takes holder away can hand it on.
+export function closeMenuIn(holder) {
+  if (!open || !holder.contains(open.anchor)) return;
+  const { el, anchor, close } = open, isFocusIn = el.contains(document.activeElement);
+  close();
+  if (isFocusIn) anchor.focus({ preventScroll: true });
+}
+
 // place puts el by box, gap under it, or over it with align above, and on the other side where only that has the room;
 // its start is at box's start, or with align end its end at box's end, or center its middle at box's middle, within the
 // window. It is at most as high as its room, and as maxHeight.
