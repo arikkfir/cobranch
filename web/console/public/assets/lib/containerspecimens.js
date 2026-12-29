@@ -5,10 +5,10 @@
 import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
-import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, inkTile,
+import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, softButton, valueButton } from "./ui/actions.js";
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsHeader, factsOf, hero, inkTile,
   invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
-  sectionHeader, settingsCard, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+  sectionHeader, settingsCard, sideLine, sideLines, sideSection, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
 import { lineOfStops } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
@@ -112,6 +112,10 @@ export const containerSpecimens = (section) => [
       covered("report", "Report", "success", "Load test report", "500 pushes a minute for an hour"), covered("page", "Page", "neutral", "The merge queue, step by step", "What the queue does with a branch"),
       covered("file", "File", "neutral", "Load test, 500 pushes a minute", "The raw figures of an hour"), covered("listed", "Document", "info", "Salaries, 2027", "You may see that it exists, not open it.")])],
       ["Hover", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker", { "data-held": "hover" })])])),
+  section("Beside a page", "Side section is something to know that stands beside what a page holds, on the page's own ground: who sees an artifact, or what it belongs with. Its small title may end in an action. It holds a list, whose rows are closer than a card's, or Side lines, each an icon and a few words, which may end in what copies them; the icon is in an agent's violet where an agent made what the line names.",
+    [["Side section", "sideSection()"], ["Side line", "sideLines() sideLine()"]],
+    states(["A list", sideSection("Who sees it", ghostButton("Change", { size: "xs" }), listOf([listRow({ lead: statusDisc("neutral", "building-2"), title: "Everyone in Acme" }, rowAside("Can view")), listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi" }, rowAside("Editor"))], { flush: true }))],
+      ["Lines", sideSection("It belongs with", null, sideLines([sideLine("git-branch", h("code", {}, "feature/push-worker"), { byAgent: true, end: iconButton("copy", "Copy branch name") }), sideLine("folder-git-2", h("code", {}, "storefront"))]))])),
   section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
     [["Fact", "factsOf() fact() mixedValue()"]],
     states(["Default", card({}, factsOf(facts(),
@@ -150,11 +154,12 @@ export const containerSpecimens = (section) => [
       " is blocked, and ", { words: "two wait for a person", key: "needs_you", href: "#", waits: true }, "."])],
       ["All of it in one part", leadSentence("Two issues are open.", [{ words: "Both wait for a person", waits: true }, "."])],
       ["Alone, a section's title", leadSentence("No issue is open.", [], { tag: "h2" })])),
-  section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, and a task's number stands ahead of its title. Its buttons are of size m. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
-    [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelButtons()"]],
+  section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, and a task's number stands ahead of its title. The page of one thing to read, such as an artifact, has its facts under a larger title instead: what it is, which on a phone stands over the title, then who wrote it and when. Its buttons are of size m. A Hero whose page lists things may end in the button that makes one more. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
+    [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() factsHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
+      ["Hero, with what makes one more", hero("Twenty-one artifacts by people and agents.", "Six are new this week.", { end: primaryButton("Add an artifact", { size: "m", glyph: "plus" }) })],
       ["Title", pageHeader({ title: "Artifacts" })],
       ["Said, with actions", pageHeader({ title: "Agents", description: "Actors like people: each has its own name, its own access and its own work.", actions: [secondaryButton("Quotas", { size: "m" }), primaryButton("New agent", { size: "m" })] })],
       ["Led by an actor", pageHeader({ lead: agentAvatar("Builder", { size: 40, state: "working" }), title: "Builder", mark: [pill("Agent", { tone: "ai" }), statusWord("ai", "loader-circle", "Working", { size: "s" })], cut: true,
@@ -163,6 +168,8 @@ export const containerSpecimens = (section) => [
         description: "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi", actions: [secondaryButton("Environment", { size: "m" }), primaryButton("Merge", { size: "m" })] })],
       ["A task", pageHeader({ number: 9, title: "Speed up checkout", mark: statusWord("ai", "loader-circle", "Working"), description: "Builder · on feature/push-worker · 12 turns",
         actions: [secondaryButton("Open branch", { size: "m", glyph: "git-branch" }), dangerButton("Cancel task", { size: "m", glyph: "x" })] })],
+      ["An artifact", factsHeader({ title: "Push worker design", marks: [pill("Document", { tone: "info" }), softButton("Version 3 of 3", { size: "xs", menu: true })], facts: [[principal(agentAvatar("Builder"), "Builder"), " wrote it on Jun 24"], "Noa Levi changed it 40 minutes ago"],
+        actions: [secondaryButton("Edit", { size: "m", glyph: "pencil" }), primaryButton("Share", { size: "m", glyph: "users" })] })],
       ["Section", sectionHeader("Deleted branches")],
       ["Section, with an action", sectionHeader("Webhooks", "Cobranch tells these addresses when something happens here.", secondaryButton("New webhook"))],
       ["Panel", panel({ title: "This page didn’t load", text: "The server ran into a problem. Try again in a moment." }, panelButtons(secondaryButton("Try again", { size: "l" })))])),

@@ -74,6 +74,8 @@ export function filteredArtifacts(artifacts, { audience, menus, actions, draw })
   // A filter without a value is none, and so is one whose value no control offers, since nothing would say that it filters.
   const offered = { kind: Object.keys(kinds), repository: [], mine: [], access: [], ...Object.fromEntries(menus.map(({ name, choices }) => [name, choices.map(({ value }) => value)])) };
   for (const name of Object.keys(passes)) if (!query.get(name) || (offered[name] && !offered[name].includes(query.get(name)))) query.delete(name);
+  // By agents and a kind are one choice.
+  if (query.has("by")) query.delete("kind");
   const left = h("div");
   const chosenIn = (menu) => menu.choices.find((c) => c.value === query.get(menu.name));
   const show = () => {

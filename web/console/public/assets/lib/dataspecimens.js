@@ -20,6 +20,8 @@ const pushes = [{ state: "done", word: "Push", note: "4 commits" }, { state: "fa
 const steps = [{ state: "done", word: "clone", note: "6 s" }, { state: "live", word: "images", note: "Image · 2 min 40 s" }, { state: "failed", word: "go test", note: "1 min 05 s" }, { state: "now", word: "go build", note: "38 s" },
   { state: "agent", word: "Builder #7", note: "12 min" }, { state: "needs-you", word: "approve", note: "Waits for you" }, { state: "next", word: "upload" }];
 const skipped = { state: "next", says: "Skipped", glyph: "minus", word: "publish" };
+// versions are the stops of an artifact's versions, each told by its number.
+const versions = [["done", "First draft", "Builder, 2 days ago"], ["done", "After the review", "Builder, yesterday"], ["live", "A line for the grace", "Noa Levi, 40 minutes ago"]].map(([state, word, note], i) => ({ state, word, note, number: i + 1, says: "Version " + (i + 1) }));
 // linked are stops that open what they stand for, the one at index selected, or held in a state that a pointer or the
 // keyboard gives.
 const linked = (stops, index, more = { selected: true }) => stops.map((stop, i) => ({ ...stop, href: "#", ...(i === index ? more : {}) }));
@@ -93,6 +95,8 @@ export const dataSpecimens = (section) => [
     [["Line of stops, Line stop", "lineOfStops()"], ["Rail, Rail branch", "rail()"]],
     states(["Large", ground(lineOfStops("The line of #412", linked(pushes, 1)))], ["Large, pointed at", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "hover" })))], ["Large, focused", ground(lineOfStops("The line of #412", linked(pushes, 1, { "data-held": "focus" })))],
       ["Medium", ground(lineOfStops("Steps", linked(steps, 2), { size: "medium" }))], ["Medium, pointed at", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "hover" }), { size: "medium" }))], ["Medium, focused", ground(lineOfStops("Steps", linked(steps, 2, { "data-held": "focus" }), { size: "medium" }))],
+      ["Numbered", ground(lineOfStops("Versions", linked(versions, 1), { size: "numbered" }))], ["Numbered, pointed at", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "hover" }), { size: "numbered" }))],
+      ["Numbered, focused", ground(lineOfStops("Versions", linked(versions, 1, { "data-held": "focus" }), { size: "numbered" }))],
       ["Vertical", ground(lineOfStops("Steps", linked([...steps, skipped], 2), { size: "vertical" }))], ["Vertical, pointed at", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "hover" }), { size: "vertical" }))],
       ["Vertical, focused", ground(lineOfStops("Steps", linked(steps.slice(0, 2), 0, { "data-held": "focus" }), { size: "vertical" }))],
       ["Small", ground(lineOfStops("#412", upTo(3, "now"), { size: "small" }))],

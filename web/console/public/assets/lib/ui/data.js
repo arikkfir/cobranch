@@ -22,15 +22,17 @@ const stopStates = {
 };
 
 // lineStop is a Line stop: its disc, which says its state, its word and an optional note, as a link where it has an href,
-// to what it stands for. glyph is another icon for its state, such as a skipped stop's.
-const lineStop = (size, { state, word, note, says = stopStates[state].says, glyph = stopStates[state].glyph, selected = false, ...attrs }) =>
+// to what it stands for. glyph is another icon for its state, such as a skipped stop's, and number stands in the icon's place.
+const lineStop = (size, { state, word, note, number, says = stopStates[state].says, glyph = stopStates[state].glyph, selected = false, ...attrs }) =>
   h(attrs.href ? "a" : "div", { class: `line-stop line-stop-${size} line-stop-${state}`, "aria-current": selected ? "true" : null, ...attrs },
-    h("span", { class: "line-stop-disc" }, icon(glyph, says)), " ", h("span", { class: "line-stop-word" }, word), note ? [" ", h("span", { class: "line-stop-note" }, note)] : null);
+    number ? h("span", { class: "line-stop-disc", role: "img", "aria-label": says }, number) : h("span", { class: "line-stop-disc" }, icon(glyph, says)),
+    " ", h("span", { class: "line-stop-word" }, word), note ? [" ", h("span", { class: "line-stop-note" }, note)] : null);
 
 // lineOfStops is a Line of stops, which label names: steps in their order, and how far they are. Each of stops is a Line
 // stop's state, word, note, whether it is selected, and its link's attributes. size is large for a page's own line,
-// medium in a card and vertical down a narrow one. small, its words under its discs, and mini, dots alone for a row of a
-// list, are each one picture, which says them all and leads nowhere.
+// medium in a card, numbered for stops that are told by their numbers, such as an artifact's versions, and vertical down a
+// narrow one. small, its words under its discs, and mini, dots alone for a row of a list, are each one picture, which says
+// them all and leads nowhere.
 export function lineOfStops(label, stops, { size = "large", class: layoutClass } = {}) {
   const className = classes("line-of-stops", "line-of-stops-" + size, layoutClass);
   if (size === "mini" || size === "small") {

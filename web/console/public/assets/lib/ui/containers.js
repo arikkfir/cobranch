@@ -49,6 +49,14 @@ export const pageHeader = ({ lead, glyph, number, title, code, mark, description
     description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
+// factsHeader is a Page header that holds facts, for the page of one thing to read, such as an artifact: its title, over
+// marks, which tell at a glance what it is, such as its kind, and facts, what is true of it, each a few words, with what can
+// be done with it at the end, as pageHeader has it. On a phone the marks stand over the title.
+export const factsHeader = ({ title, marks = [], facts = [], actions = [] }) => h("header", { class: "page-header page-header-facts" },
+  h("div", { class: "page-header-text" }, pageTitle(title), marks.filter(Boolean).map((mark) => h("span", { class: "page-header-mark" }, mark)),
+    facts.filter(Boolean).map((words) => h("span", { class: "page-header-fact" }, words))),
+  actions.some(Boolean) ? h("div", { class: "page-header-actions" }, actions) : null);
+
 // sectionTitle is the title of a section of a page, an h2, whose id names what the title labels.
 export const sectionTitle = (content, attrs) => h("h2", { class: "section-header-title", ...attrs }, content);
 
@@ -59,9 +67,9 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it, when and
-// where, and actions are what can be done about it.
-export const hero = (now, rest, { over, waits = false, actions } = {}) => h("header", { class: "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
-  h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null);
+// where, actions are what can be done about it, under it, and end what makes one more of what the page lists, at its end.
+export const hero = (now, rest, { over, waits = false, actions, end } = {}) => h("header", { class: "hero" + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
+  h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null, end);
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
 // size l, with a note beside them.
@@ -214,6 +222,15 @@ export function listRow({ lead, glyph, picture, title, mark, href, external = fa
 // type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, or a time.
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
+
+// sideSection is a Side section, one of the things to know that stand beside what a page holds, on the page's own ground: its
+// rows, such as a flush list (listOf) or Side lines, under a small title, with an action at the title's end.
+export const sideSection = (title, action, ...content) => h("section", { class: "side-section" }, h("header", { class: "side-section-header" }, h("h2", { class: "side-section-title" }, title), action), content);
+
+// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): the icon that glyph names,
+// then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
+export const sideLines = (lines) => h("ul", { class: "side-lines" }, lines);
+export const sideLine = (glyph, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, icon(glyph), h("span", { class: "side-line-words", ...cutLine }, words), end);
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
