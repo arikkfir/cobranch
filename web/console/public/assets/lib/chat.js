@@ -445,7 +445,9 @@ export function threadBoard(s, o) {
     v.list.hidden = folded;
     v.status.hidden = folded;
     v.foot.hidden = folded;
-    if (v.reply) v.reply.form.hidden = folded;
+    if (!v.reply) return;
+    v.reply.form.hidden = folded;
+    if (!folded) fitText(v.reply.text); // one kept (drafts) had no height while it was folded away
   };
   // foot is a thread's actions: replying, for a viewer who may post, and resolving or reopening it, for its starter,
   // a moderator, or the author of the branch's head when it is a review's comment, which holds their merge.
@@ -488,36 +490,37 @@ export function threadBoard(s, o) {
   // composerBox is a form that writes one message, called label, with the button that sends it, called sends, and, when
   // asks, Ask, whose agent the message asks; extra answers what goes before them, given the form's text. submit(body,
   // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one. It starts with
-  // the draft of its thread (threadID, none for a new one), and leaves its own when the board stops, unless cancel closed it.
+  // the draft of its thread (threadID, none for a new one), which it takes from drafts, and leaves its own there when the
+  // board stops, unless cancel closed it. Words on their way when it stops go there only if they aren't sent.
   const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "" }, submit, failed = fail) => {
     const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
     const send = composerSend(sends), ask = asks ? composerAsk() : null;
     let busy = false;
-    const drop = cancel && (() => { drafts.delete(threadID); cancel(); });
-    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel: drop, onsubmit: (e) => {
+    // keep leaves the words, after any that another board of the conversation left meanwhile.
+    const keep = () => {
+      const words = joined(drafts.get(threadID)?.words, text.value), agent = picker?.agent();
+      if (words || agent) drafts.set(threadID, { words, agent });
+    };
+    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel, onsubmit: (e) => {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       busy = true;
       const pressed = ask && !ask.hidden ? ask : send;
       showBusy(pressed);
       submit(text.value, picker && picker.agent() ? { askedAgentID: picker.agent().id } : {}).finally(() => { busy = false; showReady(pressed); })
-        .then(() => { drafts.delete(threadID); text.value = ""; fitText(text); if (picker) picker.pick(null); }, failed);
+        .then(() => { text.value = ""; fitText(text); if (picker) picker.pick(null); }, (err) => { if (signal.aborted) keep(); failed(err); });
     } });
     const picker = ask ? asker(form, text, ask, send) : null;
     mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
     const draft = drafts.get(threadID);
     if (draft) {
+      drafts.delete(threadID);
       text.value = draft.words;
       requestAnimationFrame(() => fitText(text));
       if (draft.agent) picker?.pick(draft.agent);
     }
-    signal.addEventListener("abort", () => {
-      const words = text.value, agent = picker?.agent();
-      if (!form.isConnected) return; // closed, or never shown
-      if (words || agent) drafts.set(threadID, { words, agent });
-      else drafts.delete(threadID);
-    });
+    signal.addEventListener("abort", () => { if (form.isConnected && !busy) keep(); });
     return { form, text, ask };
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the
@@ -570,6 +573,7 @@ export async function conversation(s, signal, drafts) {
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return conversationGone();
+  if (signal.aborted) return null; // which leaves the drafts to the next
   const post = s.post && !gone, moderate = s.moderate && !gone;
   const { el: error, fail } = failure();
   const live = notice("warning", null, "Reconnecting…");
@@ -634,13 +638,13 @@ export async function conversation(s, signal, drafts) {
   const foot = gone ? composer(composerText("New thread", "Read-only: the branch was archived", { disabled: true }), { "aria-disabled": "true" }) : box ? box.form : s.note ? composerNote(s.note) : null;
   const el = conversationFrame([error, missing, gone && threadViews.size ? goneNotice(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
-  // compose puts words in the composer, where there is one, for the viewer to finish and send, and with asks opens the
+  // compose puts words in the composer, where there is one, after what the viewer wrote there, for the viewer to finish and send, and with asks opens the
   // agents to ask, as a page's "Ask an agent for one" does (lib/conversationhost.js).
   if (box) el.compose = (words, asks) => {
-    box.text.value = words;
+    if (!box.text.value.endsWith(words)) box.text.value = joined(box.text.value, words);
     box.text.dispatchEvent(new Event("input"));
     box.text.focus();
-    box.text.setSelectionRange(words.length, words.length);
+    box.text.setSelectionRange(box.text.value.length, box.text.value.length);
     if (asks && box.ask && !box.ask.hidden) box.ask.click();
   };
   if (!gone) followChat(chat, page.data.updatesCursor, apply, live, signal);
@@ -651,6 +655,9 @@ export async function conversation(s, signal, drafts) {
   }, 0);
   return el;
 }
+
+// joined are the texts that aren't empty, a blank line between them.
+const joined = (...texts) => texts.filter(Boolean).join("\n\n");
 
 // noConversation is what shows while a subject's conversation has no threads yet: B's Empty state, naming the
 // subject, with what would start one.

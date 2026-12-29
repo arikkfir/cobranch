@@ -20,9 +20,11 @@ globalThis.Event = class { constructor(type) { this.type = type; } };
 const builder = { id: "a1", name: "Builder", username: "builder", description: "Writes changes" };
 let posted = []; // the messages posted
 let refusal = null; // what the API refuses a message with, if anything
+let sending = null; // what the API waits for before it answers a message, if anything
 let threads = []; // the conversation's threads
 const answer = (json, status = 200) => Promise.resolve({ status, ok: status < 400, headers: { get: () => null }, json: async () => json });
-globalThis.fetch = (url, { method, body: sent } = {}) => {
+globalThis.fetch = async (url, { method, body: sent } = {}) => {
+  if (method === "POST") await sending;
   if (method === "POST" && refusal) return answer({ detail: refusal }, 403);
   if (method === "POST") {
     posted.push(JSON.parse(sent));
@@ -185,7 +187,8 @@ test("what its viewer wrote and didn't send waits for them", async (t) => {
   const moved = async () => { converse({ ...subject, key: "issue:acme/4" }); await settled(); assert.equal(composer().text.value, "", "another conversation has none of it"); converse({ ...subject }); await settled(); };
   // drawnFresh draws the subject's conversation with nothing written in it.
   const drawnFresh = async () => { converse(subject); await reopened(); composer().text.value = ""; if (composer().ask.hidden) composer().form.querySelector(".composer-asked button").click(); };
-  for (const [name, leave] of [["while the conversation is closed", reopened], ["while they are on another page", moved]]) {
+  for (const [name, leave] of [["while the conversation is closed", reopened], ["while they are on another page", moved],
+    ["while it closes again before it is read", () => { setOpen(false); setOpen(true); return reopened(); }]]) {
     await t.test(name, async () => {
       await drawnFresh();
       (await agentsAsked(composer().ask))[0].click();
@@ -197,6 +200,46 @@ test("what its viewer wrote and didn't send waits for them", async (t) => {
       assert.equal([composer().text, reply()].includes(document.activeElement), false, "neither takes the focus");
     });
   }
+  for (const [name, refused, left] of [["sent, they are gone", null, ""], ["refused, they wait again, over what was written since", "You may not post here.", "Start with the limit\n\nThen the tests"]]) {
+    await t.test("words still on their way as they leave: " + name, async (t) => {
+      t.after(() => { refusal = sending = null; });
+      await drawnFresh();
+      composer().text.value = "Start with the limit";
+      await reopened();
+      const { promise, resolve } = Promise.withResolvers();
+      sending = promise;
+      composer().form.requestSubmit();
+      await reopened();
+      assert.equal(composer().text.value, "", "they aren't there to be sent twice");
+      if (refused) composer().text.value = "Then the tests";
+      refusal = refused;
+      resolve();
+      await settled();
+      await reopened();
+      assert.equal(composer().text.value, left);
+    });
+  }
+  await t.test("in a resolved thread, a reply has its height once the thread is unfolded", async (t) => {
+    t.after(() => { threads[0].resolvedAt = undefined; });
+    await drawnFresh();
+    openReply();
+    reply().value = "And the tests";
+    threads[0].resolvedAt = "2026-12-19T09:00:00Z";
+    await reopened();
+    assert.deepEqual([reply().value, reply().closest("form").hidden], ["And the tests", true]);
+    reply().scrollHeight = 60; // which a text folded away doesn't have
+    host.querySelector(".thread-fold button").click();
+    assert.equal(reply().style.height, "60px");
+    reply().dispatchEvent({ type: "keydown", key: "Escape" });
+  });
+  await t.test("before what a page starts for them, which it writes once", async () => {
+    await drawnFresh();
+    composer().text.value = "Start with the limit";
+    await reopened();
+    compose("Write a report about ");
+    compose("Write a report about ");
+    assert.equal(composer().text.value, "Start with the limit\n\nWrite a report about ");
+  });
   const ends = [
     { name: "sent", end: async () => { reply().closest("form").requestSubmit(); composer().form.requestSubmit(); await settled(); } },
     { name: "sent as they leave", end: () => { reply().closest("form").requestSubmit(); composer().form.requestSubmit(); setOpen(false); return settled(); } },
