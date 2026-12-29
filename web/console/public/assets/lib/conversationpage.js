@@ -163,7 +163,7 @@ export async function conversationPage(s, signal, drafts) {
     const title = header.querySelector("h2");
     const { activeElement } = document;
     if (!shown) newBox?.text.focus({ preventScroll: true });
-    if (phone.matches && title && (activeElement === document.body || !shows(activeElement))) title.focus({ preventScroll: true });
+    else if (phone.matches && title && (activeElement === document.body || !shows(activeElement))) title.focus({ preventScroll: true });
     if (goesBack()) return;
     settle();
     const message = shown?.messages.get(linkedMessage())?.el;
@@ -172,7 +172,7 @@ export async function conversationPage(s, signal, drafts) {
     showNewest();
   };
   const reveal = async () => { if (await open()) bring(); };
-  phone.addEventListener("change", () => { if (shown && !signal.aborted) drawRow(shown); });
+  phone.addEventListener("change", () => { if (shown) drawRow(shown); }, { signal });
 
   const pages = threadPages(first, { more, fail, show: (found, isLast) => {
     isWhole = isLast;

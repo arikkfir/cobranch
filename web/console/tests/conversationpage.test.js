@@ -68,6 +68,12 @@ async function showOther() {
   frame({ org, can: () => true, crumbs: [{ label: "Issues" }], subject: null }).append(h("h1", {}, "Issues"));
   await settled();
 }
+// showPane draws a page of repository web that has the same conversation in the pane.
+async function showPane() {
+  location.href = "https://cobranch.test/acme/web";
+  frame({ org, can: () => true, crumbs: [{ label: "Code" }], subject: { ...privateSubject("repo:acme/web", "web", true, web, () => true) } }).append(h("h1", {}, "Code"));
+  await settled();
+}
 
 beforeEach(() => {
   resizeWindow(1440);
@@ -146,6 +152,16 @@ test("what is written in a thread's composer stays there as another shows", asyn
   assert.equal(composerText().value, "Half a thought");
 });
 
+test("what is written in a thread that no longer shows waits there for the viewer's return to the page", async () => {
+  await show("/acme/web/conversation#thread-t1");
+  composerText().value = "Half a thought";
+  press(rowNamed("Two secrets share a limit."));
+  await settled();
+  await show("/acme/web/conversation#thread-t1");
+  assert.equal(composerText().value, "Half a thought");
+  composerText().value = "";
+});
+
 test("New thread shows a composer, and the thread that it starts takes its address", async () => {
   await show();
   press(button("New thread"));
@@ -177,6 +193,10 @@ test("a phone shows the list, or the thread that the address names, whose way ba
   press(button("Threads"));
   await settled();
   assert.deepEqual([showsThread(), location.hash], [false, ""]);
+  document.body.focus();
+  press(button("New thread"));
+  await settled();
+  assert.deepEqual([showsThread(), document.activeElement === composerText()], [true, true], "a new one has the focus in its composer");
 });
 
 test("nothing closes it, no button of the shell opens it, and its keys lead to its composer", async () => {
@@ -189,6 +209,18 @@ test("nothing closes it, no button of the shell opens it, and its keys lead to i
   assert.equal(page().hidden, false);
   await showOther();
   assert.equal(page().hidden, true, "a page without a conversation has it no more");
+});
+
+test("a move off it on a phone closes a pane that was left open, which would cover the next page", async (t) => {
+  t.after(() => setOpen(false));
+  await showPane();
+  setOpen(true);
+  await show();
+  resizeWindow(390);
+  closeOverPage();
+  assert.equal(page().hidden, false, "the page keeps its conversation until the next one shows");
+  await showPane();
+  assert.equal(page().hidden, true);
 });
 
 test("the Console opens a message, and starts a thread, in it", async () => {
@@ -205,7 +237,7 @@ test("what the viewer wrote goes with the conversation to its other places", asy
   await show();
   composerText().value = "Half a thought";
   await showOther();
-  frame({ org, can: () => true, crumbs: [{ label: "Code" }], subject: { ...privateSubject("repo:acme/web", "web", true, web, () => true) } }).append(h("h1", {}, "Code"));
+  await showPane();
   setOpen(true);
   await settled();
   await settled();

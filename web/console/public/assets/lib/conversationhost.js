@@ -72,18 +72,22 @@ export function conversationToggle() {
 
 // setOpen opens or closes the conversation where the page has it, which this browser remembers for that place.
 export function setOpen(open) {
-  const placement = placementNow();
-  isOpenIn[placement] = open;
-  if (openKeys[placement]) try { localStorage.setItem(openKeys[placement], open ? "open" : "closed"); } catch { /* a convenience */ }
+  setOpenIn(placementNow(), open);
   show();
 }
 
+function setOpenIn(placement, open) {
+  isOpenIn[placement] = open;
+  if (openKeys[placement]) try { localStorage.setItem(openKeys[placement], open ? "open" : "closed"); } catch { /* a convenience */ }
+}
+
 // closeOverPage closes the conversation over the page, as every move does, for the page after a wider or a narrower window
-// too, and the pane where it covers the page, as on a phone (lib/shell.css): what a move there shows would change behind it.
+// too, and the pane where it covers the page, as on a phone (lib/shell.css), one that the page left has no place for too:
+// what a move there shows would change behind it.
 export function closeOverPage() {
   isOpenIn.over = false;
+  if (isOpenIn.pane && matchMedia("(max-width: 767px)").matches) setOpenIn("pane", false);
   show();
-  if (!host.hidden && placementNow() !== "page" && matchMedia("(max-width: 767px)").matches) setOpen(false);
 }
 
 const stop = () => {
@@ -180,7 +184,7 @@ function draw(s, placement) {
   const header = () => headerOf(s, placement, placement === "pane" && s.pin !== false ? modeMenu(isPinned, (pinned) => { pinTo(pinned ? s : null); show(); }) : null);
   host.className = "app-conversation app-conversation-" + placement;
   if (drawn?.key === s.key && drawn.isPage === isPage) {
-    if (drawn.look !== look) host.firstElementChild.replaceWith(header());
+    if (!isPage && drawn.look !== look) host.firstElementChild.replaceWith(header());
     drawn.look = look;
     return;
   }
