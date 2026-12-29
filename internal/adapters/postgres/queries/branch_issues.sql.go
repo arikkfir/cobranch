@@ -310,6 +310,56 @@ func (q *Queries) LinkedArchivedBranch(ctx context.Context, orgID uuid.UUID, rep
 	return i, err
 }
 
+const linkedIssues = `-- name: LinkedIssues :many
+SELECT l.branch_id, i.id, i.repo_id, o.issue_key, i.number, i.title, i.status
+FROM branch_issues l
+    JOIN branches b ON b.id = l.branch_id
+    JOIN issues i ON i.id = l.issue_id
+    JOIN organizations o ON o.id = i.org_id
+WHERE b.repo_id = $1 AND l.branch_id = ANY ($2::uuid[]) AND NOT l.unlinked
+ORDER BY l.branch_id, l.verb = 'part-of', i.number
+`
+
+type LinkedIssuesRow struct {
+	BranchID uuid.UUID
+	ID       uuid.UUID
+	RepoID   uuid.UUID
+	IssueKey string
+	Number   int32
+	Title    string
+	Status   string
+}
+
+// LinkedIssues lists the issues that the branches branch_ids names, of one repository, are linked to: those a branch fixes
+// first, then those it is part of, each by number.
+func (q *Queries) LinkedIssues(ctx context.Context, repoID uuid.UUID, branchIds []uuid.UUID) ([]LinkedIssuesRow, error) {
+	rows, err := q.db.Query(ctx, linkedIssues, repoID, branchIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LinkedIssuesRow
+	for rows.Next() {
+		var i LinkedIssuesRow
+		if err := rows.Scan(
+			&i.BranchID,
+			&i.ID,
+			&i.RepoID,
+			&i.IssueKey,
+			&i.Number,
+			&i.Title,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const linkedLiveBranch = `-- name: LinkedLiveBranch :one
 SELECT b.id, b.org_id, b.name, r.id AS repo_id, r.slug AS repo_slug, r.name AS repo_name
 FROM branches b

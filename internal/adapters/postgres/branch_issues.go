@@ -100,6 +100,21 @@ type branchLinksReader interface {
 	BranchLinks(ctx context.Context, branchID uuid.UUID) ([]queries.BranchLinksRow, error)
 }
 
+// LinkedIssues lists the issues that those of the repository's branches that branchIDs names, live or archived, work on,
+// by branch: those a branch fixes first, then those it is part of, each by number (issues.Store).
+func (s *IssueStore) LinkedIssues(ctx context.Context, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error) {
+	rows, err := s.db.Of(Repositories, repoID).LinkedIssues(ctx, repoID, branchIDs)
+	if err != nil {
+		return nil, fmt.Errorf("listing the issues of the branches: %w", err)
+	}
+	out := make(map[uuid.UUID][]issues.RelatedIssue, len(branchIDs))
+	for _, r := range rows {
+		out[r.BranchID] = append(out[r.BranchID], issues.RelatedIssue{ID: r.ID, Key: r.IssueKey, Number: int(r.Number), Title: r.Title,
+			Status: issues.Status(r.Status), RepositoryID: r.RepoID})
+	}
+	return out, nil
+}
+
 // withLinks is the branch of row with its links, which it reads through q.
 func withLinks(ctx context.Context, q branchLinksReader, row queries.LinkedLiveBranchRow) (issues.Branch, error) {
 	rows, err := q.BranchLinks(ctx, row.ID)

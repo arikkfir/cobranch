@@ -489,7 +489,7 @@ func (s *CodeStore) CommitsAt(ctx context.Context, repoID uuid.UUID, shas []stri
 	out := make(map[string]code.Commit, len(rows))
 	for _, r := range rows {
 		c := commitOf(r.Commit, r.AuthorDisplayName, r.AuthorUsername, r.CommitterDisplayName, r.CommitterUsername)
-		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchName, r.FirstBranchArchivedAt)
+		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchNumber, r.FirstBranchName, r.FirstBranchArchivedAt)
 		c.Annotations, c.Reviews = annotations[c.SHA], reviews[c.SHA]
 		out[r.Commit.Sha] = c
 	}
@@ -518,7 +518,7 @@ func (s *CodeStore) FirstParents(ctx context.Context, repoID uuid.UUID, sha, gre
 	out := make([]code.Commit, 0, len(rows))
 	for _, r := range rows {
 		c := commitOf(r.Commit, r.AuthorDisplayName, r.AuthorUsername, r.CommitterDisplayName, r.CommitterUsername)
-		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchName, r.FirstBranchArchivedAt)
+		c.Branch = commitBranchOf(r.Commit.FirstBranchID, r.FirstBranchNumber, r.FirstBranchName, r.FirstBranchArchivedAt)
 		c.Annotations, c.Reviews = annotations[c.SHA], reviews[c.SHA]
 		out = append(out, c)
 	}
@@ -561,17 +561,22 @@ func (s *CodeStore) Commit(ctx context.Context, repoID uuid.UUID, sha string) (c
 // author and committer.
 func commitOf(c queries.Commit, author, authorUsername, committer, committerUsername *string) code.Commit {
 	return code.Commit{SHA: c.Sha, Tree: c.Tree, Parents: c.Parents, Message: c.Message, Signature: c.Signature, FirstPushID: c.FirstPushID,
-		Author:    code.Person{Name: c.AuthorName, Email: c.AuthorEmail, At: c.AuthoredAt, Zone: c.AuthorZone, Principal: principalOf(c.AuthorID, author, authorUsername)},
-		Committer: code.Person{Name: c.CommitterName, Email: c.CommitterEmail, At: c.CommittedAt, Zone: c.CommitterZone, Principal: principalOf(c.CommitterID, committer, committerUsername)}}
+		LandingPushID: orNil(c.LandingPushID),
+		Author:        code.Person{Name: c.AuthorName, Email: c.AuthorEmail, At: c.AuthoredAt, Zone: c.AuthorZone, Principal: principalOf(c.AuthorID, author, authorUsername)},
+		Committer:     code.Person{Name: c.CommitterName, Email: c.CommitterEmail, At: c.CommittedAt, Zone: c.CommitterZone, Principal: principalOf(c.CommitterID, committer, committerUsername)}}
 }
 
-// commitBranchOf is the branch that brought a commit, by its ID, its name and when it was archived, as a LEFT JOIN on
-// branches gives them, or nil when the commit names none.
-func commitBranchOf(id *uuid.UUID, name *string, archivedAt *time.Time) *code.CommitBranch {
+// commitBranchOf is the branch that brought a commit, by its ID, its number, its name and when it was archived, as a LEFT
+// JOIN on branches gives them, or nil when the commit names none. A branch only Cobranch writes has no number.
+func commitBranchOf(id *uuid.UUID, number *int32, name *string, archivedAt *time.Time) *code.CommitBranch {
 	if id == nil || name == nil {
 		return nil
 	}
-	return &code.CommitBranch{ID: *id, Name: *name, Archived: archivedAt != nil}
+	branch := &code.CommitBranch{ID: *id, Name: *name, Archived: archivedAt != nil}
+	if number != nil {
+		branch.Number = int(*number)
+	}
+	return branch
 }
 
 // principalOf is the principal id names, with its display name and username, or nil without a display name.

@@ -133,7 +133,18 @@ func stopFactsOf(r queries.BranchStopFactsRow) (code.StopFacts, error) {
 	if err := json.Unmarshal(r.Annotations, &f.Annotations); err != nil {
 		return code.StopFacts{}, fmt.Errorf("reading the annotations of branch %s's head: %w", r.Name, err)
 	}
-	var reviews []struct {
+	reviews, err := headReviewsOf(r.Reviews)
+	if err != nil {
+		return code.StopFacts{}, fmt.Errorf("reading the reviews of branch %s's head: %w", r.Name, err)
+	}
+	f.Reviews = reviews
+	return f, nil
+}
+
+// headReviewsOf are the reviews of a branch's head that raw, a jsonb_agg of them in the order they were submitted, holds:
+// each one's verdict, when it was submitted and who by.
+func headReviewsOf(raw []byte) ([]code.Review, error) {
+	var rows []struct {
 		State    code.ReviewState `json:"state"`
 		At       time.Time        `json:"at"`
 		ID       uuid.UUID        `json:"id"`
@@ -141,14 +152,15 @@ func stopFactsOf(r queries.BranchStopFactsRow) (code.StopFacts, error) {
 		Name     string           `json:"name"`
 		Username *string          `json:"username"`
 	}
-	if err := json.Unmarshal(r.Reviews, &reviews); err != nil {
-		return code.StopFacts{}, fmt.Errorf("reading the reviews of branch %s's head: %w", r.Name, err)
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, fmt.Errorf("decoding the reviews: %w", err)
 	}
-	for _, rv := range reviews {
-		f.Reviews = append(f.Reviews, code.Review{State: rv.State, SubmittedAt: rv.At, ReviewerKind: rv.Kind,
-			Reviewer: &code.Principal{ID: rv.ID, DisplayName: rv.Name, Username: orEmpty(rv.Username)}})
+	reviews := make([]code.Review, 0, len(rows))
+	for _, r := range rows {
+		reviews = append(reviews, code.Review{State: r.State, SubmittedAt: r.At, ReviewerKind: r.Kind,
+			Reviewer: &code.Principal{ID: r.ID, DisplayName: r.Name, Username: orEmpty(r.Username)}})
 	}
-	return f, nil
+	return reviews, nil
 }
 
 // closedStopFacts are what only a member reads of branches, by ID: the agent that reads each one's head, and what the

@@ -236,19 +236,11 @@ func (s *Service) OfArchivedBranch(ctx context.Context, v Viewer, orgID, repoID,
 	ctx, span := tracer.Start(ctx, "issues.Service.OfArchivedBranch")
 	defer span.End()
 	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.String("cobranch.branch.id", branchID.String()))
-	g, err := s.reads(ctx, v, orgID)
-	if errors.Is(err, orgs.ErrNotFound) || errors.Is(err, auth.ErrForbidden) {
-		return nil, nil
-	}
+	g, readable, err := s.readsWithRepository(ctx, v, orgID, repoID)
 	if err != nil {
 		return nil, recordFailure(span, "reading the archived branch's issues", err)
 	}
-	permissions, err := s.authz.Holds(ctx, v.ID, auth.ScopeRepository, repoID)
-	if err != nil {
-		return nil, recordFailure(span, "reading the archived branch's issues",
-			fmt.Errorf("reading the viewer's permissions on the repository: %w", err))
-	}
-	if !slices.Contains(permissions, repos.PermRead) {
+	if !readable {
 		return nil, nil
 	}
 	b, err := s.store.ArchivedBranch(ctx, orgID, repoID, branchID)
@@ -263,6 +255,50 @@ func (s *Service) OfArchivedBranch(ctx context.Context, v Viewer, orgID, repoID,
 		return nil, recordFailure(span, "reading the archived branch's issues", err)
 	}
 	return links, nil
+}
+
+// OfBranches lists the issues that branches of the organization's repository, live or archived, work on, for v: by the
+// branch's ID, those it fixes first, then those it is part of, each by number. It leaves out the issues v doesn't read,
+// and answers none when v doesn't read the repository. A commit shows them with the branch that brought it.
+func (s *Service) OfBranches(ctx context.Context, v Viewer, orgID, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]RelatedIssue, error) {
+	if len(branchIDs) == 0 {
+		return nil, nil
+	}
+	ctx, span := tracer.Start(ctx, "issues.Service.OfBranches")
+	defer span.End()
+	span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()), attribute.Int("cobranch.branch_count", len(branchIDs)))
+	g, readable, err := s.readsWithRepository(ctx, v, orgID, repoID)
+	if err != nil {
+		return nil, recordFailure(span, "reading the branches' issues", err)
+	}
+	if !readable {
+		return nil, nil
+	}
+	linked, err := s.store.LinkedIssues(ctx, repoID, branchIDs)
+	if err != nil {
+		return nil, recordFailure(span, "reading the branches' issues", wrap("listing the issues of the branches", err))
+	}
+	for id, list := range linked {
+		linked[id] = slices.DeleteFunc(list, func(i RelatedIssue) bool { return !g.readable.coversIssue(i.ID, i.RepositoryID) })
+	}
+	return linked, nil
+}
+
+// readsWithRepository is v's sight on the organization's issues, and whether v reads some of them and the repository
+// too: what the issues of the repository's branches take.
+func (s *Service) readsWithRepository(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (sight, bool, error) {
+	g, err := s.reads(ctx, v, orgID)
+	if errors.Is(err, orgs.ErrNotFound) || errors.Is(err, auth.ErrForbidden) {
+		return sight{}, false, nil
+	}
+	if err != nil {
+		return sight{}, false, err
+	}
+	permissions, err := s.authz.Holds(ctx, v.ID, auth.ScopeRepository, repoID)
+	if err != nil {
+		return sight{}, false, fmt.Errorf("reading the viewer's permissions on the repository: %w", err)
+	}
+	return g, slices.Contains(permissions, repos.PermRead), nil
 }
 
 // linksOf lists the issues b works on, for the viewer of g: fixes first, then part-of, each by number. It leaves out

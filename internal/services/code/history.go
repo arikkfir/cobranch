@@ -90,6 +90,9 @@ func (s *Service) History(ctx context.Context, v Viewer, repoID uuid.UUID, q His
 	if err == nil {
 		err = s.readCommits(ctx, repoID, visiting, page.Commits)
 	}
+	if err == nil {
+		err = s.readLandings(ctx, repoID, page.Commits)
+	}
 	if err != nil {
 		return Page{}, recordFailure(span, "reading the history", err)
 	}

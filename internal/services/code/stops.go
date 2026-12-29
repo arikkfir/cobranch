@@ -505,11 +505,7 @@ func liveStop(f StopFacts) LiveStop {
 	}
 	switch {
 	case f.Merged && f.DeliveredAt != nil && f.DeliveredSomewhere:
-		stop.State = StopDone
-		// Merges made before Cobranch recorded deliveries carry the time of their merge, which isn't when they went live.
-		if f.MergedAt == nil || !f.DeliveredAt.Equal(*f.MergedAt) {
-			stop.Since = f.DeliveredAt
-		}
+		stop.State, stop.Since = StopDone, LiveSince(f.MergedAt, f.DeliveredAt)
 	case len(f.Followers) == 0:
 		stop.State = StopSkipped
 	case f.Merged && f.DeliveredAt != nil:
@@ -521,4 +517,14 @@ func liveStop(f StopFacts) LiveStop {
 		}
 	}
 	return stop
+}
+
+// LiveSince is since when a merge made at mergedAt and recorded delivered at deliveredAt is live. The merges made before
+// Cobranch recorded deliveries carry the time of their merge, which isn't when they went live: of those, and of one that
+// isn't delivered, it is nil.
+func LiveSince(mergedAt, deliveredAt *time.Time) *time.Time {
+	if deliveredAt == nil || (mergedAt != nil && deliveredAt.Equal(*mergedAt)) {
+		return nil
+	}
+	return deliveredAt
 }

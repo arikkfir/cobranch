@@ -927,6 +927,41 @@ func (s *Store) Branch(_ context.Context, orgID, repoID uuid.UUID, name string) 
 	return issues.Branch{}, issues.ErrBranchNotFound
 }
 
+// LinkedIssues lists the issues that those of the repository's branches that branchIDs names work on, by branch: those a
+// branch fixes first, then those it is part of, each by number.
+func (s *Store) LinkedIssues(_ context.Context, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error) {
+	if s.Fail != nil {
+		return nil, s.Fail
+	}
+	out := map[uuid.UUID][]issues.RelatedIssue{}
+	for _, id := range branchIDs {
+		b, live := s.Live[id]
+		if !live {
+			b = s.Archived[id]
+		}
+		if b.Repository.ID != repoID {
+			continue
+		}
+		for _, verb := range []issues.Verb{issues.VerbFixes, issues.VerbPartOf} {
+			out[id] = append(out[id], s.linkedBy(b, verb)...)
+		}
+	}
+	return out, nil
+}
+
+// linkedBy lists the issues that b's links with verb name, by number.
+func (s *Store) linkedBy(b issues.Branch, verb issues.Verb) []issues.RelatedIssue {
+	var out []issues.RelatedIssue
+	for _, l := range b.Links {
+		if i, ok := s.byID(l.IssueID); ok && l.Verb == verb && !l.Unlinked {
+			out = append(out, issues.RelatedIssue{ID: i.ID, Key: s.Orgs.Orgs[i.OrgID].IssueKey, Number: i.Number, Title: i.Title, Status: i.Status,
+				RepositoryID: repoOf(i.Repository)})
+		}
+	}
+	slices.SortFunc(out, func(a, b issues.RelatedIssue) int { return a.Number - b.Number })
+	return out
+}
+
 // ArchivedBranch finds an archived branch by its ID.
 func (s *Store) ArchivedBranch(_ context.Context, orgID, repoID, branchID uuid.UUID) (issues.Branch, error) {
 	if b, ok := s.Archived[branchID]; ok && b.OrgID == orgID && b.Repository.ID == repoID {

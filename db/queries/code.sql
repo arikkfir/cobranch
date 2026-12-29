@@ -128,11 +128,11 @@ FOR UPDATE;
 DELETE FROM branches WHERE id = @id AND archived_at IS NOT NULL;
 
 -- CommitsAt finds those of a repository's commits that shas name, with the display names of the principals behind
--- their authors and committers, and the name of the branch that brought each and when it was archived.
+-- their authors and committers, and the number and the name of the branch that brought each and when it was archived.
 -- name: CommitsAt :many
 SELECT sqlc.embed(c), a.display_name AS author_display_name, a.username AS author_username, m.display_name AS committer_display_name,
     m.username AS committer_username,
-    fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
+    fb.number AS first_branch_number, fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
 FROM commits c
 LEFT JOIN principals a ON a.id = c.author_id
 LEFT JOIN principals m ON m.id = c.committer_id
@@ -156,7 +156,7 @@ WITH RECURSIVE line (sha, next, depth, matched, found) AS (
 )
 SELECT sqlc.embed(c), a.display_name AS author_display_name, a.username AS author_username, m.display_name AS committer_display_name,
     m.username AS committer_username,
-    fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
+    fb.number AS first_branch_number, fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
 FROM line
 JOIN commits c ON c.repo_id = @repo_id AND c.sha = line.sha
 LEFT JOIN principals a ON a.id = c.author_id
@@ -199,3 +199,28 @@ ORDER BY name COLLATE "C";
 -- Slugs finds a repository's slug and its organization's, which its rendered Markdown's links name.
 -- name: Slugs :one
 SELECT o.slug AS org_slug, r.slug AS repo_slug, o.id AS org_id FROM repositories r JOIN organizations o ON o.id = r.org_id WHERE r.id = $1;
+
+-- Landings reads what the pushes ids names brought to the repository's default branch, a row for each branch a push
+-- merged, or one for a push that merged none, in the order it merged them: who pushed and when, the commit the default
+-- branch came to, how many commits it brought there, and of the merged branch its head, with that head's author, first
+-- pusher and reviews, and when its merge went live, where merged_head is the head of its last one. delivered_somewhere is
+-- as BranchStopFacts has it.
+-- name: Landings :many
+SELECT p.id, p.committed_at, p.pusher_id, w.display_name AS pusher_name, w.username AS pusher_username, w.kind AS pusher_kind,
+    coalesce((SELECT u.u ->> 'new' FROM jsonb_array_elements(p.ref_updates) AS u (u) WHERE u.u ->> 'name' = 'refs/heads/main'), '')::text AS tip,
+    (SELECT count(*) FROM commits l WHERE l.landing_push_id = p.id)::integer AS commit_count,
+    coalesce(m.head ->> 'sha', '')::text AS head, b.id AS branch_id, b.number, b.name, b.archived_at, b.merged_head, b.merged_at, b.delivered_at,
+    EXISTS (SELECT 1 FROM environments e WHERE e.repo_id = b.repo_id AND e.branch = 'main' AND NOT e.dry_run
+        AND e.created_at <= b.delivered_at AND (e.deleted_at IS NULL OR e.deleted_at > b.delivered_at))::boolean AS delivered_somewhere,
+    c.author_id, f.pusher_id AS head_pusher_id,
+    coalesce((SELECT jsonb_agg(jsonb_build_object('state', rv.state, 'at', rv.submitted_at, 'id', rw.id, 'kind', rw.kind, 'name', rw.display_name, 'username', rw.username)
+            ORDER BY rv.submitted_at, rv.id)
+        FROM reviews rv JOIN principals rw ON rw.id = rv.reviewer_id WHERE rv.repo_id = p.repo_id AND rv.sha = m.head ->> 'sha'), '[]')::jsonb AS reviews
+FROM pushes p
+LEFT JOIN principals w ON w.id = p.pusher_id
+LEFT JOIN LATERAL jsonb_array_elements(p.merged_heads) WITH ORDINALITY AS m (head, place) ON true
+LEFT JOIN branches b ON b.repo_id = p.repo_id AND b.id = (m.head ->> 'id')::uuid
+LEFT JOIN commits c ON c.repo_id = p.repo_id AND c.sha = m.head ->> 'sha'
+LEFT JOIN pushes f ON f.id = c.first_push_id
+WHERE p.repo_id = @repo_id AND p.id = ANY (@ids::uuid[])
+ORDER BY p.id, m.place;

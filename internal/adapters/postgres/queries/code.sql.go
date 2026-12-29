@@ -318,9 +318,9 @@ func (q *Queries) BranchesNumbered(ctx context.Context, orgID uuid.UUID, repoSlu
 }
 
 const commitsAt = `-- name: CommitsAt :many
-SELECT c.repo_id, c.sha, c.org_id, c.tree, c.parents, c.message, c.author_id, c.author_name, c.author_email, c.authored_at, c.author_zone, c.committer_id, c.committer_name, c.committer_email, c.committed_at, c.committer_zone, c.signature, c.first_push_id, c.first_branch_id, a.display_name AS author_display_name, a.username AS author_username, m.display_name AS committer_display_name,
+SELECT c.repo_id, c.sha, c.org_id, c.tree, c.parents, c.message, c.author_id, c.author_name, c.author_email, c.authored_at, c.author_zone, c.committer_id, c.committer_name, c.committer_email, c.committed_at, c.committer_zone, c.signature, c.first_push_id, c.first_branch_id, c.landing_push_id, a.display_name AS author_display_name, a.username AS author_username, m.display_name AS committer_display_name,
     m.username AS committer_username,
-    fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
+    fb.number AS first_branch_number, fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
 FROM commits c
 LEFT JOIN principals a ON a.id = c.author_id
 LEFT JOIN principals m ON m.id = c.committer_id
@@ -334,12 +334,13 @@ type CommitsAtRow struct {
 	AuthorUsername        *string
 	CommitterDisplayName  *string
 	CommitterUsername     *string
+	FirstBranchNumber     *int32
 	FirstBranchName       *string
 	FirstBranchArchivedAt *time.Time
 }
 
 // CommitsAt finds those of a repository's commits that shas name, with the display names of the principals behind
-// their authors and committers, and the name of the branch that brought each and when it was archived.
+// their authors and committers, and the number and the name of the branch that brought each and when it was archived.
 func (q *Queries) CommitsAt(ctx context.Context, repoID uuid.UUID, shas []string) ([]CommitsAtRow, error) {
 	rows, err := q.db.Query(ctx, commitsAt, repoID, shas)
 	if err != nil {
@@ -369,10 +370,12 @@ func (q *Queries) CommitsAt(ctx context.Context, repoID uuid.UUID, shas []string
 			&i.Commit.Signature,
 			&i.Commit.FirstPushID,
 			&i.Commit.FirstBranchID,
+			&i.Commit.LandingPushID,
 			&i.AuthorDisplayName,
 			&i.AuthorUsername,
 			&i.CommitterDisplayName,
 			&i.CommitterUsername,
+			&i.FirstBranchNumber,
 			&i.FirstBranchName,
 			&i.FirstBranchArchivedAt,
 		); err != nil {
@@ -432,9 +435,9 @@ WITH RECURSIVE line (sha, next, depth, matched, found) AS (
     CROSS JOIN LATERAL (SELECT strpos(lower(p.message), lower($2::text)) > 0 AS matched) m
     WHERE line.found < $4::int
 )
-SELECT c.repo_id, c.sha, c.org_id, c.tree, c.parents, c.message, c.author_id, c.author_name, c.author_email, c.authored_at, c.author_zone, c.committer_id, c.committer_name, c.committer_email, c.committed_at, c.committer_zone, c.signature, c.first_push_id, c.first_branch_id, a.display_name AS author_display_name, a.username AS author_username, m.display_name AS committer_display_name,
+SELECT c.repo_id, c.sha, c.org_id, c.tree, c.parents, c.message, c.author_id, c.author_name, c.author_email, c.authored_at, c.author_zone, c.committer_id, c.committer_name, c.committer_email, c.committed_at, c.committer_zone, c.signature, c.first_push_id, c.first_branch_id, c.landing_push_id, a.display_name AS author_display_name, a.username AS author_username, m.display_name AS committer_display_name,
     m.username AS committer_username,
-    fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
+    fb.number AS first_branch_number, fb.name AS first_branch_name, fb.archived_at AS first_branch_archived_at
 FROM line
 JOIN commits c ON c.repo_id = $1 AND c.sha = line.sha
 LEFT JOIN principals a ON a.id = c.author_id
@@ -457,6 +460,7 @@ type FirstParentsRow struct {
 	AuthorUsername        *string
 	CommitterDisplayName  *string
 	CommitterUsername     *string
+	FirstBranchNumber     *int32
 	FirstBranchName       *string
 	FirstBranchArchivedAt *time.Time
 }
@@ -499,12 +503,104 @@ func (q *Queries) FirstParents(ctx context.Context, arg FirstParentsParams) ([]F
 			&i.Commit.Signature,
 			&i.Commit.FirstPushID,
 			&i.Commit.FirstBranchID,
+			&i.Commit.LandingPushID,
 			&i.AuthorDisplayName,
 			&i.AuthorUsername,
 			&i.CommitterDisplayName,
 			&i.CommitterUsername,
+			&i.FirstBranchNumber,
 			&i.FirstBranchName,
 			&i.FirstBranchArchivedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const landings = `-- name: Landings :many
+SELECT p.id, p.committed_at, p.pusher_id, w.display_name AS pusher_name, w.username AS pusher_username, w.kind AS pusher_kind,
+    coalesce((SELECT u.u ->> 'new' FROM jsonb_array_elements(p.ref_updates) AS u (u) WHERE u.u ->> 'name' = 'refs/heads/main'), '')::text AS tip,
+    (SELECT count(*) FROM commits l WHERE l.landing_push_id = p.id)::integer AS commit_count,
+    coalesce(m.head ->> 'sha', '')::text AS head, b.id AS branch_id, b.number, b.name, b.archived_at, b.merged_head, b.merged_at, b.delivered_at,
+    EXISTS (SELECT 1 FROM environments e WHERE e.repo_id = b.repo_id AND e.branch = 'main' AND NOT e.dry_run
+        AND e.created_at <= b.delivered_at AND (e.deleted_at IS NULL OR e.deleted_at > b.delivered_at))::boolean AS delivered_somewhere,
+    c.author_id, f.pusher_id AS head_pusher_id,
+    coalesce((SELECT jsonb_agg(jsonb_build_object('state', rv.state, 'at', rv.submitted_at, 'id', rw.id, 'kind', rw.kind, 'name', rw.display_name, 'username', rw.username)
+            ORDER BY rv.submitted_at, rv.id)
+        FROM reviews rv JOIN principals rw ON rw.id = rv.reviewer_id WHERE rv.repo_id = p.repo_id AND rv.sha = m.head ->> 'sha'), '[]')::jsonb AS reviews
+FROM pushes p
+LEFT JOIN principals w ON w.id = p.pusher_id
+LEFT JOIN LATERAL jsonb_array_elements(p.merged_heads) WITH ORDINALITY AS m (head, place) ON true
+LEFT JOIN branches b ON b.repo_id = p.repo_id AND b.id = (m.head ->> 'id')::uuid
+LEFT JOIN commits c ON c.repo_id = p.repo_id AND c.sha = m.head ->> 'sha'
+LEFT JOIN pushes f ON f.id = c.first_push_id
+WHERE p.repo_id = $1 AND p.id = ANY ($2::uuid[])
+ORDER BY p.id, m.place
+`
+
+type LandingsRow struct {
+	ID                 uuid.UUID
+	CommittedAt        time.Time
+	PusherID           *uuid.UUID
+	PusherName         *string
+	PusherUsername     *string
+	PusherKind         *string
+	Tip                string
+	CommitCount        int32
+	Head               string
+	BranchID           *uuid.UUID
+	Number             *int32
+	Name               *string
+	ArchivedAt         *time.Time
+	MergedHead         *string
+	MergedAt           *time.Time
+	DeliveredAt        *time.Time
+	DeliveredSomewhere bool
+	AuthorID           *uuid.UUID
+	HeadPusherID       *uuid.UUID
+	Reviews            []byte
+}
+
+// Landings reads what the pushes ids names brought to the repository's default branch, a row for each branch a push
+// merged, or one for a push that merged none, in the order it merged them: who pushed and when, the commit the default
+// branch came to, how many commits it brought there, and of the merged branch its head, with that head's author, first
+// pusher and reviews, and when its merge went live, where merged_head is the head of its last one. delivered_somewhere is
+// as BranchStopFacts has it.
+func (q *Queries) Landings(ctx context.Context, repoID uuid.UUID, ids []uuid.UUID) ([]LandingsRow, error) {
+	rows, err := q.db.Query(ctx, landings, repoID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LandingsRow
+	for rows.Next() {
+		var i LandingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommittedAt,
+			&i.PusherID,
+			&i.PusherName,
+			&i.PusherUsername,
+			&i.PusherKind,
+			&i.Tip,
+			&i.CommitCount,
+			&i.Head,
+			&i.BranchID,
+			&i.Number,
+			&i.Name,
+			&i.ArchivedAt,
+			&i.MergedHead,
+			&i.MergedAt,
+			&i.DeliveredAt,
+			&i.DeliveredSomewhere,
+			&i.AuthorID,
+			&i.HeadPusherID,
+			&i.Reviews,
 		); err != nil {
 			return nil, err
 		}

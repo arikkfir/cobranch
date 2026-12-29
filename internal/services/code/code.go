@@ -52,17 +52,23 @@ type Commit struct {
 	FirstPushID uuid.UUID
 	// Branch is the branch that brought it, live or archived, where the conversation and the reviews behind it are; nil
 	// when its first push moved no branch to it, as a tag's commits, or brought it before Cobranch kept the branch.
-	Branch      *CommitBranch
-	Annotations []Annotation
-	Reviews     []Review
+	Branch *CommitBranch
+	// LandingPushID is the push that brought it into the default branch, uuid.Nil while that doesn't hold it, and Landing
+	// how it came there, for a commit read by itself, in a history or in a blame.
+	LandingPushID uuid.UUID
+	Landing       *Landing
+	Annotations   []Annotation
+	Reviews       []Review
 }
 
-// CommitBranch is the branch that brought a commit: the one the push that first brought the commit brought it to, by
-// its ID, which outlives its name, with the name it has or had and whether it is archived
+// CommitBranch is the branch that brought a commit: the one the push that first brought the commit brought it to, or
+// the one whose merge brought it into the default branch. It goes by its ID, which outlives its name, with its number,
+// the name it has or had and whether it is archived
 // (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/branch-archiving.mdx, "Finding archived
 // work"). A live one is read by its name, an archived one by its ID.
 type CommitBranch struct {
 	ID       uuid.UUID
+	Number   int
 	Name     string
 	Archived bool
 }
