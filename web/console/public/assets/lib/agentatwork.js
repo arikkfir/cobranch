@@ -4,11 +4,11 @@
 
 import { taskPage } from "./agent.js";
 import { api } from "./api.js";
+import { openMessage, openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
 import { agentStateWord } from "./issues.js";
 import { agentStateOf, agentStates } from "./issueviews.js";
-import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, fact, factsOf, notice } from "./ui/containers.js";

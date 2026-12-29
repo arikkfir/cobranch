@@ -1,4 +1,4 @@
-// Tests of the conversation pane beside the pages (lib/pane.js): that each of its buttons and its keys open and close it,
+// Tests of the conversation host (lib/conversationhost.js): that each of its buttons and its keys open and close it,
 // that a page without a conversation has neither, and what a move does to it. What it draws is in conversation.test.js, and
 // what its keys are in shortcuts.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { app, answers, settled, tellWindow } from "./support/shell.js";
 
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
-const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
+const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { showShellPage } = await import("../public/assets/lib/organization.js");
 const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
@@ -26,8 +26,8 @@ async function show(subject) {
 const buttons = () => app.querySelectorAll('[aria-label="Conversation"]').filter((el) => el.tagName === "BUTTON");
 const isHidden = () => buttons().map((button) => button.hidden);
 const isPressed = () => buttons().map((button) => button.getAttribute("aria-pressed"));
-const isOpen = () => !paneElement().hidden;
-const title = () => paneElement().querySelector(".app-pane-subject")?.textContent;
+const isOpen = () => !conversationElement().hidden;
+const title = () => conversationElement().querySelector(".app-pane-subject")?.textContent;
 // pressKeys presses the pane's keys, and answers whether the Console took them from the browser.
 function pressKeys() {
   let isTaken = false;
@@ -56,7 +56,7 @@ test("the keys open it where only a phone's header shows, and give its button th
   ofIsland.parentElement.hidden = true;
   assert.deepEqual([pressKeys(), isOpen()], [true, true]);
   await settled();
-  paneElement().querySelector("button").focus();
+  conversationElement().querySelector("button").focus();
   pressKeys();
   assert.deepEqual([isOpen(), document.activeElement === ofPhone], [false, true]);
 });
@@ -88,7 +88,7 @@ test("a page without a conversation", async (t) => {
   await t.test("leaves the conversation that the pane is pinned to for the next page", async (t) => {
     setOpen(true);
     await settled();
-    const pin = (words) => { paneElement().querySelector(".app-pane-mode").click(); document.body.querySelectorAll(".menu-item").find((row) => row.textContent === words).click(); };
+    const pin = (words) => { conversationElement().querySelector(".app-pane-mode").click(); document.body.querySelectorAll(".menu-item").find((row) => row.textContent === words).click(); };
     pin("Pinned");
     t.after(() => pin("Following"));
     await show(null);
@@ -115,7 +115,7 @@ test("a move to another page", async (t) => {
     const field = h("textarea"), citation = h("a", { href: "/acme/issues/ACME-2" }, "ACME-2");
     setOpen(true);
     await settled();
-    paneElement().append(field, citation);
+    conversationElement().append(field, citation);
     focusIn(field);
     await show(subjectOf("org:acme"));
     assert.equal(document.activeElement === field, true);

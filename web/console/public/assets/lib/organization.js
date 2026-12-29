@@ -66,7 +66,7 @@ export const readOnly = (s, org) => ({ ...s, post: false, moderate: false, ask: 
 // export, a list or a function of what the page shows that returns one.
 export const crumbsOf = (m, ctx) => (typeof m.crumbs === "function" ? m.crumbs(ctx) : m.crumbs) || [];
 
-// subjectOf is the conversation a page's module names for the pane (lib/pane.js), from its subject export, which
+// subjectOf is the conversation a page's module names for the pane (lib/conversationhost.js), from its subject export, which
 // may answer a promise of it, or else fallback: its organization's, or its repository's. A visitor has the pane only
 // where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read;
 // nowhere else, since every other conversation is a member's own.
@@ -102,7 +102,7 @@ function tabsOf(org, can, part, m) {
 // open it (with sub, the part it shows, "" for its own), which sends anyone else to the organization's home; its crumbs name it in the breadcrumbs after the
 // organization, its heading(ctx), when it has one, draws the heading above it (a page whose views are tabs of its
 // own, lib/tabs.js), which its default export is given too, and its subject the conversation the pane shows
-// (lib/pane.js). Every other part of the route is a repository's slug: no repository takes a page's
+// (lib/conversationhost.js). Every other part of the route is a repository's slug: no repository takes a page's
 // (repos.ReservedSlugs).
 //
 // A visitor (visiting) reads only what the organization makes public: the pages whose allowed admits them, its

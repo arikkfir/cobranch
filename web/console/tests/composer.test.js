@@ -1,4 +1,4 @@
-// Tests of writing in a conversation (lib/chat.js, lib/pane.js): the agent a message asks, whom Ask's menu or the @ menu
+// Tests of writing in a conversation (lib/chat.js, lib/conversationhost.js): the agent a message asks, whom Ask's menu or the @ menu
 // picks, stands over the words until the message is sent or its × clears it, and Send takes Ask's place meanwhile; Ask's
 // menu gives the focus back; a message that isn't sent keeps its words; and a page starts one in the pane's composer. Run
 // with `node --test web/console/tests/`.
@@ -32,7 +32,7 @@ globalThis.fetch = (url, { method, body: sent } = {}) => {
   return url.includes("/updates") ? new Promise(() => {}) : answer({ threads: [], updatesCursor: "c1" });
 };
 const { conversation } = await import("../public/assets/lib/chat.js");
-const { compose, converse, paneElement } = await import("../public/assets/lib/pane.js");
+const { compose, converse, conversationElement } = await import("../public/assets/lib/conversationhost.js");
 const { setAgents } = await import("../public/assets/lib/state.js");
 const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
@@ -158,12 +158,12 @@ test("who may write, and ask", async (t) => {
 });
 
 test("a page starts a message in the pane, for its viewer to finish", async () => {
-  body.replaceChildren(paneElement());
+  body.replaceChildren(conversationElement());
   converse(subject);
   await settled();
   compose("Write a report about ", true);
   await settled();
-  const text = paneElement().querySelector(".composer-text");
+  const text = conversationElement().querySelector(".composer-text");
   assert.equal(text.value, "Write a report about ");
   assert.deepEqual([text.selectionStart, text.selectionEnd], [21, 21], "the caret after the words");
   const rows = body.querySelectorAll(".ask-menu-row");

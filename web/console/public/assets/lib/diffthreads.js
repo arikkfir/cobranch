@@ -11,10 +11,10 @@
 
 import { apiPage } from "./api.js";
 import { followChat, linkedMessage, threadBoard } from "./chat.js";
+import { openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { draftCard } from "./drafts.js";
 import { commitLink } from "./format.js";
-import { openThread } from "./pane.js";
 import { ghostButton } from "./ui/actions.js";
 import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
 import { failure } from "./ui/containers.js";

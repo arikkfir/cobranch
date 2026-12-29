@@ -29,7 +29,7 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // instead ("" for Branches), its allowed(can, orgCan), when it has one, says whether the viewer may open it, and its accepts(rest), when it has one,
 // which parts it shows. Its heading, true or a function of rest, says whether the repository's heading and tabs show
 // above it (a page about one branch, commit or run shows its own instead); its crumbs name it in the breadcrumbs after
-// the repository, and its subject the conversation the pane shows (lib/pane.js); its count(ctx), when it has one,
+// the repository, and its subject the conversation the pane shows (lib/conversationhost.js); its count(ctx), when it has one,
 // answers how many its tab holds, which the tab shows once it arrives. A page whose address doesn't hold the name of
 // what it shows names itself in the breadcrumbs with ctx.nameCrumb(crumb), once it has read it. A page follows the lists
 // it read with ctx.follow(path, tag), and draws itself again, with the tabs' counts, once one changes or is gone (lib/live.js); one

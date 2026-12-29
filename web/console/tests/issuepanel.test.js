@@ -53,7 +53,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
-const { converse, paneElement } = await import("../public/assets/lib/pane.js");
+const { converse, conversationElement } = await import("../public/assets/lib/conversationhost.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
 
@@ -158,7 +158,7 @@ test("the panel follows the selection", async (t) => {
 });
 
 // paneTitle is what the conversation pane is about.
-const paneTitle = () => all(paneElement()).find((x) => x.className === "app-pane-subject")?.textContent;
+const paneTitle = () => all(conversationElement()).find((x) => x.className === "app-pane-subject")?.textContent;
 
 test("a read of an issue that fails says why, and leaves another issue's comments", async (t) => {
   const cases = [

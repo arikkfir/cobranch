@@ -99,7 +99,7 @@ const audienceOf = (a) => a.audience === "organization" ? "everyone in the organ
 const readOnlyBranchChat = "Threads on the branch show here, for everyone who reads the repository.";
 
 // branchSubject is a branch's conversation, as the pane shows it on the branch's pages and those of its commits,
-// files and runs (lib/pane.js): its chat, shared with everyone who reads the repository, agents included, to which a
+// files and runs (lib/conversationhost.js): its chat, shared with everyone who reads the repository, agents included, to which a
 // viewer with messages.post posts, and which one with messages.moderate moderates. A branch that isn't live any more
 // shows its chat as it was, to be read; the pane asks whether it is only when it opens. headAuthorID is the principal
 // who wrote the branch's head, who resolves the review comments on it too: a page that read the branch passes it, and
@@ -537,7 +537,7 @@ export function threadBoard(s, o) {
   return { views: threadViews, place, apply, fold, composerBox };
 }
 
-// conversation draws a subject's conversation for the pane (lib/pane.js), which it follows live until signal stops it:
+// conversation draws a subject's conversation for the pane (lib/conversationhost.js), which it follows live until signal stops it:
 // its threads, oldest at the top, each perhaps on lines of a file at a commit, with their messages in Markdown, to
 // which a viewer who may post (s.post) replies, and which one who moderates (s.moderate) resolves and deletes; below
 // them the composer, which starts a thread. It reads the conversation's updates as they come, each read waiting up to
@@ -572,7 +572,7 @@ export async function conversation(s, signal) {
     more.onclick = () => { showBusy(more); apiPage(next).then(show).catch(fail).finally(() => { showReady(more); }); };
   };
   // reveal opens the thread the page's address names, by its ID (#thread-) or one of its messages' (#message-), and
-  // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/pane.js
+  // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/conversationhost.js
   // openLinked); a thread the conversation doesn't have leaves it where it was, and a message it doesn't have, which
   // may be one the viewer can't see, says so.
   const missing = notice("info", null, "This message isn't in this conversation, or you can't see it.");
@@ -614,7 +614,7 @@ export async function conversation(s, signal) {
   const el = conversationFrame([error, missing, gone && threadViews.size ? goneNotice(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
   // compose puts words in the composer, where there is one, for the viewer to finish and send, and with asks opens the
-  // agents to ask, as a page's "Ask an agent for one" does (lib/pane.js).
+  // agents to ask, as a page's "Ask an agent for one" does (lib/conversationhost.js).
   if (box) el.compose = (words, asks) => {
     box.text.value = words;
     box.text.dispatchEvent(new Event("input"));

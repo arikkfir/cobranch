@@ -137,7 +137,7 @@ const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js")
 const { follow } = await import("../public/assets/lib/markdown.js");
 const place = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
-const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
+const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 
 // addressing has the viewer arrive at the page's address with anchor hash; opening, at the link of message id.
 const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); place.arrive(); };
@@ -298,7 +298,7 @@ test("the pane forgets the message a link named once the page's address names no
       addressing("");
       converse(page);
       for (let i = 0; i < 3; i++) await tick();
-      assert.deepEqual(linkShown(paneElement()), c.want);
+      assert.deepEqual(linkShown(conversationElement()), c.want);
     });
   }
 });

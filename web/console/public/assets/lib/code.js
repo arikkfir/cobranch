@@ -48,7 +48,7 @@ const refs = (path) => Promise.all([readTagged(path + "/branches"), api("GET", p
   .then(([b, t]) => ({ branches: b.data.branches, tag: b.tag, tags: t.tags }));
 
 // filesBranch is the branch whose files the parts of a directory's or a file's URL show, or null for a tag's or a
-// commit's: the conversation pane shows its chat (lib/pane.js).
+// commit's: the conversation pane shows its chat (lib/conversationhost.js).
 export async function filesBranch(path, parts) {
   const { branches, tags } = await refs(path);
   const [ref] = splitRef(parts, [...branches.map((b) => b.name), ...tags.map((t) => t.name)]);
