@@ -24,13 +24,13 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Home and repositories    | 58      | 23      | 35         | 0     | 0       |
 | Code                     | 43      | 21      | 22         | 0     | 0       |
 | Branch and review        | 76      | 23      | 53         | 0     | 0       |
-| Runs and delivery        | 71      | 30      | 41         | 0     | 0       |
+| Runs and delivery        | 71      | 33      | 38         | 0     | 0       |
 | Issues                   | 83      | 28      | 55         | 0     | 0       |
 | Agents and conversations | 59      | 30      | 29         | 0     | 0       |
 | Artifacts                | 23      | 15      | 8          | 0     | 0       |
 | Settings                 | 66      | 35      | 31         | 0     | 0       |
 | Sign-in and public       | 38      | 22      | 16         | 0     | 0       |
-| **All**                  | **601** | **292** | **302**    | **3** | **4**   |
+| **All**                  | **601** | **295** | **299**    | **3** | **4**   |
 
 ## Waiting for the owner's yes
 
@@ -492,12 +492,12 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Delivery: the list
 
-| #   | Function                                                                    | Fate       | In the new design    | Slice        | Where today                                         |
-| --- | --------------------------------------------------------------------------- | ---------- | -------------------- | ------------ | --------------------------------------------------- |
-| D34 | Environments: target, branch, health, state, commit, newest delivery, Open  | Keep       | Delivery, a row each | Environments | `lib/environments.js`, `pages/repo/environments.js` |
-| D35 | Tag environments, candidates' environments, those whose target main dropped | Draw first | Not drawn            | Environments | `lib/environments.js`, `pages/repo/environments.js` |
-| D36 | Targets main declares: branches or tags, cluster, namespace, address        | Draw first | Not drawn            | Environments | `lib/environments.js`                               |
-| D37 | No targets, with how to declare one; no environments yet                    | Draw first | Not drawn            | Environments | `pages/repo/environments.js`, `lib/environments.js` |
+| #   | Function                                                                    | Fate | In the new design                                                                                                                                                          | Slice        | Where today                                                   |
+| --- | --------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------- |
+| D34 | Environments: target, branch, health, state, commit, newest delivery, Open  | Keep | A row on the page: how it stands and why, its name over its branch or tag and its commit, its address, which opens it, and the times and the number of its newest delivery | Environments | `lib/environmentlist.js`, `lib/sentences/environments.js`     |
+| D35 | Tag environments, candidates' environments, those whose target main dropped | Keep | A tag's icon and name; Preview of candidate #17, over the queued branch; one whose target main dropped comes last                                                          | Environments | `lib/environmentlist.js`, `pages/repo/environments.js`        |
+| D36 | Targets main declares: branches or tags, cluster, namespace, address        | Keep | A table under the environments, which scrolls on a phone                                                                                                                   | Environments | `lib/environments.js`                                         |
+| D37 | No targets, with how to declare one; no environments yet                    | Keep | No targets: how to declare one, and nothing else. No environments: when the first one comes, over the targets                                                              | Environments | `pages/repo/environments.js`, `lib/sentences/environments.js` |
 
 ### An environment
 
