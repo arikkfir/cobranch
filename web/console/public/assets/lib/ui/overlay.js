@@ -162,19 +162,25 @@ function scrimClose() {
 
 // dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
 // danger where it can't be undone, which sends the form; without an action, Close alone. lead stands at the actions'
-// start, away from them. With wide, it is 720 wide, for a table or many fields. The x, Cancel and a press on the scrim close it. It
-// answers its element, its form and its action's button, and refusal, the failure at its body's head.
-export function dialog({ title, body, action, danger = false, lead, wide = false }) {
+// start, away from them. With wide, it is 720 wide, for a table or many fields. The x, Cancel and a press on the scrim close it,
+// unless done names the one button that does, for what is lost once it closes. It answers its element, its form and its
+// action's button, and refusal, the failure at its body's head.
+export function dialog({ title, body, action, danger = false, lead, wide = false, done }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
   const close = () => el.close();
   const button = action ? (danger ? destructiveButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
-  const el = h("dialog", { class: "dialog" + (wide ? " dialog-wide" : ""), "aria-labelledby": id + "-title", ...scrimClose(), onclose: () => closeMenu() },
-    h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), iconButton("x", "Close", { size: 32, onclick: close })),
-    form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, secondaryButton(action ? "Cancel" : "Close", { size: "l", onclick: close }), button));
+  // A browser that doesn't know closedby has Escape cancel the dialog, which oncancel stops.
+  const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : scrimClose();
+  const el = h("dialog", { class: "dialog" + (wide ? " dialog-wide" : ""), "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
+    h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
+    form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
   return { el, form, button, refusal };
 }
+
+// dialogNote is a word at the end of a Dialog's body on what is over it.
+export const dialogNote = (words) => h("p", { class: "dialog-note" }, words);
 
 // fullSizeDialog is a Dialog of a drawing alone, at its full size, named name: as wide as it, up to the window, where it
 // scrolls. It takes the focus itself, so that the arrows scroll it.
