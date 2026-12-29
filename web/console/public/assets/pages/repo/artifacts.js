@@ -1,7 +1,7 @@
 import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
 import { artifactHref, kinds, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
+import { compose } from "../../lib/conversationhost.js";
 import { h } from "../../lib/dom.js";
-import { compose } from "../../lib/pane.js";
 import { repositoryArtifacts } from "../../lib/sentences/artifacts.js";
 import { aiButton } from "../../lib/ui/actions.js";
 import { leadSentence, listOf, listRow, rowAside } from "../../lib/ui/containers.js";
@@ -29,13 +29,14 @@ export default async ({ org, repo, path, orgCan, follow }) => {
   // ask words what it asks for by the kind that the page shows, if one is chosen.
   const ask = () => compose("Write a " + (kinds[new URLSearchParams(location.search).get("kind")] || kinds.document).word.toLowerCase() + " about ", true);
   const shown = artifacts.length ? filteredArtifacts(artifacts, { audience, menus: visitor ? [] : [accessMenu], actions: asks ? aiButton("Ask an agent for one", { glyph: "sparkles", onclick: ask }) : null,
-    draw: (left) => listOf(left.map((a) => artifactRow(org, a, audience(a))), { onPage: true }) }) : asks ? [waysToArtifacts()] : [];
+    draw: (left) => listOf(left.map((a) => artifactRow(org, a, audience(a), visitor)), { onPage: true }) }) : asks ? [waysToArtifacts()] : [];
   return [h("section", { class: "artifact-list" }, leadSentence(...repositoryArtifacts(artifacts.length, { visitor }), { tag: "h2" }), shown)];
 };
 
-// artifactRow is one of the repository's artifacts, which audience reads. One that the viewer may only list opens nothing.
-function artifactRow(org, a, audience) {
-  const isListed = audience === "listed", kind = kinds[a.kind], writer = writerOf(org, a), task = taskOf(org, a);
+// artifactRow is one of the repository's artifacts, which audience reads. One that the viewer may only list opens nothing, and
+// a visitor sees no task.
+function artifactRow(org, a, audience, visitor) {
+  const isListed = audience === "listed", kind = kinds[a.kind], writer = writerOf(org, a), task = taskOf(org, a, { visitor });
   return listRow({ lead: statusDisc(kind.tone, kind.icon), title: a.title, href: isListed ? null : artifactHref(org, a), words: isListed ? "You may see that it exists, not open it." : a.summary,
     meta: [h("span", { title: formatOf(a) }, kind.word), " by ", writer ? writer.name : "someone since gone", a.head ? " \u00b7 version " + a.head : null, task ? [" \u00b7 ", task] : null] },
   rowAside(audienceWord(a, audience), { width: "word" }), rowAside(changedAt(a, updatedLabel), { width: "time" }));

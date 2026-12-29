@@ -29,9 +29,9 @@ func withRuns(next func(*orgFixture) *auth.Authentication) func(*orgFixture) *au
 			Cloud:     &jobs.Cloud{Google: &jobs.GoogleCloud{Provider: "projects/1/locations/global/workloadIdentityPools/pool/providers/cobranch"}}}
 		deploy := jobs.Job{Name: "deploy", Pod: json.RawMessage(`{"containers":[{"name":"main","image":"alpine"}]}`),
 			Permissions: jobs.DefaultPermissions, Secrets: map[string]uuid.UUID{"TOKEN": uuid.MustParse("6f1d5c1e-8a8b-4f6e-9a57-1d6e0b9c2f10")}, Queue: "deploy"}
-		actor := f.max.User.ID
+		actor, ended := f.max.User.ID, time.Now().Add(-time.Hour)
 		for _, r := range []code.Run{
-			{SHA: shaOf("b"), Definition: build, State: jobs.StateSucceeded},
+			{SHA: shaOf("b"), Definition: build, State: jobs.StateSucceeded, EndedAt: &ended},
 			{SHA: shaOf("c"), Definition: build, State: jobs.StateWaiting, Reason: "waits for a member to start it"},
 			{SHA: shaOf("c"), Definition: deploy, State: jobs.StateQueued, Reason: jobs.CouldNotPrepareNamespace,
 				StartProblem: &jobs.StartProblem{Reason: jobs.CouldNotPrepareNamespace, Since: time.Date(2026, 11, 1, 6, 50, 0, 0, time.UTC), AttemptCount: 7,

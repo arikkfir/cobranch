@@ -50,6 +50,7 @@ export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }]
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
 export const visitorsSeeSubject = true;
+export const placement = "beside";
 export const subject = ({ org, can, sub }) => {
   const number = sub && /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(sub);
   if (!number) return null;

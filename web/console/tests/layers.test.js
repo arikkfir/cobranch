@@ -27,10 +27,10 @@ test("what lies over what", async (t) => {
   // indexOf is the step of the rule whose selector is exactly selector, wherever it is.
   const indexOf = (selector) => layerIndex[layered.find(({ selectorText }) => selectorText === selector).layer];
   const cases = [
-    { name: "a menu over the conversation pane, over the content", over: ".app-popover", under: ".app-pane" },
+    { name: "a menu over the conversation, over the content", over: ".app-popover", under: ".app-conversation" },
     { name: "the way past the island over it", over: ".app-skip", under: ".island, .phone-header, .phone-bar" },
     { name: "the island and the phone's bars over what a page pins under them", over: ".island, .phone-header, .phone-bar", under: ".diff-stats-pinned" },
-    { name: "the island and the phone's bars over the conversation pane", over: ".island, .phone-header, .phone-bar", under: ".app-pane" },
+    { name: "the island and the phone's bars over the conversation", over: ".island, .phone-header, .phone-bar", under: ".app-conversation" },
     { name: "a menu over the island and the phone's bars", over: ".app-popover", under: ".island, .phone-header, .phone-bar" },
     { name: "the page's progress line over a menu", over: ".app-page-progress", under: ".app-popover" },
   ];

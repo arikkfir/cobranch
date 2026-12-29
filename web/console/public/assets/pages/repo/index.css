@@ -1,0 +1,3 @@
+/* A repository before its first push (lib/clone.js), as No commits yet draws it: its two ways to begin side by side,
+   under each other where there is no room. */
+.first-push-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: var(--space-16); align-items: start; }

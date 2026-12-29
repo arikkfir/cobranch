@@ -6,7 +6,7 @@ import { shortSHA } from "../../lib/format.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
-import { compose } from "../../lib/pane.js";
+import { compose } from "../../lib/conversationhost.js";
 import { runList } from "../../lib/runlist.js";
 import { runStatuses } from "../../lib/runs.js";
 import { noRunMatches, noRuns, repositoryRuns } from "../../lib/sentences/runs.js";
@@ -21,7 +21,8 @@ export const accepts = (rest) => rest.length <= 1;
 // crumbs name the Jobs list, or a run by its number until its page reads its job's name.
 export const crumbs = ({ rest }) => [{ label: rest.length ? "#" + rest[0] : "Jobs" }];
 // subject is a run's branch's conversation, on the run's page; a tag's run has none. A merge queue candidate's run
-// shows the queued branch's conversation.
+// shows the queued branch's conversation. It opens over the page.
+export const placement = "over";
 export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? api("GET", path + "/runs/" + encodeURIComponent(rest[0]))
   .then((r) => {
     // A visitor's candidate names no queued branch, so its run shows no conversation.
