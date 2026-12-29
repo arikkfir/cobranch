@@ -115,8 +115,8 @@
   content: ""; width: var(--size-icon-sm); height: var(--size-icon-sm); margin-left: auto; background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-/* A menu whose items name issues is at most a pane wide, and cuts a longer subject line. */
-.menu:has(> .menu-item .subject-line) { max-width: var(--pane-width); }
+/* A menu whose items name issues is at most 320px wide, and cuts a longer subject line. */
+.menu:has(> .menu-item .subject-line) { max-width: 320px; }
 .menu-item > span:has(> .subject-line) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menu-divider { height: 1px; margin: var(--space-4) 0; border: 0; background: var(--color-border-default); }
 /* Menu heading: the title of a section of a menu's items, in Caption/Medium, fg/subtle. Menu note: a Caption under a

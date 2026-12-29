@@ -4,6 +4,10 @@
    components inside them are components.css's (menus, tabs) and ui/'s (avatars, pills, buttons, icon buttons, the
    segmented control). */
 
+/* The shell's measures, which the design system has no token for: the shell it draws next has neither a top bar nor a
+   sidebar, and they go with this one. */
+:root { --topbar-height: 48px; --sidebar-width: 240px; --pane-width: 320px; }
+
 /* The frame: the sidebar, then the top bar over the content, which alone scrolls, and the pane beside it. */
 body.app-body-shell { height: 100vh; overflow: hidden; }
 .app { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); height: 100vh; }

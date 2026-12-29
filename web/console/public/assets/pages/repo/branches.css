@@ -1,6 +1,6 @@
 /* The repository's branches (index.js) and a branch's page (branches.js), as the Repository and Branch screens draw
    them. */
-.branches-page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
+.branches-page { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside-width); gap: var(--space-24); align-items: start; }
 .branches-main, .branches-side { display: grid; gap: var(--space-24); min-width: 0; }
 @media (max-width: 1100px) { .branches-page { grid-template-columns: minmax(0, 1fr); } }
 .branch-filters { display: flex; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
