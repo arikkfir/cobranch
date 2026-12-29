@@ -8531,7 +8531,7 @@ type Run struct {
 	Performance *[]Performance `json:"performance,omitempty"`
 	QueuedAt    time.Time      `json:"queuedAt"`
 
-	// Reason Why it waits, failed or was cancelled, or what its job said of itself, which a failure's reason follows; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+	// Reason Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
 	Reason string `json:"reason"`
 
 	// Ref The branch or tag it runs on, in full.
