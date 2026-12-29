@@ -44,8 +44,8 @@ const said = (at, words) => ({ at, words, exactly: words });
 // is called and its Pill take.
 const report = (attrs) => listRow({ lead: statusDisc("success", "activity"), title: "Load test report", href: "#", meta: ["Report by ", principal(null, "Researcher", { href: "#" }), " · version 2"], words: "500 pushes a minute for an hour, and where they waited", ...attrs },
   rowAside(statusWord("neutral", "building-2", "Organization", { size: "s" }), { width: "word" }), rowAside("2 hours ago", { width: "time" }));
-const covered = (kind, word, tone, title, text) => coverCard({ kind, title, href: kind === "listed" ? null : "#", text, marks: [pill(word, { tone }), h("code", {}, "storefront")],
-  end: kind === "listed" ? statusWord("neutral", "lock", "Listed", { size: "s" }) : statusWord("neutral", "building-2", "Organization", { size: "s" }), foot: [personAvatar("Noa Levi", { size: 20 }), "Noa Levi"], when: "v3 · 2 h ago" });
+const covered = (kind, word, tone, title, text, attrs) => coverCard({ kind, title, href: kind === "listed" ? null : "#", text, marks: [pill(word, { tone }), h("code", {}, "storefront")],
+  end: kind === "listed" ? statusWord("neutral", "lock", "Listed", { size: "s" }) : statusWord("neutral", "building-2", "Organization", { size: "s" }), foot: [personAvatar("Noa Levi", { size: 20 }), "Noa Levi"], when: "v3 · 2 h ago", ...attrs });
 
 // containerSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const containerSpecimens = (section) => [
@@ -102,7 +102,8 @@ export const containerSpecimens = (section) => [
     [["Cover", "cover()"], ["Cover card", "coverCard() coverCards()"]],
     states(["Each kind", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker"), covered("diagram", "Diagram", "warning", "From a push to production", "Every stop of a branch, and who waits at it"),
       covered("report", "Report", "success", "Load test report", "500 pushes a minute for an hour"), covered("page", "Page", "neutral", "The merge queue, step by step", "What the queue does with a branch"),
-      covered("file", "File", "neutral", "Load test, 500 pushes a minute", "The raw figures of an hour"), covered("listed", "Document", "info", "Salaries, 2027", "You may see that it exists, not open it.")])])),
+      covered("file", "File", "neutral", "Load test, 500 pushes a minute", "The raw figures of an hour"), covered("listed", "Document", "info", "Salaries, 2027", "You may see that it exists, not open it.")])],
+      ["Hover", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker", { "data-held": "hover" })])])),
   section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
     [["Fact", "factsOf() fact() mixedValue()"]],
     states(["Default", card({}, factsOf(facts(),

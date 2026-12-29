@@ -56,6 +56,8 @@ test("a filter in the page's address leaves the artifacts that pass it", async (
     { name: "two that no artifact passes", search: "?kind=report&mine=1&repository=web", want: "There is no report of yours in web." },
     { name: "words, in either case", search: "?q=JANUARY", want: ["The plan"] },
     { name: "words that no artifact holds", search: "?q=yearly", want: "No artifact says \u201cyearly\u201d." },
+    { name: "filters without a value, which are none", search: "?kind=&by=&repository=&mine=&access=&q=", want: ["The plan", "Load test", "The queue", "Costs"] },
+    { name: "a kind, beside filters without a value", search: "?by=&mine=&kind=report", want: ["Load test", "Costs"] },
     { name: "a parameter that is no filter", search: "?thread=7", want: ["The plan", "Load test", "The queue", "Costs"] },
   ];
   for (const { name, search, want } of cases) await t.test(name, () => assert.deepEqual(shownIn(listAt(search)), want));
@@ -80,16 +82,30 @@ test("each kind says how many it holds, and one with none shows only while it is
   assert.deepEqual(segments("?kind=diagram"), ["All4", "Documents2", "Diagrams0", "Reports2", "By agents1"]);
 });
 
-test("a search looks in titles and summaries and goes to the page's address, and clearing the filters clears it too", () => {
+test("a search looks in titles and summaries and goes to the page's address, and clearing the filters clears it too", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const list = listAt("?kind=document");
   const input = list.querySelector("input"), type = (words) => { input.value = words; input.dispatchEvent({ type: "input", bubbles: true }); };
+  type("jan");
   type("january");
-  assert.deepEqual([location.search, shownIn(list)], ["?kind=document&q=january", ["The plan"]]);
-  assert.equal(listAt(location.search).querySelector("input").value, "january");
+  assert.deepEqual([location.search, shownIn(list)], ["?kind=document", ["The plan"]], "the words show at once, and the address waits for their typing to pause");
+  t.mock.timers.tick(250);
+  assert.equal(location.search, "?kind=document&q=january");
   type("hour");
   assert.equal(shownIn(list), "No document says \u201chour\u201d.");
   button(list, "Clear the filters").click();
   assert.deepEqual([location.search, input.value, shownIn(list), document.activeElement === input], ["", "", ["The plan", "Load test", "The queue", "Costs"], true]);
+  assert.equal(listAt("?q=january").querySelector("input").value, "january");
+});
+
+test("words whose typing hasn't paused when the reader leaves the list don't go to the next page's address", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const input = listAt("").querySelector("input");
+  input.value = "january";
+  input.dispatchEvent({ type: "input", bubbles: true });
+  document.body.replaceChildren();
+  t.mock.timers.tick(250);
+  assert.equal(location.search, "");
 });
 
 test("an artifact that its viewer may only list says so and opens nothing, on either page", async (t) => {
