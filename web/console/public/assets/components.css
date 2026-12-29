@@ -187,12 +187,11 @@ a.row-branch:hover { text-decoration: underline; }
 :is(.resize-handle:hover, .resize-handle-dragged) > .resize-handle-grip { background: var(--color-border-focus); }
 .resize-handle:focus-visible > .resize-handle-grip { box-shadow: var(--shadow-focus-ring); }
 
-/* Filters: the row over a list or table: a 320px Search field on the left, and its controls, then its count in Caption,
-   on the right. */
-.filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
-.filters-search { flex: 0 1 320px; margin-right: auto; }
+/* Filters: the row over a list or table: a 320px Search field on the left, down to 200px where the row is too narrow for
+   it, and its controls, then its count in Caption, on the right, going on to a second line where they still don't fit. */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); min-width: 0; }
+.filters-search { flex: 1 1 200px; max-width: 320px; margin-right: auto; }
 .filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
 @media (max-width: 768px) {
-  .filters { flex-wrap: wrap; }
-  .filters-search { flex-basis: 100%; }
+  .filters-search { flex-basis: 100%; max-width: none; }
 }

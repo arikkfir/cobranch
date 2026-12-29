@@ -1,7 +1,7 @@
 /* The layout of the artifacts' pages (lib/artifacts.js, lib/artifact.js), which compose B's components: the space that
    puts a list's filters on the right, a row's audience and Public pill side by side, and an artifact's page, its version beside
    the side column of its About, Access and Versions cards, which stacks under it when narrow. */
-.artifact-spacer { flex: 1; }
+.artifact-spacer { margin-left: auto; }
 .artifact-access { display: flex; align-items: center; gap: var(--space-8); }
 .artifact-columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-24); align-items: start; }
 .artifact-main { min-width: 0; }

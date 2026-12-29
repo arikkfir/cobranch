@@ -13,13 +13,15 @@
 .specimens-wide { width: 100%; }
 /* A component's states as Figma's page lists them: each one's name beside what it draws. */
 .specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }
+/* What opens over a page, or stands alone in the window, is as wide as the window lets it: here it is in a column. */
+.specimens-states > div > * { max-width: 100%; }
 @media (max-width: 768px) {
   .specimens-states { grid-template-columns: minmax(0, 1fr); }
   .specimens-copy { flex-basis: 100%; }
 }
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
 .specimens-notices { width: 100%; max-width: 480px; align-items: stretch; }
-.specimens-card { width: 360px; }
+.specimens-card { width: min(360px, calc(100vw - 2 * var(--space-16))); }
 .specimens-pane { box-sizing: border-box; width: 320px; max-width: 100%; }
 .specimens-pane-inset { padding: var(--space-12); }
 .specimens-ground { gap: var(--space-12); padding: var(--space-16); }

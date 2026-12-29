@@ -19,9 +19,9 @@ const undrawnPagesLimit = 8;
 const shellPath = "/help";
 // The keys that open the conversation beside a page that has one.
 const conversationKeys = "ControlOrMeta+j";
-// The widths of the window, in pixels, at which no page may scroll sideways: the two that the design draws, and two
-// between them.
-const windowWidths = [1440, 1024, 768, 390];
+// The widths of the window, in pixels, at which no page may scroll sideways: 1440 and 390, which the design draws, 1024
+// and 768 between them, 769, the narrowest that has the sidebar beside the page, and 360, a small phone's.
+const windowWidths = [1440, 1024, 769, 768, 390, 360];
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];

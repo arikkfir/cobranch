@@ -309,7 +309,7 @@ The document scrolls, under today's shell and then under the island. Whatever th
 - **The way back ends** once the reader scrolls, or five seconds after the page drew. Until then the page goes to its place again as it grows, its scroll anchoring is off, and a log that grows doesn't take the reader to its end, unless that is where they left it.
 - **The shell says once what it covers.** `--inset-top` and `--inset-bottom`, on `html`, are what lies over each end of the window, with room for a control's focus ring. They are the document's `scroll-padding`, so neither an anchor nor Tab brings a part up under the bar, and `lib/scroll.js` reads them there. What sticks, is fixed or is as high as what shows goes by `--sticky-top`, right under the bar: while the bar is opaque, that is over the ring's room. The centred panels and the consent page have no shell, so none of this, nor a gutter for the scrollbar.
 - **The shell's parts are fixed, not sticky.** A browser that brings a sticky part's button into view, as Tab reaches it, takes the page to where that part would lie: to its top. On paper they are on the first sheet alone.
-- **Nothing makes the page wider than the window.** The board scrolls sideways by itself, at a height of its own, and wide content scrolls inside its card or goes on to another line. The browser job opens each page at four widths to hold it.
+- **Nothing makes the page wider than the window.** The board scrolls sideways by itself, at a height of its own, and wide content scrolls inside its card or goes on to another line. The browser job holds that for each page at six widths: 1440, 1024, 769, 768, 390 and 360.
 - **What covers the page stops it:** an open dialog, and the sidebar that slides in on a phone. The sidebar, a menu and the conversation scroll to their ends without going on to scroll the page.
 
 ### Redraw guards
@@ -616,7 +616,7 @@ Four of these states are drawn first, because the file lacks them: `failed`; `of
 - an error thrown on the page or written to the console, a module that didn't load, or a page without its landmarks;
 - a `var()` that names nothing;
 - more held requests than [the budget](#held-requests);
-- a page that scrolls sideways in a window 1440, 1024, 768 or 390 wide;
+- a page that scrolls sideways in a window 1440, 1024, 769, 768, 390 or 360 wide;
 - a `#message-` link that doesn't open exactly one message.
 
 It waits for the page to say it is drawn, never for a time. It starts as a job run by hand, then runs on each push, and only then is required, with its time kept under the slowest job the merge queue already waits for. It compares no pictures: those are for a person, in the branch's description.
