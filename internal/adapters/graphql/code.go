@@ -369,6 +369,7 @@ type Branch struct {
 	ArchivePolicy  *ArchivePolicy     `json:"archivePolicy,omitempty"`
 	AutoMerge      *AutoMerge         `json:"autoMerge,omitempty"`
 	AutoMergeEnded *AutoMergeEnded    `json:"autoMergeEnded,omitempty"`
+	Stops          *BranchStops       `json:"stops,omitempty"`
 
 	orgID, repoID uuid.UUID
 }
@@ -402,6 +403,7 @@ type ArchivedBranch struct {
 	Merge      *BranchMerge  `json:"merge,omitempty"`
 	// AutoMergeEnded is why its auto-merge last went off, as it stood when it was archived.
 	AutoMergeEnded *AutoMergeEnded `json:"autoMergeEnded,omitempty"`
+	Stops          *BranchStops    `json:"stops,omitempty"`
 
 	orgID, repoID uuid.UUID
 }
@@ -454,6 +456,7 @@ func branch(b code.Branch) *Branch {
 	if b.AutoMergeEnded != nil {
 		out.AutoMergeEnded = autoMergeEnded(*b.AutoMergeEnded)
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 
@@ -590,6 +593,7 @@ func archivedBranch(b code.ArchivedBranch) *ArchivedBranch {
 	if b.AutoMergeEnded != nil {
 		out.AutoMergeEnded = autoMergeEnded(*b.AutoMergeEnded)
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 

@@ -645,6 +645,131 @@ type Branch {
   autoMerge: AutoMerge
   "Why and when its auto-merge last went off, until someone turns it on again; null when it never went off, and for a visitor."
   autoMergeEnded: AutoMergeEnded
+  "How far it got on its way to where its merge runs; null for main."
+  stops: BranchStops
+}
+
+"How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in."
+type BranchStops {
+  "The stop it stands at: the first with a requirement it doesn't meet, QUEUE once it is Ready, and LIVE once it merged."
+  at: BranchStop!
+  push: PushStop!
+  checks: ChecksStop!
+  preview: PreviewStop!
+  review: ReviewStop!
+  "Null for a visitor until the branch merged, since they read neither auto-merges nor the merge queue."
+  queue: QueueStop
+  live: LiveStop!
+}
+
+"One of the six stops of a branch, in their order."
+enum BranchStop {
+  PUSH
+  CHECKS
+  PREVIEW
+  REVIEW
+  QUEUE
+  LIVE
+}
+
+"How one of a branch's stops stands."
+enum StopState {
+  "Nothing happened at it yet."
+  NOT_STARTED
+  "A machine or an agent is at work on it."
+  RUNNING
+  "It waits for a person."
+  WAITING
+  "It went wrong: a failed check, changes requested, a branch the merge queue took out."
+  FAILED
+  "The branch passed it."
+  DONE
+  "The branch doesn't go through it, such as the preview of a branch with no environment."
+  SKIPPED
+}
+
+"What a branch brings. It is DONE once the branch has a commit its base lacks, RUNNING until Cobranch works a push out, and WAITING while its base requires a linked issue it doesn't have."
+type PushStop {
+  state: StopState!
+  "How many commits its base lacks, or lacked when it merged; null until a push works it out, and for a merge Cobranch recorded before it counted them."
+  commitCount: Int
+  "When a push last moved it."
+  pushedAt: Time!
+  "Whether its base requires a linked issue and it has none."
+  issueMissing: Boolean!
+}
+
+"The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back."
+type ChecksStop {
+  state: StopState!
+  "How many there are, a required one that hasn't reported included."
+  count: Int!
+  passedCount: Int!
+  "How many run, or wait to."
+  runningCount: Int!
+  requiredCount: Int!
+  requiredPassedCount: Int!
+  "Which failed, such as ci/test, the required ones first, each by name."
+  failedNames: [String!]!
+}
+
+"An environment a branch, or its merge, runs in."
+type StopEnvironment {
+  "The name of its target in /cobranch.yaml, such as production."
+  name: String!
+  "Where it answers; null when its target names no URL."
+  url: String
+}
+
+"The environments a branch is delivered to before it merges. It is DONE once each of them is at its head, WAITING while a member paused one before it, and SKIPPED when it has none."
+type PreviewStop {
+  state: StopState!
+  environments: [StopEnvironment!]!
+  "Whether a member paused one that isn't at the branch's head."
+  paused: Boolean!
+  "Whether it had environments, and they are gone or going."
+  tornDown: Boolean!
+}
+
+"What the reviews of a branch's head say. It is DONE once what its base requires of them is met, FAILED when someone asked for changes, RUNNING while an agent reads it, WAITING for a review or for its comments to be resolved, and SKIPPED when its base requires no review and nobody reviewed it."
+type ReviewStop {
+  state: StopState!
+  "How many approvals count, its author's and its pusher's left out."
+  approvalCount: Int!
+  "How many its base requires."
+  requiredCount: Int!
+  "How many of its review comments wait to be resolved; 0 while its base doesn't require it."
+  openThreadCount: Int!
+  "Who its state is about, the latest of them: who approved it once it is DONE, who asked for changes once it FAILED, and the agent that reads it while it is RUNNING, which a visitor doesn't read. Null otherwise."
+  by: PrincipalRef
+}
+
+"A branch's way through its base's merge queue. It is RUNNING in the queue, WAITING while the branch is Ready and its auto-merge is off, FAILED when the queue took it out at the head it is at, DONE once it merged, and SKIPPED when it was archived without a merge."
+type QueueStop {
+  state: StopState!
+  autoMergeOn: Boolean!
+  "Its place in the queue, from 1; null outside it."
+  position: Int
+  "When it entered the queue; null outside it."
+  since: Time
+  "Whether the queue runs its jobs on main with it now."
+  testing: Boolean!
+  "Why the queue took it out; null unless it FAILED."
+  message: String
+  "Who merged it; null before, and once they are gone."
+  mergedBy: PrincipalRef
+  "When it merged; null before."
+  mergedAt: Time
+}
+
+"The environments that follow a branch's base, where its merge runs. NOT_STARTED until it merges, it is then RUNNING until each of them held the merge, WAITING while a member paused one that doesn't, FAILED when a delivery to one gave up or its workloads fail, and DONE from then on. It is SKIPPED when no environment follows its base."
+type LiveStop {
+  state: StopState!
+  environments: [StopEnvironment!]!
+  "Whether a member paused one of them before it held the merge."
+  paused: Boolean!
+  "When each of them held its merge; null before, and for a branch that merged before Cobranch recorded it."
+  since: Time
 }
 
 "When Cobranch archives a branch by itself, by the repository's policy: the archive key of main's /cobranch.yaml, a merged branch at once and the others never without it. A wait that is null is never. A branch an agent task works on waits for the task."
@@ -751,6 +876,8 @@ type ArchivedBranch {
   merge: BranchMerge
   "Why and when its auto-merge last went off, as it stood when it was archived: reason MERGED, by its holder, for a branch its auto-merge merged. Null when it never had one on, and for a visitor."
   autoMergeEnded: AutoMergeEnded
+  "How far it got on its way to where its merge runs; null for a visitor when it was archived without a merge."
+  stops: BranchStops
 }
 
 "A page of a repository's archived branches."

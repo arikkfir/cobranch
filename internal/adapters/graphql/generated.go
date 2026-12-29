@@ -217,6 +217,7 @@ type ComplexityRoot struct {
 		Merged         func(childComplexity int) int
 		Name           func(childComplexity int) int
 		Number         func(childComplexity int) int
+		Stops          func(childComplexity int) int
 	}
 
 	ArchivedBranchPage struct {
@@ -354,6 +355,7 @@ type ComplexityRoot struct {
 		ReviewTasks    func(childComplexity int) int
 		SettingsError  func(childComplexity int) int
 		Status         func(childComplexity int) int
+		Stops          func(childComplexity int) int
 		UpdatedAt      func(childComplexity int) int
 	}
 
@@ -389,6 +391,16 @@ type ComplexityRoot struct {
 		At   func(childComplexity int) int
 		By   func(childComplexity int) int
 		Head func(childComplexity int) int
+	}
+
+	BranchStops struct {
+		At      func(childComplexity int) int
+		Checks  func(childComplexity int) int
+		Live    func(childComplexity int) int
+		Preview func(childComplexity int) int
+		Push    func(childComplexity int) int
+		Queue   func(childComplexity int) int
+		Review  func(childComplexity int) int
 	}
 
 	CandidateRef struct {
@@ -464,6 +476,16 @@ type ComplexityRoot struct {
 		Kind    func(childComplexity int) int
 		Message func(childComplexity int) int
 		Thread  func(childComplexity int) int
+	}
+
+	ChecksStop struct {
+		Count               func(childComplexity int) int
+		FailedNames         func(childComplexity int) int
+		PassedCount         func(childComplexity int) int
+		RequiredCount       func(childComplexity int) int
+		RequiredPassedCount func(childComplexity int) int
+		RunningCount        func(childComplexity int) int
+		State               func(childComplexity int) int
 	}
 
 	Commit struct {
@@ -900,9 +922,11 @@ type ComplexityRoot struct {
 		LinkOrigin func(childComplexity int) int
 		LinkedAt   func(childComplexity int) int
 		Name       func(childComplexity int) int
+		Number     func(childComplexity int) int
 		Repository func(childComplexity int) int
 		Stage      func(childComplexity int) int
 		Status     func(childComplexity int) int
+		Stops      func(childComplexity int) int
 		Verb       func(childComplexity int) int
 		VerbOrigin func(childComplexity int) int
 	}
@@ -1158,6 +1182,13 @@ type ComplexityRoot struct {
 		Name        func(childComplexity int) int
 		UpdatedAt   func(childComplexity int) int
 		Version     func(childComplexity int) int
+	}
+
+	LiveStop struct {
+		Environments func(childComplexity int) int
+		Paused       func(childComplexity int) int
+		Since        func(childComplexity int) int
+		State        func(childComplexity int) int
 	}
 
 	LogFinding struct {
@@ -1670,6 +1701,13 @@ type ComplexityRoot struct {
 		Version func(childComplexity int) int
 	}
 
+	PreviewStop struct {
+		Environments func(childComplexity int) int
+		Paused       func(childComplexity int) int
+		State        func(childComplexity int) int
+		TornDown     func(childComplexity int) int
+	}
+
 	PrincipalRef struct {
 		DisplayName func(childComplexity int) int
 		ID          func(childComplexity int) int
@@ -1770,6 +1808,13 @@ type ComplexityRoot struct {
 		Transport func(childComplexity int) int
 	}
 
+	PushStop struct {
+		CommitCount  func(childComplexity int) int
+		IssueMissing func(childComplexity int) int
+		PushedAt     func(childComplexity int) int
+		State        func(childComplexity int) int
+	}
+
 	Query struct {
 		Home          func(childComplexity int, yoursAfter *string, publicAfter *string) int
 		Installation  func(childComplexity int) int
@@ -1798,6 +1843,17 @@ type ComplexityRoot struct {
 	QueuePlace struct {
 		Candidate func(childComplexity int) int
 		Position  func(childComplexity int) int
+	}
+
+	QueueStop struct {
+		AutoMergeOn func(childComplexity int) int
+		MergedAt    func(childComplexity int) int
+		MergedBy    func(childComplexity int) int
+		Message     func(childComplexity int) int
+		Position    func(childComplexity int) int
+		Since       func(childComplexity int) int
+		State       func(childComplexity int) int
+		Testing     func(childComplexity int) int
 	}
 
 	QueuedBranch struct {
@@ -1962,6 +2018,14 @@ type ComplexityRoot struct {
 		Approvals        func(childComplexity int) int
 		RequiresAIReview func(childComplexity int) int
 		Reviewers        func(childComplexity int) int
+	}
+
+	ReviewStop struct {
+		ApprovalCount   func(childComplexity int) int
+		By              func(childComplexity int) int
+		OpenThreadCount func(childComplexity int) int
+		RequiredCount   func(childComplexity int) int
+		State           func(childComplexity int) int
 	}
 
 	ReviewTask struct {
@@ -2140,6 +2204,11 @@ type ComplexityRoot struct {
 		RetryAt      func(childComplexity int) int
 		Since        func(childComplexity int) int
 		Stalled      func(childComplexity int) int
+	}
+
+	StopEnvironment struct {
+		Name func(childComplexity int) int
+		URL  func(childComplexity int) int
 	}
 
 	Subscription struct {
@@ -3399,6 +3468,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ArchivedBranch.Number(childComplexity), true
+	case "ArchivedBranch.stops":
+		if e.ComplexityRoot.ArchivedBranch.Stops == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ArchivedBranch.Stops(childComplexity), true
 
 	case "ArchivedBranchPage.archivedCount":
 		if e.ComplexityRoot.ArchivedBranchPage.ArchivedCount == nil {
@@ -4005,6 +4080,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Branch.Status(childComplexity), true
+	case "Branch.stops":
+		if e.ComplexityRoot.Branch.Stops == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Branch.Stops(childComplexity), true
 	case "Branch.updatedAt":
 		if e.ComplexityRoot.Branch.UpdatedAt == nil {
 			break
@@ -4147,6 +4228,49 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.BranchMerge.Head(childComplexity), true
+
+	case "BranchStops.at":
+		if e.ComplexityRoot.BranchStops.At == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.At(childComplexity), true
+	case "BranchStops.checks":
+		if e.ComplexityRoot.BranchStops.Checks == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.Checks(childComplexity), true
+	case "BranchStops.live":
+		if e.ComplexityRoot.BranchStops.Live == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.Live(childComplexity), true
+	case "BranchStops.preview":
+		if e.ComplexityRoot.BranchStops.Preview == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.Preview(childComplexity), true
+	case "BranchStops.push":
+		if e.ComplexityRoot.BranchStops.Push == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.Push(childComplexity), true
+	case "BranchStops.queue":
+		if e.ComplexityRoot.BranchStops.Queue == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.Queue(childComplexity), true
+	case "BranchStops.review":
+		if e.ComplexityRoot.BranchStops.Review == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BranchStops.Review(childComplexity), true
 
 	case "CandidateRef.branch":
 		if e.ComplexityRoot.CandidateRef.Branch == nil {
@@ -4461,6 +4585,49 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ChatUpdate.Thread(childComplexity), true
+
+	case "ChecksStop.count":
+		if e.ComplexityRoot.ChecksStop.Count == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.Count(childComplexity), true
+	case "ChecksStop.failedNames":
+		if e.ComplexityRoot.ChecksStop.FailedNames == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.FailedNames(childComplexity), true
+	case "ChecksStop.passedCount":
+		if e.ComplexityRoot.ChecksStop.PassedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.PassedCount(childComplexity), true
+	case "ChecksStop.requiredCount":
+		if e.ComplexityRoot.ChecksStop.RequiredCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.RequiredCount(childComplexity), true
+	case "ChecksStop.requiredPassedCount":
+		if e.ComplexityRoot.ChecksStop.RequiredPassedCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.RequiredPassedCount(childComplexity), true
+	case "ChecksStop.runningCount":
+		if e.ComplexityRoot.ChecksStop.RunningCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.RunningCount(childComplexity), true
+	case "ChecksStop.state":
+		if e.ComplexityRoot.ChecksStop.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChecksStop.State(childComplexity), true
 
 	case "Commit.annotations":
 		if e.ComplexityRoot.Commit.Annotations == nil {
@@ -6390,6 +6557,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.IssueBranch.Name(childComplexity), true
+	case "IssueBranch.number":
+		if e.ComplexityRoot.IssueBranch.Number == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueBranch.Number(childComplexity), true
 	case "IssueBranch.repository":
 		if e.ComplexityRoot.IssueBranch.Repository == nil {
 			break
@@ -6408,6 +6581,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.IssueBranch.Status(childComplexity), true
+	case "IssueBranch.stops":
+		if e.ComplexityRoot.IssueBranch.Stops == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IssueBranch.Stops(childComplexity), true
 	case "IssueBranch.verb":
 		if e.ComplexityRoot.IssueBranch.Verb == nil {
 			break
@@ -7377,6 +7556,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Label.Version(childComplexity), true
+
+	case "LiveStop.environments":
+		if e.ComplexityRoot.LiveStop.Environments == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LiveStop.Environments(childComplexity), true
+	case "LiveStop.paused":
+		if e.ComplexityRoot.LiveStop.Paused == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LiveStop.Paused(childComplexity), true
+	case "LiveStop.since":
+		if e.ComplexityRoot.LiveStop.Since == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LiveStop.Since(childComplexity), true
+	case "LiveStop.state":
+		if e.ComplexityRoot.LiveStop.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.LiveStop.State(childComplexity), true
 
 	case "LogFinding.container":
 		if e.ComplexityRoot.LogFinding.Container == nil {
@@ -10614,6 +10818,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Preferences.Version(childComplexity), true
 
+	case "PreviewStop.environments":
+		if e.ComplexityRoot.PreviewStop.Environments == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PreviewStop.Environments(childComplexity), true
+	case "PreviewStop.paused":
+		if e.ComplexityRoot.PreviewStop.Paused == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PreviewStop.Paused(childComplexity), true
+	case "PreviewStop.state":
+		if e.ComplexityRoot.PreviewStop.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PreviewStop.State(childComplexity), true
+	case "PreviewStop.tornDown":
+		if e.ComplexityRoot.PreviewStop.TornDown == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PreviewStop.TornDown(childComplexity), true
+
 	case "PrincipalRef.displayName":
 		if e.ComplexityRoot.PrincipalRef.DisplayName == nil {
 			break
@@ -11078,6 +11307,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Push.Transport(childComplexity), true
 
+	case "PushStop.commitCount":
+		if e.ComplexityRoot.PushStop.CommitCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PushStop.CommitCount(childComplexity), true
+	case "PushStop.issueMissing":
+		if e.ComplexityRoot.PushStop.IssueMissing == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PushStop.IssueMissing(childComplexity), true
+	case "PushStop.pushedAt":
+		if e.ComplexityRoot.PushStop.PushedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PushStop.PushedAt(childComplexity), true
+	case "PushStop.state":
+		if e.ComplexityRoot.PushStop.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PushStop.State(childComplexity), true
+
 	case "Query.home":
 		if e.ComplexityRoot.Query.Home == nil {
 			break
@@ -11237,6 +11491,55 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.QueuePlace.Position(childComplexity), true
+
+	case "QueueStop.autoMergeOn":
+		if e.ComplexityRoot.QueueStop.AutoMergeOn == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.AutoMergeOn(childComplexity), true
+	case "QueueStop.mergedAt":
+		if e.ComplexityRoot.QueueStop.MergedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.MergedAt(childComplexity), true
+	case "QueueStop.mergedBy":
+		if e.ComplexityRoot.QueueStop.MergedBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.MergedBy(childComplexity), true
+	case "QueueStop.message":
+		if e.ComplexityRoot.QueueStop.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.Message(childComplexity), true
+	case "QueueStop.position":
+		if e.ComplexityRoot.QueueStop.Position == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.Position(childComplexity), true
+	case "QueueStop.since":
+		if e.ComplexityRoot.QueueStop.Since == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.Since(childComplexity), true
+	case "QueueStop.state":
+		if e.ComplexityRoot.QueueStop.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.State(childComplexity), true
+	case "QueueStop.testing":
+		if e.ComplexityRoot.QueueStop.Testing == nil {
+			break
+		}
+
+		return e.ComplexityRoot.QueueStop.Testing(childComplexity), true
 
 	case "QueuedBranch.head":
 		if e.ComplexityRoot.QueuedBranch.Head == nil {
@@ -12159,6 +12462,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ReviewRequirements.Reviewers(childComplexity), true
 
+	case "ReviewStop.approvalCount":
+		if e.ComplexityRoot.ReviewStop.ApprovalCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewStop.ApprovalCount(childComplexity), true
+	case "ReviewStop.by":
+		if e.ComplexityRoot.ReviewStop.By == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewStop.By(childComplexity), true
+	case "ReviewStop.openThreadCount":
+		if e.ComplexityRoot.ReviewStop.OpenThreadCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewStop.OpenThreadCount(childComplexity), true
+	case "ReviewStop.requiredCount":
+		if e.ComplexityRoot.ReviewStop.RequiredCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewStop.RequiredCount(childComplexity), true
+	case "ReviewStop.state":
+		if e.ComplexityRoot.ReviewStop.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReviewStop.State(childComplexity), true
+
 	case "ReviewTask.agent":
 		if e.ComplexityRoot.ReviewTask.Agent == nil {
 			break
@@ -12942,6 +13276,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.StartProblem.Stalled(childComplexity), true
+
+	case "StopEnvironment.name":
+		if e.ComplexityRoot.StopEnvironment.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StopEnvironment.Name(childComplexity), true
+	case "StopEnvironment.url":
+		if e.ComplexityRoot.StopEnvironment.URL == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StopEnvironment.URL(childComplexity), true
 
 	case "Subscription.chatUpdates":
 		if e.ComplexityRoot.Subscription.ChatUpdates == nil {
@@ -15540,6 +15887,131 @@ type Branch {
   autoMerge: AutoMerge
   "Why and when its auto-merge last went off, until someone turns it on again; null when it never went off, and for a visitor."
   autoMergeEnded: AutoMergeEnded
+  "How far it got on its way to where its merge runs; null for main."
+  stops: BranchStops
+}
+
+"How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in."
+type BranchStops {
+  "The stop it stands at: the first with a requirement it doesn't meet, QUEUE once it is Ready, and LIVE once it merged."
+  at: BranchStop!
+  push: PushStop!
+  checks: ChecksStop!
+  preview: PreviewStop!
+  review: ReviewStop!
+  "Null for a visitor until the branch merged, since they read neither auto-merges nor the merge queue."
+  queue: QueueStop
+  live: LiveStop!
+}
+
+"One of the six stops of a branch, in their order."
+enum BranchStop {
+  PUSH
+  CHECKS
+  PREVIEW
+  REVIEW
+  QUEUE
+  LIVE
+}
+
+"How one of a branch's stops stands."
+enum StopState {
+  "Nothing happened at it yet."
+  NOT_STARTED
+  "A machine or an agent is at work on it."
+  RUNNING
+  "It waits for a person."
+  WAITING
+  "It went wrong: a failed check, changes requested, a branch the merge queue took out."
+  FAILED
+  "The branch passed it."
+  DONE
+  "The branch doesn't go through it, such as the preview of a branch with no environment."
+  SKIPPED
+}
+
+"What a branch brings. It is DONE once the branch has a commit its base lacks, RUNNING until Cobranch works a push out, and WAITING while its base requires a linked issue it doesn't have."
+type PushStop {
+  state: StopState!
+  "How many commits its base lacks, or lacked when it merged; null until a push works it out, and for a merge Cobranch recorded before it counted them."
+  commitCount: Int
+  "When a push last moved it."
+  pushedAt: Time!
+  "Whether its base requires a linked issue and it has none."
+  issueMissing: Boolean!
+}
+
+"The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back."
+type ChecksStop {
+  state: StopState!
+  "How many there are, a required one that hasn't reported included."
+  count: Int!
+  passedCount: Int!
+  "How many run, or wait to."
+  runningCount: Int!
+  requiredCount: Int!
+  requiredPassedCount: Int!
+  "Which failed, such as ci/test, the required ones first, each by name."
+  failedNames: [String!]!
+}
+
+"An environment a branch, or its merge, runs in."
+type StopEnvironment {
+  "The name of its target in /cobranch.yaml, such as production."
+  name: String!
+  "Where it answers; null when its target names no URL."
+  url: String
+}
+
+"The environments a branch is delivered to before it merges. It is DONE once each of them is at its head, WAITING while a member paused one before it, and SKIPPED when it has none."
+type PreviewStop {
+  state: StopState!
+  environments: [StopEnvironment!]!
+  "Whether a member paused one that isn't at the branch's head."
+  paused: Boolean!
+  "Whether it had environments, and they are gone or going."
+  tornDown: Boolean!
+}
+
+"What the reviews of a branch's head say. It is DONE once what its base requires of them is met, FAILED when someone asked for changes, RUNNING while an agent reads it, WAITING for a review or for its comments to be resolved, and SKIPPED when its base requires no review and nobody reviewed it."
+type ReviewStop {
+  state: StopState!
+  "How many approvals count, its author's and its pusher's left out."
+  approvalCount: Int!
+  "How many its base requires."
+  requiredCount: Int!
+  "How many of its review comments wait to be resolved; 0 while its base doesn't require it."
+  openThreadCount: Int!
+  "Who its state is about, the latest of them: who approved it once it is DONE, who asked for changes once it FAILED, and the agent that reads it while it is RUNNING, which a visitor doesn't read. Null otherwise."
+  by: PrincipalRef
+}
+
+"A branch's way through its base's merge queue. It is RUNNING in the queue, WAITING while the branch is Ready and its auto-merge is off, FAILED when the queue took it out at the head it is at, DONE once it merged, and SKIPPED when it was archived without a merge."
+type QueueStop {
+  state: StopState!
+  autoMergeOn: Boolean!
+  "Its place in the queue, from 1; null outside it."
+  position: Int
+  "When it entered the queue; null outside it."
+  since: Time
+  "Whether the queue runs its jobs on main with it now."
+  testing: Boolean!
+  "Why the queue took it out; null unless it FAILED."
+  message: String
+  "Who merged it; null before, and once they are gone."
+  mergedBy: PrincipalRef
+  "When it merged; null before."
+  mergedAt: Time
+}
+
+"The environments that follow a branch's base, where its merge runs. NOT_STARTED until it merges, it is then RUNNING until each of them held the merge, WAITING while a member paused one that doesn't, FAILED when a delivery to one gave up or its workloads fail, and DONE from then on. It is SKIPPED when no environment follows its base."
+type LiveStop {
+  state: StopState!
+  environments: [StopEnvironment!]!
+  "Whether a member paused one of them before it held the merge."
+  paused: Boolean!
+  "When each of them held its merge; null before, and for a branch that merged before Cobranch recorded it."
+  since: Time
 }
 
 "When Cobranch archives a branch by itself, by the repository's policy: the archive key of main's /cobranch.yaml, a merged branch at once and the others never without it. A wait that is null is never. A branch an agent task works on waits for the task."
@@ -15646,6 +16118,8 @@ type ArchivedBranch {
   merge: BranchMerge
   "Why and when its auto-merge last went off, as it stood when it was archived: reason MERGED, by its holder, for a branch its auto-merge merged. Null when it never had one on, and for a visitor."
   autoMergeEnded: AutoMergeEnded
+  "How far it got on its way to where its merge runs; null for a visitor when it was archived without a merge."
+  stops: BranchStops
 }
 
 "A page of a repository's archived branches."
@@ -17227,6 +17701,8 @@ type IssueArtifact {
 
 "A branch linked to an issue: the commit it is at, its status as a request to merge, its stage, and its link. A deleted branch stays linked."
 type IssueBranch {
+  "Its running number in its repository, which it keeps for good, deleted too."
+  number: Int!
   repository: IssueRepository!
   "Its name, without refs/heads/."
   name: String!
@@ -17237,6 +17713,8 @@ type IssueBranch {
   deleted: Boolean!
   "How far it got, which moves the issue."
   stage: BranchStage!
+  "How far it got on its way to where its merge runs; null for main, and for a visitor when it was deleted without a merge."
+  stops: BranchStops
   verb: LinkVerb!
   linkOrigin: LinkOrigin!
   verbOrigin: VerbOrigin!
@@ -19951,6 +20429,8 @@ func (ec *executionContext) childFields_ArchivedBranch(ctx context.Context, fiel
 		return ec.fieldContext_ArchivedBranch_merge(ctx, field)
 	case "autoMergeEnded":
 		return ec.fieldContext_ArchivedBranch_autoMergeEnded(ctx, field)
+	case "stops":
+		return ec.fieldContext_ArchivedBranch_stops(ctx, field)
 	case "description":
 		return ec.fieldContext_ArchivedBranch_description(ctx, field)
 	case "issues":
@@ -20225,6 +20705,8 @@ func (ec *executionContext) childFields_Branch(ctx context.Context, field graphq
 		return ec.fieldContext_Branch_autoMerge(ctx, field)
 	case "autoMergeEnded":
 		return ec.fieldContext_Branch_autoMergeEnded(ctx, field)
+	case "stops":
+		return ec.fieldContext_Branch_stops(ctx, field)
 	case "description":
 		return ec.fieldContext_Branch_description(ctx, field)
 	case "environments":
@@ -20301,6 +20783,26 @@ func (ec *executionContext) childFields_BranchMerge(ctx context.Context, field g
 		return ec.fieldContext_BranchMerge_at(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type BranchMerge", field.Name)
+}
+
+func (ec *executionContext) childFields_BranchStops(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "at":
+		return ec.fieldContext_BranchStops_at(ctx, field)
+	case "push":
+		return ec.fieldContext_BranchStops_push(ctx, field)
+	case "checks":
+		return ec.fieldContext_BranchStops_checks(ctx, field)
+	case "preview":
+		return ec.fieldContext_BranchStops_preview(ctx, field)
+	case "review":
+		return ec.fieldContext_BranchStops_review(ctx, field)
+	case "queue":
+		return ec.fieldContext_BranchStops_queue(ctx, field)
+	case "live":
+		return ec.fieldContext_BranchStops_live(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type BranchStops", field.Name)
 }
 
 func (ec *executionContext) childFields_CandidateRef(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -20451,6 +20953,26 @@ func (ec *executionContext) childFields_ChatUpdate(ctx context.Context, field gr
 		return ec.fieldContext_ChatUpdate_message(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ChatUpdate", field.Name)
+}
+
+func (ec *executionContext) childFields_ChecksStop(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_ChecksStop_state(ctx, field)
+	case "count":
+		return ec.fieldContext_ChecksStop_count(ctx, field)
+	case "passedCount":
+		return ec.fieldContext_ChecksStop_passedCount(ctx, field)
+	case "runningCount":
+		return ec.fieldContext_ChecksStop_runningCount(ctx, field)
+	case "requiredCount":
+		return ec.fieldContext_ChecksStop_requiredCount(ctx, field)
+	case "requiredPassedCount":
+		return ec.fieldContext_ChecksStop_requiredPassedCount(ctx, field)
+	case "failedNames":
+		return ec.fieldContext_ChecksStop_failedNames(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ChecksStop", field.Name)
 }
 
 func (ec *executionContext) childFields_Commit(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -21311,6 +21833,8 @@ func (ec *executionContext) childFields_IssueArtifact(ctx context.Context, field
 
 func (ec *executionContext) childFields_IssueBranch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
+	case "number":
+		return ec.fieldContext_IssueBranch_number(ctx, field)
 	case "repository":
 		return ec.fieldContext_IssueBranch_repository(ctx, field)
 	case "name":
@@ -21323,6 +21847,8 @@ func (ec *executionContext) childFields_IssueBranch(ctx context.Context, field g
 		return ec.fieldContext_IssueBranch_deleted(ctx, field)
 	case "stage":
 		return ec.fieldContext_IssueBranch_stage(ctx, field)
+	case "stops":
+		return ec.fieldContext_IssueBranch_stops(ctx, field)
 	case "verb":
 		return ec.fieldContext_IssueBranch_verb(ctx, field)
 	case "linkOrigin":
@@ -21839,6 +22365,20 @@ func (ec *executionContext) childFields_Label(ctx context.Context, field graphql
 		return ec.fieldContext_Label_version(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Label", field.Name)
+}
+
+func (ec *executionContext) childFields_LiveStop(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_LiveStop_state(ctx, field)
+	case "environments":
+		return ec.fieldContext_LiveStop_environments(ctx, field)
+	case "paused":
+		return ec.fieldContext_LiveStop_paused(ctx, field)
+	case "since":
+		return ec.fieldContext_LiveStop_since(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type LiveStop", field.Name)
 }
 
 func (ec *executionContext) childFields_LogFinding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -22571,6 +23111,20 @@ func (ec *executionContext) childFields_Preferences(ctx context.Context, field g
 	return nil, fmt.Errorf("no field named %q was found under type Preferences", field.Name)
 }
 
+func (ec *executionContext) childFields_PreviewStop(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_PreviewStop_state(ctx, field)
+	case "environments":
+		return ec.fieldContext_PreviewStop_environments(ctx, field)
+	case "paused":
+		return ec.fieldContext_PreviewStop_paused(ctx, field)
+	case "tornDown":
+		return ec.fieldContext_PreviewStop_tornDown(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PreviewStop", field.Name)
+}
+
 func (ec *executionContext) childFields_PrincipalRef(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -22771,6 +23325,20 @@ func (ec *executionContext) childFields_Push(ctx context.Context, field graphql.
 	return nil, fmt.Errorf("no field named %q was found under type Push", field.Name)
 }
 
+func (ec *executionContext) childFields_PushStop(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_PushStop_state(ctx, field)
+	case "commitCount":
+		return ec.fieldContext_PushStop_commitCount(ctx, field)
+	case "pushedAt":
+		return ec.fieldContext_PushStop_pushedAt(ctx, field)
+	case "issueMissing":
+		return ec.fieldContext_PushStop_issueMissing(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PushStop", field.Name)
+}
+
 func (ec *executionContext) childFields_QueueCandidate(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "number":
@@ -22803,6 +23371,28 @@ func (ec *executionContext) childFields_QueuePlace(ctx context.Context, field gr
 		return ec.fieldContext_QueuePlace_candidate(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type QueuePlace", field.Name)
+}
+
+func (ec *executionContext) childFields_QueueStop(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_QueueStop_state(ctx, field)
+	case "autoMergeOn":
+		return ec.fieldContext_QueueStop_autoMergeOn(ctx, field)
+	case "position":
+		return ec.fieldContext_QueueStop_position(ctx, field)
+	case "since":
+		return ec.fieldContext_QueueStop_since(ctx, field)
+	case "testing":
+		return ec.fieldContext_QueueStop_testing(ctx, field)
+	case "message":
+		return ec.fieldContext_QueueStop_message(ctx, field)
+	case "mergedBy":
+		return ec.fieldContext_QueueStop_mergedBy(ctx, field)
+	case "mergedAt":
+		return ec.fieldContext_QueueStop_mergedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type QueueStop", field.Name)
 }
 
 func (ec *executionContext) childFields_QueuedBranch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -23131,6 +23721,22 @@ func (ec *executionContext) childFields_ReviewRequirements(ctx context.Context, 
 		return ec.fieldContext_ReviewRequirements_requiresAIReview(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ReviewRequirements", field.Name)
+}
+
+func (ec *executionContext) childFields_ReviewStop(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_ReviewStop_state(ctx, field)
+	case "approvalCount":
+		return ec.fieldContext_ReviewStop_approvalCount(ctx, field)
+	case "requiredCount":
+		return ec.fieldContext_ReviewStop_requiredCount(ctx, field)
+	case "openThreadCount":
+		return ec.fieldContext_ReviewStop_openThreadCount(ctx, field)
+	case "by":
+		return ec.fieldContext_ReviewStop_by(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ReviewStop", field.Name)
 }
 
 func (ec *executionContext) childFields_ReviewTask(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -23487,6 +24093,16 @@ func (ec *executionContext) childFields_StartProblem(ctx context.Context, field 
 		return ec.fieldContext_StartProblem_stalled(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type StartProblem", field.Name)
+}
+
+func (ec *executionContext) childFields_StopEnvironment(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "name":
+		return ec.fieldContext_StopEnvironment_name(ctx, field)
+	case "url":
+		return ec.fieldContext_StopEnvironment_url(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type StopEnvironment", field.Name)
 }
 
 func (ec *executionContext) childFields_Tag(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -32950,6 +33566,38 @@ func (ec *executionContext) fieldContext_ArchivedBranch_autoMergeEnded(_ context
 	return fc, nil
 }
 
+func (ec *executionContext) _ArchivedBranch_stops(ctx context.Context, field graphql.CollectedField, obj *ArchivedBranch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ArchivedBranch_stops(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stops, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *BranchStops) graphql.Marshaler {
+			return ec.marshalOBranchStops2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStops(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ArchivedBranch_stops(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ArchivedBranch",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BranchStops(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ArchivedBranch_description(ctx context.Context, field graphql.CollectedField, obj *ArchivedBranch) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -35477,6 +36125,38 @@ func (ec *executionContext) fieldContext_Branch_autoMergeEnded(_ context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Branch_stops(ctx context.Context, field graphql.CollectedField, obj *Branch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Branch_stops(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stops, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *BranchStops) graphql.Marshaler {
+			return ec.marshalOBranchStops2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStops(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Branch_stops(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Branch",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BranchStops(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Branch_description(ctx context.Context, field graphql.CollectedField, obj *Branch) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -36095,6 +36775,221 @@ func (ec *executionContext) _BranchMerge_at(ctx context.Context, field graphql.C
 }
 func (ec *executionContext) fieldContext_BranchMerge_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BranchMerge", field, false, false, "Time")
+}
+
+func (ec *executionContext) _BranchStops_at(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_at(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.At, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v BranchStop) graphql.Marshaler {
+			return ec.marshalNBranchStop2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStop(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BranchStops", field, false, false, "BranchStop")
+}
+
+func (ec *executionContext) _BranchStops_push(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_push(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Push, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PushStop) graphql.Marshaler {
+			return ec.marshalNPushStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPushStop(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_push(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BranchStops",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PushStop(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BranchStops_checks(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_checks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Checks, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *ChecksStop) graphql.Marshaler {
+			return ec.marshalNChecksStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐChecksStop(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_checks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BranchStops",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ChecksStop(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BranchStops_preview(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_preview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Preview, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PreviewStop) graphql.Marshaler {
+			return ec.marshalNPreviewStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPreviewStop(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_preview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BranchStops",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PreviewStop(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BranchStops_review(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_review(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Review, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *ReviewStop) graphql.Marshaler {
+			return ec.marshalNReviewStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐReviewStop(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_review(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BranchStops",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ReviewStop(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BranchStops_queue(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_queue(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Queue, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *QueueStop) graphql.Marshaler {
+			return ec.marshalOQueueStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐQueueStop(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_queue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BranchStops",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_QueueStop(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BranchStops_live(ctx context.Context, field graphql.CollectedField, obj *BranchStops) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BranchStops_live(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Live, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *LiveStop) graphql.Marshaler {
+			return ec.marshalNLiveStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLiveStop(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BranchStops_live(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BranchStops",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_LiveStop(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _CandidateRef_number(ctx context.Context, field graphql.CollectedField, obj *CandidateRef) (ret graphql.Marshaler) {
@@ -37376,6 +38271,167 @@ func (ec *executionContext) fieldContext_ChatUpdate_message(_ context.Context, f
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _ChecksStop_state(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v StopState) graphql.Marshaler {
+			return ec.marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "StopState")
+}
+
+func (ec *executionContext) _ChecksStop_count(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_count(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ChecksStop_passedCount(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_passedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PassedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_passedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ChecksStop_runningCount(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_runningCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RunningCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_runningCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ChecksStop_requiredCount(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_requiredCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiredCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_requiredCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ChecksStop_requiredPassedCount(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_requiredPassedCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiredPassedCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_requiredPassedCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ChecksStop_failedNames(ctx context.Context, field graphql.CollectedField, obj *ChecksStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChecksStop_failedNames(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FailedNames, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChecksStop_failedNames(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChecksStop", field, false, false, "String")
 }
 
 func (ec *executionContext) _Commit_sha(ctx context.Context, field graphql.CollectedField, obj *Commit) (ret graphql.Marshaler) {
@@ -45044,6 +46100,29 @@ func (ec *executionContext) fieldContext_IssueArtifact_version(_ context.Context
 	return graphql.NewScalarFieldContext("IssueArtifact", field, false, false, "Int")
 }
 
+func (ec *executionContext) _IssueBranch_number(ctx context.Context, field graphql.CollectedField, obj *IssueBranch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueBranch_number(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Number, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IssueBranch_number(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IssueBranch", field, false, false, "Int")
+}
+
 func (ec *executionContext) _IssueBranch_repository(ctx context.Context, field graphql.CollectedField, obj *IssueBranch) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -45189,6 +46268,38 @@ func (ec *executionContext) _IssueBranch_stage(ctx context.Context, field graphq
 }
 func (ec *executionContext) fieldContext_IssueBranch_stage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("IssueBranch", field, false, false, "BranchStage")
+}
+
+func (ec *executionContext) _IssueBranch_stops(ctx context.Context, field graphql.CollectedField, obj *IssueBranch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IssueBranch_stops(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Stops, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *BranchStops) graphql.Marshaler {
+			return ec.marshalOBranchStops2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStops(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_IssueBranch_stops(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "IssueBranch",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BranchStops(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _IssueBranch_verb(ctx context.Context, field graphql.CollectedField, obj *IssueBranch) (ret graphql.Marshaler) {
@@ -49066,6 +50177,107 @@ func (ec *executionContext) _Label_version(ctx context.Context, field graphql.Co
 }
 func (ec *executionContext) fieldContext_Label_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Label", field, false, false, "Int")
+}
+
+func (ec *executionContext) _LiveStop_state(ctx context.Context, field graphql.CollectedField, obj *LiveStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LiveStop_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v StopState) graphql.Marshaler {
+			return ec.marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LiveStop_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LiveStop", field, false, false, "StopState")
+}
+
+func (ec *executionContext) _LiveStop_environments(ctx context.Context, field graphql.CollectedField, obj *LiveStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LiveStop_environments(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Environments, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*StopEnvironment) graphql.Marshaler {
+			return ec.marshalNStopEnvironment2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopEnvironmentᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LiveStop_environments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LiveStop",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_StopEnvironment(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LiveStop_paused(ctx context.Context, field graphql.CollectedField, obj *LiveStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LiveStop_paused(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Paused, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_LiveStop_paused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LiveStop", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _LiveStop_since(ctx context.Context, field graphql.CollectedField, obj *LiveStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_LiveStop_since(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Since, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_LiveStop_since(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("LiveStop", field, false, false, "Time")
 }
 
 func (ec *executionContext) _LogFinding_id(ctx context.Context, field graphql.CollectedField, obj *LogFinding) (ret graphql.Marshaler) {
@@ -62037,6 +63249,107 @@ func (ec *executionContext) fieldContext_Preferences_version(_ context.Context, 
 	return graphql.NewScalarFieldContext("Preferences", field, false, false, "Int")
 }
 
+func (ec *executionContext) _PreviewStop_state(ctx context.Context, field graphql.CollectedField, obj *PreviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PreviewStop_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v StopState) graphql.Marshaler {
+			return ec.marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PreviewStop_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PreviewStop", field, false, false, "StopState")
+}
+
+func (ec *executionContext) _PreviewStop_environments(ctx context.Context, field graphql.CollectedField, obj *PreviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PreviewStop_environments(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Environments, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*StopEnvironment) graphql.Marshaler {
+			return ec.marshalNStopEnvironment2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopEnvironmentᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PreviewStop_environments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PreviewStop",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_StopEnvironment(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PreviewStop_paused(ctx context.Context, field graphql.CollectedField, obj *PreviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PreviewStop_paused(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Paused, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PreviewStop_paused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PreviewStop", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _PreviewStop_tornDown(ctx context.Context, field graphql.CollectedField, obj *PreviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PreviewStop_tornDown(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TornDown, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PreviewStop_tornDown(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PreviewStop", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _PrincipalRef_id(ctx context.Context, field graphql.CollectedField, obj *PrincipalRef) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -63830,6 +65143,98 @@ func (ec *executionContext) fieldContext_Push_branches(_ context.Context, field 
 	return graphql.NewScalarFieldContext("Push", field, false, false, "String")
 }
 
+func (ec *executionContext) _PushStop_state(ctx context.Context, field graphql.CollectedField, obj *PushStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PushStop_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v StopState) graphql.Marshaler {
+			return ec.marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PushStop_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PushStop", field, false, false, "StopState")
+}
+
+func (ec *executionContext) _PushStop_commitCount(ctx context.Context, field graphql.CollectedField, obj *PushStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PushStop_commitCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CommitCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_PushStop_commitCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PushStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _PushStop_pushedAt(ctx context.Context, field graphql.CollectedField, obj *PushStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PushStop_pushedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PushedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PushStop_pushedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PushStop", field, false, false, "Time")
+}
+
+func (ec *executionContext) _PushStop_issueMissing(ctx context.Context, field graphql.CollectedField, obj *PushStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PushStop_issueMissing(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IssueMissing, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PushStop_issueMissing(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PushStop", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Query_version(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -64558,6 +65963,199 @@ func (ec *executionContext) fieldContext_QueuePlace_candidate(_ context.Context,
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _QueueStop_state(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v StopState) graphql.Marshaler {
+			return ec.marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "StopState")
+}
+
+func (ec *executionContext) _QueueStop_autoMergeOn(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_autoMergeOn(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AutoMergeOn, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_autoMergeOn(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _QueueStop_position(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_position(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Position, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_position(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _QueueStop_since(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_since(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Since, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_since(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "Time")
+}
+
+func (ec *executionContext) _QueueStop_testing(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_testing(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Testing, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_testing(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _QueueStop_message(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "String")
+}
+
+func (ec *executionContext) _QueueStop_mergedBy(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_mergedBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MergedBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PrincipalRef) graphql.Marshaler {
+			return ec.marshalOPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRef(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_mergedBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "QueueStop",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _QueueStop_mergedAt(ctx context.Context, field graphql.CollectedField, obj *QueueStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_QueueStop_mergedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MergedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_QueueStop_mergedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("QueueStop", field, false, false, "Time")
 }
 
 func (ec *executionContext) _QueuedBranch_name(ctx context.Context, field graphql.CollectedField, obj *QueuedBranch) (ret graphql.Marshaler) {
@@ -68290,6 +69888,130 @@ func (ec *executionContext) fieldContext_ReviewRequirements_requiresAIReview(_ c
 	return graphql.NewScalarFieldContext("ReviewRequirements", field, false, false, "Boolean")
 }
 
+func (ec *executionContext) _ReviewStop_state(ctx context.Context, field graphql.CollectedField, obj *ReviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewStop_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v StopState) graphql.Marshaler {
+			return ec.marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewStop_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewStop", field, false, false, "StopState")
+}
+
+func (ec *executionContext) _ReviewStop_approvalCount(ctx context.Context, field graphql.CollectedField, obj *ReviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewStop_approvalCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ApprovalCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewStop_approvalCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ReviewStop_requiredCount(ctx context.Context, field graphql.CollectedField, obj *ReviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewStop_requiredCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiredCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewStop_requiredCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ReviewStop_openThreadCount(ctx context.Context, field graphql.CollectedField, obj *ReviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewStop_openThreadCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.OpenThreadCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewStop_openThreadCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReviewStop", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ReviewStop_by(ctx context.Context, field graphql.CollectedField, obj *ReviewStop) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReviewStop_by(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.By, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *PrincipalRef) graphql.Marshaler {
+			return ec.marshalOPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRef(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ReviewStop_by(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReviewStop",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ReviewTask_agent(ctx context.Context, field graphql.CollectedField, obj *ReviewTask) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -71410,6 +73132,52 @@ func (ec *executionContext) _StartProblem_stalled(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_StartProblem_stalled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("StartProblem", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _StopEnvironment_name(ctx context.Context, field graphql.CollectedField, obj *StopEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StopEnvironment_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_StopEnvironment_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StopEnvironment", field, false, false, "String")
+}
+
+func (ec *executionContext) _StopEnvironment_url(ctx context.Context, field graphql.CollectedField, obj *StopEnvironment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StopEnvironment_url(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.URL, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_StopEnvironment_url(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StopEnvironment", field, false, false, "String")
 }
 
 func (ec *executionContext) _Subscription_chatUpdates(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
@@ -80484,6 +82252,11 @@ func (ec *executionContext) _ArchivedBranch(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stops":
+			out.Values[i] = ec._ArchivedBranch_stops(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "description":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, true,
@@ -81343,6 +83116,11 @@ func (ec *executionContext) _Branch(ctx context.Context, sel ast.SelectionSet, o
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "stops":
+			out.Values[i] = ec._Branch_stops(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "description":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, false,
@@ -81580,6 +83358,69 @@ func (ec *executionContext) _BranchMerge(ctx context.Context, sel ast.SelectionS
 			}
 		case "at":
 			out.Values[i] = ec._BranchMerge_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var branchStopsImplementors = []string{"BranchStops"}
+
+func (ec *executionContext) _BranchStops(ctx context.Context, sel ast.SelectionSet, obj *BranchStops) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, branchStopsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BranchStops")
+		case "at":
+			out.Values[i] = ec._BranchStops_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "push":
+			out.Values[i] = ec._BranchStops_push(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "checks":
+			out.Values[i] = ec._BranchStops_checks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "preview":
+			out.Values[i] = ec._BranchStops_preview(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "review":
+			out.Values[i] = ec._BranchStops_review(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "queue":
+			out.Values[i] = ec._BranchStops_queue(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "live":
+			out.Values[i] = ec._BranchStops_live(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -82060,6 +83901,69 @@ func (ec *executionContext) _ChatUpdate(ctx context.Context, sel ast.SelectionSe
 		case "message":
 			out.Values[i] = ec._ChatUpdate_message(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var checksStopImplementors = []string{"ChecksStop"}
+
+func (ec *executionContext) _ChecksStop(ctx context.Context, sel ast.SelectionSet, obj *ChecksStop) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, checksStopImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChecksStop")
+		case "state":
+			out.Values[i] = ec._ChecksStop_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "count":
+			out.Values[i] = ec._ChecksStop_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "passedCount":
+			out.Values[i] = ec._ChecksStop_passedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "runningCount":
+			out.Values[i] = ec._ChecksStop_runningCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requiredCount":
+			out.Values[i] = ec._ChecksStop_requiredCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requiredPassedCount":
+			out.Values[i] = ec._ChecksStop_requiredPassedCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "failedNames":
+			out.Values[i] = ec._ChecksStop_failedNames(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		default:
@@ -84759,6 +86663,11 @@ func (ec *executionContext) _IssueBranch(ctx context.Context, sel ast.SelectionS
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("IssueBranch")
+		case "number":
+			out.Values[i] = ec._IssueBranch_number(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "repository":
 			out.Values[i] = ec._IssueBranch_repository(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -84787,6 +86696,11 @@ func (ec *executionContext) _IssueBranch(ctx context.Context, sel ast.SelectionS
 		case "stage":
 			out.Values[i] = ec._IssueBranch_stage(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stops":
+			out.Values[i] = ec._IssueBranch_stops(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		case "verb":
@@ -86501,6 +88415,54 @@ func (ec *executionContext) _Label(ctx context.Context, sel ast.SelectionSet, ob
 		case "version":
 			out.Values[i] = ec._Label_version(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var liveStopImplementors = []string{"LiveStop"}
+
+func (ec *executionContext) _LiveStop(ctx context.Context, sel ast.SelectionSet, obj *LiveStop) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, liveStopImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("LiveStop")
+		case "state":
+			out.Values[i] = ec._LiveStop_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "environments":
+			out.Values[i] = ec._LiveStop_environments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "paused":
+			out.Values[i] = ec._LiveStop_paused(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "since":
+			out.Values[i] = ec._LiveStop_since(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -89883,6 +91845,54 @@ func (ec *executionContext) _Preferences(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var previewStopImplementors = []string{"PreviewStop"}
+
+func (ec *executionContext) _PreviewStop(ctx context.Context, sel ast.SelectionSet, obj *PreviewStop) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, previewStopImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PreviewStop")
+		case "state":
+			out.Values[i] = ec._PreviewStop_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "environments":
+			out.Values[i] = ec._PreviewStop_environments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "paused":
+			out.Values[i] = ec._PreviewStop_paused(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tornDown":
+			out.Values[i] = ec._PreviewStop_tornDown(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var principalRefImplementors = []string{"PrincipalRef"}
 
 func (ec *executionContext) _PrincipalRef(ctx context.Context, sel ast.SelectionSet, obj *PrincipalRef) graphql.Marshaler {
@@ -90488,6 +92498,54 @@ func (ec *executionContext) _Push(ctx context.Context, sel ast.SelectionSet, obj
 	return out
 }
 
+var pushStopImplementors = []string{"PushStop"}
+
+func (ec *executionContext) _PushStop(ctx context.Context, sel ast.SelectionSet, obj *PushStop) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, pushStopImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PushStop")
+		case "state":
+			out.Values[i] = ec._PushStop_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "commitCount":
+			out.Values[i] = ec._PushStop_commitCount(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "pushedAt":
+			out.Values[i] = ec._PushStop_pushedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "issueMissing":
+			out.Values[i] = ec._PushStop_issueMissing(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var queryImplementors = []string{"Query"}
 
 func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -90689,6 +92747,74 @@ func (ec *executionContext) _QueuePlace(ctx context.Context, sel ast.SelectionSe
 			}
 		case "candidate":
 			out.Values[i] = ec._QueuePlace_candidate(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var queueStopImplementors = []string{"QueueStop"}
+
+func (ec *executionContext) _QueueStop(ctx context.Context, sel ast.SelectionSet, obj *QueueStop) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, queueStopImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("QueueStop")
+		case "state":
+			out.Values[i] = ec._QueueStop_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "autoMergeOn":
+			out.Values[i] = ec._QueueStop_autoMergeOn(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "position":
+			out.Values[i] = ec._QueueStop_position(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "since":
+			out.Values[i] = ec._QueueStop_since(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "testing":
+			out.Values[i] = ec._QueueStop_testing(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "message":
+			out.Values[i] = ec._QueueStop_message(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mergedBy":
+			out.Values[i] = ec._QueueStop_mergedBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "mergedAt":
+			out.Values[i] = ec._QueueStop_mergedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
@@ -91740,6 +93866,59 @@ func (ec *executionContext) _ReviewRequirements(ctx context.Context, sel ast.Sel
 		case "requiresAIReview":
 			out.Values[i] = ec._ReviewRequirements_requiresAIReview(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var reviewStopImplementors = []string{"ReviewStop"}
+
+func (ec *executionContext) _ReviewStop(ctx context.Context, sel ast.SelectionSet, obj *ReviewStop) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, reviewStopImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ReviewStop")
+		case "state":
+			out.Values[i] = ec._ReviewStop_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "approvalCount":
+			out.Values[i] = ec._ReviewStop_approvalCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requiredCount":
+			out.Values[i] = ec._ReviewStop_requiredCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "openThreadCount":
+			out.Values[i] = ec._ReviewStop_openThreadCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "by":
+			out.Values[i] = ec._ReviewStop_by(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -92855,6 +95034,44 @@ func (ec *executionContext) _StartProblem(ctx context.Context, sel ast.Selection
 		case "stalled":
 			out.Values[i] = ec._StartProblem_stalled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var stopEnvironmentImplementors = []string{"StopEnvironment"}
+
+func (ec *executionContext) _StopEnvironment(ctx context.Context, sel ast.SelectionSet, obj *StopEnvironment) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, stopEnvironmentImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("StopEnvironment")
+		case "name":
+			out.Values[i] = ec._StopEnvironment_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "url":
+			out.Values[i] = ec._StopEnvironment_url(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -95089,6 +97306,16 @@ func (ec *executionContext) marshalNBranchStage2cobranchᚗdevᚋinternalᚋadap
 	return v
 }
 
+func (ec *executionContext) unmarshalNBranchStop2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStop(ctx context.Context, v any) (BranchStop, error) {
+	var res BranchStop
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNBranchStop2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStop(ctx context.Context, sel ast.SelectionSet, v BranchStop) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) unmarshalNChatAnchorInput2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐChatAnchorInput(ctx context.Context, v any) (*ChatAnchorInput, error) {
 	res, err := ec.unmarshalInputChatAnchorInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
@@ -95160,6 +97387,14 @@ func (ec *executionContext) unmarshalNChatUpdateKind2cobranchᚗdevᚋinternal�
 
 func (ec *executionContext) marshalNChatUpdateKind2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐChatUpdateKind(ctx context.Context, sel ast.SelectionSet, v ChatUpdateKind) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNChecksStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐChecksStop(ctx context.Context, sel ast.SelectionSet, v *ChecksStop) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChecksStop!")
+		return graphql.Null
+	}
+	return ec._ChecksStop(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNCommit2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitᚄ(ctx context.Context, sel ast.SelectionSet, v []*Commit) graphql.Marshaler {
@@ -96705,6 +98940,14 @@ func (ec *executionContext) marshalNLinkVerb2cobranchᚗdevᚋinternalᚋadapter
 	return v
 }
 
+func (ec *executionContext) marshalNLiveStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLiveStop(ctx context.Context, sel ast.SelectionSet, v *LiveStop) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "LiveStop!")
+		return graphql.Null
+	}
+	return ec._LiveStop(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNLogFinding2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐLogFindingᚄ(ctx context.Context, sel ast.SelectionSet, v []*LogFinding) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -97333,6 +99576,14 @@ func (ec *executionContext) unmarshalNPreferencesPatch2cobranchᚗdevᚋinternal
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNPreviewStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPreviewStop(ctx context.Context, sel ast.SelectionSet, v *PreviewStop) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PreviewStop!")
+		return graphql.Null
+	}
+	return ec._PreviewStop(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNPrincipalRef2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPrincipalRefᚄ(ctx context.Context, sel ast.SelectionSet, v []*PrincipalRef) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
@@ -97546,6 +99797,14 @@ func (ec *executionContext) marshalNPublicationFindingObject2cobranchᚗdevᚋin
 func (ec *executionContext) unmarshalNPublicationFindingPatch2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPublicationFindingPatch(ctx context.Context, v any) (PublicationFindingPatch, error) {
 	res, err := ec.unmarshalInputPublicationFindingPatch(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNPushStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐPushStop(ctx context.Context, sel ast.SelectionSet, v *PushStop) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PushStop!")
+		return graphql.Null
+	}
+	return ec._PushStop(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNQueuedBranch2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐQueuedBranchᚄ(ctx context.Context, sel ast.SelectionSet, v []*QueuedBranch) graphql.Marshaler {
@@ -97832,6 +100091,14 @@ func (ec *executionContext) unmarshalNReviewState2cobranchᚗdevᚋinternalᚋad
 
 func (ec *executionContext) marshalNReviewState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐReviewState(ctx context.Context, sel ast.SelectionSet, v ReviewState) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNReviewStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐReviewStop(ctx context.Context, sel ast.SelectionSet, v *ReviewStop) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ReviewStop!")
+		return graphql.Null
+	}
+	return ec._ReviewStop(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNReviewTask2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐReviewTaskᚄ(ctx context.Context, sel ast.SelectionSet, v []*ReviewTask) graphql.Marshaler {
@@ -98193,6 +100460,40 @@ func (ec *executionContext) unmarshalNStatusOrigin2cobranchᚗdevᚋinternalᚋa
 }
 
 func (ec *executionContext) marshalNStatusOrigin2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStatusOrigin(ctx context.Context, sel ast.SelectionSet, v StatusOrigin) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNStopEnvironment2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopEnvironmentᚄ(ctx context.Context, sel ast.SelectionSet, v []*StopEnvironment) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNStopEnvironment2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopEnvironment(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNStopEnvironment2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopEnvironment(ctx context.Context, sel ast.SelectionSet, v *StopEnvironment) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "StopEnvironment!")
+		return graphql.Null
+	}
+	return ec._StopEnvironment(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx context.Context, v any) (StopState, error) {
+	var res StopState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNStopState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐStopState(ctx context.Context, sel ast.SelectionSet, v StopState) graphql.Marshaler {
 	return v
 }
 
@@ -99177,6 +101478,13 @@ func (ec *executionContext) marshalOBranchStatus2ᚖcobranchᚗdevᚋinternalᚋ
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOBranchStops2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐBranchStops(ctx context.Context, sel ast.SelectionSet, v *BranchStops) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._BranchStops(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOCandidateRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCandidateRef(ctx context.Context, sel ast.SelectionSet, v *CandidateRef) graphql.Marshaler {
@@ -100316,6 +102624,13 @@ func (ec *executionContext) marshalOQueuePlace2ᚖcobranchᚗdevᚋinternalᚋad
 		return graphql.Null
 	}
 	return ec._QueuePlace(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOQueueStop2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐQueueStop(ctx context.Context, sel ast.SelectionSet, v *QueueStop) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._QueueStop(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOQueuedCandidate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐQueuedCandidate(ctx context.Context, sel ast.SelectionSet, v *QueuedCandidate) graphql.Marshaler {

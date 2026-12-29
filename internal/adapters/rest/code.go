@@ -231,6 +231,7 @@ func branch(b code.Branch) Branch {
 		ended := autoMergeEnded(*b.AutoMergeEnded)
 		out.AutoMergeEnded = &ended
 	}
+	out.Stops = branchStops(b.Stops)
 	return out
 }
 

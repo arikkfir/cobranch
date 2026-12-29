@@ -533,6 +533,36 @@ func (e BranchStatus) Valid() bool {
 	}
 }
 
+// Defines values for BranchStopsAt.
+const (
+	BranchStopsAtChecks  BranchStopsAt = "checks"
+	BranchStopsAtLive    BranchStopsAt = "live"
+	BranchStopsAtPreview BranchStopsAt = "preview"
+	BranchStopsAtPush    BranchStopsAt = "push"
+	BranchStopsAtQueue   BranchStopsAt = "queue"
+	BranchStopsAtReview  BranchStopsAt = "review"
+)
+
+// Valid indicates whether the value is a known member of the BranchStopsAt enum.
+func (e BranchStopsAt) Valid() bool {
+	switch e {
+	case BranchStopsAtChecks:
+		return true
+	case BranchStopsAtLive:
+		return true
+	case BranchStopsAtPreview:
+		return true
+	case BranchStopsAtPush:
+		return true
+	case BranchStopsAtQueue:
+		return true
+	case BranchStopsAtReview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatPositionSide.
 const (
 	Base ChatPositionSide = "base"
@@ -3071,6 +3101,36 @@ func (e RunTriggerKind) Valid() bool {
 	}
 }
 
+// Defines values for StopState.
+const (
+	StopStateDone       StopState = "done"
+	StopStateFailed     StopState = "failed"
+	StopStateNotStarted StopState = "not_started"
+	StopStateRunning    StopState = "running"
+	StopStateSkipped    StopState = "skipped"
+	StopStateWaiting    StopState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the StopState enum.
+func (e StopState) Valid() bool {
+	switch e {
+	case StopStateDone:
+		return true
+	case StopStateFailed:
+		return true
+	case StopStateNotStarted:
+		return true
+	case StopStateRunning:
+		return true
+	case StopStateSkipped:
+		return true
+	case StopStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaskState.
 const (
 	TaskStateCancelled TaskState = "cancelled"
@@ -3846,6 +3906,9 @@ type ArchivedBranch struct {
 
 	// Number Its running number in the repository, which it had while it was live and keeps for good.
 	Number int32 `json:"number"`
+
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	Stops *BranchStops `json:"stops,omitempty"`
 }
 
 // Artifact A document, a diagram, a report, a page or a file, the person's who asked for it, attached to a repository or to none, as its readers see it: its versions' bodies come from getArtifactVersion. One a list shows to a caller who may list it but not read it has only its id, orgID, title, kind, owner and permissions.
@@ -4183,6 +4246,9 @@ type Branch struct {
 	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
 
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	Stops *BranchStops `json:"stops,omitempty"`
+
 	// UpdatedAt When a push last moved it.
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -4291,6 +4357,33 @@ type BranchStage string
 
 // BranchStatus Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 type BranchStatus string
+
+// BranchStops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+type BranchStops struct {
+	// At The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it merged.
+	At BranchStopsAt `json:"at"`
+
+	// Checks The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back.
+	Checks ChecksStop `json:"checks"`
+
+	// Live The environments that follow a branch's base, where its merge runs. Not started until it merges, it is then running until each of them held the merge, waiting while a member paused one that doesn't, failed when a delivery to one gave up or its workloads fail, and done from then on. It is skipped when no environment follows its base.
+	Live LiveStop `json:"live"`
+
+	// Preview The environments a branch is delivered to before it merges. It is done once each of them is at its head, waiting while a member paused one before it, and skipped when it has none.
+	Preview PreviewStop `json:"preview"`
+
+	// Push What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push out, and waiting while its base requires a linked issue it doesn't have.
+	Push PushStop `json:"push"`
+
+	// Queue A branch's way through its base's merge queue. It is running in the queue, waiting while the branch is Ready and its auto-merge is off, failed when the queue took it out at the head it is at, done once it merged, and skipped when it was archived without a merge. Left out for a visitor until the branch merged.
+	Queue *QueueStop `json:"queue,omitempty"`
+
+	// Review What the reviews of a branch's head say. It is done once what its base requires of them is met, failed when someone asked for changes, running while an agent reads it, waiting for a review or for its comments to be resolved, and skipped when its base requires no review and nobody reviewed it.
+	Review ReviewStop `json:"review"`
+}
+
+// BranchStopsAt The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it merged.
+type BranchStopsAt string
 
 // CandidateRef The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other. Cobranch keeps it after the hidden branch is gone.
 type CandidateRef struct {
@@ -4486,6 +4579,24 @@ type ChatUpdate struct {
 
 // ChatUpdateKind defines model for ChatUpdate.Kind.
 type ChatUpdateKind string
+
+// ChecksStop The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back.
+type ChecksStop struct {
+	// Count How many there are, a required one that hasn't reported included.
+	Count int `json:"count"`
+
+	// FailedNames Which failed, such as ci/test, the required ones first, each by name.
+	FailedNames         []string `json:"failedNames"`
+	PassedCount         int      `json:"passedCount"`
+	RequiredCount       int      `json:"requiredCount"`
+	RequiredPassedCount int      `json:"requiredPassedCount"`
+
+	// RunningCount How many run, or wait to.
+	RunningCount int `json:"runningCount"`
+
+	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+	State StopState `json:"state"`
+}
 
 // Commit A commit a push brought, as the push recorded it. A branch's commit leaves it out while the branch's head is no commit a push recorded.
 type Commit struct {
@@ -5793,7 +5904,7 @@ type IssueArtifactPatch struct {
 	OpenToReaders *bool `json:"openToReaders,omitempty"`
 }
 
-// IssueBranch A branch linked to an issue, of a repository the viewer reads: the commit it is at, its status as a request to merge while a push has worked it out, its stage, and its link. A deleted branch stays linked.
+// IssueBranch A branch linked to an issue, of a repository the viewer reads: the commit it is at, its status as a request to merge while a push has worked it out, its stage and its stops, and its link. A deleted branch stays linked.
 type IssueBranch struct {
 	Deleted bool `json:"deleted"`
 
@@ -5807,6 +5918,9 @@ type IssueBranch struct {
 	// Name Its name, without refs/heads/.
 	Name string `json:"name"`
 
+	// Number Its running number in its repository, which it keeps for good, deleted too.
+	Number int32 `json:"number"`
+
 	// Repository The repository an issue belongs to; absent for a viewer who doesn't read it.
 	Repository IssueRepository `json:"repository"`
 
@@ -5815,6 +5929,9 @@ type IssueBranch struct {
 
 	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
 	Status *BranchStatus `json:"status,omitempty"`
+
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	Stops *BranchStops `json:"stops,omitempty"`
 
 	// Verb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
 	Verb LinkVerb `json:"verb"`
@@ -5825,8 +5942,11 @@ type IssueBranch struct {
 
 // IssueBranchSummary A branch linked to an issue, as the issue shows it, with how far it got. A deleted branch stays linked.
 type IssueBranchSummary struct {
-	Deleted    bool   `json:"deleted"`
-	Name       string `json:"name"`
+	Deleted bool   `json:"deleted"`
+	Name    string `json:"name"`
+
+	// Number Its running number in its repository, which it keeps for good, deleted too.
+	Number     int32 `json:"number"`
 	Repository struct {
 		Id   openapi_types.UUID `json:"id"`
 		Slug string             `json:"slug"`
@@ -5834,6 +5954,12 @@ type IssueBranchSummary struct {
 
 	// Stage How far a branch linked to an issue got, which moves the issue: the issue is as far as its least advanced branch. active is live and not merged. reviewed got a review since its last merge, from someone other than its head's author or pusher; a job's review doesn't count. merged was merged into main. delivered was merged, and every environment that follows main is Healthy at a commit that holds the merge, or none follows main. abandoned was archived without a merge. A merged branch with new commits is active until they get a review, and archived it is merged or delivered again.
 	Stage BranchStage `json:"stage"`
+
+	// Status Where a branch stands as a request to merge into its base, the first that holds: processing while the push worker hasn't worked out its last push, a required annotation on its head is pending or in progress, a required agent's review task for its head is open, or any review task for its head is while its approvals fall short; blocked when it has commits to merge and a requirement holds them back, a required person's approval among them; empty when it has none; merged when a merge took its head into its base; ready otherwise.
+	Status *BranchStatus `json:"status,omitempty"`
+
+	// Stops How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the one they are told in. main has none, and a visitor reads none of a branch archived without a merge.
+	Stops *BranchStops `json:"stops,omitempty"`
 }
 
 // IssueChange A field a change changed, with its values as people read them, a labels' change their names by name, comma-separated; an epic's its identifier; a description's change names no values, and a repository's and an epic's only those the viewer reads.
@@ -6655,6 +6781,20 @@ type LinkOrigin string
 
 // LinkVerb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
 type LinkVerb string
+
+// LiveStop The environments that follow a branch's base, where its merge runs. Not started until it merges, it is then running until each of them held the merge, waiting while a member paused one that doesn't, failed when a delivery to one gave up or its workloads fail, and done from then on. It is skipped when no environment follows its base.
+type LiveStop struct {
+	Environments []StopEnvironment `json:"environments"`
+
+	// Paused Whether a member paused one of them before it held the merge.
+	Paused bool `json:"paused"`
+
+	// Since When each of them held its merge; left out before, and for a branch that merged before Cobranch recorded it.
+	Since *time.Time `json:"since,omitempty"`
+
+	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+	State StopState `json:"state"`
+}
 
 // LogFinding What looks like a secret in the log kept of a run of a public repository, and where; never the value.
 type LogFinding struct {
@@ -7709,6 +7849,20 @@ type PreferencesPatch struct {
 	Theme *Theme `json:"theme,omitempty"`
 }
 
+// PreviewStop The environments a branch is delivered to before it merges. It is done once each of them is at its head, waiting while a member paused one before it, and skipped when it has none.
+type PreviewStop struct {
+	Environments []StopEnvironment `json:"environments"`
+
+	// Paused Whether a member paused one that isn't at the branch's head.
+	Paused bool `json:"paused"`
+
+	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+	State StopState `json:"state"`
+
+	// TornDown Whether it had environments, and they are gone or going.
+	TornDown bool `json:"tornDown"`
+}
+
 // Principal Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 type Principal struct {
 	DisplayName string             `json:"displayName"`
@@ -7975,6 +8129,21 @@ type Push struct {
 // PushTransport How the push came; api for a merge or a branch deletion asked of Cobranch.
 type PushTransport string
 
+// PushStop What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push out, and waiting while its base requires a linked issue it doesn't have.
+type PushStop struct {
+	// CommitCount How many commits its base lacks, or lacked when it merged; left out until a push works it out, and for a merge Cobranch recorded before it counted them.
+	CommitCount *int `json:"commitCount,omitempty"`
+
+	// IssueMissing Whether its base requires a linked issue and it has none.
+	IssueMissing bool `json:"issueMissing"`
+
+	// PushedAt When a push last moved it.
+	PushedAt time.Time `json:"pushedAt"`
+
+	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+	State StopState `json:"state"`
+}
+
 // QueueCandidate The candidate a merge queue tests; left out while it tests none.
 type QueueCandidate struct {
 	// Annotations The annotations on the candidate's commit.
@@ -8012,6 +8181,32 @@ type QueuePlace struct {
 
 	// Position Its place in the queue, from 1.
 	Position int `json:"position"`
+}
+
+// QueueStop A branch's way through its base's merge queue. It is running in the queue, waiting while the branch is Ready and its auto-merge is off, failed when the queue took it out at the head it is at, done once it merged, and skipped when it was archived without a merge. Left out for a visitor until the branch merged.
+type QueueStop struct {
+	AutoMergeOn bool `json:"autoMergeOn"`
+
+	// MergedAt When it merged; left out before.
+	MergedAt *time.Time `json:"mergedAt,omitempty"`
+
+	// MergedBy Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	MergedBy *Principal `json:"mergedBy,omitempty"`
+
+	// Message Why the queue took it out; left out unless it failed.
+	Message *string `json:"message,omitempty"`
+
+	// Position Its place in the queue, from 1; left out outside it.
+	Position *int `json:"position,omitempty"`
+
+	// Since When it entered the queue; left out outside it.
+	Since *time.Time `json:"since,omitempty"`
+
+	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+	State StopState `json:"state"`
+
+	// Testing Whether the queue runs its jobs on main with it now.
+	Testing bool `json:"testing"`
 }
 
 // QueuedBranch A branch in a merge queue, queued at its head for its auto-merge's holder.
@@ -8355,6 +8550,24 @@ type ReviewRequirements struct {
 
 // ReviewState A review's verdict: approved; changes_requested, which holds back a branch whose base requires reviews until its reviewer submits another; or neutral, a comment that takes back its reviewer's earlier verdict.
 type ReviewState string
+
+// ReviewStop What the reviews of a branch's head say. It is done once what its base requires of them is met, failed when someone asked for changes, running while an agent reads it, waiting for a review or for its comments to be resolved, and skipped when its base requires no review and nobody reviewed it.
+type ReviewStop struct {
+	// ApprovalCount How many approvals count, its author's and its pusher's left out.
+	ApprovalCount int `json:"approvalCount"`
+
+	// By Who its state is about, the latest of them: who approved it once it is done, who asked for changes once it failed, and the agent that reads it while it runs, which a visitor doesn't read. Left out otherwise.
+	By *Principal `json:"by,omitempty"`
+
+	// OpenThreadCount How many of its review comments wait to be resolved; 0 while its base doesn't require it.
+	OpenThreadCount int `json:"openThreadCount"`
+
+	// RequiredCount How many its base requires.
+	RequiredCount int `json:"requiredCount"`
+
+	// State How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+	State StopState `json:"state"`
+}
 
 // ReviewTask An agent's latest review task for a branch's head, an agent task of kind review, queued as a reviewer taking the head names the agent, or as a member asked it for another review. Its review, once it submits one, is among the head's.
 type ReviewTask struct {
@@ -8822,6 +9035,18 @@ type StartProblem struct {
 	// Stalled Whether it has failed, or its pod has waited, for ten minutes, which is when event run.stalled, delivery.stalled or task.stalled says so, once, and when a list says it can't start.
 	Stalled bool `json:"stalled"`
 }
+
+// StopEnvironment An environment a branch, or its merge, runs in.
+type StopEnvironment struct {
+	// Name The name of its target in /cobranch.yaml, such as production.
+	Name string `json:"name"`
+
+	// Url Where it answers; left out when its target names no URL.
+	Url *string `json:"url,omitempty"`
+}
+
+// StopState How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+type StopState string
 
 // Tag One of a repository's tags and the object it names, a commit or an annotated tag.
 type Tag struct {

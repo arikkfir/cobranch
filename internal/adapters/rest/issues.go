@@ -2,6 +2,7 @@ package rest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -115,7 +116,7 @@ func issueEpic(e *issues.RelatedIssue) *IssueEpic {
 }
 
 // issueTag is an issue's ETag: its version, then its organization's issue key, then the number and state of the task
-// it shows, its agent's drive's version, a digest of the branches it shows, one of the open issues that block it, one of
+// it shows, its agent's drive's version, a digest of the branches it shows with their stops, one of the open issues that block it, one of
 // its epic, an epic's progress, whether its repository is hidden and what the viewer may do, unless that is
 // everything, quoted. The key is in it because a changed key renames the issue without changing its version, and a
 // client holding the old name must read the new; the rest, because it moves on without changing the issue.
@@ -129,9 +130,7 @@ func issueTag(i issues.Issue) string {
 	}
 	if len(i.Branches) > 0 {
 		h := fnv.New32a()
-		for _, b := range i.Branches {
-			_, _ = fmt.Fprintln(h, b.Repository.ID, b.Repository.Slug, b.Name, b.Deleted, b.Stage) // a hash's Write never fails
-		}
+		_ = json.NewEncoder(h).Encode(mapAll(i.Branches, issueBranchSummary)) // a hash's Write never fails
 		tag += "-b" + strconv.FormatUint(uint64(h.Sum32()), 36)
 	}
 	if len(i.BlockedBy) > 0 {
@@ -565,20 +564,23 @@ func (a api) ListIssueBranches(ctx context.Context, req ListIssueBranchesRequest
 
 // issueBranchSummary is a branch of an issue as the issue shows it.
 func issueBranchSummary(b issues.BranchSummary) IssueBranchSummary {
-	out := IssueBranchSummary{Name: b.Name, Deleted: b.Deleted, Stage: BranchStage(b.Stage)}
+	out := IssueBranchSummary{Number: int32(b.Number), Name: b.Name, Status: optionalStatus(b.Status), Deleted: b.Deleted, Stage: BranchStage(b.Stage), Stops: branchStops(b.Stops)}
 	out.Repository.Id, out.Repository.Slug = b.Repository.ID, b.Repository.Slug
 	return out
 }
 
 func issueBranch(b issues.LinkedBranch) IssueBranch {
-	out := IssueBranch{Repository: IssueRepository{Id: b.Repository.ID, Slug: b.Repository.Slug, Name: b.Repository.Name}, Name: b.Name,
-		Head: b.Head, Deleted: b.Deleted, Stage: BranchStage(b.Stage), Verb: LinkVerb(b.Verb), LinkOrigin: LinkOrigin(b.LinkOrigin), VerbOrigin: VerbOrigin(b.VerbOrigin),
-		LinkedAt: b.LinkedAt.UTC()}
-	if b.Status != "" {
-		status := BranchStatus(b.Status)
-		out.Status = &status
+	return IssueBranch{Number: int32(b.Number), Repository: IssueRepository{Id: b.Repository.ID, Slug: b.Repository.Slug, Name: b.Repository.Name}, Name: b.Name,
+		Head: b.Head, Status: optionalStatus(b.Status), Deleted: b.Deleted, Stage: BranchStage(b.Stage), Stops: branchStops(b.Stops), Verb: LinkVerb(b.Verb),
+		LinkOrigin: LinkOrigin(b.LinkOrigin), VerbOrigin: VerbOrigin(b.VerbOrigin), LinkedAt: b.LinkedAt.UTC()}
+}
+
+// optionalStatus is a linked branch's status as the API shows it: nil until a push works it out.
+func optionalStatus(status string) *BranchStatus {
+	if status == "" {
+		return nil
 	}
-	return out
+	return new(BranchStatus(status))
 }
 
 // optionalVerb is a verb as the API shows it: nil for none.
