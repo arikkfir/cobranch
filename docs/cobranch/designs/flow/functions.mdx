@@ -24,13 +24,13 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Home and repositories    | 58      | 23      | 35         | 0     | 0       |
 | Code                     | 43      | 21      | 22         | 0     | 0       |
 | Branch and review        | 76      | 23      | 53         | 0     | 0       |
-| Runs and delivery        | 71      | 23      | 48         | 0     | 0       |
+| Runs and delivery        | 71      | 30      | 41         | 0     | 0       |
 | Issues                   | 83      | 28      | 55         | 0     | 0       |
 | Agents and conversations | 59      | 30      | 29         | 0     | 0       |
 | Artifacts                | 23      | 15      | 8          | 0     | 0       |
 | Settings                 | 66      | 27      | 39         | 0     | 0       |
 | Sign-in and public       | 38      | 22      | 16         | 0     | 0       |
-| **All**                  | **601** | **277** | **317**    | **3** | **4**   |
+| **All**                  | **601** | **284** | **310**    | **3** | **4**   |
 
 ## Waiting for the owner's yes
 
@@ -449,17 +449,17 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Jobs of a repository
 
-| #   | Function                                                                     | Fate       | In the new design                                                   | Slice | Where today                         |
-| --- | ---------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------- | ----- | ----------------------------------- |
-| D1  | Filters: text, job, branch, status, all in the address; older `?sha=` links  | Draw first | Not drawn                                                           | Runs  | `pages/repo/runs.js`                |
-| D2  | The count of runs; Older runs                                                | Draw first | Not drawn                                                           | Runs  | `pages/repo/runs.js`, `lib/runs.js` |
-| D3  | A row: job, branch, commit, status, when                                     | Keep       | Jobs, a row                                                         | Runs  | `lib/runs.js`                       |
-| D4  | Waited, ran and time left, each kept current                                 | Draw first | One time is drawn                                                   | Runs  | `lib/runs.js`                       |
-| D5  | Who or what caused it: person, agent, key, job, schedule, someone since gone | Draw first | Not drawn                                                           | Runs  | `lib/runs.js`                       |
-| D6  | A tag's run; a merge queue candidate's, under the queued branch              | Draw first | Not drawn                                                           | Runs  | `lib/runs.js`                       |
-| D7  | Can't start; Cancelled, which reads Failed                                   | Draw first | Not drawn                                                           | Runs  | `lib/runs.js`                       |
-| D8  | No runs yet                                                                  | Keep       | Drawn; its two ways need an agent, since no operation writes a file | Runs  | `pages/repo/runs.js`                |
-| D9  | No run matches, with Clear filters                                           | Draw first | Not drawn                                                           | Runs  | `pages/repo/runs.js`                |
+| #   | Function                                                                     | Fate | In the new design                                                                                    | Slice | Where today                               |
+| --- | ---------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------- |
+| D1  | Filters: text, job, branch, status, all in the address; older `?sha=` links  | Keep | A search and three menus under the sentence; on a phone the menus take a line of their own           | Runs  | `pages/repo/runs.js`                      |
+| D2  | The count of runs; Older runs                                                | Keep | The count ends the line of filters, "12 of 340 runs" once they keep fewer; Older runs under the list | Runs  | `pages/repo/runs.js`, `lib/runlist.js`    |
+| D3  | A row: job, branch, commit, status, when                                     | Keep | A row on the page: how it stands, its job and number over its branch and commit, and its times       | Runs  | `lib/runlist.js`                          |
+| D4  | Waited, ran and time left, each kept current                                 | Keep | The end of a row: how long it ran and has left, over how long it waited and when it started          | Runs  | `lib/runlist.js`, `lib/runs.js`           |
+| D5  | Who or what caused it: person, agent, key, job, schedule, someone since gone | Keep | An avatar in the middle of a row, beside what the run says of itself, or what its causer did         | Runs  | `lib/runlist.js`, `lib/sentences/runs.js` |
+| D6  | A tag's run; a merge queue candidate's, under the queued branch              | Keep | A tag's icon and name; the queued branch with "candidate 2 of 3"                                     | Runs  | `lib/runlist.js`                          |
+| D7  | Can't start; Cancelled, which reads Failed                                   | Keep | Can't start is a word of its own, with why in the row; so is Cancelled, with who cancelled it        | Runs  | `lib/runlist.js`, `lib/runs.js`           |
+| D8  | No runs yet                                                                  | Keep | A first cobranch.yaml to copy, or an agent to ask for one, while main has none                       | Runs  | `pages/repo/runs.js`                      |
+| D9  | No run matches, with Clear filters                                           | Keep | It says what the filters look for, with Clear filters                                                | Runs  | `pages/repo/runs.js`                      |
 
 ### A run
 
