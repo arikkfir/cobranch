@@ -4,6 +4,8 @@ import { link } from "./ui/actions.js";
 
 export const when = (at) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
 export const whenExactly = (at) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+// clock is the time of day a moment was at, for a list of one day's.
+export const clock = (at) => new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
 // calendarDay is a date of the browser's calendar as the API writes days, such as 2026-11-05, and dayLabel names one of
 // those days as a chart does: Today when it is, else such as 5 Nov.
 export const calendarDay = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");

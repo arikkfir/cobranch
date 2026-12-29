@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, valueButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
 import { cell, numberCell, table, tableBody, tableRow } from "./ui/data.js";
@@ -27,6 +27,10 @@ const stands = () => [["success", "circle-check", "Ready to merge.", "Every chec
   ["warning", "triangle-alert", "Behind main.", "Nine commits landed since it started.", secondaryButton("Update", { size: "m" })], ["danger", "circle-x", "Can’t merge yet.", "Job test fails at this head, and Rosa asked for changes."],
   ["ai", "sparkles", "Builder works on it.", "It answers Rosa’s review, for 4 minutes so far."], ["neutral", "circle", "Merged.", "Noa merged it 2 hours ago, as 8d10c4e."]];
 
+// deeds are what agents did today, each an Event on a line.
+const deeds = () => [["Builder", "file-text", " wrote its plan for ", [h("code", {}, "KF-61"), " Rotate API keys"], { more: "Two issues: the key\u2019s table, then the Console.", aside: pill("waits for you", { tone: "warning" }), amount: "$0.42" }, "15:00"],
+  ["Reviewer", "sparkles", " started ", "Review of #423", {}, "14:51"], ["Builder", "circle-check", " finished ", [h("code", {}, "KF-55"), " Show pushes live"], { amount: "$2.90" }, "14:28"]]
+  .map(([name, glyph, did, about, more, at]) => eventRow({ face: agentAvatar(name, { size: 28, glyph }), name, when: said("2026-12-29T" + at + ":00Z", at), ...more }, did, eventSubject(about, { href: "#" })));
 // noa is a member's row, held as attrs say, passed a job's, a row of one line, and commit a commit's. facts are what a
 // card says of a branch, and noFile what one says that holds no file yet. shot is a picture of a file.
 const noa = (attrs) => listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · here 12 minutes ago", ...attrs }, rowAside("Developer"), iconButton("ellipsis", "More for Noa Levi"));
@@ -85,8 +89,8 @@ export const containerSpecimens = (section) => [
       ["Rows alone", settingsCard({ title: "Members", about: "People, and what they may do.", actions: [searchField("Filter people", () => {}), primaryButton("Invite someone", { size: "l", glyph: "plus" })] },
         listOf([listRow({ lead: personAvatar("Noa Levi", { size: 32 }), title: "Noa Levi", meta: "noa · joined Dec 2026", wrapped: true }, valueButton("Member, Release manager", { size: "xs", menu: true }), iconButton("ellipsis", "More for Noa Levi", { "aria-haspopup": "menu" })),
           listRow({ lead: personAvatar("Dana Mor", { size: 32 }), title: "Dana Mor", meta: "dana · joined Nov 2026", wrapped: true }, rowAside("Guest"))], { flush: true }))])),
-  section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when.",
-    [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow()"]],
+  section("Lists", "List holds rows, each one thing: its title over what more there is to say, and at its end how it stands and what can be done. Pointing at a row tints it, and the one that a pane or a form shows is picked; no line divides them. A row about a thing leads with its icon in a square, or with a picture of the file. A row of one line says the rest beside its title. What is longer than its line is cut, and shows whole under the pointer; a setting's words, and those a page says nowhere else, wrap. An Event is what someone did, and when. On a line, a day of what agents did runs from face to face: each names what it was about, says more under it where there is more to say, and ends with what it needs and what it cost.",
+    [["List row", "listOf() listRow() rowAside()"], ["Row lead", "glyph, picture"], ["Event", "eventsOf() eventRow() eventSubject()"]],
     states(["Default", card({}, listOf(noa()))], ["Hover", card({}, listOf(noa({ "data-held": "hover" })))], ["Selected", card({}, listOf(noa({ selected: true })))], ["Focus", card({}, listOf(noa({ href: "#", whole: true, "data-held": "focus" })))],
       ["A branch", card({}, listOf(listRow({ glyph: "git-branch", title: "feature/search", href: "#", code: true, mark: iconButton("copy", "Copy branch name"), meta: ["#412 · ", principal(null, "Noa Levi", { href: "#" }), " wants to merge 4 commits into main"] },
         pill("Ready", { tone: "success" }), principalFace(personAvatar("Noa Levi")))))],
@@ -100,7 +104,8 @@ export const containerSpecimens = (section) => [
       ["Events", card({ title: "Activity" }, eventsOf([
         eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),
         eventRow({ face: agentAvatar("Reviewer"), name: "Reviewer", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " approved 9f3c2e1"),
-        eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))])),
+        eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))],
+      ["Events on a line", eventsOf(deeds(), { onLine: true })])),
   section("Lists on a page", "A list that is what its page holds stands on the page's own ground, under a Lead sentence. Its row says what the thing is, who made it, a line on what is in it and how it stands, and rises off the page under the pointer. A press anywhere on it opens the thing, but on another link that it holds. On a phone the line in its middle goes, and a line parts the rows.",
     [["List row, on its page", "listOf(rows, { onPage: true }) listRow({ words })"]],
     states(["Default", listOf([report(), report({ title: "The merge queue, step by step", words: null })], { onPage: true })], ["Hover", listOf(report({ "data-held": "hover" }), { onPage: true })])),

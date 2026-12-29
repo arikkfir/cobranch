@@ -6,15 +6,16 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero,
+import { card, cardBody, cardFootnote, cardNote, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero,
   panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, fieldRow, formField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import * as overlay from "../public/assets/lib/ui/overlay.js";
-import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
+import { agentAvatar, agentCard, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 import * as shell from "../public/assets/lib/ui/shell.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 import { ruledIn } from "./support/stylesheet.js";
@@ -170,8 +171,10 @@ function drawnStatusAndPeople() {
   const faces = [20, 24, 28, 32, 36, 40].map((size) => personAvatar("Noa Levi", { size }));
   return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
-    codeChip("main"), key("⌘K"), ...["present", "working", "free"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
-    principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." })];
+    codeChip("main"), key("⌘K"), ...["present", "working", "free", "retired"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
+    principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." }),
+    agentCard({ name: "Builder", about: "Builds", now: { title: "KF-1", line: "for 6 min", working: true, ask: { words: "Answer it" } }, facts: [["Runs on", h("code", {}, "small")], ["Runs on", "No model yet", true]], actions: ["Open"] }),
+    smallAgentCard({ name: "Link checker", place: "docs", about: "Reads every page" })];
 }
 function drawnContainers() {
   const { table, tableBody } = data;
@@ -182,7 +185,7 @@ function drawnContainers() {
     card({ title: "Commits", meta: "4 ahead", actions: "Add", large: true }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
     listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time"].map((width) => rowAside("now", { width }))), { onPage: true }),
     coverCards([...["document", "diagram", "report", "page", "file", "listed"].map((kind) => coverCard({ kind, title: "Load test", href: "/a", text: "By the hour" }))]),
-    factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
+    factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), eventsOf([eventRow({ name: "Builder", more: "It says more.", amount: "$1", aside: pill("waits for you") }, eventSubject([h("code", {}, "KF-1"), " A title"], { href: "/i" }))], { onLine: true }), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
   const { answering, artifactCard, askMenu, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
@@ -234,7 +237,7 @@ function drawnShell() {
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
-for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
+for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, ["ui/conversation.css"]],
   ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {

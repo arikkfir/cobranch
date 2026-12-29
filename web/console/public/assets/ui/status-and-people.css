@@ -1,7 +1,7 @@
 /* Status and people: how a thing stands, what it is, and who is behind it, as Figma's Components page draws them. Each
    component is one class named after it: Pill, Status word, Status icon, Status disc, Code chip and Key, which the
-   builders of lib/ui/status.js write; Person, Agent, Machine and Unclaimed (the avatars), Avatar stack, Principal and
-   Principal card, which those of lib/ui/people.js write. No page writes them. */
+   builders of lib/ui/status.js write; Person, Agent, Machine and Unclaimed (the avatars), Avatar stack, Principal,
+   Principal card and Agent card, which those of lib/ui/people.js write. No page writes them. */
 
 /* The tones: --status-fg for a word and its icon, --status-bg for the tint under them, --status-solid for an icon that
    stands before a name. Violet is agents' alone. Merged is ink, since what merged is final. On a tinted ground --fill-bg
@@ -74,6 +74,7 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 @keyframes avatar-pulse { from { box-shadow: 0 0 0 0 var(--color-status-ai-bg); } 50%, to { box-shadow: 0 0 0 3px var(--color-status-ai-bg); } }
 @media (prefers-reduced-motion: reduce) { .avatar-agent-working { animation: none; } }
 .avatar-agent-free { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.avatar-agent-retired { background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); }
 /* A link around an avatar may underline its words: the initials are a box of their own in a line, which no underline
    from around it reaches. */
 .avatar[data-initials] { display: inline-block; align-content: center; text-align: center; }
@@ -102,3 +103,45 @@ button.status-word { padding: 0; border: 0; background: none; cursor: pointer; }
 .principal-card-name { font: var(--text-body-large-semibold); }
 .principal-card-username { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
 .principal-card-words { margin: var(--space-10) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+
+/* Agent card: an agent, how it stands, what it is on now and what it came to. What it is on takes the height that the cards
+   beside it leave, so that the facts of a row of cards line up. What can be done with it shows while the pointer is on the
+   card or the focus in it, and always where nothing points, and keeps its room. */
+.agent-card { display: flex; flex-direction: column; gap: var(--space-16); box-sizing: border-box; min-width: 0; padding: var(--space-20); border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.agent-card-head { display: flex; gap: var(--space-14); min-width: 0; }
+.agent-card-text { flex: 1; min-width: 0; }
+.agent-card-line { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-8); }
+.agent-card-stands { display: flex; flex: none; padding-top: 3px; }
+.agent-card-name { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
+.agent-card :is(.agent-card-name, .agent-card-title) > a { border-radius: var(--radius-xs); color: inherit; text-decoration: none; }
+.agent-card :is(.agent-card-name, .agent-card-title) > a:hover { text-decoration: underline; }
+.agent-card-about { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.agent-card-now { --fill-bg: var(--color-bg-surface); display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-4); min-width: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
+.agent-card-now-ai { background: var(--color-status-ai-bg); }
+.agent-card-now-ai .agent-card-dots { display: inline-flex; margin-left: var(--space-4); color: var(--color-status-ai-solid); vertical-align: middle; }
+.agent-card-title, .agent-card-more { max-width: 100%; margin: 0; overflow-wrap: anywhere; }
+.agent-card-title { color: var(--color-fg-default); font: var(--text-body-semibold); }
+.agent-card-more { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.agent-card-ask { display: inline-flex; align-items: center; gap: var(--space-6); box-sizing: border-box; min-height: var(--size-control-sm); max-width: 100%; margin-top: var(--space-6); padding: var(--space-6) var(--space-14); border-radius: var(--radius-full); background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); font: var(--text-small-semibold); text-decoration: none; overflow-wrap: anywhere; }
+.agent-card-ask:hover { text-decoration: underline; }
+.agent-card-ask > .icon { flex: none; color: inherit; }
+.agent-card-facts { display: grid; gap: var(--space-6); margin: 0; font: var(--text-small-regular); }
+.agent-card-facts > div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-width: 0; }
+.agent-card-facts dt { flex: none; color: var(--color-fg-muted); }
+.agent-card-facts dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.agent-card-facts > div > .agent-card-lacking { color: var(--color-status-warning-fg); }
+.agent-card-facts dd > code { font: var(--text-code-small-regular); }
+.agent-card-actions { display: flex; gap: var(--space-8); opacity: 0; }
+.agent-card-actions > :first-child:not(:only-child) { flex: 1; }
+.agent-card:is(:hover, :focus-within) > .agent-card-actions { opacity: 1; }
+@media (hover: none) { .agent-card-actions { opacity: 1; } }
+@media screen and (max-width: 767px) { .agent-card-actions { opacity: 1; } }
+
+/* Agent card, small: an agent in a line, the whole of it a link to its page. */
+.agent-card-small { display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; min-width: 0; padding: var(--space-12) var(--space-14); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-raised); text-decoration: none; }
+.agent-card-small:hover .agent-card-small-name { text-decoration: underline; }
+.agent-card-small-text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.agent-card-small-name, .agent-card-small-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-card-small-name { font: var(--text-small-semibold); }
+.agent-card-small-name > code { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.agent-card-small-about { color: var(--color-fg-subtle); font: var(--text-caption-regular); }

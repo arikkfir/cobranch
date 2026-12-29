@@ -4,8 +4,7 @@ import { agentSpend } from "../../../lib/sentences/month.js";
 import { card, cardFootnote, hero } from "../../../lib/ui/containers.js";
 import { amountCell, amountMeter, cell, cellNothing, codeCell, limitTone, meter, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
-// hasHero says that the tab opens with a sentence of its own, in place of the Agents page's title and tabs.
-export const tab = { label: "Spend this month", order: 20, hasHero: true };
+export const tab = { label: "Spend this month", order: 20 };
 export const view = "organization.agents-quotas";
 
 // Spend this month, at agents/quotas, is what the organization's agents spent this month, in the viewer's time zone: the

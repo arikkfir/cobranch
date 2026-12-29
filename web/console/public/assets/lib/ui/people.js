@@ -1,10 +1,11 @@
 // Who is behind a thing, as Figma's Components page draws them (ui/status-and-people.css): the avatar of a Person, an
-// Agent, a Machine and the Unclaimed, an Avatar stack, a Principal and its Principal card. Every page draws them here, so a
-// change to their markup is one change. They draw what they are given; lib/principal.js knows who is an agent, where
-// their page is, and when a card opens.
+// Agent, a Machine and the Unclaimed, an Avatar stack, a Principal and its Principal card, and an Agent card. Every page
+// draws them here, so a change to their markup is one change. They draw what they are given; lib/principal.js knows who is
+// an agent, where their page is, and when a card opens, and lib/agentcards.js what an agent does.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+import { answeringDots } from "./conversation.js";
 import { pill } from "./status.js";
 
 // initialsOf are the initials of name: the first letter or digit of its first word and of its last, or of its one word,
@@ -28,8 +29,8 @@ function avatar(classes, name, { glyph, size = 20, alone = false, class: layoutC
 }
 
 // personAvatar, agentAvatar, machineAvatar and unclaimedAvatar are the avatars of who name names. size is 20, 24, 28, 32,
-// 36 or 40, and alone says that no name stands beside it. An agent's state is present, working or free, and a machine's
-// kind job, api_key or app. The unclaimed is an author no account holds, or, without a name, nobody at all.
+// 36 or 40, and alone says that no name stands beside it. An agent's state is present, working, free or retired, and a
+// machine's kind job, api_key or app. The unclaimed is an author no account holds, or, without a name, nobody at all.
 export const personAvatar = (name, opts) => avatar("avatar-person", name, opts);
 export const agentAvatar = (name, { state = "present", ...opts } = {}) => avatar(`avatar-agent avatar-agent-${state}`, name, { glyph: "bot", ...opts });
 export const machineAvatar = (name, { kind = "job", ...opts } = {}) => avatar("avatar-machine", name, { glyph: machineGlyphs[kind] || machineGlyphs.app, ...opts });
@@ -66,3 +67,23 @@ export const principalCard = (face, name, { username, isAgent, words, ...attrs }
     h("div", { class: "principal-card-names" }, h("span", { class: "principal-card-name" }, name), username ? h("span", { class: "principal-card-username" }, "@" + username) : null),
     isAgent ? pill("Agent", { tone: "ai" }) : pill("Person")),
   words ? h("p", { class: "principal-card-words" }, words) : null);
+
+// agentCard is an Agent card, one of an organization's agents and what it is on: its avatar, its name, a link to its page,
+// with what says how it stands (stands, a Pill), and what it is for (about). now is what it is on, a title, a link where
+// it has an href, over a line on it, with ask, the link to what it waits for the viewer about; it is on an agent's ground,
+// with dots that beat, while it is working. facts are a few figures, each a name and its value, and lacking, true
+// where the value is what it can't work without. actions are what the viewer may do with it, which show while they point at
+// the card or work in it.
+export const agentCard = ({ avatar, name, href, stands, about, now, facts, actions = [], ...attrs }) => h("article", { class: "agent-card", "aria-label": name, ...attrs },
+  h("header", { class: "agent-card-head" }, avatar, h("div", { class: "agent-card-text" },
+    h("div", { class: "agent-card-line" }, h("h2", { class: "agent-card-name" }, h("a", { href, "data-nav": "" }, name)), h("span", { class: "agent-card-stands" }, stands)), about ? h("p", { class: "agent-card-about" }, about) : null)),
+  h("div", { class: "agent-card-now" + (now.working ? " agent-card-now-ai" : "") },
+    h("p", { class: "agent-card-title" }, h(now.href ? "a" : "span", now.href ? { href: now.href, "data-nav": "" } : {}, now.title), now.working ? [" ", h("span", { class: "agent-card-dots" }, answeringDots())] : null),
+    h("p", { class: "agent-card-more" }, now.line), now.ask ? h("a", { class: "agent-card-ask", href: now.ask.href, "data-nav": "" }, icon("user"), now.ask.words) : null),
+  h("dl", { class: "agent-card-facts" }, facts.map(([label, value, lacking]) => h("div", {}, h("dt", {}, label), h("dd", lacking ? { class: "agent-card-lacking" } : {}, value)))),
+  actions.length ? h("div", { class: "agent-card-actions" }, actions) : null);
+
+// smallAgentCard is an Agent card, small, for an agent that is told of in a line: its avatar, its name, where it belongs
+// (place), a line on it (about), and how it stands, a Pill. The whole of it leads to its page.
+export const smallAgentCard = ({ avatar, name, place, about, stands, ...attrs }) => h("a", { class: "agent-card-small", "data-nav": "", ...attrs }, avatar,
+  h("span", { class: "agent-card-small-text" }, h("span", { class: "agent-card-small-name" }, name, place ? [" ", h("code", {}, place)] : null), h("span", { class: "agent-card-small-about", title: about }, about)), stands);

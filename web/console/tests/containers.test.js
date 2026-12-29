@@ -12,7 +12,7 @@ import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue,
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, failure, hero, leadSentence, listOf, listRow, mixedValue,
   notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
@@ -94,6 +94,10 @@ for (const { name, drawn, markup } of [
   { name: "a Fact on which several things differ", drawn: mixedValue(), markup: `<span class="fact-mixed">Mixed</span>` },
   { name: "Events", drawn: eventsOf([eventRow({ face: h("i"), name: "Noa", when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" }, "data-event-id": "e1" }, " pushed")]),
     markup: `<ol class="events"><li class="event" data-event-id="e1"><i></i><span class="event-words"><span class="event-name">Noa</span> pushed</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li></ol>` },
+  { name: "Events on a line, one of which says more, what it needs and what it cost, and one that no time is known of",
+    drawn: eventsOf([eventRow({ name: "Builder", when: { at: "2026-12-29T10:00:00Z", words: "10:00", exactly: "today" }, more: "In two parts.", aside: h("b", {}, "waits"), amount: "$1" }, " finished ", eventSubject("KF-1", { href: "/i" })), eventRow({}, eventSubject("KF-2"))], { onLine: true }),
+    markup: `<ol class="events events-on-line"><li class="event"><span class="event-words"><span class="event-name">Builder</span> finished <a class="event-subject" href="/i">KF-1</a><span class="event-more">In two parts.</span></span><span class="event-aside"><b>waits</b></span>` +
+      `<span class="event-amount">$1</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="today">10:00</time></li><li class="event"><span class="event-words"><span class="event-subject">KF-2</span></span></li></ol>` },
   { name: "an Event of nobody", drawn: eventRow({ when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" } }, "It was created"),
     markup: `<li class="event"><span class="event-words">It was created</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li>` },
   { name: "a Page header of a title", drawn: pageHeader({ title: "Artifacts" }),

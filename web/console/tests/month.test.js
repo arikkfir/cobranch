@@ -153,9 +153,8 @@ test("an organization without agents spends nothing, on nobody", async () => {
   assert.equal(main.querySelectorAll(".card").length, 0);
 });
 
-test("the spend opens with its sentence, in place of the Agents page's title and tabs", () => {
+test("the spend is one of the Agents pages, by its breadcrumbs", () => {
   tabPages.set("org/agents", new Map([["quotas", spend]]));
   const at = { org, can: () => false, root: "/acme", sub: "quotas" };
-  assert.equal(agents.heading(at), null);
   assert.deepEqual(agents.crumbs(at), [{ label: "Agents", href: "/acme/agents" }, { label: "Spend this month" }]);
 });

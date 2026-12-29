@@ -172,14 +172,19 @@ export function listRow({ lead, glyph, picture, title, mark, href, external = fa
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 
-// eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
-export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
+// eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given. onLine sets them on a
+// line that runs from face to face, for a day of what somebody did, with more room for each.
+export const eventsOf = (rows, { onLine = false } = {}) => h("ol", { class: "events" + (onLine ? " events-on-line" : "") }, rows);
 
 // eventRow is an Event: the face and the name of whoever did it, where one is known, what they did, and when, { at, words,
-// exactly }.
-export const eventRow = ({ face, name, when, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
-  h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did),
-  h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words));
+// exactly }, where that is known. On a line it may say more under that, and hold at its end aside, such as a Pill that says
+// what it needs, and amount, what it cost.
+export const eventRow = ({ face, name, when, more = null, aside = null, amount = null, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
+  h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did, more ? h("span", { class: "event-more" }, more) : null), aside ? h("span", { class: "event-aside" }, aside) : null,
+  amount ? h("span", { class: "event-amount" }, amount) : null, when ? h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words) : null);
+
+// eventSubject is what an Event on a line is about, as its words name it: a link, given its href.
+export const eventSubject = (content, attrs = {}) => h(attrs.href ? "a" : "span", { class: "event-subject", ...attrs }, content);
 
 // factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
 export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);

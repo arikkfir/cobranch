@@ -9,10 +9,10 @@ import { usernameMaxLength, usernameRules, usernameShape, usernameVerdict } from
 // usernameField is a username's Form field, under label and over help that says what it takes, then whether the name typed
 // is free, taken or of the wrong shape, asking the REST API a moment after the viewer stops typing: value is the name
 // it starts with, own the principal's username now, which counts as free and of which it says ownHelp, and note what
-// it adds to a name that may be taken. Its check() answers whether the name typed may be sent, once the REST API
+// it adds to a name that may be taken, and size is the field's. Its check() answers whether the name typed may be sent, once the REST API
 // answered about that very name; set(name) types name into it.
-export function usernameField({ label = "Username", value = "", own = null, ownHelp = "", note = "" }) {
-  const box = textField({ name: "username", required: true, value: value || "", maxlength: usernameMaxLength, autocomplete: "off", spellcheck: false, autocapitalize: "none" });
+export function usernameField({ label = "Username", value = "", own = null, ownHelp = "", note = "", size = "s" }) {
+  const box = textField({ size, name: "username", required: true, value: value || "", maxlength: usernameMaxLength, autocomplete: "off", spellcheck: false, autocapitalize: "none" });
   const el = formField(label, box, value ? note : (usernameRules + " " + note).trim());
   const say = ({ ok, help }) => (ok ? showHelp(el, (help + " " + note).trim()) : showError(el, help));
   let timer = 0;

@@ -1,6 +1,5 @@
 import { api } from "../../lib/api.js";
 import { agentCrumbs, agentItem, micros, usd, workingTask } from "../../lib/agent.js";
-import { newAgent } from "../../lib/agentdialogs.js";
 import { showAgent } from "../../lib/agentpage.js";
 import { readAgents } from "../../lib/agents.js";
 import { tabPages } from "../../lib/assets.js";
@@ -9,21 +8,19 @@ import { conversationPageHeading } from "../../lib/conversationpage.js";
 import { shownTask } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { leadsTo } from "../../lib/island.js";
-import { pageHeading } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
 import { monthOf } from "../../lib/month.js";
 import { redirect } from "../../lib/router.js";
 import { agents } from "../../lib/state.js";
-import { tabFacets, tabsOf } from "../../lib/tabs.js";
+import { tabsOf } from "../../lib/tabs.js";
 import { showTask } from "../../lib/task.js";
-import { primaryButton } from "../../lib/ui/actions.js";
 import { menuDivider, menuItem } from "../../lib/ui/overlay.js";
 import { latestAgent } from "../../lib/ui/shell.js";
 
-// Agents: one page with tabs, each a module of pages/org/agents/ (lib/tabs.js): the agents (its index.js) at
-// /<organization>/agents, what they did at agents/activity and what they spent at agents/quotas; one agent's page
-// (lib/agentpage.js) at agents/<its ID>, one of its tasks (lib/task.js) at agents/<its ID>/tasks/<number>, and the viewer's
-// conversation with it at agents/<its ID>/conversation (Figma "An agent’s").
+// Agents: pages that open with a sentence each, a module of pages/org/agents/ (lib/tabs.js): the agents (its index.js) at
+// /<organization>/agents, what they did in the last 24 hours at agents/activity and what they spent this month at
+// agents/quotas; one agent's page (lib/agentpage.js) at agents/<its ID>, one of its tasks (lib/task.js) at agents/<its
+// ID>/tasks/<number>, and the viewer's conversation with it at agents/<its ID>/conversation (Figma "An agent’s").
 export const nav = { label: "Agents", order: 50, icon: "bot", items: readLatest, rows: agentRows, monthShown: true };
 // allowed keeps the agents, their tasks and their spend to members.
 export const allowed = (can) => can("org.read");
@@ -45,24 +42,13 @@ export const crumbs = ({ org, root, sub, rest }) => {
   return [...agentCrumbs(org, id, agents.get(id)?.name || "Agent"), ...(taskOf(rest) ? [{ label: "#" + taskOf(rest) }] : isConversation(rest) ? [{ label: "Conversation" }] : [])];
 };
 export const view = (after) => agentID(after[0]) ? (taskOf(after.slice(1)) ? "organization.agent-task" : isConversation(after.slice(1)) ? "organization.agent-conversation" : "organization.agent") : tabOf(after[0])?.view || "organization.agents";
-// subject is the viewer's conversation with an agent, on the agent's pages, one of which is its own; the tabs keep the
-// organization's.
+// subject is the viewer's conversation with an agent, on the agent's pages, one of which is its own; the other pages keep
+// the organization's.
 export const subject = ({ org, can, sub }) => agentID(sub) ? api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(sub.toLowerCase())).then((a) => agentSubject(org, a, can), () => null) : null;
 export const placement = ({ sub, rest }) => agentID(sub) && isConversation(rest) ? "page" : undefined;
 
-// heading is the Agents page's title, what it holds, New agent for a viewer holding agents.create, and the tabs; an
-// agent's page draws its own, and so does a tab that opens with a sentence (hasHero).
-export const heading = ({ org, can, sub, root }) => {
-  if (agentID(sub) || tabOf(sub)?.tab?.hasHero) return null;
-  return pageHeading({ title: "Agents",
-    description: "The agents " + org.name + " runs: what each one is for, the model it runs on, and what it is doing now. Give one a task and it works on it.",
-    actions: can("agents.create") ? [primaryButton("New agent", { size: "m", glyph: "plus", onclick: () => newAgent(org, can) })] : [],
-    facets: tabFacets(tabsOf("org/agents", can), sub || "", (p) => root + "/agents" + (p ? "/" + p : ""), { org, can }, "Agents") });
-};
-
-// The tab the route names draws under the heading, or the agent its ID names, or one of its tasks; anything else opens
-// the agents.
-export default function show({ org, main, can, sub, rest, head }) {
+// The part the route names draws, or the agent its ID names, or one of its tasks; anything else opens the agents.
+export default function show({ org, main, can, sub, rest }) {
   if (agentID(sub) && taskOf(rest)) return showTask(org, main, can, sub.toLowerCase(), taskOf(rest));
   // The API's links to what was said in the viewer's conversation with the agent name the agent alone.
   const agent = agentID(sub) && agents.get(sub.toLowerCase());
@@ -72,7 +58,7 @@ export default function show({ org, main, can, sub, rest, head }) {
   if (agentID(sub)) return rest.length ? redirect("/" + org.slug + "/agents/" + sub.toLowerCase()) : showAgent(org, main, can, sub.toLowerCase());
   const tab = tabsOf("org/agents", can).find(([p]) => p === (sub || ""));
   if (!tab) return redirect("/" + org.slug + "/agents");
-  return tab[1].default({ org, main, can, rest, actions: head?.querySelector(".page-header-actions") });
+  return tab[1].default({ org, main, can });
 }
 
 // readLatest reads the organization's agents, but the retired, who keep their avatar where they acted, each with the task

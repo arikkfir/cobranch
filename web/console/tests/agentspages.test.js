@@ -1,0 +1,164 @@
+// Tests of the pages of an organization's agents, as they draw what the API answers: the agents (pages/org/agents/index.js)
+// and the last 24 hours (pages/org/agents/activity.js). Where each agent stands is in agentstanding.test.js, and what the
+// pages say in agentsentences.test.js. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { beforeEach, mock, test } from "node:test";
+import { answers, asked, settled } from "./support/shell.js";
+
+const { h } = await import("../public/assets/lib/dom.js");
+const { default: showAgents } = await import("../public/assets/pages/org/agents/index.js");
+const { default: showLastDay } = await import("../public/assets/pages/org/agents/activity.js");
+
+// It is noon, so that all of what the agents did is of today.
+mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 29, 12) });
+const org = { slug: "acme", name: "Acme" }, prefix = "/orgs/acme";
+const uuid = (n) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
+const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+const agentNamed = (n, name, more) => ({ id: uuid(n), name, username: name.toLowerCase(), description: name + " of Acme", instructions: "", model: "small", cap: "8.00", grants: [], ...more });
+const builder = agentNamed(1, "Builder"), reader = agentNamed(2, "Reader", { model: undefined, cap: undefined }), links = agentNamed(3, "Links", { repositoryID: uuid(9), repositorySlug: "docs" });
+const retired = agentNamed(4, "Old", { repositoryID: uuid(9), repositorySlug: "docs", retiredAt: ago(9000) });
+const nameOf = ({ id, name }) => ({ id, kind: "agent", displayName: name }), noa = { id: uuid(99), kind: "user", displayName: "Noa" };
+const issue = { number: 61, identifier: "KF-61", title: "Rotate `keys`" };
+const task = (agent, number, state, title, started, ended, more) => ({ id: uuid(100 + number), number, agent: nameOf(agent), kind: "assigned", title, state, reason: "", summary: "", spentUSD: "0", createdAt: ago(started + 1), startedAt: ago(started), ...(ended === null ? {} : { endedAt: ago(ended) }), ...more });
+const tasks = [task(builder, 3, "running", "Sort the week", 5, null, { inputTokens: 9 }), task(reader, 2, "failed", "Compare <queues>", 50, 40, { capReached: true, reason: "It reached its cap.", spentUSD: "5", assignedBy: noa }),
+  task(builder, 1, "succeeded", "Plan KF-61 Rotate `keys`", 90, 60, { issue, spentUSD: "0.42", summary: "Two parts." })];
+const held = { ...issue, id: uuid(61), kind: "issue", assignee: nameOf(builder), drive: { paused: false, state: "needs_you", needs: "approval" } };
+const spend = { agents: [{ agent: nameOf(builder), tasks: 2, spentUSD: "0.42", cap: "8.00" }, { agent: nameOf(reader), tasks: 1, spentUSD: "5" }], models: [{ model: "small", tasks: 3, inputTokens: 5000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 90, spentUSD: "5.42" }] };
+const everything = ["org.read", "issues.read", "issues.write", "agents.assign", "agents.create", "org.manage"];
+
+beforeEach(() => {
+  asked.length = 0;
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [builder, reader, retired, links] }, [prefix + "/tasks"]: { tasks }, [prefix + "/issues"]: { issues: [held] }, [prefix + "/spend"]: spend, [prefix + "/repos"]: { repositories: [] },
+    [prefix + "/overview"]: { totals: { tasks: 3, spentUSD: "5.42", jobs: 0, jobMinutes: 0 }, days: [{ date: "2026-12-01", tasks: 1, spentUSD: "5" }, { date: "2026-12-02", tasks: 2, spentUSD: "0.42" }] } });
+});
+
+// drawn is the page as show draws it for a viewer who holds permissions.
+async function drawn(show, permissions = everything) {
+  const main = h("main");
+  document.body.append(main);
+  await show({ org, main, can: (p) => permissions.includes(p) });
+  await settled();
+  return main;
+}
+const wordsOf = (el) => el.textContent.replace(/\s+/g, " ").trim();
+const textsOf = (el, selector) => el.querySelectorAll(selector).map(wordsOf);
+const shown = (el, selector) => el.querySelectorAll(selector).filter((found) => !found.hidden).map(wordsOf);
+const press = (el, words) => el.querySelectorAll("button").find((button) => wordsOf(button) === words).click();
+const type = (el, words) => { const field = el.querySelector("input"); field.value = words; field.dispatchEvent(new Event("input", { bubbles: true })); };
+
+test("the agents: each on its card, the repositories' in a line, what they did and what it came to", async () => {
+  const main = await drawn(showAgents);
+  assert.equal(wordsOf(main.querySelector("h1")), "Two agents. One is working, and one plan waits for a yes.");
+  assert.deepEqual(textsOf(main, ".agent-card-name"), ["Builder", "Reader"]);
+  assert.deepEqual(textsOf(main, ".agent-card-stands"), ["Working", "Free"]);
+  assert.deepEqual(textsOf(main, ".agent-card-title"), ["Sort the week", "Nothing right now"]);
+  assert.deepEqual(textsOf(main, ".agent-card-more"), ["for 5 min", "Last: Compare <queues>"]);
+  assert.deepEqual(main.querySelectorAll(".agent-card-ask").map((ask) => [wordsOf(ask), ask.getAttribute("href")]), [["Read its plan for KF-61", "/acme/issues/KF-61"]]);
+  assert.deepEqual(main.querySelectorAll(".agent-card-actions button").map((button) => [wordsOf(button), button.disabled]), [["Give it work", false], ["Give it work", true]]);
+  assert.deepEqual(textsOf(main, ".agent-card-small-name"), ["Links docs", "Old docs"]);
+  assert.deepEqual(textsOf(main, ".event-words"), ["Builder started Sort the week", "Reader failed on Compare <queues>, at its cap", "Builder wrote its plan for KF-61 Rotate keys"]);
+  assert.deepEqual(main.querySelectorAll(".event-subject").map((subject) => subject.getAttribute("href")), ["/acme/agents/" + uuid(1) + "/tasks/3", "/acme/agents/" + uuid(2) + "/tasks/2", "/acme/issues/KF-61"]);
+  assert.deepEqual([textsOf(main, ".event-aside"), textsOf(main, ".event-amount")], [["waits for you"], ["$5.00", "$0.42"]]);
+  assert.deepEqual(textsOf(main, ".figure"), ["$5.42 this month, over 3 tasks"]);
+});
+
+test("whose of it shows, and what the spend is shown by, are the viewer's to pick", async () => {
+  const main = await drawn(showAgents);
+  press(main, "Need you");
+  assert.deepEqual(textsOf(main, ".event-words"), ["Builder wrote its plan for KF-61 Rotate keys"]);
+  press(main, "Reader");
+  assert.deepEqual(textsOf(main, ".event-name"), ["Reader"]);
+  press(main, "By agent");
+  assert.deepEqual(textsOf(main, ".agents-shares p"), ["1 task, with no cap", "2 tasks, each up to $8.00"]);
+  press(main, "By model");
+  assert.deepEqual(textsOf(main, ".agents-shares p"), ["5 K tokens read \u00b7 90 written"]);
+});
+
+test("a spend that was picked by agent shows by day once the agents' own can't be read", async () => {
+  delete answers[prefix + "/spend"];
+  const main = h("main");
+  document.body.append(main);
+  await showAgents({ org, main, can: (p) => everything.includes(p) }, { did: "", spent: "agent" });
+  assert.deepEqual([textsOf(main, ".figure"), main.querySelectorAll(".agents-shares, .agents .card .segmented-control").length, main.querySelectorAll(".bars").length], [["$5.42 this month, over 3 tasks"], 0, 1]);
+});
+
+test("an issue that waits since a task that the page didn't read shows among what needs the viewer", async () => {
+  answers[prefix + "/tasks"] = { tasks: tasks.slice(0, 1) };
+  const main = await drawn(showAgents);
+  press(main, "Need you");
+  assert.deepEqual([textsOf(main, ".event-words"), textsOf(main, ".event-time")], [["Builder wrote its plan for KF-61 Rotate keys"], []]);
+});
+
+for (const { name, permissions, h1, asks, picks, actions, issuesAsked } of [
+  { name: "one who reads the issues, but directs no agent", permissions: ["org.read", "issues.read"], h1: "Two agents. One is working.", asks: 0, picks: ["All", "Builder", "Reader"], actions: ["Open", "Open"], issuesAsked: true },
+  { name: "one who gives agents work, but reads no issue", permissions: ["org.read", "agents.assign"], h1: "Two agents. One is working.", asks: 0, picks: ["All", "Builder", "Reader"], actions: ["Give it workOpen", "Give it workOpen"], issuesAsked: false },
+]) {
+  test("the agents for " + name, async () => {
+    const main = await drawn(showAgents, permissions);
+    assert.equal(wordsOf(main.querySelector("h1")), h1);
+    assert.equal(main.querySelectorAll(".agent-card-ask, .event-aside").length, asks);
+    assert.deepEqual(textsOf(main.querySelector(".agents-did"), "button"), picks);
+    assert.deepEqual(textsOf(main, ".agent-card-actions"), actions);
+    assert.equal(textsOf(main, "button").includes("New agent"), false);
+    assert.equal(asked.includes(prefix + "/issues"), issuesAsked);
+  });
+}
+
+test("an agent's state, for one who may not answer it, is that it waits", async () => {
+  answers[prefix + "/tasks"] = { tasks: [] };
+  assert.deepEqual(textsOf(await drawn(showAgents, ["org.read", "issues.read"]), ".agent-card-stands"), ["Waits", "Free"]);
+});
+
+test("nine agents and more are filtered, by what they are for and where they belong too", async () => {
+  const many = Array.from({ length: 7 }, (_, n) => agentNamed(20 + n, "Helper" + n));
+  answers[prefix + "/agents"] = { agents: [builder, links, ...many] };
+  const main = await drawn(showAgents), cards = () => shown(main, ".agent-card").length + shown(main, ".agent-card-small").length;
+  assert.equal(cards(), 9);
+  type(main, "DOCS");
+  assert.deepEqual([shown(main, ".agent-card").length, shown(main, ".agent-card-small").length, main.querySelector(".agents-cards").hidden], [0, 1, true]);
+  type(main, "zzz");
+  assert.equal(cards(), 0);
+  assert.deepEqual(textsOf(main, ".empty-state h2, .empty-state h3"), ["No agent matches \u201czzz\u201d"]);
+  press(main, "Clear the filter");
+  assert.equal(cards(), 9);
+});
+
+test("eight agents aren't filtered", async () => {
+  answers[prefix + "/agents"] = { agents: Array.from({ length: 8 }, (_, n) => agentNamed(20 + n, "Helper" + n)) };
+  assert.equal((await drawn(showAgents)).querySelectorAll("input").length, 0);
+});
+
+test("an organization without an agent is offered three to start from, for one who may make them", async () => {
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [] }, [prefix + "/tasks"]: { tasks: [] }, [prefix + "/issues"]: { issues: [] } });
+  const main = await drawn(showAgents), reading = await drawn(showAgents, ["org.read"]);
+  assert.ok(wordsOf(main.querySelector("h1")).startsWith("No agents yet."));
+  assert.deepEqual(textsOf(main, "button"), ["Make Builder", "Make Reviewer", "Make Researcher"]);
+  assert.equal(main.querySelector(".notice a").getAttribute("href"), "/acme/settings/models");
+  assert.deepEqual([textsOf(reading, "button"), reading.querySelectorAll(".notice a").length], [[], 0]);
+});
+
+test("the last 24 hours: each thing that happened, with what the agent said of it, kept by words and by whose it is", async () => {
+  const main = await drawn(showLastDay);
+  assert.equal(wordsOf(main.querySelector("h1")), "Two tasks ended in 24 hours, for $5.42. One plan waits for a yes.");
+  assert.deepEqual(textsOf(main, "h2"), ["Today", "Yesterday"]);
+  assert.equal(main.querySelectorAll("section")[1].hidden, true);
+  assert.equal(wordsOf(main.querySelector(".filters-count")), "8 events");
+  const shownNow = () => main.querySelectorAll(".event").filter((row) => !row.hidden).map((row) => wordsOf(row.querySelector(".event-words")));
+  type(main, "KF-61");
+  assert.deepEqual(shownNow(), ["Builder wrote its plan for KF-61 Rotate keysTwo parts.", "Builder started KF-61 Rotate keys", "Builder was given KF-61 Rotate keys"]);
+  assert.equal(wordsOf(main.querySelector(".filters-count")), "3 of 8 events");
+  type(main, "");
+  press(main, "Need you");
+  assert.deepEqual(shownNow(), ["Builder wrote its plan for KF-61 Rotate keysTwo parts."]);
+  press(main, "Reader");
+  assert.deepEqual(shownNow(), ["Reader failed on Compare <queues>It reached its cap.", "Reader started Compare <queues>", "Noa gave Reader Compare <queues>"]);
+  type(main, "KF-61");
+  assert.deepEqual([shownNow(), main.querySelector(".agents-nothing").hidden], [[], false]);
+});
+
+test("the last 24 hours, with nothing in them", async () => {
+  Object.assign(answers, { [prefix + "/tasks"]: { tasks: [] } });
+  const main = await drawn(showLastDay);
+  assert.equal(wordsOf(main.querySelector("h1")), "Nothing in the last 24 hours. A task shows here when it is given, starts or ends.");
+  assert.equal(main.querySelectorAll("input").length, 0);
+});

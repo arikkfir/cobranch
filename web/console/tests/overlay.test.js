@@ -58,6 +58,9 @@ for (const { name, drawn, markup } of [
   { name: "a Dialog of a step that can't be undone, with another action away from it", drawn: dialog({ title: "Delete web?", body: "", action: "Delete", danger: true, lead: "Archive" }).el,
     markup: `<dialog class="dialog" aria-labelledby="dialog-N-title">${header("Delete web?")}<form class="dialog-body" id="dialog-N-form">${refusal}</form><footer class="dialog-actions"><div class="dialog-lead">Archive</div>` +
       `<button class="button button-secondary button-l" type="button">Cancel</button><button class="button button-destructive button-l" type="submit" form="dialog-N-form">Delete</button></footer></dialog>` },
+  { name: "a Dialog that puts an agent to work", drawn: dialog({ title: "Give Builder a task", body: "", action: "Give the task", ai: true }).el,
+    markup: `<dialog class="dialog" aria-labelledby="dialog-N-title">${header("Give Builder a task")}<form class="dialog-body" id="dialog-N-form">${refusal}</form><footer class="dialog-actions">` +
+      `<button class="button button-secondary button-l" type="button">Cancel</button><button class="button button-ai button-l" type="submit" form="dialog-N-form">Give the task</button></footer></dialog>` },
   { name: "a wide Dialog that only shows", drawn: dialog({ title: "Releases", body: "", wide: true }).el,
     markup: `<dialog class="dialog dialog-wide" aria-labelledby="dialog-N-title">${header("Releases")}<form class="dialog-body" id="dialog-N-form">${refusal}</form>` +
       `<footer class="dialog-actions"><button class="button button-secondary button-l" type="button">Close</button></footer></dialog>` },

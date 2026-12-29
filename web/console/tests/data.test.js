@@ -68,6 +68,9 @@ for (const { name, drawn, markup } of [
   { name: "a large Figure", drawn: figure("What agents spent", "$41.20", null, { large: true }), markup: figureMarkup("What agents spent", "$41.20", "").replace(`class="figure"`, `class="figure figure-large"`) },
   { name: "a Figure whose note says what is wrong", drawn: figure("Branches ready", "3", "2 blocked", { tone: "warning" }), markup: figureMarkup("Branches ready", "3", ` <span class="figure-note tone-warning">2 blocked</span>`) },
   { name: "a Figure whose label titles a part of its page", drawn: figure("Open issues", "9", null, { headingLevel: 2 }), markup: figureMarkup("Open issues", "9", "", "h2") },
+  { name: "a Figure that its card's title names", drawn: figure(null, "9", "this month"), markup: `<div class="figure"><span class="figure-line"><span class="figure-value">9</span> <span class="figure-note">this month</span></span></div>` },
+  { name: "Bars without the Figure that their page shows apart", drawn: bars("Tasks per day", null, null, threeDays(0).slice(0, 1), { figured: false }),
+    markup: `<div class="bars" role="group" aria-label="Tasks per day"><div class="bars-lone"><span class="bars-lone-value">0 tasks</span> <span>1 Dec</span></div></div>` },
   { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
     markup: barsMarkup("Tasks per day", "6", `<div class="bars-days"><div class="bars-plot">${dayMarkup("1 Dec · 4 tasks", -1, `<span class="bars-part bars-part-past tone-ai" style="height: 100.0%"></span>`)}` +
       `${dayMarkup("2 Dec · 0 tasks", -1, `<span class="bars-part bars-part-none"></span>`)}${dayMarkup("Today · 2 tasks", 0, `<span class="bars-part tone-ai" style="height: 50.0%"></span>`)}</div>` +

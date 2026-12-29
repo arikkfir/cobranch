@@ -91,9 +91,10 @@ export const rowOfCounts = (label, counts) => h("ul", { class: "counts", "aria-l
 
 // figure is a Figure: value, one number of a page, under label, which says what it counts, with note beside it: what it
 // is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it. A large one
-// is what its card is about. Its label is a heading of headingLevel where it titles a part of its page.
+// is what its card is about. Its label is a heading of headingLevel where it titles a part of its page, and is left out where
+// the card's title says what the number counts.
 export const figure = (label, value, note = null, { tone, large = false, headingLevel, class: layoutClass, ...attrs } = {}) =>
-  h("div", { class: classes("figure", large && "figure-large", layoutClass), ...attrs }, h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
+  h("div", { class: classes("figure", large && "figure-large", layoutClass), ...attrs }, label ? [h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " "] : null, h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
     note ? [" ", h("span", { class: classes("figure-note", tone && "tone-" + tone) }, note)] : null));
 
 // keepDay makes the day that takes the focus, from a key or a press, the plot's one stop of Tab.
@@ -106,11 +107,12 @@ function keepDay(e) {
 // focused. The bars are in tone: ai for agents' work and money, inverse for machines'. While at most one day has an
 // amount, one bar would say nothing that a number doesn't, so that day's words stand in the bars' place.
 // Stacked, a day has amounts, one for each of stack: a tone, and words with its total, which the legend shows after a
-// person's round mark or an agent's square one. large and headingLevel are the figure's.
-export function bars(label, total, note, days, { tone = "inverse", stack = null, large, headingLevel, class: layoutClass, ...attrs } = {}) {
+// person's round mark or an agent's square one. large and headingLevel are the figure's, which figured leaves out where its
+// page shows it apart.
+export function bars(label, total, note, days, { tone = "inverse", stack = null, figured = true, large, headingLevel, class: layoutClass, ...attrs } = {}) {
   const all = days.map(({ amount, amounts = [amount], ...day }) => ({ ...day, amounts, sum: amounts.reduce((sum, n) => sum + n, 0) }));
   const valued = all.filter(({ sum }) => sum), most = Math.max(...all.map(({ sum }) => sum)), last = all.length - 1;
-  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note, { large, headingLevel }), parts);
+  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figured ? figure(label, total, note, { large, headingLevel }) : null, parts);
   if (valued.length < 2) {
     const [{ says, name }] = valued.length ? valued : all;
     return frame(h("div", { class: "bars-lone" }, h("span", { class: "bars-lone-value" }, says), " ", h("span", {}, valued.length || !last ? name : name + " \u2013 " + all[last].name)));

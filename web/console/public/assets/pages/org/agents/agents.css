@@ -1,6 +1,6 @@
-/* The Agents pages (pages/org/agents.js, its tabs, lib/agentpage.js, lib/task.js, lib/transcript.js): an agent's page with its header, task
-   rows and facts, a task's page with its transcript and spend, an agent's dearest task against its cap, and the events
-   of the Activity tab. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system. */
+/* The Agents pages (pages/org/agents.js, its parts, lib/agentpage.js, lib/task.js, lib/transcript.js): the agents with what they did and
+   spent, an agent's page with its header, task rows and facts, a task's page with its transcript and spend, and an agent's
+   dearest task against its cap. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system. */
 
 /* An agent's page: its tasks beside what it runs on. */
 .agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside-width); gap: var(--space-24); align-items: start; }
@@ -25,23 +25,42 @@
 }
 .agent-event :is(img, iframe, hr, input) { display: none; }
 
-/* Agents · Activity: the agent, the event with its icon, and the task, a link. */
-.activity-event { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.activity-event > span:last-child { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 480px; }
+/* The agents: their cards, the repositories' in a line each, then what they did today beside what the month came to. */
+.agents { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); min-width: 0; }
+.agents-ends { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.agents-ends > .agents-filter { width: 220px; }
+.agents-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--space-20); }
+.agents-declared { display: grid; gap: var(--space-6); }
+.agents-declared-head { margin: 0; padding: 0 var(--space-4); color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.agents-declared-head > strong { margin-right: var(--space-4); color: var(--color-fg-default); font: var(--text-small-semibold); }
+.agents-declared-head code { font: var(--text-code-small-regular); }
+.agents-declared-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: var(--space-10); }
+.agents-day { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 466px); gap: var(--space-40); align-items: start; }
+.agents-did { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); min-width: 0; }
+.agents-did-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.agents-did-head > h2 { margin: 0; font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.agents-did-more { margin: 0; padding-left: 56px; font: var(--text-small-medium); }
+.agents-nothing { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
+.agents-shares { display: grid; gap: var(--space-16); }
+.agents-shares p { margin: var(--space-6) 0 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+@media (max-width: 1100px) { .agents-day { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 767px) {
+  .agents { gap: var(--space-24); }
+  .agents-ends > .agents-filter { width: auto; flex: 1 1 100%; }
+}
+
+/* The last 24 hours: each day under its name. Whose they are scrolls sideways where a screen is too narrow for it, with room
+   for a focus ring, which the scroll would cut. */
+.agents-find { flex: 0 1 220px; }
+.agents-whose { max-width: 100%; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; }
+.agents-count { margin-left: auto; }
+.agents-day-name { margin: 0 0 var(--space-12); font: var(--text-body-semibold); }
 
 /* Spend this month: its sentence, over what each agent and each model spent. An agent's dearest task against its cap is a
    Meter 268px wide, in a last column that takes no more. */
 .quotas { display: grid; gap: var(--space-32); min-width: 0; }
 .quotas .quota { width: 268px; padding-block: var(--space-8); }
 .quotas-agents th:last-child { width: 308px; }
-
-/* Agents, its columns at the widths the screen draws them, and the title of Activity's task, which is cut, whole on
-   hover. */
-.agents-table th:nth-child(2) { width: 200px; }
-.agents-table th:nth-child(3) { width: 120px; }
-.agents-table th:nth-child(4) { width: 280px; }
-.agents-table th:nth-child(5) { width: 80px; }
-.activity-table .activity-task { display: inline-block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 
 /* A task's page (lib/task.js): its transcript's card, whose header stays at the top of the page as the steps scroll under
    it. */
