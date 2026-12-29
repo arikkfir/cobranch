@@ -114,7 +114,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 | Job | What it does |
 | --- | --- |
-| `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one |
+| `build` | Fails when `go generate` changes the checkout, builds the binaries and runs one. Beside that, step `api-contract` fails when `api/openapi.yaml` breaks a client of `main`'s ([below](#the-rest-contract)) |
 | `lint` | golangci-lint with the house rules' linters, `go vet`, and Node's tests of the Console's scripts and the Claude Code plugin's mod |
 | `test-database`, `test-servers`, `test-others` | One group of the packages each (`ci/test.sh`), with the race detector, against a PostgreSQL sidecar that keeps its data in memory. `test-others` fetches OpenCode first, which its adapter's tests run against a scripted model |
 | `chart-lint` | `helm lint`, and kubeconform on what the chart renders two ways (`ci/chart-lint.sh`) |
@@ -126,6 +126,21 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 The Go jobs start from `main`'s Go caches, so a run downloads and compiles only what its commit changed. They are six archives of bucket `arikkfir-cobranch-ci-cache`, `main/go/<cache>.tar.zst`: `mod`, the modules; Go's build caches of the generators (`generate`), the static binaries (`build`), the tests with the race detector (`race`) and golangci-lint with `go vet` (`lint`); and golangci-lint's own (`golangci`). Each job restores only those its steps use (`ci/go-cache-restore.sh`), and image `cobranch`'s build finds `mod` and `build` mounted where its Dockerfile keeps Go's caches. Without an archive, a cache starts cold. Nightly, at `main`'s tip, job `warm` compiles what the jobs compile, as they compile it, and saves the archives (`ci/go-cache-save.sh`).
 
 A job that names `cloud.google` is [signed in to Google](./job-cloud-access.mdx) as itself. The scripts speak to Cloud Storage and the registry with curl and helm, so `ci/google-token.sh` trades the run's ID token for an access token. Which job may do what there is `kfirs/infra`'s to say ([pool `cobranch-kfirs`](https://cobranch.app/kfirs/infra/blob/main/docs/terraform/gcp.mdx#user-content-pool-cobranch-kfirs)).
+
+### The REST contract
+
+`/v1` only grows ([versions](./architecture.mdx#pagination-versions-and-writes)), and step `api-contract` of job `build` holds that. It compares the branch's `api/openapi.yaml` with that of the commit where the branch left `main`, using [oasdiff](https://github.com/oasdiff/oasdiff), pinned by its image, and names each break in its log (`ci/api-contract.sh`).
+
+| A branch may | It may not |
+| --- | --- |
+| Add an operation, an optional parameter or an optional property of a request | Remove one, make one required, or narrow the values it takes |
+| Add a property to an answer, or make an optional one always there | Remove one, make a required one optional, or change its type |
+| Add a value to an enum | Remove a value that a request takes |
+
+- **A new value in an answer breaks nobody.** oasdiff counts it as a break, and Cobranch doesn't: it adds statuses, events and kinds in most slices, so a client of `/v1` passes over a value that it doesn't know, as it does a property.
+- **It compares with where the branch left `main`,** not with `main`'s tip, or a branch that is behind would fail for lacking what `main` gained since. In the merge queue the two are the same commit.
+- **A break has no way around the check.** It ships as a new version of its operation, beside the old one, which goes only once it was `deprecated` and its `x-sunset` date passed.
+- **Why not oasdiff as a tool of `go.mod`:** its dependencies would join the module's, for a program that no code uses.
 
 ### The Console in a browser
 
