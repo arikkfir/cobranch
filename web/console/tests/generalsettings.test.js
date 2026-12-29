@@ -3,7 +3,7 @@
 // draws again after it. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers } from "./support/shell.js";
+import { answers, settled } from "./support/shell.js";
 
 globalThis.location = new URL("https://cobranch.test/acme/settings");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -96,4 +96,37 @@ test("a change sends its field alone, all providers as none, and draws the card 
   await passes(2500);
   assert.notEqual(main.firstElementChild, card);
   assert.deepEqual(main.querySelectorAll(".sentence-words").slice(3).map((el) => el.textContent), ["New members are invited, and nobody may ask to join.", "Whoever joins starts with the role Member.", "Members sign in with Google, GitHub or okta."]);
+});
+
+test("the visibility's dialog names the version that its organization is at once it is confirmed", async (t) => {
+  const cases = [
+    { name: "to private", org: { visibility: "public" }, sends: "private" },
+    { name: "to public", org: {}, sends: "public" },
+  ];
+  const { fetch } = globalThis;
+  t.after(() => { globalThis.fetch = fetch; });
+  Object.assign(answers, { "/orgs/acme/publication-checks": { checks: [{ id: "c1" }] }, "/orgs/acme/publication-checks/c1": { check: { id: "c1", state: "done", cleared: true, findingCount: 0 } } });
+  for (const { name, org, sends } of cases) {
+    await t.test(name, async (t) => {
+      const sent = [];
+      let now = { ...acme, ...org };
+      globalThis.fetch = (url, options) => {
+        if (!["PATCH", "PUT"].includes(options?.method)) return fetch(url, options);
+        sent.push([options.method, new URL(url, location.href).pathname, options.headers["If-Match"], JSON.parse(options.body)]);
+        if (options.method === "PUT") return Promise.resolve(Response.json({ title: "Refused" }, { status: 403 }));
+        now = { ...now, ...sent.at(-1)[3], version: now.version + 1 };
+        return Promise.resolve(Response.json(now));
+      };
+      const { word } = await general(org);
+      word("Visibility").click();
+      const dialog = document.querySelector("dialog");
+      t.after(() => dialog.close());
+      word("Default role").click();
+      document.body.querySelectorAll(".menu-item").find((item) => item.textContent === "Owner").click();
+      await settled();
+      dialog.querySelector("form").dispatchEvent({ type: "submit" });
+      await settled();
+      assert.deepEqual(sent, [["PATCH", "/v1/orgs/acme", '"7"', { membershipRoleID: "r1" }], ["PUT", "/v1/orgs/acme/visibility", '"8"', { visibility: sends }]]);
+    });
+  }
 });

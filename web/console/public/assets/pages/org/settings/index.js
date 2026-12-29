@@ -65,12 +65,13 @@ const publicRepositories = (publicCount) => publicCount === null ? "its public r
 
 // visibilitySentence says who finds the organization: its members, or everyone, or nobody else for now, while the
 // installation doesn't allow public access. Its word opens the dialog that turns it the other way, for a viewer who changes
-// it: to public only where the installation allows it.
+// it: to public only where the installation allows it. The dialog names the version that the organization is at once it is
+// confirmed, as another word may have been saved since the page drew.
 function visibilitySentence(org, { allowed, publicCount, changes }) {
-  const path = "/orgs/" + org.slug, tag = `"${org.version}"`, theirs = publicRepositories(publicCount);
-  const toPrivate = () => makePrivate({ title: "Make " + org.name + " private?", unpublish: () => changeVisibility(path, "private", tag).then(render),
+  const change = (visibility) => changeVisibility("/orgs/" + org.slug, visibility, `"${org.version}"`).then(render), theirs = publicRepositories(publicCount);
+  const toPrivate = () => makePrivate({ title: "Make " + org.name + " private?", unpublish: () => change("private"),
     texts: [(theirs ? org.name + " and " + theirs + " go private at once" : org.name + " goes private at once") + ": from the next request, visitors find nothing.", copiedText] });
-  const toPublic = () => makePublic({ title: "Make " + org.name + " public?", scope: { org }, slug: org.slug, publish: () => changeVisibility(path, "public", tag).then(render),
+  const toPublic = () => makePublic({ title: "Make " + org.name + " public?", scope: { org }, slug: org.slug, publish: () => change("public"),
     texts: ["Anyone, signed in or not, will read " + org.name + "’s name and slug, and the repositories you make public, each on its own, in its Settings. None is public until then.",
       "Its members, roles, agents and their tasks, secrets, spend, usage, activity and Settings stay private, and only members change anything."] });
   const word = (words, opens) => editableWord("Visibility", words, { opens: changes ? opens : null });
