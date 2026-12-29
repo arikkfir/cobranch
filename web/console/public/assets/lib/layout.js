@@ -2,6 +2,7 @@
 // the document scrolls the page under them, the breadcrumbs and the heading over the page, and the conversation pane; and
 // the Panel a page outside it draws (signing in, the welcome, a page that couldn't load).
 
+import { credit } from "./brand.js";
 import { app, h } from "./dom.js";
 import { currentHref, shellOf } from "./island.js";
 import { replaceKeeping } from "./keepstate.js";
@@ -85,14 +86,15 @@ function tellShell() {
   shell.bar.show({ places: phone.places, currentHref: currentPlaceHref });
 }
 
-// build makes the shell, for the page that latest is of.
+// build makes the shell, for the page that latest is of. Whoever is signed out has no avatar's menu, which ends in the
+// credit, so each of their pages does.
 function build() {
   const { island: held, phone } = latest.held;
   const content = h("div", { class: "app-content" });
   const parts = { island: island({ homeHref: base, conversation: paneToggle(), ...held }), header: phoneHeader({ homeHref: base, conversation: paneToggle(), ...phone }), bar: phoneBar(phone) };
   const skip = secondaryButton("Skip to the page", { class: "app-skip", href: "#page", onclick: (e) => { e.preventDefault(); focusPage(); } });
   const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, parts.bar.el),
-    h("div", { class: "app-body" }, content, paneElement()));
+    h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), paneElement()));
   return { root, content, ...parts };
 }
 

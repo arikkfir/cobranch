@@ -8,6 +8,7 @@
 // requests: that one, and the viewer's organizations (lib/orgs.js).
 
 import { orgPages } from "./assets.js";
+import { credit } from "./brand.js";
 import { signOut, themeSwitch } from "./layout.js";
 import { monthOf, readMonth } from "./month.js";
 import { visiting } from "./organization.js";
@@ -80,7 +81,8 @@ function organizationMenu(org, places) {
 }
 const newOrganization = () => menuItem("Create or join an organization", { glyph: "plus", ...leadsTo(base + "new") });
 
-// viewerRows are the rows of the avatar's menu: who is signed in, what is theirs, the theme, signing out, and the credit.
+// viewerRows are the rows of the avatar's menu: who is signed in, what is theirs, the theme, signing out, and the credit, which whoever
+// is signed out reads at the foot of the page (lib/layout.js).
 const viewerRows = () => [
   menuHeading([me.displayName, me.emails?.[0]?.email].filter(Boolean).join(" · ")),
   menuItem("Account", { glyph: "user", ...leadsTo(base + "settings", { exact: true }) }),
@@ -90,7 +92,7 @@ const viewerRows = () => [
   menuDivider(), menuSetting("Theme", themeSwitch({ size: "s", isNamed: false })), menuDivider(),
   menuItem("Your page", { glyph: "user", tail: "@" + me.username, ...leadsTo(base + "@" + me.username) }),
   menuItem("Sign out", { glyph: "log-out", onclick: signOut }),
-  menuDivider(), menuNote("Cobranch is a Kfirs project"),
+  menuDivider(), menuNote(credit),
 ];
 
 // signInHref is where a signed-out visitor's Sign in goes: the sign-in page, which returns to the page they read.

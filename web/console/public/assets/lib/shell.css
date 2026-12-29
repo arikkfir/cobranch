@@ -18,10 +18,11 @@ html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inse
 }
 
 /* The page and the pane beside it, at least as high as the window. The document scrolls the page. The insets hold the
-   room of a focus ring, which the room over the page counts as its own. */
+   room of a focus ring, which the room over the page counts as its own. Under the page is the credit, on a public one. */
 body.app-body-shell { min-height: 0; }
-.app-body { display: flex; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
-.app-content { --app-content-padding: var(--space-32); flex: 1; min-width: 0; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
+.app-body { display: flex; flex-direction: column; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
+.app-content { --app-content-padding: var(--space-32); flex: 1 0 auto; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
+.app-credit { flex: none; padding: 0 var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-caption-regular); text-align: center; }
 .app-crumbs { margin-bottom: calc(var(--space-14) - var(--space-24)); }
 .app-content > main.page { width: auto; margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
 :is(.app-content h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
