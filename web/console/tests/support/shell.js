@@ -11,26 +11,39 @@ Object.assign(document, { getElementById: (id) => (id === "app" ? app : null), q
 const stored = new Map();
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} }, addEventListener() {},
   matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
-  MutationObserver: class { observe() {} disconnect() {} },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
-  setInterval: () => 0 });
+  setInterval: () => 0,
+  // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
+  // page as soon as it draws.
+  MutationObserver: class {
+    constructor(tell) { this.tell = tell; }
+    observe(el) {
+      this.el = el;
+      el.append = (...nodes) => { Object.getPrototypeOf(el).append.call(el, ...nodes); this.tell(); };
+    }
+    disconnect() { delete this.el.append; }
+  } });
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
+// asked are the paths the API was asked for, in order.
+export const asked = [];
 const holds = new Map();
 
-// hold keeps the reads of path from answering until the function it returns is called. Each answers what answers held as
-// it was asked.
-export function hold(path) {
+// hold keeps the next readCount reads of path from answering until the function it returns is called. Each answers what
+// answers held as it was asked.
+export function hold(path, readCount = Infinity) {
   const { promise, resolve } = Promise.withResolvers();
-  holds.set(path, promise);
+  holds.set(path, { readCount, released: promise });
   return resolve;
 }
 
 globalThis.fetch = async (url) => {
   const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
+  asked.push(path);
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
-  await holds.get(path);
+  const held = holds.get(path);
+  if (held && held.readCount-- > 0) await held.released;
   return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: () => null }, json: async () => body };
 };
 

@@ -8,7 +8,7 @@ import { checkButton } from "./menu.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
 import { go } from "./router.js";
-import { base, me, orgs, roles, setAgents, setRoles } from "./state.js";
+import { agentsOrg, base, me, orgs, roles, setAgents, setRoles } from "./state.js";
 import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
 import { panelButtons } from "./ui/containers.js";
@@ -121,10 +121,11 @@ export async function showOrganization(slug, page, sub, rest) {
   // The Console's own pages draw in the sidebar of the organization the viewer opened last: one of theirs, never one they visit.
   if (!visitor) try { localStorage.setItem("cobranch.org", org.slug); } catch { /* a convenience */ }
   // Its roles, and its agents, which every principal on its pages is told apart and described by (lib/principal.js).
-  const [roleList, agentList] = visitor ? [[], []] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
-    readAgents(org, true).then((r) => r.agents, () => [])]);
+  const [roleList, agentList] = visitor ? [[], null] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
+    readAgents(org, true).then((r) => r.agents, () => null)]);
   setRoles(roleList);
-  setAgents(org, agentList, true);
+  // While its pages show, readAgents keeps its agents, which may be newer by now than those this move read.
+  if (!agentList || agentsOrg?.slug !== org.slug) setAgents(org, agentList || [], true);
   const can = (p) => org.viewerPermissions.includes(p);
   const home = !page && visitor;
   const pageModule = orgPages.get(home ? "repos" : page);
