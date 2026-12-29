@@ -260,6 +260,31 @@ flowchart LR
 | ----------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `GET /v1/orgs/{org}/overview?from&to&zone`, 304 on its ETag | `Organization.overview(from, to, zone)` | `org.read`; branches and repositories only with `repo.read`, issues only those the viewer reads |
 
+## How the settings stand
+
+**One read sums up an organization's settings, a few counts for each part, so their page opens on what needs a look without asking for every list**
+
+```mermaid
+flowchart LR
+  V["A viewer with org.read"] --> S["The settings' summary"]
+  M["Members, roles,<br/>agents, reviewers"] --> S
+  L["The limit it is nearest to"] --> S
+  P["With org.members.manage:<br/>invitations, requests to join"] -.-> S
+  K["With org.principals.manage:<br/>API keys, connected apps"] -.-> S
+  C["With secrets.manage: secrets<br/>With webhooks.manage: webhooks"] -.-> S
+  O["With org.manage:<br/>models, the newest publication check"] -.-> S
+```
+
+- **A part takes the permission its page takes**, and is absent from the answer without it, never zero. So a page never says "no secrets" to somebody who only may not see them. An outsider and a visitor get no summary, as they get no settings.
+- **What needs a look is counted beside the rest:** the API keys that were never used, though a secret of theirs still works; the webhooks that fail, which are those whose newest event that was tried has not been delivered; the model providers that lost their key; and the open findings of the newest publication check.
+- **Of the limits it names one**, the one the organization has used the largest share of. The rest are its [usage](#the-console).
+- **It counts the organization's own**: its repositories' secrets, webhooks and reviewers are theirs. Its agents are all of them, but those that a repository no longer declares.
+- **It waits as the lists do**, and wakes as they do, since each part's rows notify of their organization already. An invitation, a request or a key's secret that lapses notifies nobody: whoever waits sees it once their wait ends and they ask again.
+
+| REST                                                   | GraphQL                        | Tool                                | Takes                                |
+| ------------------------------------------------------ | ------------------------------ | ----------------------------------- | ------------------------------------ |
+| `GET /v1/orgs/{org}/settings-summary`, 304 on its ETag | `Organization.settingsSummary` | `get_organization_settings_summary` | `org.read`, and each part its page's |
+
 ## Rollout
 
 <Flow

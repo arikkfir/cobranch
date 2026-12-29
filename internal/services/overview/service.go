@@ -29,20 +29,26 @@ type Store interface {
 	// in p's zone, first to last; and those of the repositories of repoIDs that saw anything, each with its share. It
 	// leaves Period, Repositories and Totals unset, and every day of p's without a figure out.
 	Overview(ctx context.Context, orgID uuid.UUID, repoIDs, issueScopeIDs []uuid.UUID, p Period) (Overview, error)
+	// SettingsCounts counts what each part of the organization's settings holds now, every count set.
+	SettingsCounts(ctx context.Context, orgID uuid.UUID) (SettingsCounts, error)
 }
 
 // Service answers an organization's figures.
 type Service struct {
 	store Store
 	authz *auth.Authorizer
+	// usage and checks answer the parts of the settings' summary that other services know.
+	usage  UsageReader
+	checks CheckLister
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
 	// leaves followers to read again once a minute.
 	notifier live.Notifier
 }
 
-// NewService returns a Service over store, checking permissions with authz.
-func NewService(store Store, authz *auth.Authorizer) *Service {
-	return &Service{store: store, authz: authz}
+// NewService returns a Service over store, checking permissions with authz, which takes an organization's usage from
+// usage and its publication checks from checks.
+func NewService(store Store, authz *auth.Authorizer, usage UsageReader, checks CheckLister) *Service {
+	return &Service{store: store, authz: authz, usage: usage, checks: checks}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.

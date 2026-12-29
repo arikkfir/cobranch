@@ -26,11 +26,11 @@ Every number and field the new design shows: whether the API answers it, from wh
 
 | Status                                   | Rows    |
 | ---------------------------------------- | ------- |
-| exists                                   | 283     |
+| exists                                   | 285     |
 | extend                                   | 54      |
-| new read                                 | 36      |
+| new read                                 | 35      |
 | new capability                           | 62      |
-| mixed, the client's work or not answered | 38      |
+| mixed, the client's work or not answered | 37      |
 | **All**                                  | **473** |
 
 | The server's slice                        | Rows | What it brings                                                                                        |
@@ -40,7 +40,7 @@ Every number and field the new design shows: whether the API answers it, from wh
 | Today and list summaries                  | 23   | What moves and what waits for the viewer, and the words of the lists                                  |
 | Stops and spend                           | 38   | `BranchStops` in lists, issues, epics and branches; a task's issue; spend by issue, by epic, by agent |
 | Merge data                                | 15   | A commit's branch, number, approvals and time live                                                    |
-| Settings summaries                        | 16   | One line for each tile, and what a list needed a read a row for                                       |
+| Settings summaries                        | 14   | One line for each tile, and what a list needed a read a row for                                       |
 | Conversation threads                      | 4    | A thread's title, last message and participants, and a filter by resolved                             |
 | Code facts                                | 4    | Languages, license, commits and the latest tag                                                        |
 | Overviews: switch, generator, made public | 6    | The written overview, its states and its setting                                                      |
@@ -545,8 +545,8 @@ A row that waits on two slices counts in both.
 
 | Screen                   | Field                                                                               | Status                                                                                                             | Source                                                               | Permission                      | Visitor | Wakes it                                      | Slice                     |
 | ------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------- | ------- | --------------------------------------------- | ------------------------- |
-| Organization: tiles      | Which tiles show, one line under each, the dot                                      | new read (settings summary: per tile, absent without its permission)                                               | the tables below                                                     | each tile's                     | no page | org: the tables below                         | Settings summaries        |
-| Organization: tiles      | "Acme is 6 people and 4 agents. One webhook fails, and one API key was never used." | same summary                                                                                                       | same                                                                 | same                            | no page | same                                          | Settings summaries        |
+| Organization: tiles      | Which tiles show, one line under each, the dot                                      | exists (`getOrganizationSettingsSummary`: a part absent without its permission)                                    | the tables below                                                     | each tile's                     | no page | org: the tables below                         | –                         |
+| Organization: tiles      | "Acme is 6 people and 4 agents. One webhook fails, and one API key was never used." | exists (the same)                                                                                                  | same                                                                 | same                            | no page | same                                          | –                         |
 | General                  | Name, address, issue key, private or public, join requests                          | exists (`getOrganization`)                                                                                         | `organizations`                                                      | `org.read`; change `org.manage` | no page | channel `cobranch_organizations`              | –                         |
 | General                  | "Members sign in with …"; a company's own sign-in                                   | the first is the installation's providers (exists); a company's own: L36                                           | –                                                                    | –                               | no page | –                                             | Later                     |
 | General                  | Delete the organization                                                             | exists (`deleteOrganization`)                                                                                      | –                                                                    | `org.manage`                    | –       | –                                             | –                         |

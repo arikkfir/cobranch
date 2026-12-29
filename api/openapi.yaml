@@ -1229,6 +1229,42 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/settings-summary:
+    get:
+      operationId: getOrganizationSettingsSummary
+      summary: >-
+        How each part of the organization's settings stands, in a few counts each: its members, roles, API keys,
+        connected apps, secrets, webhooks, usage, agents, reviewers, publication check and models. Takes org.read. A
+        part that takes a permission of its own is absent for a viewer without it, never zero.
+        With If-None-Match and wait, it waits up to wait seconds for the summary to change before it answers 304, so a
+        client follows the summary by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The summary.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSettingsSummary"
+        "304":
+          description: The summary is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/attention:
     get:
       operationId: listOrganizationAttention
@@ -14506,6 +14542,185 @@ components:
             merged:
               type: integer
               format: int64
+    OrganizationSettingsSummary:
+      type: object
+      description: >-
+        How each part of an organization's settings stands, in a few counts each. A part that takes a permission of its
+        own is absent for a viewer without it.
+      required: [members, roles, usage, agents, reviewers]
+      properties:
+        members:
+          $ref: "#/components/schemas/MembersSummary"
+        roles:
+          $ref: "#/components/schemas/RolesSummary"
+        apiKeys:
+          $ref: "#/components/schemas/APIKeysSummary"
+          description: Absent without org.principals.manage.
+        connectedApps:
+          $ref: "#/components/schemas/ConnectedAppsSummary"
+          description: Absent without org.principals.manage.
+        secrets:
+          $ref: "#/components/schemas/SecretsSummary"
+          description: Absent without secrets.manage.
+        webhooks:
+          $ref: "#/components/schemas/WebhooksSummary"
+          description: Absent without webhooks.manage.
+        usage:
+          $ref: "#/components/schemas/UsageSummary"
+        agents:
+          $ref: "#/components/schemas/AgentsSummary"
+        reviewers:
+          $ref: "#/components/schemas/ReviewersSummary"
+        publication:
+          $ref: "#/components/schemas/PublicationSummary"
+          description: Absent without org.manage.
+        models:
+          $ref: "#/components/schemas/ModelsSummary"
+          description: Absent without org.manage.
+    MembersSummary:
+      type: object
+      description: An organization's people, and those who wait to join.
+      required: [memberCount]
+      properties:
+        memberCount:
+          type: integer
+          format: int64
+          description: Its members.
+        invitationCount:
+          type: integer
+          format: int64
+          description: The invitations nobody accepted yet; absent without org.members.manage.
+        joinRequestCount:
+          type: integer
+          format: int64
+          description: The requests to join that wait for an answer; absent without org.members.manage.
+    RolesSummary:
+      type: object
+      description: The roles an organization grants.
+      required: [roleCount, ownRoleCount]
+      properties:
+        roleCount:
+          type: integer
+          format: int64
+          description: Its roles, the built-in ones and its own.
+        ownRoleCount:
+          type: integer
+          format: int64
+          description: Those of its own.
+    APIKeysSummary:
+      type: object
+      description: An organization's API keys.
+      required: [apiKeyCount, unusedAPIKeyCount]
+      properties:
+        apiKeyCount:
+          type: integer
+          format: int64
+          description: Its API keys.
+        unusedAPIKeyCount:
+          type: integer
+          format: int64
+          description: Those with a secret that still works, though none of theirs was ever used.
+    ConnectedAppsSummary:
+      type: object
+      description: The apps an organization's members let act as them in it.
+      required: [appCount]
+      properties:
+        appCount:
+          type: integer
+          format: int64
+          description: The apps, each once however many members connected it.
+    SecretsSummary:
+      type: object
+      description: An organization's secrets.
+      required: [secretCount]
+      properties:
+        secretCount:
+          type: integer
+          format: int64
+          description: The organization's own secrets, its repositories' left out.
+    WebhooksSummary:
+      type: object
+      description: An organization's webhooks.
+      required: [webhookCount, failingWebhookCount]
+      properties:
+        webhookCount:
+          type: integer
+          format: int64
+          description: The organization's own webhooks, its repositories' left out.
+        failingWebhookCount:
+          type: integer
+          format: int64
+          description: Those whose newest event that was tried has not been delivered, given up on or still being tried again.
+    UsageSummary:
+      type: object
+      description: What an organization takes of what its limits cap, as the limit it is nearest to.
+      properties:
+        nearestLimit:
+          $ref: "#/components/schemas/NearestLimit"
+    NearestLimit:
+      type: object
+      description: The limit an organization has used the largest share of, and what it takes of it; absent where no limit applies.
+      required: [resource, amount, limit]
+      properties:
+        resource:
+          type: string
+          enum: [repositories, gitData, artifacts, runArtifacts]
+          x-enum-varnames: [LimitedRepositories, LimitedGitData, LimitedArtifacts, LimitedRunArtifacts]
+          description: What the limit caps, as OrganizationUsage names it.
+        amount:
+          type: integer
+          format: int64
+          description: How many it holds, or the bytes it stores.
+        limit:
+          type: integer
+          format: int64
+          description: The most it may hold or store.
+    AgentsSummary:
+      type: object
+      description: An organization's agents.
+      required: [agentCount]
+      properties:
+        agentCount:
+          type: integer
+          format: int64
+          description: Its agents, its repositories' included and those no longer declared left out.
+    ReviewersSummary:
+      type: object
+      description: An organization's reviewers.
+      required: [reviewerCount, requiredReviewerCount]
+      properties:
+        reviewerCount:
+          type: integer
+          format: int64
+          description: The organization's own reviewers, those its repositories declare left out.
+        requiredReviewerCount:
+          type: integer
+          format: int64
+          description: Those whose agent's approval is required wherever they review.
+    PublicationSummary:
+      type: object
+      description: What stands between an organization and being public.
+      properties:
+        newestCheck:
+          $ref: "#/components/schemas/PublicationCheck"
+          description: The newest check of what publishing the organization would make public of its own; absent before the first.
+    ModelsSummary:
+      type: object
+      description: An organization's model providers, and the models its agents run on.
+      required: [providerCount, brokenProviderCount, usedModelCount]
+      properties:
+        providerCount:
+          type: integer
+          format: int64
+          description: Its model providers.
+        brokenProviderCount:
+          type: integer
+          format: int64
+          description: Those that lost the secret with their API key, so that agents on their models cannot run.
+        usedModelCount:
+          type: integer
+          format: int64
+          description: The models its agents run on.
     AttentionBranch:
       type: object
       description: A branch that needs the viewer, the repository it is of, and why.
