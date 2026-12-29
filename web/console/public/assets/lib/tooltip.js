@@ -5,7 +5,7 @@
 
 import { tooltip } from "./ui/overlay.js";
 
-const gap = 4, edge = 8; // between a tooltip and what it is of, and between it and the window's edges
+const gap = 4, barGap = 6, edge = 8; // between a tooltip and what it is of, or a chart's bar, and between it and the window's edges
 const restTimeout = 400, leaveTimeout = 100; // how long before a title shows, and how long a tooltip stays once the pointer left
 
 // What has a tooltip. A frame's title only names it, and a field's says what it takes, which the keyboard doesn't ask for
@@ -73,7 +73,7 @@ function follow() {
 
 // stand puts the tooltip 4 under what it is of, or over it where only that has the room; in its middle, or by the mouse
 // on what is wider than the tooltip. That of a menu's row is beside the menu, to cover none of its other rows, and that
-// of a chart's day is over its bar.
+// of a chart's day is 6 over its bar.
 function stand() {
   const { el, owner, x } = shown;
   const isDay = owner.matches("[data-tooltip]"), menu = owner.closest('[role="menu"], [role="listbox"]');
@@ -81,7 +81,7 @@ function stand() {
   const width = el.offsetWidth, height = el.offsetHeight, lastLeft = document.documentElement.clientWidth - edge - width;
   const middle = x === null || right - left <= width ? (left + right) / 2 : Math.max(left + width / 2, Math.min(right - width / 2, x));
   const isOver = isDay || bottom + gap + height > window.innerHeight - edge;
-  let at = [middle - width / 2, isOver ? top - gap - height : bottom + gap];
+  let at = [middle - width / 2, isOver ? top - (isDay ? barGap : gap) - height : bottom + gap];
   if (menu) {
     const beside = menu.getBoundingClientRect(), after = beside.right + gap, before = beside.left - gap - width;
     if (after <= lastLeft || before >= edge) at = [after <= lastLeft ? after : before, (top + bottom - height) / 2];

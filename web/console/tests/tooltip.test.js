@@ -201,7 +201,7 @@ test("a chart's day says how much it holds at once, to a mouse and to the keyboa
   assert.equal(said(), "4 tasks, Dec 28");
   Object.assign(shown(), { offsetWidth: 100, offsetHeight: 24 });
   fire(body, "scroll");
-  assert.deepEqual([shown().style.left, shown().style.top], ["1092px", "312px"], "within the window, over the bar and not over the empty plot");
+  assert.deepEqual([shown().style.left, shown().style.top], ["1092px", "310px"], "within the window, over the bar and not over the empty plot");
   fire(body, "pointerdown");
   day.focus();
   wait(0);
