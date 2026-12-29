@@ -8,7 +8,7 @@ import { ask, openDialog } from "./dialog.js";
 import { h, putChildren } from "./dom.js";
 import { optionsOf } from "./issuegroups.js";
 import { holdsIssues, issuePath } from "./issues.js";
-import { listSentence, narrowedFilter, offeredChoices, quickChoices, standingGroups, standingOf } from "./sentences/issues.js";
+import { chosenFilter, listSentence, narrowedFilter, offeredChoices, quickChoices, standingGroups, standingOf } from "./sentences/issues.js";
 import { groupsPath, leafPath, listedKind } from "./issueviews.js";
 import { replaceKeeping } from "./keepstate.js";
 import { readTagged } from "./live.js";
@@ -59,6 +59,7 @@ export function viewHead(v) {
     replaceKeeping(choices, facets);
   };
   const read = async () => {
+    if (stop.signal.aborted) return;
     const read = ++readCount;
     let answered;
     try {
@@ -66,7 +67,7 @@ export function viewHead(v) {
     } catch {
       return; // the list reads the same issues, and says what went wrong
     }
-    if (read !== readCount) return;
+    if (read !== readCount || stop.signal.aborted) return;
     answers = answered.answers;
     Object.assign(v, answered.counted);
     refresh();
@@ -85,7 +86,10 @@ export function viewHead(v) {
     read();
   }, { signal: stop.signal });
   const counting = setInterval(() => { if (!document.hidden) read(); }, countInterval);
-  stop.signal.addEventListener("abort", () => clearInterval(counting), { once: true });
+  stop.signal.addEventListener("abort", () => {
+    clearInterval(counting);
+    clearTimeout(burst);
+  }, { once: true });
   return { el, refresh, read, changed, focusChoice: (id) => choices.querySelector(`[data-key="${id}"]`)?.focus() };
 }
 
@@ -99,7 +103,7 @@ async function countsOf(v, before) {
     answers.set(path, answer);
     return answer.data;
   };
-  const mine = isPhone && me && !visits ? narrowedFilter(shown.filter, quickChoices.find(({ id }) => id === "mine"), Boolean(v.q)) : null;
+  const mine = isPhone && me && !visits ? chosenFilter(shown.filter, quickChoices.find(({ id }) => id === "mine"), Boolean(v.q)) : null;
   const [counts, mineCounts] = await Promise.all([read(groupsPath(v.org, { ...shown, groupBy: standingGroups(visits) }, options)), mine ? read(groupsPath(v.org, { ...shown, filter: mine, groupBy: [] }, options)) : null]);
   const standing = { ...standingOf(counts), isNarrowed: isListNarrowed };
   const blocked = !isPhone && standing.openCount > 1 && standing.counts.status.blocked === 1 ? await read(leafPath(v.org, { ...shown, groupBy: ["status"] }, ["blocked"], options, 1)) : null;
@@ -119,9 +123,10 @@ function saidOf(v) {
 // list there. The focus goes on to what now narrows the list, since the sentence that had it says something else.
 function saidPart(v, { words, key, narrowsTo, waits }) {
   if (key) return { words: key, key: "blocked-issue", code: true, href: base + issuePath(v.org, { identifier: key }).slice(1), "data-nav": "" };
-  const filter = narrowsTo ? narrowedFilter(unpicked(v).filter, narrowsTo, Boolean(v.q)) : null;
+  const choice = narrowsTo && phoneWidth.matches ? offeredChoices(v.saved.filter).find(({ property, value }) => property === narrowsTo.property && value === narrowsTo.value) : null;
+  const filter = narrowsTo ? (choice ? chosenFilter : narrowedFilter)(unpicked(v).filter, narrowsTo, Boolean(v.q)) : null;
   if (!filter) return waits ? { words, waits } : words;
-  const shown = { ...v.shown, filter }, choiceID = quickChoices.find(({ property, value }) => property === narrowsTo.property && value === narrowsTo.value)?.id;
+  const shown = { ...v.shown, filter }, choiceID = choice?.id;
   return { words, waits, key: narrowsTo.value, href: base + addressOf(v, shown, choiceID).slice(1), onclick: (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -139,7 +144,7 @@ function choiceFacets(v) {
   const { filter } = unpicked(v), picked = pickedChoice(v), { agent } = v.standing.counts;
   const countOf = { "needs-you": agent.needs_you ?? 0, mine: v.mineCount, working: agent.working ?? 0 };
   const offered = offeredChoices(v.saved.filter).flatMap((choice) => {
-    const narrowed = narrowedFilter(filter, choice, Boolean(v.q));
+    const narrowed = chosenFilter(filter, choice, Boolean(v.q));
     return narrowed ? [facet(choice.words, { "data-key": choice.id, chosen: picked?.id === choice.id, count: countOf[choice.id], onclick: () => change(v, { ...v.shown, filter: narrowed }, choice.id) })] : [];
   });
   return offered.length ? [...offered, facet("All", { "data-key": "all", chosen: !picked, count: v.standing.issueCount, onclick: () => change(v, unpicked(v)) })] : [];

@@ -27,7 +27,7 @@ globalThis.setInterval = () => 0;
 // on what valueOf reads, and on their text.
 let issues, view, calls;
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read", "issues.write"], viewerIssuePermissions: ["issues.read", "issues.write"] };
-const valueOf = { status: (i) => i.status, assignee: (i) => (i.assignee ? "me" : "none"), agent: (i) => i.agent ?? "none", kind: (i) => i.kind };
+const valueOf = { status: (i) => i.status, assignee: (i) => (i.assignee ? (i.assignee.id === "u1" ? "me" : i.assignee.id) : "none"), agent: (i) => i.agent ?? "none", kind: (i) => i.kind };
 const met = (params) => {
   const { match, conditions } = JSON.parse(params.get("filter") ?? '{"match":"all","conditions":[]}');
   const checks = conditions.map((c) => (i) => (c.property === "text" ? i.title.includes(c.values[0]) : c.values.includes(valueOf[c.property](i))));
@@ -258,6 +258,26 @@ test("a phone's quick choices narrow the list, and are no change to keep", async
   assert.deepEqual([choices()[3], location.search], [["All5", "true"], ""]);
 });
 
+test("a phone's quick choice never shows what its view leaves out", async (t) => {
+  const facets = () => shownOf(".facet").map((el) => el.textContent), listed = () => shownOf("[data-number]").length;
+  const cases = [
+    { name: "of issues whose agent works", condition: { property: "agent", operator: "is", values: ["working"] }, sentence: "One issue is open.", choices: ["Needs you0", "Mine0", "All1"], press: 0, hint: "None of these issues waits for a person." },
+    { name: "of someone else's issues", condition: { property: "assignee", operator: "is", values: ["u2"] }, sentence: "One issue is open.", choices: ["Needs you0", "Mine0", "Working1", "All1"], press: 1, hint: "None of these issues is yours." },
+  ];
+  for (const { name, condition, sentence: says, choices, press: at, hint } of cases) {
+    await t.test(name, async () => {
+      issues.push(issue(6, "in_progress", { agent: "working", assignee: { id: "u2", displayName: "Dan Azulay" } }));
+      await show({ isPhone: true, builtIn: false, owner: { id: "u1" }, conditions: [condition] });
+      assert.deepEqual([sentence(), facets()], [says, choices]);
+      shownOf(".facet")[at].click();
+      await settled();
+      assert.deepEqual([sentence(), facets(), wordsOf(".hint"), listed(), wordsOf(".change-note-words")], [says, choices, [hint], 0, []]);
+      assert.deepEqual(JSON.parse(new URLSearchParams(location.search).get("filter")).conditions[0], condition);
+      issues.pop();
+    });
+  }
+});
+
 test("a condition that a quick choice asks for too is a change to keep on a phone, once it isn't chosen there", async () => {
   await show({ isPhone: true, address: "/acme/issues?filter=" + encodeURIComponent(JSON.stringify({ match: "all", conditions: [needsYou] })) });
   assert.deepEqual([conditionsShown(), wordsOf(".change-note-words"), shownOf(".facet").at(-1).getAttribute("aria-pressed")], [["Agent is Needs you"], ["Changed"], "true"]);
@@ -269,13 +289,20 @@ test("a condition that a quick choice asks for too is a change to keep on a phon
   body.querySelector("dialog").close();
 });
 
-test("a view stops hearing of the window's width once the Console draws another", async () => {
+test("a view stops hearing of the window's width, and counting, once the Console draws another", async () => {
   await show();
   const count = phone.listeners.length;
   await show();
   assert.equal(phone.listeners.length, count);
+  const { viewHead } = await import("../public/assets/lib/viewhead.js");
+  const definition = { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"] };
+  const head = viewHead({ org, can: () => true, repository: null, epic: null, view: { id: "v1", name: "All issues" }, views: [], saved: definition, shown: definition, q: "", path: "/acme/issues", standing: null, bar: { showStanding() {} } });
+  calls = [];
+  head.changed();
   unfollow();
-  assert.equal(phone.listeners.length, 0);
+  head.read();
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.deepEqual([phone.listeners.length, calls], [0, []]);
 });
 
 test("a wide window has no quick choices, and shows as a condition what a phone's asked for", async () => {

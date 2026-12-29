@@ -59,15 +59,18 @@ export function listSentence({ issueCount, openCount, unbegunCount, counts }, { 
   return { lead, rest: [...said.flatMap((parts, n) => [...comma(n), ...parts]), { words: "." }] };
 }
 
-// narrowedFilter is filter once it asks for value of property too, as a part of the sentence or a quick choice does: in
-// place of what it asked of that property, which the issues counted there met already. It is null for a filter of which
-// an issue meets any condition, hasSearch the search among them, since one more widens it.
+// isWidened is whether one more condition would widen filter: an issue meets any of its conditions, hasSearch the search among
+// them. asked is the condition that asks for value of property.
+const isWidened = (filter, hasSearch) => filter.match === "any" && filter.conditions.length + (hasSearch ? 1 : 0) > 1;
+const asked = ({ property, value }) => ({ property, operator: "is", values: [value] });
+
+// narrowedFilter is filter once it asks for value of property too, as a part of the sentence does: in place of what it asked
+// of that property, which the issues counted there met already. It is null for a filter that one more condition widens.
 export function narrowedFilter(filter, { property, value }, hasSearch = false) {
-  if (filter.match === "any" && filter.conditions.length + (hasSearch ? 1 : 0) > 1) return null;
-  const condition = { property, operator: "is", values: [value] };
+  if (isWidened(filter, hasSearch)) return null;
   const at = filter.conditions.findIndex((c) => c.property === property);
   const others = filter.conditions.filter((c) => c.property !== property);
-  return { match: "all", conditions: at < 0 ? [...others, condition] : others.toSpliced(filter.conditions.slice(0, at).filter((c) => c.property !== property).length, 0, condition) };
+  return { match: "all", conditions: others.toSpliced(at < 0 ? others.length : filter.conditions.slice(0, at).filter((c) => c.property !== property).length, 0, asked({ property, value })) };
 }
 
 // quickChoices are what a phone narrows a list to with one press: the issues that wait for a person, the viewer's own and
@@ -78,8 +81,12 @@ export const quickChoices = [
   { id: "working", words: "Working", property: "agent", value: "working" },
 ];
 
-// choiceAt is where filter asks for a quick choice as narrowedFilter makes it ask, among its conditions, or -1.
-export const choiceAt = (filter, { property, value }) => filter.conditions.findIndex((c) => c.property === property && c.operator === "is" && c.values.length === 1 && c.values[0] === value);
+// chosenFilter is filter once a quick choice is made over it, null as narrowedFilter is. The choice asks beside what filter
+// asks, of the same property too, so that it leaves none of the issues that filter leaves out.
+export const chosenFilter = (filter, choice, hasSearch = false) => (isWidened(filter, hasSearch) ? null : { match: "all", conditions: [...filter.conditions, asked(choice)] });
+
+// choiceAt is where filter asks for a quick choice as chosenFilter makes it ask, among its conditions, or -1.
+export const choiceAt = (filter, { property, value }) => filter.conditions.findLastIndex((c) => c.property === property && c.operator === "is" && c.values.length === 1 && c.values[0] === value);
 const asksFor = (filter, choice) => choiceAt(filter, choice) >= 0;
 
 // quickChoiceOf is the quick choice of id while the filter shown asks for it and the saved one doesn't, or null: the same
@@ -88,12 +95,10 @@ const asksFor = (filter, choice) => choiceAt(filter, choice) >= 0;
 export const quickChoiceOf = (saved, shown, id) => (shown.match === "all" && quickChoices.find((choice) => choice.id === id && asksFor(shown, choice) && !asksFor(saved, choice))) || null;
 export const offeredChoices = (saved) => quickChoices.filter((choice) => !asksFor(saved, choice));
 
-// withoutChoice is the filter shown without the quick choice of id: what the saved one asks of that property stands there
-// again.
+// withoutChoice is the filter shown without the quick choice of id: what the choice was made over.
 export function withoutChoice(saved, shown, id) {
   const choice = quickChoiceOf(saved, shown, id);
   if (!choice) return shown;
-  const at = choiceAt(shown, choice);
-  const conditions = shown.conditions.toSpliced(at, 1, ...saved.conditions.filter((c) => c.property === choice.property));
+  const conditions = shown.conditions.toSpliced(choiceAt(shown, choice), 1);
   return { match: conditions.length === saved.conditions.length && saved.match === "any" ? "any" : shown.match, conditions };
 }
