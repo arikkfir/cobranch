@@ -216,7 +216,7 @@ flowchart LR
 
 Where each part of the sidebar, the top bar and the pane goes, the credit line and the keyboard included, is in [the ledger's Shell](./flow/functions.mdx#shell).
 
-- **Island.** Its menus are filled from the same `nav` contract the pages export for the sidebar: which section shows, its latest items, its pins. Two side effects of the sidebar's reads become readers of their own, because other modules live off them: the names of agents (`setAgents`) and the titles of artifacts (`knowTitle`).
+- **Island.** Its menus are filled from the same `nav` contract the pages export for the sidebar: which section shows, its latest items, its pins. What other modules live off has [a reader of its own](./console.mdx#what-several-modules-use), so that it stays when the sidebar goes. The titles of artifacts (`knowTitle`), a side effect of the sidebar's reads, get theirs too.
 - **Crumbs** move into the page. They and `document.title` have one writer, `recrumb` in `lib/layout.js`, which `nameCrumb` calls to name the last crumb alone. It takes the page it names, so a page that learns its name after the viewer left it renames neither the page shown nor the tab.
 - **Facets** replace tabs. `lib/tabs.js` keeps finding the tabs, their order and their counts, and draws facets. A facet is a link with `aria-current`, so each section keeps its address.
 - **The phone's shell ships with the island.** The sidebar's drawer goes with the sidebar, so the island must work at 390 wide in the same slice.

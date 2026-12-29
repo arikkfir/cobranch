@@ -1,3 +1,4 @@
+import { readAgents } from "./agents.js";
 import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
@@ -121,7 +122,7 @@ export async function showOrganization(slug, page, sub, rest) {
   if (!visitor) try { localStorage.setItem("cobranch.org", org.slug); } catch { /* a convenience */ }
   // Its roles, and its agents, which every principal on its pages is told apart and described by (lib/principal.js).
   const [roleList, agentList] = visitor ? [[], []] : await Promise.all([api("GET", "/orgs/" + org.slug + "/roles").then((d) => d.roles),
-    api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents, () => [])]);
+    readAgents(org, true).then((r) => r.agents, () => [])]);
   setRoles(roleList);
   setAgents(org, agentList, true);
   const can = (p) => org.viewerPermissions.includes(p);

@@ -35,10 +35,8 @@ const watching = new Map();
 // shownRanges holds the part of its items each section that shows a window of them showed last, { start, end }, by
 // the organization's slug and the section's part, so opening one of them, or another page, keeps the window in place.
 const shownRanges = new Map();
-// drawn is the slug of the organization whose sidebar was drawn last, so a section read for another starts no follower,
-// and drawnCan what the viewer may do there.
+// drawn is the slug of the organization whose sidebar was drawn last, so a section read for another starts no follower.
 let drawn = "";
-let drawnCan = () => false;
 // railKey is where this browser keeps whether the viewer collapsed the sidebar to its rail: "collapsed" or "expanded".
 const railKey = "cobranch.sidebar";
 
@@ -161,15 +159,15 @@ function drawItems(org, part, section) {
 // readItems reads a section's items from its module's nav.items, unless the sidebar read them less than a minute ago
 // and again is false, and draws them again once they arrive where the section shows; a section that fails to read
 // keeps those it showed, and stops following its lists. It answers once they arrived, or the read failed, the read
-// started before included. nav.items takes the keys of the items the viewer opened last (visited), and answers the
-// items, their count, whether they are all of them (whole), the keys of those visited it looked for (sought), when it
+// started before included. nav.items takes the keys of the items the viewer opened last (visited) and whether to read
+// its lists anew (again), and answers the items, their count, whether they are all of them (whole), the keys of those visited it looked for (sought), when it
 // looks for them, and the lists they came from (follow), each an API path and the ETag of what it read, and the items
 // it always shows before the five (leading), such as the views of Issues;
 // nav.windowItemCount, when there is one, how many of them the section shows around the one the page shows, and
 // nav.itemOrder, when there is one, how it orders its sub items, as a comparison of two.
-function readItems(org, can, part, m, again = false) {
+function readItems(org, part, m, again = false) {
   const load = async () => {
-    const r = await m.nav.items({ org, can, visited: recent(org, part).map((i) => i.key) });
+    const r = await m.nav.items({ org, visited: recent(org, part).map((i) => i.key), again });
     return { items: r.items, leading: r.leading || [], count: r.count, whole: !!r.whole, sought: r.sought, follow: r.follow || [], windowItemCount: m.nav.windowItemCount,
       itemOrder: m.nav.itemOrder };
   };
@@ -183,7 +181,7 @@ function readItems(org, can, part, m, again = false) {
 // it lists, such as the views they pinned under Issues.
 export function readSectionAgain(org, part) {
   const m = orgPages.get(part);
-  if (m?.nav?.items && drawn === org.slug) readItems(org, drawnCan, part, m, true);
+  if (m?.nav?.items && drawn === org.slug) readItems(org, part, m, true);
 }
 // followed is the lists a section read, none once its read failed: the next page reads and follows it again.
 function followed(key) {
@@ -204,14 +202,14 @@ function stopWatching(keptOrgSlug) {
 // changes, until the sidebar draws another organization; a section whose lists the viewer may no longer read, or that
 // read none it can follow, stops, and the next page that draws it follows it anew. With anew, it stops following the
 // lists the section read before, and follows those it read last.
-async function watch(org, can, part, m, anew = false) {
+async function watch(org, part, m, anew = false) {
   const key = org.slug + "/" + part;
   stopWatching(org.slug);
   if (watching.has(key) && !anew) return;
   watching.get(key)?.abort();
   const stop = new AbortController();
   watching.set(key, stop);
-  while (!stop.signal.aborted && await watchLists(followed(key), () => true, stop.signal)) await readItems(org, can, part, m, true);
+  while (!stop.signal.aborted && await watchLists(followed(key), () => true, stop.signal)) await readItems(org, part, m, true);
   if (watching.get(key) === stop) watching.delete(key);
 }
 
@@ -277,7 +275,6 @@ function switcher(org) {
 // the places at the foot.
 export function sidebar(org, can, part) {
   drawn = org.slug;
-  drawnCan = can;
   const places = [...orgPages].filter(([, m]) => m.nav && !m.nav.under && (!m.allowed || m.allowed(can, "", org))).sort(([, a], [, b]) => a.nav.order - b.nav.order);
   const nav = h("nav", { class: "app-sidebar-nav", "aria-label": org.name });
   let divided = false;
@@ -302,9 +299,9 @@ export function sidebar(org, can, part) {
     settled &&= sections.settled(org.slug + "/" + p);
     drawItems(org, p, section);
     const anew = visitsChanged(org, p);
-    const reading = readItems(org, can, p, m, anew);
+    const reading = readItems(org, p, m, anew);
     reads.push(reading);
-    reading.then(() => drawn === org.slug && watch(org, can, p, m, anew));
+    reading.then(() => drawn === org.slug && watch(org, p, m, anew));
   }
   // Until every section settled once, the sidebar hides its places, so it draws them once, as they are, rather
   // than one set of items and then another.

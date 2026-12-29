@@ -1,5 +1,6 @@
 import { api } from "../../lib/api.js";
 import { agentCrumbs, agentPage, newAgent, showAgent, workingTask } from "../../lib/agent.js";
+import { readAgents } from "../../lib/agents.js";
 import { tabPages } from "../../lib/assets.js";
 import { agentSubject } from "../../lib/chat.js";
 import { shownTask } from "../../lib/format.js";
@@ -7,7 +8,7 @@ import { icon } from "../../lib/icons.js";
 import { pageHeading } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
 import { go } from "../../lib/router.js";
-import { agents, setAgents } from "../../lib/state.js";
+import { agents } from "../../lib/state.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 import { showTask } from "../../lib/task.js";
 import { primaryButton } from "../../lib/ui/actions.js";
@@ -59,18 +60,16 @@ export default function show({ org, main, can, sub, rest, head }) {
 }
 
 // agentItems are the organization's agents as the sidebar lists them, but the retired, each marked while one of its tasks runs, and
-// the lists they came from, which the sidebar follows; it keeps this newer read of them too, for the conversation pane
-// to tell an agent's message from a person's, and for a Principal card to describe an agent.
-async function agentItems({ org }) {
-  const agentsPath = "/orgs/" + org.slug + "/agents", runningPath = "/orgs/" + org.slug + "/tasks?state=running&limit=100";
-  const [read, running] = await Promise.all([readTagged(agentsPath), readTagged(runningPath).catch(() => null)]);
-  const list = read.data.agents, ids = new Set(running ? running.data.tasks.map((t) => shownTask(t)).filter(workingTask).map((t) => t.agent.id) : []);
-  setAgents(org, list);
+// the lists they came from, which the sidebar follows.
+async function agentItems({ org, again }) {
+  const runningPath = "/orgs/" + org.slug + "/tasks?state=running&limit=100";
+  const [read, running] = await Promise.all([readAgents(org, again), readTagged(runningPath).catch(() => null)]);
+  const ids = new Set(running ? running.data.tasks.map((t) => shownTask(t)).filter(workingTask).map((t) => t.agent.id) : []);
   // A retired agent keeps its avatar wherever it acted, but the sidebar lists the agents that work.
-  const working = list.filter((a) => !a.retiredAt);
+  const working = read.agents.filter((a) => !a.retiredAt);
   return { whole: true, count: working.length, items: working.map((a) => ({ ...agentItem(org, a), dot: ids.has(a.id) ? "ai" : null, dotLabel: ids.has(a.id) ? "Working" : null,
     pulsing: ids.has(a.id) })),
-    follow: [[agentsPath, read.tag], ...(running ? [[runningPath, running.tag]] : [])] };
+    follow: [read.follow, ...(running ? [[runningPath, running.tag]] : [])] };
 }
 
 // agentItem is agent a as a sub item of the sidebar's Agents: it opens the agent's page.
