@@ -11,14 +11,24 @@ import { statusDisc } from "./status.js";
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
 
+// sayWhole gives el the whole of line's words as its title while something of them is cut, and none while nothing is.
+function sayWhole(el, line) {
+  if (line.scrollWidth > line.clientWidth) el.setAttribute("title", line.textContent);
+  else el.removeAttribute("title");
+}
+
+// cutWords are the attributes of a link or a button whose words, in its part line, are cut to that one's width: the pointer
+// on it, or the keyboard once it reaches it, finds the whole of them in its tooltip.
+export function cutWords(line) {
+  const say = ({ currentTarget }) => sayWhole(currentTarget, line);
+  return { onpointerenter: say, onfocus: say };
+}
+
 // cutLine are the attributes of a line whose words are cut to its width. The pointer over one finds the whole of them in
-// its tooltip, which it has only while something of them is cut. A link in it that the keyboard reaches moves into its
-// view, whole, which a browser does only for one that is out of it altogether, and the line starts over once it leaves.
+// its tooltip. A link in it that the keyboard reaches moves into its view, whole, which a browser does only for one that
+// is out of it altogether, and the line starts over once it leaves.
 export const cutLine = {
-  onpointerenter: ({ currentTarget: line }) => {
-    if (line.scrollWidth > line.clientWidth) line.setAttribute("title", line.textContent);
-    else line.removeAttribute("title");
-  },
+  onpointerenter: ({ currentTarget: line }) => sayWhole(line, line),
   onfocusin: ({ target, currentTarget: line }) => { if (target !== line && target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest", inline: "nearest" }); },
   onfocusout: ({ currentTarget: line }) => { line.scrollLeft = 0; },
 };

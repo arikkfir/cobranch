@@ -152,6 +152,27 @@ test("Escape closes one thing at a time: the tooltip, the menu, which keeps its 
   el.close();
 });
 
+test("a row whose words are cut says them whole, to a mouse and to the keyboard, unless its title says more", async (t) => {
+  const cases = [
+    { name: "cut", width: 300, want: "release/2026-12-the-long-one" },
+    { name: "whole", width: 200, want: null },
+    { name: "cut, with a title", title: "Protected", width: 300, want: "Protected" },
+  ];
+  for (const { name, title, width, want } of cases) {
+    await t.test(name, () => {
+      closeMenu();
+      const el = menuItem("release/2026-12-the-long-one", { title });
+      Object.assign(el.querySelector(".menu-item-words"), { scrollWidth: width, clientWidth: 200 });
+      body.replaceChildren(menu("Branches", el), after);
+      for (const reach of [() => { fire(el, "pointerenter"); point(el); }, () => { el.focus(); wait(400); }]) {
+        fire(body, "pointerdown");
+        reach();
+        assert.equal(said(), want);
+      }
+    });
+  }
+});
+
 test("a tooltip stays true to what it is of", async (t) => {
   const cases = [
     { name: "the page gives it another title", act: () => { copy.title = "Copied"; }, says: "Copied", titled: "Copied" },

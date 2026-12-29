@@ -8,7 +8,7 @@ import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { closeMenu, opens, toggleOver } from "../menu.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, valueButton } from "./actions.js";
-import { cutLine, failure } from "./containers.js";
+import { cutWords, failure } from "./containers.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
@@ -18,10 +18,10 @@ const classed = (component, layoutClass) => component + (layoutClass ? " " + lay
 // can't be undone. With checked, true, false or "mixed", it is a choice, one of several where several may be checked, and
 // its mark says so. why locks it: it stays, does nothing, and says why under its words.
 export function menuItem(words, { glyph, lead = glyph ? icon(glyph) : null, tail, danger = false, checked, several = false, why, class: layoutClass, ...attrs } = {}) {
-  const isChoice = checked !== undefined;
+  const isChoice = checked !== undefined, line = h("span", { class: "menu-item-words" }, words);
   const row = h(attrs.href ? "a" : "button", { class: classed("menu-item" + (danger ? " menu-item-danger" : ""), layoutClass), ...(attrs.href ? {} : { type: "button" }),
-    role: isChoice ? (several ? "menuitemcheckbox" : "menuitemradio") : "menuitem", ...attrs },
-  lead, h("span", { class: "menu-item-text" }, h("span", { class: "menu-item-words", ...cutLine }, words)), tail ? h("span", { class: "menu-item-tail" }, tail) : null, isChoice ? h("span", { class: "menu-item-mark" }) : null);
+    role: isChoice ? (several ? "menuitemcheckbox" : "menuitemradio") : "menuitem", ...(attrs.title ? {} : cutWords(line)), ...attrs },
+  lead, h("span", { class: "menu-item-text" }, line), tail ? h("span", { class: "menu-item-tail" }, tail) : null, isChoice ? h("span", { class: "menu-item-mark" }) : null);
   if (isChoice) showChecked(row, checked);
   if (why) lockItem(row, why);
   return row;
