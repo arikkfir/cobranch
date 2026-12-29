@@ -139,5 +139,5 @@ test("no other module writes the breadcrumbs or the browser's tab", () => {
   const assets = new URL("../public/assets/", import.meta.url);
   const writers = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !path.startsWith("vendor/"))
     .filter((path) => /document\.title\s*=|(?<!function )crumbTrail\(/.test(readFileSync(new URL(path, assets), "utf8")));
-  assert.deepEqual(writers, ["lib/layout.js", "lib/shellspecimens.js"], "but for the catalogue's specimens");
+  assert.deepEqual(writers, ["lib/code.js", "lib/layout.js", "lib/shellspecimens.js"], "but for a directory's path, on its page, and the catalogue's specimens");
 });
