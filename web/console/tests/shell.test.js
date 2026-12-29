@@ -5,11 +5,12 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "./support/dom.js";
 import { mark } from "../public/assets/lib/brand.js";
+import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { iconButton } from "../public/assets/lib/ui/actions.js";
 import { menuItem } from "../public/assets/lib/ui/overlay.js";
-import { crumbTrail, island, islandMenu, latestAgent, latestFailed, latestIssue, latestLoading, latestRepository, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+import { crumbTrail, island, islandMenu, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
 
 const { body } = document;
 const shown = () => body.querySelector(".app-popover");
@@ -62,6 +63,13 @@ test("what stands on the island and on a phone's bars, for whom", async (t) => {
     { name: "a phone's bar", el: () => phoneBar(member({ places: placesOf(["Today", "Issues"]), currentHref: "/acme/issues" })).el, want: ["Today to /acme/today", "Issues to /acme/issues opens current"] },
   ];
   for (const { name, el, want } of cases) await t.test(name, () => assert.deepEqual(said(el()), want));
+});
+
+test("a press of Sign in is heard before it is followed", () => {
+  const { el } = island(visitor({ viewer: { signInHref: "/sign-in", onSignIn: (e) => { e.currentTarget.href = "/sign-in?return=/acme"; } } }));
+  const signIn = el.querySelector(".island-end a");
+  signIn.click();
+  assert.equal(signIn.href, "/sign-in?return=/acme");
 });
 
 test("a phone's bar has an icon for each place, and its words for whoever can't see it", () => {
@@ -180,7 +188,7 @@ test("an open menu stays as what holds changes, and closes with what it opened f
   }
   await t.test("its place gone while its rows are read", () => {
     let redraw;
-    const { el, show } = island(member({ places: [{ name: "Issues", href: "/acme/issues", glyph: "circle-dot", rows: (again) => { redraw = again; return latestLoading(); } }] }));
+    const { el, show } = island(member({ places: [{ name: "Issues", href: "/acme/issues", glyph: "circle-dot", rows: (again) => { redraw = again; return latestRows("issues", [], { state: "loading" }); } }] }));
     body.append(el);
     pressDown(placeOf(el, "Issues"));
     show(member({ places: [] }));
@@ -249,13 +257,14 @@ test("the rows of the island's menus", async (t) => {
   ];
   for (const { name, row, words, checked = null } of cases) await t.test(name, () => assert.deepEqual([row.textContent, row.getAttribute("aria-checked")], [words, checked]));
   await t.test("a repository's row says who may read it", () => assert.equal(latestRepository("api", { visibility: ["lock", "Private"] }).querySelector(".icon").outerHTML, icon("lock", "Private").outerHTML));
-  await t.test("what stands in the place of its latest", () => {
-    assert.equal(latestLoading().textContent, "Loading");
-    let count = 0;
-    const [note, again] = latestFailed("The issues didn’t load", () => count++);
-    assert.deepEqual([note.textContent, again.textContent, again.hasAttribute("data-keeps-open")], ["The issues didn’t load", "Try again", true]);
+  await t.test("its latest, or what stands in their place", () => {
+    let readCount = 0;
+    const issue = latestIssue("KF-1", "Rotate API keys"), latest = (rows, state) => h("div", {}, latestRows("issues", rows, { heading: "Lately", state, nothing: "No issue yet.", readAgain: () => readCount++ }));
+    assert.deepEqual(["loading", "failed", "read"].map((state) => latest([issue], state).textContent), Array(3).fill("LatelyKF-1 Rotate API keys"));
+    assert.deepEqual(["loading", "failed", "read"].map((state) => latest([], state).textContent), ["LatelyLoading", "LatelyThe issues didn’t loadTry again", "No issue yet."]);
+    const again = latest([], "failed").querySelector("button");
     again.click();
-    assert.equal(count, 1);
+    assert.deepEqual([again.hasAttribute("data-keeps-open"), readCount], [true, 1]);
   });
   await t.test("a menu of a place, and a setting in one", () => assert.equal(islandMenu("Issues", menuSetting("Theme", "Light")).outerHTML,
     '<div class="menu island-menu" role="menu" aria-label="Issues" tabindex="-1"><div class="island-menu-setting"><span>Theme</span>Light</div></div>'));

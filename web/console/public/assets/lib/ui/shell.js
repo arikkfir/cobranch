@@ -6,7 +6,7 @@
 // that holds now but what is the builder's alone (homeHref, conversation), and draws again only what changed. An
 // organization is { name, rows }, without rows where it opens no menu, as while signed out. A place is { name, href, glyph,
 // rows }, a link to its page whose menu opens beside it, or without rows a link alone. A viewer is { name, rows }, or,
-// signed out, { signInHref }. Every rows answers a menu's rows as it opens, and is given what has it asked again while the
+// signed out, { signInHref, onSignIn }, whose onSignIn hears the press. Every rows answers a menu's rows as it opens, and is given what has it asked again while the
 // menu is open, for rows that are read meanwhile; onClose beside it hears the menu close.
 
 import { mark } from "../brand.js";
@@ -15,7 +15,7 @@ import { icon } from "../icons.js";
 import { closeMenuIn } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, valueButton } from "./actions.js";
 import { cutWords } from "./containers.js";
-import { menu, menuButton, menuItem, menuNote, moreButton } from "./overlay.js";
+import { menu, menuButton, menuGroup, menuItem, menuNote, moreButton } from "./overlay.js";
 import { agentAvatar, initialsOf, personAvatar } from "./people.js";
 import { statusWord } from "./status.js";
 
@@ -64,7 +64,7 @@ const startOf = (homeHref, organization) => [
 
 // viewerPart is the avatar of viewer, which opens their menu, or Sign in, each of its size.
 const viewerPart = (viewer, { avatarSize, signInSize }) => ["viewer", viewer, ({ name, signInHref }, latest) => {
-  if (signInHref) return primaryButton("Sign in", { size: signInSize, href: signInHref, "data-nav": "" });
+  if (signInHref) return primaryButton("Sign in", { size: signInSize, href: signInHref, "data-nav": "", onclick: (e) => latest().onSignIn?.(e) });
   const button = h("button", { class: "island-account", type: "button", "aria-label": "Your account, " + name, title: name }, personAvatar(name, { size: avatarSize }));
   return opensRows(button, latest, { ...opening, name: "Your account", align: "end" });
 }];
@@ -147,10 +147,16 @@ export function latestRepository(name, { visibility, ...attrs }) {
 export const latestAgent = (name, { works, ...attrs } = {}) => menuItem(name, { lead: agentAvatar(name, { state: works ? "working" : "free" }), tail: works ? h("span", { class: "island-menu-agent" }, works) : "free", ...attrs });
 export const organizationChoice = (name, { current = false, ...attrs } = {}) => menuItem(name, { lead: h("span", { class: "island-menu-mark" + (current ? " island-menu-mark-current" : ""), "aria-hidden": "true" }, initialsOf(name).slice(0, 1)), checked: current, ...attrs });
 
-// latestLoading and latestFailed stand in the place of a menu's latest: while they are read, and once that failed, as words
-// says, with the way to read them again.
-export const latestLoading = () => menuNote(statusWord("neutral", "loader-circle", "Loading", { size: "s" }));
-export const latestFailed = (words, readAgain) => [menuNote(statusWord("danger", "circle-alert", words, { size: "s" })), menuItem("Try again", { glyph: "refresh-cw", keepsOpen: true, onclick: readAgain })];
+// latestRows is a menu's latest of kind, such as issues, under heading where it has one: rows, or what stands in their
+// place while there is none. state says how reading them stands: "loading", "failed", with the way to read them again
+// (readAgain), or "read", where nothing says that there is none.
+export function latestRows(kind, rows, { heading, state, nothing, readAgain }) {
+  if (!rows.length && state === "read") return menuNote(nothing);
+  const failed = () => [menuNote(statusWord("danger", "circle-alert", `The ${kind} didn’t load`, { size: "s" })), menuItem("Try again", { glyph: "refresh-cw", keepsOpen: true, onclick: readAgain })];
+  const loading = () => menuNote(statusWord("neutral", "loader-circle", "Loading", { size: "s" }));
+  const shown = rows.length ? rows : state === "failed" ? failed() : loading();
+  return heading ? menuGroup(heading, shown) : shown;
+}
 
 // menuSetting is a row of a menu that sets something, such as the theme: its name, then control.
 export const menuSetting = (name, control) => h("div", { class: "island-menu-setting" }, h("span", {}, name), control);

@@ -214,11 +214,11 @@ function drawnOverlays() {
     filesMenu(fileItem("web/app.js", [4])), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
 }
 function drawnShell() {
-  const { crumbTrail, island, islandMenu, latestAgent, latestFailed, latestIssue, latestLoading, latestRepository, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;
+  const { crumbTrail, island, islandMenu, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;
   const rows = () => [], held = { homeHref: "/", conversation: "Conversation", organization: { name: "Acme", rows }, places: [{ name: "Issues", href: "/issues", glyph: "circle-dot", rows }], currentHref: null, viewer: { name: "Noa Levi", rows } };
   const signedOut = { ...held, organization: { name: "Acme" }, viewer: { signInHref: "/sign-in" } };
   return [...[held, signedOut].flatMap((now) => [island(now).el, phoneHeader(now).el]), phoneHeader({ ...held, parent: { name: "Issues", href: "/issues" }, more: rows }).el, phoneBar(held).el,
-    islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), latestLoading(), latestFailed("It failed", rows)]),
+    islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), ["loading", "failed"].map((state) => latestRows("issues", [], { state }))]),
     crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true }], { copyButton: "Copy" })];
 }
 
