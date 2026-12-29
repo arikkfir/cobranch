@@ -7,7 +7,7 @@ import { showPopover } from "./popovers.js";
 const gap = 4, edge = 8; // between what opens and what it opens from, and between it and the window's edges
 const restTimeout = 100, leaveTimeout = 200; // how long a mouse rests on a button that opens on a hover, and how long after it left the menu stays
 
-let open = null; // what is open now: { el, anchor, close, focusWithin, hovered }
+let open = null; // what is open now: { el, anchor, close, focusWithin, hovered }, anchor the button it stands by
 
 // closeMenu closes what is open now, if anything.
 export function closeMenu() {
@@ -31,40 +31,46 @@ export function place(el, box, align = "start") {
 // has checked, and the segments of a control in either.
 const rowsOf = (el) => [...el.querySelectorAll("[role^=menuitem], [role=checkbox], .segment")];
 const fields = "select, input, textarea";
-const stops = "a[href], button, select, input, textarea";
+const isMenu = (el) => el.getAttribute("role") === "menu";
+// stopsOf are what Tab moves through in el, a panel.
+const stopsOf = (el) => [...el.querySelectorAll("a[href], button, select, input, textarea")].filter((stop) => !stop.disabled && !stop.closest("[hidden]"));
 
 // openOver opens el, a Menu or a panel, from anchor, a button, by which it stands (place), or by box and as wide as it,
-// when given. focusOn is which of its rows takes the focus, first or last, a panel's first field in either case, or none
-// for one that opened under a resting mouse. onClose hears it close, however it does, told whether Escape closed it.
+// when given. focusOn is which of a menu's rows takes the focus, first or last, or none for one that opened under a
+// resting mouse; a panel's first stop does. onClose hears it close, however it does, told whether Escape closed it.
 export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null } = {}) {
   closeMenu();
   const listening = new AbortController();
   const listen = (target, type, heard) => target.addEventListener(type, heard, { capture: true, signal: listening.signal });
-  const holds = (target) => el.contains(target) || anchor.contains(target);
+  const holds = (target) => el.contains(target) || shown.anchor.contains(target);
   const close = (escaped = false) => {
-    if (open?.el !== el) return;
+    if (open !== shown) return;
     open = null;
     listening.abort();
     el.remove();
-    anchor.setAttribute("aria-expanded", "false");
+    shown.anchor.setAttribute("aria-expanded", "false");
     onClose?.(escaped);
   };
   const leave = (escaped) => {
     const isFocusHere = holds(document.activeElement) || document.activeElement === document.body;
     close(escaped);
-    if (isFocusHere) anchor.focus({ preventScroll: true });
+    if (isFocusHere) shown.anchor.focus({ preventScroll: true });
   };
-  const focusWithin = (which) => ((which === "last" ? rowsOf(el).at(-1) : rowsOf(el)[0]) ?? el.querySelector(fields) ?? el.querySelector(stops) ?? el).focus({ preventScroll: true });
-  const stand = () => place(el, box || anchor, align);
+  const focusWithin = (which) => ((isMenu(el) ? rowsOf(el).at(which === "last" ? -1 : 0) : null) ?? stopsOf(el)[0] ?? el).focus();
+  const stand = () => {
+    const by = box || shown.anchor;
+    if (by.isConnected) place(el, by, align);
+  };
+  const shown = { el, anchor, close, focusWithin, hovered: focusOn === "none" };
 
   if (box) el.style.width = box.offsetWidth + "px";
   showPopover(el, anchor);
   stand();
-  open = { el, anchor, close, focusWithin, hovered: focusOn === "none" };
+  open = shown;
   anchor.setAttribute("aria-expanded", "true");
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
   listen(document, "focusin", (e) => { if (!holds(e.target)) close(); });
-  listen(document, "keydown", (e) => pressed(e, el, anchor, leave));
+  listen(document, "keydown", (e) => pressed(e, el, shown.anchor, leave));
   let leaving = 0;
   listen(document, "pointerover", (e) => {
     if (open.hovered && !holds(e.target) && !el.contains(document.activeElement)) leaving ||= setTimeout(close, leaveTimeout);
@@ -84,6 +90,15 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   if (focusOn !== "none") focusWithin(focusOn);
 }
 
+// handOver has what is open now, if anything, stand by next, and later hand it the focus, once a page drew next in place of
+// the button that it opened from.
+export function handOver(next) {
+  if (!open) return;
+  open.anchor.setAttribute("aria-expanded", "false");
+  open.anchor = next;
+  next.setAttribute("aria-expanded", "true");
+}
+
 // pressed is what a key does while el is open from anchor. Escape closes it, and only it, and leave hands the focus back.
 // In a menu the arrows, Home and End move between its rows, and Tab leaves it, as it leaves a panel past its last stop:
 // from the button, so that the next stop is the one after it. A field keeps its keys.
@@ -95,7 +110,7 @@ function pressed(e, el, anchor, leave) {
     leave(true);
   } else if (!el.contains(at) && at !== anchor) return;
   else if (e.key === "Tab" && at !== anchor) {
-    const all = el.getAttribute("role") === "menu" || el === at ? [at] : [...el.querySelectorAll(stops)].filter((stop) => !stop.disabled && !stop.closest("[hidden]"));
+    const all = isMenu(el) || el === at ? [at] : stopsOf(el);
     if (at !== (e.shiftKey ? all[0] : all.at(-1))) return;
     if (e.shiftKey) e.preventDefault();
     leave();

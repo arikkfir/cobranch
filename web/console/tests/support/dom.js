@@ -71,6 +71,7 @@ class Listening {
     const capture = options === true || Boolean(options.capture);
     this.listeners = this.listeners.filter((one) => one.type !== type || one.listener !== listener || one.capture !== capture);
   }
+  dispatchEvent(event) { tell(event, this, []); }
 }
 
 class Element extends Listening {
@@ -133,7 +134,9 @@ class Element extends Listening {
   dispatchEvent(event) {
     const around = [];
     for (let el = this.parentElement; el; el = el.parentElement) around.push(el);
-    tell(event, this, this.isConnected ? [...around, document] : around);
+    // A test may put a window of its own in place of this one, which then hears nothing.
+    if (this.isConnected) around.push(document, ...(window instanceof Listening ? [window] : []));
+    tell(event, this, around);
   }
   // click presses the element, which does nothing while it is disabled.
   click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }

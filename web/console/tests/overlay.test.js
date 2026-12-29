@@ -102,6 +102,16 @@ test("what a button opens is named after it", async (t) => {
   }
 });
 
+test("the menu of what else can be done ends where its button does", () => {
+  const more = Object.assign(moreButton("More for web", () => [menuItem("Rename")]), { left: 400, top: 100, offsetWidth: 28, offsetHeight: 28 });
+  body.replaceChildren(more);
+  document.documentElement.clientWidth = 1200;
+  more.click();
+  const drawn = Object.assign(body.querySelector(".menu"), { offsetWidth: 260 });
+  window.dispatchEvent({ type: "resize" });
+  assert.equal(drawn.style.left, "168px");
+});
+
 test("a menu with nothing to open doesn't, and one whose rows are read first opens once they are", async () => {
   assert.equal(opened(menuButton(secondaryButton("Sort"), () => null)), null);
   const read = Promise.withResolvers();

@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { closeMenu, openOver, place } from "../public/assets/lib/menu.js";
-import { secondaryButton } from "../public/assets/lib/ui/actions.js";
+import { closeMenu, handOver, openOver, place } from "../public/assets/lib/menu.js";
+import { secondaryButton, segmentedControl } from "../public/assets/lib/ui/actions.js";
 import { menu, menuButton, menuItem, openPopover, popoverButton } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
@@ -73,9 +73,10 @@ test("Escape closes only what is open, and gives its button the focus back", () 
   for (const button of [sort, clone]) {
     button.click();
     pressKey("Escape");
-    assert.deepEqual([shown(), document.activeElement === button], [null, true]);
+    assert.deepEqual([shown(), document.activeElement === button, heard], [null, true, []], "the page, which may close something of its own, doesn't hear it");
+    pressKey("Escape");
+    assert.deepEqual(heard.splice(0), ["Escape"], "it hears the next one");
   }
-  assert.deepEqual(heard, [], "the page, which may close something of its own, doesn't hear it");
 });
 
 test("Tab leaves a menu from its button, so that what follows the button is next", () => {
@@ -97,6 +98,26 @@ test("Tab moves through a panel, and leaves it past its last stop, or its first"
   clone.click();
   assert.equal(pressKey("Tab", { shiftKey: true }).defaultPrevented, true);
   assert.equal(shown(), null);
+});
+
+test("a panel opens on what comes first in it, whatever that is, and a menu on its first row", async (t) => {
+  const field = (attrs) => h("select", { "aria-label": "Group by", ...attrs });
+  const draw = () => segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], "grids", () => {});
+  const cases = [
+    { name: "a field, before a segmented control", el: () => [field(), draw()], want: "Group by" },
+    { name: "a segmented control, before a field", el: () => [draw(), field()], want: "Separate grids" },
+    { name: "past what can't be used", el: () => [field({ disabled: true }), h("div", { hidden: true }, field()), draw()], want: "Separate grids" },
+    { name: "the panel itself, with nothing to use", el: () => "Nothing yet.", want: "Panel" },
+    { name: "a menu's row, past what no arrow reaches", isMenu: true, el: () => [field(), menuItem("Rename")], want: "Rename" },
+  ];
+  for (const { name, isMenu, el, want } of cases) {
+    await t.test(name, () => {
+      if (isMenu) openOver(menu("Menu", el()), after);
+      else openPopover(after, "Panel", el());
+      assert.equal(document.activeElement.getAttribute("aria-label") ?? focusedWords(), want);
+      closeMenu();
+    });
+  }
 });
 
 test("a panel's field keeps its arrows", () => {
@@ -148,6 +169,21 @@ test("openPopover opens a panel from an anchor that is no button of its own, and
   assert.equal(shown(), null);
 });
 
+test("what is open goes on from what its page drew in its button's place", () => {
+  sort.click();
+  const drawn = Object.assign(secondaryButton("Sort: name"), { left: 300, top: 100, offsetWidth: 100, offsetHeight: 32 });
+  sort.replaceWith(drawn);
+  handOver(drawn);
+  fire(window, "resize");
+  assert.deepEqual([shown().style.left, shown().style.top, drawn.getAttribute("aria-expanded"), sort.getAttribute("aria-expanded")], ["300px", "136px", "true", "false"]);
+  fire(drawn, "pointerdown");
+  assert.ok(shown(), "a press on it is no press elsewhere");
+  pressKey("Escape");
+  assert.deepEqual([shown(), document.activeElement === drawn, drawn.getAttribute("aria-expanded")], [null, true, "false"]);
+  handOver(sort);
+  assert.equal(sort.getAttribute("aria-expanded"), "false", "nothing is open");
+});
+
 test("a menu that opens on a hover does so without the focus, and closes once the mouse left", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const more = menuButton(secondaryButton("More"), () => [menuItem("Rename")], { hover: true });
@@ -196,6 +232,31 @@ test("what opens in a dialog is part of it, or a press couldn't reach it", () =>
   body.append(holder);
   sort.click();
   assert.equal(shown().parentElement === holder, true);
+});
+
+test("a menu follows what it stands by as that moves, and stays where it is once that is gone", async (t) => {
+  const composer = Object.assign(h("form", {}), { left: 40, top: 500, offsetWidth: 400, offsetHeight: 90 });
+  for (const { name, by, options, moves } of [
+    { name: "its button", by: () => sort, options: {}, moves: [["scroll", 100, "104px"], ["resize", 200, "204px"]] },
+    { name: "a box, as wide as it", by: () => composer, options: { box: composer }, moves: [["scroll", 300, "394px"], ["resize", 200, "294px"]] },
+  ]) {
+    await t.test(name, () => {
+      body.append(composer);
+      openOver(menu("More", menuItem("Rename")), sort, options);
+      assert.equal(shown().style.width, options.box ? "400px" : undefined);
+      for (const [type, top, want] of moves) {
+        by().top = top;
+        fire(window, type);
+        assert.equal(shown().style.top, want, type);
+      }
+      const { top } = shown().style;
+      by().remove();
+      by().top = 0;
+      fire(window, "resize");
+      assert.equal(shown().style.top, top);
+      closeMenu();
+    });
+  }
 });
 
 test("where a menu stands", async (t) => {

@@ -18,6 +18,7 @@ import { agentStates, alikeProperties, changedParts, changesOf, conditionOf, con
   issueKinds, issueNumber, issuePriorities, laidOut, laneProperties, listedKind, operatorOf, operatorsOf, operatorWords, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
   takesValues, toggledProperty, viewAddress } from "./issueviews.js";
 import { readTagged } from "./live.js";
+import { handOver } from "./menu.js";
 import { visiting } from "./organization.js";
 import { go } from "./router.js";
 import { readSectionAgain } from "./sidebar.js";
@@ -331,8 +332,10 @@ function filterRow(v) {
       (m) => change(v, { ...v.shown, filter: { ...v.shown.filter, match: m } })) : "");
   };
   refresh();
+  // openerOf is the button that opens the editor of the condition at n: its chip's, or Filter without one.
+  const openerOf = (n) => chips.children[n]?.querySelector("[aria-haspopup]") ?? add;
   return { el: h("div", { class: "issues-filters" }, search, chips, add, h("span", { class: "issues-spacer" }), match),
-    refresh, clear: () => clearSearch(search) };
+    refresh, openerOf, clear: () => clearSearch(search) };
 }
 
 // withConditions is the definition shown with the filter's conditions in place of its own.
@@ -345,8 +348,8 @@ const chip = (v, c, n) => filterChip(conditionWords(c, v.choices, me?.id), { ton
 
 // conditionPanel is a condition's editor under anchor, for the condition at n of the filter, or a new one on property
 // (n -1): its property and operator, then its values, each change shown at once. A condition whose operator takes
-// values counts once it has one, and keeps its place among the others while it has none. The chips show the
-// conditions anew once it closes.
+// values counts once it has one, and keeps its place among the others while it has none. A change draws the chips anew,
+// so a chip's editor goes on from the one in its chip's place, or from Filter while there is none.
 function conditionPanel(v, anchor, n, property) {
   const old = v.shown.filter.conditions[n];
   const state = { n: old ? n : v.shown.filter.conditions.length, placed: Boolean(old), property, operator: old ? operatorOf(old) : operatorsOf(property)[0],
@@ -358,10 +361,11 @@ function conditionPanel(v, anchor, n, property) {
     conditions.splice(state.n, state.placed ? 1 : 0, ...(c ? [c] : []));
     state.placed = Boolean(c);
     change(v, withConditions(v, conditions));
+    if (old) handOver(v.filters.openerOf(state.placed ? state.n : -1));
   };
   const draw = () => body.replaceChildren(conditionHead(v, state, apply, draw), ...conditionValues(v, state, apply));
   draw();
-  openPopover(anchor, "Filter by " + propertyWords[property].toLowerCase(), body, { onClose: () => v.filters.refresh() });
+  openPopover(anchor, "Filter", body);
 }
 
 // conditionHead is a condition editor's property and operator.
