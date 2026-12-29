@@ -17,7 +17,7 @@ import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { pill } from "../../../lib/ui/status.js";
 import { usernameField } from "../../../lib/usernames.js";
 
-export const tab = { label: "Agents", order: 40 };
+export const tab = { label: "Agents", order: 55, glyph: "bot" };
 export const allowed = (can) => can("agents.create") || can("org.principals.manage");
 export const view = "organization.settings";
 export default ({ org, main, can }) => showAgents(org, main, can, new URLSearchParams(location.search).get("agent"));

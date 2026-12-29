@@ -5,7 +5,7 @@ import { drawAgain, followLists } from "../../../lib/live.js";
 import { secretsCard } from "../../../lib/secrets.js";
 import { failure } from "../../../lib/ui/containers.js";
 
-export const tab = { label: "Secrets", order: 50 };
+export const tab = { label: "Secrets", order: 40, glyph: "lock" };
 export const allowed = (can) => can("secrets.manage");
 export const view = "organization.secrets";
 export default ({ org, main, can }) => showSecrets(org, main, can);

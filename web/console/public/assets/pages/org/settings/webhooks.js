@@ -3,7 +3,7 @@ import { render } from "../../../lib/router.js";
 import { failure } from "../../../lib/ui/containers.js";
 import { webhooksSections } from "../../../lib/webhooks.js";
 
-export const tab = { label: "Webhooks", order: 52 };
+export const tab = { label: "Webhooks", order: 45, glyph: "webhook" };
 export const allowed = (can) => can("webhooks.manage");
 export const view = "organization.webhooks";
 export default ({ org, main, actions }) => showOrgWebhooks(org, main, actions);

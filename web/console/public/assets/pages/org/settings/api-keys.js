@@ -18,7 +18,7 @@ import { checkbox, formField, option, optionsField, textField } from "../../../l
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
-export const tab = { label: "API keys", order: 30 };
+export const tab = { label: "API keys", order: 30, glyph: "key-round" };
 export const allowed = (can) => can("org.principals.manage");
 export const view = "organization.api-keys";
 export default ({ org, main, can }) => showAPIKeys(org, main, can);

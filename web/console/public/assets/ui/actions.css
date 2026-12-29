@@ -1,20 +1,20 @@
 /* Actions: what a person presses, as Figma's Components page draws it. Each component is one class named after it: Button,
-   Icon button, Title menu, Setting button, Link, Segmented control, Segment, Facet, Facets, Tile, Filter chip and Change
-   note. The builders of lib/ui/actions.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+   Icon button, Title menu, Setting button, Link, Segmented control, Segment, Facet, Facets, Tile, Tiles, Settings tiles,
+   Filter chip and Change note. The builders of lib/ui/actions.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
 
 /* What they share. A type names its grounds: --action-ground at rest, --action-ground-hovered under the pointer, or
    --action-veil-hovered where bg/veil lies over the ground instead. A press lays one more veil. On a tinted ground,
    --fill-bg takes the place of bg/sunken, which wouldn't show there. A button whose menu or panel is open stays hovered,
    which weighs no more than a hover does, or no press would show. */
-.button, .icon-button, .title-menu, .segment, .facet, .tile {
+.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile {
   --action-ground: transparent; --action-veil: var(--color-bg-veil);
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 0;
   background: var(--action-ground); color: var(--color-fg-default); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-:is(.button, .icon-button, .title-menu, .segment, .facet, .tile):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
   background: linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
 }
-:is(.button, .icon-button, .title-menu, .segment, .facet, .tile):active:not(:disabled, [aria-busy="true"]) {
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile, .settings-tile):active:not(:disabled, [aria-busy="true"]) {
   background: linear-gradient(var(--action-veil) 0 0), linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
 }
 /* An icon's lines are 1/12 of its size, as Figma scales them. */
@@ -126,7 +126,7 @@ a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: 
 :is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) > :is(.facet-count, .tile-note, .tile-count) { color: inherit; opacity: 0.72; }
 /* The ink isn't there for whoever set colours of their own, so the chosen one takes theirs for what is selected. */
 @media (forced-colors: active) {
-  :is(.facet, .tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) { --action-ground: Highlight; --action-ground-hovered: Highlight; forced-color-adjust: none; color: HighlightText; }
+  :is(.facet, .tile, .settings-tile):is([aria-pressed="true"], [aria-selected="true"], [aria-current]) { --action-ground: Highlight; --action-ground-hovered: Highlight; forced-color-adjust: none; color: HighlightText; }
 }
 /* Facets: a page's sections, or a document's tabs, in a row. The ones that don't fit go on to another line, but on a phone
    a page's row scrolls sideways, and opens where a browser can on the one that shows. It never scrolls up or down, which would
@@ -154,6 +154,34 @@ a.segment > .segment-count { overflow: hidden; max-width: 160px; text-overflow: 
   .tiles > .tile { flex: none; flex-direction: row; align-items: center; gap: var(--space-6); height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
   .tiles .tile-note { display: none; }
   .tiles .tile-count { display: inline; }
+}
+
+/* Settings tiles: the parts of some settings, a Settings tile each, with how it stands and a dot while something in it waits
+   for the viewer. The one that shows is inked. On a phone they are the rows of a list, each with its icon on a disc. */
+.settings-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: var(--space-12); }
+.settings-tile { --action-ground: var(--color-bg-surface); --action-veil-hovered: var(--color-bg-veil); justify-content: flex-start; align-items: flex-start; gap: var(--space-12); min-width: 0; padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); box-shadow: var(--shadow-raised); white-space: normal; }
+.settings-tile:focus-visible { box-shadow: var(--shadow-focus-ring); }
+.settings-tile > .icon:last-child { display: none; }
+.settings-tile > .icon svg { width: 18px; height: 18px; stroke-width: 1.5; }
+.settings-tile-text { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.settings-tile-words { display: flex; align-items: center; gap: var(--space-6); font: var(--text-body-semibold); }
+.settings-tile-dot { flex: none; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--color-status-warning-solid); }
+.settings-tile-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+@media screen and (min-width: 768px) {
+  .settings-tile[aria-current] { --action-ground: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); --action-veil-hovered: transparent; color: var(--color-fg-inverse); }
+  .settings-tile[aria-current] .settings-tile-note { color: inherit; opacity: 0.72; }
+}
+@media screen and (max-width: 767px) {
+  .settings-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .settings-tile { --action-ground: transparent; align-items: center; padding: var(--space-12) var(--space-2); border-radius: 0; box-shadow: none; }
+  .settings-tile:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+  .settings-tile > .icon:first-child { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-muted); }
+  .settings-tile > .icon:last-child { display: block; flex: none; color: var(--color-fg-subtle); }
+  .settings-tile > .icon svg { width: var(--size-icon-sm); height: var(--size-icon-sm); stroke-width: calc(var(--size-icon-sm) / 12); }
+  .settings-tile-text { flex: 1; }
+  .settings-tile-words { font: var(--text-body-medium); }
+  .settings-tile-waits > .icon:first-child { background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+  .settings-tile-waits .settings-tile-note { color: var(--color-status-warning-fg); }
 }
 
 /* Filter chip: a condition of a filter. Its words, which open it, fill it up to its x, so the whole chip shows their
