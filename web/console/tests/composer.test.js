@@ -20,6 +20,7 @@ globalThis.Event = class { constructor(type) { this.type = type; } };
 const builder = { id: "a1", name: "Builder", username: "builder", description: "Writes changes" };
 let posted = []; // the messages posted
 let refusal = null; // what the API refuses a message with, if anything
+let threads = []; // the conversation's threads
 const answer = (json, status = 200) => Promise.resolve({ status, ok: status < 400, headers: { get: () => null }, json: async () => json });
 globalThis.fetch = (url, { method, body: sent } = {}) => {
   if (method === "POST" && refusal) return answer({ detail: refusal }, 403);
@@ -29,10 +30,10 @@ globalThis.fetch = (url, { method, body: sent } = {}) => {
   }
   if (url.endsWith("/members")) return answer({ members: [{ userID: "p1", displayName: "Noa Levi", username: "noa" }] });
   if (url.endsWith("/agents")) return answer({ agents: [builder, { ...builder, id: "a2", name: "Retired", retiredAt: "2026-12-01T09:00:00Z" }] });
-  return url.includes("/updates") ? new Promise(() => {}) : answer({ threads: [], updatesCursor: "c1" });
+  return url.includes("/updates") ? new Promise(() => {}) : answer({ threads, updatesCursor: "c1" });
 };
 const { conversation } = await import("../public/assets/lib/chat.js");
-const { compose, converse, conversationElement } = await import("../public/assets/lib/conversationhost.js");
+const { compose, converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { setAgents } = await import("../public/assets/lib/state.js");
 const settled = async () => { for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 
@@ -170,4 +171,47 @@ test("a page starts a message in the pane, for its viewer to finish", async () =
   assert.deepEqual([rows.map((row) => row.textContent), document.activeElement === rows[0]], [["BuilderWrites changes"], true], "the agents to ask open, with the focus");
   rows[0].click();
   assert.equal(document.activeElement === text, true, "the words have it once an agent is picked");
+});
+
+test("what its viewer wrote and didn't send waits for them", async (t) => {
+  threads = [{ id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [] }];
+  t.after(() => { threads = []; });
+  body.replaceChildren(conversationElement());
+  const host = conversationElement();
+  const composer = () => { const form = [...host.querySelectorAll(".composer")].at(-1); return { form, text: form.querySelector(".composer-text"), ask: form.querySelector(".button-ai"), send: form.querySelector(".composer-send") }; };
+  const reply = () => host.querySelector(".thread .composer-text");
+  const openReply = () => host.querySelectorAll(".thread button").find((button) => button.textContent === "Reply").click();
+  const reopened = async () => { setOpen(false); setOpen(true); await settled(); };
+  const moved = async () => { converse({ ...subject, key: "issue:acme/4" }); await settled(); assert.equal(composer().text.value, "", "another conversation has none of it"); converse({ ...subject }); await settled(); };
+  // drawnFresh draws the subject's conversation with nothing written in it.
+  const drawnFresh = async () => { converse(subject); await reopened(); composer().text.value = ""; if (composer().ask.hidden) composer().form.querySelector(".composer-asked button").click(); };
+  for (const [name, leave] of [["while the conversation is closed", reopened], ["while they are on another page", moved]]) {
+    await t.test(name, async () => {
+      await drawnFresh();
+      (await agentsAsked(composer().ask))[0].click();
+      composer().text.value = "Start with the limit";
+      openReply();
+      reply().value = "And the tests";
+      await leave();
+      assert.deepEqual([composer().text.value, askedNow(composer()).asked, reply()?.value], ["Start with the limit", "Builder", "And the tests"]);
+      assert.equal([composer().text, reply()].includes(document.activeElement), false, "neither takes the focus");
+    });
+  }
+  const ends = [
+    { name: "sent", end: async () => { reply().closest("form").requestSubmit(); composer().form.requestSubmit(); await settled(); } },
+    { name: "sent as they leave", end: () => { reply().closest("form").requestSubmit(); composer().form.requestSubmit(); setOpen(false); return settled(); } },
+    { name: "taken back", end: () => { reply().dispatchEvent({ type: "keydown", key: "Escape" }); composer().text.value = ""; } },
+  ];
+  for (const { name, end } of ends) {
+    await t.test(name + ", it is gone, though it waited once", async () => {
+      await drawnFresh();
+      composer().text.value = "Start with the limit";
+      if (!reply()) openReply();
+      reply().value = "And the tests";
+      await reopened();
+      await end();
+      await reopened();
+      assert.deepEqual([composer().text.value, reply()], ["", null]);
+    });
+  }
 });

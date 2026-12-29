@@ -166,12 +166,15 @@ export const agentSubject = (org, agent, can) => ({
 // stands on the canvas and doesn't name its lines, since it shows there, its row says how it starts, o.folded(t)
 // folds one that isn't resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
 // which hands o.draftReply(v, body) what was written, to send with the viewer's review, rather than posting it.
+// o.drafts is a Map that keeps what the viewer wrote and hasn't sent once signal stops the board, for the next that draws
+// the conversation: { words, agent }, agent the one it asks, by the ID of the thread it replies to, "" for one it starts.
 export function threadBoard(s, o) {
   const chat = s.chat, { post, moderate, signal } = o;
   const fail = (err, v) => o.fail(err, v);
   const atBottom = o.atBottom || (() => false), keepDown = o.keepDown || (() => {});
   const onLine = !!o.inline, faceSize = onLine ? 24 : 28;
   const idOf = (id) => onLine ? null : id; // the pane's elements alone carry the IDs its links name
+  const drafts = o.drafts ?? new Map();
   const threadViews = new Map(); // each thread's view, by its ID: the thread as last read, its element, and its messages'
   const org = chat.split("/")[2];
   let roster = null; // the agents that work here, read once Ask first opens them or a status needs them
@@ -256,7 +259,7 @@ export function threadBoard(s, o) {
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);
     };
-    return { askMentioned, agent: () => picked, clear: () => pick(null) };
+    return { askMentioned, agent: () => picked, pick };
   };
   // put puts el in the place of old, what it draws again, and keeps the focus on the control the viewer has it on.
   const put = (old, el) => {
@@ -464,10 +467,13 @@ export function threadBoard(s, o) {
   };
   // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply.
   const replying = (v) => {
-    if (v.reply) return v.reply.text.focus();
+    if (!v.reply) openReply(v);
+    v.reply.text.focus();
+  };
+  const openReply = (v) => {
     const close = () => { v.reply.form.remove(); v.reply = null; refocus(v.replyButton); };
-    const drafts = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
-    v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: drafts }, (body, asked) => {
+    const addToReview = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
+    v.reply = composerBox("Reply", "Reply", { asks: s.ask, cancel: close, extra: addToReview, threadID: v.t.id }, (body, asked) => {
       const was = atBottom();
       return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, ...asked }).then((m) => {
         close();
@@ -478,27 +484,40 @@ export function threadBoard(s, o) {
       });
     }, (err) => fail(err, v));
     v.el.append(v.reply.form);
-    v.reply.text.focus();
   };
   // composerBox is a form that writes one message, called label, with the button that sends it, called sends, and, when
   // asks, Ask, whose agent the message asks; extra answers what goes before them, given the form's text. submit(body,
-  // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one.
-  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label }, submit, failed = fail) => {
+  // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one. It starts with
+  // the draft of its thread (threadID, none for a new one), and leaves its own when the board stops, unless cancel closed it.
+  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "" }, submit, failed = fail) => {
     const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
     const send = composerSend(sends), ask = asks ? composerAsk() : null;
     let busy = false;
-    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel, onsubmit: (e) => {
+    const drop = cancel && (() => { drafts.delete(threadID); cancel(); });
+    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel: drop, onsubmit: (e) => {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       busy = true;
       const pressed = ask && !ask.hidden ? ask : send;
       showBusy(pressed);
       submit(text.value, picker && picker.agent() ? { askedAgentID: picker.agent().id } : {}).finally(() => { busy = false; showReady(pressed); })
-        .then(() => { text.value = ""; fitText(text); if (picker) picker.clear(); }, failed);
+        .then(() => { drafts.delete(threadID); text.value = ""; fitText(text); if (picker) picker.pick(null); }, failed);
     } });
     const picker = ask ? asker(form, text, ask, send) : null;
     mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
+    const draft = drafts.get(threadID);
+    if (draft) {
+      text.value = draft.words;
+      requestAnimationFrame(() => fitText(text));
+      if (draft.agent) picker?.pick(draft.agent);
+    }
+    signal.addEventListener("abort", () => {
+      const words = text.value, agent = picker?.agent();
+      if (!form.isConnected) return; // closed, or never shown
+      if (words || agent) drafts.set(threadID, { words, agent });
+      else drafts.delete(threadID);
+    });
     return { form, text, ask };
   };
   // place draws a thread, or draws it again as it is now, with the messages it comes with: one of an older page at the
@@ -510,6 +529,7 @@ export function threadBoard(s, o) {
       v.foot = foot(v) || h("span", { hidden: true });
       v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, id: idOf("thread-" + t.id) }, v.row, v.list, v.status, v.foot);
       threadViews.set(t.id, v);
+      if (post && drafts.has(t.id)) openReply(v);
       o.attach(v, older);
     } else if (t.version >= v.t.version) {
       v.t = t;
@@ -543,8 +563,9 @@ export function threadBoard(s, o) {
 // them the composer, which starts a thread. It reads the conversation's updates as they come, each read waiting up to
 // 15 seconds for one; a conversation that stays as it was (s.gone) shows to be read, and nothing follows it. A viewer
 // who may ask the organization's agents (s.ask) picks one with Ask, in the composer and in a reply, and the message
-// then gives the agent a task in its thread; in an agent's conversation (s.asks) every thread asks the agent.
-export async function conversation(s, signal) {
+// then gives the agent a task in its thread; in an agent's conversation (s.asks) every thread asks the agent. What they
+// wrote and didn't send goes in drafts (threadBoard).
+export async function conversation(s, signal, drafts) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
@@ -560,7 +581,7 @@ export async function conversation(s, signal) {
   // atBottom says whether the viewer reads the newest messages, which the list then keeps in view as more come.
   const atBottom = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24;
   const keepDown = (was) => { if (was) messages.scrollTop = messages.scrollHeight; };
-  const { views: threadViews, place, apply, fold, composerBox } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown,
+  const { views: threadViews, place, apply, fold, composerBox } = threadBoard(s, { post, moderate, signal, fail, atBottom, keepDown, drafts,
     attach: (v, older) => { if (older) list.prepend(v.el); else list.append(v.el); empty.hidden = true; } });
   let next = null; // the page of older threads, while there is one
   const show = (p) => {

@@ -30,6 +30,7 @@ let pageSubject = null; // what converse was last given, which converseOn return
 let isOpen = opened(); // whether the viewer opened the conversation, on this page or on one before it
 let drawn = null; // { key, isPinned, stop, el } of the conversation drawn, while it is open: isPinned is whether its header says so, and el is it, once it is read
 let composed = null; // the text compose leaves for the composer of the page's conversation, until it is drawn
+const drafts = new Map(); // what the viewer wrote and hasn't sent, by its subject's key (lib/chat.js threadBoard), until the Console loads again
 const host = h("aside", { class: "app-pane", "aria-label": "Conversation", hidden: !isOpen });
 const toggles = []; // the buttons that open and close it, in step: one for each part of the shell that has it (conversationToggle)
 const shownToggle = () => toggles.find((toggle) => toggle.getClientRects().length); // the island's, or a phone's header's
@@ -130,7 +131,8 @@ function draw(s) {
   drawn = { key: s.key, isPinned, stop: signal };
   const body = h("div", { class: "app-pane-body" });
   host.replaceChildren(header(), body);
-  conversation(s, signal.signal).then((el) => {
+  if (!drafts.has(s.key)) drafts.set(s.key, new Map());
+  conversation(s, signal.signal, drafts.get(s.key)).then((el) => {
     if (signal.signal.aborted) return;
     body.replaceWith(el);
     // One that is gone has nothing to reveal.
