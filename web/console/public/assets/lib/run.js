@@ -1,26 +1,23 @@
 import { activeTask } from "./agent.js";
-import { ansiLines, ansiReader } from "./ansi.js";
 import { api } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { newLines } from "./livelog.js";
+import { addLogLines, logHeader, streamedLog, timedLog } from "./logview.js";
 import { candidateFor } from "./mergequeue.js";
-import { readsEnd } from "./place.js";
 import { principal } from "./principal.js";
 import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
 import { annotationStatusOf, began, candidateParts, duration, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
-import { showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
-import { card, cardHeader, cardNote, emptyCard, listOf, listRow, notice, rowAside } from "./ui/containers.js";
+import { codeLines, logBlock, logNote } from "./ui/code.js";
+import { card, cardNote, emptyCard, listOf, listRow, notice, rowAside } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
-import { pill, statusWord } from "./ui/status.js";
+import { pill } from "./ui/status.js";
 
 // stepStates are how a step's state shows at its stop, and what it says there.
 const stepStates = {
@@ -339,24 +336,22 @@ function notStarted(r) {
   return emptyCard("ban", "No steps", "The run ended before it started" + why + ".");
 }
 
-// stepLog is the card of a step's log (Log line): its name, how long it ran and how it exited, Live while it's read
-// from the running pod, and Raw, which opens it as text; each line with its time since the step started. A step its
-// run's end stopped failed without an exit code, which it doesn't say. While the run's stream fills its logs (live),
-// the card holds the log the stream fills.
+// stepLog is the card of a step's log (lib/logview.js), whose lines say their times since the step started, or that it
+// has none, and why. While the run's stream fills its logs (live), the card holds the log the stream fills.
 function stepLog(path, r, s, logs, live) {
   if (live) return card({}, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
   const log = Array.isArray(logs) ? logs.find((l) => l.container === s.name) : null;
-  return card({}, stepLogHeader(path, r, s, log, false), logBlock(log && log.text ? logLines(log, s) : logNote(noLog(r, s, logs, log))));
+  return card({}, stepLogHeader(path, r, s, log, false), log && log.text ? timedLog(log.text, log.times, s.startedAt) : logBlock(logNote(noLog(r, s, logs, log))));
 }
 
 // stepLogHeader is the header of a step's log card: its name, how long it ran and how it exited, Live while it's read
-// from the running pod, and Raw once it has text. A log the stream fills is live.
+// from the running pod, and Raw once it has text. A log the stream fills is live. A step its run's end stopped failed
+// without an exit code, which it doesn't say.
 function stepLogHeader(path, r, s, log, streamed) {
   const failureNote = s.state === "failed" ? [s.reason || null, s.exitCode ? "exited " + s.exitCode : null].filter(Boolean).join(" · ") : null;
-  const raw = config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(s.name);
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
-  return cardHeader({ title: s.name, meta: [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · "), actions: [streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
-    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null] });
+  return logHeader(s.name, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · "), streamed || Boolean(log && log.live),
+    hasText ? config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(s.name) : null);
 }
 
 // noLog says why a step shows no log.
@@ -368,29 +363,10 @@ function noLog(r, s, logs, log) {
   return logs.length ? "No log was kept for this step." : "This installation keeps no logs: it has no object store for them.";
 }
 
-// logLines are a log's lines, each with how long after its step started it was logged: m:ss, or h:mm:ss for every
-// line of a step that ran past an hour; a log kept before logs kept their times has none. A line's text is drawn as
-// its ANSI codes style it.
-function logLines(log, s) {
-  const lines = ansiLines(log.text.replace(/\n$/, ""));
-  const times = log.times || [];
-  const from = new Date(s.startedAt || times[0] || 0).getTime();
-  const seconds = times.map((t) => secondsSince(from, t));
-  const hours = seconds.some((n) => n >= 3600);
-  return lines.map((runs, i) => i < times.length ? timedLine(runs, times[i], seconds[i], hours) : logLine("", runs));
-}
-
-// timedLine is a line of a log that says how many seconds after its step started it was logged, at time.
-const timedLine = (runs, time, seconds, hours) => logLine(clock(seconds, hours), runs, whenExactly(time));
-
-// secondsSince is how many whole seconds after from, in milliseconds, time is: none before it.
-const secondsSince = (from, time) => Math.max(0, Math.floor((new Date(time).getTime() - from) / 1000));
-
-// liveLog is the log of a container that the run's stream fills, kept in live by container: its element, which keeps
-// its lines, how many it holds, each one's seconds since its step started, whether they read as h:mm:ss, and its
-// colours' state. It makes the log when live holds none yet.
+// liveLog is the log of a container that the run's stream fills, kept in live by container. It makes the log when live
+// holds none yet.
 function liveLog(live, container) {
-  if (!live.has(container)) live.set(container, { el: logBlock(), count: 0, seconds: [], hours: false, from: null, read: ansiReader() });
+  if (!live.has(container)) live.set(container, streamedLog());
   return live.get(container);
 }
 
@@ -400,32 +376,10 @@ function liveBody(s, log) {
   return log.el;
 }
 
-// addLines adds a log's new lines, as the stream sends them, to the end of the log, which draws nothing again. A line
-// the log already holds is left out. A viewer at the bottom of the page stays there, and one who scrolled up stays
-// where they are. The log's times all turn to h:mm:ss once a line comes an hour after its step started.
+// addLines adds the new lines of a container's log, as the stream sends them, to the log that view keeps of it.
 export function addLines(view, lines) {
-  const log = liveLog(view.live, lines.container);
-  const { texts, times } = newLines(log.count, lines);
-  if (!texts.length) return;
   const step = view.steps.find((s) => s.name === lines.container);
-  log.from ??= new Date((step && step.startedAt) || times[0] || 0).getTime();
-  const seconds = times.map((t) => secondsSince(log.from, t));
-  if (!log.hours && seconds.some((n) => n >= 3600)) {
-    log.hours = true;
-    relabelLog(log.el, log.seconds.map((n) => clock(n, true)));
-  }
-  const atEnd = log.el.isConnected && readsEnd();
-  if (!log.count) log.el.replaceChildren();
-  log.el.append(...log.read(texts.join("\n")).map((runs, i) => timedLine(runs, times[i], seconds[i], log.hours)));
-  log.count += texts.length;
-  log.seconds.push(...seconds);
-  if (atEnd) showEnd();
-}
-
-// clock is a number of seconds as a log's line says it: m:ss, or h:mm:ss.
-function clock(n, hours) {
-  const two = (k) => String(k).padStart(2, "0");
-  return hours ? Math.floor(n / 3600) + ":" + two(Math.floor(n / 60) % 60) + ":" + two(n % 60) : Math.floor(n / 60) + ":" + two(n % 60);
+  addLogLines(liveLog(view.live, lines.container), lines, step && step.startedAt);
 }
 
 // definition is the card of a run's job as /cobranch.yaml declared it when the run was queued, its lines numbered.
