@@ -16,7 +16,8 @@ branches:
 # root, as the images expect, with the capabilities a root that writes others' files needs. Resources were measured on
 # the repository's Tekton runs, up to 2026-12-23; size them again from real runs here.
 jobs:
-  # Checks the generated code, builds the Go module and runs the binary it built.
+  # Checks the generated code, builds the Go module and runs the binary it built, and beside that checks that the REST
+  # contract breaks no client of main's (ci/api-contract.sh).
   build:
     on:
       # Not main, here and below: the merge queue already checked the commit main moves to.
@@ -78,6 +79,12 @@ jobs:
           securityContext: *root
           volumeMounts: *go-cache-mount
           resources: *build-resources
+        - name: api-contract
+          image: docker.io/tufin/oasdiff:v1.46.0@sha256:67581554d27e2ea46d16723da327be473d4d5480541f57dabb91fee8a7ae06cf
+          command: [sh, ci/api-contract.sh]
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {memory: 512Mi}
     timeout: 30m
   # Lints and vets the Go module, in golangci-lint's image, whose Go compiles the packages as golangci-lint's did, and
   # tests the Console's scripts and the Claude Code plugin's mod and waiting script with Node. The waiting script is
