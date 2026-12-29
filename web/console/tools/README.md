@@ -84,7 +84,7 @@ node web/console/tools/shots/shots.js after issues
 node web/console/tools/shots/shots.js after issues --width 390 --height 844    # a phone
 ```
 
-- **A set** is a line of `shots/pages.json`: the pages' paths, and the demo user who sees them, or `null` for a visitor. With `"paneOpen": true`, its pages show with the conversation pane open. A page that needs a picture and has none goes there.
+- **A set** is a line of `shots/pages.json`: the pages' paths, and the demo user who sees them, or `null` for a visitor. A path has `*` in place of an ID, which each stack makes anew: `/orchard/storefront/environments/*` is the first environment that the page above it links to. With `"paneOpen": true`, its pages show with the conversation pane open. A page that needs a picture and has none goes there.
 - **A picture** is taken once the page says it is drawn, in a browser that has seen no other page. A page that isn't drawn within 30 seconds, or that throws an error, leaves no picture, and fails the run once the others are taken.
 
 ### Where pictures live
@@ -95,7 +95,7 @@ node web/console/tools/shots/shots.js after issues --width 390 --height 844    #
 | `<page>-<width>x<height>-<light or dark>-figma.png` | Its Figma screen, exported at 1x under this name; `shots.js sheet <set>` then lays the sheets out again |
 | `<page>-<width>x<height>.png` | The sheet: Figma, before and after side by side, light above dark, at full size |
 
-`<page>` is the path with a hyphen for whatever isn't a letter or a digit, `acme-issues-ACME-2`, and `root` for `/`.
+`<page>` is the path with a hyphen for whatever isn't a letter or a digit, `acme-issues-ACME-2`, `id` for a `*`, and `root` for `/`.
 
 Git ignores `pictures/`: every branch would add megabytes that every clone then keeps. A branch's sheets are files on its issue, open to whoever reads the issue, and its description shows each one, linked to itself so that it opens at full size: `[![Issues, Figma beside before and after](<address>)](<address>)`. Only a picture that a design page shows is committed, beside that page.
 
@@ -108,9 +108,10 @@ dev/stack.sh up
 node web/console/tools/shots/check.js
 ```
 
-It names each page as it is done, with what is wrong with it: an error the page threw or logged, a landmark it lacks, a document or a linked message it doesn't draw as it should. After the last page it names each `var(--…)` without a fallback that nothing defines, with the stylesheet that uses it. It stops early once eight pages didn't draw.
+It names each page as it is done, with how many requests it holds open and what is wrong with it: an error the page threw or logged, a landmark it lacks, a document or a linked message it doesn't draw as it should, more requests than it may hold. After the last page it names each `var(--…)` without a fallback that nothing defines, with the stylesheet that uses it. It stops early once eight pages didn't draw.
 
 - **A page under `pages/org/` or `pages/repo/` is opened at its module's own address,** with no line to add, and fails when another shows there. Any other goes in `shots/pages.json`: one of something, such as a commit or an issue, a view of a page (`?tab=changes`) or one a visitor sees.
 - **A module whose own address leads to another page** says so in `movedPaths` of `check.js`: one that moved, or one of something, whose address without it shows the page above.
 - **A page is checked once it is drawn:** its main part holds something, nothing on it is busy, a button apart, or hidden until a read answers, its documents and their diagrams are whole, and no read that would draw more of it is in flight.
+- **A page may hold three requests open,** reads that wait for a change and streams, besides the shell's. They are counted once the page is drawn, and again once the check has opened the conversation beside a page that has one. Those that hold more today are in the design's table [Pages over the budget](../../../docs/cobranch/designs/flow.mdx#pages-over-the-budget), which `shots/budget.js` reads: a branch that makes one hold fewer lowers its number there. The last lines of a run name each page that held fewer than its number, and a row at whose address no page opened, which fails the run. What the shell holds comes first, for each viewer, and fails nothing yet. [The design](../../../docs/cobranch/designs/flow.mdx#held-requests) says how the two are told apart, and why one moment is enough.
 - **A document's styles** are the elements `styledElements` of `check.js` names, each with a property that is the browser's own when the Console's rules don't reach the element.
