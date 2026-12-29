@@ -1147,6 +1147,18 @@ type AIReview struct {
 // AIReviewState waiting, for a member to ask for it, when the head was pushed from outside the organization; queued; running; succeeded, with its review submitted; failed, without one, for its reason; cancelled, superseded by a newer push, the branch's deletion or a request for another review.
 type AIReviewState string
 
+// Actor Who did something, by its principal; a principal deleted since keeps only its ID.
+type Actor struct {
+	DisplayName string             `json:"displayName"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Kind The principal's kind, such as user, agent, job, api_key or target; empty once it is gone.
+	Kind string `json:"kind"`
+
+	// Username The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+	Username *string `json:"username,omitempty"`
+}
+
 // Annotation A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes.
 type Annotation struct {
 	// CompletedAt When it reached failed or successful; absent while it runs.
@@ -1801,12 +1813,15 @@ type Commit struct {
 	// Author A commit's author or committer as the commit writes them.
 	Author Person `json:"author"`
 
-	// Branch The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
+	// Branch The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
 	Branch *CommitBranch `json:"branch,omitempty"`
 
 	// Committer A commit's author or committer as the commit writes them.
 	Committer Person `json:"committer"`
-	Message   string `json:"message"`
+
+	// Landing How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has it, while main holds the commit.
+	Landing *CommitLanding `json:"landing,omitempty"`
+	Message string         `json:"message"`
 
 	// Parents Its parents' names, in Git's order: history follows all of them, or the first alone, as asked.
 	Parents []string `json:"parents"`
@@ -1823,7 +1838,15 @@ type Commit struct {
 	Tree      string `json:"tree"`
 }
 
-// CommitBranch The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
+// CommitApproval A review that approved a merge's head, with who submitted it and when.
+type CommitApproval struct {
+	At time.Time `json:"at"`
+
+	// By Who did something, by its principal; a principal deleted since keeps only its ID.
+	By Actor `json:"by"`
+}
+
+// CommitBranch The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
 type CommitBranch struct {
 	// Archived Whether it is archived.
 	Archived bool `json:"archived"`
@@ -1831,8 +1854,38 @@ type CommitBranch struct {
 	// Id The branch's ID, which outlives its name.
 	Id openapi_types.UUID `json:"id"`
 
+	// Issues The issues it works on that the viewer reads, those it fixes first, each by number. Only the branches of a commit read by itself, in a history or in a blame have them.
+	Issues *[]RelatedIssue `json:"issues,omitempty"`
+
 	// Name Its name, without refs/heads/; an archived branch's name may belong to a live one by now.
 	Name string `json:"name"`
+
+	// Number Its running number in the repository.
+	Number int32 `json:"number"`
+}
+
+// CommitLanding How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has it, while main holds the commit.
+type CommitLanding struct {
+	// Approvals The approvals that counted at the head merged, the oldest first; none without a branch.
+	Approvals []CommitApproval `json:"approvals"`
+
+	// At When main moved.
+	At time.Time `json:"at"`
+
+	// Branch The branch whose merge brought it; absent for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+	Branch *CommitBranch `json:"branch,omitempty"`
+
+	// By Who merged it, or pushed it to main; absent once they are gone.
+	By *Actor `json:"by,omitempty"`
+
+	// CommitCount How many commits main gained with it, its merge commit left out.
+	CommitCount int `json:"commitCount"`
+
+	// CommitSHA The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
+	CommitSHA string `json:"commitSHA"`
+
+	// LiveSince Since when every environment that follows main holds the merge; absent until one does, and for a merge nobody recorded the delivery of.
+	LiveSince *time.Time `json:"liveSince,omitempty"`
 }
 
 // Diff A change from one commit to another, up to the limits of a diff: at most 3000 files, 20000 lines and 4 MiB of hunks' text in all, 5000 lines and 1 MiB in one file, and 64 KiB in one line. Past them it lists what it left out rather than show it.
@@ -2473,6 +2526,19 @@ type QueuedCandidate struct {
 
 	// Since When it was built.
 	Since time.Time `json:"since"`
+}
+
+// RelatedIssue An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
+type RelatedIssue struct {
+	// Identifier Its organization's issue key and its number, such as ACME-17.
+	Identifier string `json:"identifier"`
+	Number     int    `json:"number"`
+
+	// Status Where an issue stands. Blocked means its work waits for something: a person or an agent sets it, and the next stage of a linked branch moves the issue on. Merged means its work is in main and waits for its delivery. Delivered, canceled and duplicate close it. An issue is a duplicate while it duplicates another, which its relation sets: a change to duplicate is refused with 400 status.duplicate.
+	Status IssueStatus `json:"status"`
+
+	// Title Its subject line, one line of Markdown.
+	Title string `json:"title"`
 }
 
 // Repository One of an organization's Git repositories, with what the viewer may do there. Every repository opens on main, its default branch, which nobody changes.

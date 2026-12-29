@@ -32,6 +32,7 @@ type ResolverRoot interface {
 	ArchivedBranch() ArchivedBranchResolver
 	Artifact() ArtifactResolver
 	Branch() BranchResolver
+	CommitBranch() CommitBranchResolver
 	Environment() EnvironmentResolver
 	Issue() IssueResolver
 	Mirror() MirrorResolver
@@ -493,6 +494,7 @@ type ComplexityRoot struct {
 		Author      func(childComplexity int) int
 		Branch      func(childComplexity int) int
 		Committer   func(childComplexity int) int
+		Landing     func(childComplexity int) int
 		Message     func(childComplexity int) int
 		Parents     func(childComplexity int) int
 		Push        func(childComplexity int) int
@@ -502,10 +504,27 @@ type ComplexityRoot struct {
 		Tree        func(childComplexity int) int
 	}
 
+	CommitApproval struct {
+		At func(childComplexity int) int
+		By func(childComplexity int) int
+	}
+
 	CommitBranch struct {
 		Archived func(childComplexity int) int
 		ID       func(childComplexity int) int
+		Issues   func(childComplexity int) int
 		Name     func(childComplexity int) int
+		Number   func(childComplexity int) int
+	}
+
+	CommitLanding struct {
+		Approvals   func(childComplexity int) int
+		At          func(childComplexity int) int
+		Branch      func(childComplexity int) int
+		By          func(childComplexity int) int
+		CommitCount func(childComplexity int) int
+		CommitSha   func(childComplexity int) int
+		LiveSince   func(childComplexity int) int
 	}
 
 	CommitPage struct {
@@ -2426,6 +2445,9 @@ type BranchResolver interface {
 	Description(ctx context.Context, obj *Branch) (*BranchDescription, error)
 	Environments(ctx context.Context, obj *Branch) ([]*Environment, error)
 	Issues(ctx context.Context, obj *Branch) ([]*BranchIssue, error)
+}
+type CommitBranchResolver interface {
+	Issues(ctx context.Context, obj *CommitBranch) ([]*RelatedIssue, error)
 }
 type EnvironmentResolver interface {
 	Objects(ctx context.Context, obj *Environment) ([]*EnvironmentObject, error)
@@ -4653,6 +4675,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Commit.Committer(childComplexity), true
+	case "Commit.landing":
+		if e.ComplexityRoot.Commit.Landing == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Commit.Landing(childComplexity), true
 	case "Commit.message":
 		if e.ComplexityRoot.Commit.Message == nil {
 			break
@@ -4696,6 +4724,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Commit.Tree(childComplexity), true
 
+	case "CommitApproval.at":
+		if e.ComplexityRoot.CommitApproval.At == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitApproval.At(childComplexity), true
+	case "CommitApproval.by":
+		if e.ComplexityRoot.CommitApproval.By == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitApproval.By(childComplexity), true
+
 	case "CommitBranch.archived":
 		if e.ComplexityRoot.CommitBranch.Archived == nil {
 			break
@@ -4708,12 +4749,67 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CommitBranch.ID(childComplexity), true
+	case "CommitBranch.issues":
+		if e.ComplexityRoot.CommitBranch.Issues == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitBranch.Issues(childComplexity), true
 	case "CommitBranch.name":
 		if e.ComplexityRoot.CommitBranch.Name == nil {
 			break
 		}
 
 		return e.ComplexityRoot.CommitBranch.Name(childComplexity), true
+	case "CommitBranch.number":
+		if e.ComplexityRoot.CommitBranch.Number == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitBranch.Number(childComplexity), true
+
+	case "CommitLanding.approvals":
+		if e.ComplexityRoot.CommitLanding.Approvals == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.Approvals(childComplexity), true
+	case "CommitLanding.at":
+		if e.ComplexityRoot.CommitLanding.At == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.At(childComplexity), true
+	case "CommitLanding.branch":
+		if e.ComplexityRoot.CommitLanding.Branch == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.Branch(childComplexity), true
+	case "CommitLanding.by":
+		if e.ComplexityRoot.CommitLanding.By == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.By(childComplexity), true
+	case "CommitLanding.commitCount":
+		if e.ComplexityRoot.CommitLanding.CommitCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.CommitCount(childComplexity), true
+	case "CommitLanding.commitSHA":
+		if e.ComplexityRoot.CommitLanding.CommitSha == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.CommitSha(childComplexity), true
+	case "CommitLanding.liveSince":
+		if e.ComplexityRoot.CommitLanding.LiveSince == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CommitLanding.LiveSince(childComplexity), true
 
 	case "CommitPage.commits":
 		if e.ComplexityRoot.CommitPage.Commits == nil {
@@ -16327,6 +16423,32 @@ type Commit {
   push: Push
   "The branch that brought it, live or archived; null when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good."
   branch: CommitBranch
+  "How it came into main; null while main doesn't hold it, and for a branch's head and a directory's latest commits, which come without it."
+  landing: CommitLanding
+}
+
+"How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first."
+type CommitLanding {
+  "When main moved."
+  at: Time!
+  "Who merged it, or pushed it to main; null once they are gone."
+  by: Actor
+  "The commit main came to: the merge commit, or the branch's head when it merged by a fast-forward."
+  commitSHA: String!
+  "The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good."
+  branch: CommitBranch
+  "How many commits main gained with it, its merge commit left out."
+  commitCount: Int!
+  "The approvals that counted at the head merged, the oldest first; none without a branch."
+  approvals: [CommitApproval!]!
+  "Since when every environment that follows main holds the merge; null until one does, and for a merge nobody recorded the delivery of."
+  liveSince: Time
+}
+
+"A review that approved a merge's head: whose, and when they submitted it."
+type CommitApproval {
+  by: Actor!
+  at: Time!
 }
 
 "The branch of a number, live or archived. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
@@ -16341,14 +16463,18 @@ type NumberedBranch {
   archived: Boolean!
 }
 
-"The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
+"The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
 type CommitBranch {
+  "Its running number in the repository."
+  number: Int!
   "The branch's ID, which outlives its name."
   id: ID!
   "Its name, without refs/heads/; an archived branch's name may belong to a live one by now."
   name: String!
   "Whether it is archived."
   archived: Boolean!
+  "The issues it works on that the viewer reads, those it fixes first, each by number; null for a branch's head and a directory's latest commits, which come without them."
+  issues: [RelatedIssue!] @visitor
 }
 
 "A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes."
@@ -17550,7 +17676,7 @@ type IssueRelation {
   createdAt: Time!
 }
 
-"The other issue of a relation."
+"An issue that something else names: the other issue of a relation, or one that the branch behind a commit works on."
 type RelatedIssue {
   number: Int!
   "Its organization's issue key and its number, such as ACME-17."
@@ -20999,20 +21125,56 @@ func (ec *executionContext) childFields_Commit(ctx context.Context, field graphq
 		return ec.fieldContext_Commit_push(ctx, field)
 	case "branch":
 		return ec.fieldContext_Commit_branch(ctx, field)
+	case "landing":
+		return ec.fieldContext_Commit_landing(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Commit", field.Name)
 }
 
+func (ec *executionContext) childFields_CommitApproval(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "by":
+		return ec.fieldContext_CommitApproval_by(ctx, field)
+	case "at":
+		return ec.fieldContext_CommitApproval_at(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CommitApproval", field.Name)
+}
+
 func (ec *executionContext) childFields_CommitBranch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
+	case "number":
+		return ec.fieldContext_CommitBranch_number(ctx, field)
 	case "id":
 		return ec.fieldContext_CommitBranch_id(ctx, field)
 	case "name":
 		return ec.fieldContext_CommitBranch_name(ctx, field)
 	case "archived":
 		return ec.fieldContext_CommitBranch_archived(ctx, field)
+	case "issues":
+		return ec.fieldContext_CommitBranch_issues(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type CommitBranch", field.Name)
+}
+
+func (ec *executionContext) childFields_CommitLanding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "at":
+		return ec.fieldContext_CommitLanding_at(ctx, field)
+	case "by":
+		return ec.fieldContext_CommitLanding_by(ctx, field)
+	case "commitSHA":
+		return ec.fieldContext_CommitLanding_commitSHA(ctx, field)
+	case "branch":
+		return ec.fieldContext_CommitLanding_branch(ctx, field)
+	case "commitCount":
+		return ec.fieldContext_CommitLanding_commitCount(ctx, field)
+	case "approvals":
+		return ec.fieldContext_CommitLanding_approvals(ctx, field)
+	case "liveSince":
+		return ec.fieldContext_CommitLanding_liveSince(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CommitLanding", field.Name)
 }
 
 func (ec *executionContext) childFields_CommitPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -38741,6 +38903,116 @@ func (ec *executionContext) fieldContext_Commit_branch(_ context.Context, field 
 	return fc, nil
 }
 
+func (ec *executionContext) _Commit_landing(ctx context.Context, field graphql.CollectedField, obj *Commit) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Commit_landing(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Landing, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *CommitLanding) graphql.Marshaler {
+			return ec.marshalOCommitLanding2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitLanding(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Commit_landing(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Commit",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CommitLanding(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CommitApproval_by(ctx context.Context, field graphql.CollectedField, obj *CommitApproval) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitApproval_by(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.By, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Actor) graphql.Marshaler {
+			return ec.marshalNActor2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐActor(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitApproval_by(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CommitApproval",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Actor(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CommitApproval_at(ctx context.Context, field graphql.CollectedField, obj *CommitApproval) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitApproval_at(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.At, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitApproval_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitApproval", field, false, false, "Time")
+}
+
+func (ec *executionContext) _CommitBranch_number(ctx context.Context, field graphql.CollectedField, obj *CommitBranch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitBranch_number(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Number, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitBranch_number(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitBranch", field, false, false, "Int")
+}
+
 func (ec *executionContext) _CommitBranch_id(ctx context.Context, field graphql.CollectedField, obj *CommitBranch) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -38808,6 +39080,226 @@ func (ec *executionContext) _CommitBranch_archived(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_CommitBranch_archived(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("CommitBranch", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _CommitBranch_issues(ctx context.Context, field graphql.CollectedField, obj *CommitBranch) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitBranch_issues(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.CommitBranch().Issues(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*RelatedIssue) graphql.Marshaler {
+			return ec.marshalORelatedIssue2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRelatedIssueᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CommitBranch_issues(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CommitBranch",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_RelatedIssue(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CommitLanding_at(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_at(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.At, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitLanding", field, false, false, "Time")
+}
+
+func (ec *executionContext) _CommitLanding_by(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_by(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.By, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *Actor) graphql.Marshaler {
+			return ec.marshalOActor2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐActor(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_by(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CommitLanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Actor(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CommitLanding_commitSHA(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_commitSHA(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CommitSha, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_commitSHA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitLanding", field, false, false, "String")
+}
+
+func (ec *executionContext) _CommitLanding_branch(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_branch(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Branch, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *CommitBranch) graphql.Marshaler {
+			return ec.marshalOCommitBranch2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitBranch(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_branch(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CommitLanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CommitBranch(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CommitLanding_commitCount(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_commitCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CommitCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_commitCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitLanding", field, false, false, "Int")
+}
+
+func (ec *executionContext) _CommitLanding_approvals(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_approvals(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Approvals, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*CommitApproval) graphql.Marshaler {
+			return ec.marshalNCommitApproval2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitApprovalᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_approvals(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CommitLanding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CommitApproval(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CommitLanding_liveSince(ctx context.Context, field graphql.CollectedField, obj *CommitLanding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CommitLanding_liveSince(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LiveSince, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CommitLanding_liveSince(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CommitLanding", field, false, false, "Time")
 }
 
 func (ec *executionContext) _CommitPage_commits(ctx context.Context, field graphql.CollectedField, obj *CommitPage) (ret graphql.Marshaler) {
@@ -84049,6 +84541,49 @@ func (ec *executionContext) _Commit(ctx context.Context, sel ast.SelectionSet, o
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "landing":
+			out.Values[i] = ec._Commit_landing(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var commitApprovalImplementors = []string{"CommitApproval"}
+
+func (ec *executionContext) _CommitApproval(ctx context.Context, sel ast.SelectionSet, obj *CommitApproval) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, commitApprovalImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CommitApproval")
+		case "by":
+			out.Values[i] = ec._CommitApproval_by(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "at":
+			out.Values[i] = ec._CommitApproval_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -84077,19 +84612,93 @@ func (ec *executionContext) _CommitBranch(ctx context.Context, sel ast.Selection
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("CommitBranch")
+		case "number":
+			out.Values[i] = ec._CommitBranch_number(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "id":
 			out.Values[i] = ec._CommitBranch_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "name":
 			out.Values[i] = ec._CommitBranch_name(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "archived":
 			out.Values[i] = ec._CommitBranch_archived(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "issues":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._CommitBranch_issues(ctx, field, obj)
+				})
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var commitLandingImplementors = []string{"CommitLanding"}
+
+func (ec *executionContext) _CommitLanding(ctx context.Context, sel ast.SelectionSet, obj *CommitLanding) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, commitLandingImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CommitLanding")
+		case "at":
+			out.Values[i] = ec._CommitLanding_at(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "by":
+			out.Values[i] = ec._CommitLanding_by(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "commitSHA":
+			out.Values[i] = ec._CommitLanding_commitSHA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "branch":
+			out.Values[i] = ec._CommitLanding_branch(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "commitCount":
+			out.Values[i] = ec._CommitLanding_commitCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "approvals":
+			out.Values[i] = ec._CommitLanding_approvals(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "liveSince":
+			out.Values[i] = ec._CommitLanding_liveSince(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -97421,6 +98030,30 @@ func (ec *executionContext) marshalNCommit2ᚖcobranchᚗdevᚋinternalᚋadapte
 	return ec._Commit(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNCommitApproval2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitApprovalᚄ(ctx context.Context, sel ast.SelectionSet, v []*CommitApproval) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNCommitApproval2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitApproval(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCommitApproval2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitApproval(ctx context.Context, sel ast.SelectionSet, v *CommitApproval) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "CommitApproval!")
+		return graphql.Null
+	}
+	return ec._CommitApproval(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNCommitPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitPage(ctx context.Context, sel ast.SelectionSet, v *CommitPage) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "CommitPage!")
@@ -101570,6 +102203,13 @@ func (ec *executionContext) marshalOCommitBranch2ᚖcobranchᚗdevᚋinternalᚋ
 	return ec._CommitBranch(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalOCommitLanding2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐCommitLanding(ctx context.Context, sel ast.SelectionSet, v *CommitLanding) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._CommitLanding(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalODeletedBranch2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐDeletedBranch(ctx context.Context, sel ast.SelectionSet, v *DeletedBranch) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -102648,6 +103288,25 @@ func (ec *executionContext) marshalORefUpdate2ᚕᚖcobranchᚗdevᚋinternalᚋ
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
 		return ec.marshalNRefUpdate2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRefUpdate(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalORelatedIssue2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRelatedIssueᚄ(ctx context.Context, sel ast.SelectionSet, v []*RelatedIssue) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNRelatedIssue2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐRelatedIssue(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {

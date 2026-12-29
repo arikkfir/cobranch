@@ -48,6 +48,7 @@ type Issues interface {
 	FollowBranches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (<-chan []issues.LinkedBranch, error)
 	OfBranch(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string) ([]issues.Link, error)
 	OfArchivedBranch(ctx context.Context, v issues.Viewer, orgID, repoID, branchID uuid.UUID) ([]issues.Link, error)
+	OfBranches(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error)
 	FollowBranchLinks(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string) (<-chan []issues.Link, error)
 	FollowArchivedBranchLinks(ctx context.Context, v issues.Viewer, orgID, repoID, branchID uuid.UUID) (<-chan []issues.Link, error)
 	Link(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string, number int, verb issues.Verb) (issues.Link, error)
@@ -688,10 +689,14 @@ func (a api) ListIssueRelations(ctx context.Context, req ListIssueRelationsReque
 	})
 }
 
+// relatedIssue is an issue that something else names, as the API shows it.
+func relatedIssue(i issues.RelatedIssue) RelatedIssue {
+	return RelatedIssue{Number: i.Number, Identifier: i.Identifier(), Title: i.Title, Status: IssueStatus(i.Status)}
+}
+
 // issueRelation is one of an issue's relations as the API shows it.
 func issueRelation(r issues.Relation) IssueRelation {
-	out := IssueRelation{Kind: IssueRelationKind(r.Kind), CreatedAt: r.CreatedAt.UTC(), Issue: RelatedIssue{Number: r.Issue.Number,
-		Identifier: r.Issue.Identifier(), Title: r.Issue.Title, Status: IssueStatus(r.Issue.Status)}}
+	out := IssueRelation{Kind: IssueRelationKind(r.Kind), CreatedAt: r.CreatedAt.UTC(), Issue: relatedIssue(r.Issue)}
 	if r.CreatedBy != nil {
 		out.CreatedBy = &Principal{Id: r.CreatedBy.ID, DisplayName: r.CreatedBy.DisplayName, Username: optional(r.CreatedBy.Username)}
 	}

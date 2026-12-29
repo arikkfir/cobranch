@@ -42,6 +42,7 @@ type Issues interface {
 	Branches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.LinkedBranch, error)
 	OfBranch(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string) ([]issues.Link, error)
 	OfArchivedBranch(ctx context.Context, v issues.Viewer, orgID, repoID, branchID uuid.UUID) ([]issues.Link, error)
+	OfBranches(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error)
 	Link(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string, number int, verb issues.Verb) (issues.Link, error)
 	Unlink(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string, number int) error
 	Relations(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.Relation, error)
@@ -225,11 +226,15 @@ func relationKindOf(k IssueRelationKind) issues.RelationKind {
 	return issues.RelationKind(strings.ToLower(string(k)))
 }
 
+// relatedIssue is an issue that something else names, as the API shows it.
+func relatedIssue(i issues.RelatedIssue) *RelatedIssue {
+	return &RelatedIssue{Number: i.Number, Identifier: i.Identifier(), Title: i.Title, Status: IssueStatus(strings.ToUpper(string(i.Status)))}
+}
+
 // issueRelation is one of an issue's relations as the API shows it.
 func issueRelation(r issues.Relation) *IssueRelation {
 	return &IssueRelation{Kind: IssueRelationKind(strings.ToUpper(string(r.Kind))), CreatedBy: issuePrincipal(r.CreatedBy), CreatedAt: r.CreatedAt.UTC(),
-		Issue: &RelatedIssue{Number: r.Issue.Number, Identifier: r.Issue.Identifier(), Title: r.Issue.Title,
-			Status: IssueStatus(strings.ToUpper(string(r.Issue.Status)))}}
+		Issue: relatedIssue(r.Issue)}
 }
 
 // issueArtifact is an artifact on an issue as the API shows it.

@@ -15649,6 +15649,53 @@ components:
           $ref: "#/components/schemas/Push"
         branch:
           $ref: "#/components/schemas/CommitBranch"
+        landing:
+          $ref: "#/components/schemas/CommitLanding"
+    CommitLanding:
+      type: object
+      description: >-
+        How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its
+        branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has
+        it, while main holds the commit.
+      required: [at, commitSHA, commitCount, approvals]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When main moved.
+        by:
+          description: Who merged it, or pushed it to main; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        commitSHA:
+          type: string
+          description: The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
+        branch:
+          description: The branch whose merge brought it; absent for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+          allOf:
+            - $ref: "#/components/schemas/CommitBranch"
+        commitCount:
+          type: integer
+          description: How many commits main gained with it, its merge commit left out.
+        approvals:
+          type: array
+          description: The approvals that counted at the head merged, the oldest first; none without a branch.
+          items:
+            $ref: "#/components/schemas/CommitApproval"
+        liveSince:
+          type: string
+          format: date-time
+          description: Since when every environment that follows main holds the merge; absent until one does, and for a merge nobody recorded the delivery of.
+    CommitApproval:
+      type: object
+      description: A review that approved a merge's head, with who submitted it and when.
+      required: [by, at]
+      properties:
+        by:
+          $ref: "#/components/schemas/Actor"
+        at:
+          type: string
+          format: date-time
     NumberedBranch:
       type: object
       description: >-
@@ -15673,12 +15720,17 @@ components:
     CommitBranch:
       type: object
       description: >-
-        The branch that brought a commit, live or archived: the one the push that first brought the commit brought it
-        to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived
-        one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's
-        commits, or when the branch was deleted for good.
-      required: [id, name, archived]
+        The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A
+        commit's branch is the one the push that first brought the commit brought it to, and its landing's the one
+        whose merge brought it into main. A live one is read at branches/{name}, an archived one at
+        archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a
+        tag's commits, or when the branch was deleted for good.
+      required: [number, id, name, archived]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository.
         id:
           type: string
           format: uuid
@@ -15689,6 +15741,13 @@ components:
         archived:
           type: boolean
           description: Whether it is archived.
+        issues:
+          type: array
+          description: >-
+            The issues it works on that the viewer reads, those it fixes first, each by number. Only the branches of a
+            commit read by itself, in a history or in a blame have them.
+          items:
+            $ref: "#/components/schemas/RelatedIssue"
     Person:
       type: object
       description: A commit's author or committer as the commit writes them.
@@ -15887,7 +15946,7 @@ components:
           description: Whether everyone who can read the issue may open it.
     RelatedIssue:
       type: object
-      description: The other issue of a relation.
+      description: An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
       required: [number, identifier, title, status]
       properties:
         number:

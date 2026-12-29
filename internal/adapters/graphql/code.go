@@ -132,11 +132,11 @@ func treeCommits(last code.TreeCommits) *TreeCommits {
 	return out
 }
 
-// blameOf is a file's blame as the schema shows it: each run with its commit, when a push recorded it.
-func blameOf(blame code.FileBlame) *Blame {
-	commits := make(map[string]*Commit, len(blame.Commits))
-	for _, c := range blame.Commits {
-		commits[c.SHA] = commit(c)
+// blameOf is a file's blame as the schema shows it: each run with its commit of list, when a push recorded it.
+func blameOf(blame code.FileBlame, list []*Commit) *Blame {
+	commits := make(map[string]*Commit, len(list))
+	for _, c := range list {
+		commits[c.Sha] = c
 	}
 	out := &Blame{CommitSha: blame.Commit, Path: blame.Path, Ranges: make([]*BlameRange, 0, len(blame.Ranges))}
 	for _, r := range blame.Ranges {
@@ -246,9 +246,7 @@ func commit(c code.Commit) *Commit {
 	}
 	out := &Commit{Sha: c.SHA, Tree: c.Tree, Parents: parents, Message: c.Message, Author: person(c.Author), Committer: person(c.Committer),
 		Signature: c.Signature, Annotations: mapAll(c.Annotations, annotation), Reviews: mapAll(c.Reviews, review)}
-	if c.Branch != nil {
-		out.Branch = &CommitBranch{ID: c.Branch.ID.String(), Name: c.Branch.Name, Archived: c.Branch.Archived}
-	}
+	out.Branch, out.Landing = commitBranch(c.Branch), commitLanding(c.Landing)
 	return out
 }
 

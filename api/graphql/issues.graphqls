@@ -360,7 +360,7 @@ type IssueRelation {
   createdAt: Time!
 }
 
-"The other issue of a relation."
+"An issue that something else names: the other issue of a relation, or one that the branch behind a commit works on."
 type RelatedIssue {
   number: Int!
   "Its organization's issue key and its number, such as ACME-17."

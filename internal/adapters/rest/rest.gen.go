@@ -4606,12 +4606,15 @@ type Commit struct {
 	// Author A commit's author or committer as the commit writes them.
 	Author Person `json:"author"`
 
-	// Branch The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
+	// Branch The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
 	Branch *CommitBranch `json:"branch,omitempty"`
 
 	// Committer A commit's author or committer as the commit writes them.
 	Committer Person `json:"committer"`
-	Message   string `json:"message"`
+
+	// Landing How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has it, while main holds the commit.
+	Landing *CommitLanding `json:"landing,omitempty"`
+	Message string         `json:"message"`
 
 	// Parents Its parents' names, in Git's order: history follows all of them, or the first alone, as asked.
 	Parents []string `json:"parents"`
@@ -4628,7 +4631,15 @@ type Commit struct {
 	Tree      string `json:"tree"`
 }
 
-// CommitBranch The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
+// CommitApproval A review that approved a merge's head, with who submitted it and when.
+type CommitApproval struct {
+	At time.Time `json:"at"`
+
+	// By Who did something, by its principal; a principal deleted since keeps only its ID.
+	By Actor `json:"by"`
+}
+
+// CommitBranch The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read at branches/{name}, an archived one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
 type CommitBranch struct {
 	// Archived Whether it is archived.
 	Archived bool `json:"archived"`
@@ -4636,8 +4647,38 @@ type CommitBranch struct {
 	// Id The branch's ID, which outlives its name.
 	Id openapi_types.UUID `json:"id"`
 
+	// Issues The issues it works on that the viewer reads, those it fixes first, each by number. Only the branches of a commit read by itself, in a history or in a blame have them.
+	Issues *[]RelatedIssue `json:"issues,omitempty"`
+
 	// Name Its name, without refs/heads/; an archived branch's name may belong to a live one by now.
 	Name string `json:"name"`
+
+	// Number Its running number in the repository.
+	Number int32 `json:"number"`
+}
+
+// CommitLanding How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has it, while main holds the commit.
+type CommitLanding struct {
+	// Approvals The approvals that counted at the head merged, the oldest first; none without a branch.
+	Approvals []CommitApproval `json:"approvals"`
+
+	// At When main moved.
+	At time.Time `json:"at"`
+
+	// Branch The branch whose merge brought it; absent for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+	Branch *CommitBranch `json:"branch,omitempty"`
+
+	// By Who merged it, or pushed it to main; absent once they are gone.
+	By *Actor `json:"by,omitempty"`
+
+	// CommitCount How many commits main gained with it, its merge commit left out.
+	CommitCount int `json:"commitCount"`
+
+	// CommitSHA The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
+	CommitSHA string `json:"commitSHA"`
+
+	// LiveSince Since when every environment that follows main holds the merge; absent until one does, and for a merge nobody recorded the delivery of.
+	LiveSince *time.Time `json:"liveSince,omitempty"`
 }
 
 // ConnectedApp An app a person let act as them through OAuth: what it may do (read; read and write; or read, write and run the installation), where (every organization of the person's, those they join later included, or only those listed), when they approved it and when it last acted.
@@ -6384,7 +6425,7 @@ type IssueRelation struct {
 	// CreatedBy Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 	CreatedBy *Principal `json:"createdBy,omitempty"`
 
-	// Issue The other issue of a relation.
+	// Issue An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
 	Issue RelatedIssue `json:"issue"`
 
 	// Kind How an issue relates to another, in its own words. related reads the same from both issues. The other issue names blocks as blocked_by, and duplicates as duplicated_by.
@@ -8256,7 +8297,7 @@ type RefUpdate struct {
 	OldSHA string `json:"oldSHA"`
 }
 
-// RelatedIssue The other issue of a relation.
+// RelatedIssue An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
 type RelatedIssue struct {
 	// Identifier Its organization's issue key and its number, such as ACME-17.
 	Identifier string `json:"identifier"`

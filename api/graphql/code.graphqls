@@ -1085,6 +1085,32 @@ type Commit {
   push: Push
   "The branch that brought it, live or archived; null when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good."
   branch: CommitBranch
+  "How it came into main; null while main doesn't hold it, and for a branch's head and a directory's latest commits, which come without it."
+  landing: CommitLanding
+}
+
+"How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first."
+type CommitLanding {
+  "When main moved."
+  at: Time!
+  "Who merged it, or pushed it to main; null once they are gone."
+  by: Actor
+  "The commit main came to: the merge commit, or the branch's head when it merged by a fast-forward."
+  commitSHA: String!
+  "The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good."
+  branch: CommitBranch
+  "How many commits main gained with it, its merge commit left out."
+  commitCount: Int!
+  "The approvals that counted at the head merged, the oldest first; none without a branch."
+  approvals: [CommitApproval!]!
+  "Since when every environment that follows main holds the merge; null until one does, and for a merge nobody recorded the delivery of."
+  liveSince: Time
+}
+
+"A review that approved a merge's head: whose, and when they submitted it."
+type CommitApproval {
+  by: Actor!
+  at: Time!
 }
 
 "The branch of a number, live or archived. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
@@ -1099,14 +1125,18 @@ type NumberedBranch {
   archived: Boolean!
 }
 
-"The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
+"The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A commit's branch is the one the push that first brought the commit brought it to, and its landing's the one whose merge brought it into main. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch)."
 type CommitBranch {
+  "Its running number in the repository."
+  number: Int!
   "The branch's ID, which outlives its name."
   id: ID!
   "Its name, without refs/heads/; an archived branch's name may belong to a live one by now."
   name: String!
   "Whether it is archived."
   archived: Boolean!
+  "The issues it works on that the viewer reads, those it fixes first, each by number; null for a branch's head and a directory's latest commits, which come without them."
+  issues: [RelatedIssue!] @visitor
 }
 
 "A principal's verdict on a commit, such as ci/build passing. It belongs to the commit, so every branch at that commit shows it; a commit holds at most one of each name, which only its principal changes."

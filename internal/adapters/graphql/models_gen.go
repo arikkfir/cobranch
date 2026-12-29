@@ -736,16 +736,32 @@ type Commit struct {
 	Push *Push `json:"push,omitempty"`
 	// The branch that brought it, live or archived; null when its first push moved no branch to it, as a tag's commits, or when the branch was deleted for good.
 	Branch *CommitBranch `json:"branch,omitempty"`
+	// How it came into main; null while main doesn't hold it, and for a branch's head and a directory's latest commits, which come without it.
+	Landing *CommitLanding `json:"landing,omitempty"`
 }
 
-// The branch that brought a commit, live or archived: the one the push that first brought the commit brought it to, where the conversation and the reviews behind it are. A live one is read by its name (Repository.branch), an archived one by its ID (Repository.archivedBranch).
-type CommitBranch struct {
-	// The branch's ID, which outlives its name.
-	ID string `json:"id"`
-	// Its name, without refs/heads/; an archived branch's name may belong to a live one by now.
-	Name string `json:"name"`
-	// Whether it is archived.
-	Archived bool `json:"archived"`
+// A review that approved a merge's head: whose, and when they submitted it.
+type CommitApproval struct {
+	By *Actor    `json:"by"`
+	At time.Time `json:"at"`
+}
+
+// How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its branch needn't be the one that held the commit first.
+type CommitLanding struct {
+	// When main moved.
+	At time.Time `json:"at"`
+	// Who merged it, or pushed it to main; null once they are gone.
+	By *Actor `json:"by,omitempty"`
+	// The commit main came to: the merge commit, or the branch's head when it merged by a fast-forward.
+	CommitSha string `json:"commitSHA"`
+	// The branch whose merge brought it; null for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+	Branch *CommitBranch `json:"branch,omitempty"`
+	// How many commits main gained with it, its merge commit left out.
+	CommitCount int `json:"commitCount"`
+	// The approvals that counted at the head merged, the oldest first; none without a branch.
+	Approvals []*CommitApproval `json:"approvals"`
+	// Since when every environment that follows main holds the merge; null until one does, and for a merge nobody recorded the delivery of.
+	LiveSince *time.Time `json:"liveSince,omitempty"`
 }
 
 // A page of history, nearest first.
@@ -2979,7 +2995,7 @@ type RefUpdate struct {
 	NewSha string `json:"newSHA"`
 }
 
-// The other issue of a relation.
+// An issue that something else names: the other issue of a relation, or one that the branch behind a commit works on.
 type RelatedIssue struct {
 	Number int `json:"number"`
 	// Its organization's issue key and its number, such as ACME-17.
