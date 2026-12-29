@@ -202,15 +202,15 @@ function logFindingsCard(list, first, at, whoIs, fail) {
       const page = await apiPage(next);
       rows.append(...page.data.findings.map(row));
       next = page.next;
-      if (!next) older.remove();
+      if (!next) more.remove();
     } catch (err) {
       fail(err);
     } finally {
       showReady(older);
     }
-  } });
+  } }), more = h("div", {}, older);
   return settingsCard({ title: "Since it turned public", about: "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why." },
-    findings.length ? rows : statusSentence("success", "circle-check", "Nothing found.", "No run's log has looked like it holds a secret since."), next ? h("div", {}, older) : null);
+    findings.length ? rows : statusSentence("success", "circle-check", "Nothing found.", "No run's log has looked like it holds a secret since."), next ? more : null);
 }
 
 // logFindingsNotice is the notice of a run of a public repository whose logs hold findings nobody decided yet, for
