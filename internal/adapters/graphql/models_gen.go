@@ -1719,7 +1719,7 @@ type IssueView struct {
 	// Who saved it; null for a built-in view, and once they are gone.
 	Owner      *IssuePrincipal      `json:"owner,omitempty"`
 	Definition *IssueViewDefinition `json:"definition"`
-	// Whether the viewer pinned it, which the Console shows under Issues in the sidebar.
+	// Whether the viewer pinned it, which the Console shows in the Issues menu.
 	Pinned bool `json:"pinned"`
 	// When it was saved; null for a built-in view.
 	CreatedAt *time.Time `json:"createdAt,omitempty"`

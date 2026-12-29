@@ -22,7 +22,7 @@ func (s *Service) WithNotifier(n live.Notifier) *Service {
 // FollowList sends the page of the organization's issues that req asks for, as List answers it, at once, then again
 // each time it changes (an issue created, changed, closed, assigned or deleted, a label renamed, the task or branch an
 // issue shows moving on, the view changed), until ctx ends or a read fails, and then closes the channel. The issue
-// lists and the sidebar follow it.
+// lists and the Issues menu follow it.
 func (s *Service) FollowList(ctx context.Context, v Viewer, orgID uuid.UUID, req ListRequest) (<-chan Page, error) {
 	pages, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (Page, error) {
 		page, err := s.List(ctx, v, orgID, req)
