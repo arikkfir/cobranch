@@ -240,7 +240,7 @@ Where each part of the sidebar, the top bar and the pane goes, the credit line a
 - **Crumbs** are at the head of the page, as a part of it. They and `document.title` have one writer, `recrumb` in `lib/layout.js`, which `nameCrumb` calls to name the last crumb alone. It takes the page it names, so a page that learns its name after the viewer left it renames neither the page shown nor the tab.
 - **Facets** replace tabs. `lib/tabs.js` keeps finding the tabs, their order and their counts, and draws facets. A facet is a link with `aria-current`, so each section keeps its address.
 - **On a phone the island's place is taken** by a header and a bar. The header has the island's ends, or inside a place the way back, which the crumbs give elsewhere. Beside it stands Sign in for whoever is signed out, since it returns to the page they read. The bar has the places but Artifacts, which the organization's menu holds there.
-- **The pane stays through Island,** opened by Cmd or Ctrl+J and by a button on the island, before the avatar, until every subject has its new place. The button keeps its room on a page without a conversation, so that the island is as wide on every page, and the keys do nothing there.
+- **The pane stays through Island,** opened by Cmd or Ctrl+J and by a button on the island, before the avatar, until every subject has its new place. A page without a conversation, such as one of the Console's own, hides the button (the owner, 2026-12-29). The button keeps its room there, so that the island is as wide on every page, takes no focus and is announced to nobody, and the keys do nothing. A conversation that the pane is pinned to is out of sight there too, and shows again on the next page that has one.
 
 ### Held requests
 

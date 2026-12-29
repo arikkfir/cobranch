@@ -156,7 +156,7 @@ export function lastOrganization() {
 // showConsolePage draws one of the Console's own pages (consolePages, pages/<part>.js) in the app shell, with the
 // island of the organization this browser opened last, or its first, or of none. Its module draws it into main from its
 // default export, given main, the route's parts after its own (rest) and that organization, and names it in the
-// breadcrumbs with its crumbs; the pane shows its subject, or says there is no conversation here.
+// breadcrumbs with its crumbs. The pane shows its subject, if it has one.
 export const showConsolePage = (part, rest) => showShellPage(consolePages.get(part), part, rest);
 
 // showShellPage draws module m's page in the app shell, as showConsolePage does, at the Console's path part, with
@@ -166,7 +166,6 @@ export async function showShellPage(m, part, rest, draw = m.default) {
   const org = await lastOrganization();
   const can = (p) => !!org && org.viewerPermissions.includes(p);
   const ctx = { org, rest, root: base + part };
-  const none = { key: "console:" + part, title: "", scope: "Nothing to follow on this page", chat: null };
-  const main = frame({ org, can, crumbs: crumbsOf(m, ctx), subject: subjectOf(m, ctx, none) });
+  const main = frame({ org, can, crumbs: crumbsOf(m, ctx), subject: subjectOf(m, ctx, null) });
   return draw({ main, rest, org });
 }

@@ -28,8 +28,7 @@ export async function showHome() {
   }
   const org = await lastOrganization();
   const can = (p) => !!org && org.viewerPermissions.includes(p);
-  const subject = me ? { key: "console:home", title: "", scope: "Nothing to follow on this page", chat: null } : null;
-  const main = frame({ org, can, crumbs: [{ label: "Home" }], subject });
+  const main = frame({ org, can, crumbs: [{ label: "Home" }], subject: null });
   const { el: failed, fail } = failure();
   const yours = home.yours.repositories.length || orgs.length
     ? group("Your repositories", "yoursAfter", home.yours, "yours", noneOfYours, fail) : null;

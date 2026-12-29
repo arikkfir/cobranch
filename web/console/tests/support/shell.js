@@ -8,8 +8,9 @@ import "./dom.js";
 export const app = document.createElement("div");
 document.body.append(app);
 document.getElementById = (id) => (id === "app" ? app : null);
-const stored = new Map();
-Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} }, addEventListener() {},
+const stored = new Map(), windowListeners = [];
+Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
+  addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
   matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
@@ -23,6 +24,9 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
     }
     disconnect() { delete this.el.append; }
   } });
+
+// tellWindow has the window's listeners hear event.
+export const tellWindow = (event) => windowListeners.filter(({ type, signal }) => type === event.type && !signal?.aborted).forEach(({ listener }) => listener(event));
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};

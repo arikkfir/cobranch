@@ -6,8 +6,7 @@
 //
 // A subject is { key, title, code, scope, chat, post, moderate, ask, pin, asks, placeholder, gone, at, note }: two pages whose
 // subjects have the same key share the conversation the pane shows; title names it in the header, in code type when
-// code is set, and scope says under it who sees it. chat is the REST API's path of its conversation, or null for a
-// page that has none; post and moderate are what the viewer may do there, and ask whether they may ask the
+// code is set, and scope says under it who sees it. chat is the REST API's path of its conversation; post and moderate are what the viewer may do there, and ask whether they may ask the
 // organization's agents there (the page's agents.assign, unless the subject says); pin false leaves the header without
 // its mode menu, for a subject the viewer may not pin (a visitor's); asks is the agent of an agent's
 // conversation, whose name heads the pane and which every thread asks; placeholder is the composer's text; gone shows
@@ -15,13 +14,12 @@
 // says, under the pane's empty state, what would start the subject's conversation; note, for a viewer who may not post,
 // says in the composer's place who may (a visitor's).
 
-import { conversation, noConversation } from "./chat.js";
+import { conversation } from "./chat.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
 import { iconButton } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
-import { conversationEmpty, conversationMessages } from "./ui/conversation.js";
 import { menuButton, menuItem } from "./ui/overlay.js";
 
 const openKey = "cobranch.pane";
@@ -69,13 +67,12 @@ export const leave = () => stop();
 
 let given = 0; // numbers the subjects pages give, so that one a page works out late never replaces a later page's
 
-// absent leaves a page without the pane, as a visitor's page is but for a branch's or an issue's: the toggles and the
-// pane hide, and the pane forgets its subject, until a page gives it one; whether it was open stays as the viewer left
-// it.
+// absent leaves a page without the pane, as one of the Console's own is, or a visitor's but for a branch's or an issue's:
+// the toggles, which keep their room (ui/shell.css), and the pane hide until a page gives it a subject. Whether it was
+// open, and what it is pinned to, stay as the viewer left them.
 function absent() {
   stop();
-  page = shownSubject = null;
-  pinned = false;
+  page = null;
   toggles.forEach((toggle) => { toggle.hidden = true; });
   pane.hidden = isAbsent = true;
 }
@@ -109,7 +106,7 @@ function give(subject, ask) {
     }
     page = s;
     if (!pinned || !shownSubject) shownSubject = s;
-    if (s.chat && /^#(thread|message)-/.test(location.hash)) return openLinked();
+    if (/^#(thread|message)-/.test(location.hash)) return openLinked();
     if (!pane.hidden) draw();
     // A conversation drawn already forgets the message a link named, once the address names none.
     drawn?.el?.reveal();
@@ -148,10 +145,6 @@ function draw() {
   drawn = { key: s.key, stop: signal };
   const body = h("div", { class: "app-pane-body" });
   pane.replaceChildren(header(s), body);
-  if (!s.chat) {
-    draft = null;
-    return void body.append(conversationMessages(conversationEmpty(noConversation(s))));
-  }
   conversation(s, signal.signal).then((el) => {
     if (signal.signal.aborted) return;
     body.replaceWith(el);
