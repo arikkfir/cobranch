@@ -33,11 +33,11 @@ const subjects = {
   "an archived branch": (can) => archivedSubject(org, repo, path, {}, { id: "b1", name: "older", number: 400 }, can),
   issue: (can) => issueSubject(org, 42, "ACME-42", can),
 };
-for (const chat of ["/orgs/acme/conversation", path + "/conversation", "/orgs/acme/agents/a1/conversation", "/orgs/acme/issues/42/chat", path + "/archived-branches/b1/chat", ...["faster", "main"].map((name) => path + "/branches/" + name + "/chat")]) {
+for (const chat of ["/orgs/acme/conversation", path + "/conversation", "/orgs/acme/agents/a1/conversation", "/orgs/acme/issues/42/chat", path + "/archived-branches/b1/chat", ...["faster", "slower", "main"].map((name) => path + "/branches/" + name + "/chat")]) {
   answers[chat] = { threads: [], updatesCursor: "c1" };
   answers[chat + "/threads"] = { id: "t1", version: 1, createdAt: "2026-12-29T09:00:00Z", messages: [] };
 }
-Object.assign(answers, { [path + "/branches/faster"]: { name: "faster", number: 419 }, [path + "/branches/main"]: { name: "main", number: 1 }, "/orgs/acme/members": { members: [] } });
+Object.assign(answers, { [path + "/branches/faster"]: { name: "faster", number: 419 }, [path + "/branches/slower"]: { name: "slower", number: 420 }, [path + "/branches/main"]: { name: "main", number: 1 }, "/orgs/acme/members": { members: [] } });
 
 let posted = []; // the messages posted: where, and what
 let release = null; // what lets the next post be answered, while one is held
@@ -417,6 +417,41 @@ test("whoever writes goes on writing as the bar and the conversation take each o
   assert.equal(isWriting(), false);
   await show(subjects.organization(everything));
   text().value = "";
+});
+
+test("whoever closes a branch's conversation that was open first goes on in the bar", async (t) => {
+  const slower = () => Object.assign(branchSubject(org, repo, path, {}, "slower", everything), { placement: "beside" });
+  for (const { name, again } of [{ name: "at once", again: 0 }, { name: "and after its page drew itself again", again: 1 }]) {
+    await t.test(name, async () => {
+      await show(slower());
+      await settled();
+      for (let count = 0; count < again; count++) await show(slower());
+      composer().value = "Half a thought";
+      composer().focus();
+      const answer = hold(path + "/branches/slower", 1);
+      pressConversationKeys();
+      assert.deepEqual([bar().hidden, bar().inert, mark(), text().value, isWriting()], [false, false, "#420 everyone who reads it", "Half a thought", true]);
+      answer();
+      text().value = "";
+      setOpen(true);
+    });
+  }
+  await t.test("where they hear why what they sent didn't go", async () => {
+    await show(slower());
+    await settled();
+    statuses[path + "/branches/slower/chat/threads"] = 403;
+    release = Promise.withResolvers();
+    composer().value = "Why?";
+    composer().closest("form").requestSubmit();
+    const answer = hold(path + "/branches/slower", 1);
+    pressConversationKeys();
+    release.resolve();
+    await settled();
+    answer();
+    assert.deepEqual([notice(), text().value], ["It didn’t send: Refused. Your words are still here.", "Why?"]);
+    text().value = "";
+    setOpen(true);
+  });
 });
 
 test("its draft is the conversation's, which has its own by subject", async () => {

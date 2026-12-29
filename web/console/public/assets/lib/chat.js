@@ -112,17 +112,41 @@ const changeHint = "Ask about this change: why, what else it touches, what it ri
 // who wrote the branch's head, who resolves the review comments on it too: a page that read the branch passes it, and
 // the host learns it from the branch it asks for as it opens, with the number that its readers know the branch by.
 export function branchSubject(org, repo, path, at, name, can, headAuthorID) {
-  const chat = path + "/branches/" + encodeURIComponent(name) + "/chat";
-  const s = { key: "branch:" + org.slug + "/" + repo.slug + "/" + name, title: name, code: true, scope: "Everyone on the branch, agents included", chat, at,
+  const chat = path + "/branches/" + encodeURIComponent(name) + "/chat", key = "branch:" + org.slug + "/" + repo.slug + "/" + name;
+  const s = { key, title: name, code: true, scope: "Everyone on the branch, agents included", chat, at,
     post: can("messages.post"), moderate: can("messages.moderate"), headAuthorID, placeholder: "Message the branch",
     none: can("messages.post") ? "Start a thread here, or on lines of a file from its page on this branch." : readOnlyBranchChat,
-    readers: everyoneWhoReads("this branch", name), hint: name === "main" ? "Ask about main, or give an agent work" : changeHint,
+    readers: everyoneWhoReads("this branch", branchNumbers.get(key) ?? name), hint: name === "main" ? "Ask about main, or give an agent work" : changeHint,
     gone: () => api("GET", path + "/branches/" + encodeURIComponent(name)).then((b) => {
       s.headAuthorID = headAuthorOf(b);
-      if (name !== "main" && b.number) s.readers.name = "#" + b.number;
+      if (name !== "main" && b.number) branchNumbers.set(key, s.readers.name = "#" + b.number);
       return false;
     }, (err) => err.status === 404 ? true : Promise.reject(err)) };
   return s;
+}
+
+// branchNumbers are the numbers of the branches read, by their subjects' keys, for the next subject of each.
+const branchNumbers = new Map();
+
+// goneAnswers are whether the subjects that have to ask are gone, as a branch's does, by their keys: { asker, isGone, read },
+// the last subject that asked, what was answered last, undefined before the first answer, and the read that asks now.
+const goneAnswers = new Map();
+// askGone asks whether s is gone.
+function askGone(s) {
+  if (typeof s.gone !== "function") return !!s.gone;
+  const answer = { asker: s, isGone: goneAnswers.get(s.key)?.isGone };
+  goneAnswers.set(s.key, answer);
+  const answered = (isGone) => Object.assign(answer, { isGone, read: null });
+  return answer.read = s.gone().then((isGone) => answered(isGone).isGone, (err) => { answered(false); throw err; }); // the API says so to whoever writes there all the same
+}
+// goneOf is whether s is gone as far as anyone was told, the conversation or the ask bar, undefined where nobody was. Unless
+// s asked already, it asks, and tells answered.
+export function goneOf(s, answered) {
+  if (typeof s.gone !== "function") return !!s.gone;
+  if (goneAnswers.get(s.key)?.asker !== s) askGone(s);
+  const { isGone, read } = goneAnswers.get(s.key);
+  read?.then(answered, answered);
+  return isGone;
 }
 
 // headAuthorOf is the principal who wrote a branch's head, undefined when its author is nobody Cobranch knows.
@@ -580,7 +604,11 @@ export function threadBoard(s, o) {
       if (draft.agent) picker?.pick(draft.agent);
     }
     if (!signal.aborted) writers.set(drafts, (writers.get(drafts) ?? new Map()).set(threadID, writer));
-    signal.addEventListener("abort", () => { if (isOpen() && !busy) leave(drafts.get(threadID), written()); });
+    signal.addEventListener("abort", () => {
+      if (isOpen() && !busy) leave(drafts.get(threadID), written());
+      const own = writers.get(drafts);
+      if (own?.get(threadID) === writer) own.delete(threadID); // or it, and what it draws, would stay as long as the drafts do
+    });
     // fill writes words but once, as a page's button pressed twice has it.
     const fill = (words) => {
       if (!text.value.endsWith(words)) text.value = joined(text.value.trimEnd(), words);
@@ -638,7 +666,7 @@ export function threadBoard(s, o) {
 export async function conversation(s, signal, drafts) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
-    typeof s.gone === "function" ? s.gone() : !!s.gone]);
+    askGone(s)]);
   if (!page) return conversationGone();
   if (signal.aborted) return null; // which leaves the drafts to the next
   const post = s.post && !gone, moderate = s.moderate && !gone;

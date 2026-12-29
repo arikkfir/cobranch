@@ -7,7 +7,7 @@
 // words it takes (lib/conversationhost.js show), and it hands the host its draft, and what it started.
 
 import { api } from "./api.js";
-import { threadBoard } from "./chat.js";
+import { goneOf, threadBoard } from "./chat.js";
 import { enterThread, setAskBar } from "./conversationhost.js";
 import { h, putChildren } from "./dom.js";
 import { closeMenuIn } from "./menu.js";
@@ -51,21 +51,6 @@ export const isWritingInAskBar = () => !!subject && drawn?.key === subject.key &
 
 // mayStart is whether the viewer may start a thread in s's conversation, as its composer lets them (lib/chat.js).
 const mayStart = (s) => s.post && (!s.asks || s.ask);
-
-// goneAnswers are whether a subject is gone, for one that has to ask (a branch's), once each: undefined until it knows.
-const goneAnswers = new WeakMap();
-// goneOf is whether s is gone, undefined for one that asks, which then calls answered once it knows.
-function goneOf(s, answered) {
-  if (typeof s.gone !== "function") return !!s.gone;
-  if (!goneAnswers.has(s)) {
-    goneAnswers.set(s, undefined);
-    s.gone().catch(() => false).then((gone) => { // the API says so to whoever writes there all the same
-      goneAnswers.set(s, gone);
-      answered();
-    });
-  }
-  return goneAnswers.get(s);
-}
 
 // show has the bar take the words of s's conversation, whose drafts it shares, or none (null). Until the page's subject
 // is known (undefined), and while a branch says whether it is gone, the bar stays with the one it names, and takes no
