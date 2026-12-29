@@ -12,10 +12,11 @@
   --layer-page-header: 3; /* what stays at the top of a page */
   --layer-panel: 4; /* a panel that lies over a narrow window's page */
   --layer-conversation: 5;
-  --layer-scrim: 6; /* what dims the page behind a phone's sidebar */
-  --layer-sidebar: 7;
-  --layer-popover: 8;
-  --layer-progress: 9; /* the line that says a page is loading */
+  --layer-island: 6; /* the island, and the phone's bars, over whatever scrolls under them */
+  --layer-scrim: 7; /* what dims the page behind a phone's sidebar */
+  --layer-sidebar: 8;
+  --layer-popover: 9;
+  --layer-progress: 10; /* the line that says a page is loading */
 }
 
 /* Menu: rows to do, to go to or to choose from, under the button that opens it. What opens it sets how high it can be,
