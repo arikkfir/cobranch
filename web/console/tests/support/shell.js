@@ -61,7 +61,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: change, sig
   if (headers["If-None-Match"]) {
     await new Promise((resolve, reject) => {
       waits.set(path, resolve);
-      signal.addEventListener("abort", () => reject(signal.reason));
+      signal.addEventListener("abort", () => { if (waits.get(path) === resolve) waits.delete(path); reject(signal.reason); });
     });
   } else asked.push(path);
   if (method !== "GET") sent.push([method, path, change && JSON.parse(change)]);

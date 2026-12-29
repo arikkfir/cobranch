@@ -157,6 +157,7 @@ test("an invitation starts with the role that members do, and says what the pick
 
 test("the page follows its members, invitations and requests, and holds no request open for the roles", async () => {
   await members();
+  await settled();
   assert.deepEqual(["/members", "/invitations", "/join-requests", "/roles"].map((list) => change("/orgs/acme" + list)), [true, true, true, false]);
 });
 
