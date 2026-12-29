@@ -96,7 +96,7 @@ test("a page opens at the anchor its address names, once", async (t) => {
 
 test("the heading that an address names wins over the place its page was left at", () => {
   location.hash = "#usage";
-  history.state = { place: { scrollTop: 200, atEnd: false } };
+  history.state = { place: { scrollTop: 200, atEnd: false, pageCounts: {} } };
   arrive();
   new ScrolledPage().scrollTo({ top: 200 });
   const { frame, asked } = documentIn({});

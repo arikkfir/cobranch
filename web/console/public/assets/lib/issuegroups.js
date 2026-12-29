@@ -15,6 +15,7 @@ import { api, apiPage } from "./api.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
 import { burstMillis } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
+import { keepPageCount, keptPageCount } from "./place.js";
 import { pageCovered } from "./popovers.js";
 import { config, follows } from "./state.js";
 
@@ -29,7 +30,7 @@ const firstLeafCount = 4;
 // the groups are (lib/state.js follows). selectedClass is the class of a selected issue's
 // element.
 export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, followKind = "lists", ...options }) {
-  const t = { ...options, selection, onSelect, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
+  const t = { ...options, scroller, selection, onSelect, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
   // The observer watches each group's box, to read and follow the group while it is in sight, and its last issue, to
   // read its next page. A board reads ahead in what scrolls it. In the page a group waits until it shows: each one in
   // sight holds a request open.
@@ -114,7 +115,8 @@ async function idle(t, signal) {
 export const stopGroups = (t) => t.stop?.abort();
 
 // placeLeaves makes wanted, by key, the groups t shows, once their boxes are drawn: it drops the others and reads and
-// follows those in sight. With first, it answers once the first groups' issues have shown.
+// follows those in sight. With first, it answers once the first groups' issues have shown, and those that the reader of a
+// page that goes back to its place had read in each: read later, they would come in above that place, or not at all.
 export async function placeLeaves(t, wanted, first) {
   for (const [key, leaf] of t.leaves) if (!wanted.has(key)) leaf.stop.abort();
   t.leaves = wanted;
@@ -124,7 +126,11 @@ export async function placeLeaves(t, wanted, first) {
     tend(t, leaf);
   }
   markSelection(t);
-  if (first) await Promise.all([...wanted.values()].filter((leaf) => isOpen(t, leaf)).slice(0, firstLeafCount).map((leaf) => loadMore(t, leaf)));
+  if (!first) return;
+  // What scrolls by itself opens at its top.
+  const readCountOf = (leaf) => t.scroller ? 0 : keptPageCount(firstPath(t, leaf));
+  const open = [...wanted.values()].filter((leaf) => isOpen(t, leaf));
+  await Promise.all(open.map((leaf, i) => loadPages(t, leaf, Math.max(i < firstLeafCount ? 1 : 0, readCountOf(leaf)))));
 }
 
 // isOpen is whether a group shows its issues: it holds some, and the viewer didn't close it, nor the group it is in.
@@ -179,14 +185,23 @@ function tend(t, leaf) {
 // apiPathOf is the API's path of a page's address, as a layout follows it.
 const apiPathOf = (at) => (at.startsWith("/") ? at : at.slice(new URL(config.restURL + "/v1", location.href).href.length));
 
+// firstPath is the API's path of a group's first page, which names the group whatever draws it.
+const firstPath = (t, leaf) => leafPath(t.org, t.shown, leaf.values, optionsOf(t), pageSize);
+
+// loadPages reads a group's pages until it has count of them, or its last one, or a read fails.
+async function loadPages(t, leaf, count) {
+  while (leaf.pages.length < count && (leaf.next || !leaf.loaded) && !leaf.paused && !leaf.stop.signal.aborted) await loadMore(t, leaf);
+}
+
 // loadMore reads a group's next page, its first while it has none, adds its issues, and follows every page it read. A
 // read that fails says why, and the group reads again after a pause that grows, while it is open and in sight.
 function loadMore(t, leaf) {
   if (leaf.loading || leaf.paused || (leaf.loaded && !leaf.next) || leaf.stop.signal.aborted) return leaf.loading;
-  const at = leaf.next || leafPath(t.org, t.shown, leaf.values, optionsOf(t), pageSize);
+  const at = leaf.next || firstPath(t, leaf);
   leaf.loading = apiPage(at).then((page) => {
     if (leaf.stop.signal.aborted) return;
     leaf.pages.push([apiPathOf(at), page.tag]);
+    keepPageCount(firstPath(t, leaf), leaf.pages.length);
     leaf.next = page.next;
     leaf.loaded = true;
     leaf.delay = 1000;
@@ -227,7 +242,7 @@ async function followLeaf(t, leaf) {
 async function refreshLeaf(t, leaf, delay, signal) {
   const pages = [];
   const issues = [];
-  let at = leafPath(t.org, t.shown, leaf.values, optionsOf(t), pageSize);
+  let at = firstPath(t, leaf);
   let next = null;
   try {
     for (let n = 0; n < Math.max(1, leaf.pages.length) && at; n++) {

@@ -99,7 +99,7 @@ const { repoPages } = await import("../public/assets/lib/assets.js");
 const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { foldedFiles } = await import("../public/assets/lib/folds.js");
-const { readsEnd } = await import("../public/assets/lib/place.js");
+const { keepPageCount, keptPageCount, readsEnd, settle } = await import("../public/assets/lib/place.js");
 const { go, redirect, render, show } = await import("../public/assets/lib/router.js");
 let sections; // answers what a branch's page shows, each time it draws
 let drawnCount = 0; // how many times a branch's page drew
@@ -412,6 +412,31 @@ test("a page that goes back to its place goes to the part its address names once
       await c.then?.();
       assert.equal(scrolled.scrollTop, c.want);
       assert.equal(scrolled.style.overflowAnchor, "", "the browser holds still what shows");
+    });
+  }
+});
+
+// A list that reads on as it scrolls asks how far its reader had read it, before it shows (lib/issuegroups.js).
+test("a page that goes back to its place knows how much its reader had read of its lists", async (t) => {
+  const page = "/acme/web/branches/x", away = () => linked("/acme/web/commits");
+  const cases = [
+    { name: "on Back", moves: [away, () => stepped(-1)], want: 3 },
+    { name: "read once the page stood still", moves: [() => mock.timers.tick(400), () => keepPageCount("/issues", 4), () => mock.timers.tick(400), () => cameTo("/acme/web/commits"), () => stepped(-1)], want: 4 },
+    { name: "after a move to a part of it, which draws nothing", moves: [() => cameTo(page + "#reviews"), settle, away, () => stepped(-1)], want: 3 },
+    { name: "but not by a link to it", moves: [away, () => linked(page)], want: 0 },
+    { name: "nor as it draws again once it is back", moves: [away, () => stepped(-1), settle, async () => { render(); await drawn(); }], want: 0 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      let count = null;
+      await loaded(page, () => {
+        count = keptPageCount("/issues");
+        return [part("reviews")];
+      });
+      keepPageCount("/issues", 3);
+      scrolled.scrollTo({ top: 700 });
+      for (const move of c.moves) await move();
+      assert.equal(count, c.want);
     });
   }
 });

@@ -7,7 +7,8 @@
 // after an action on it, is no arrival, and doesn't take the reader back to it.
 //
 // The place is in the entry that the browser's history has for the address (history.state), so whoever writes over that
-// entry keeps its state.
+// entry keeps its state. With it is how much the page had read of each list that reads on as it scrolls, or a page that
+// opens would end above the place.
 //
 // Other fragments are others' to open: a message's and a thread's (lib/pane.js, lib/diff.js), a file's lines (lib/code.js)
 // and a rendered document's heading (lib/markdown.js), none of which is a part of the page by its ID alone.
@@ -25,11 +26,12 @@ const keepIntervalMillis = 400;
 
 // arrival is the reader's last move to an address: the Console's first load, a link, Back, Forward or a redirect. A
 // module that opens what an address names keeps the arrival it did so in, to do it once in each. settled is whether the
-// page has stopped going to its part or to its place; place is where it was left, how far it was scrolled (scrollTop) and
-// whether its end showed (atEnd), or null when it is new to the reader, or once it goes to its part.
+// page has stopped going to its part or to its place; place is where it was left: how far it was scrolled (scrollTop),
+// whether its end showed (atEnd), and how many pages it had read of each of its lists, by the list's path in the API
+// (pageCounts). It is null when the page is new to the reader, or once it goes to its part.
 export let arrival = { settled: true, place: null };
-// page is the page the shell shows: its main element, and its address when it opened, without the fragment; null from
-// an arrival until its page opens.
+// page is the page the shell shows: its main element, its address when it opened, without the fragment, and its lists'
+// pageCounts; null from an arrival until its page opens.
 let page = null;
 // keepTimer is the timer that keeps the place, 0 while nothing of it changed since it was kept.
 let keepTimer = 0;
@@ -65,8 +67,17 @@ export function keepPlace() {
   clearTimeout(keepTimer);
   keepTimer = 0;
   if (!page || !arrival.settled || !shows(page.main)) return;
-  history.replaceState({ ...history.state, place: { scrollTop: scrollTop(), atEnd: endShows() } }, "");
+  history.replaceState({ ...history.state, place: { scrollTop: scrollTop(), atEnd: endShows(), pageCounts: page.pageCounts } }, "");
 }
+
+// keepPageCount keeps, with the place, that the page has read count pages of its list at path, and keptPageCount is how
+// many it had read when the reader left it: 0 for a page that isn't going back to its place.
+export function keepPageCount(path, count) {
+  if (!page) return;
+  page.pageCounts[path] = count;
+  keepPlaceSoon();
+}
+export const keptPageCount = (path) => (goesBack() && arrival.place.pageCounts[path]) || 0;
 
 // arrive says that the reader moved to the address shown, whose page isn't drawn yet: the one before it, which may still
 // show, is no longer where they are.
@@ -145,13 +156,13 @@ function toPlace(place) {
   return { go, left };
 }
 
-// openAtPlace opens the page that draws into main. The page of an arrival opens at the part its address names, or at the
-// place it was left at, and goes there again as it grows, until the reader scrolls or settleMillis pass since it drew.
-// With both, it opens at the place until the part shows, which a page that changed since may no longer have. It answers
-// whether the page is at its part already.
-export function openAtPlace(main) {
+// openAtPlace opens the page that draws into main, which has read pageCounts of its lists. The page of an arrival opens at
+// the part its address names, or at the place it was left at, and goes there again as it grows, until the reader scrolls
+// or settleMillis pass since it drew. With both, it opens at the place until the part shows, which a page that changed
+// since may no longer have. It answers whether the page is at its part already.
+export function openAtPlace(main, pageCounts = {}) {
   stopWatching();
-  page = { main, address: addressOfPage() };
+  page = { main, address: addressOfPage(), pageCounts };
   if (arrival.settled) return false;
   let timer = 0;
   const sizes = new ResizeObserver(() => go());
@@ -186,7 +197,7 @@ export function openAtPlace(main) {
 // move within it, which draws nothing. A move to another page, or to anything else, has the page drawn.
 export function goToPlace() {
   if (!page || page.address !== addressOfPage()) return false;
-  const { main } = page;
+  const { main, pageCounts } = page;
   arrive();
-  return openAtPlace(main);
+  return openAtPlace(main, pageCounts);
 }

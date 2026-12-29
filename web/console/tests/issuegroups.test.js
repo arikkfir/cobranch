@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
+import { ScrolledPage } from "./support/scrolledpage.js";
 
 // elementOf is an element that a layout draws, of the issue of number where it is one's.
 function elementOf(tagName, number = null) {
@@ -36,6 +37,7 @@ globalThis.IntersectionObserver = class {
 const setInSight = (target, isIntersecting) => sights.get(target)([{ target, isIntersecting }]);
 
 const { h } = await import("../public/assets/lib/dom.js");
+const { arrive, keepPlace, openAtPlace, settle } = await import("../public/assets/lib/place.js");
 const { showPopover } = await import("../public/assets/lib/popovers.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, putChildren, showGroups, shownNumbers } = await import("../public/assets/lib/issuegroups.js");
@@ -324,6 +326,79 @@ test("a change waits for a menu of the page, and for none of the shell's", async
         menu.remove();
         layout.stop.abort();
       }
+    });
+  }
+});
+
+// pagedAPI is the REST API of a view whose groups hold as many issues as counts says, by their value, a page at a time.
+// A read that waits for a change waits for good. It answers the other reads of issues, each as its group's value and how
+// many of the group's issues come before the page.
+function pagedAPI(counts) {
+  const reads = [];
+  globalThis.fetch = async (address) => {
+    const url = new URL(address), group = url.searchParams.get("group");
+    if (url.searchParams.has("waitSeconds")) return new Promise(() => {});
+    if (url.pathname.endsWith("/groups")) return Response.json({ count: Object.values(counts).reduce((sum, count) => sum + count) }, { headers: { ETag: '"1"' } });
+    const [from, limit] = ["cursor", "limit"].map((name) => Number(url.searchParams.get(name)));
+    reads.push(group + " " + from);
+    const first = 1000 * Object.keys(counts).indexOf(group) + from + 1;
+    url.searchParams.set("cursor", from + limit);
+    return Response.json({ issues: Array.from({ length: Math.min(limit, counts[group] - from) }, (_, i) => issue(first + i)) },
+      { headers: { ETag: '"1"', ...(from + limit < counts[group] ? { Link: `<${url}>; rel="next"` } : {}) } });
+  };
+  return reads;
+}
+
+// The place itself is lib/place.js's, whose tests open whole pages.
+test("a table shows as much of each group as its reader had read of it, once they go back to its page", async (t) => {
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+  document.body.constructor.prototype.getClientRects = () => [{}];
+  const counts = { triage: 1, backlog: 1, todo: 1, in_progress: 1, done: 60 };
+  const sync = (layout, first) => {
+    const wanted = new Map();
+    layout.root.append(...Object.entries(counts).map(([value, count]) => leafOf(layout, wanted, [value], count).box));
+    return placeLeaves(layout, wanted, first);
+  };
+  const firstReads = ["triage 0", "backlog 0", "todo 0", "in_progress 0"]; // a layout's, before it shows
+  const cases = [
+    { name: "a table", wantReads: [...firstReads, "in_review 0", "in_review 50", "in_review 100", "done 0", "done 50"] },
+    { name: "a table with a group that holds fewer issues by then", inReviewCount: 40, wantReads: [...firstReads, "in_review 0", "done 0", "done 50"] },
+    { name: "a table, but not by a link to its page", linked: true, wantReads: firstReads },
+    { name: "a board, whose groups scroll in it", scroller: elementOf("div"), wantReads: firstReads },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      counts.in_review = 170;
+      const reads = pagedAPI(counts);
+      // opened is the layout once its page shows, whose address's entry in the history has state.
+      const opened = async (state) => {
+        reads.length = 0;
+        globalThis.history = { state, replaceState(next) { this.state = structuredClone(next); } };
+        const main = h("main", {});
+        new ScrolledPage();
+        arrive();
+        openAtPlace(main);
+        const { t: layout } = layoutOf({ scroller: c.scroller, sync });
+        main.append(layout.root);
+        document.body.replaceChildren(main);
+        await showGroups(layout, { ...shown, groupBy: ["status"] }, "");
+        return layout;
+      };
+      const left = await opened(null);
+      for (const [value, readCount] of [["in_review", 150], ["done", 60]]) {
+        const leaf = left.leaves.get(value);
+        while (leaf.items.size < readCount) {
+          setInSight(leaf.box.lastElementChild ?? leaf.box, true);
+          await until(() => !leaf.loading, "the group's next page is read");
+        }
+      }
+      settle();
+      keepPlace();
+      left.stop.abort();
+      counts.in_review = c.inReviewCount ?? 170;
+      const back = await opened(c.linked ? null : history.state);
+      assert.deepEqual(reads.toSorted(), c.wantReads.toSorted());
+      back.stop.abort();
     });
   }
 });
