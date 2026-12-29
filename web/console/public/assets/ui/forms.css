@@ -54,9 +54,13 @@
 .form-field-help { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .form-field-help:empty { display: none; }
 .form-field-error { color: var(--color-status-danger-fg); }
+/* Fields side by side, and what is said of them all. */
+.form-row { display: flex; flex-wrap: wrap; gap: var(--space-16) var(--space-12); }
+.form-row > .form-field { flex: 1 1 200px; }
+.form-row > .form-field-help { flex-basis: 100%; margin: calc(var(--space-6) - var(--space-16)) 0 0; }
 
-/* Search field: words to find in what the page shows, on bg/canvas. Its x shows once it holds some. */
-.search-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; border-radius: var(--radius-full); background-color: var(--color-bg-surface); outline: 1px solid transparent; outline-offset: -1px; color: var(--color-fg-subtle); cursor: text; }
+/* Search field: words to find in what the page shows, on bg/canvas, or on --search-ground where that is what it stands on. Its x shows once it holds some. */
+.search-field { display: flex; align-items: center; gap: var(--space-8); min-width: 0; border-radius: var(--radius-full); background-color: var(--search-ground, var(--color-bg-surface)); outline: 1px solid transparent; outline-offset: -1px; color: var(--color-fg-subtle); cursor: text; }
 .search-field:hover { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
 .search-field:has(> input:focus-visible) { background-image: none; outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
 .search-field-m { height: var(--size-control-md); padding: 0 var(--space-14); }

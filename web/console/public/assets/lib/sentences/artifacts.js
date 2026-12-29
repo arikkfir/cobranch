@@ -49,3 +49,13 @@ export function repositoryArtifacts(count, { visitor = false } = {}) {
   return [opening(count, visitor ? "public artifact" : "artifact") + (count === 1 ? " lives" : " live") + " with this repository.",
     count === 1 ? "It keeps each of its versions." : "People and agents write them, and each keeps its versions."];
 }
+
+// reads are what noMatch says of who reads what a filter looks for, by the audience that the filter names.
+const reads = { public: " that everyone reads", organization: " that the organization reads", repository: " that its repository\u2019s readers read", private: " kept to you or shared with you" };
+
+// noMatch is what a list of artifacts says when its filters leave none: what they look for, such as a report (kind), by an
+// agent, of the viewer's own, in a repository, with the audience that reads it, and the words it holds.
+export function noMatch({ kind = "artifact", byAgents, mine, repositoryName, audience, words }) {
+  const sought = kind + (mine ? " of yours" : "") + (byAgents ? " by an agent" : "") + (repositoryName ? " in " + repositoryName : words ? "" : " here") + (reads[audience] || "");
+  return words ? "No " + sought + " says \u201c" + words + "\u201d." : "There is no " + sought + ".";
+}

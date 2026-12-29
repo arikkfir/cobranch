@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { when } from "../public/assets/lib/format.js";
-import { organizationArtifacts, repositoryArtifacts } from "../public/assets/lib/sentences/artifacts.js";
+import { noMatch, organizationArtifacts, repositoryArtifacts } from "../public/assets/lib/sentences/artifacts.js";
 import { countOf, opening } from "../public/assets/lib/sentences/words.js";
 
 const day = 24 * 60 * 60 * 1000;
@@ -48,6 +48,23 @@ test("repositoryArtifacts", async (t) => {
     { name: "many, for a visitor", count: 2, visitor: true, want: ["Two public artifacts live with this repository.", "People and agents write them, and each keeps its versions."] },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual(repositoryArtifacts(c.count, { visitor: c.visitor }), c.want));
+});
+
+test("noMatch", async (t) => {
+  const cases = [
+    { name: "any artifact", sought: {}, want: "There is no artifact here." },
+    { name: "a kind", sought: { kind: "report" }, want: "There is no report here." },
+    { name: "the viewer's own", sought: { mine: true }, want: "There is no artifact of yours here." },
+    { name: "an agent's, in a repository", sought: { byAgents: true, repositoryName: "web" }, want: "There is no artifact by an agent in web." },
+    { name: "read by all", sought: { kind: "page", audience: "public" }, want: "There is no page here that everyone reads." },
+    { name: "read by the organization", sought: { audience: "organization" }, want: "There is no artifact here that the organization reads." },
+    { name: "read by the repository's readers", sought: { audience: "repository" }, want: "There is no artifact here that its repository\u2019s readers read." },
+    { name: "private", sought: { audience: "private" }, want: "There is no artifact here kept to you or shared with you." },
+    { name: "an audience that isn't known", sought: { audience: "nobody" }, want: "There is no artifact here." },
+    { name: "words", sought: { words: "queue depth" }, want: "No artifact says \u201cqueue depth\u201d." },
+    { name: "words, under every filter", sought: { kind: "report", mine: true, byAgents: true, repositoryName: "web", words: "queue" }, want: "No report of yours by an agent in web says \u201cqueue\u201d." },
+  ];
+  for (const { name, sought, want } of cases) await t.test(name, () => assert.equal(noMatch(sought), want));
 });
 
 test("countOf and opening", async (t) => {

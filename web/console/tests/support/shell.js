@@ -50,6 +50,8 @@ export const statuses = {};
 export const problemCodes = {};
 // asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
+// sent are the changes the API was asked for, in order, each its method, its path and what it holds.
+export const sent = [];
 // abandoned are the paths of the reads that their caller gave up before they answered, but for those that wait for a change.
 export const abandoned = [];
 const holds = new Map(), waits = new Map();
@@ -70,14 +72,15 @@ export function change(path) {
   return !!answer;
 }
 
-globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
+globalThis.fetch = async (url, { method = "GET", headers = {}, body: change, signal } = {}) => {
   const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
   if (headers["If-None-Match"]) {
     await new Promise((resolve, reject) => {
       waits.set(path, resolve);
-      signal.addEventListener("abort", () => reject(signal.reason));
+      signal.addEventListener("abort", () => { if (waits.get(path) === resolve) waits.delete(path); reject(signal.reason); });
     });
   } else asked.push(path);
+  if (method !== "GET") sent.push([method, path, change && JSON.parse(change)]);
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
   const held = holds.get(path);
   if (held && held.readCount-- > 0) {

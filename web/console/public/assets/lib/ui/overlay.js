@@ -97,11 +97,11 @@ export function popoverButton(button, content, { name, ...options } = {}) {
 }
 export const openPopover = (anchor, name, content, options) => toggleOver(anchor, () => popover(name, content, options), options);
 
-// choicesButton makes button open a menu of choices, each { id, name, words, title, checked, mixed }, of which several may
-// be checked. words are what its row shows in place of its name, such as a label's Pill. The menu stays open while they
-// are, and as it closes calls save(added, removed, picked) with those whose check changed, if any, and all those now
-// checked; Escape closes it and saves nothing. A mixed choice stays as it is until it is checked, for all, or then
-// unchecked, for none. With keepOne, the last one checked is locked, and why says so.
+// choicesButton makes button open a menu of choices, each { id, name, words, title, checked, mixed, why }, of which several may
+// be checked. words are what its row shows in place of its name, such as a label's Pill; why locks one that must stay as it
+// is, and says why. The menu stays open while they are, and as it closes calls save(added, removed, picked) with those whose
+// check changed, if any, and all those now checked; Escape closes it and saves nothing. A mixed choice stays as it is until
+// it is checked, for all, or then unchecked, for none. With keepOne, the last one checked is locked, and why says so.
 export function choicesButton(button, choices, save, { keepOne = false, why, ...options } = {}) {
   let checkedIDs, mixedIDs;
   const rows = () => {
@@ -115,7 +115,7 @@ export function choicesButton(button, choices, save, { keepOne = false, why, ...
     const mark = () => drawn.forEach((row, i) => {
       const { id } = choices[i], isChecked = checkedIDs.has(id);
       showChecked(row, mixedIDs.has(id) ? "mixed" : isChecked);
-      lockItem(row, keepOne && isChecked && checkedIDs.size === 1 ? why : null);
+      lockItem(row, choices[i].why ?? (keepOne && isChecked && checkedIDs.size === 1 ? why : null));
     });
     mark();
     return drawn;
@@ -163,7 +163,7 @@ function scrimClose() {
 
 // dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
 // danger where it can't be undone, which sends the form; without an action, Close alone. lead stands at the actions'
-// start, away from them. With wide, it is 720 wide, for a table. The x, Cancel and a press on the scrim close it. It
+// start, away from them. With wide, it is 720 wide, for a table or many fields. The x, Cancel and a press on the scrim close it. It
 // answers its element, its form and its action's button, and refusal, the failure at its body's head.
 export function dialog({ title, body, action, danger = false, lead, wide = false }) {
   const id = "dialog-" + ++dialogCount;
