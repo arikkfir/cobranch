@@ -1,29 +1,17 @@
-// An agent's page, and what the Agents pages share (pages/org/agents.js, its tabs, Settings · Agents): money and
-// tokens as the Console writes them, a task's state as a Status word, a task as a row of its agent's page, what happened
-// to tasks as events, the month's spend report, and the dialogs that make an agent and give one a task.
+// What the pages share about agents and their tasks: money and tokens as the Console writes them, a task's state as a
+// Status word, the addresses and links of an agent and of a task, what happened to tasks as events, and the month's spend
+// report. An agent's page is lib/agentpage.js, a task's lib/task.js, and the dialogs that make an agent and give one a
+// task lib/agentdialogs.js.
 
 import { api } from "./api.js";
-import { messageNodes } from "./chat.js";
-import { markCode } from "./codemarks.js";
-import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { ago, plural, separated, shownTask, whenExactly } from "./format.js";
-import { nameCrumb } from "./layout.js";
-import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
-import { opensCard, principal, principalFace } from "./principal.js";
-import { go } from "./router.js";
-import { remember } from "./sections.js";
-import { base, me, roles } from "./state.js";
-import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { card, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
-import { messageBody } from "./ui/conversation.js";
+import { opensCard } from "./principal.js";
+import { base, me } from "./state.js";
+import { link } from "./ui/actions.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
-import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
-import { agentAvatar, agentPill } from "./ui/people.js";
+import { agentAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
-import { suggestedUsername } from "./usernamedata.js";
-import { usernameField } from "./usernames.js";
 
 // micros is an amount the API writes in US dollars, such as 3.30, in millionths of a dollar, for sums and shares.
 export const micros = (amount) => Math.round(Number(amount || 0) * 1e6);
@@ -37,7 +25,6 @@ export function tokens(n) {
   if (n >= 100000) return (n / 1e6).toFixed(1) + " M";
   return n >= 1000 ? Math.round(n / 1000) + " K" : String(n);
 }
-
 
 // lasted is how long a task ran, from one moment to another: 48 s, 14 min, 2 h 5 min.
 export function lasted(from, to) {
@@ -96,29 +83,6 @@ export function taskTitleLink(org, t, cls) {
   const words = "#" + t.number + " " + taskTitle(t);
   return hiddenTask(t) ? h("span", { class: cls }, words) : link(words, taskPage(org, t), { class: cls, "data-nav": "" });
 }
-// place is where a task works: its repository and branch, or anywhere.
-const place = (t) => t.repositorySlug ? [t.repositorySlug, t.branch].filter(Boolean).join(" · ") : "Anywhere";
-
-// spendOf is what a task spent, against its cap while it may still spend (the cap fails it), and a dash while queued.
-function spendOf(t) {
-  if (t.state === "queued") return "–";
-  return t.cap && activeTask(t) ? dollars(t.spentUSD) + " of " + dollars(t.cap) : dollars(t.spentUSD);
-}
-
-// momentOf is when a task row says it happened: how long ago it was queued, for how long it has run, or how long ago it
-// ended and how long it took.
-function momentOf(t) {
-  if (t.state === "queued" || !t.startedAt) return ago(t.createdAt);
-  if (!t.endedAt) return "for " + lasted(t.startedAt, new Date());
-  return ago(t.endedAt) + " · " + lasted(t.startedAt, t.endedAt);
-}
-
-// taskRow is one of an agent's tasks as its page lists it: its number, title and where it works, its state, what it
-// spent against its cap, when, and who assigned it; it opens the task, unless it was asked in another's private
-// conversation.
-export const taskRow = (org, t) => listRow({ title: taskTitle(t), meta: [h("code", {}, "#" + t.number), " · ", place(t)], ...(hiddenTask(t) ? {} : { href: taskPage(org, t), whole: true }) },
-  taskWord(t.state), rowAside(spendOf(t), { code: true, class: "agent-task-spend" }), rowAside(momentOf(t), { class: "agent-task-when" }),
-  t.assignedBy ? principalFace(t.assignedBy, { nested: !hiddenTask(t) }) : h("span", { class: "agent-task-nobody" }));
 
 // events are what happened to tasks, newest first: each was queued, perhaps started, and perhaps ended in its state.
 // The tasks' own moments are all there is, so a task that waited and went on shows no event for it.
@@ -135,14 +99,15 @@ export function events(tasks) {
 // eventGlyphs are the icon and tone each kind of event shows.
 export const eventGlyphs = { queued: ["clock", "neutral"], started: ["sparkles", "ai"], succeeded: ["circle-check", "success"],
   failed: ["circle-x", "danger"], cancelled: ["ban", "neutral"] };
-const verbs = { queued: "Queued", started: "Started", succeeded: "Finished", failed: "Failed", cancelled: "Cancelled" };
+// eventVerbs say each kind of event, before its task's number.
+export const eventVerbs = { queued: "Queued", started: "Started", succeeded: "Finished", failed: "Failed", cancelled: "Cancelled" };
 
 // eventParts says what happened, with the task's number when numbered, in parts: who queued it, who it acts for, what it
 // said it did, or why it failed or was cancelled, with who(principal) in place of each principal it names (the
 // Console's Principal; its name by default). eventText is the same in words, for a title or a filter.
 export function eventParts(e, numbered, who = (p) => p.displayName) {
   const t = e.task;
-  const head = verbs[e.kind] + (numbered ? " #" + t.number : "");
+  const head = eventVerbs[e.kind] + (numbered ? " #" + t.number : "");
   const reason = t.reason ? ". " + t.reason : "";
   if (e.kind === "queued") return t.assignedBy ? [head + " by ", who(t.assignedBy)] : [head];
   if (e.kind === "started") return t.assignedBy ? [head + ", acting for ", who(t.assignedBy)] : [head];
@@ -168,191 +133,3 @@ export async function spendReport(org) {
 export const mayEdit = (a, can) => !a.repositoryID && ((a.createdBy && a.createdBy.id === me.id) || can("org.principals.manage"));
 // editorPage is the address of Settings · Agents with agent a's editor open.
 export const editorPage = (org, a) => base + org.slug + "/settings/agents?" + new URLSearchParams({ agent: a.id });
-
-// showAgent draws one of the organization's agents (Agent): what it works on, its queue and its latest tasks, what it
-// runs on and what it spent this month, and what happened to its tasks; Edit opens it in Settings · Agents and Assign a
-// task gives it one, once it runs on a model. A repository's agent (Agent · Repository) opens its lines of main's
-// /cobranch.yaml instead of Edit; a retired one (Agent · Retired) says so and shows its history alone. Any other goes
-// first among the agents the viewer opened last. It follows the agent's tasks while it shows.
-export async function showAgent(org, main, can, id) {
-  let a;
-  try {
-    a = await api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(id));
-  } catch (err) {
-    if (err.status !== 404 && err.status !== 400) throw err;
-    return main.replaceChildren(emptyCard("bot", "No such agent", "There is no such agent in " + org.name + ", or you may not see it."));
-  }
-  const queue = "/orgs/" + org.slug + "/tasks?" + new URLSearchParams({ agent: a.id, limit: "100" });
-  const [{ data, tag }, report, providers] = await Promise.all([
-    readTagged(queue),
-    spendReport(org).catch(() => null),
-    api("GET", "/orgs/" + org.slug + "/model-providers").then((d) => d.modelProviders, () => []),
-  ]);
-  const tasks = data.tasks.map((t) => shownTask(t));
-  nameCrumb(main, { label: a.name });
-  if (!a.retiredAt) remember(org, "agents", agentItem(org, a));
-  const refresh = () => showAgent(org, main, can, id);
-  const working = tasks.filter(workingTask);
-  main.replaceChildren(agentHeader(org, a, can, tasks, refresh),
-    a.retiredAt ? notice("warning", "Retired", "Main's /cobranch.yaml no longer declares " + a.name + ", so it takes no new task and holds nothing on " +
-      a.repositorySlug + ". Declared there again under its name, it comes back.") : "",
-    a.model || a.retiredAt ? "" : notice("warning", "No model yet", "Pick a model in Settings · Agents. Until then " + a.name + " can't take a task.",
-      mayEdit(a, can) ? secondaryButton("Open Settings · Agents", { href: editorPage(org, a), "data-nav": "" }) : ""),
-    h("div", { class: "agent-columns" },
-      h("div", { class: "agent-column" }, ...taskCards(org, a, can, tasks, working, refresh)),
-      h("div", { class: "agent-column" }, factsCard(a, providers, report), activityCard(a, tasks))));
-  const drawn = main.firstElementChild;
-  const still = () => drawn.isConnected;
-  followLists([[queue, tag]], still, () => drawAgain(refresh, still));
-}
-
-// agentHeader is the top of an agent's page: its avatar, name, Agent pill and status, what it runs on, who made it, or
-// the file that declares it, and what it is for, then Edit, or a repository's agent's lines of its file, and Assign a
-// task for a viewer who may.
-function agentHeader(org, a, can, tasks, refresh) {
-  const origin = a.retiredAt ? "retired " + ago(a.retiredAt) + " from " + a.repositorySlug + "'s main /cobranch.yaml"
-    : a.repositoryID ? "declared in " + a.repositorySlug + "'s main /cobranch.yaml"
-      : a.builtIn ? "built in" : a.createdBy ? ["created " + ago(a.createdAt) + " by ", principal(a.createdBy)] : "";
-  const meta = separated([a.provider ? providerName(a.provider) : "", a.model || (a.retiredAt ? "" : "no model yet"), origin,
-    a.description || (tasks.length ? "" : "no tasks")]);
-  const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { size: "m", glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
-  const working = tasks.some(workingTask);
-  return pageHeader({ lead: agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }), title: a.name, mark: [agentPill(), retiredWord(a) || agentWord(working)], description: meta, cut: true,
-    actions: [a.repositoryID ? secondaryButton("Open /cobranch.yaml", { size: "m", glyph: "file", href: declaredIn(org, a), "data-nav": "" })
-      : mayEdit(a, can) ? secondaryButton("Edit", { size: "m", glyph: "pencil", href: editorPage(org, a), "data-nav": "" }) : "", assign] });
-}
-
-// taskCards are an agent's tasks by where they stand: what it works on now, its queue, oldest first as it takes them,
-// and the latest ten it ended; a retired agent's, which works on nothing, the latest ten alone.
-function taskCards(org, a, can, tasks, working, refresh) {
-  const rows = (tasks) => listOf(tasks.map((t) => taskRow(org, t)));
-  const queuedTasks = tasks.filter((t) => t.state === "queued").sort((x, y) => x.number - y.number);
-  const endedTasks = tasks.filter((t) => !activeTask(t)).slice(0, 10);
-  const history = card({ title: "History", meta: endedTasks.length ? "latest " + endedTasks.length : "" },
-    endedTasks.length ? rows(endedTasks) : emptyState("circle-check", "Nothing ended yet", "The tasks " + a.name + " finished, failed or had cancelled show here."));
-  if (a.retiredAt) return [history];
-  const give = can("agents.assign") && a.model ? aiButton("Give it work", { size: "m", onclick: () => assignTask(org, [a], a, refresh) }) : null;
-  return [
-    card({ title: "Working on", meta: working.length && working[0].startedAt ? "started " + ago(working[0].startedAt) : "" },
-      working.length ? rows(working) : emptyState("sparkles", "Nothing right now", "Give " + a.name + " a task, and it shows here while " + a.name + " works on it.", give)),
-    card({ title: "Queue", meta: queuedTasks.length ? plural(queuedTasks.length, "task") : "" },
-      queuedTasks.length ? rows(queuedTasks) : emptyState("clock", "No tasks queued", "Tasks wait here until " + a.name + " starts them.")),
-    history,
-  ];
-}
-
-// factsCard is what agent a runs on and as: a repository's agent's repository, its model, a repository's agent's image
-// and the permissions it declares, the secret its provider's key is in, the secrets its tasks receive, its standing
-// instructions, whom it acts as, its cap, and what it spent this month.
-function factsCard(a, providers, report) {
-  const provider = providers.find((p) => p.name === a.provider);
-  const key = !provider ? "–" : provider.broken ? statusWord("danger", "circle-alert", "Its key is gone") : provider.secretName || "A secret you don't manage";
-  const secrets = Object.keys(a.secrets);
-  const month = report && report.agents.find((s) => s.agent.id === a.id);
-  const spentNow = month ? micros(month.spentUSD) : 0;
-  const thisMonth = usd(spentNow) + (month && month.tasks ? " over " + plural(month.tasks, "task") : " · no tasks");
-  const declared = a.repositoryID ? [fact("Image", a.image || "The installation's", { code: !!a.image }),
-    fact("Permissions", a.permissions.length ? a.permissions.join(", ") : "None", { code: a.permissions.length > 0 })] : [];
-  return card({ title: "Agent" }, factsOf(a.repositoryID ? fact("Repository", a.repositorySlug, { code: true }) : null,
-    fact("Model", a.model || (a.retiredAt ? "None while retired" : "Not set"), { code: !!a.model }), ...declared, fact("Provider key", key, { code: !!provider && !provider.broken && !!provider.secretName }),
-    fact("Secrets", secrets.length ? secrets.join(", ") : "None", { code: secrets.length > 0 }), fact("Instructions", h("div", { class: "agent-instructions" }, a.instructions || "None")),
-    fact("Acts as", "Whoever assigned the task; never more than them."),
-    fact("Spend cap", a.cap ? dollars(a.cap) + " a task" : a.model || a.retiredAt ? "None" : "None until a model is set"),
-    fact("This month", report ? thisMonth : "–")));
-}
-
-// activityCard is what happened to agent a's latest tasks, the newest five events, each cut to three lines, with the
-// whole of it on hover; a finished task's summary is its Markdown rendered, run into one paragraph, and its text on hover.
-function activityCard(a, tasks) {
-  const latest = events(tasks).slice(0, 5);
-  const rendered = (e) => e.kind === "succeeded" && e.task.summaryHTML;
-  const parts = (e) => rendered(e) ? [verbs[e.kind] + " #" + e.task.number + ": ", ...messageNodes(e.task.summaryHTML)]
-    : eventParts(e, true, principal);
-  const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
-  const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
-  const event = (e) => messageBody(parts(e), { small: true, class: "agent-event", title: title(e) });
-  return card({ title: "Activity" }, latest.length ? eventsOf(latest.map((e) => eventRow({ when: { at: e.at, words: ago(e.at), exactly: whenExactly(e.at) } }, event(e))))
-    : emptyState("activity", "No activity yet", a.name + " has not run a task."));
-}
-
-// repositoryChoices are the organization's repositories, by ID, or none, for a select.
-const repositoryChoices = (repos) => [["", "No repository"], ...repos.map((r) => [r.id, r.name])];
-
-// assignTask asks for a task for one of list, the agents that may take one, picked when given, perhaps in a repository
-// the viewer reads, in its own for a repository's agent, and on one of its branches, and assigns it; done follows, or
-// else the agent's page opens. The task does no more than both the agent and the viewer may.
-export async function assignTask(org, list, picked, done) {
-  const repos = await api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
-  const agent = select(list.map((a) => [a.id, a.name]), { required: true, value: picked && picked.id });
-  const title = textField({ required: true, maxlength: 200, placeholder: "Write the release notes for 1.4" });
-  const instructions = textArea({ maxlength: 20000, rows: 5, placeholder: "What to do, in Markdown." });
-  const repo = select([]);
-  // The repositories offered are those the agent picked works in: its own alone for a repository's agent.
-  const where = () => {
-    const a = list.find((x) => x.id === agent.value);
-    showChoices(repo, a && a.repositoryID ? repos.filter((r) => r.id === a.repositoryID).map((r) => [r.id, r.name]) : repositoryChoices(repos));
-  };
-  agent.addEventListener("change", where);
-  where();
-  const branch = textField({ placeholder: "main" });
-  openDialog({ title: picked ? "Give " + picked.name + " a task" : "Assign a task", action: "Assign",
-    body: [picked ? "" : formField("Agent", agent), formField("Title", title), formField("Instructions", markCode(instructions)),
-      formField("Repository", repo, "Where it works, if anywhere."), formField("Branch", branch, "A branch of that repository; a new one of its own when left empty."),
-      h("div", { class: "caption" }, "The task does no more than both the agent and you may, as you are whenever it acts.")],
-    submit: async () => {
-      const body = { agentID: agent.value, title: title.value, instructions: instructions.value };
-      if (repo.value) body.repositoryID = repo.value;
-      if (repo.value && branch.value.trim()) body.branch = branch.value.trim();
-      await api("POST", "/orgs/" + org.slug + "/tasks", body);
-      return done ? done() : go("/" + org.slug + "/agents/" + agent.value);
-    } });
-}
-
-// readProviderKey grants agent a Secret reader on the secret that holds provider's key, which its tasks need to run;
-// one it already reads stays as it is.
-export async function readProviderKey(org, a, provider) {
-  const p = await api("GET", "/orgs/" + org.slug + "/model-providers/" + encodeURIComponent(provider));
-  if (!p.secretID) return;
-  await api("POST", "/orgs/" + org.slug + "/secrets/" + p.secretID + "/access", { principalID: a.id })
-    .catch((err) => { if (err.code !== "grant.exists") throw new Error("The model is picked, but the agent may not read the provider's key: " + err.message); });
-}
-
-// newAgent asks for an agent's name and username, what it is for, its standing instructions and its first roles (at the
-// organization, and perhaps one on a repository, each one whose every permission the viewer holds there), makes it on
-// the organization's default model, lets it read that model's provider key when can says the viewer manages the
-// organization's grants and reads its secrets, so its tasks run, and opens its page.
-export async function newAgent(org, can = () => false) {
-  const repos = await api("GET", "/orgs/" + org.slug + "/repos").then((d) => d.repositories, () => []);
-  const name = textField({ required: true, maxlength: 100, placeholder: "Release notes writer" });
-  // The username is the name shaped to fit, until the viewer types one of their own.
-  const username = usernameField({});
-  let typedUsername = false;
-  username.input.addEventListener("input", () => { typedUsername = true; });
-  name.addEventListener("input", () => { if (!typedUsername) username.set(suggestedUsername(name.value)); });
-  const description = textField({ maxlength: 1000, placeholder: "Writes the release notes of every version" });
-  const instructions = textArea({ maxlength: 20000, rows: 4, placeholder: "What every task of it starts from, in Markdown." });
-  const picks = roles.map((r) => checkbox({ value: r.id }));
-  const repo = select(repositoryChoices(repos), { "aria-label": "Repository" });
-  const repoRole = select([["", "No role"]], { "aria-label": "Role" });
-  // The roles a repository grants are those of the one picked.
-  repo.addEventListener("change", () => {
-    showChoices(repoRole, [["", "No role"]]);
-    const chosen = repos.find((r) => r.id === repo.value);
-    if (chosen) api("GET", "/orgs/" + org.slug + "/repos/" + chosen.slug + "/roles").then((d) => showChoices(repoRole, [["", "No role"], ...d.roles.map((r) => [r.id, r.name])]), () => {});
-  });
-  openDialog({ title: "New agent", action: "Make the agent",
-    body: [formField("Name", name), username.el, formField("Description", description), formField("Instructions", markCode(instructions), "It starts on the organization's default model, which Settings · Agents changes."),
-      optionsField("Roles", h("div", { class: "agent-picks" }, picks.map((box, i) => option(box, roles[i].name))),
-        "Only roles whose every permission you hold. With none that sees the organization, it gets Guest, so it can talk in conversations."),
-      groupField("A role on a repository", h("div", { class: "agent-pair" }, selectBox(repo), selectBox(repoRole)))],
-    submit: async () => {
-      if (!(await username.check())) throw Object.assign(new Error("Pick a username that is free."), { shown: true });
-      const grants = picks.filter((c) => c.checked).map((c) => ({ roleID: c.value }));
-      if (repo.value && repoRole.value) grants.push({ roleID: repoRole.value, repositoryID: repo.value });
-      const createdAgent = await api("POST", "/orgs/" + org.slug + "/agents", { name: name.value, username: username.input.value.trim(), description: description.value,
-        instructions: instructions.value, grants });
-      // Best effort: the agent is made either way, and a task that can't read the key says so in its chat.
-      if (createdAgent.provider && can("org.grants.manage") && can("secrets.read")) await readProviderKey(org, createdAgent, createdAgent.provider).catch(() => {});
-      go("/" + org.slug + "/agents/" + createdAgent.id);
-    } });
-}
