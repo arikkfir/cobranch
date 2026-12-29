@@ -6,7 +6,7 @@ import { app, h } from "./dom.js";
 import { currentHref, shellOf } from "./island.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, closeMenuIn } from "./menu.js";
-import { converse, leave, paneElement, paneToggle } from "./pane.js";
+import { closeOverPage, converse, leave, paneElement, paneToggle } from "./pane.js";
 import { arrival, openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { setScrollTop } from "./scroll.js";
@@ -105,11 +105,12 @@ function focusPage(options) {
   heading.focus(options);
 }
 
-// showMove says at once that the viewer moves to the address shown, whose page is still to be read: what is open closes,
-// and the place that the address is in becomes the current one.
+// showMove says at once that the viewer moves to the address shown, whose page is still to be read: what is open closes, a
+// pane that covers the page too, and the place that the address is in becomes the current one.
 export function showMove() {
   movedFrom = document.activeElement;
   closeMenu();
+  closeOverPage();
   if (shell?.root.isConnected) tellShell();
 }
 

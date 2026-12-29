@@ -56,6 +56,12 @@ export function setOpen(open) {
   else stop();
 }
 
+// closeOverPage closes the pane where it covers the page whole, as on a phone (lib/shell.css): what a move there shows would
+// change behind it.
+export function closeOverPage() {
+  if (!pane.hidden && matchMedia("(max-width: 767px)").matches) setOpen(false);
+}
+
 const stop = () => {
   if (drawn) drawn.stop.abort();
   drawn = null;

@@ -96,3 +96,18 @@ test("a page without a conversation", async (t) => {
     assert.deepEqual([isOpen(), title()], [true, "org:acme"]);
   });
 });
+
+test("a move to another page", async (t) => {
+  const moveTo = (path) => { location.href = "https://cobranch.test" + path; showMove(); };
+  const widths = [{ name: "on a phone, where the pane covers the page, closes it", isPhone: true, want: false }, { name: "beside the pane leaves it open", isPhone: false, want: true }];
+  for (const { name, isPhone, want } of widths) {
+    await t.test(name, async (t) => {
+      t.mock.method(globalThis, "matchMedia", (query) => ({ matches: isPhone && query === "(max-width: 767px)", addEventListener() {} }));
+      setOpen(true);
+      moveTo("/acme/issues");
+      assert.deepEqual([isOpen(), isPressed()], [want, [String(want), String(want)]]);
+      await show(subjectOf("agent:a1"));
+      assert.equal(isOpen(), want, "and so it stays as the page shows");
+    });
+  }
+});
