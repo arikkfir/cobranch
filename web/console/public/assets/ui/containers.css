@@ -53,6 +53,20 @@
 .status-sentence-words code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
 .card > .status-sentence { padding: var(--space-16) var(--space-16) var(--space-12); }
 
+/* Lead sentence: how what a page lists stands, under its title. A part that narrows the list has a dotted line under it. On
+   a phone the sentence is the page's largest text. */
+.lead-sentence { max-width: 860px; margin: 0; color: var(--color-fg-muted); font: var(--text-heading-medium); letter-spacing: var(--text-heading-medium-tracking); overflow-wrap: anywhere; }
+.lead-sentence-lead, .lead-sentence-waits { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.lead-sentence-lead { color: var(--color-fg-default); }
+.lead-sentence-part { border-radius: var(--radius-xs); color: inherit; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.lead-sentence-part:hover { text-decoration-style: solid; }
+.lead-sentence-waits { color: var(--color-status-warning-fg); }
+.lead-sentence-key { color: var(--color-status-danger-fg); font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
+@media screen and (max-width: 767px) {
+  .lead-sentence { font: var(--text-title-medium); letter-spacing: var(--text-title-medium-tracking); }
+  .lead-sentence-lead, .lead-sentence-waits { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+}
+
 /* Panel: the one thing on a page without a shell around it, over the page's ground. */
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); box-sizing: border-box; width: min(440px, calc(100vw - 2 * var(--space-16))); padding: var(--space-32); border-radius: var(--radius-5xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
 .panel-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
@@ -154,8 +168,35 @@ a.list-row-name:hover { text-decoration: underline; }
 .list-row-ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8) var(--space-12); min-width: 0; margin-left: auto; }
 .list-row-aside { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 .list-row-aside-code { font: var(--text-code-small-regular); }
+.list-row-aside-word { display: flex; width: 132px; }
+.list-row-aside-time { width: 96px; text-align: right; }
 .list-row-aside-code > a { color: inherit; text-decoration: none; }
 .list-row-aside-code > a:hover { text-decoration: underline; }
+/* A list that is what its page holds stands on the page's own ground, and the row pointed at rises off it. Its title's link
+   takes a press anywhere on the row, under whatever else in it can be pointed at. On a phone a line parts the rows, as no
+   pointer does, and the row's end stands in lines of its own. */
+.list-on-page { padding: 0; }
+.list-on-page > .list-row { position: relative; flex-wrap: nowrap; gap: var(--space-14); padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); }
+.list-on-page > .list-row:hover, .list-on-page > .list-row[data-held="hover"] { background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
+.list-on-page .list-row-text { flex: 1; }
+.list-on-page .list-row-text:has(+ .list-row-words) { flex: 0 1 300px; }
+.list-on-page .list-row-title:not(.list-row-code) { font: var(--text-body-semibold); }
+.list-on-page .list-row-meta { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.list-on-page .list-row-meta :is(a, .principal) { color: inherit; font: inherit; }
+.list-on-page a.list-row-name:hover { text-decoration: none; }
+.list-on-page a.list-row-name::after { position: absolute; inset: 0; border-radius: inherit; content: ""; }
+.list-on-page > .list-row :is(.list-row-meta, .list-row-words, .list-row-ends) :is(a, [title], [tabindex]) { position: relative; z-index: var(--layer-part); }
+.list-row-words { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-body-regular); text-overflow: ellipsis; white-space: nowrap; }
+.list-on-page .list-row-ends { flex: none; flex-wrap: nowrap; gap: var(--space-14); }
+@media screen and (max-width: 767px) {
+  .list-on-page { gap: 0; }
+  .list-on-page > .list-row { gap: var(--space-12); padding: var(--space-12) var(--space-2); }
+  .list-on-page > .list-row:not(:last-child) { border-bottom: 1px solid var(--color-border-default); border-radius: 0; }
+  .list-on-page .list-row-text:has(+ .list-row-words) { flex: 1; }
+  .list-row-words { display: none; }
+  .list-on-page .list-row-ends { flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+  .list-on-page :is(.list-row-aside-word, .list-row-aside-time) { width: auto; }
+}
 
 /* Event: what someone did, and when: a line of an issue's activity, or of an organization's. */
 .events { margin: 0; padding: 0 0 var(--space-8); list-style: none; }
@@ -207,3 +248,45 @@ a.list-row-name:hover { text-decoration: underline; }
 .empty-state-action { display: flex; flex-wrap: wrap; gap: var(--space-8); max-width: 100%; }
 .ways-forward { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-16); }
 .ways-forward .empty-state-action { margin-top: auto; }
+
+/* Cover: what kind of thing a card is over, by a sheet drawn as one of that kind looks at a glance, or by a lock where its
+   viewer can't open it. */
+.cover { position: relative; height: 168px; overflow: hidden; background: var(--cover-ground); }
+.cover-document { --cover-ground: var(--color-status-info-bg); --cover-part: var(--color-status-info-bg); }
+.cover-diagram { --cover-ground: var(--color-status-warning-bg); --cover-part: var(--color-status-warning-bg); }
+.cover-report { --cover-ground: var(--color-status-success-bg); }
+.cover-page, .cover-file, .cover-listed { --cover-ground: var(--color-bg-sunken); --cover-part: var(--color-bg-canvas); }
+.cover-sheet { position: absolute; top: var(--space-24); left: var(--space-28); width: calc(100% - 2 * var(--space-28)); height: 100%; border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.cover-title { fill: var(--color-bg-inverse); rx: var(--radius-xs); }
+.cover-line { fill: var(--color-border-strong); rx: var(--radius-2xs); }
+.cover-part { fill: var(--cover-part); rx: var(--radius-md); }
+.cover-blank { fill: var(--color-bg-sunken); rx: var(--radius-md); }
+.cover-bar { fill: var(--color-status-success-solid); rx: var(--radius-xs); }
+.cover-bar-last { fill: var(--color-status-warning-solid); rx: var(--radius-xs); }
+.cover-lock { position: absolute; inset: 0; display: grid; place-items: center; width: var(--space-40); height: var(--space-40); margin: auto; border-radius: var(--radius-full); background: var(--color-bg-surface); color: var(--color-fg-subtle); }
+.cover-lock svg { width: var(--size-icon-md); height: var(--size-icon-md); }
+
+/* Cover card: a thing under its Cover. Its title's link takes a press anywhere on the card, which rises under the pointer
+   and has the link's focus ring, under whatever else on it can be pointed at. */
+.cover-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--space-20); margin: 0; padding: 0; list-style: none; }
+.cover-card { position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.cover-card:has(.cover-card-name):hover, .cover-card[data-held="hover"] { box-shadow: var(--shadow-floating); }
+.cover-card > .cover { flex: none; border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; }
+.cover-card-body { display: flex; flex: 1; flex-direction: column; gap: var(--space-10); min-width: 0; padding: var(--space-16) var(--space-20) var(--space-20); }
+.cover-card-marks, .cover-card-foot { display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.cover-card-marks > code { color: inherit; font: var(--text-code-small-regular); }
+.cover-card-foot { margin-top: auto; }
+.cover-card :is(.cover-card-marks, .cover-card-foot) :is(a, .principal):not(.pill, .principal-face) { color: inherit; font: inherit; text-decoration: none; }
+.cover-card :is(.cover-card-marks, .cover-card-foot) a:hover { text-decoration: underline; }
+.cover-card-end { display: flex; flex: none; margin-left: auto; white-space: nowrap; }
+.cover-card-title { margin: 0; color: var(--color-fg-default); font: var(--text-reading-semibold); letter-spacing: var(--text-reading-semibold-tracking); overflow-wrap: anywhere; }
+.cover-card-name { color: inherit; text-decoration: none; }
+.cover-card-name::after { position: absolute; inset: 0; border-radius: var(--radius-4xl); content: ""; }
+.cover-card-name:focus-visible { box-shadow: none; }
+.cover-card-name:focus-visible::after, .cover-card-name[data-held="focus"]::after { box-shadow: var(--shadow-focus-ring); }
+.cover-card-text { margin: var(--space-2) 0 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.cover-card :is(.cover-card-marks, .cover-card-foot) :is(a, [title], [tabindex]) { position: relative; z-index: var(--layer-part); }
+@media (prefers-reduced-motion: no-preference) {
+  .cover-card { transition: transform var(--duration-slow) var(--easing-out), box-shadow var(--duration-slow) var(--easing-out); }
+  .cover-card:has(.cover-card-name):hover, .cover-card[data-held="hover"] { transform: translateY(calc(-1 * var(--space-2))); }
+}
