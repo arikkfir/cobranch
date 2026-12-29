@@ -114,9 +114,11 @@ export function showMove() {
   if (shell?.root.isConnected) tellShell();
 }
 
-// takeFocus has a page that shows after a move take the focus, unless its viewer put it elsewhere meanwhile.
+// takeFocus has a page that shows after a move take the focus, unless its viewer put it elsewhere meanwhile, or writes in
+// the conversation, which stays as the page changes.
 function takeFocus() {
-  if (movedFrom && [movedFrom, document.body].includes(document.activeElement)) focusPage({ preventScroll: true });
+  const focused = document.activeElement, isWriting = !paneElement().hidden && paneElement().contains(focused) && focused.matches("textarea, input");
+  if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) focusPage({ preventScroll: true });
   movedFrom = null;
 }
 

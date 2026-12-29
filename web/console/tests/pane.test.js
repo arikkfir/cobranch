@@ -110,4 +110,17 @@ test("a move to another page", async (t) => {
       assert.equal(isOpen(), want, "and so it stays as the page shows");
     });
   }
+  await t.test("leaves the focus, and the next letters, to what its viewer writes in the conversation", async () => {
+    const focusIn = (el) => { el.focus(); moveTo("/acme/issues"); };
+    const field = h("textarea"), citation = h("a", { href: "/acme/issues/ACME-2" }, "ACME-2");
+    setOpen(true);
+    await settled();
+    paneElement().append(field, citation);
+    focusIn(field);
+    await show(subjectOf("org:acme"));
+    assert.equal(document.activeElement === field, true);
+    focusIn(citation);
+    await show(subjectOf("org:acme"));
+    assert.equal(document.activeElement.textContent, "Page", "a link in it leads to the page, as any other does");
+  });
 });
