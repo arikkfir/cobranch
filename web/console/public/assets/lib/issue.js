@@ -96,7 +96,7 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
 
 // labelChoices are the organization's labels as the choices of a menu (choicesButton in lib/ui/overlay.js), marks(label)
 // saying how each is marked.
-export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelPill(l), ...marks(l) }));
+export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, words: labelPill(l), title: l.description, ...marks(l) }));
 
 // issueFacts are an issue's properties as Facts: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created

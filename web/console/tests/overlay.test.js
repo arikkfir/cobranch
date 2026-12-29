@@ -151,6 +151,11 @@ test("a menu of several choices saves those whose check changed, as it closes", 
   }
 });
 
+test("a choice says its name, or words of its own, and its title", () => {
+  opened(choicesButton(secondaryButton("Labels"), [{ id: "a", name: "a", title: "Why" }, { id: "b", name: "b", words: h("i", {}, "B") }], () => {}));
+  assert.deepEqual(rows().map((row) => [row.querySelector(".menu-item-words").innerHTML, row.getAttribute("title")]), [["a", "Why"], ["<i>B</i>", null]]);
+});
+
 test("the last choice still checked stays, and says why, where one must", () => {
   let saved = null;
   opened(choicesButton(secondaryButton("Roles"), choices.slice(0, 2), (added, removed) => { saved = [added, removed].map((list) => list.map(({ id }) => id)); }, { keepOne: true, why: "A member has a role." }));

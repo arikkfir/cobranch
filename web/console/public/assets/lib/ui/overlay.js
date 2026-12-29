@@ -80,16 +80,17 @@ export function popoverButton(button, content, { name, ...options } = {}) {
 }
 export const openPopover = (anchor, name, content, options) => toggleOver(anchor, () => popover(name, content, options), options);
 
-// choicesButton makes button open a menu of choices, each { id, name, title, lead, checked, mixed }, of which several may
-// be checked. It stays open while they are, and as it closes calls save(added, removed, picked) with those whose check
-// changed, if any, and all those now checked; Escape closes it and saves nothing. A mixed choice stays as it is until it
-// is checked, for all, or then unchecked, for none. With keepOne, the last one checked is locked, and why says so.
+// choicesButton makes button open a menu of choices, each { id, name, words, title, checked, mixed }, of which several may
+// be checked. words are what its row shows in place of its name, such as a label's Pill. The menu stays open while they
+// are, and as it closes calls save(added, removed, picked) with those whose check changed, if any, and all those now
+// checked; Escape closes it and saves nothing. A mixed choice stays as it is until it is checked, for all, or then
+// unchecked, for none. With keepOne, the last one checked is locked, and why says so.
 export function choicesButton(button, choices, save, { keepOne = false, why, ...options } = {}) {
   let checkedIDs, mixedIDs;
   const rows = () => {
     checkedIDs = new Set(choices.filter((c) => c.checked).map((c) => c.id));
     mixedIDs = new Set(choices.filter((c) => c.mixed).map((c) => c.id));
-    const drawn = choices.map((c) => menuItem(c.name, { lead: c.lead, title: c.title || null, checked: false, several: true, onclick: () => {
+    const drawn = choices.map((c) => menuItem(c.words ?? c.name, { title: c.title || null, checked: false, several: true, onclick: () => {
       mixedIDs.delete(c.id);
       if (!checkedIDs.delete(c.id)) checkedIDs.add(c.id);
       mark();

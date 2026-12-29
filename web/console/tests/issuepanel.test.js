@@ -288,8 +288,7 @@ test("the labels of several issues", async (t) => {
       issues = [issueOf(2, { labels: [bug] }), issueOf(3)];
       const { el } = await shown([2, 3]);
       buttonIn(rowOf(el, "Labels")).click();
-      // An item leads with the label's own tag, so it says the name twice.
-      for (const word of c.picks) pick(word + word);
+      for (const word of c.picks) pick(word);
       closeMenus();
       await wait();
       assert.deepEqual(patches, c.want);
