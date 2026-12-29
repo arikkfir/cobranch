@@ -167,7 +167,7 @@ function drawnForms() {
 function drawnStatusAndPeople() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
   const faces = [20, 24, 28, 32, 36, 40].map((size) => personAvatar("Noa Levi", { size }));
-  return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))),
+  return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))), statusWord("success", null, "Passed"),
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K"), ...["present", "working", "free"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." })];
@@ -178,7 +178,8 @@ function drawnContainers() {
     noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, number: 7, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", actions: "Sign out" }, panelSection("Ask to join", panelButtons("Ask"))),
     card({ title: "Commits", meta: "4 ahead", actions: "Add" }, table("Commits", [], tableBody([]))), card({}, notice("info", "Read this"), card({}, cardSection("Objects"), cardBody("Words"), cardNote("None yet."), cardFootnote("Declared on main."))),
-    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time"].map((width) => rowAside("now", { width }))), { onPage: true }),
+    listOf([listRow({ glyph: "git-branch", title: "main", code: true, meta: principal(null, "Noa Levi"), wrapped: true }, rowAside("9f3c2e1", { code: true })), listRow({ picture: "/a.png", title: "a.png", line: true })], { flush: true }), listOf(listRow({ title: "Load test", words: "By the hour" }, ...["word", "time", "times"].map((width) => rowAside("now", { width }))), { onPage: true }),
+    listOf(listRow({ title: "ci/test", number: "#7", meta: actions.iconButton("copy", "Copy"), face: personAvatar("Noa Levi"), words: "Noa pushed" }), { onPage: true, stacks: true }),
     coverCards([...["document", "diagram", "report", "page", "file", "listed"].map((kind) => coverCard({ kind, title: "Load test", href: "/a", text: "By the hour" }))]),
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.")), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }

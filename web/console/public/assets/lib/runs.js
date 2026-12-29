@@ -1,20 +1,16 @@
 import { annotationStatuses } from "./annotations.js";
 import { plainText } from "./ansi.js";
 import { api, apiPage } from "./api.js";
-import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
 import { cantStart, capitalized, commitLink, plural, shortSHA, since, successRates, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { candidateFor, candidateName, candidateWords } from "./mergequeue.js";
-import { principalFace } from "./principal.js";
+import { candidateWords } from "./mergequeue.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardNote, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
-import { cell, cellBranch, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
-import { machineAvatar } from "./ui/people.js";
-import { statusIcon, statusWord } from "./ui/status.js";
+import { statusIcon } from "./ui/status.js";
 
 // The run states, drawn as the annotation statuses are.
 export const runStates = {
@@ -25,25 +21,22 @@ export const runStates = {
   failed: { word: "Failed", icon: "circle-x", tone: "danger" },
   cancelled: { word: "Cancelled", icon: "ban", tone: "neutral" },
 };
-// runStatuses are the words a run's state reads as, the annotations' that the jobs design maps runs onto: Pending while
-// it waits or is queued, In progress while it runs, then Successful or Failed, a cancellation reading Failed.
+// runStatuses are the statuses a list of runs is filtered by, each the states it takes: the annotations' that the jobs
+// design maps runs onto, a cancellation reading Failed.
 export const runStatuses = {
-  pending: { word: "Pending", states: ["waiting", "queued"] },
-  in_progress: { word: "In progress", states: ["running"] },
-  successful: { word: "Successful", states: ["succeeded"] },
+  pending: { word: "Waiting or queued", states: ["waiting", "queued"] },
+  in_progress: { word: "Running", states: ["running"] },
+  successful: { word: "Passed", states: ["succeeded"] },
   failed: { word: "Failed", states: ["failed", "cancelled"] },
 };
 // annotationStatusOf is the status r's state reads as (runStatuses), as its job's annotation draws it.
 export const annotationStatusOf = (r) => annotationStatuses[Object.keys(runStatuses).find((status) => runStatuses[status].states.includes(r.state))];
 // stateWords say r's own state, and why, as the tooltip of its status.
-export const stateWords = (r) => runStates[r.state].word + (r.reason ? ": " + capitalized(r.reason) : "");
-// runStatus is a run's status as a Status word in a table, its state and why in its tooltip; Can't start, as a warning,
-// for a run that can't.
-export function runStatus(r) {
-  if (cantStart(r)) return statusWord("warning", "triangle-alert", "Can't start", { title: runStates[r.state].word + ": " + r.startProblem.reason });
-  const s = annotationStatusOf(r);
-  return statusWord(s.tone, s.icon, s.word, { title: stateWords(r) });
-}
+export const stateWords = (r) => runStates[r.state].word + (r.reason && r.reason !== runStates[r.state].word ? ": " + capitalized(plainText(r.reason)) : "");
+// runStanding is how r stands in a list of runs, its word, its icon and its tone: a cancelled one failed, and one that
+// can't start warns.
+export const runStanding = (r) => (cantStart(r) ? { word: "Can't start", icon: "triangle-alert", tone: "warning" }
+  : r.state === "cancelled" ? runStates.failed : r.state === "succeeded" ? { ...runStates.succeeded, word: "Passed" } : runStates[r.state]);
 
 // clock is how long from one moment to another, or to now, as the Jobs table says it: 38s, 4m 12s, 1h 05m.
 function clock(from, to) {
@@ -82,6 +75,12 @@ export const runLeft = (r, steps = []) => (r.endedAt || cantStart(r) ? null : ti
 export const waitedThenRan = (r, steps = []) =>
   ["waited " + waited(r, steps), began(r, steps) ? "ran " + ran(r, steps) : null, runLeft(r, steps)].filter(Boolean).join(" · ");
 
+// waitsOrWaited says how long a run waits, or waited: "waiting 48s", then "waited 12s" once it began or ended.
+export const waitsOrWaited = (r) => (began(r) || r.endedAt ? "waited " : "waiting ") + waited(r);
+
+// timesTitle is the tooltip of a run's times: when it started, how long it waited before, or since when it waits.
+export const timesTitle = (r) => (r.startedAt ? "Started " + whenExactly(r.startedAt) + ", waited " + waited(r) : "Queued " + whenExactly(r.queuedAt));
+
 // ratesLine is the line under a run's or a delivery's own line, which says how often its job's runs, or its target's
 // deliveries, succeeded (successRates) over each span of performance; null when none ended in any. nouns name what
 // it counts, one and many.
@@ -94,7 +93,7 @@ let current = null;
 // says its own times (lib/run.js followRun). That stops when the Console draws the page again or another page, or once
 // the span was on the page and no longer is. A page may take more than five seconds to draw, so a span not yet on it
 // keeps going, for a minute at most: a draw that another overtook never shows it.
-function keptCurrent(say, live, attrs = {}) {
+export function keptCurrent(say, live, attrs = {}) {
   const span = h("span", attrs, say());
   if (!live) return span;
   if (!current || current.stop.signal.aborted) {
@@ -140,37 +139,6 @@ export const pushRuns = (path, b, sha) => path + "/runs?" + new URLSearchParams(
 // older runs, queued before these, so the time would come out too short.
 export const tookInAllKept = (runs) =>
   (runs.length && runs.length < pushRunCount ? keptCurrent(() => tookInAll(runs), runs.some((r) => !r.endedAt)) : null);
-
-// runsTable is a repository's runs as the Jobs screen's table draws them, newest first, a page at a time, Older runs
-// adding the next under those shown. load shows the page at from, in place of those shown unless adding, and answers
-// it, or null when it failed or a later load overtook it.
-export function runsTable(path, at, fail) {
-  const body = tableBody();
-  const listing = table("Runs", ["Job", "Branch", "Commit", "Status", "Started", "Waited", "Duration", "By"], body, { fixed: true, cut: true, class: "runs-table" });
-  const more = secondaryButton("Older runs", { size: "xs", hidden: true });
-  let next = null;
-  let loadCount = 0;
-  async function load(from, adding) {
-    const generation = ++loadCount;
-    showBusy(more);
-    try {
-      const page = await apiPage(from);
-      if (generation !== loadCount) return null;
-      if (!adding) body.replaceChildren();
-      body.append(...page.data.runs.map((r) => runRow(at, r)));
-      next = page.next;
-      more.hidden = !next;
-      return page;
-    } catch (err) {
-      if (generation === loadCount) fail(err);
-      return null;
-    } finally {
-      if (generation === loadCount) showReady(more);
-    }
-  }
-  more.addEventListener("click", () => load(next, true));
-  return { table: listing, more, load };
-}
 
 // branchJobs is b's Jobs tab: its pushes, newest first by when their first run was queued, each a card of the runs
 // of its jobs at that commit as Annotation rows, the latest attempt of each, with what its annotation found. The head's
@@ -271,7 +239,7 @@ async function pushCard(path, at, b, sha, can, fail) {
       fail(err);
     }
   });
-  const rows = [...runs.map((r) => jobRow(at, r, found.get(r.job.displayName))), ...manual.map((job) => manualRow(path, at, b, job, can, fail))];
+  const rows = [...runs.map((r) => checkRow(at, r, found.get(r.job.displayName))), ...manual.map((job) => manualRow(path, at, b, job, can, fail))];
   // An archived branch keeps no time of its last move: its head's card says when its first run was queued, as the others.
   const when = (head && b.updatedAt) || queuedAt || b.archivedAt;
   const countLabel = [runs.length ? plural(runs.length, "job") : "no jobs", manual.length ? manual.length + " manual" : null].filter(Boolean).join(" · ");
@@ -281,16 +249,16 @@ async function pushCard(path, at, b, sha, can, fail) {
       : cardNote(h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it.")));
 }
 
-// jobRow is a run in a push's card: its status, as its job's annotation says it; its job,
-// linking to its page; what the annotation found, or that it waits for a member; its job's avatar; and how long it
-// waited, then ran, kept current while it hasn't ended.
-function jobRow(at, r, found) {
+// checkRow is a run as a check of a commit, a row of a card's list: its status, its job's name, linking to its page, what
+// it waits for, or found, the words of its job's annotation, or its own reason; and how long it ran and has left, or how
+// long it waits until it begins, kept current until it ends.
+export function checkRow(at, r, found) {
   const s = annotationStatusOf(r);
-  const why = r.state === "waiting" ? "Waiting for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason
-    : found || (r.reason ? capitalized(r.reason) : "");
-  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, meta: why || null,
-    title: h("span", { title: r.job.displayName + " #" + r.number }, r.job.displayName), href: at.run(r.number) },
-  machineAvatar(r.job.displayName), rowAside(keptCurrent(() => waitedThenRan(r), !r.endedAt), { title: r.startedAt ? "Started " + whenExactly(r.startedAt) : null }));
+  const said = [found, r.reason].find((words) => words && words !== runStates[r.state].word);
+  const why = r.state === "waiting" ? "Waits for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason : said ? capitalized(said) : null;
+  const times = () => (began(r) ? [ran(r), runLeft(r)] : [waitsOrWaited(r), runLeft(r)]).filter(Boolean).join(" \u00b7 ");
+  return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, code: true, meta: why, title: h("span", { title: r.job.displayName + " #" + r.number }, r.job.displayName), href: at.run(r.number) },
+    rowAside(keptCurrent(times, !r.endedAt), { title: timesTitle(r) }));
 }
 
 // manualRow is a job b's head starts by hand, in its card: its name, and, for a viewer holding jobs.run, Run, which
@@ -305,27 +273,6 @@ function manualRow(path, at, b, job, can, fail) {
   return listRow({ lead: icon("play", "Manual"), title: job, line: true, meta: "Manual · runs when a member starts it" }, run);
 }
 
-// runRow is a run's row in the Jobs table: its job and number, linking to its page; its branch, linking to its page,
-// or tag; its commit; its status; when it started, or was queued while it waits; how long it waited, then ran, and
-// how long it has left, kept current while it hasn't ended (keptCurrent); and who caused it.
-// Copy branch name follows a branch.
-const runRow = (at, r) => {
-  const ref = r.ref.replace(/^refs\/(heads|tags)\//, "");
-  const candidate = candidateFor(r.candidate, r.ref.startsWith("refs/heads/") ? ref : null);
-  const lasts = () => [began(r) ? ran(r) : null, runLeft(r)].filter(Boolean).join(" · ");
-  return tableRow([
-    codeCell(h("a", { href: at.run(r.number), "data-nav": "" }, r.job.displayName + " #" + r.number)),
-    candidate ? codeCell(cellBranch(...candidateParts(at, candidate)), { title: candidateName(candidate) })
-      : codeCell(r.ref.startsWith("refs/heads/") ? cellBranch(at.branchIcon({ name: ref }), h("a", { href: at.branchPage(ref), "data-nav": "" }, ref), copyBranchName(ref)) : ref,
-        { title: r.ref.startsWith("refs/tags/") ? "Tag " + ref : ref }),
-    codeCell(h("a", { href: at.commit(r.sha), "data-nav": "", title: r.sha }, shortSHA(r.sha))),
-    cell(runStatus(r)),
-    mutedCell(since(r.startedAt || r.queuedAt), { title: whenExactly(r.startedAt || r.queuedAt) }),
-    cell(keptCurrent(() => waited(r), !r.endedAt)),
-    cell(lasts() ? keptCurrent(lasts, !r.endedAt) : cellNothing()),
-    cell(causer(r))]);
-};
-
 // candidateParts show the branch that a merge queue candidate's run tests: the queued branch's live status icon and
 // name, linking to its page, then which candidate it is. The candidate's own branch is hidden, so there is no Copy
 // branch name.
@@ -333,12 +280,6 @@ const runRow = (at, r) => {
 export const candidateParts = (at, candidate) => [candidate.branch
   ? [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch), { class: "run-meta-code", "data-nav": "" })] : h("span", {}, "merge queue"),
   h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
-
-// causer is the avatar of who caused a run, by its kind, opening its card: a person, an agent, a job or an API key; its
-// job's for a schedule's run; or a dash once whoever caused it is gone.
-const causer = (r) => r.causedBy ? principalFace(r.causedBy)
-  : r.trigger.kind === "schedule" ? machineAvatar(r.job.displayName + ", on its schedule", { alone: true })
-  : cellNothing(undefined, { title: "Someone since gone" });
 
 // runActions are, for a viewer holding jobs.run, Start for a waiting run, Cancel for one that hasn't ended, which
 // asks first, and Re-run for one that has, which opens the new run.

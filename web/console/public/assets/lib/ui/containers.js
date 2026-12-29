@@ -127,8 +127,10 @@ export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", 
 // listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
 // words line up with what is around it. onPage is for one that is what its page holds, such as a repository's artifacts:
 // its rows stand on the page's own ground, the one pointed at rises off it, and a press anywhere on it follows its title's
-// link, but for another link that it holds.
-export const listOf = (rows, { flush = false, onPage = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") }, rows);
+// link, but for another link that it holds. Where such a list is narrow, as on a phone, what stands between a row's title and
+// its end goes, unless the list stacks: then each part of a row stands on a line of its own, with how it stands beside its
+// title, for a list whose rows' words say what no other place does.
+export const listOf = (rows, { flush = false, onPage = false, stacks = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") + (onPage ? " list-on-page" : "") + (stacks ? " list-stacks" : "") }, rows);
 
 // rowLink is how a row's link goes to href: within the Console for one of its paths, apart from it for an external
 // one, and as the browser does for a download and for an address of the page's own, such as ?definition.
@@ -141,21 +143,26 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // for a row of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole
 // the link is the whole row. An external href is out of the Console, so it opens apart from it. words are what a row on
 // its page (listOf's onPage) says between its title and its end, words on one line or a picture of how the thing stands,
-// which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them.
-export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, words, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+// which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
+// whoever is behind them, stands before them. number tells the thing from others of its title, such as #1484, and stands
+// after it, quieter.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
-  const between = words ? h("div", { class: "list-row-words" }, words) : null;
-  const name = { class: "list-row-name", ...ofLine, ...(between ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, between) } : {}) };
+  const said = words ? h(face ? "span" : "div", { class: face ? "list-row-said" : "list-row-words" }, words) : null;
+  const between = face && said ? h("div", { class: "list-row-words list-row-words-led" }, face, said) : said;
+  const name = { class: "list-row-name", ...ofLine, ...(said ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, said) } : {}) };
+  const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
-    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, title) : h("span", name, title), mark),
+    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, named) : h("span", name, named), mark),
       meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }
 
 // rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
-// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, or a time.
+// type. width lines the ends of a list's rows up, by what they hold: a word, such as a Status word, a time, or times, two
+// lines of them, an element each, the first of which leads.
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
 

@@ -1,5 +1,5 @@
 // Tests of how the Console's rows and cards say how a thing stands and who is behind it, through the builders of
-// lib/ui/status.js and lib/ui/people.js: a task (lib/agent.js, lib/chat.js), a run (lib/runs.js), a review
+// lib/ui/status.js and lib/ui/people.js: a task (lib/agent.js, lib/chat.js), a run (lib/runs.js, lib/runlist.js), a review
 // (lib/reviews.js) and an issue on the board (lib/issueboard.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -29,7 +29,8 @@ const { threadBoard } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { issueCard } = await import("../public/assets/lib/issueboard.js");
 const { commitReviews } = await import("../public/assets/lib/reviews.js");
-const { branchJobs, runsTable, runStatus } = await import("../public/assets/lib/runs.js");
+const { runList } = await import("../public/assets/lib/runlist.js");
+const { branchJobs } = await import("../public/assets/lib/runs.js");
 
 const settled = async () => { for (let i = 0; i < 5; i++) await new Promise(setImmediate); };
 const org = { slug: "acme", name: "Acme" };
@@ -82,26 +83,35 @@ test("an agent's page draws it at work while a task of its works", async (t) => 
   }
 });
 
-const runOf = (state, more) => ({ number: 9, state, ref: "refs/heads/fix", sha: "9f3c2e1", job: { id: "j1", displayName: "test" }, definition: { kind: "pod" }, trigger: { kind: "push" }, queuedAt: moment, ...more });
+const runOf = (state, more) => ({ number: 9, state, attempt: 1, ref: "refs/heads/fix", sha: "9f3c2e1", job: { id: "j1", displayName: "test" }, definition: { kind: "pod" }, trigger: { kind: "push" }, queuedAt: moment, ...more });
+// rowOf is run's row in a repository's Jobs.
+async function rowOf(run) {
+  answers["/runs"] = { runs: [run] };
+  const { list, load } = runList(at, assert.fail);
+  await load("/orgs/acme/repos/web/runs", false);
+  return list.querySelector(".list-row");
+}
 
-test("a run says how it stands, and why under the pointer", async (t) => {
+test("a run says how it stands, in a repository's Jobs and as a check of a push", async (t) => {
   const startProblem = { reason: "No node has room", stalled: true };
   const cases = [
-    { name: "waiting", run: runOf("waiting"), want: ["neutral", "Pending"], title: "Waiting" },
-    { name: "running", run: runOf("running", { startedAt: moment }), want: ["info", "In progress"], title: "Running" },
-    { name: "succeeded", run: runOf("succeeded", { endedAt: moment }), want: ["success", "Successful"], title: "Succeeded" },
-    { name: "failed", run: runOf("failed", { endedAt: moment, reason: "step lint exited 1" }), want: ["danger", "Failed"], title: "Failed: Step lint exited 1" },
-    { name: "one that can't start", run: runOf("queued", { startProblem }), want: ["warning", "Can't start"], wantInCard: ["neutral", "Queued"], title: "Queued: No node has room" },
+    { name: "waiting", run: runOf("waiting"), want: ["neutral", "Waiting"], wantAsCheck: ["neutral", "Waiting"], title: "Waiting", meta: "Waits for a member to start it" },
+    { name: "queued", run: runOf("queued"), want: ["neutral", "Queued"], wantAsCheck: ["neutral", "Queued"], title: "Queued", meta: null },
+    { name: "running", run: runOf("running", { startedAt: moment }), want: ["info", "Running"], wantAsCheck: ["info", "Running"], title: "Running", meta: null },
+    { name: "succeeded", run: runOf("succeeded", { endedAt: moment, reason: "Succeeded" }), want: ["success", "Passed"], wantAsCheck: ["success", "Succeeded"], title: "Succeeded", meta: null },
+    { name: "failed", run: runOf("failed", { endedAt: moment, reason: "step lint exited 1" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Failed: Step lint exited 1"], title: "Failed: Step lint exited 1", meta: "Step lint exited 1" },
+    { name: "cancelled", run: runOf("cancelled", { endedAt: moment, reason: "superseded by #10" }), want: ["danger", "Failed"], wantAsCheck: ["danger", "Cancelled: Superseded by #10"], title: "Cancelled: Superseded by #10", meta: "Superseded by #10" },
+    { name: "one that can't start", run: runOf("queued", { startProblem }), want: ["warning", "Can't start"], wantAsCheck: ["neutral", "Queued"], title: "Queued: No node has room", meta: "Can't start yet: No node has room" },
   ];
-  for (const { name, run, want, title, wantInCard = [want[0], title] } of cases) {
+  for (const { name, run, want, wantAsCheck, title, meta } of cases) {
     await t.test(name, async (t) => {
-      const drawn = runStatus(run);
-      assert.deepEqual([standingOf(drawn), drawn.getAttribute("title")], [want, title]);
+      const row = await rowOf(run), word = row.querySelector(".status-word");
+      assert.deepEqual([standingOf(word), word.getAttribute("title"), row.querySelector(".status-disc").className.includes("status-disc-" + want[0])], [want, title, true]);
       t.mock.timers.enable({ apis: ["setTimeout"] }); // a run's times are kept current every second
-      Object.assign(answers, { "/runs": { runs: [run] }, "/commits/9f3c2e1": { annotations: [] } });
+      Object.assign(answers, { "/commits/9f3c2e1": { annotations: [] } });
       const [card] = await branchJobs("/orgs/acme/repos/web", at, { name: "fix", head: "9f3c2e1" }, () => false, assert.fail, () => {});
-      const row = card.querySelector(".list-row");
-      assert.deepEqual([standingOf(row.querySelector(".status-icon")), faceOf(row.querySelector(".avatar"))], [wantInCard, ["machine", null]]);
+      const check = card.querySelector(".list-row");
+      assert.deepEqual([standingOf(check.querySelector(".status-icon")), check.querySelector(".list-row-meta")?.textContent ?? null], [wantAsCheck, meta]);
     });
   }
 });
@@ -111,13 +121,45 @@ test("a run's row names whoever caused it", async (t) => {
     { name: "a person", more: { causedBy: noa }, want: ["person", "Noa Levi"] },
     { name: "an agent", more: { causedBy: { id: "a1", displayName: "Builder", kind: "agent" } }, want: ["agent", "Builder"] },
     { name: "its job's schedule", more: { trigger: { kind: "schedule" } }, want: ["machine", "test, on its schedule"] },
+    { name: "someone since gone", more: {}, want: ["unclaimed", "Someone since gone"] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => assert.deepEqual(faceOf((await rowOf(runOf("succeeded", { endedAt: moment, ...c.more }))).querySelector(".avatar")), c.want));
+  }
+});
+
+test("a run's row says what it ran on", async (t) => {
+  const links = { branch: "/acme/web/branches/fix", commit: "/acme/web/commit/9f3c2e1" };
+  const cases = [
+    { name: "a branch", more: {}, want: "fix \u00b7 9f3c2e1", hrefs: [links.branch, links.commit], copies: 1 },
+    { name: "a tag", more: { ref: "refs/tags/v1" }, want: "v1 \u00b7 9f3c2e1", hrefs: [links.commit], copies: 0 },
+    { name: "a merge queue candidate", more: { ref: "refs/heads/cobranch/queue/17", candidate: { number: 17, branch: "fix" } }, want: "fix \u00b7 candidate #17 \u00b7 9f3c2e1", hrefs: [links.branch, links.commit], copies: 0 },
+    { name: "a candidate whose branch the viewer may not read", more: { ref: "refs/heads/cobranch/queue/17" }, want: "merge queue \u00b7 candidate #17 \u00b7 9f3c2e1", hrefs: [links.commit], copies: 0 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      answers["/runs"] = { runs: [runOf("succeeded", { endedAt: moment, ...c.more })] };
-      const { table, load } = runsTable("/orgs/acme/repos/web", at, assert.fail);
-      await load("/orgs/acme/repos/web/runs", false);
-      assert.deepEqual(faceOf(table.querySelector(".avatar")), c.want);
+      const meta = (await rowOf(runOf("succeeded", { endedAt: moment, ...c.more }))).querySelector(".list-row-meta");
+      assert.deepEqual([meta.textContent.trim(), meta.querySelectorAll("a").map((a) => a.getAttribute("href")), meta.querySelectorAll("button").length], [c.want, c.hrefs, c.copies]);
+    });
+  }
+});
+
+test("a run's row says how long it ran and has left, over how long it waited and when", async (t) => {
+  const now = Date.parse("2026-12-27T12:00:00Z"), before = (seconds) => new Date(now - seconds * 1000).toISOString();
+  const estimate = { runSeconds: 180, waitSeconds: 60 };
+  const cases = [
+    { name: "running", run: runOf("running", { queuedAt: before(76), startedAt: before(70), stepsStartedAt: before(64), estimate }), want: ["1m 04s \u00b7 about 2m left", "waited 12s"] },
+    { name: "running, without an estimate", run: runOf("running", { queuedAt: before(76), startedAt: before(70), stepsStartedAt: before(64) }), want: ["1m 04s", "waited 12s"] },
+    { name: "queued", run: runOf("queued", { queuedAt: before(48), estimate }), want: ["about 3m left", "waiting 48s"] },
+    { name: "queued, without an estimate", run: runOf("queued", { queuedAt: before(48) }), want: ["waiting 48s"] },
+    { name: "one that can't start", run: runOf("queued", { queuedAt: before(724), estimate, startProblem: { reason: "No room", stalled: true } }), want: ["waiting 12m 04s"] },
+    { name: "passed", run: runOf("succeeded", { queuedAt: before(554), startedAt: before(540), stepsStartedAt: before(540), endedAt: before(322) }), want: ["3m 38s", "waited 14s \u00b7 9 min ago"] },
+    { name: "cancelled before it began", run: runOf("cancelled", { queuedAt: before(600), endedAt: before(560) }), want: ["waited 40s \u00b7 10 min ago"] },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async (t) => {
+      t.mock.timers.enable({ apis: ["Date"], now });
+      assert.deepEqual((await rowOf(c.run)).querySelector(".list-row-aside-times").children.map((line) => line.textContent), c.want);
     });
   }
 });
