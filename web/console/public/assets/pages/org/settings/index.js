@@ -1,14 +1,13 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
 import { h } from "../../../lib/dom.js";
-import { icon } from "../../../lib/icons.js";
 import { roleSelect, visibilityPill } from "../../../lib/organization.js";
 import { readOrganizations } from "../../../lib/orgs.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, failure } from "../../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, failure, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
@@ -16,10 +15,6 @@ import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, swit
 export const tab = { label: "General", order: 0 };
 export const view = "organization.settings";
 export default ({ org, main, can }) => showGeneral(org, main, can);
-
-// sectionHeader is a section's title over the line on what it holds.
-const sectionHeader = (title, description) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
 
 // installationProviders are the identity providers this installation signs people in with, as its Auth server lists
 // them: none when sign-in isn't set up or the server doesn't answer.
@@ -33,13 +28,13 @@ const installationProviders = () => config.authURL
 async function showGeneral(org, main, can) {
   const manage = can("org.manage");
   const error = failure();
-  const savedBanner = banner("success", null, "Saved.");
-  savedBanner.hidden = true;
+  const savedNotice = notice("success", null, "Saved.");
+  savedNotice.hidden = true;
   const [providers, visibility] = await Promise.all([installationProviders(), org.visibility ? visibilitySection(org, manage) : null]);
 
   // change sends one card's fields, and draws the tab again with what the API answers; a new slug opens its address.
   const change = async (fields, button) => {
-    error.el.hidden = savedBanner.hidden = true;
+    error.el.hidden = savedNotice.hidden = true;
     showBusy(button);
     try {
       const updatedOrg = await api("PATCH", "/orgs/" + org.slug, fields, { "If-Match": `"${org.version}"` });
@@ -47,17 +42,16 @@ async function showGeneral(org, main, can) {
       if (updatedOrg.slug !== org.slug) return go("/" + updatedOrg.slug + "/settings");
       // The whole page draws again, so the sidebar, breadcrumb and heading take a new name too.
       await render();
-      document.querySelector("main .banner-success").hidden = false;
+      document.querySelector("main .notice-success").hidden = false;
     } catch (err) {
       error.fail(err);
       showReady(button);
     }
   };
-  // card is a form whose fields change together, with Save in its footer for a viewer who may.
-  const card = (body, fields) => {
+  // settingsForm is a card whose fields change together, with Save in its footer for a viewer who may.
+  const settingsForm = (body, fields) => {
     const save = primaryButton("Save", { type: "submit" });
-    return h("form", { class: "card", onsubmit: (e) => { e.preventDefault(); change(fields(), save); } },
-      h("div", { class: "card-body" }, body), manage ? h("footer", { class: "card-footer" }, save) : null);
+    return card({ onsubmit: (e) => { e.preventDefault(); change(fields(), save); } }, cardBody(body), manage ? cardFooter(save) : null);
   };
 
   const name = textField({ name: "name", required: true, maxlength: 100, value: org.name, disabled: !manage });
@@ -68,16 +62,16 @@ async function showGeneral(org, main, can) {
   role.disabled = !manage;
   const acceptsInput = checkbox({ name: "acceptsJoinRequests", checked: org.acceptsJoinRequests, disabled: !manage });
 
-  main.replaceChildren(error.el, savedBanner,
+  main.replaceChildren(error.el, savedNotice,
     sectionHeader("Organization", "How the organization appears across Cobranch."),
-    card(h("div", { class: "general-fields" },
+    settingsForm(h("div", { class: "general-fields" },
       formField("Name", name),
       formField("Slug", slug, "Its address. The old slug keeps pointing here after a change."),
       formField("Issue key", issueKey, "Issues are numbered " + org.issueKey + "-1, " + org.issueKey + "-2, …. A change renames every issue; links to the old identifiers still open them.")),
     () => ({ name: name.value, slug: slug.value, issueKey: issueKey.value })),
     ...(visibility ? [sectionHeader("Visibility", "Who reads " + org.name + ". Each repository is made public on its own, in its Settings."), visibility] : []),
     sectionHeader("Membership", "Who gets in, and what they can do when they do."),
-    card([h("div", { class: "general-fields" }, formField("Default role", role, "Given to everyone who joins, by invitation or request.")),
+    settingsForm([h("div", { class: "general-fields" }, formField("Default role", role, "Given to everyone who joins, by invitation or request.")),
       option(acceptsInput, "Anyone signed in may request to join", "Anyone who manages members approves the requests, on the Members tab.")],
     () => ({ membershipRoleID: role.value, acceptsJoinRequests: acceptsInput.checked })),
     ...(providers.length ? [sectionHeader("Identity providers", "How members sign in. At least one stays enabled."), providerRows(org, providers, manage, change)] : []),
@@ -144,13 +138,10 @@ function providerRows(org, providers, manage, change) {
     const next = allowed(p) ? on.filter((id) => id !== p.id) : [...on, p.id];
     change({ providers: next.length === providers.length ? [] : next }, button);
   };
-  return h("section", { class: "card" }, providers.map((p) => {
+  return card({}, listOf(providers.map((p) => {
     const enabled = allowed(p);
     const button = ghostButton(enabled ? "Disable" : "Enable", { size: "xs", disabled: enabled && on.length === 1, title: enabled && on.length === 1 ? "At least one provider stays enabled." : null, onclick: () => toggle(p, button) });
-    return h("div", { class: "card-row" }, icon("globe"),
-      h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, p.name || p.id),
-        h("span", { class: "card-row-meta" }, enabled ? "Members may sign in with it" : "Members can't sign in with it")),
-      enabled ? pill("Enabled", { tone: "success", glyph: "circle-check" }) : pill("Off", { glyph: "circle-slash" }),
-      manage ? h("div", { class: "card-row-actions" }, button) : null);
-  }));
+    return listRow({ glyph: "globe", title: p.name || p.id, meta: enabled ? "Members may sign in with it" : "Members can't sign in with it" },
+      enabled ? pill("Enabled", { tone: "success", glyph: "circle-check" }) : pill("Off", { glyph: "circle-slash" }), manage ? button : null);
+  })));
 }

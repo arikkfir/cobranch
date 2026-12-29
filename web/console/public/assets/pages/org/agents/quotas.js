@@ -1,7 +1,7 @@
-import { agentCell, card, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
+import { agentCell, micros, providerName, spendReport, taskPage, tokens, usd } from "../../../lib/agent.js";
 import { h } from "../../../lib/dom.js";
 import { plural } from "../../../lib/format.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { card, cardBody, emptyState } from "../../../lib/ui/containers.js";
 import { cell, cellNothing, codeCell, figure, limitTone, meter, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Quotas", order: 20 };
@@ -9,7 +9,7 @@ export const view = "organization.agents-quotas";
 export default ({ org, main }) => showQuotas(org, main);
 
 // monthFigure is a Card of one of the month's figures: its label, its value, and what makes it up.
-const monthFigure = (label, value, note) => h("section", { class: "card" }, h("div", { class: "card-body" }, figure(label, value, note)));
+const monthFigure = (label, value, note) => card({}, cardBody(figure(label, value, note)));
 
 // showQuotas is what the organization's agents spent this month, in the viewer's time zone (Agents · Quotas): the
 // month's figures, then each agent's tasks and spend with its costliest task against its cap, and each model's tasks,
@@ -32,8 +32,8 @@ async function showQuotas(org, main) {
       top ? monthFigure("Highest task", usd(highest), [top.cap ? "of a $" + top.cap + " cap" : "uncapped", "#" + top.costliestTask.number + " " + top.costliestTask.title].join(" · "))
         : monthFigure("Highest task", "None yet", "No task you see spent anything this month."),
       monthFigure("Monthly limit", "None", "A task stops only at its agent's cap.")),
-    card("By agent", "this month", report.agents.length ? agentTable(org, report, highest) : emptyState("bot", "No agents yet", "Each agent's tasks and spend show here.")),
-    card("By model", "this month", report.models.length ? modelTable(report) : emptyState("sparkles", "No models yet",
+    card({ title: "By agent", meta: "this month" }, report.agents.length ? agentTable(org, report, highest) : emptyState("bot", "No agents yet", "Each agent's tasks and spend show here.")),
+    card({ title: "By model", meta: "this month" }, report.models.length ? modelTable(report) : emptyState("sparkles", "No models yet",
       "The organization's models, and any other its tasks call, show here with what their calls cost.")));
 }
 

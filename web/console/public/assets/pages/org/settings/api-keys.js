@@ -2,15 +2,14 @@ import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { ago, plural, when } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, rolesMenu } from "../../../lib/organization.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
-import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { ghostButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
+import { emptyCard, failure, noticeWith, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
-import { checkbox, copyField, dateField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
+import { checkbox, copyField, dateField, formField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "API keys", order: 30 };
@@ -45,7 +44,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   if (failureMessage) error.fail(failureMessage);
   const refresh = (createdKey) => showAPIKeys(org, main, can, actions, createdKey || null);
   // saveRoles changes a key's roles, then draws the page again with what was saved and what failed, if anything, and
-  // answers once it has; the page doesn't follow its keys meanwhile, as a draw then would replace the banner the
+  // answers once it has; the page doesn't follow its keys meanwhile, as a draw then would replace the notice the
   // failure shows on.
   let saving = false;
   const still = () => error.el.isConnected && !saving;
@@ -56,7 +55,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const path = "/orgs/" + org.slug + "/api-keys";
   const list = await readTagged(path);
   const keys = list.data.apiKeys;
-  actions.replaceChildren(primaryButton("Make a key", { glyph: "plus", onclick: () => makeKey(path, refresh) }));
+  actions.replaceChildren(primaryButton("Make a key", { size: "m", glyph: "plus", onclick: () => makeKey(path, refresh) }));
   const row = (k) => {
     const working = k.secrets.filter(live);
     const hint = (working.at(-1) || k.secrets.at(-1) || {}).hint;
@@ -84,23 +83,19 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No key matches.");
   const listing = table("API keys", ["Name", "Role", "Created", "Last used", actionsColumn], tableBody(rows));
   main.replaceChildren(error.el, newKey ? reveal(newKey, () => refresh()) : "",
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "API keys"),
-      h("p", { class: "section-header-description" }, "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."))),
+    sectionHeader("API keys", "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."),
     ...(keys.length ? [h("div", { class: "filters" }, rowSearch("Filter keys", rows, listing, none), countLabel), listing, none]
-      : [h("div", { class: "card" }, emptyState("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself."))]));
+      : [emptyCard("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself.")]));
   followLists([[path, list.tag]], still, () => drawAgain(() => showAPIKeys(org, main, can, actions, newKey), still));
 }
 
-// reveal announces a key just made or rotated in a Card (Tone=Success) with its secret in a Copy field, as the API
-// never shows it again; done hides it.
+// reveal announces a key just made or rotated in a success Notice, with its secret in a Copy field, as the API never
+// shows it again; done hides it.
 function reveal(newKey, done) {
   const roleNames = newKey.apiKey.roles.map((r) => r.name);
-  return h("section", { class: "card card-success" },
-    h("header", { class: "card-header" }, icon("circle-check"), h("h2", { class: "card-title" }, "Key \"" + newKey.apiKey.name + "\" made. Copy its secret now: it is shown this once.")),
-    h("div", { class: "card-body" }, groupField("Secret", copyField(newKey.secret), "Shown once. Copy it now; Cobranch keeps only its hash."),
-      h("p", { class: "caption" }, (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") +
-        " · scripts send it as a Bearer token; a lost secret can't be recovered, so rotate the key instead.")),
-    h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: done })));
+  return noticeWith({ tone: "success", title: "Key “" + newKey.apiKey.name + "” made. Copy its secret now",
+    text: "It is shown this once: Cobranch keeps only its hash, so rotate the key if you lose it. " + (roleNames.length ? (roleNames.length > 1 ? "Roles " : "Role ") + roleNames.join(", ") : "No role") + " · scripts send it as a Bearer token.",
+    beneath: copyField(newKey.secret, { name: "Secret" }) }, secondaryButton("I copied it", { onclick: done }));
 }
 
 // makeKey asks for a key's name, its roles and when its first secret expires, and makes it.

@@ -20,7 +20,7 @@ const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
 // leaves its element with the browser's own look, and logs nothing.
 const styledElements = {
   "/acme/website/blob/main/README.md": { h1: "font-size", pre: "background-color", td: "padding-right", blockquote: "padding-left" },
-  "/acme/website/blob/main/docs/brand.mdx": { "[role=note]": "background-color", section: "border-top-width", "ol > li": "counter-increment", "[role=tab]": "cursor" },
+  "/acme/website/blob/main/docs/brand.mdx": { "[role=note]": "background-color", section: "background-color", "ol > li": "counter-increment", "[role=tab]": "cursor" },
 };
 
 // modulePaths are the paths of the Console's page modules, which it finds by their files' names (lib/assets.js), so that
@@ -31,7 +31,8 @@ const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website" }).flat
     .filter((file) => file.endsWith(".js")).map((file) => `${parentPath}/${file.slice(0, -".js".length)}`.replace(/\/index$/, "")));
 
 // movedPaths are the modules' paths that lead to another page, each with that page's: one that moved, or one of something,
-// such as a commit, which its path alone doesn't name. pages.json opens the pages of something that the demo data has.
+// such as a commit, which its path alone doesn't name. pages.json opens the pages of something that the demo data has,
+// a task's by its number: * is its agent's ID, which each stack makes anew.
 const movedPaths = {
   "/acme/api-keys": "/acme/settings/api-keys",
   "/acme/members": "/acme/settings/members",
@@ -44,6 +45,7 @@ const movedPaths = {
   "/acme/website/changes": "/acme/website",
   "/acme/website/commit": "/acme/website",
   "/acme/website/secrets": "/acme/website/settings/secrets",
+  "/orchard/tasks/9": "/orchard/agents/*/tasks/9",
 };
 
 // unstyledElements runs in the page: those of its first document's elements that are missing, or whose property is as the
@@ -98,7 +100,7 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen 
     });
     await open(page, path);
     drawn = true;
-    if (page.url() !== consoleURL + (movedPaths[path] ?? path)) problems.push("showed " + page.url());
+    if (page.url().replace(/(?<=\/agents\/)[0-9a-f-]{36}/, "*") !== consoleURL + (movedPaths[path] ?? path)) problems.push("showed " + page.url());
     const missingRoles = [];
     for (const role of pathsOutsideShell.includes(path) ? ["main"] : ["banner", "navigation", "main"]) {
       if (await page.getByRole(role).count() === 0) missingRoles.push(role);

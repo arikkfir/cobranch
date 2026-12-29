@@ -4,7 +4,7 @@ import { copyBranchName, copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fact, healthWord, notesLog, releaseWord, section } from "./facts.js";
+import { healthWord, notesLog, releaseWord } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
@@ -14,12 +14,12 @@ import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { cardNote, emptyState } from "./ui/containers.js";
+import { card, cardFootnote, cardNote, cardSection, emptyCard, fact, factsOf, listOf, listRow, rowAside } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // An environment as the Figma file's Branch · Environment and Repository · Delivery screens draw it: its health and
-// how it stands as Status words, its facts as Fact rows, its objects in a table, and its deliveries, resyncs left out.
+// how it stands as Status words, its Facts, its objects in a table, and its deliveries, resyncs left out.
 
 // dryRunWord marks an environment in dry mode, and a delivery that ran in it: it observed its roots and applied nothing.
 export const dryRunWord = () => statusWord("info", "eye", "Dry run", { title: "Plans and compares, and applies nothing" });
@@ -179,17 +179,17 @@ const rendered = (r) => r.kind + " " + (!r.chart ? r.path : r.chart.name + " " +
 
 // facts are e's cluster, but to a visitor, its namespace, what its branch's head renders, when it is torn down, and,
 // in dry mode, that its deliveries apply nothing.
-const facts = (e, list, live, visitor) => h("div", { class: "facts environment-facts" },
+const facts = (e, list, live, visitor) => factsOf(
   visitor ? null : fact("Cluster", clusterName(e, "This installation’s cluster")),
-  fact("Namespace", e.namespace, true),
-  fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), e.renders.length > 0),
+  fact("Namespace", e.namespace, { code: true }),
+  fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), { code: e.renders.length > 0 }),
   fact("Torn down", tornDown(e, list, live)),
   e.dryRun ? fact("Mode", "Dry run: deliveries plan and compare, and apply nothing") : null);
 
 // objectsTable is what e holds, as its last apply recorded it, each with its kind, health, how much of it is ready and
 // its age.
 function objectsTable(objects) {
-  if (!objects.length) return [section("Objects"), cardNote("Nothing applied yet.", "environment-note")];
+  if (!objects.length) return [cardSection("Objects"), cardNote("Nothing applied yet.")];
   const latestDelivery = Math.max(...objects.map((o) => o.delivery || 0));
   const row = (o) => tableRow([
     codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }),
@@ -197,7 +197,7 @@ function objectsTable(objects) {
     cell([healthWord(o.health), o.message ? h("p", { class: "environment-message" + (o.health === "degraded" ? " tone-danger" : "") }, o.message) : null]),
     cell(o.readiness || cellNothing()),
     mutedCell(o.createdAt ? age(o.createdAt) : cellNothing(), { title: o.createdAt ? whenExactly(o.createdAt) : null })]);
-  return [section("Objects", objects.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "")),
+  return [cardSection("Objects", objects.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "")),
     table("Objects", ["Object", "Kind", "Health", "Ready", "Age"], tableBody(objects.map(row)), { fixed: true, class: "environment-objects" })];
 }
 
@@ -220,7 +220,7 @@ function releasesTable(releases) {
     cell(String(r.revision)),
     cell(r.status ? releaseWord(r.status) : cellNothing()),
     actionsCell(r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null)]);
-  return [section("Releases", plural(releases.length, "release")),
+  return [cardSection("Releases", plural(releases.length, "release")),
     table("Releases", ["Release", "Namespace", "Chart", "Revision", "Status", actionsColumn], tableBody(releases.map(row)), { fixed: true, cut: true, class: "environment-releases" })];
 }
 
@@ -239,22 +239,21 @@ function deliveryAside(d) {
 // subject, or what tears it down, Dry run when it applied nothing, and how it went; Start while it waits, for a viewer holding delivery.run.
 function deliveryRow({ path, at, can, fail }, e, d, live) {
   const [glyph, tone, word] = d.kind === "teardown" && d.state !== "failed" ? ["trash-2", "neutral", "Teardown"] : deliveryGlyphs[d.state];
-  const what = d.kind === "teardown" ? h("span", { class: "delivery-subject" }, "Teardown: " + why(e, live))
-    : [sha(at, d.sha), h("span", { class: "delivery-subject", title: d.subject }, d.subject)];
+  const what = d.kind === "teardown" ? "Teardown: " + why(e, live) : [sha(at, d.sha), " ", d.subject];
   const [aside, danger] = deliveryAside(d);
   const start = d.state === "waiting" && can("delivery.run") ? primaryButton("Start", { size: "xs", glyph: "play", title: "Start #" + d.number + ", delivering " + shortSHA(d.sha) + " to " + e.target.displayName, onclick: () => {
       showBusy(start);
       api("POST", path + "/deliveries/" + d.number + "/start").then(render).catch((err) => { showReady(start); fail(err); });
     } }) : null;
-  return h("li", { class: "delivery-row" }, statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")),
-    h("a", { class: "delivery-number", href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), what,
-    d.dryRun ? dryRunWord() : null, h("span", { class: "delivery-aside" + (danger ? " tone-danger" : ""), title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }, aside), start);
+  return listRow({ lead: statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")), line: true,
+    title: h("span", { title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), href: at.delivery(d.environmentID, d.number), code: true, meta: what },
+  d.dryRun ? dryRunWord() : null, rowAside(aside, { class: danger ? "delivery-failed" : null, title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }), start);
 }
 
 // deliveriesList is e's deliveries of commits and teardowns, newest first, with a button that lists older ones; the
 // page stops following what it shows once the viewer lists them, which a draw would drop.
 function deliveriesList(ctx, e, first, live) {
-  const list = h("ul", { class: "environment-deliveries" }, first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
+  const list = listOf(first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
   let next = first.next;
   const older = ghostButton("Older deliveries", { size: "xs", class: "environment-older", hidden: !next, onclick: async () => {
     follows(null);
@@ -272,8 +271,8 @@ function deliveriesList(ctx, e, first, live) {
   } });
   const none = cardNote(candidateFor(e.candidate, e.branch)
     ? h("span", {}, "No deliveries yet. The merge queue delivers the candidate's commit here.")
-    : h("span", {}, "No deliveries yet. A push to ", h("code", {}, e.branch), " delivers it."), "environment-note");
-  return [section("Deliveries", "Commits and teardowns; resyncs are not listed", "environment-section-ruled"),
+    : h("span", {}, "No deliveries yet. A push to ", h("code", {}, e.branch), " delivers it."));
+  return [cardSection("Deliveries", "Commits and teardowns; resyncs are not listed"),
     first.data.deliveries.length ? list : none, older];
 }
 
@@ -324,11 +323,9 @@ export async function environmentCard(ctx, e, { page = false, head = "", live = 
   const objects = objectsAnswer.data.objects;
   const releases = releasesAnswer ? releasesAnswer.data.releases : [];
   const list = first.data.deliveries;
-  const title = h("h2", { class: "card-title" }, e.target.displayName, page ? [refIcon(e), environmentBranch(at, e)] : null);
-  return h("section", { class: "card environment-card", "aria-label": environmentName(e) },
-    h("div", { class: "card-header" }, title, actions(ctx, e, list, page)),
-    h("div", { class: "environment-status" }, statusLines(at, e, list, head)),
-    facts(e, list, live, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, live));
+  return card({ title: e.target.displayName, mark: page ? [refIcon(e), environmentBranch(at, e)] : null, actions: actions(ctx, e, list, page),
+    class: "environment-card", "aria-label": environmentName(e) },
+    h("div", { class: "environment-status" }, statusLines(at, e, list, head)), facts(e, list, live, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, live));
 }
 
 // shortStanding is how e stands on the Delivery page's row, from its newest delivery of any kind: its number, linking
@@ -374,21 +371,17 @@ function environmentBranch(at, e, tab) {
 // how it stands and its branch or tag; where it answers, the commit it holds and its newest delivery, linking to its page; and Open, until a
 // teardown deletes it.
 // Copy branch name follows the branch, and Copy tag name the tag.
-const environmentRow = (at, e) => h("li", { class: "card-row environment-row" }, icon("globe"),
-  h("div", { class: "card-row-text" },
-    h("div", { class: "card-row-title" }, h("a", { class: "environment-name", href: at.environment(e.id), "data-nav": "" }, e.target.displayName),
-      healthWord(e.health), environmentWords(e, e.latestDelivery), refIcon(e), environmentBranch(at, e, "environment")),
-    h("div", { class: "card-row-meta environment-meta" }, e.url ? [h("span", {}, e.url), "·"] : null, e.revision ? sha(at, e.revision) : null,
-      h("span", { class: e.latestDelivery && e.latestDelivery.state === "failed" ? "tone-danger" : null }, shortStanding(at, e)))),
-  h("div", { class: "card-row-actions" }, e.url && !(e.latestDelivery && e.latestDelivery.kind === "teardown" && !ended(e.latestDelivery))
-    ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null));
+const environmentRow = (at, e) => listRow({ glyph: "globe", title: e.target.displayName, href: at.environment(e.id),
+  mark: [refIcon(e), environmentBranch(at, e, "environment")],
+  meta: [e.url ? e.url + " · " : null, e.revision ? [sha(at, e.revision), " "] : null,
+    h("span", { class: e.latestDelivery && e.latestDelivery.state === "failed" ? "environment-failed" : null }, shortStanding(at, e))] },
+healthWord(e.health), environmentWords(e, e.latestDelivery), e.url && !(e.latestDelivery && e.latestDelivery.kind === "teardown" && !ended(e.latestDelivery))
+  ? secondaryButton("Open", { size: "xs", glyph: "globe", href: e.url, target: "_blank", rel: "noopener", title: "Open " + e.url }) : null);
 
 // environmentsCard lists the repository's environments, by target and then branch.
 export function environmentsCard(at, envs) {
   const targets = new Set(envs.map((e) => e.target.id)).size;
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Environments"),
-    h("span", { class: "card-meta" }, envs.length + " across " + plural(targets, "target"))),
-  envs.length ? h("ul", { class: "list" }, envs.map((e) => environmentRow(at, e)))
+  return card({ title: "Environments", meta: envs.length + " across " + plural(targets, "target") }, envs.length ? listOf(envs.map((e) => environmentRow(at, e)))
     : cardNote("No environments yet. Each target makes one for every branch it matches, on that branch's first push, or one for its tags, with the first that matches."));
 }
 
@@ -398,13 +391,10 @@ export function environmentsCard(at, envs) {
 export function targetsCard(at, targets, visitor) {
   const delivers = (t) => (t.tags.length ? "tags " + t.tags.join(", ") + (t.reachableFrom ? " on " + t.reachableFrom : "") : t.branches.join(", "));
   const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(delivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace), codeCell(t.url || cellNothing(), { title: t.url || null })]);
-  return h("section", { class: "card targets-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Targets")),
+  return card({ title: "Targets", class: "targets-card" },
     table("Targets", ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"], tableBody(targets.map(row)), { fixed: true, cut: true, class: "targets-table" + (visitor ? " targets-table-public" : "") }),
-    cardNote(h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));
+    cardFootnote(["Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing.")]));
 }
-
-// emptyCentred is an Empty state, centred on the page: an icon in a sunken circle, a title and what would fill it.
-export const emptyCentred = (glyph, title, text) => h("section", { class: "empty-centred" }, emptyState(glyph, title, text));
 
 // archivedDeliveries is an archived branch's Environment tab: the deliveries of commits and teardowns to every
 // environment it had, newest first, the teardowns its archiving queued among them; or that it had none. Nobody starts
@@ -413,16 +403,15 @@ export async function archivedDeliveries(ctx, b) {
   const deliveries = ctx.path + "/archived-branches/" + b.id + "/deliveries?" + new URLSearchParams([["kind", "deliver"], ["kind", "teardown"]]);
   const first = await apiPage(deliveries);
   ctx.follow(deliveries, first.tag);
-  if (!first.data.deliveries.length) return [emptyCentred("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
-  return [h("section", { class: "card environment-card", "aria-label": "Deliveries of " + b.name },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Environments"), h("span", { class: "card-meta" }, "Torn down when the branch was archived")),
+  if (!first.data.deliveries.length) return [emptyCard("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
+  return [card({ title: "Environments", meta: "Torn down when the branch was archived", class: "environment-card", "aria-label": "Deliveries of " + b.name },
     deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false))];
 }
 
 // environmentsOf draws a branch's environments, as its Environment tab does: a card each, or why it has none.
 export async function environmentsOf(ctx, b, envs) {
   if (!envs.length) {
-    return [emptyCentred("globe", "No environment", "No target in /cobranch.yaml on main matches " + b.name +
+    return [emptyCard("globe", "No environment", "No target in /cobranch.yaml on main matches " + b.name +
       ". Add its pattern to a target’s branches on main to deliver this branch.")];
   }
   return Promise.all(envs.map((e) => environmentCard(ctx, e, { head: b.head })));

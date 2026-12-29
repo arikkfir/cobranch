@@ -15,7 +15,7 @@ import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { banner, bannerLedBy, cardNote, emptyState } from "./ui/containers.js";
+import { card, cardNote, emptyCard, fact, factsOf, notice, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -64,14 +64,12 @@ const standing = (c) => c.state !== "done" ? states[c.state]
     : c.openFindingCount ? ["warning", "circle-alert", count(c.openFindingCount) + " to decide"]
       : c.stale ? ["warning", "history", "Changed since"] : ["success", "circle-check", "Clean"];
 
-// sectionHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
+// reportHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
 // visitor, when previewable, and action.
-const sectionHeader = (scope, previewable, action) => h("header", { class: "section-header" }, h("div", { class: "section-header-text" },
-  h("h2", { class: "section-header-title" }, "Publication check"),
-  h("p", { class: "section-header-description" }, scope.repo
+const reportHeader = (scope, previewable, action) => sectionHeader("Publication check", scope.repo
     ? "Before this repository is published, Cobranch reads everything a visitor would see for what looks like a secret: its whole Git history, its runs and their logs, its issues, reviews and chats, and its deliveries. A public mirror syncs only while the newest check is clean; making the repository public waits for one that is clean and read it as it is now."
-    : "Before " + scope.org.name + " is public, Cobranch reads what the organization says of itself, its URL name and name, for what looks like a secret. Making " + scope.org.name + " public waits for a check that is clean and read it as it is now; each repository made public gets a check of its own.")),
-h("div", { class: "section-header-actions" }, previewable ? previewButton(scope) : null, action));
+    : "Before " + scope.org.name + " is public, Cobranch reads what the organization says of itself, its URL name and name, for what looks like a secret. Making " + scope.org.name + " public waits for a check that is clean and read it as it is now; each repository made public gets a check of its own.",
+  previewable ? previewButton(scope) : null, action);
 
 // previewable is whether scope ({ org } or { org, repo }) may be previewed as a visitor: where it could turn public,
 // an organization, or a repository of a public one, on an installation that allows public access.
@@ -79,7 +77,7 @@ const previewable = async (scope) => (!scope.repo || scope.org.visibility === "p
 
 // publicationReport is scope's Settings · Publication: the newest check, where it stands and what it read, or why it
 // failed, and its findings, which whoever may publish scope marks fixed, dismisses or reopens. For a repository, a
-// banner names the public mirrors that wait for a clean check; for either, one says when what the check read changed
+// notice names the public mirrors that wait for a clean check; for either, one says when what the check read changed
 // since. Start check starts one, unless one is unfinished, which it would answer instead. A public repository's page
 // then lists what its runs' logs held since it turned public (logFindingsSection). It answers the page's elements and
 // the lists it read, each a path and its ETag, for the page to follow; at links a repository's commits, files, runs
@@ -102,10 +100,10 @@ export async function publicationReport(scope, { at, fail }) {
   const since = logs ? logFindingsSection(logList, logs, at, whoIs, fail) : null;
   const start = (button) => button("Start check", { onclick: () => api("POST", checks, {}).then(render).catch(fail) });
   if (!page.data.checks.length) {
-    return { lists, elements: [h("div", { class: "publication-report" }, sectionHeader(scope, previews, start(primaryButton)),
-      h("div", { class: "card empty-centred" }, emptyState("shield-check", "No check yet",
+    return { lists, elements: [h("div", { class: "publication-report" }, reportHeader(scope, previews, start(primaryButton)),
+      emptyCard("shield-check", "No check yet",
         repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
-          : "Start one to see what making " + org.name + " public would show of it.")), since)] };
+          : "Start one to see what making " + org.name + " public would show of it."), since)] };
   }
   const item = checks + "/" + page.data.checks[0].id;
   const answer = await readTagged(item);
@@ -116,16 +114,16 @@ export async function publicationReport(scope, { at, fail }) {
   const decide = (f, decision) => api("PATCH", item + "/findings/" + f.id, { decision },
     { "If-Match": '"' + f.version + '"', "Content-Type": "application/merge-patch+json" }).then(render).catch(fail);
   return { lists, elements: [h("div", { class: "publication-report" },
-    sectionHeader(scope, previews, running ? null : start(failed || check.stale ? primaryButton : secondaryButton)),
-    waitingBanner(mirrors.filter((m) => m.state === "active" && m.visibility === "public" && !m.publicationCleared), running, failed),
-    check.stale && !failed && !check.openFindingCount ? staleBanner(scope) : null,
+    reportHeader(scope, previews, running ? null : start(failed || check.stale ? primaryButton : secondaryButton)),
+    waitingNotice(mirrors.filter((m) => m.state === "active" && m.visibility === "public" && !m.publicationCleared), running, failed),
+    check.stale && !failed && !check.openFindingCount ? staleNotice(scope) : null,
     checkCard(check, whoIs),
     !running && findings.length ? findingsCard(findings, (f) => where(f, at, org), whoIs, decide) : null, since)] };
 }
 
-// waitingBanner names the active public mirrors that wait for a clean check, and what they wait for: this check to end and its
+// waitingNotice names the active public mirrors that wait for a clean check, and what they wait for: this check to end and its
 // findings to be decided, or, once it failed or found too much to be clean, a newer one.
-function waitingBanner(waiting, running, failed) {
+function waitingNotice(waiting, running, failed) {
   if (!waiting.length) return null;
   const remotes = waiting.map(remoteName).join(", ");
   const verb = waiting.length === 1 ? " syncs" : " sync";
@@ -133,12 +131,12 @@ function waitingBanner(waiting, running, failed) {
     : waiting.length === 1 ? "A public mirror waits for this check" : plural(waiting.length, "public mirror") + " wait for this check";
   const message = failed ? remotes + verb + " once a newer check is clean."
     : remotes + verb + (running ? " once the scan ends and every finding is fixed or dismissed." : " once every finding is fixed or dismissed.");
-  return banner(failed ? "danger" : "warning", title, message);
+  return notice(failed ? "danger" : "warning", title, message);
 }
 
-// staleBanner says that what the newest check read changed since, so it no longer lets scope be made public, though a
+// staleNotice says that what the newest check read changed since, so it no longer lets scope be made public, though a
 // repository's public mirrors, which a clean check lets sync, keep syncing.
-const staleBanner = (scope) => banner("warning", scopeName(scope) + " changed since this check",
+const staleNotice = (scope) => notice("warning", scopeName(scope) + " changed since this check",
   "What it read changed since, so it no longer vouches for making " + scopeName(scope) + " public. Start a check to read it as it is now." +
     (scope.repo ? " Public mirrors keep syncing while it is clean." : ""));
 
@@ -157,10 +155,9 @@ function checkCard(c, whoIs) {
       (c.unsearchedSecretCount ? "; " + count(c.unsearchedSecretCount) + " too short to search" : ""))]
     : c.reason ? [fact(c.state === "failed" ? "Why" : "Last attempt", c.reason + (c.state === "failed" ? "" : " It tries again.")), fact("Started", started)]
       : c.state === "failed" ? [fact("Started", started)] : [];
-  return h("section", { class: "card publication-check" },
-    h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Newest check")),
+  return card({ title: "Newest check" },
     h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
-    facts.length ? h("div", { class: "facts" }, facts)
+    facts.length ? factsOf(facts)
       : cardNote(c.repositoryID
         ? "It reads the whole history, every file, commit message and annotated tag its refs reach, and everything else a visitor would see. Its findings show once the scan ends."
         : "It reads what the organization says of itself. Its findings show once the scan ends."));
@@ -185,8 +182,6 @@ function rowsRead(c) {
   return list + (c.skippedLogCount ? "; " + many(c.skippedLogCount, "log") + " skipped, over 16 MiB" : "");
 }
 
-const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("span", { class: "fact-value" }, value));
-
 // findingsCard lists the check's findings, in the order it found them: what found each, where it sits, and what
 // someone decided of it, with the decisions it takes.
 function findingsCard(findings, whereOf, whoIs, decide) {
@@ -197,7 +192,7 @@ function findingsCard(findings, whereOf, whoIs, decide) {
     actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
       : [ghostButton("Mark fixed", { size: "xs", title: "It's gone from what would be published, or rotated, so publishing it harms nobody", onclick: () => decide(f, "fixed") }),
         ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })])]);
-  return h("div", { class: "card" }, findingsTable(tableBody(findings.map(row))));
+  return card({}, findingsTable(tableBody(findings.map(row))));
 }
 
 // findingsTable is the table of findings, a check's or a repository's logs', over body, their rows.
@@ -255,24 +250,23 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     }
   } });
   return h("section", { class: "publication-since" },
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Since it turned public"),
-      h("p", { class: "section-header-description" }, "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."))),
-    first.data.findings.length ? h("div", { class: "card" }, findingsTable(body))
-      : h("div", { class: "card" }, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
+    sectionHeader("Since it turned public", "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."),
+    first.data.findings.length ? card({}, findingsTable(body))
+      : card({}, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
     older);
 }
 
-// logFindingsBanner is the banner of a run of a public repository whose logs hold findings nobody decided yet, for
+// logFindingsNotice is the notice of a run of a public repository whose logs hold findings nobody decided yet, for
 // someone who may decide them: the first and how many more, what to do of them, and a link to report, Settings ·
 // Publication, where they are decided.
-export function logFindingsBanner(findings, report) {
+export function logFindingsNotice(findings, report) {
   if (!findings.length) return null;
   const [f] = findings;
   const many = findings.length > 1;
-  return banner("warning", "Its logs hold what looks like " + (many ? findings.length + " secrets" : "a secret"),
+  return notice("warning", "Its logs hold what looks like " + (many ? findings.length + " secrets" : "a secret"),
     foundName(f) + " in the log of " + f.container + ", line " + f.line + (many ? ", and " + (findings.length - 1) + " more" : "") +
       ". The repository is public, so a visitor may have read " + (many ? "them: rotate each" : "it: rotate it") + ", then mark it fixed, or dismiss it if it is no secret.",
-    ghostButton("Open Publication", { size: "xs", href: report, "data-nav": "" }));
+    secondaryButton("Open Publication", { href: report, "data-nav": "" }));
 }
 
 // decideLogFinding records decision (fixed, dismissed, or null to reopen) of f, one of the log findings at list, and
@@ -352,7 +346,7 @@ function rowPlace(f, at, org) {
 // publicationGate is the part of a Make public dialog that says how the newest publication check of scope ({ org },
 // or { org, repo }) went, and tells onChange whether it allows publishing, once it knows and whenever that changes:
 // only a check that is clean and current does. It follows the check while the dialog is open, and starts one, or
-// opens its report, from its banner.
+// opens its report, from its notice.
 export function publicationGate(scope, { onChange }) {
   const el = h("div");
   let allows = null;
@@ -387,7 +381,7 @@ async function followGate(scope, el, tell) {
         lists.push([item, answer.tag]);
         check = answer.data.check;
       }
-      el.replaceChildren(gateBanner(scope, check, () => api("POST", checks, {}).then(wake, (err) => el.replaceChildren(gateFailure("Couldn't start a check", err)))));
+      el.replaceChildren(gateNotice(scope, check, () => api("POST", checks, {}).then(wake, (err) => el.replaceChildren(gateFailure("Couldn't start a check", err)))));
       tell(!!check && check.cleared);
       delay = 1000;
     } catch (err) {
@@ -403,24 +397,24 @@ async function followGate(scope, el, tell) {
   }
 }
 
-// gateBanner is the gate's banner for scope's newest check c, none when there is none: whether it lets scope be made
+// gateNotice is the gate's notice for scope's newest check c, none when there is none: whether it lets scope be made
 // public, and if not, why, with what to do next: start a check, or open the report to decide its findings.
-function gateBanner(scope, c, start) {
+function gateNotice(scope, c, start) {
   const name = scopeName(scope);
-  const button = (label) => ghostButton(label, { size: "xs", onclick: start });
-  const report = ghostButton("Open report", { size: "xs", href: reportHref(scope), "data-nav": "", onclick: (e) => e.currentTarget.closest("dialog")?.close() });
-  if (!c) return bannerLedBy(icon("shield-check"), "info", "No publication check yet", "Cobranch first reads everything " + name + " would publish for what looks like a secret.", button("Start check"));
-  if (unfinished(c)) return bannerLedBy(icon("loader-circle"), "info", "The publication check is running", "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean.");
-  if (c.state === "failed") return banner("danger", "The newest publication check failed", c.reason || "Check again.", button("Check again"));
+  const button = (label) => secondaryButton(label, { onclick: start });
+  const report = secondaryButton("Open report", { href: reportHref(scope), "data-nav": "", onclick: (e) => e.currentTarget.closest("dialog")?.close() });
+  if (!c) return noticeWith({ tone: "info", lead: icon("shield-check"), title: "No publication check yet", text: "Cobranch first reads everything " + name + " would publish for what looks like a secret." }, button("Start check"));
+  if (unfinished(c)) return noticeWith({ tone: "info", lead: icon("loader-circle"), title: "The publication check is running", text: "Started " + fromNow(c.startedAt || c.createdAt) + ". Make public waits for it to end clean." });
+  if (c.state === "failed") return notice("danger", "The newest publication check failed", c.reason || "Check again.", button("Check again"));
   if (c.truncated) {
-    return banner("danger", "Too many findings to be clean", "It recorded the first " + count(c.findingCount) + " findings. Take them out of what " + name + " would publish, then check again.", report);
+    return notice("danger", "Too many findings to be clean", "It recorded the first " + count(c.findingCount) + " findings. Take them out of what " + name + " would publish, then check again.", report);
   }
-  if (c.openFindingCount) return banner("warning", many(c.openFindingCount, "finding") + " to decide", "Mark each fixed or dismiss it, then make " + name + " public.", report);
-  if (c.stale) return banner("warning", name + " changed since its check", "The newest check was clean, but what it read changed since.", button("Check again"));
-  if (!c.cleared) return banner("warning", "The newest check read only part of " + name, "It's from before checks read everything " + name + " would publish.", button("Check again"));
-  return banner("success", "The newest publication check is clean", "Done " + fromNow(c.finishedAt) + " · " +
+  if (c.openFindingCount) return notice("warning", many(c.openFindingCount, "finding") + " to decide", "Mark each fixed or dismiss it, then make " + name + " public.", report);
+  if (c.stale) return notice("warning", name + " changed since its check", "The newest check was clean, but what it read changed since.", button("Check again"));
+  if (!c.cleared) return notice("warning", "The newest check read only part of " + name, "It's from before checks read everything " + name + " would publish.", button("Check again"));
+  return notice("success", "The newest publication check is clean", "Done " + fromNow(c.finishedAt) + " · " +
     (!c.findingCount ? "nothing found." : many(c.findingCount, "finding") + ", each fixed or dismissed."));
 }
 
-// gateFailure is the gate's banner when it can't tell: what it couldn't do, and why.
-const gateFailure = (title, err) => banner("danger", title, err.message || String(err));
+// gateFailure is the gate's notice when it can't tell: what it couldn't do, and why.
+const gateFailure = (title, err) => notice("danger", title, err.message || String(err));

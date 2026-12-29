@@ -9,16 +9,16 @@ import { recrumb } from "./layout.js";
 import { newLines } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
-import { logFindingsBanner, logFindingsPath } from "./publication.js";
+import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
-import { annotationStatusOf, began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
+import { annotationStatusOf, began, candidateParts, duration, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
-import { banner, cardNote } from "./ui/containers.js";
+import { card, cardHeader, cardNote, emptyCard, listOf, listRow, notice, rowAside } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -35,7 +35,7 @@ const active = ["waiting", "queued", "running"];
 
 // repositoryRun is a run's page (Repository · Jobs · Run): its job, number and status, with Start, Cancel or Re-run
 // and Download logs; a line of its ref, commit, cause, when it started, how long it ran and which attempt it is; a
-// banner when it failed or was cancelled, and, for someone who may decide them, one when its logs hold what looks like
+// notice when it failed or was cancelled, and, for someone who may decide them, one when its logs hold what looks like
 // a secret nobody decided yet, its repository being public; and its steps beside the log of the one selected, or its
 // job's definition.
 // A webhook's run shows where it posted; an agent's run, its task in place of steps and its transcript in place of a
@@ -49,7 +49,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
     r = await api("GET", runPath);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [noRuns("search", "No run #" + rest[0], "This repository has no run with that number. Jobs lists every run it has.")];
+    return [emptyCard("search", "No run #" + rest[0], "This repository has no run with that number. Jobs lists every run it has.")];
   }
   recrumb([{ label: org.name, href: base + org.slug }, { label: repo.slug, href: root }, { label: r.job.displayName + " #" + r.number }]);
   const pod = r.definition.kind !== "webhook" && r.definition.kind !== "agent";
@@ -57,7 +57,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   // A commit or a first attempt that can't be read leaves the line without its subject or its pusher's name; steps
   // that can't be read, as from a rest-server of the release before while a rollout replaces it, leave those its logs
   // name; logs that can't be read leave the log card saying why.
-  // Findings that can't be read leave the banner out.
+  // Findings that can't be read leave the notice out.
   const searched = podStarted && !active.includes(r.state) && repo.visibility === "public" && can("repo.manage");
   // A run that hasn't ended, but an agent's, has its steps and logs from its stream.
   const streamed = r.definition.kind !== "agent" && active.includes(r.state);
@@ -74,7 +74,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   const meta = h("div", { class: "run-meta-slot" });
   const body = h("div");
   const drawMeta = () => meta.replaceChildren(...[metaLine(at, view.r, view.steps, commit, first), ratesLine(view.r.performance, ["run", "runs"]), failure(view.r, can),
-    logFindingsBanner(found, root + "/settings/publication")].filter(Boolean));
+    logFindingsNotice(found, root + "/settings/publication")].filter(Boolean));
   const draw = () => {
     drawMeta();
     body.replaceChildren(...runBody(org, path, view, select));
@@ -143,7 +143,7 @@ function metaLine(at, r, steps, commit, first) {
   else {
     // A member who started a run that waited is named, unless they are who pushed it.
     const starter = r.startedBy && !r.rerunOf && r.startedBy.id !== r.trigger.actorID ? [" by ", principal(r.startedBy)] : "";
-    // Its pod waits for the cluster: said here until it is stalled, which the banner says.
+    // Its pod waits for the cluster: said here until it is stalled, which the notice says.
     const waits = r.state === "running" && r.startProblem && !cantStart(r) ? "; " + r.startProblem.reason : "";
     parts.push([h("span", { title: whenExactly(r.startedAt) }, "started " + fromNow(r.startedAt) + waits), starter], waitedThenRan(r, steps));
   }
@@ -182,17 +182,17 @@ function cause(r, first) {
   })[t.kind] || t.kind;
 }
 
-// failure is the banner of a run that failed or was cancelled, saying why, and, for a viewer who may re-run it, what
+// failure is the notice of a run that failed or was cancelled, saying why, and, for a viewer who may re-run it, what
 // Re-run does; an agent's run that succeeded says what its task found; and a run that can't start says so, as
 // a warning.
 function failure(r, can) {
-  if (cantStart(r)) return banner("warning", null, cantStartText(r.startProblem));
-  if (r.state === "succeeded" && r.definition.kind === "agent" && r.reason && r.reason !== "Succeeded") return banner("success", null, r.reason);
-  if (r.state === "cancelled") return banner("danger", null, capitalized(r.reason || "cancelled") + ".");
+  if (cantStart(r)) return notice("warning", null, cantStartText(r.startProblem));
+  if (r.state === "succeeded" && r.definition.kind === "agent" && r.reason && r.reason !== "Succeeded") return notice("success", null, r.reason);
+  if (r.state === "cancelled") return notice("danger", null, capitalized(r.reason || "cancelled") + ".");
   if (r.state !== "failed") return null;
   const branch = r.ref.startsWith("refs/heads/");
   const next = [branch && r.trigger.kind === "push" ? "Every push checks the branch again" : null, can("jobs.run") ? "Re-run tries this commit once more" : null].filter(Boolean);
-  return banner("danger", null, "Failed: " + (r.reason || "it ended with an error") + "." + (next.length ? " " + next.join("; ") + "." : ""));
+  return notice("danger", null, "Failed: " + (r.reason || "it ended with an error") + "." + (next.length ? " " + next.join("; ") + "." : ""));
 }
 
 // runBody is what a run's page shows under its header: a webhook's card; an agent's task; an Empty state while it has
@@ -205,8 +205,7 @@ function runBody(org, path, view, select) {
   if (r.definition.kind === "agent") return agentBody(org, view, select);
   if (r.definition.kind === "webhook") {
     const url = r.definition.webhook.url;
-    return [h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Webhook")),
-      cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
+    return [card({ title: "Webhook" }, cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
   }
   const shownSteps = steps.length ? steps : keptSteps(logs);
   if (!shownSteps.length) return [notStarted(r)];
@@ -230,9 +229,9 @@ export function expiry(a, now = Date.now()) {
 // artifactsCard is a run's Artifacts card: a row for each artifact it kept, a link that downloads its archive, with
 // when it expires.
 export function artifactsCard(path, r, artifacts) {
-  const rows = artifacts.map((a) => sideRow("archive", a.name, expiry(a), { download: a.name + ".tar", title: "Download " + a.name + ", a tar of " + size(a.sizeBytes),
+  const rows = artifacts.map((a) => sideRow("archive", h("span", { title: "Download " + a.name + ", a tar of " + size(a.sizeBytes) }, a.name), expiry(a), { download: a.name + ".tar",
     href: config.restURL + "/v1" + path + "/runs/" + r.number + "/artifacts/" + encodeURIComponent(a.name) + "/content" }));
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Artifacts")), h("nav", { "aria-label": "Artifacts" }, rows));
+  return card({ title: "Artifacts" }, h("nav", { "aria-label": "Artifacts" }, listOf(rows)));
 }
 
 // shownStep is the step whose log a run's page shows: the one the address names, else pick's; null while the page
@@ -244,18 +243,16 @@ function shownStep(steps) {
 
 // sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition. A name that
 // is longer than the row leaves ends in an ellipsis, before note.
-const sideRow = (glyph, name, note, attrs) => h("a", { class: "card-row run-side-row", ...attrs }, icon(glyph),
-  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, h("span", { class: "run-side-name" }, name))), note ? h("span", { class: "card-meta" }, note) : null);
+const sideRow = (glyph, name, note, attrs) => listRow({ lead: icon(glyph), title: name, line: true, whole: true, ...attrs }, note ? rowAside(note) : null);
 
 // definitionRow is the row that shows a run's definition, selected while the page does.
-const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", "aria-current": String(selected), onclick: (e) => { e.preventDefault(); select(null); } });
+const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", selected, onclick: (e) => { e.preventDefault(); select(null); } });
 
 // stepsCard is a run's Steps card: a stop for each step, picked's selected, and Definition, selected when picked is
 // null. Its header says how long the run ran once its first step started.
 export function stepsCard(r, steps, picked, select) {
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Steps"),
-    began(r, steps) ? h("span", { class: "card-meta" }, ran(r, steps)) : null),
-  lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), definitionRow(picked === null, select));
+  return card({ title: "Steps", meta: began(r, steps) ? ran(r, steps) : null },
+    lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), listOf(definitionRow(picked === null, select)));
 }
 
 // runTask is the task an agent's run started, as {t, transcript}, its transcript read; null for another run, one
@@ -283,11 +280,9 @@ function agentBody(org, view, select) {
   const card = taskCard(view, select);
   if (new URLSearchParams(location.search).has("definition")) return [h("div", { class: "run-columns" }, card, definition(r))];
   transcript.redraw(t);
-  const head = transcript.el.querySelector(".card-header");
-  if (!head.querySelector("[data-open-task]")) {
-    // In a span, since a card's header draws a link of its own as the Card's link, and Open task is a Ghost button.
-    head.append(h("span", { "data-open-task": "" }, ghostButton("Open task", { size: "xs", href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, "data-nav": "" })));
-  }
+  const actions = transcript.el.querySelector(".card-actions");
+  if (!actions.querySelector("[data-open-task]")) actions.append(ghostButton("Open task", { size: "xs", "data-open-task": "", "data-nav": "",
+    href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number }));
   return [h("div", { class: "run-columns" }, card, transcript.el)];
 }
 
@@ -296,9 +291,8 @@ export function taskCard(view, select) {
   const { t } = view.task;
   const picked = !new URLSearchParams(location.search).has("definition");
   const stop = stepStop({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt }, picked, () => select(""));
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Task"),
-    t.startedAt ? h("span", { class: "card-meta" }, duration(t)) : null),
-  lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), definitionRow(!picked, select));
+  return card({ title: "Task", meta: t.startedAt ? duration(t) : null },
+    lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), listOf(definitionRow(!picked, select)));
 }
 
 // noTask is the Empty state of an agent's run with no task to show: it waits for a member or the controller, it ended
@@ -308,9 +302,9 @@ function noTask(r) {
     waiting: "The run starts when a member starts it; its agent's task appears here.",
     queued: "The run starts when the controller takes it; its agent's task appears here.",
   }[r.state];
-  if (says) return noRuns("clock", "No task yet", says);
-  if (r.taskNumber) return noRuns("eye", "Not yours to read", "Its task's assigner, the organization's admins and whoever reads its repository see its task.");
-  return noRuns("ban", "No task", "The run ended before it started" + (r.reason ? ": " + r.reason : "") + ".");
+  if (says) return emptyCard("clock", "No task yet", says);
+  if (r.taskNumber) return emptyCard("eye", "Not yours to read", "Its task's assigner, the organization's admins and whoever reads its repository see its task.");
+  return emptyCard("ban", "No task", "The run ended before it started" + (r.reason ? ": " + r.reason : "") + ".");
 }
 
 // keptSteps are the steps of a run that ended before runs kept their steps: its logs' containers, in their order,
@@ -340,9 +334,9 @@ function notStarted(r) {
     running: "The run's pod is starting; its steps and logs appear here.",
   }[r.state];
   const why = r.reason ? ": " + r.reason : "";
-  if (says) return noRuns("clock", "No steps yet", says);
-  if (r.startedAt) return noRuns("clock", "No steps yet", "The run ended after it started" + why + ". Its steps and logs appear here once they're kept from its pod, which can take a few minutes.");
-  return noRuns("ban", "No steps", "The run ended before it started" + why + ".");
+  if (says) return emptyCard("clock", "No steps yet", says);
+  if (r.startedAt) return emptyCard("clock", "No steps yet", "The run ended after it started" + why + ". Its steps and logs appear here once they're kept from its pod, which can take a few minutes.");
+  return emptyCard("ban", "No steps", "The run ended before it started" + why + ".");
 }
 
 // stepLog is the card of a step's log (Log line): its name, how long it ran and how it exited, Live while it's read
@@ -350,10 +344,9 @@ function notStarted(r) {
 // run's end stopped failed without an exit code, which it doesn't say. While the run's stream fills its logs (live),
 // the card holds the log the stream fills.
 function stepLog(path, r, s, logs, live) {
-  if (live) return h("section", { class: "card" }, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
+  if (live) return card({}, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
   const log = Array.isArray(logs) ? logs.find((l) => l.container === s.name) : null;
-  return h("section", { class: "card" }, stepLogHeader(path, r, s, log, false),
-    logBlock(log && log.text ? logLines(log, s) : logNote(noLog(r, s, logs, log))));
+  return card({}, stepLogHeader(path, r, s, log, false), logBlock(log && log.text ? logLines(log, s) : logNote(noLog(r, s, logs, log))));
 }
 
 // stepLogHeader is the header of a step's log card: its name, how long it ran and how it exited, Live while it's read
@@ -362,10 +355,8 @@ function stepLogHeader(path, r, s, log, streamed) {
   const failureNote = s.state === "failed" ? [s.reason || null, s.exitCode ? "exited " + s.exitCode : null].filter(Boolean).join(" · ") : null;
   const raw = config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(s.name);
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
-  return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
-    s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
-    streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
-    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null);
+  return cardHeader({ title: s.name, meta: [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · "), actions: [streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
+    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null] });
 }
 
 // noLog says why a step shows no log.
@@ -439,9 +430,7 @@ function clock(n, hours) {
 
 // definition is the card of a run's job as /cobranch.yaml declared it when the run was queued, its lines numbered.
 function definition(r) {
-  return h("section", { class: "card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Definition"), h("span", { class: "card-meta" }, "/cobranch.yaml · " + r.definition.name)),
-    codeLines(jobYAML(r.definition)).el);
+  return card({ title: "Definition", meta: "/cobranch.yaml · " + r.definition.name }, codeLines(jobYAML(r.definition)).el);
 }
 
 // downloadButton is Download logs: every step's log, read when pressed, in one text file, each under its name.

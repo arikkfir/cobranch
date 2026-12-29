@@ -99,12 +99,12 @@ test("the Files card shows each file, who may open it and what the viewer may do
   for (const c of cases) {
     await t.test(c.name, () => {
       const card = filesCard(page(c.permissions), [c.file]);
-      const [row] = byClass(card, "file-row");
-      const [name] = byClass(row, "file-row-name");
+      const [row] = byClass(card, "list-row");
+      const [name] = byClass(row, "list-row-name");
       assert.equal(textOf(byClass(card, "card-meta")[0]), "1 file");
       assert.equal(textOf(name), c.file.title);
-      assert.equal(name.getAttribute("href"), c.unlinked ? null : "/acme/artifacts/a1");
-      assert.equal(textOf(byClass(row, "file-row-meta")[0]), c.says);
+      assert.deepEqual(all(name).map((x) => x.getAttribute("href")).filter(Boolean), c.unlinked ? [] : ["/acme/artifacts/a1"]);
+      assert.equal(textOf(byClass(row, "list-row-meta")[0]), c.says);
       assert.equal(textOf(byClass(row, "pill")[0]), c.access);
       assert.equal(all(row).find((x) => x.tagName === "IMG")?.getAttribute("src"), c.picture ? "http://console.test/api/v1/orgs/acme/artifacts/a1/versions/1/raw" : undefined);
       assert.equal(!!buttonNamed(row, "Open to readers"), !!c.opens);

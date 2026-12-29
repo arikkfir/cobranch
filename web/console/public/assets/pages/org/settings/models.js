@@ -10,7 +10,7 @@ import { principal } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
-import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { card, emptyCard, emptyState, failure, listOf, listRow, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 import { pill, statusWord } from "../../../lib/ui/status.js";
@@ -20,9 +20,6 @@ export const allowed = (can) => can("org.manage");
 export const view = "organization.settings";
 export default ({ org, main, can }) => showModels(org, main, can);
 
-// sectionHeader is a section's title over the line on what it holds, with its action on the right.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action || "");
 // providerPath and modelPath are the API's paths of one of the organization's providers and models.
 const providerPath = (org, name) => "/orgs/" + org.slug + "/model-providers/" + encodeURIComponent(name);
 const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.name);
@@ -53,11 +50,11 @@ async function showModels(org, main, can) {
   main.replaceChildren(error.el,
     sectionHeader("Providers", "A provider is reached with one of the organization's secrets. Connecting it brings its models from the installation's catalog, with their prices.",
       unconnected.length ? secondaryButton("Add provider", { glyph: "plus", onclick: () => connect(unconnected[0]) }) : ""),
-    providerRows.length ? h("div", { class: "card" }, ...providerRows)
-      : h("div", { class: "card" }, emptyState("key-round", "No providers", "This installation knows no model providers, so its agents run on none.")),
+    providerRows.length ? card({}, listOf(providerRows))
+      : emptyCard("key-round", "No providers", "This installation knows no model providers, so its agents run on none."),
     sectionHeader("Models", "Agents run only on these: the installation's catalog lists them for the providers above, with LiteLLM's prices per million tokens. The default is the model each new agent starts on."),
     ...(models.length ? modelsTable(org, models, providers, refresh, error.fail)
-      : [h("div", { class: "card" }, providers.length ? emptyState("sparkles", "No models", "The installation's catalog lists no models of the connected providers.")
+      : [card({}, providers.length ? emptyState("sparkles", "No models", "The installation's catalog lists no models of the connected providers.")
         : emptyState("sparkles", "No models until a provider is connected", "Each provider brings its models from the installation's catalog, with their prices; pick the default here."))]));
   followLists([[lists[0], providerList.tag], [lists[1], modelList.tag]], () => error.el.isConnected,
     () => drawAgain(() => showModels(org, main, can), () => error.el.isConnected));
@@ -68,9 +65,7 @@ async function showModels(org, main, can) {
 function providerRow(org, p, models, keys, refresh) {
   const count = models.filter((m) => m.provider === p.name).length;
   const secret = p.secretName ? h("code", {}, p.secretName) : p.broken ? "gone" : "one you don't manage";
-  return h("div", { class: "card-row" },
-    h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(p.name)),
-      h("span", { class: "card-row-meta" }, "Secret ", secret, " · " + plural(count, "model"))),
+  return listRow({ title: providerName(p.name), meta: ["Secret ", secret, " · " + plural(count, "model")] },
     p.broken ? statusWord("danger", "circle-x", "Its key is gone") : statusWord("success", "circle-check", "Connected"),
     ghostButton("Manage", { size: "xs", onclick: () => connectProvider(org, keys, [], p.name, p, refresh) }));
 }
@@ -78,8 +73,7 @@ function providerRow(org, p, models, keys, refresh) {
 // unconnectedRow is a provider the installation knows that the organization hasn't connected, with Connect, which
 // connects it.
 function unconnectedRow(name, connect) {
-  return h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, providerName(name)),
-    h("span", { class: "card-row-meta" }, "Secret — · not configured")), statusWord("neutral", "circle-dashed", "Not configured"),
+  return listRow({ title: providerName(name), meta: "Secret — · not configured" }, statusWord("neutral", "circle-dashed", "Not configured"),
     secondaryButton("Connect", { size: "xs", onclick: () => connect(name) }));
 }
 

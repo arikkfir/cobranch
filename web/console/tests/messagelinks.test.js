@@ -1,7 +1,7 @@
 // Tests of opening a message's link (#message-<id>), in the conversation pane (lib/chat.js conversation) and on the lines
 // of a branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or outdated
 // too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
-// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the banner once it
+// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
@@ -150,7 +150,7 @@ const opening = (id) => addressing("#message-" + id);
 const shown = (el) => {
   const linked = all(el, hasClass("message-linked"));
   const thread = linked[0] ? linked[0].closest(".thread-messages") : null;
-  const missing = find(el, hasClass("banner-info"));
+  const missing = find(el, hasClass("notice-info"));
   const said = scrolled.length ? textOf(find(scrolled.at(-1), (p) => p.tagName === "p")).replace(/^Deleted.*/, "Deleted") : null;
   return { marked: linked.length, open: !!thread && !thread.hidden, inView: said, missing: !!missing && !missing.hidden };
 };
@@ -235,17 +235,17 @@ test("the file a message's link showed stays shown in another layout", async (t)
 
 // linkShown is what the messages marked say, and whether the pane says the message a link names isn't there.
 const linkShown = (el) => ({ marked: all(el, hasClass("message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
-  missing: !!find(el, (b) => hasClass("banner-info")(b) && !b.hidden) });
+  missing: !!find(el, (b) => hasClass("notice-info")(b) && !b.hidden) });
 
 test("a link the address names after the pane drew moves the mark", async (t) => {
   const cases = [
     { name: "another message's link marks it, and only it", from: "#message-t1m1", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
     { name: "a thread's link marks no message", from: "#message-t1m1", to: "#thread-t1", want: { marked: [], missing: false } },
     { name: "a message's link marks it in a conversation drawn without one", from: "", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
-    { name: "a message's link after one the conversation doesn't hold hides the banner", from: "#message-gone", to: "#message-t1m2",
+    { name: "a message's link after one the conversation doesn't hold hides the notice", from: "#message-gone", to: "#message-t1m2",
       want: { marked: ["About t1m2."], missing: false } },
     { name: "an address without a link marks nothing", from: "#message-t1m1", to: "", want: { marked: [], missing: false } },
-    { name: "an address without a link hides the banner", from: "#message-gone", to: "", want: { marked: [], missing: false } },
+    { name: "an address without a link hides the notice", from: "#message-gone", to: "", want: { marked: [], missing: false } },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -263,7 +263,7 @@ test("a link the address names after the pane drew moves the mark", async (t) =>
 test("the pane forgets the message a link named once the page's address names none", async (t) => {
   const cases = [
     { name: "the message marked", from: "#message-t1m1", want: { marked: [], missing: false } },
-    { name: "the banner a message the conversation doesn't hold showed", from: "#message-gone", want: { marked: [], missing: false } },
+    { name: "the notice a message the conversation doesn't hold showed", from: "#message-gone", want: { marked: [], missing: false } },
   ];
   setOpen(true);
   for (const c of cases) {

@@ -5,7 +5,7 @@ import { plural, shownTask } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { recount } from "../../../lib/tabs.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyCard } from "../../../lib/ui/containers.js";
 import { cell, cellNothing, codeCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Agents", order: 0 };
@@ -41,7 +41,7 @@ async function showAgents(org, main) {
     { "data-filter": (a.name + " " + a.description).toLowerCase() });
   };
   if (!agents.length) {
-    main.replaceChildren(h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent.")));
+    main.replaceChildren(emptyCard("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent."));
     return follow();
   }
   const rows = agents.map(row);

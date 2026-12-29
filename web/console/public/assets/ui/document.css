@@ -72,7 +72,8 @@
    table, in a box of its own (lib/ui/document.js documentTables), so that it stays a table to assistive technology. */
 :where(.document) pre { padding: var(--space-16) var(--space-20); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-canvas); font: var(--text-code-regular); }
 :where(.document) pre code { display: block; width: max-content; min-width: 100%; padding: 0; border-radius: 0; background: none; font: var(--text-code-regular); }
-.document-on-canvas pre { background: var(--color-bg-surface); }
+.document-on-canvas pre, .document .card pre { background: var(--color-bg-surface); }
+.document-on-canvas .card pre { background: var(--color-bg-canvas); }
 .document-table { margin: 0 calc(-1 * var(--space-4)) var(--space-14); padding: 0 var(--space-4); overflow: auto; }
 .document-change .document-table { margin-inline: 0; padding-inline: 0; }
 :where(.document) table { width: 100%; border-collapse: collapse; font: var(--text-body-large-regular); }
@@ -95,9 +96,11 @@
 .document .diagram-error { margin-bottom: var(--space-8); color: var(--color-status-danger-fg); font: var(--text-small-medium); }
 
 /* The components an MDX page draws in place of Starlight's (frames/starlight.js), spaced as the document's own blocks: a
-   box, which is an aside or a card, a grid of cards, steps and tabs. Their look is their own families'. */
+   box, which is an aside or a card, a grid of cards, steps and tabs. Their look is their own families', but for a card
+   where the document stands in a card itself: a shadow alone would hardly set it off there, so it is sunken. */
 .document :is(.document-box, .document-cards, .document-steps, .document-tabs) { margin: 0 0 var(--space-14); }
 .document .document-cards > .document-box { margin: 0; }
+.document:not(.document-on-canvas) .card { background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); box-shadow: none; }
 .document-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-16); }
 .document-tab-panel { padding-top: var(--space-14); }
 /* A tab's bar scrolls, which would cut a ring around it. */

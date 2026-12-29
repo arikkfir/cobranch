@@ -50,7 +50,7 @@ test("the dialog changes a token's permissions, from the version it read, or say
       assert.deepEqual(changes, c.want ? [["PATCH", "/v1/me/tokens/t1", '"3"', "application/merge-patch+json", { permissions: c.want }]] : []);
       assert.equal(dialog.open, !!c.wantError);
       assert.equal(refreshCount, c.wantError ? 0 : 1);
-      if (c.wantError) assert.equal(dialog.querySelector(".banner").textContent, c.wantError);
+      if (c.wantError) assert.equal(dialog.querySelector(".notice").textContent, c.wantError);
     });
   }
 });

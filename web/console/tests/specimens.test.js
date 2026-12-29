@@ -12,7 +12,7 @@ Object.assign(globalThis, { window: globalThis, location: { href: "https://conso
   matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, getComputedStyle: () => ({ getPropertyValue: () => "", colorScheme: "light" }), setInterval: () => 0,
   requestAnimationFrame: () => 0, ResizeObserver: class { observe() {} }, HTMLTextAreaElement: class { get value() { return ""; } set value(text) {} }, Node: class { static TEXT_NODE = 3; static ELEMENT_NODE = 1; },
   DOMParser: class { parseFromString() { return { body: { childNodes: [] } }; } } });
-Object.assign(document, { createTextNode: (text) => text, createElementNS: (namespace, tag) => document.createElement(tag) });
+document.createTextNode = (text) => text;
 
 const { h } = await import("../public/assets/lib/dom.js");
 const { default: show } = await import("../public/assets/pages/help.js");

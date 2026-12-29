@@ -11,16 +11,16 @@
    background, and a part of it on bg/surface sets it back to initial. --fill-info-bg does the same for an info pill, on a
    picked row, card or message, whose ground is info's own. */
 
-/* Tones: the status language's six tones, and inverse, the ink of a meter's or a chart's bar. A banner, a card, a meter, a
-   log's text or a note takes its colours from the tone class on it or around it; a status has its own
+/* Tones: the status language's six tones, and inverse, the ink of a meter's or a chart's bar. A meter, a log's
+   text or a note takes its colours from the tone class on it or around it; a status has its own
    (ui/status-and-people.css). */
-.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
-.tone-info, .banner-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-border: transparent; --tone-solid: var(--color-status-info-solid); }
-.tone-success, .banner-success, .card-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-border: transparent; --tone-solid: var(--color-status-success-solid); }
-.tone-warning, .banner-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-border: transparent; --tone-solid: var(--color-status-warning-solid); }
-.tone-danger, .banner-danger, .card-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-border: transparent; --tone-solid: var(--color-status-danger-solid); }
-.tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-border: transparent; --tone-solid: var(--color-status-ai-solid); }
-.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-border: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
+.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-solid: var(--color-fg-subtle); }
+.tone-info { --tone-fg: var(--color-status-info-fg); --tone-solid: var(--color-status-info-solid); }
+.tone-success { --tone-fg: var(--color-status-success-fg); --tone-solid: var(--color-status-success-solid); }
+.tone-warning { --tone-fg: var(--color-status-warning-fg); --tone-solid: var(--color-status-warning-solid); }
+.tone-danger { --tone-fg: var(--color-status-danger-fg); --tone-solid: var(--color-status-danger-solid); }
+.tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-solid: var(--color-status-ai-solid); }
+.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-solid: var(--color-bg-inverse); }
 
 /* icon/*: a Lucide icon, 16px with a 1.5px stroke at any size, in its tone's colour or its context's. */
 .icon { display: inline-flex; flex: none; color: var(--tone-fg, currentColor); vertical-align: -3px; }
@@ -189,70 +189,12 @@
    branch's name, then which candidate it is, muted, in place of Copy branch name. */
 .candidate-tag { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
 
-/* Card: the bordered surface every in-page list, table and form sits in, with an optional header of a title, a count
-   or state, and an action, such as a link (View all). A table or list alone is its own card, so in a card it drops its
-   border, or its shadow. */
-.card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); overflow: hidden; }
-/* The 8px between the parts of a form's card aren't Figma's: these cards' own look, until they are drawn as Figma draws
-   them. */
-form.card { gap: var(--space-8); }
-.card-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.card-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
-.card-meta { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-.card-header > .link { font: var(--text-small-regular); white-space: nowrap; }
-.card-body { display: grid; gap: var(--space-12); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
-.card > :is(.table, .list) { border: 0; border-radius: 0; box-shadow: none; }
-/* A table that starts or ends a card has its corners there, so that the ring of one that scrolls follows them. */
-.card > .table:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
-.card > .table:last-child { border-bottom-right-radius: inherit; border-bottom-left-radius: inherit; }
-/* A card's note: the muted Small/Regular line a card shows in place of what it lists while it has none. */
-.card-body.card-note { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-/* Card, Tone=Success for a card that announces a thing done and shown once, Tone=Danger for a danger zone: the header
-   takes the tone's tint, with the title in the tone. */
-.card:is(.card-success, .card-danger) > .card-header { background: var(--tone-bg); }
-.card:is(.card-success, .card-danger) > .card-header :is(.card-title, .icon) { color: var(--tone-fg); }
-/* Card/Row: one object in a card: a 16px icon, its title over its meta, and trailing XS Ghost buttons; Hover and
-   Selected tint it. A row may lead with a 200px label column (a group of permissions) instead of the icon. Rows divide
-   with border/default. */
-.card-row {
-  display: flex; align-items: center; gap: var(--space-16); min-width: 0;
-  padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); background: var(--color-bg-surface);
-}
-.card-row:last-child { border-bottom: 0; }
-.card-row:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.card-row[aria-selected="true"], .card-row[aria-current="true"] { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
-.card-row > .icon { color: var(--color-fg-muted); }
-.card-row-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.card-row-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
-a.card-row-title { text-decoration: none; }
-a.card-row-title:hover { text-decoration: underline; }
-.card-row-meta { overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
-.card-row-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
-.card-row-label { flex: none; align-self: flex-start; width: 200px; color: var(--color-fg-muted); font: var(--text-caption-medium); }
-.card-row-picks { display: grid; gap: var(--space-8); flex: 1; min-width: 0; }
-/* Meta=Wrapped: the meta wraps over as many lines as it takes instead of truncating, for a row that explains a setting. */
-.card-row-wrapped .card-row-meta { white-space: normal; }
-/* Pattern/File row: a file on an issue, in a card of them: Lead=Picture shows it, cropped to a 48 by 32px box, and
-   Lead=Icon its kind's icon in the same box; then its name in Code/Regular over its meta, and at the end the Pill that says
-   who may open it (Access=Open, Closed), an XS Ghost action and More, on a line of their own in a narrow card. */
-.file-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); min-width: 0; padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.file-row:last-child { border-bottom: 0; }
-.file-row:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.file-row-lead { display: grid; flex: none; place-items: center; width: var(--space-48); height: var(--space-32); color: var(--color-fg-muted); }
-.file-row-lead > img { width: 100%; height: 100%; border: 1px solid var(--color-border-default); border-radius: var(--radius-md); object-fit: cover; }
-.file-row-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.file-row-name, .file-row-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-row-name { color: var(--color-fg-default); font: var(--text-code-regular); text-decoration: none; }
-a.file-row-name:hover { text-decoration: underline; }
-.file-row-meta { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.file-row-actions { display: flex; flex: none; align-items: center; gap: var(--space-8); margin-left: auto; }
-
-/* Card/Footer: a form's or an editor's actions under its card, on the sunken background, on the right with the primary
-   last. */
-.card-footer {
-  display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8);
-  padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface);
-}
+/* A branch beside a thing it brought, a commit or a blamed line: its Status icon, 12, in the colour of the branch's
+   status, then its name in Code small/Regular, fg/muted. */
+.row-branch { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
+.row-branch .icon svg { width: var(--space-12); height: var(--space-12); }
+a.row-branch { text-decoration: none; }
+a.row-branch:hover { text-decoration: underline; }
 
 /* Swatch: one colour to pick for a label, drawn as the Pill it gives, in a wrapping row, padded inside 1px of
    transparent border; State=Chosen (.is-chosen) rings it 2px in border/focus, 1px over that border and 1px outside it,
@@ -265,31 +207,7 @@ a.file-row-name:hover { text-decoration: underline; }
 .swatch.is-chosen:has(> input:focus-visible) { box-shadow: 0 0 0 1px var(--color-border-focus), var(--shadow-focus-ring); }
 .swatch:not(.is-chosen) .icon { display: none; }
 
-/* Fact row: one property of an object, in a card of them (an issue's, beside it): its label in Small/Regular muted in a
-   104px column, then its value, which wraps. Kind=Text is the value as text; Kind=Editable, for whoever may change
-   it, an XS Value button holding the value and a chevron, which opens a menu. The value's own icon leads it
-   in either, 16px beside text and 12px in the button, where it has one (an issue's status, a person's avatar). The
-   card pads its rows by 8px above and below. */
-.facts { display: flex; flex-direction: column; padding: var(--space-8) 0; }
-.fact-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16); }
-.fact-label { flex: none; width: 104px; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
-/* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
-.fact-value > .button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
-/* The value of a property on which several objects differ, Mixed, is muted. */
-.fact-mixed { color: var(--color-fg-muted); }
-/* Kind=Person (.fact-row-person) is a person as the value: their 32px avatar, then their name in Body/Medium
-   over their email in Small/Regular muted (Account's Name). */
-.fact-row-person .fact-value { gap: var(--space-4) var(--space-8); }
-.fact-person { display: flex; flex-direction: column; min-width: 0; }
-.fact-person-name { color: var(--color-fg-default); font: var(--text-body-medium); }
-.fact-person-email { color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
-/* Kind=Code (.fact-row-code) is a value in Code small/Regular, which wraps: a slug, a branch, a SHA or an id. */
-.fact-row-code .fact-value { font: var(--text-code-small-regular); overflow-wrap: anywhere; }
-/* Kind=Who (.fact-row-who) is a principal as the value: their 20px avatar, then their name (an artifact's writer). */
-.fact-row-who .fact-value { gap: var(--space-4) var(--space-8); }
-
-/* Pattern/Agent at work: the agent that works on an issue, as a Card of Fact rows beside it and in the side panel: its
+/* Pattern/Agent at work: the agent that works on an issue, as a Card of Facts beside it and in the side panel: its
    24px avatar and its name in the header, with Pause or Resume (lib/agentatwork.js). */
 .agent-at-work .card-title > * { color: inherit; font: inherit; }
 
@@ -300,11 +218,6 @@ a.file-row-name:hover { text-decoration: underline; }
 .plan-answer-line { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--color-fg-default); font: var(--text-small-regular); }
 .plan-answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
 .plan-answer-form { display: grid; gap: var(--space-8); }
-
-/* Activity/Event: a line of an object's activity (an issue's): who did what, in Caption muted, and when, at its end. */
-.event-row { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.event-row > :first-child { flex: 1; min-width: 0; }
-.event-row > time { flex: none; white-space: nowrap; }
 
 /* Resize handle: the 24px gap between two parts side by side, which its viewer drags to give one more room, as tall as
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
@@ -329,38 +242,10 @@ a.file-row-name:hover { text-decoration: underline; }
 .dialog-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-16) var(--space-20); }
 .dialog-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
 .dialog-header, .dialog-footer { flex: none; }
-.dialog-body { display: grid; gap: var(--space-16); min-height: 0; overflow-y: auto; padding: 0 var(--space-20) var(--space-20); color: var(--color-fg-default); font: var(--text-body-regular); }
+.dialog-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-height: 0; overflow-y: auto; padding: 0 var(--space-20) var(--space-20); color: var(--color-fg-default); font: var(--text-body-regular); }
 .dialog-body p { margin: 0; color: inherit; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-20); border-top: 1px solid var(--color-border-default); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .dialog-footer-lead { margin-right: auto; }
-
-/* Banner: an inline message in a page or a dialog, in its tone's colours (Info unless Success, Warning or Danger): an
-   icon, a title over the message, then an optional ghost action and a dismiss button. */
-.banner {
-  display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--tone-border, transparent); border-radius: var(--radius-2xl);
-  background: var(--tone-bg, var(--color-status-info-bg)); --fill-bg: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular);
-}
-.banner > .icon { margin-top: var(--space-2); color: var(--tone-fg, var(--color-status-info-fg)); vertical-align: 0; }
-.banner-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.banner-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
-.banner-text p { color: inherit; }
-/* Only its own paragraphs: an aside of an MDX document is a Banner too (lib/code.js), and keeps its text's margins. */
-.banner-text > p { margin: 0; }
-/* Plain: words alone in their tone, without an icon. Figma has no such variant yet. */
-.banner-plain { display: block; margin: 0; border-radius: var(--radius-2xl); color: var(--tone-fg); }
-
-/* Empty state: what a list, table or page shows with nothing in it: an icon in a sunken circle, a title, a sentence on
-   what would fill it, and the action that does, centred. */
-.empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-12); padding: var(--space-40) var(--space-32); text-align: center; }
-.empty-icon { display: grid; place-items: center; width: var(--space-48); height: var(--space-48); border-radius: var(--radius-full); background: var(--fill-bg, var(--color-bg-sunken)); color: var(--color-fg-muted); }
-.empty-icon .icon svg { width: var(--space-24); height: var(--space-24); }
-.empty-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
-.empty-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
-/* A card, a card's body under its header, or a screen that shows nothing but an Empty state, and what may follow it (a
-   Clone field), holds the state at the 480px it is drawn, centred, 48px above it and below the rest. */
-.empty-centred { padding-block: var(--space-48); }
-.empty-centred > .empty { width: 480px; max-width: 100%; margin-inline: auto; }
 
 /* Tooltip: a one-line label on hover or focus, for an icon button or a truncated value. .tooltip draws one; an element
    with data-tooltip shows its value below itself. */
@@ -372,22 +257,6 @@ a.file-row-name:hover { text-decoration: underline; }
 [data-tooltip] { position: relative; }
 [data-tooltip]:is(:hover, :focus-visible)::after { content: attr(data-tooltip); position: absolute; top: calc(100% + var(--space-4)); left: 50%; z-index: 1; translate: -50% 0; }
 
-/* Page header: the top of a content area: the title, an optional line on what the page holds, and the page's actions on
-   the right, primary last. Tabs or filters sit below it. */
-.page-header { display: flex; align-items: flex-start; gap: var(--space-16); }
-.page-header-text { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
-.page-header-title { margin: 0; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
-.page-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
-.page-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
-
-/* Section header: a section of a page, a Body large/Semibold title over a muted line on what it holds, and optional
-   actions on the right, the secondary one last. */
-.section-header { display: flex; align-items: flex-start; gap: var(--space-16); }
-.section-header-text { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
-.section-header-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
-.section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.section-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
-
 /* Filters: the row over a list or table: a 320px Search field on the left, and its controls, then its count in Caption,
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
@@ -397,63 +266,3 @@ a.file-row-name:hover { text-decoration: underline; }
   .filters { flex-wrap: wrap; }
   .filters-search { flex-basis: 100%; }
 }
-
-/* Rows, the Patterns page's components: lists of rich rows on the surface, in a card with border/default and radius/4xl,
-   each row divided from the next by border/default. A row's text is a title over its metadata. */
-.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); overflow: hidden; }
-:is(.commit-row, .annotation-row, .branch-row, .archived-branch-row, .repository-row, .issue-row, .member-row, .agent-row) {
-  display: flex; align-items: center; gap: var(--space-12); min-width: 0;
-  padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); background: var(--color-bg-surface);
-}
-:is(.commit-row, .annotation-row, .branch-row, .archived-branch-row, .repository-row, .issue-row, .member-row, .agent-row):last-child { border-bottom: 0; }
-.row-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.row-title { overflow: hidden; color: var(--color-fg-default); font: var(--text-small-medium); text-overflow: ellipsis; white-space: nowrap; }
-/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
-.row-meta { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; color: var(--color-fg-muted); font: var(--text-caption-regular); text-overflow: ellipsis; white-space: nowrap; }
-.row-mono { color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
-.row-aside { color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-a.row-title { text-decoration: none; }
-a.row-title:hover { text-decoration: underline; }
-/* Commit row: author, message over who and when, the branch that brought it, its annotations as icons, the short SHA
-   and a copy button. */
-.commit-row .row-icons { display: inline-flex; gap: var(--space-4); }
-/* Annotation row: status icon, name, linking to its page, what it found, who made it and how long it took. */
-.annotation-row .row-title { flex: none; }
-.annotation-row .row-description { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
-/* Branch row: the branch's name in mono over its base and freshness, its status, author and chat. */
-.branch-row .row-title { font: var(--text-code-regular); }
-.branch-row .icon, .repository-row > .icon { color: var(--color-fg-muted); }
-/* Archived branch row: the archive icon, the branch's name in mono over who archived it and when, Merged or Not
-   merged, and who archived it. */
-.archived-branch-row .row-title { font: var(--text-code-regular); }
-.archived-branch-row > .icon { color: var(--color-fg-muted); }
-/* A row's name line, in the Branch row and the Archived branch row: the name, then Copy branch name. The line is as tall
-   as the name, so the button doesn't make the row taller. */
-.row-name { display: flex; align-items: center; gap: var(--space-4); min-width: 0; height: 1lh; font: var(--text-code-regular); }
-.row-name > .row-title { min-width: 0; }
-/* Repository row: name, description and branch activity, and its visibility. */
-.repository-row { align-items: flex-start; padding: var(--space-16); }
-.repository-row .row-text { gap: var(--space-4); }
-.repository-row .row-title { font: var(--text-body-medium); }
-.repository-row .row-description { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.repository-row .row-meta { color: var(--color-fg-subtle); }
-/* Issue row: status, key, title, labels, the branch working on it and its assignee. */
-.issue-row .row-title { flex: 1; }
-/* A row's branch, in the Issue row and the Commit row, and beside a blamed line: its Status icon, 12, in the colour of
-   the branch's status, then its name in Code small/Regular, fg/muted. */
-.row-branch { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--color-fg-muted); font: var(--text-code-small-regular); white-space: nowrap; }
-.row-branch .icon svg { width: var(--space-12); height: var(--space-12); }
-a.row-branch { text-decoration: none; }
-a.row-branch:hover { text-decoration: underline; }
-/* Member row: avatar, name over email, when they joined, their role (a Value button that opens a menu) and more
-   actions (a ghost icon button): nothing of its own beyond the row. */
-/* Pattern/Agent row: an agent at work, its Avatar Agent 24, its name over what it does now, which wraps, and its
-   status Pill: Working or Watching (AI), or Idle (Neutral). */
-.agent-row .row-meta { white-space: normal; }
-/* Activity/Item: one happening in a feed, in an .activity-list: the Avatar 20 of whoever did it, of any kind, the
-   sentence in Small/Regular, which wraps, and how long ago in Caption, gap 8; items stack 16 apart inside the list's
-   12/16 padding. */
-.activity-list { display: flex; flex-direction: column; gap: var(--space-16); margin: 0; padding: var(--space-12) var(--space-16); list-style: none; }
-.activity-item { display: flex; align-items: flex-start; gap: var(--space-8); min-width: 0; }
-.activity-item > :not(.avatar, .principal-face, time) { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
-.activity-item > time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }

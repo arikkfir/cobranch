@@ -15,7 +15,7 @@ import { commitReviews } from "../../lib/reviews.js";
 import { render } from "../../lib/router.js";
 import { me } from "../../lib/state.js";
 import { link, secondaryButton } from "../../lib/ui/actions.js";
-import { emptyState } from "../../lib/ui/containers.js";
+import { emptyCard } from "../../lib/ui/containers.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
@@ -39,8 +39,8 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
     follow(commit + "/reviews", reviews.tag);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    if (visiting(org)) return [noCommit("lock", "No public commit " + shortSHA(sha), "Visitors read the commits a live branch or tag reaches. None of this repository’s reaches " + shortSHA(sha) + ", or it holds no such commit.")];
-    return [noCommit("git-commit-horizontal", "No commit " + shortSHA(sha), "This repository holds no commit " + shortSHA(sha) + ". It may live on a branch that was deleted, or in another repository.")];
+    if (visiting(org)) return [emptyCard("lock", "No public commit " + shortSHA(sha), "Visitors read the commits a live branch or tag reaches. None of this repository’s reaches " + shortSHA(sha) + ", or it holds no such commit.")];
+    return [emptyCard("git-commit-horizontal", "No commit " + shortSHA(sha), "This repository holds no commit " + shortSHA(sha) + ". It may live on a branch that was deleted, or in another repository.")];
   }
   const [first, ...rest] = c.message.split("\n");
   const body = rest.filter((line) => !coAuthor.test(line)).join("\n").trim();
@@ -50,8 +50,8 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
       secondaryButton("Browse files", { glyph: "folder", href: at.tree(c.sha, ""), "data-nav": "" }), shaButton(c.sha)),
     body ? h("p", { class: "commit-body" }, body) : null, commitMeta(at, c), jobs.line);
   const branch = (c.push.branches || [])[0]; // a REST server of the release before answers none, mid-upgrade
-  const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail, null) : null;
-  if (reviews && branch) reviews.querySelector(".card-header").append(link("Review on " + branch, at.changes(branch), { "data-nav": "" }));
+  const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail,
+    { action: branch ? link("Review on " + branch, at.changes(branch), { "data-nav": "" }) : null }) : null;
   const folds = foldedFiles(foldsKeyPrefix + path + "/commits/" + c.sha);
   // The page draws once its jobs are counted too, so its jobs line draws with them.
   const [diff] = await Promise.all([diffView(path + "/commits/" + c.sha + "/diff", at, null, null, null, null, folds), jobs.counted]);
@@ -61,9 +61,6 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
 // foldsKeyPrefix starts the key under which this browser keeps the files its viewer collapsed on a commit's page,
 // before the commit's API path, which names its organization, its repository and its SHA.
 const foldsKeyPrefix = "cobranch.diff.folded:";
-
-// noCommit is the Empty state a commit's page shows in place of a commit it can't read.
-const noCommit = (glyph, title, text) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, text));
 
 // coAuthor is a Co-authored-by trailer: the meta line names its people, so the body leaves it out.
 const coAuthor = /^co-authored-by:\s*(.*?)\s*(<[^>]*>)?\s*$/i;

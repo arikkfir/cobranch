@@ -4,10 +4,10 @@ import { h } from "../../../lib/dom.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine, patternText, reviewerBody, takesWords } from "../../../lib/reviewerdata.js";
-import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
+import { reviewerCell, reviewsCell } from "../../../lib/reviewers.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { emptyCard, failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
@@ -26,8 +26,8 @@ async function showReviewers(org, main, can, actions) {
   const error = failure();
   const { data, tag } = await readTagged(path);
   const list = data.reviewers;
-  const add = () => primaryButton("Add reviewer", { glyph: "plus", onclick: () => reviewerDialog(org, path, null).catch(error.fail) });
-  if (actions) actions.replaceChildren(manage ? add() : "");
+  const add = (attrs) => primaryButton("Add reviewer", { ...attrs, glyph: "plus", onclick: () => reviewerDialog(org, path, null).catch(error.fail) });
+  if (actions) actions.replaceChildren(manage ? add({ size: "m" }) : "");
   const item = (r) => path + "/" + r.id;
   const row = (r) => {
     const [count, slugs] = takesWords(r);
@@ -42,9 +42,9 @@ async function showReviewers(org, main, can, actions) {
     sectionHeader("Reviewers", "Each reviewer has one of the organization’s agents review the pushes its patterns take in, and its approval counts toward merging. " +
       "A repository adds its own in main’s /cobranch.yaml, and can’t turn these off."),
     list.length ? table("Reviewers", ["Reviewer", "Reviews", "Takes today", manage ? actionsColumn : null], tableBody(list.map(row)), { fixed: true, class: "reviewers-table reviewers-table-org" })
-      : emptyState("badge-check", "No reviewers yet",
+      : emptyCard("badge-check", "No reviewers yet",
         "Nothing reviews the organization’s pushes until you add a reviewer here, or a repository adds one under reviewers in its main /cobranch.yaml.",
-        manage ? add() : null));
+        manage ? add({ size: "m" }) : null));
   const still = () => error.el.isConnected;
   followLists([[path, tag]], still, () => drawAgain(render, still));
 }

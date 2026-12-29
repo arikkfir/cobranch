@@ -14,17 +14,17 @@ import { base } from "./state.js";
 import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
-import { cardNote } from "./ui/containers.js";
+import { card, cardHeader, cardNote, listOf, listRow, sectionHeader } from "./ui/containers.js";
 import { selectedRowClass } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 
 // everyIssue is the definition of the list of an epic's issues: every one, in the epic's own order.
 const everyIssue = { filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["identifier"] };
 
-// issueCardRow is an issue as a Card/Row of org's issues: its status's icon, then its identifier and its subject line,
+// issueCardRow is an issue as a List row of org's issues: its status's icon, then its identifier and its subject line,
 // which open it.
-export const issueCardRow = (org, i) => h("div", { class: "card-row", "data-number": String(i.number) }, issueStatusIcon(issueStatuses[i.status]), h("div", { class: "card-row-text" },
-  h("a", { class: "card-row-title", href: base + issuePath(org, i).slice(1), "data-nav": "" }, h("span", {}, i.identifier, " ", subjectLine(i.title)))));
+export const issueCardRow = (org, i) => listRow({ lead: issueStatusIcon(issueStatuses[i.status]), title: [i.identifier, " ", subjectLine(i.title)], href: base + issuePath(org, i).slice(1), line: true,
+  "data-number": String(i.number) });
 
 // epicHead is what stands over an epic's issues, those of page's issue: their heading, how many are delivered, or words
 // for an epic whose issues have no progress, Add issue for a viewer with issues.write on any repository, and the meter of the progress. An
@@ -32,8 +32,9 @@ export const issueCardRow = (org, i) => h("div", { class: "card-row", "data-numb
 export function epicHead(page, kind, words = null) {
   const { progress } = page.issue;
   const meta = progress ? progressWords(progress) + " delivered" : words;
-  const title = h("h2", { class: kind === "card" ? "card-title" : "section-header-title" }, "Issues");
-  return [h("header", { class: kind + "-header" }, title, meta ? h("span", { class: "card-meta" }, meta) : null, holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null),
+  const action = holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null;
+  return [kind === "section" ? sectionHeader("Issues", meta, action)
+    : cardHeader({ title: "Issues", meta, actions: action }),
     ...(progress ? [progressMeter(progress, null, { class: "epic-meter" })] : [])];
 }
 
@@ -43,9 +44,9 @@ export function epicHead(page, kind, words = null) {
 // another page.
 export function epicIssues({ org, can, choices, issue: { number } }, scroller) {
   const head = h("div", {});
-  const t = createGroups({ org, can, choices, epic: { number }, fail: (err) => page.fail(err), scroller, followKind: "epic", root: h("div", { class: "epic-issues" }), box: () => h("div", {}),
+  const t = createGroups({ org, can, choices, epic: { number }, fail: (err) => page.fail(err), scroller, followKind: "epic", root: h("div", { class: "epic-issues" }), box: () => listOf(),
     itemOf: (_, i) => issueCardRow(org, i), selectedClass: selectedRowClass, onCount: () => null, sync: (_, first) => sync(first) });
-  const el = h("section", { class: "card" }, head, t.root);
+  const el = card({}, head, t.root);
   let page = null;
 
   // sync draws the card as the count of its issues says, keeping those it shows already.

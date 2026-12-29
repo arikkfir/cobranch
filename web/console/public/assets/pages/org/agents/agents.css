@@ -1,50 +1,29 @@
 /* The Agents pages (pages/org/agents.js, its tabs, lib/agent.js, lib/task.js): an agent's page with its header, task
    rows and facts, a task's page with its transcript and spend, the month's figures, an agent's costliest task against
-   its cap, and the events of the Activity tab. Tokens and components.css's and ui/'s components only; the task Row and the Turn
-   are frames of the agent's screens, not components of the design system, and the facts are Fact rows
-   with the cards' own label and dividers. */
+   its cap, and the events of the Activity tab. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system. */
 
-/* An agent's page: its header, then its tasks beside what it runs on. */
-.agent-header { align-items: center; gap: var(--space-12); }
-/* It is cut with 4px to spare around it, for the focus ring of whom it names, as an event is. */
-.agent-header-meta { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An agent's page: its tasks beside what it runs on. */
 .agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
 .agent-column { display: grid; gap: var(--space-24); min-width: 0; }
 @media (max-width: 1024px) {
   .agent-columns { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A task of the agent's page (Row): its number, its title over where it works, its state, what it spent against its
-   cap, when, and who assigned it. */
-.agent-task {
-  display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16);
-  border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-default); text-decoration: none;
-}
-.agent-task:last-child { border-bottom: 0; }
-a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.agent-task .row-meta { color: var(--color-fg-subtle); }
-.agent-task-number { flex: none; min-width: var(--space-24); color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
-.agent-task-spend { flex: none; min-width: 96px; white-space: nowrap; color: var(--color-fg-default); font: var(--text-code-small-regular); text-align: right; }
-.agent-task-when { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
-.agent-task-nobody { flex: none; width: var(--size-icon-md); }
+/* The ends of an agent's tasks, which stand in columns: what each spent, when, and who assigned it. */
+.agent-task-spend { min-width: 96px; text-align: right; }
+.agent-task-when { min-width: 64px; text-align: right; }
+.agent-task-nobody { width: var(--size-icon-md); }
 
-/* What the agent runs on, its activity and a task's facts: Fact rows as the agent's and the task's cards draw them,
-   their label in Caption in an 88px column and a divider between rows. */
-.agent-facts .fact-row { border-bottom: 1px solid var(--color-border-default); }
-.agent-facts .fact-row:last-child { border-bottom: 0; }
-.agent-facts .fact-label { width: 88px; font: var(--text-caption-regular); }
-.agent-facts .fact-value { overflow-wrap: anywhere; }
-/* A text cut to a few lines has the ring's 4px under it only while it holds the focus: the top of the next line shows there. */
-.fact-row-clamp { display: -webkit-box; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; padding: var(--space-4) var(--space-4) 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; white-space: pre-line; }
-.fact-row-clamp:has(:focus-visible) { margin-bottom: calc(-1 * var(--space-4)); padding-bottom: var(--space-4); }
-/* An agent's Activity cuts each event to three lines, its line breaks folded into spaces. */
-.agent-activity .fact-row-clamp { -webkit-line-clamp: 3; white-space: normal; }
+/* An agent's instructions, cut to six lines, and each event of its Activity, to three, its line breaks folded into spaces.
+   Either has the ring's 4px under it only while it holds the focus: the top of the next line shows there. */
+.agent-instructions, .agent-event { display: -webkit-box; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; padding: var(--space-4) var(--space-4) 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; white-space: pre-line; }
+:is(.agent-instructions, .agent-event):has(:focus-visible) { margin-bottom: calc(-1 * var(--space-4)); padding-bottom: var(--space-4); }
+.agent-event { -webkit-line-clamp: 3; color: inherit; white-space: normal; }
 /* A summary's rendered Markdown runs on as one paragraph there, its pictures and diagrams left to the task's page. */
-.agent-activity .fact-row-clamp :is(p, ul, ol, li, blockquote, pre, table, thead, tbody, tr, th, td, h1, h2, h3, h4, h5, h6) {
+.agent-event :is(p, ul, ol, li, blockquote, pre, table, thead, tbody, tr, th, td, h1, h2, h3, h4, h5, h6) {
   display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit;
 }
-.agent-activity .fact-row-clamp :is(img, iframe, hr, input) { display: none; }
-.fact-row-danger { color: var(--color-status-danger-fg); }
+.agent-event :is(img, iframe, hr, input) { display: none; }
 
 /* Agents · Activity: the agent, the event with its icon, and the task, a link. */
 .activity-event { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
@@ -67,19 +46,11 @@ a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-
 .agents-table th:nth-child(5) { width: 80px; }
 .activity-table .activity-task { display: inline-block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 
-/* A task's page (lib/task.js): its number beside its title, and its transcript's card, whose header stays at the top of
-   the page as the steps scroll under it. */
-.task-number { flex: none; color: var(--color-fg-muted); font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
+/* A task's page (lib/task.js): its transcript's card, whose header stays at the top of the page as the steps scroll under
+   it. */
 .task-head { display: grid; gap: var(--space-16); min-width: 0; }
-.task-meta { font: var(--text-small-regular); }
-.card.task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
-.task-terminal > .card-header { position: sticky; top: var(--sticky-top); z-index: 1; background: var(--color-bg-surface); }
+.task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
+.task-terminal-header { position: sticky; top: var(--sticky-top); z-index: 1; background: var(--color-bg-surface); }
 
-/* What a task spent (Spend): a Meter of it against the cap, then its counts, each a key over the row's width and its
-   value in code type. */
-.task-spend { padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.task-spend-facts { margin: 0; }
-.task-spend-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.task-spend-row:last-child { border-bottom: 0; }
-.task-spend-row dt { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
-.task-spend-row dd { margin: 0; color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: nowrap; }
+/* What a task spent (Spend): a Meter of it against the cap, over its counts. */
+.task-spend { padding: var(--space-8) var(--space-16); }

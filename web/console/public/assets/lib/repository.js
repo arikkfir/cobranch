@@ -13,7 +13,7 @@ import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 import { secondaryButton } from "./ui/actions.js";
-import { plainBanner } from "./ui/containers.js";
+import { failure } from "./ui/containers.js";
 import { pill } from "./ui/status.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
@@ -67,7 +67,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // A tab's count draws at once as it was read last, none for 0, and a count that fails to arrive leaves it so; a page
   // without the heading reads none.
   const counted = countTabs(tabLinks.filter(([, m]) => m.count).map(([a, m]) => [a, () => Promise.resolve(m.count(ctx)).then((n) => n || null)]));
-  const clone = secondaryButton("Clone", { menu: true, "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) });
+  const clone = secondaryButton("Clone", { size: "m", menu: true, "aria-haspopup": "dialog", onclick: () => cloneMenu(clone, org, repo, can("repo.push")) });
   // The heading says how many mirrors the repository has, once it has any, and links to them: at once as it counted
   // them last (mirrorCounts), then as each draw counts them again, following their list with the page's. The list
   // changes at each check of a mirror, every few minutes, so a change of it changes the count in place and draws nothing
@@ -91,8 +91,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
   const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: repo.slug, href: root }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
-  const error = plainBanner();
-  const fail = (err) => { error.textContent = err.message; error.hidden = false; };
+  const { el: error, fail } = failure();
   if (carried) {
     fail(carried);
     setCarried(null);

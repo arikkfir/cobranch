@@ -10,6 +10,7 @@ import { principal } from "./principal.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy } from "./ui/actions.js";
 import { diffThread, diffThreads } from "./ui/code.js";
+import { card } from "./ui/containers.js";
 import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
   markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
@@ -19,8 +20,8 @@ import { statusWord } from "./ui/status.js";
 const noa = { id: "noa", kind: "user", displayName: "Noa Levi" }, builder = { id: "builder", kind: "agent", displayName: "Builder" }, reviewer = { id: "reviewer", kind: "agent", displayName: "Reviewer" };
 // ground is the raised surface, as wide as the pane, that a part of a conversation stands on, and pane one for a whole
 // conversation, which keeps its own distance from it.
-const ground = (...parts) => h("section", { class: "card specimens-pane specimens-pane-inset" }, parts);
-const pane = (conversation) => h("section", { class: "card specimens-pane" }, conversation);
+const ground = (...parts) => card({ class: "specimens-pane specimens-pane-inset" }, parts);
+const pane = (conversation) => card({ class: "specimens-pane" }, conversation);
 // onChange is what a Thread on a line of a change holds, in the box that a change stands it in (Diff thread).
 const onChange = (...parts) => {
   const threads = diffThreads();

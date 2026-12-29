@@ -5,13 +5,12 @@ import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
 import { popover } from "./menu.js";
-import { principal, principalFace } from "./principal.js";
+import { principalFace, principalParts } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { card, emptyCard, listOf, listRow } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -79,11 +78,10 @@ function apiQuery(params) {
 // adding the next. It follows the first page it shows with follow(path, tag), until the viewer reads older ones, which
 // a page drawn again would drop.
 export async function archivedList({ org, root, path, at, can, fail, follow }, activeCount) {
-  const rows = h("ul", { class: "list" });
+  const rows = listOf();
   const more = secondaryButton("Older branches", { size: "xs", hidden: true });
-  const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Archived"), h("span", { class: "card-meta" }, "Newest first")),
-    rows, h("div", { class: "branch-older" }, more));
-  const none = h("section", { class: "card", hidden: true });
+  const listed = card({ title: "Archived", meta: "Newest first" }, rows, h("div", { class: "branch-older" }, more));
+  const none = h("div", { hidden: true });
   const switchSlot = h("div", {});
   let next = null;
   let loadCount = 0;
@@ -110,8 +108,8 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
     rows.replaceChildren(...page.data.branches.map((b) => archivedRow({ path, at, can }, b)));
     next = page.next;
     more.hidden = !next;
-    card.hidden = !page.data.branches.length;
-    none.hidden = !card.hidden;
+    listed.hidden = !page.data.branches.length;
+    none.hidden = !listed.hidden;
     none.replaceChildren(...(none.hidden ? [] : [noneShown(params, total)]));
     // A repository with no archived branch has nothing to narrow.
     narrowing.hidden = total === 0;
@@ -195,27 +193,24 @@ function personFilter(org, current) {
 // archivedMeta is the line under an archived branch's name in its row: who archived it and when, and who merged it,
 // or for whom it merged by itself, or that it never merged.
 function archivedMeta(b) {
-  const by = b.archivedBy ? [" by ", principal(b.archivedBy)] : "";
+  const by = b.archivedBy ? [" by ", principalParts(b.archivedBy).name] : "";
   const holder = autoMergedFor(b);
-  const merger = holder ? [" " + autoMergedHow(b) + ", for ", principal(holder)] : b.merge && b.merge.by ? [" by ", principal(b.merge.by)] : "";
-  return ["Archived", by, " " + fromNow(b.archivedAt) + " · ", b.merged ? ["merged", merger] : "never merged"];
+  const merger = holder ? [" " + autoMergedHow(b) + ", for ", principalParts(holder).name] : b.merge && b.merge.by ? [" by ", principalParts(b.merge.by).name] : "";
+  return ["Archived", by, " ", h("span", { title: "Archived " + whenExactly(b.archivedAt) }, fromNow(b.archivedAt)), " · ", b.merged ? ["merged", merger] : "never merged"];
 }
 
-// archivedRow is an archived branch as an Archived branch row: its name, linking to its page, over its number, who archived it and
+// archivedRow is an archived branch as a List row: its name, linking to its page, over its number, who archived it and
 // when; Merged or Not merged; the avatar of who archived it; and Restore, for a viewer who may push to the repository.
 // Copy branch name follows the name.
 function archivedRow({ path, at, can }, b) {
-  const meta = archivedMeta(b);
-  return h("li", { class: "archived-branch-row" }, icon("archive"),
-    h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.archived(b.id), "data-nav": "" }, b.name),
-      copyBranchName(b.name)),
-      h("span", { class: "row-meta", title: "Archived " + whenExactly(b.archivedAt) }, branchNumber(b), meta)),
-    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
-    can("repo.push") ? restoreButton(path, at, b) : null);
+  return listRow({ glyph: "archive", title: b.name, href: at.archived(b.id), code: true, mark: copyBranchName(b.name),
+    meta: [branchNumber(b), archivedMeta(b)] },
+  b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }), b.archivedBy ? principalFace(b.archivedBy) : null,
+  can("repo.push") ? restoreButton(path, at, b, { inRow: true }) : null);
 }
 
-// restoreButton is Restore (an XS Ghost Button, archive-restore), which opens the dialog that restores b.
-export const restoreButton = (path, at, b) => ghostButton("Restore", { size: "xs", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
+// restoreButton is Restore, which opens the dialog that restores b: a quiet one in a row, and a Secondary in b's notice.
+export const restoreButton = (path, at, b, { inRow = false } = {}) => (inRow ? ghostButton : secondaryButton)("Restore", { size: inRow ? "xs" : "s", glyph: "archive-restore", title: "Restore " + b.name, onclick: () => restoreDialog(path, at, b) });
 
 // restoreDialog asks for the name the archived branch b of the repository at path comes back under, the name it was
 // archived with until another is typed, and restores it: the same branch, live again at the head it was archived at,
@@ -263,14 +258,14 @@ async function openRestored(path, at, b, err) {
   throw Object.assign(err, { message: "It is no longer archived: it was restored under another name, or deleted, meanwhile." });
 }
 
-// noneShown is what the list shows in place of its card when it has no branch to show: none archived yet, or none the
+// noneShown is the card the list shows when it has no branch to show: none archived yet, or none the
 // filters params name keep, of the archivedCount the repository has, with the way to clear them.
 function noneShown(params, archivedCount) {
   if (!filterNames.some((n) => params.get(n))) {
-    return h("div", { class: "empty-centred" }, emptyState("archive", "No archived branches",
-      "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries."));
+    return emptyCard("archive", "No archived branches",
+      "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries.");
   }
   const of = archivedCount === undefined ? "." : " of the " + archivedCount.toLocaleString() + " archived " + (archivedCount === 1 ? "branch." : "branches.");
-  return h("div", { class: "empty-centred" }, emptyState("search", "No archived branch matches", "Change or clear the filters to see more" + of,
-    secondaryButton("Clear filters", { onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) })));
+  return emptyCard("search", "No archived branch matches", "Change or clear the filters to see more" + of,
+    secondaryButton("Clear filters", { size: "m", onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) }));
 }

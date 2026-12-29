@@ -26,7 +26,7 @@ import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
-import { banner, cardNote } from "./ui/containers.js";
+import { card, cardHeader, cardNote, eventRow, eventsOf, fact, listOf, listRow, notice, pageTitle, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
@@ -50,8 +50,8 @@ const liveDrive = (path) => api("GET", path + "/drive").then((d) => (d.state ===
 
 // issueContext is what the parts of an issue read in full (readIssue) are built from: the issue, org, what the viewer
 // may do with it (can, as issueCan answers it), choices as issueChoices answers them, and save(patch), which changes the fields patch names from the
-// version read, and shows the issue as it then is, through refresh(notice): when someone changed it meanwhile, as they
-// left it, notice saying so. fail shows any other refusal, and onDelete runs once the viewer deleted it.
+// version read, and shows the issue as it then is, through refresh(message): when someone changed it meanwhile, as they
+// left it, message saying so. fail shows any other refusal, and onDelete runs once the viewer deleted it.
 export function issueContext({ issue, path }, { org, can, choices, refresh, fail, onDelete }) {
   const tag = '"' + issue.version + '"';
   const save = (patch) => api("PATCH", path, patch, { "Content-Type": "application/merge-patch+json", "If-Match": tag })
@@ -74,15 +74,12 @@ export function propertyValue(property, issue) {
 // propertyChoices are the values of the properties that take one of a few, each with its word.
 export const propertyChoices = { status: issueStatuses, priority: issuePriorities, estimate: issueEstimates };
 
-// factRow is a Fact row: a property's label, then its value.
-export const factRow = (label, ...value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value));
-
-// factMenu is a Fact row whose value is an XS Value button that opens a Menu of the items build(choose) returns;
+// factMenu is a Fact whose value is an XS Value button that opens a Menu of the items build(choose) returns;
 // choose(value, patch) closes it and saves patch with save, the button showing value saving meanwhile (showSaving).
 export function factMenu(label, value, build, save) {
   const button = valueButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((picked, patch) => { close(); showSaving(button, picked, save(patch)); })));
-  return factRow(label, button);
+  return fact(label, button);
 }
 
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
@@ -102,7 +99,7 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
 // saying how each is marked.
 export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelPill(l), ...marks(l) }));
 
-// issueFacts are an issue's properties as Fact rows: its status, priority, estimate, assignee, the task its agent
+// issueFacts are an issue's properties as Facts: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
 // and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
 // one, which keeps the values in line. For a viewer with issues.write each of the first is an XS Value button that
@@ -114,7 +111,7 @@ export function issueFacts(page) {
   const { org, issue, can, choices, save } = page;
   const write = can("issues.write");
   // menu is a fact as a menu, or its value alone for a reader.
-  const menu = (label, value, build) => (write ? factMenu(label, value, build, save) : factRow(label, value));
+  const menu = (label, value, build) => (write ? factMenu(label, value, build, save) : fact(label, value));
   const listMenu = (label, property) => menu(label, propertyValue(property, issue), (choose) => choiceItems(property, propertyChoices[property], issue[property], choose));
   const { members, agents, repositories, labels, epics } = choices;
   const labelIDs = issue.labels.map((l) => l.id);
@@ -128,18 +125,18 @@ export function issueFacts(page) {
     listMenu("Priority", "priority"),
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
-    !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
-      statusWord(...taskAtWork[issue.task.state])) : null,
-    write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
+    !issue.drive && issue.task && taskAtWork[issue.task.state] ? fact("Task", [link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
+      statusWord(...taskAtWork[issue.task.state])]) : null,
+    write && labels.length ? fact("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
       empty: "None", "aria-label": "Labels: change them" }))
       : menu("Labels", issue.labels.length ? issue.labels.map((l) => l.name).join(", ") : "None", () =>
         [h("a", { class: "menu-item", href: base + org.slug + "/issues/labels", "data-nav": "", role: "menuitem" }, h("span", {}, "No labels yet: make one"))]),
     issue.kind === "epic" ? null : menu("Epic", propertyValue("epic", issue), (choose) => epicItems(epics, issue.epic?.number ?? null, choose)),
     movable ? menu("Repository", repositoryValue, () => targets.map((r) => item(r.slug, r.id === issue.repository?.id, () => moveTo(r), propertyIcon("repository", r))))
-      : factRow("Repository", repositoryValue),
-    factRow("Created", [h("span", { title: whenExactly(issue.createdAt) }, createdLabel(issue.createdAt)), " by ", issue.createdBy ? principal(issue.createdBy, { org }) : "someone since gone"]),
-    issue.closedAt ? factRow("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt))) : null,
+      : fact("Repository", repositoryValue),
+    fact("Created", [h("span", { title: whenExactly(issue.createdAt) }, createdLabel(issue.createdAt)), " by ", issue.createdBy ? principal(issue.createdBy, { org }) : "someone since gone"]),
+    issue.closedAt ? fact("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt))) : null,
   ];
 }
 
@@ -160,7 +157,7 @@ function branchName(i) {
 // rendered it, or what nothing says when it has none. ground says what it stands on, as documentFrame takes it
 // (lib/ui/document.js).
 export const descriptionView = (org, issue, nothing, ground = {}) => issue.descriptionFormat === "mdx" ? mdxDescription(org, issue, ground)
-  : issue.descriptionHTML ? writtenFrame(issue.descriptionHTML, ground) : h("p", { class: "page-header-description" }, nothing);
+  : issue.descriptionHTML ? writtenFrame(issue.descriptionHTML, ground) : h("p", { class: "muted-paragraph" }, nothing);
 
 // noDescription is what an issue without a description says in its place, to a viewer who may do what can answers.
 export const noDescription = (can) => (can("issues.write") ? "No description yet. Edit adds one." : "No description.");
@@ -182,7 +179,7 @@ export function descriptionField(org, description, identifier, help) {
     const latest = (draw) => (answer) => { if (mine === asked) preview.replaceChildren(draw(answer)); };
     api("POST", "/orgs/" + org.slug + "/issues/preview", { description: draft }).then(
       latest((rendered) => descriptionView(org, { ...rendered, description: draft, identifier }, "Nothing to preview yet.")),
-      latest((err) => banner("danger", "This draft can't be previewed", err.message)));
+      latest((err) => notice("danger", "This draft can't be previewed", err.message)));
   }, { size: "s", repeatable: true, class: "issue-description-views" });
   return h("div", { class: "issue-description-editor" }, views, formField("Description", [box, preview], help, { class: "issue-description-field" }));
 }
@@ -196,7 +193,7 @@ function mdxDescription(org, issue, ground) {
     .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
     .catch((err) => ({ error: String((err && err.message) || err) }))
     .then((page) => el.replaceChildren(...(page.error === undefined ? [writtenFrame(page.html, { ...ground, style: page.style })]
-      : [banner("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)])))
+      : [notice("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)])))
     .finally(() => el.removeAttribute("aria-busy"));
   return el;
 }
@@ -227,17 +224,17 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
   };
   const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
     : ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: edit });
-  return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", { class: "row-mono" }, issue.identifier), copyIssueKey(issue.identifier)],
+  return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", {}, issue.identifier), copyIssueKey(issue.identifier)],
     issueStatusPill(issue.status), blockedByMark(issue), needsYouMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
 }
 
 // issueHeader is the top of an issue's page: its key line, then its subject line.
 export const issueHeader = (page) => h("header", { class: "issue-header" }, h("div", { class: "issue-key" }, issueKeyLine(page)),
-  h("h1", { class: "page-header-title" }, subjectLine(page.issue.title, "large")));
+  pageTitle(subjectLine(page.issue.title, "large")));
 
 // issuePanelHeader is the top of an issue in the side panel: its key line, whose key opens its page and whose end is
 // closeButton, then its subject line.
-export const issuePanelHeader = (page, closeButton) => [h("header", { class: "card-header issue-panel-header" }, issueKeyLine(page, true), closeButton),
+export const issuePanelHeader = (page, closeButton) => [cardHeader({ lead: issueKeyLine(page, true), actions: closeButton, class: "issue-panel-header" }),
   h("h2", { class: "issue-panel-subject" }, subjectLine(page.issue.title))];
 
 // relationKinds are the ways an issue relates to another, as the issue names each: the word and the icon of its row in
@@ -280,15 +277,12 @@ export function relationsCard(page, relations) {
   const write = can("issues.write");
   if (!write && !relations.length) return null;
   const remove = (r) => api("DELETE", path + "/relations/" + r.kind + "/" + r.issue.number).then(() => refresh(), fail);
-  const row = (r) => h("div", { class: "card-row" }, icon(relationKinds[r.kind].icon), h("div", { class: "card-row-text" },
-    h("a", { class: "card-row-title", href: base + issuePath(org, r.issue).slice(1), "data-nav": "" }, issueIcon(org.slug, r.issue),
-      h("span", {}, r.issue.identifier, " ", subjectLine(r.issue.title))),
-    h("span", { class: "card-row-meta" }, relationKinds[r.kind].word)),
+  const row = (r) => listRow({ glyph: relationKinds[r.kind].icon, title: [issueIcon(org.slug, r.issue), " ", r.issue.identifier, " ", subjectLine(r.issue.title)],
+    href: base + issuePath(org, r.issue).slice(1), meta: relationKinds[r.kind].word, wrapped: true },
   write ? ghostButton("Remove", { size: "xs", onclick: () => remove(r) }) : null);
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Relations"),
-    h("span", { class: "card-meta" }, relations.length === 1 ? "1 issue" : relations.length + " issues"),
-    write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null),
-    relations.length ? relations.map(row)
+  return card({ title: "Relations", meta: relations.length === 1 ? "1 issue" : relations.length + " issues",
+    actions: write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null },
+    relations.length ? listOf(relations.map(row))
       : cardNote("No relation yet. A relation links another issue: one this one blocks, one that blocks it, one it duplicates, or one about the same thing."));
 }
 
@@ -304,19 +298,16 @@ function relateDialog({ issue, path, refresh }) {
   other.focus();
 }
 
-// branchesCard is an issue's Fixed by card: the branches linked to it, each as a Branch row, its name, linked to its
+// branchesCard is an issue's Fixed by card: the branches linked to it, each a row, its name, linked to its
 // page, which opens the archived branch's once it is archived, over its repository, its verb and what made the link,
 // and its status, or that it is archived; with none, how a member links one.
 // Copy branch name follows each name.
 export function branchesCard(org, issue, branches) {
-  const row = (b) => h("li", { class: "branch-row" }, icon("git-branch"), h("div", { class: "row-text" },
-    h("span", { class: "row-name" }, h("a", { class: "row-title", href: branchHref(org, b.repository.slug, b.name), "data-nav": "" }, b.name), copyBranchName(b.name)),
-    h("span", { class: "row-meta", title: "Linked " + whenExactly(b.linkedAt) }, b.repository.slug + " · " + linkVerbs[b.verb] + " · linked " + linkOrigins[b.linkOrigin])),
+  const row = (b) => listRow({ glyph: "git-branch", title: b.name, href: branchHref(org, b.repository.slug, b.name), code: true, mark: copyBranchName(b.name),
+    meta: [b.repository.slug + " · " + linkVerbs[b.verb] + " · ", h("span", { title: "Linked " + whenExactly(b.linkedAt) }, "linked " + linkOrigins[b.linkOrigin])] },
   b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchPill(b.status) : null);
   const key = issue.identifier;
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Fixed by"),
-    h("span", { class: "card-meta" }, branches.length === 1 ? "1 branch" : branches.length + " branches")),
-  branches.length ? h("ul", { class: "list" }, branches.map(row))
+  return card({ title: "Fixed by", meta: branches.length === 1 ? "1 branch" : branches.length + " branches" }, branches.length ? listOf(branches.map(row))
     : cardNote("No branch works on it yet" + (visiting(org) ? "." : ": push one whose name holds " + key.toLowerCase() +
       ", write “Part of " + key + "” in a branch’s description, or link one from its page.")));
 }
@@ -333,13 +324,12 @@ export function sharedCard(page, grants) {
   if (!manage && !grants.length) return null;
   const unshare = (g) => api("DELETE", path + "/access/" + g.principalID).then(() => refresh(), fail);
   const row = (g) => {
-    const named = principalParts(g, { agent: g.kind === "agent", size: 24 }, "row-title");
-    return h("div", { class: "card-row" }, named.avatar, h("div", { class: "row-text" }, named.name), h("span", { class: "row-aside" }, issueRoles[g.role]),
+    const named = principalParts(g, { agent: g.kind === "agent", size: 24 });
+    return listRow({ lead: named.avatar, title: named.name }, rowAside(issueRoles[g.role]),
       manage ? iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g) }) : null);
   };
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Shared with"),
-    manage ? ghostButton("Share", { size: "xs", glyph: "users", onclick: () => shareDialog(page) }) : null),
-  grants.length ? grants.map(row) : cardNote("Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
+  return card({ title: "Shared with", actions: manage ? ghostButton("Share", { size: "xs", glyph: "users", onclick: () => shareDialog(page) }) : null },
+    grants.length ? listOf(grants.map(row)) : cardNote("Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
 }
 
 // shareDialog gives a member or an agent of the organization a role on the issue alone, in place of any they held on it.
@@ -356,11 +346,10 @@ function shareDialog({ issue, choices, path, refresh }) {
 
 // issueActivity is an issue's activity, newest first: each event a line of who did what, through which app if one
 // acted as them, and when.
-export const issueActivity = (issue, events) => h("section", { class: "issue-activity" },
-  h("div", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Activity"))),
-  h("ol", { class: "issue-events" }, [...events].reverse().map((e) => h("li", { class: "event-row" },
-    h("span", {}, e.actor ? principal(e.actor) : e.kind === "issue.drive_needs_you" ? e.drive.agentName : "Someone since gone", (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e)),
-    h("time", { datetime: e.at, title: whenExactly(e.at) }, capitalized(ago(e.at)))))));
+export const issueActivity = (issue, events) => card({ title: "Activity" }, eventsOf([...events].reverse().map((e) => {
+  const who = e.actor ? principalParts(e.actor) : { avatar: unclaimedAvatar(), name: e.kind === "issue.drive_needs_you" ? e.drive.agentName : "Someone since gone" };
+  return eventRow({ face: who.avatar, name: who.name, when: { at: e.at, words: capitalized(ago(e.at)), exactly: whenExactly(e.at) } }, (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e));
+})));
 
 // eventWords says what an event did to issue, a change each field it changed, joined by dots: a new subject line
 // shows as it renders. A move that the branches made also names the branch behind it, and an epic's the issue.

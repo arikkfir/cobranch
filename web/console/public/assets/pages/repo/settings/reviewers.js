@@ -1,10 +1,10 @@
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine } from "../../../lib/reviewerdata.js";
-import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
+import { reviewerCell, reviewsCell } from "../../../lib/reviewers.js";
 import { base } from "../../../lib/state.js";
 import { link } from "../../../lib/ui/actions.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyCard, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { pill } from "../../../lib/ui/status.js";
 
@@ -21,7 +21,7 @@ export default async ({ org, repo, path, follow }) => {
   const header = sectionHeader("Reviewers", "Every reviewer of this repository’s pushes: the organization’s, from its Settings, and the repository’s own, " +
     "from main’s /cobranch.yaml. Change each where it is defined.");
   if (!list.length) {
-    return [header, emptyState("badge-check", "No reviewers",
+    return [header, emptyCard("badge-check", "No reviewers",
       "Nothing reviews this repository’s pushes. The organization adds reviewers in its Settings › Reviewers, " +
         "and the repository adds its own under reviewers in main’s /cobranch.yaml.")];
   }

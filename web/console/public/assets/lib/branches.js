@@ -1,4 +1,4 @@
-import { taskTitleLink, taskWord } from "./agent.js";
+import { hiddenTask, taskPage, taskTitle, taskWord } from "./agent.js";
 import { annotationStatuses } from "./annotations.js";
 import { api } from "./api.js";
 import { branchStatuses } from "./branchdata.js";
@@ -11,6 +11,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
 import { ghostButton } from "./ui/actions.js";
+import { card, cardBody, listOf, listRow } from "./ui/containers.js";
 import { formField, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -24,7 +25,7 @@ export function branchPill(status) {
   return pill(s.word, { tone: s.tone, glyph: s.icon });
 }
 
-// checkShort names an unmet check in a few words, as a merge card's title and a branch row say it.
+// checkShort names an unmet check in a few words, as a branch row says it.
 export function checkShort(c) {
   if (c.kind === "annotation") return c.name + (c.status ? " " + annotationStatuses[c.status].word.toLowerCase() : " missing");
   if (c.kind === "approvals") return c.count + " of " + plural(c.required, "approval");
@@ -69,8 +70,7 @@ export async function archiveDialog({ org, path }, b, onArchived) {
     body: [h("p", {}, (done ? "Its commits stay in main's history." : "It has " + lacks + ", which no live branch will hold any more.") +
       " Its environments are torn down, and it moves to the archived branches with its conversation, changes, jobs and deliveries."),
     cancelTasks ? h("p", {}, (tasks.length === 1 ? "An agent task is" : plural(tasks.length, "agent task") + " are") + " at work on it. Archiving it cancels " + them + ":") : null,
-    cancelTasks ? h("ul", { class: "branch-tasks" }, tasks.map((t) => h("li", { class: "branch-task" },
-      taskTitleLink(org, t, "branch-task-title"), principal(t.agent, { agent: true, org }), taskWord(t.state)))) : null],
+    cancelTasks ? listOf(tasks.map((t) => listRow({ title: "#" + t.number + " " + taskTitle(t), href: hiddenTask(t) ? null : taskPage(org, t), line: true }, principal(t.agent, { agent: true, org }), taskWord(t.state))), { flush: true }) : null],
     submit: async () => {
       try {
         await archiveBranch(path, b, cancelTasks);
@@ -131,8 +131,8 @@ export function descriptionCard(path, b, can, live, onSaved) {
   const editable = live && can("repo.push");
   if (!d || (!d.description && !editable)) return null;
   const edit = editable ? ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: () => editDescription(path, b, onSaved) }) : null;
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Description"), edit),
-    h("div", { class: "card-body" }, d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "muted-paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
+  return card({ title: "Description", actions: edit },
+    cardBody(d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "muted-paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
 }
 
 // editDescription opens Edit description, which replaces b's description with the one it holds, from the version

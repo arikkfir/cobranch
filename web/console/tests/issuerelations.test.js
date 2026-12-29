@@ -75,13 +75,13 @@ test("the Relations card shows each relation in the issue's own words", async (t
   for (const c of cases) {
     await t.test(c.name, () => {
       const card = relationsCard(page(["issues.read"]), [c.relation]);
-      const [row] = byClass(card, "card-row");
-      const [title] = byClass(row, "card-row-title");
-      assert.equal(textOf(title), c.relation.issue.identifier + " Write docs");
+      const [row] = byClass(card, "list-row");
+      const [title] = byClass(row, "list-row-name");
+      assert.equal(textOf(title).trim(), c.relation.issue.identifier + " Write docs");
       assert.equal(title.getAttribute("href"), "/acme/issues/" + c.relation.issue.identifier);
       assert.equal(title.children[0].children[0].getAttribute("aria-label"), c.status, "the title starts with the issue's status icon");
       assert.equal(title.children[0].dataset.statusKey, "issue acme " + c.relation.issue.number, "the icon follows the issue's status");
-      assert.equal(textOf(byClass(row, "card-row-meta")[0]), c.meta);
+      assert.equal(textOf(byClass(row, "list-row-meta")[0]), c.meta);
       assert.equal(textOf(byClass(card, "card-meta")[0]), "1 issue");
     });
   }
@@ -228,8 +228,8 @@ test("the activity says how the work of the issue's agent went", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const [row] = byClass(issueActivity(issue, [{ at: "2026-12-27T10:00:00Z", ...c.e }]), "event-row");
-      assert.equal(textOf(row.children[0]), c.want);
+      const [words] = byClass(issueActivity(issue, [{ at: "2026-12-27T10:00:00Z", ...c.e }]), "event-words");
+      assert.equal(textOf(words), c.want);
     });
   }
 });

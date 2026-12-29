@@ -1,9 +1,9 @@
 // Tests of the agent that works on an issue as the issue shows it (lib/agentatwork.js): its card, with Pause and Resume,
-// and the banner that says it waits for a person. Run with `node --test web/console/tests/`.
+// and the notice that says it waits for a person. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-// Element is as much of a DOM element as the card and the banner use.
+// Element is as much of a DOM element as the card and the notice use.
 class Element {
   constructor(tagName) {
     Object.assign(this, { tagName, className: "", innerHTML: "", textContent: "", hidden: false, disabled: false, children: [], attributes: new Map(), listeners: {}, dataset: {},
@@ -34,7 +34,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
-const { agentAtWork, needsYouBanner } = await import("../public/assets/lib/agentatwork.js");
+const { agentAtWork, needsYouNotice } = await import("../public/assets/lib/agentatwork.js");
 
 const agent = { id: "a1", displayName: "Builder", isAgent: true }, dana = { id: "u1", displayName: "Dana" };
 const at = "2026-12-27T10:00:00Z";
@@ -67,7 +67,7 @@ test("the agent's card says where it stands", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const card = agentAtWork(pageOf(directs), c.drive);
-      const facts = Object.fromEntries(all(card).filter((x) => x.className === "fact-row").map((row) => row.children.map(textOf)));
+      const facts = Object.fromEntries(all(card).filter((x) => x.className === "fact").map((row) => row.children.map(textOf)));
       const { Assigned: assigned, ...rest } = facts;
       assert.match(assigned, / by Dana$/);
       assert.deepEqual(Object.keys(rest), Object.keys(c.want));
@@ -109,7 +109,7 @@ test("Pause and Resume ask the API, and the page shows what came of it", async (
   }
 });
 
-test("the banner says what the agent waits for, to whoever may answer it", async (t) => {
+test("the notice says what the agent waits for, to whoever may answer it", async (t) => {
   const needs = (what, more) => driveOf({ state: "needs_you", needs: what, ...more });
   const cases = [
     { name: "its plan", drive: needs("approval", { plans: [waiting] }), says: "Nothing starts until its plan gets a yes.", action: "Read the plan", opens: "#message-m2" },
@@ -122,12 +122,12 @@ test("the banner says what the agent waits for, to whoever may answer it", async
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const banner = needsYouBanner(pageOf(c.permissions || directs), c.drive);
-      if (!c.says) return assert.equal(banner, null);
-      assert.ok(textOf(banner).includes("Builder needs you") && textOf(banner).includes(c.says), textOf(banner));
-      if (c.href) return assert.equal(linkNamed(banner, c.action).getAttribute("href"), c.href);
+      const notice = needsYouNotice(pageOf(c.permissions || directs), c.drive);
+      if (!c.says) return assert.equal(notice, null);
+      assert.ok(textOf(notice).includes("Builder needs you") && textOf(notice).includes(c.says), textOf(notice));
+      if (c.href) return assert.equal(linkNamed(notice, c.action).getAttribute("href"), c.href);
       opened.length = 0;
-      buttonNamed(banner, c.action).listeners.click();
+      buttonNamed(notice, c.action).listeners.click();
       assert.deepEqual(opened, ["/acme/issues/ACME-2?view=mine" + c.opens]);
     });
   }

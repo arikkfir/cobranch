@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { banner, emptyState, failure } from "./ui/containers.js";
+import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside, sectionTitle } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
@@ -209,7 +209,7 @@ export function cloneMenu(anchor, org, repo, push) {
   const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
   const way = (label, url) => groupField(label, copyField(url, { size: "s" }));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
-  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", { class: "section-header-title" }, "Clone " + repo.slug),
+  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, sectionTitle("Clone " + repo.slug),
     ways.length ? ways : h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
     ways.length ? h("p", { class: "caption" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
       config.gitSSHURL ? ["SSH uses the ", settings("keys on your account"), ". "] : null, push ? null : "You may read this repository, but not push to it.") : null)])
@@ -220,10 +220,10 @@ export function cloneMenu(anchor, org, repo, push) {
 // command that clones it over HTTPS, when the installation's Git server has an address.
 function noFiles(org, repo) {
   const command = config.gitURL ? "git clone " + config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return h("div", { class: "empty-centred files-empty" }, emptyState("folder-git-2", "No files yet",
+  return emptyCard("folder-git-2", "No files yet",
     command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
-      : "Push a branch and its files show here; main becomes the default branch with the first push."),
-    command ? groupField("Clone", copyField(command, { size: "s" }), null, { class: "files-clone" }) : null);
+      : "Push a branch and its files show here; main becomes the default branch with the first push.",
+    command ? groupField("Clone", copyField(command, { size: "s" })) : null);
 }
 
 // copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.
@@ -254,9 +254,9 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
   if (what) return emptyState(...what);
-  const again = primaryButton("Try again", { glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
-  return isFile ? emptyState("circle-x", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again)
-    : emptyState("circle-x", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again);
+  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
+  return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
+    : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
 }
 
 // repositoryTree lists the directory at dir of ref: the latest commit that changed it, with how many did, which
@@ -270,7 +270,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
     directory = await api("GET", path + "/tree?" + query);
   } catch (err) {
     if (err.code === "path.file") return go(at.blob(ref, dir).slice(base.length - 1), true), [];
-    return [h("section", { class: "card empty-centred" }, unreadable(err, repo, ref, dir, false))];
+    return [card({}, unreadable(err, repo, ref, dir, false))];
   }
   const last = await reading;
   // Entries come directories first, each group by name as people sort them, whatever their case.
@@ -280,8 +280,8 @@ async function repositoryTree(repo, path, at, ref, dir) {
   const lastCommit = (name) => (last && last.entries[name] ? commits.get(last.entries[name]) : undefined);
   const up = dir ? treeRow("up", { href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), name: ".." }) : null;
   return [latestCommit(at, ref, dir, directory.commitSHA, last, commits),
-    h("section", { class: "card" }, entries.length || up ? tree([up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name)))])
-      : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This directory is empty."))),
+    card({}, entries.length || up ? tree([up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name)))])
+      : cardNote("This directory is empty.")),
     directory.readme ? readme(at, ref, directory.readme) : null].filter(Boolean);
 }
 
@@ -296,7 +296,7 @@ function latestCommit(at, ref, dir, commit, last, commits) {
   const text = c ? h("div", { class: "last-commit-text" }, h("a", { class: "last-commit-title", href: at.commit(c.sha), "data-nav": "" }, subject(c.message)),
     h("span", { class: "last-commit-meta" }, who.name, h("span", { title: whenExactly(c.author.at) }, " committed " + fromNow(c.author.at))))
     : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", link(shortSHA(commit), at.commit(commit), { inSentence: true, "data-nav": "" })));
-  return h("section", { class: "card last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
+  return card({ class: "last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
     c ? h("a", { class: "last-commit-sha", href: at.commit(c.sha), "data-nav": "" }, shortSHA(c.sha)) : null, historyLink));
 }
 
@@ -346,7 +346,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   } catch (err) {
     if (err.code === "path.directory") return go(at.tree(ref, file).slice(base.length - 1), true), [];
     const raw = ghostButton("Raw", { size: "xs", href: at.raw(ref, file), target: "_blank", rel: "noopener" });
-    return [card("file-code", [language(name)], [raw, historyLink], h("div", { class: "empty-centred" }, unreadable(err, repo, ref, file, true)))];
+    return [card("file-code", [language(name)], [raw, historyLink], unreadable(err, repo, ref, file, true))];
   }
   const fileAddress = at.raw(f.commitSHA, f.path, true);
   const type = f.name.includes(".") ? f.name.split(".").pop().toUpperCase() : null;
@@ -365,19 +365,19 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   if (f.binary || f.truncated) {
     return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [ghostButton("Download", { size: "xs", href: fileAddress }), historyLink],
-      h("div", { class: "empty-centred" }, emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
-        primaryButton("Download " + size(f.size), { href: fileAddress }))))];
+      emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
+        primaryButton("Download " + size(f.size), { size: "m", href: fileAddress })))];
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
-  const { el: code, rows } = count ? lines.draw(f.text) : { el: h("div", { class: "card-body" }, h("p", { class: "caption" }, "This file is empty.")) };
+  const { el: code, rows } = count ? lines.draw(f.text) : { el: cardNote("This file is empty.") };
   const fileFacts = [plural(count, "line"), size(f.size), language(f.name), f.mode === "100755" ? "executable" : null];
   const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
   const blame = count ? blameButton(path, at, f, rows, fileView.source) : null;
   const actions = [ghostButton("Raw", { size: "xs", href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" }),
     blame && blame.button, historyLink, copyIcon(f.text, "Copy the file's text")];
-  return [card("file-code", fileFacts, [fileView.views, actions], blame && blame.banner, fileView.body), await lines.panel()].filter(Boolean);
+  return [card("file-code", fileFacts, [fileView.views, actions], blame && blame.failed, fileView.body), await lines.panel()].filter(Boolean);
 }
 
 // blameButton is a text file's Blame button, which shows beside each of its lines, as File · Blame draws them, the
@@ -385,7 +385,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
 // whose strength says how recent it is among the file's commits; the button, pressed then, hides them again. The
 // page's ?blame keeps it on, so a link shows it too. A Markdown file shows its source to show its blame.
 function blameButton(path, at, f, rows, source) {
-  const { el: banner, fail } = failure();
+  const { el: failed, fail } = failure();
   const button = ghostButton("Blame", { size: "xs", "aria-pressed": "false", title: "Show who last changed each line" });
   let blame = null, on = false;
   const set = async (want) => {
@@ -398,7 +398,7 @@ function blameButton(path, at, f, rows, source) {
       } finally {
         showReady(button);
       }
-      banner.hidden = true;
+      failed.hidden = true;
       source();
       annotate(rows, blame, at);
     } else unannotate(rows);
@@ -410,7 +410,7 @@ function blameButton(path, at, f, rows, source) {
   };
   button.addEventListener("click", () => set(!on));
   if (new URLSearchParams(location.search).has("blame")) set(true);
-  return { button, banner };
+  return { button, failed };
 }
 
 // annotate puts a file's blame beside its rows: a run's first line has its commit and its second the branch that brought
@@ -477,10 +477,10 @@ export async function mdxPage(path, at, ref, f) {
 const pageFailure = (err) => ({ error: String((err && err.message) || err) });
 
 // mdxFrame is page, a rendered MDX page (mdxPage), as its Preview shows it: its frame, which title names, or a danger
-// Banner that says why it can't be shown.
+// Notice that says why it can't be shown.
 export async function mdxFrame(page, title) {
   const shown = page.error === undefined ? await documentOf(page).catch(pageFailure) : page;
-  return shown.error === undefined ? renderedFrame(shown.html, { style: shown.style, title }) : banner("danger", "This page can't be shown", sentence(shown.error));
+  return shown.error === undefined ? renderedFrame(shown.html, { style: shown.style, title }) : notice("danger", "This page can't be shown", sentence(shown.error));
 }
 
 // renderedFile is a rendered file's views: preview, or code, its lines, which it shows first when the page's anchor
@@ -551,13 +551,11 @@ async function threadsCard(path, at, branch, f, can, start, end) {
   }
   const firstWords = (t) => { const first = t.messages && t.messages[0]; return first && first.body ? first.body.split("\n")[0] : ""; };
   const lines = (a) => "L" + a.startLine + (a.endLine > a.startLine ? "-" + a.endLine : "");
-  const row = (t) => h("li", { class: "file-thread" },
-    h("a", { class: "file-thread-lines", href: at.branchPage(branch) + "#thread-" + t.id, "data-nav": "" }, lines(t.anchor)),
-    h("span", { class: "file-thread-title" }, firstWords(t)),
+  const row = (t) => listRow({ title: lines(t.anchor), href: at.branchPage(branch) + "#thread-" + t.id, code: true, meta: firstWords(t), line: true },
     t.anchor.sha !== f.commitSHA ? pill(["at ", commitLink(at, t.anchor.sha)], { glyph: "git-commit-horizontal" }) : null,
     t.resolvedAt ? statusWord("success", "circle-check", "Resolved") : null,
     t.startedBy ? principal(t.startedBy) : null,
-    h("span", { class: "file-thread-when", title: whenExactly(t.createdAt) }, fromNow(t.createdAt)));
+    rowAside(fromNow(t.createdAt), { title: whenExactly(t.createdAt) }));
   let form = null;
   if (can("messages.post")) {
     const body = textArea({ name: "body", required: true, maxlength: 20000, rows: 4 });
@@ -572,7 +570,6 @@ async function threadsCard(path, at, branch, f, can, start, end) {
     form = h("form", { class: "file-thread-form", onsubmit: startThread }, formField("From line", start), formField("To line", end),
       formField("Message", markCode(mentionMenu(body)), "Everyone who can see the branch reads it; @mention an agent to bring it in.", { class: "file-thread-message" }), h("div", { class: "file-thread-form-footer" }, button));
   }
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Threads on this file"),
-    h("span", { class: "card-meta" }, threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range")), error,
-  threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet.")), form);
+  return card({ title: "Threads on this file", meta: threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range" }, error,
+    threads.length ? listOf(threads.map(row)) : cardNote("None yet."), form);
 }

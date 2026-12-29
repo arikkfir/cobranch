@@ -1,10 +1,11 @@
 import { knowTitle } from "../../lib/artifact.js";
-import { accessCell, emptyCard, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
+import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { readTagged } from "../../lib/live.js";
 import { compose } from "../../lib/pane.js";
 import { go } from "../../lib/router.js";
 import { aiButton } from "../../lib/ui/actions.js";
+import { emptyCard } from "../../lib/ui/containers.js";
 import { cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { pill } from "../../lib/ui/status.js";
@@ -33,8 +34,8 @@ export default async ({ org, repo, path, orgCan, follow }) => {
   const visitor = !orgCan("org.read");
   const ask = orgCan("agents.assign") ? aiButton("Ask an agent for one", { glyph: "sparkles", onclick: () => compose("Write a " + (kind ? kind.word.toLowerCase() : "document") + " about ", true) }) : null;
   if (!list.length && !query.size) {
-    return [!visitor ? emptyCard("No artifacts yet", "Ask an agent for a document, a diagram, a report or a page about this repository, and it shows here.", ask)
-      : emptyCard("No public artifacts", "Documents, diagrams, reports and pages about this repository show here once its members make them public.")];
+    return [!visitor ? emptyCard("file", "No artifacts yet", "Ask an agent for a document, a diagram, a report or a page about this repository, and it shows here.", ask)
+      : emptyCard("file", "No public artifacts", "Documents, diagrams, reports and pages about this repository show here once its members make them public.")];
   }
   const refilter = (q) => go("/" + org.slug + "/" + repo.slug + "/artifacts" + (q.size ? "?" + q : ""), true);
   const body = tableBody();

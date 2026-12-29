@@ -1,32 +1,167 @@
-// What holds a page's words where it has something to say or nothing to list, as B's components draw it
-// (components.css): a banner over what it is about, and an Empty state or a card's note in place of what isn't there.
-// Every page draws them here, so a change to their markup is one change.
+// What holds a page's words and its lists, as Figma's Components page draws it (ui/containers.css): the headers of a page
+// and of its sections, the sentences that say how things stand, the Panel of a page that stands alone, the Card that most
+// of a page is, with its rows, facts, events and wells, a Notice over what it is about, and an Empty state in place of
+// what isn't there. Every page draws them here, so a change to their markup is one change.
 
+import { logo } from "../brand.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+import { statusDisc } from "./status.js";
 
-// The icon each banner's tone shows.
-const glyphs = { info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x" };
+// classed is a component's class with layoutClass, which a page sets its layout by.
+const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
 
-// banner is a Banner in tone (info, success, warning or danger): its icon, an optional title over the text, and
-// actions at its end.
-export const banner = (tone, title, text, ...actions) => bannerLedBy(icon(glyphs[tone]), tone, title, text, ...actions);
+// cutLine are the attributes of a line whose words are cut to its width. The pointer over one finds the whole of them in
+// its tooltip, which it has only while something of them is cut. A link in it that the keyboard reaches moves into its
+// view, whole, which a browser does only for one that is out of it altogether, and the line starts over once it leaves.
+const cutLine = {
+  onpointerenter: ({ currentTarget: line }) => {
+    if (line.scrollWidth > line.clientWidth) line.setAttribute("title", line.textContent);
+    else line.removeAttribute("title");
+  },
+  onfocusin: ({ target, currentTarget: line }) => { if (target !== line && target.matches(":focus-visible")) target.scrollIntoView({ block: "nearest", inline: "nearest" }); },
+  onfocusout: ({ currentTarget: line }) => { line.scrollLeft = 0; },
+};
 
-// bannerLedBy is a banner led by lead in place of its tone's icon: another icon, or the avatar of who it is about.
-export const bannerLedBy = (lead, tone, title, text, ...actions) => h("div", { class: "banner banner-" + tone, role: tone === "danger" ? "alert" : "status" },
-  lead, h("div", { class: "banner-text" }, title ? h("span", { class: "banner-title" }, title) : null, text ? h("p", {}, text) : null), actions);
+// pageTitle is the title of a page, its one h1; code sets a branch's name in code type.
+export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
 
-// plainBanner is a Banner of text alone, on what went wrong, for where one with an icon would crowd a conversation or a
-// card; without text it is hidden, until its page sets some.
-export const plainBanner = (text) => h("p", { class: "banner banner-danger banner-plain", hidden: !text }, text);
+// pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
+// the end, Buttons of size m, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
+// title, number a task's, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
+// cut.
+export const pageHeader = ({ lead, glyph, number, title, code, mark, description, cut = false, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") }, lead,
+  h("div", { class: "page-header-text" },
+    h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, number ? h("span", { class: "page-header-number" }, "#" + number) : null, pageTitle(title, { code }), mark),
+    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null),
+  actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
-// failure is a danger banner, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
+// sectionTitle is the title of a section of a page, an h2, whose id names what the title labels.
+export const sectionTitle = (content, attrs) => h("h2", { class: "section-header-title", ...attrs }, content);
+
+// sectionHeader is a Section header: what the cards under it have in common, a line on them, and their actions at the end.
+export const sectionHeader = (title, description, ...actions) => h("header", { class: "section-header" },
+  h("div", { class: "section-header-text" }, sectionTitle(title), description ? h("p", { class: "section-header-description" }, description) : null),
+  actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
+
+// hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
+// it, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it, when and
+// where, and actions are what can be done about it.
+export const hero = (now, rest, { over, waits = false, actions } = {}) => h("header", { class: "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
+  h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null);
+
+// statusSentence is a Status sentence: how the thing that a page or a card is about stands, in its tone, then why, muted,
+// and at its end what to do about it. The icon glyph names leads it in a disc, which says nothing by itself.
+export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div", { class: "status-sentence status-sentence-" + tone }, statusDisc(tone, glyph),
+  h("p", { class: "status-sentence-words" }, h("strong", { class: "status-sentence-standing" }, standing), why ? [" ", why] : null), actions);
+
+// panel is a Panel, the main of a page without a shell around it, such as signing in: the logo, with actions, what the
+// viewer's account can do, across from it, over the page's title and a text under it, then what the page asks.
+export const panel = ({ title, text, actions }, ...body) => h("main", { class: "panel" }, h("div", { class: "panel-lead" }, logo(), actions ? h("div", { class: "panel-actions" }, actions) : null),
+  h("div", { class: "panel-text" }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
+
+// panelSection is one of the things a panel asks, set off by a line, under a title when it has one.
+export const panelSection = (title, ...body) => h("section", { class: "panel-section" }, title ? h("h2", { class: "panel-section-title" }, title) : null, body);
+
+// panelButtons are the Buttons of size l that a panel, or one of the things it asks, ends with, each as wide as it.
+export const panelButtons = (...buttons) => h("div", { class: "panel-buttons" }, buttons);
+
+// card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
+// has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.
+export const card = ({ lead, title, mark, meta, actions, tag, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
+  { class: classed("card", layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
+
+// cardHeader is a Card header, for a card that draws its header by itself, or again: lead, such as an avatar, then the
+// title, with mark after it, such as a Status word, meta, a count or a few words on the card, and the actions at the end.
+export const cardHeader = ({ lead, title, mark, meta, actions, class: layoutClass, ...attrs }) => h("header", { class: classed("card-header", layoutClass), ...attrs },
+  lead, title ? h("h2", { class: "card-title" }, title) : null, mark, meta ? h("span", { class: "card-meta" }, meta) : null,
+  actions ? h("div", { class: "card-actions" }, actions) : null);
+
+// cardSection is a card's Section line, the title of one of several things that a card holds, with what it holds.
+export const cardSection = (title, meta) => h("div", { class: "card-section" }, h("h3", { class: "card-section-title" }, title), meta ? h("span", { class: "card-meta" }, meta) : null);
+
+// cardBody is what a card holds that is neither a table nor a list: words, a figure or a form's fields. One that is
+// submitted is a form.
+export const cardBody = (content, { class: layoutClass, ...attrs } = {}) => h(attrs.onsubmit ? "form" : "div", { class: classed("card-body", layoutClass), ...attrs }, content);
+
+// cardFooter is a Card footer: what a form's or an editor's card can do, primary last.
+export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, actions);
+
+// cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
+export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
+
+// well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
+export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
+
+// listOf is a card's list of rows (listRow). flush is for one that stands in no card, such as a dialog's, whose rows'
+// words line up with what is around it.
+export const listOf = (rows, { flush = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") }, rows);
+
+// rowLink is how a row's link goes to href: within the Console for one of its paths, apart from it for an external
+// one, and as the browser does for a download and for an address of the page's own, such as ?definition.
+const rowLink = (href, external, download) => external ? { target: "_blank", rel: "noopener noreferrer" } : href?.startsWith("/") && download == null ? { "data-nav": "" } : {};
+
+// listRow is a List row: its title, which href makes a link, with mark after it, such as a Pill, over meta, what more
+// there is to say of it, and at its end how it stands and what can be done. lead, such as an avatar, stands before the
+// title, as do glyph, an icon in a square, and picture, the address of a small picture. What is longer than its line is
+// cut, unless wrapped, as a setting's words are, and those a page says nowhere else. line sets the meta beside the title,
+// for a row of one line. code is for a name in code type, selected for the row that a pane or a form shows, and with whole
+// the link is the whole row. An external href is out of the Console, so it opens apart from it.
+export function listRow({ lead, glyph, picture, title, mark, href, external = false, whole = false, code = false, meta, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+  const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+  const ofLine = wrapped ? {} : cutLine;
+  const name = { class: "list-row-name", ...ofLine };
+  const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
+    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, title) : h("span", name, title), mark),
+      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+  const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
+  return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
+}
+
+// rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
+// type.
+export const rowAside = (content, { code = false, class: layoutClass, ...attrs } = {}) => h("span", { class: classed("list-row-aside" + (code ? " list-row-aside-code" : ""), layoutClass), ...attrs }, content);
+
+// eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
+export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
+
+// eventRow is an Event: the face and the name of whoever did it, where one is known, what they did, and when, { at, words,
+// exactly }.
+export const eventRow = ({ face, name, when, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
+  h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did),
+  h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words));
+
+// factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
+export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);
+
+// fact is a Fact: a property's name, then its value, such as words, a principal or the button that changes it; code
+// sets it in code type.
+export const fact = (label, value, { code = false } = {}) => h("div", { class: "fact" }, h("dt", { class: "fact-label" }, label),
+  h("dd", { class: "fact-value" + (code ? " fact-code" : "") }, value));
+
+// mixedValue is the value of a property on which several things differ.
+export const mixedValue = () => h("span", { class: "fact-mixed" }, "Mixed");
+
+// noticeGlyphs are the icon each tone of a Notice shows.
+const noticeGlyphs = { neutral: "lightbulb", info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x", ai: "sparkles" };
+
+// notice is a Notice in tone, neutral, info, success, warning, danger, or ai, for what an agent says or asks: its icon, an
+// optional title over the text, and actions at its end. A danger one interrupts whoever listens; the others wait.
+export const notice = (tone, title, text, ...actions) => noticeWith({ tone, title, text }, ...actions);
+
+// noticeWith is a notice led by lead in place of its tone's icon, another icon or the avatar of who it is about, and
+// with beneath, such as its buttons, an error's own words or a form, under the text.
+export const noticeWith = ({ tone, lead = icon(noticeGlyphs[tone]), title, text, beneath }, ...actions) => h("div", { class: "notice notice-" + tone, role: tone === "danger" ? "alert" : "status" },
+  lead, h("div", { class: "notice-text" }, title ? h("span", { class: "notice-title" }, title) : null, text ? h("p", {}, text) : null,
+    beneath ? h("div", { class: "notice-beneath" }, beneath) : null), actions);
+
+// failure is a danger notice, hidden until fail(err) shows what went wrong, which it then does until the page draws again;
 // a warning instead for an error whose tone says so, such as a refusal that asks to confirm.
 export function failure() {
-  const el = banner("danger");
+  const el = notice("danger");
   el.hidden = true;
   return { el, fail: (err) => {
-    const shown = banner(err.tone === "warning" ? "warning" : "danger", null, err.message);
+    const shown = notice(err.tone === "warning" ? "warning" : "danger", null, err.message);
     el.className = shown.className;
     el.setAttribute("role", shown.getAttribute("role"));
     el.replaceChildren(...shown.children);
@@ -34,11 +169,20 @@ export function failure() {
   } };
 }
 
-// emptyState is an Empty state, for a list or a page with nothing to show: its icon in a sunken circle, a title, text on
-// what would fill it, and the action that does, if any. titleTag is h1 where it stands for the whole page.
-export const emptyState = (glyph, title, text, action, titleTag = "h2") => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),
-  h(titleTag, { class: "empty-title" }, title), h("p", { class: "empty-description" }, text), action);
+// emptyState is an Empty state, for a list or a page with nothing to show: its icon in a disc of tone, neutral unless it
+// is good news or a failure, a title, text on what would fill it, and the action that does, if any. titleTag is h1 where
+// it stands for the whole page.
+export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2" } = {}) => h("div", { class: "empty-state" }, statusDisc(tone, glyph, { size: 40 }),
+  h("div", { class: "empty-state-text" }, h(titleTag, { class: "empty-state-title" }, title), h("p", { class: "empty-state-description" }, text)),
+  action ? h("div", { class: "empty-state-action" }, action) : null);
 
-// cardNote is the muted line a card shows in place of what it would list, or under it; className sets it apart where
+// emptyCard is a card that holds an Empty state alone, for what isn't in a card yet: a page's list, or the whole page.
+export const emptyCard = (...state) => card({}, emptyState(...state));
+
+// waysForward are the Ways forward of who starts with nothing: a card for each thing they can do, an Empty state (emptyState)
+// whose action does it, the primary one first.
+export const waysForward = (...states) => h("div", { class: "ways-forward" }, states.map((state) => card({}, state)));
+
+// cardNote is the muted line a card shows in place of what it would list, or under it; layoutClass sets it apart where
 // a card spaces it otherwise.
-export const cardNote = (content, className) => h("p", { class: "card-body card-note" + (className ? " " + className : "") }, content);
+export const cardNote = (content, layoutClass) => h("p", { class: classed("card-note", layoutClass) }, content);

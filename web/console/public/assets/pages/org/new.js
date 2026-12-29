@@ -4,7 +4,7 @@ import { pageHeading } from "../../lib/layout.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
-import { failure } from "../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, failure } from "../../lib/ui/containers.js";
 import { formField, textArea, textField } from "../../lib/ui/forms.js";
 
 export const allowed = (can) => can("repos.create");
@@ -23,13 +23,13 @@ function showNewRepository(org, main) {
     oninput: () => { help.textContent = where(slug.value); } });
   const description = textArea({ name: "description", maxlength: 500, rows: 4 });
   const create = primaryButton("Create repository", { type: "submit" });
-  main.replaceChildren(error.el, h("form", { class: "card new-repository", onsubmit: (e) => {
+  main.replaceChildren(error.el, card({ class: "new-repository", onsubmit: (e) => {
     e.preventDefault();
     showBusy(create);
     api("POST", "/orgs/" + org.slug + "/repos", { slug: slug.value, description: description.value })
       .then((r) => go("/" + org.slug + "/" + r.slug)).catch((err) => { error.fail(err); showReady(create); });
   } },
-  h("div", { class: "card-body" }, formField("Name", slug, help), formField("Description", description, "One line, shown in lists.")),
-  h("footer", { class: "card-footer" }, secondaryButton("Cancel", { href: base + org.slug + "/repos", "data-nav": "" }), create)));
+  cardBody([formField("Name", slug, help), formField("Description", description, "One line, shown in lists.")]),
+  cardFooter(secondaryButton("Cancel", { href: base + org.slug + "/repos", "data-nav": "" }), create)));
   slug.focus();
 }

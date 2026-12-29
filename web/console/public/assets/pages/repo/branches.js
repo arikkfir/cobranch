@@ -3,7 +3,7 @@ import { api, apiPage } from "../../lib/api.js";
 import { archivedNamed } from "../../lib/archived.js";
 import { autoMergeOffParts, autoMergedFor, autoMergedHow, mergeMethods } from "../../lib/automerge.js";
 import { branchStatuses } from "../../lib/branchdata.js";
-import { archiveBranch, archiveDialog, archivePolicyHelp, branchNumber, branchPill, checkShort, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
+import { archiveBranch, archiveDialog, archivePolicyHelp, branchNumber, branchPill, descriptionCard, mayArchive, processingWhat, reviewingCheck } from "../../lib/branches.js";
 import { branchSubject, headAuthorOf } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
 import { dialog } from "../../lib/dialog.js";
@@ -27,11 +27,11 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyCard, listOf, listRow, notice, noticeWith, pageHeader, rowAside, statusSentence, well } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
-import { codeChip, pill, statusIcon } from "../../lib/ui/status.js";
+import { pill, statusIcon } from "../../lib/ui/status.js";
 
 // branches/ shows a branch's page, and the repository's branches without a name: their address before they became
 // the repository's first tab (index.js), which they light.
@@ -101,7 +101,7 @@ async function tabContent(ctx, b, tab, envs) {
     const branch = path + "/branches/" + encodeURIComponent(b.name);
     // Only a signed-in viewer keeps Viewed marks.
     return [...await diffView(branch + "/diff", at, drafting, branchSubject(org, repo, path, at, b.name, can, headAuthorOf(b)), me ? branch + "/viewed" : null),
-      b.commit ? commitReviews(path, b.commit, can, fail, drafting, at) : null];
+      b.commit ? commitReviews(path, b.commit, can, fail, { drafting, at }) : null];
   }
   if (tab === "jobs") return branchJobs(path, at, b, can, fail, ctx.follow);
   if (tab === "environment") {
@@ -109,10 +109,10 @@ async function tabContent(ctx, b, tab, envs) {
     ctx.follow(envs.path, tag);
     return environmentsOf(ctx, b, data.environments);
   }
-  const annotations = b.commit ? commitAnnotations(path, b.commit, can, fail, await annotationPages(ctx, b, envs), at) : null;
+  const annotations = b.commit ? commitAnnotations(path, b.commit, can, fail, { pageOf: await annotationPages(ctx, b, envs), at }) : null;
   if (!b.status) return [await recentCommits(ctx, b), mergeCard(ctx, b), annotations];
   return [descriptionCard(path, b, can, true, render), b.status === "merged" ? null : await branchCommits(ctx, b), annotations, reviewersCard(ctx, b),
-    b.commit ? commitReviews(path, b.commit, can, fail, reviewDrafting(path, b, can), at) : null];
+    b.commit ? commitReviews(path, b.commit, can, fail, { drafting: reviewDrafting(path, b, can), at }) : null];
 }
 
 // reviewersCard is Reviewers: each person and agent reviewing b's head, a row each (Pattern/Reviewer row), with how
@@ -131,14 +131,11 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   const row = (item) => {
     const s = reviewerStanding(item, b.commit.reviews, commitLink(at, b.head));
     const label = !item.agent || !item.username ? null : s.waiting ? "Start review" : s.open ? null : "Review again";
-    return h("li", { class: "reviewer-row" }, statusIcon(s.tone, s.icon),
-      principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), required.has(item.reviewer.id) ? pill("Required") : null,
-      h("span", { class: "reviewer-row-detail" }, s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null),
-      label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
+    return listRow({ lead: statusIcon(s.tone, s.icon), title: principal({ ...item.reviewer, username: item.username }, { agent: item.agent, org }), line: true, wrapped: true,
+      mark: required.has(item.reviewer.id) ? pill("Required") : null, meta: [s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null] },
+    label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
   };
-  return h("section", { class: "card", id: "reviewers" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Reviewers"), h("code", { class: "card-meta" }, "on ", commitLink(at, b.head))),
-    h("ul", { class: "list" }, reviewers.map(row)));
+  return card({ title: "Reviewers", meta: ["on ", h("code", {}, commitLink(at, b.head))], id: "reviewers" }, listOf(reviewers.map(row)));
 }
 
 // annotationPages answers the Console's page of each annotation on b's head that has one: a job's latest run there, or
@@ -176,25 +173,24 @@ function branchTabBar({ path, at }, b, shownTab) {
 // reaches its history from its commits.
 // Copy branch name follows the name.
 function branchHeader(ctx, b, envs) {
-  const title = h("div", { class: "branch-title" }, icon("git-branch"), h("h1", {}, b.name), copyBranchName(b.name),
-    b.status ? branchPill(shownStatus(b)) : pill("Default branch"));
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
-  const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 32, "aria-haspopup": "menu" });
+  const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 36, "aria-haspopup": "menu" });
   if (more) more.onclick = () => branchMenu(more, ctx, b);
-  const actions = h("div", { class: "page-header-actions" }, merge, more);
+  const environment = h("span", { hidden: true });
   // Environments that fail to arrive leave the header without the button.
   envs.then((list) => {
     const open = list.filter((e) => e.url);
-    if (open.length === 1) actions.prepend(secondaryButton(["Environment", icon("external-link")], { href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
+    if (open.length === 1) environment.replaceWith(secondaryButton(["Environment", icon("external-link")], { size: "m", href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
   }, () => {});
-  return h("header", { class: "page-header branch-header" }, h("div", { class: "page-header-text" }, title, h("p", { class: "branch-meta" }, branchNumber(b), branchMeta(ctx, b))), actions);
+  return pageHeader({ glyph: "git-branch", title: b.name, code: true, mark: [copyBranchName(b.name), b.status ? branchPill(shownStatus(b)) : pill("Default branch")],
+    description: [branchNumber(b), branchMeta(ctx, b)], actions: [environment, merge, more] });
 }
 
 // addToQueue is Queue when ready, which turns b's auto-merge on for the viewer. That puts b in its base's merge queue
 // once b is Ready. It turns on only an auto-merge that is off (If-None-Match), so one someone turned on meanwhile stays
 // theirs.
 function addToQueue({ path, fail }, b) {
-  const button = primaryButton("Queue when ready", { glyph: "list-plus", title: b.status === "ready" ? null : "It joins the queue once it is Ready" });
+  const button = primaryButton("Queue when ready", { size: "m", glyph: "list-plus", title: b.status === "ready" ? null : "It joins the queue once it is Ready" });
   button.onclick = () => {
     showBusy(button);
     api("PUT", path + "/branches/" + encodeURIComponent(b.name) + "/auto-merge", {}, { "If-None-Match": "*" })
@@ -226,12 +222,11 @@ function branchMeta({ org, at }, b) {
 // null when it parses.
 function settingsError(at, b) {
   if (!b.settingsError) return null;
-  const el = bannerLedBy(icon("octagon-alert"), "danger", ["/cobranch.yaml doesn't parse at ", commitLink(at, b.head)], "Its jobs run nothing at this head until it does:");
-  el.querySelector(".banner-text").append(h("pre", { class: "settings-error" }, b.settingsError));
-  return el;
+  return noticeWith({ tone: "danger", lead: icon("octagon-alert"), title: ["/cobranch.yaml doesn't parse at ", commitLink(at, b.head)], text: "Its jobs run nothing at this head until it does:",
+    beneath: well(b.settingsError, { code: true }) });
 }
 
-// The tone of each branch status's merge card: Merged and Empty have nothing left to hold them back.
+// The tone that each branch status's merge stands in: Merged and Empty have nothing left to hold them back.
 const statusTones = { blocked: "danger", processing: "info", ready: "success", queued: "info", empty: "neutral", merged: "neutral" };
 
 // checking are the statuses whose merge requirements a branch's page lists, as its checks stand against them.
@@ -246,43 +241,39 @@ function mergeStatus(ctx, b, tab, required, parts, headRuns) {
   const shown = shownStatus(b);
   const s = branchStatuses[shown];
   // A visitor reads no auto-merge, so the queue's next step for b isn't theirs to see.
-  const [title, message, action] = statusReason(ctx, b, tab, !visiting(ctx.org));
+  const [standing, why, action] = statusReason(ctx, b, tab, !visiting(ctx.org));
   const last = queueRows(ctx, b, required, parts);
   const rows = (checking.includes(b.status) ? [...checkRows(ctx, b, headRuns), last]
     : b.status === "empty" ? [last] : []).filter(Boolean);
-  return h("section", { class: "card merge-status tone-" + statusTones[shown] },
-    h("div", { class: "merge-status-reason" }, icon(s.icon), h("div", { class: "banner-text" }, h("strong", { class: "banner-title" }, title),
-      message ? h("p", {}, message) : null), action),
-    rows.length ? h("ul", { class: "list" }, rows) : null);
+  return card({}, statusSentence(statusTones[shown], s.icon, standing, why, action), rows.length ? listOf(rows) : null);
 }
 
-// statusReason is the title of b's merge card, the sentence beneath it, and the link to what it names, if any: the
-// reviews on the Overview and Files changed tabs, the annotations on the Overview, which alone show them, or the
-// button that links an issue, for a viewer who may link one. A Ready
-// branch's sentence says what the merge queue does with it next, for a viewer who reads its auto-merge (queued), and
-// one in the queue is titled so.
+// statusReason is how b's merge stands, why, and the button that opens what that names, if any: the reviews on the Overview
+// and Files changed tabs, the annotations on the Overview, which alone show them, or the one that links an issue, for a
+// viewer who may link one. A Ready branch's reason says what the merge queue does with it next, for a viewer who reads its
+// auto-merge (queued), and one in the queue stands so.
 function statusReason(ctx, b, tab, queued) {
   const { at } = ctx;
   const s = branchStatuses[b.status];
-  const go = (href, label) => ghostButton(label, { size: "xs", href, "data-nav": href.startsWith("#") ? null : "" });
+  const go = (href, label) => secondaryButton(label, { size: "m", href, "data-nav": href.startsWith("#") ? null : "" });
   if (b.status === "merged") {
     const holder = autoMergedFor(b);
-    return ["Merged into " + b.base, [holder ? [autoMergedHow(b).replace(/^./, (c) => c.toUpperCase()) + ", for ", principal(holder)] : ["By ", b.merge && b.merge.by ? principal(b.merge.by) : "a principal since gone"], " · ",
+    return ["Merged into " + b.base + ".", [holder ? [autoMergedHow(b).replace(/^./, (c) => c.toUpperCase()) + ", for ", principal(holder)] : ["By ", b.merge && b.merge.by ? principal(b.merge.by) : "a principal since gone"], " · ",
       b.merge ? whenExactly(b.merge.at) : whenExactly(b.updatedAt), ". Archive the branch to tear down its environments."], go(at.history(b.base), "History")];
   }
-  if (b.status === "empty") return ["Nothing to merge", ["Every commit of it is in ", h("code", {}, b.base), " already."], null];
-  if (b.status === "ready") return [shownStatus(b) === "queued" ? "In the merge queue" : "Ready to merge", ["It meets every requirement of ", h("code", {}, b.base), " at ", commitLink(at, b.head), ".",
+  if (b.status === "empty") return ["Nothing to merge.", ["Every commit of it is in ", h("code", {}, b.base), " already."], null];
+  if (b.status === "ready") return [shownStatus(b) === "queued" ? "In the merge queue." : "Ready to merge.", ["It meets every requirement of ", h("code", {}, b.base), " at ", commitLink(at, b.head), ".",
     queued ? " " + queueNext(b) : null], null];
   const c = b.status === "blocked" ? b.checks.find((c) => !c.met) : null;
-  if (b.status === "processing" || !c) return [s.word + ": " + processingWhat(b), [whyNot(at, b), " Every push checks the branch again."], null];
+  if (b.status === "processing" || !c) return [s.word + ":", [whyNot(at, b), " Every push checks the branch again."], null];
   // A required reviewer that doesn't review the branch, can't approve it or whose username no one has, has no review to
   // view.
   const reviewed = c.kind === "approvals" || (c.kind === "reviewer" && !["not_reviewing", "missing", "cannot_approve"].includes(c.reviewerState));
   const action = reviewed && (tab === "" || tab === "changes") ? go("#reviews", "View reviews")
     : c.kind === "annotation" && tab === "" ? go("#annotations", "View annotations")
-    : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? ghostButton("Link to an issue", { size: "xs", onclick: () => linkDialog(ctx, b) }) : null;
+    : c.kind === "issue" && holdsIssues(ctx.org, "issues.write") ? secondaryButton("Link to an issue", { size: "m", onclick: () => linkDialog(ctx, b) }) : null;
   const again = { threads: " Resolving the last one checks the branch again.", issue: " A link checks the branch again, without a push." };
-  return [s.word + ": " + checkShort(c), [whyNot(at, b), again[c.kind] || " Every push checks the branch again."], action];
+  return [s.word + ":", [whyNot(at, b), again[c.kind] || " Every push checks the branch again."], action];
 }
 
 // checkRows are b's merge requirements as check rows: its required annotations together, then its approvals, each
@@ -418,10 +409,8 @@ function candidateRows({ at }, required, { candidate, runs, environments }) {
     const env = a.principal ? environments.get(a.principal.id) : null;
     const href = run ? at.run(run.number) : env ? at.environment(env.id) : null;
     const standing = [isRequired ? "Required" : "Not required", s ? s.word : "Not started", run ? "run #" + run.number : null].filter(Boolean).join(" · ");
-    const row = checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", href ? link(a.name, href, { "data-nav": "" }) : a.name,
-      run ? [standing, " · ", times.shift()] : standing);
-    row.classList.add("check-row-candidate");
-    return row;
+    return checkRow(s ? s.icon : "circle", s ? s.tone : "neutral", a.name,
+      run ? [standing, " · ", times.shift()] : standing, null, { href, class: "merge-status-candidate" });
   });
 }
 
@@ -434,10 +423,9 @@ function turnOffAutoMerge({ path, fail }, b, button) {
 }
 // reviewTaskLink links an agent's review task.
 const reviewTaskLink = (org, t) => link("task #" + t.taskNumber, base + org.slug + "/tasks/" + t.taskNumber, { inSentence: true, "data-nav": "" });
-// checkRow is one requirement of a branch's merge (Check row, until the Patterns page draws it): an icon in its tone,
-// what is required, and how it stands; and an action, when it has one.
-const checkRow = (iconName, tone, label, detail, action = null) => h("li", { class: "check-row" }, statusIcon(tone, iconName),
-  h("span", { class: "check-row-label" }, label), h("span", { class: "check-row-detail" }, detail), action);
+// checkRow is one requirement of a branch's merge: an icon in its tone, what is required, and how it stands; and an
+// action, when it has one.
+const checkRow = (glyph, tone, title, standing, action = null, attrs = {}) => listRow({ lead: statusIcon(tone, glyph), title, line: true, wrapped: true, ...attrs }, standing ? rowAside(standing) : null, action);
 
 // whyNot says, in a sentence, what holds b back when it is Blocked or Processing: the first requirement it fails, or
 // what it waits for. The sentence is parts, whose head links its commit through at.commit, or is its SHA alone.
@@ -463,26 +451,23 @@ function whyNot(at, b) {
 // branchCommits is the card of the commits b would merge: the first of its first-parent history, as many as it is
 // ahead of its base, which are exactly those while none of them is a merge; at most a page of them.
 async function branchCommits({ path, at }, b) {
-  const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
-    b.ahead === undefined ? null : h("span", { class: "card-meta" }, b.ahead + " ahead of " + b.base + (b.behind ? " · " + b.behind + " behind" : ""))));
+  const commits = card({ title: "Commits", meta: b.ahead === undefined ? null : b.ahead + " ahead of " + b.base + (b.behind ? " · " + b.behind + " behind" : "") });
   if (!b.ahead) {
-    card.append(h("div", { class: "card-body" }, h("p", { class: "caption" }, b.ahead === 0 ? "None to merge."
-      : "Cobranch counts them once it has processed the push that last moved the branch.")));
-    return card;
+    commits.append(cardNote(b.ahead === 0 ? "None to merge."
+      : "Cobranch counts them once it has processed the push that last moved the branch."));
+    return commits;
   }
   const limit = Math.min(b.ahead, 100);
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit }));
-  card.append(h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
-  if (b.ahead > limit) card.append(h("div", { class: "card-body" }, secondaryButton("All its history", { size: "xs", href: at.history(b.name), "data-nav": "" })));
-  return card;
+  commits.append(listOf(page.data.commits.map(commitListRow(at, b.name))));
+  if (b.ahead > limit) commits.append(cardBody(secondaryButton("All its history", { size: "xs", href: at.history(b.name), "data-nav": "" })));
+  return commits;
 }
 
 // recentCommits is the card of the default branch's newest commits, with a link to all its history.
 async function recentCommits({ path, at }, b) {
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: 10 }));
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
-    link("History", at.history(b.name), { "data-nav": "" })),
-  h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
+  return card({ title: "Commits", actions: link("History", at.history(b.name), { "data-nav": "" }) }, listOf(page.data.commits.map(commitListRow(at, b.name))));
 }
 
 // noLiveBranch is what a name no live branch has shows: the page of the branch archived last under it, which it opens
@@ -494,8 +479,8 @@ export async function noLiveBranch({ path, at, root }, name) {
     go(at.archived(archived.id, tabShown()).slice(base.length - 1) + location.hash, true);
     return [];
   }
-  return [emptyState("git-branch", "No branch " + name, "No branch of this repository has had that name.",
-    secondaryButton("Branches", { href: root, "data-nav": "" }), "h1")];
+  return [emptyCard("git-branch", "No branch " + name, "No branch of this repository has had that name.",
+    secondaryButton("Branches", { size: "m", href: root, "data-nav": "" }), { titleTag: "h1" })];
 }
 
 // mayMerge reports whether the viewer may merge b, Ready, into its base: with repo.merge, while it has commits to merge.
@@ -524,7 +509,7 @@ function branchMenu(anchor, ctx, b) {
 // requirements. It asks how: a merge commit or a fast-forward, and only a merge commit for a branch behind its base. It
 // says what the repository's policy does with b once merged: where the policy archives merged branches at once, that
 // it will; otherwise a viewer who may archive b may have it archived once merged, and is told what becomes of it if
-// not, and one who may not is told what becomes of it, in the Info banner of the first case, since there is nothing to
+// not, and one who may not is told what becomes of it, in the Info notice of the first case, since there is nothing to
 // choose. A branch that moved meanwhile is kept, and the merge stands, and one archived first is already as asked.
 function mergeDialog({ path, can }, b) {
   // Until the push worker counts a branch's commits, Cobranch picks the method.
@@ -535,9 +520,9 @@ function mergeDialog({ path, can }, b) {
     : h("p", {}, !known ? "Cobranch picks how." : "By a merge commit: it is " + plural(b.behind, "commit") + " behind " + b.base + ".");
   const atOnce = b.archivePolicy && b.archivePolicy.mergedAfterSeconds === 0;
   const archive = !atOnce && mayArchive(b, can) ? checkbox() : null;
-  const archiving = atOnce ? banner("info", null, "Once merged, it is archived and its environments are torn down: the repository's policy archives merged branches at once.")
+  const archiving = atOnce ? notice("info", null, "Once merged, it is archived and its environments are torn down: the repository's policy archives merged branches at once.")
     : archive ? option(archive, "Archive it once merged", archivePolicyHelp(b))
-      : banner("info", null, archivePolicyHelp(b, false));
+      : notice("info", null, archivePolicyHelp(b, false));
   const bypassing = b.status === "ready" ? null : "It is " + branchStatuses[b.status].word + ": " + (b.status === "blocked" ? [whyNot(null, b)].flat(Infinity).join("") : processingWhat(b) + ".") +
     " Merging it bypasses " + b.base + "'s requirements.";
   const skipping = b.base + " merges through its merge queue. Merging now skips it, so nothing tests the branch with " +
@@ -547,7 +532,7 @@ function mergeDialog({ path, can }, b) {
     if (archive && archive.checked) await archiveBranch(path, b).catch((err) => { if (err.status !== 404) setCarried(new Error("Merged, but the branch was kept: " + err.message)); });
     render();
   };
-  dialog("Merge " + b.name + " now, skipping the queue", [banner("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", merge, true);
+  dialog("Merge " + b.name + " now, skipping the queue", [notice("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", merge, true);
 }
 
 // methodChoice is the How field of a merge's dialog, a radio for each of methods with the first picked, and a function
@@ -565,10 +550,9 @@ function linkDialog({ org, path, fail }, b) {
   const issuesPath = path + "/branches/" + encodeURIComponent(b.name) + "/issues/";
   const settle = (call) => call.then(() => { el.close(); render(); }, (err) => { el.close(); fail(err); });
   const unlink = (i) => (e) => { showBusy(e.currentTarget); settle(api("DELETE", issuesPath + i.number)); };
-  const row = (i) => h("li", { class: "linked-issue" }, h("div", { class: "linked-issue-line" }, codeChip(i.identifier), subjectLine(i.title, "small"),
-    issueStatusPill(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))),
-    ghostButton("Unlink", { size: "xs", onclick: unlink(i) })), h("span", { class: "caption" }, linkHow(i)));
-  const now = b.issues && b.issues.length ? groupField("It works on", h("ul", {}, b.issues.map(row)), null, { class: "linked-issues" }) : null;
+  const row = (i) => listRow({ title: [i.identifier, " ", subjectLine(i.title)], meta: linkHow(i), wrapped: true },
+    issueStatusPill(i.status), verbChoice(i.verb, (verb) => settle(api("PUT", issuesPath + i.number, { verb }))), ghostButton("Unlink", { size: "xs", onclick: unlink(i) }));
+  const now = b.issues && b.issues.length ? groupField("It works on", listOf(b.issues.map(row), { flush: true }), null, { class: "linked-issues" }) : null;
   const issue = textField({ name: "issue", required: true, placeholder: org.issueKey + "-42", pattern: "\\s*(?:[A-Za-z][A-Za-z0-9]*-)?\\d+\\s*", title: "Its key or its number, such as " + org.issueKey + "-42." });
   let verb = "fixes";
   const verbField = groupField("Verb", verbChoice(verb, (picked) => { verb = picked; }));

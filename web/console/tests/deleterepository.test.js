@@ -141,7 +141,7 @@ test("the dialog deletes the repository once its URL name is typed, or says why 
       const dialog = find(document.body, hasClass("dialog"));
       const button = find(dialog, hasClass("button-destructive"));
       const typed = find(dialog, (el) => el.tagName === "INPUT");
-      const banner = find(dialog, hasClass("banner"));
+      const notice = find(dialog, hasClass("notice"));
       assert.match(textOf(dialog), /Delete web\?.*other mirrors keep what they hold\. This can’t be undone\..*Type web to confirm/);
       assert.equal(focused, typed);
       assert.equal(button.disabled, true);
@@ -154,8 +154,8 @@ test("the dialog deletes the repository once its URL name is typed, or says why 
       assert.deepEqual(deletions, [["/v1" + path, '"e1"']]);
       assert.deepEqual(moves, c.wantDeleted ? [["replace", "/acme"]] : []);
       assert.equal(dialog.open, !c.wantDeleted);
-      assert.equal(banner.hidden, !c.wantError);
-      if (c.wantError) assert.equal(textOf(banner), c.wantError);
+      assert.equal(notice.hidden, !c.wantError);
+      if (c.wantError) assert.equal(textOf(notice), c.wantError);
       assert.equal(button.disabled, !!c.wantDeleted, "the action may be tried again only once refused");
     });
   }

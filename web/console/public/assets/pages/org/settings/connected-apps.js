@@ -3,7 +3,7 @@ import { h } from "../../../lib/dom.js";
 import { fromNow, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
-import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { emptyCard, failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
@@ -32,11 +32,10 @@ async function showConnectedApps(org, main) {
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No app matches.");
   const listing = table("Connected apps", ["App", "Person", "Access", "Approved", "Last acted"], tableBody(rows));
   main.replaceChildren(error.el,
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Connected apps"),
-      h("p", { class: "section-header-description" }, "Apps that members let act as them. An app acts as its person, within what they allowed, in the organizations they chose. A member ends an app's access from their account."))),
+    sectionHeader("Connected apps", "Apps that members let act as them. An app acts as its person, within what they allowed, in the organizations they chose. A member ends an app's access from their account."),
     ...(apps.length ? [h("div", { class: "filters" }, rowSearch("Filter apps", rows, listing, none), h("span", { class: "filters-count" }, appsCount(apps))), listing, none]
-      : [h("div", { class: "card empty-centred" }, emptyState("link", "No connected apps",
-        "Apps that members let act as them show here, with who let them and what they may do."))]));
+      : [emptyCard("link", "No connected apps",
+        "Apps that members let act as them show here, with who let them and what they may do.")]));
   const still = () => error.el.isConnected;
   followLists([[path, list.tag]], still, () => drawAgain(() => showConnectedApps(org, main), still));
 }

@@ -26,7 +26,7 @@ import { readSectionAgain } from "./sidebar.js";
 import { base, me } from "./state.js";
 import { issueStatuses } from "./statusicons.js";
 import { filterChip, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { emptyState, failure } from "./ui/containers.js";
+import { emptyCard, failure } from "./ui/containers.js";
 import { checkbox, clearSearch, dateField, formField, groupField, option, searchField, select, selectBox, showChoices, switchControl, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
@@ -469,10 +469,10 @@ function noIssues(v) {
     : kind === "epic" ? ["boxes", "No epics yet", "An epic holds the issues of one large piece of work, says why they exist, and shows how far the whole is.", newIssue]
     : v.repository ? ["circle-dot", "No issues yet", "An issue says what should change in this repository and why. Assign one to an agent and it plans the work, then opens a branch here once someone approves the plan.", newIssue]
       : ["circle-dot", "No issues yet", "An issue says what should change and why. Assign one to an agent and it plans the work first.", newIssue];
-  return h("div", { class: "card empty-centred" }, emptyState(glyph, title, text, action));
+  return emptyCard(glyph, title, text, action);
 }
 
 // noSuchView is what a view's address shows once no view the viewer reads has its ID.
-const noSuchView = (org, about, id) => h("div", { class: "card empty-centred" }, emptyState("layers", "No such view",
+const noSuchView = (org, about, id) => emptyCard("layers", "No such view",
   "No view " + id + " of " + org.name + "'s issues is yours to read.",
-  secondaryButton("All issues", { href: base + viewHref(org, about, "all").slice(1), "data-nav": "" })));
+  secondaryButton("All issues", { size: "m", href: base + viewHref(org, about, "all").slice(1), "data-nav": "" }));

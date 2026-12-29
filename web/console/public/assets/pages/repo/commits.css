@@ -14,9 +14,13 @@
    24px in; 2px lines, 45° bends and 10px dots ringed by the surface. Lane 0, history's main line, is border/strong
    with fg/muted dots, the others take the success, warning and info solids in turn, never agents' ai; the newest
    commit's dot is info's. */
-.commits-graphed :is(.card-header, .commit-row) { position: relative; padding-left: var(--commits-gutter, 64px); }
-.commits-graph { position: absolute; top: 0; bottom: -1px; left: 0; width: var(--commits-gutter, 64px); pointer-events: none; }
-.commit-row:last-child > .commits-graph { bottom: 0; }
+.commits-graphed .commits-day { position: relative; padding-left: var(--commits-gutter, 64px); }
+/* A row stands 8px in its card and 2px off the next. Its part of the graph bridges that as far over it as under it, so
+   that the dot stays at its middle. The last one's reaches the card's edge, and leaves what is over it to the row above. */
+.commits-row { position: relative; padding-left: calc(var(--commits-gutter, 64px) - var(--space-8)); }
+.commits-graph { position: absolute; top: 0; bottom: 1px; left: 0; width: var(--commits-gutter, 64px); pointer-events: none; }
+.commits-row > .commits-graph { top: -1px; bottom: -1px; left: calc(-1 * var(--space-8)); }
+.commits-row:last-child > .commits-graph { top: calc(-1 * var(--space-8)); bottom: calc(-1 * var(--space-8)); clip-path: inset(7px 0 0); }
 .graph-line { position: absolute; width: 2px; margin-left: -1px; background: currentColor; }
 .graph-bend { position: absolute; overflow: visible; }
 .graph-bend line { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

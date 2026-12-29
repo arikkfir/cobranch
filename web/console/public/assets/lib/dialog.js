@@ -1,6 +1,6 @@
 // Dialogs a page opens over the scrim (B's Dialog): a title with a close button, the fields or the question, and the
 // actions in the footer, the one that does it last. Escape, the close button, Cancel and a click on the scrim close
-// it; what failed shows in a banner at the top of its body, unless its fields already show it, and the dialog stays
+// it; what failed shows in a notice at the top of its body, unless its fields already show it, and the dialog stays
 // open to try again.
 
 import { h } from "./dom.js";
@@ -11,7 +11,7 @@ let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms 
 
 // openDialog opens a dialog titled title over the page, holding body (its fields, or a sentence for a question), whose
 // action button, labelled action, and Destructive when danger is set, calls submit once the fields are valid;
-// once submit's promise resolves the dialog closes, and when it fails the dialog shows why, in its banner unless the
+// once submit's promise resolves the dialog closes, and when it fails the dialog shows why, in its notice unless the
 // error is marked shown (a field that says what is wrong with it). Without an action it only
 // shows body, and its one button closes it. lead, when given, is a ghost action at the footer's start, away from the
 // others. It answers the dialog,

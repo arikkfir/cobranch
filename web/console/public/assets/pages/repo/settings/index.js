@@ -1,13 +1,12 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
-import { h } from "../../../lib/dom.js";
 import { groupsPath } from "../../../lib/issueviews.js";
 import { readTagged } from "../../../lib/live.js";
 import { visibilityPill } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, failure } from "../../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { formField, textArea, textField } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -27,10 +26,6 @@ export default async ({ org, path, can, follow }) => {
     ...(can("repo.manage") ? dangerZone(org, repo, path, tag, can("issues.read")) : [])];
 };
 
-// sectionHeader is a section's title over the line on what it holds.
-const sectionHeader = (title, description) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
-
 // visibilityOf is who reads the repository, as its Visibility field says it; paused, it is public while the
 // installation doesn't allow public access.
 const visibilityOf = (org, repo, paused) => paused ? "Public, paused · nobody outside reads it for now"
@@ -43,37 +38,36 @@ const visibilityOf = (org, repo, paused) => paused ? "Public, paused · nobody o
 // with nothing to change.
 function showGeneral(org, repo, path, manage, paused, publishable) {
   const error = failure();
-  const savedBanner = banner("success", null, "Saved.");
-  savedBanner.hidden = true;
+  const savedNotice = notice("success", null, "Saved.");
+  savedNotice.hidden = true;
   const name = textField({ name: "name", required: true, maxlength: 100, value: repo.name, disabled: !manage });
   const slug = textField({ name: "slug", required: true, value: repo.slug, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", title: "Lower case letters, digits, dots, underscores and hyphens, starting with a letter or a digit.", maxlength: 100, disabled: !manage });
   const description = textArea({ name: "description", value: repo.description, maxlength: 500, rows: 4, disabled: !manage });
   const save = primaryButton("Save", { type: "submit" });
   const submit = async (e) => {
     e.preventDefault();
-    error.el.hidden = savedBanner.hidden = true;
+    error.el.hidden = savedNotice.hidden = true;
     showBusy(save);
     try {
       const updatedRepo = await api("PATCH", path, { slug: slug.value, name: name.value, description: description.value });
       if (updatedRepo.slug !== repo.slug) return go("/" + org.slug + "/" + updatedRepo.slug + "/settings");
       // The whole page draws again, so the heading takes a new name and description too.
       await render();
-      document.querySelector("main .banner-success").hidden = false;
+      document.querySelector("main .notice-success").hidden = false;
     } catch (err) {
       error.fail(err);
       showReady(save);
     }
   };
-  return [error.el, savedBanner,
+  return [error.el, savedNotice,
     sectionHeader("General", "Name, URL name and description. Visibility follows who holds the repository's roles, under Access."),
-    h("form", { class: "card repo-general", onsubmit: submit },
-      h("div", { class: "card-body" },
-        formField("Name", name, "How the repository is named in lists and titles."),
+    card({ class: "repo-general", onsubmit: submit },
+      cardBody([formField("Name", name, "How the repository is named in lists and titles."),
         formField("URL name", slug, org.slug + "/" + repo.slug + " · the URL and clone path. The old one keeps redirecting here until another repository takes it."),
         formField("Description", description),
         formField("Visibility", textField({ value: visibilityOf(org, repo, paused), readonly: true }),
-          "Decided by grants: Internal once others of " + org.name + " read it, under Access" + (publishable ? "; Public once made public below." : "."))),
-      manage ? h("footer", { class: "card-footer" }, save) : null)];
+          "Decided by grants: Internal once others of " + org.name + " read it, under Access" + (publishable ? "; Public once made public below." : "."))]),
+      manage ? cardFooter(save) : null)];
 }
 
 // publicAccess is whether anyone, signed in or not, reads the repository: Not public, Public, or Public and paused
@@ -116,7 +110,7 @@ async function issuesText(org, repo, readable) {
 
 // dangerZone is the card that deletes the repository, for a viewer with repo.manage, once they typed its URL name, at
 // the version they read, and then opens the organization's page in its place. A repository that changed meanwhile, or
-// whose environments hold Terraform roots, shows why in the dialog's banner and keeps it open.
+// whose environments hold Terraform roots, shows why in the dialog's notice and keeps it open.
 function dangerZone(org, repo, path, tag, issuesReadable) {
   const open = async (e) => {
     const button = e.currentTarget;

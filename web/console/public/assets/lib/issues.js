@@ -10,7 +10,7 @@ import { base } from "./state.js";
 import { issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
-import { banner } from "./ui/containers.js";
+import { notice } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
@@ -230,7 +230,7 @@ export function moveDialog({ org, issue, repository, move }) {
   const kept = issue.identifier + (issue.kind === "epic" ? ". Its issues stay in their own repositories." : ".");
   openDialog({ title: "Move " + issue.identifier + " to " + repository.slug, action: "Move " + issue.kind, submit: move,
     body: repository.visibility === "public"
-      ? [banner("warning", repository.slug + " is public", warning),
+      ? [notice("warning", repository.slug + " is public", warning),
         h("p", {}, (from ? "It leaves " + from + ", and stays " : "It stays ") + kept)]
       : [h("p", {}, "Whoever may read the issues of " + repository.slug + " reads it from then on. "
         + (from ? "Whoever reads only those of " + from + " no longer does, unless it is shared with them. " : "") + "It stays " + kept)] });

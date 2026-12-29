@@ -10,13 +10,13 @@
 .specimens-row { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; }
 .specimens-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--sidebar-width), 1fr)); gap: var(--space-24); width: 100%; }
 .specimens-copy { flex: 1; }
-.specimens .list, .specimens .page-header, .specimens-wide { width: 100%; }
+.specimens-wide { width: 100%; }
 /* A component's states as Figma's page lists them: each one's name beside what it draws. */
 .specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }
 @media (max-width: 768px) { .specimens-states { grid-template-columns: minmax(0, 1fr); } }
 .specimens-menu { width: var(--sidebar-width); }
 .specimens-stack { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
-.specimens-banners { width: 100%; max-width: calc(2 * var(--sidebar-width)); align-items: stretch; }
+.specimens-notices { width: 100%; max-width: calc(2 * var(--sidebar-width)); align-items: stretch; }
 .specimens-card { width: calc(1.5 * var(--sidebar-width)); }
 .specimens-pane { box-sizing: border-box; width: var(--pane-width); max-width: 100%; }
 .specimens-pane-inset { padding: var(--space-12); }

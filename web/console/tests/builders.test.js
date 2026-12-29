@@ -26,7 +26,10 @@ test("no builder loads the REST API's client", () => {
 const drawn = [
   ["pill", "pill-[a-z]+", "pill"], ["statusWord", "status-word(?:-[a-z]+)*"], ["statusIcon", "status-icon(?:-[a-z0-9]+)*"], ["statusDisc", "status-disc(?:-[a-z0-9]+)?"],
   ["codeChip", "code-chip"], ["key", "kbd"], ["personAvatar", "avatar-(?!stack)[a-z0-9-]+", "avatar"], ["avatarStack", "avatar-stack(?:-[0-9]+)?"], ["principal", "principal-(?:name|face)", "principal"],
-  ["principalCard", "principal-card-[a-z]+"], ["banner", "banner"], ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
+  ["principalCard", "principal-card-[a-z]+"], ["noticeWith", "notice-(?:text|title|beneath)", "notice"], ["pageHeader", "page-header(?:-[a-z]+)?"], ["sectionHeader", "section-header(?:-[a-z]+)?"], ["panel", "panel-(?:lead|actions|text|title)", "panel"], ["panelSection", "panel-section(?:-title)?"], ["panelButtons", "panel-buttons"],
+  ["card", "(?!)", "card"], ["cardHeader", "card-(?:header|title|meta|actions)"], ["cardSection", "card-section(?:-title)?"], ["cardBody", "card-body"], ["cardFooter", "card-footer"], ["cardFootnote", "card-footnote"],
+  ["listOf", "(?!)", "list"], ["listRow", "list-row(?:-(?:line|wrapped|icon|picture|text|title|code|name|meta|ends))?"], ["factsOf", "(?!)", "facts"], ["fact", "fact-(?:label|value|code)", "fact"], ["mixedValue", "fact-mixed"], ["rowAside", "list-row-aside(?:-code)?"], ["eventsOf", "(?!)", "events"], ["eventRow", "event-(?:words|name|time)", "event"],
+  ["emptyState", "empty-state(?:-(?:text|title|description|action))?"], ["waysForward", "ways-forward"], ["cardNote", "card-note"], ["hero", "hero-[a-z-]+", "hero"], ["statusSentence", "status-sentence(?:-[a-z]+)?"], ["well", "well-code", "well"],
   ["fileCard", "file-card(?:-[a-z]+)?"], ["codeLines", "code-line(?:s|-[a-z]+)?"], ["blameCell", "blame-[a-z]+", "blame"], ["treeRow", "tree-row(?:-[a-z]+)?", "tree"],
   ["diffStat", "diff-stat(?:-[a-z]+)?"], ["changedFile", "changed-files?(?:-(?:path|check|binary|viewed))?"], ["diffCard", "diff-card(?:-(?:header|path|folded))?"], ["diffNote", "diff-note"],
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],

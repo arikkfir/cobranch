@@ -2,7 +2,6 @@
    and an issue's page, its main column and its description beside its properties; the components draw everything
    else. */
 .new-issue { max-width: calc(3 * var(--sidebar-width)); }
-.new-issue > .card-body { gap: var(--space-16); }
 .issue-columns { display: flex; align-items: flex-start; gap: var(--space-24); }
 .issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--pane-width); }
@@ -44,7 +43,6 @@
   max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--space-24)); overflow-y: auto; }
 .issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; }
 .issue-panel > * { flex: none; }
-.issue-panel > .card { border: 0; border-top: 1px solid var(--color-border-default); border-radius: 0; }
 .issue-panel-header { position: sticky; z-index: 1; top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
 .issue-panel-subject { margin: 0; padding: var(--space-16) var(--space-16) var(--space-4); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
 .issue-panel-note { padding: var(--space-16) var(--space-16) 0; }
@@ -52,8 +50,6 @@
 .issue-panel-note:has(> [hidden]) { display: none; }
 .issue-panel-failure { display: block; }
 .issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-.issue-panel > .issue-activity { gap: var(--space-8); padding-bottom: var(--space-16); border-top: 1px solid var(--color-border-default); }
-.issue-panel > .issue-activity > .section-header { padding: var(--space-12) var(--space-16) 0; }
 /* The view bar's menus and panels, and a cell's. */
 .issues-views-menu { width: 260px; }
 .issues-view-actions-menu { width: 240px; }
@@ -90,14 +86,10 @@
    Its board is as high as the window leaves under them, and 480px at least. */
 .epic-section { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
 .epic-section-head { display: flex; flex-direction: column; gap: var(--space-12); }
-.epic-section-head > .section-header { align-items: center; gap: var(--space-12); }
-.epic-section-head > .section-header > button { margin-left: auto; }
 .epic-section-head > .epic-meter { padding: 0; }
 .epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100vh - var(--inset-top) - var(--inset-bottom) - 256px)); }
 /* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
 .epic-meter { padding: var(--space-12) var(--space-16) var(--space-16); }
-.issue-activity { display: flex; flex-direction: column; gap: var(--space-24); }
-.issue-events { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 @media (max-width: 1100px) {
   .issue-columns { flex-direction: column; align-items: stretch; }
   .issue-side { width: auto; }

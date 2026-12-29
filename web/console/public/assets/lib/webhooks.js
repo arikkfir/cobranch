@@ -2,11 +2,10 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { capitalized, fromNow } from "./format.js";
-import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { emptyCard, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -62,8 +61,8 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   const list = answer.data.webhooks;
   const newest = (w) => item(w) + "/deliveries?limit=1";
   const lasts = await Promise.all(list.map((w) => newestDelivery(newest(w))));
-  const addButton = () => primaryButton("Add webhook", { glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
-  if (actions) actions.replaceChildren(addButton());
+  const addButton = (attrs) => primaryButton("Add webhook", { ...attrs, glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
+  if (actions) actions.replaceChildren(addButton({ size: "m" }));
   const ifMatch = (w) => ({ "If-Match": '"' + w.version + '"' });
   const row = (w, i) => tableRow([
     cell(cellLines(h("code", { title: w.url }, w.url), formatOf(w)), { wide: true }),
@@ -75,29 +74,24 @@ export async function webhooksSections(org, path, { actions, description, fail, 
       ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete the webhook to " + hostOf(w.url) + "?", action: "Delete", danger: true,
         body: h("p", {}, "Cobranch stops posting to it, and its deliveries go with it."),
         submit: () => api("DELETE", item(w), undefined, ifMatch(w)).then(render) }) })])]);
-  const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Webhooks"),
-    h("p", { class: "section-header-description" }, description)), actions ? null : addButton());
+  const header = sectionHeader("Webhooks", description, actions ? null : addButton());
   if (follow) [[path, answer.tag], ...list.flatMap((w, i) => (lasts[i] ? [[newest(w), lasts[i].tag]] : []))].forEach(([p, tag]) => follow(p, tag));
   const shown = signedSecret && list.some((w) => w.id === signedSecret.webhook.id) ? signedSecret : null;
   return [
     shown ? reveal(shown) : "",
     header,
     list.length ? table("Webhooks", ["Receiver", "Events", "Last delivery", actionsColumn], tableBody(list.map(row)), { fixed: true, class: "webhooks-table" })
-      : emptyState("send", "No webhooks yet",
-        "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger.", addButton()),
+      : emptyCard("send", "No webhooks yet",
+        "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger.", addButton({ size: "m" })),
   ];
 }
 
-// reveal shows a signing secret the API just answered in a Card (Tone=Success), with Copy, as the API never shows it
-// again; I copied it forgets it.
+// reveal shows a signing secret the API just answered in a success Notice, with Copy, as the API never shows it again;
+// I copied it forgets it.
 function reveal(shown) {
-  return h("section", { class: "card card-success" },
-    h("div", { class: "card-body" },
-      h("p", { class: "webhook-secret-title" }, icon("circle-check"),
-        (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now: it is shown this once."),
-      copyField(shown.secret, { name: "Signing secret" }),
-      h("p", { class: "webhook-secret-note" }, "Each post carries X-Cobranch-Signature: sha256= and the HMAC-SHA256 of its body with this secret. A lost secret can’t be recovered; make a new one with Change.")),
-    h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } })));
+  return noticeWith({ tone: "success", title: (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now",
+    text: ["It is shown this once: a lost secret can’t be recovered, but Change makes a new one. Each post carries ", h("code", {}, "X-Cobranch-Signature: sha256="), " and the HMAC-SHA256 of its body with this secret."],
+    beneath: copyField(shown.secret, { name: "Signing secret" }) }, secondaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } }));
 }
 
 // webhookForm is the fields of a webhook, as w holds them when it is changed: its receiver's URL, the events it wants,

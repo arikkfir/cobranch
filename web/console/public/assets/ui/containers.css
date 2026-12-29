@@ -1,0 +1,184 @@
+/* Containers: what holds a page's words and its lists, one class for each component of the section Containers on the
+   Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/containers.js
+   draw. Each block names its Figma component. A written document may hold a Notice and a Card, so their rules stay flat:
+   its frame takes them one by one (lib/ui/document.js). */
+
+/* An icon's stroke scales with it, as Figma draws it. */
+:is(.notice, .list-row, .list-row-icon, .page-header-line) > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+
+/* Page header: the page's one title, a line on what the page holds and what can be done here, at the end or under them
+   where there is no room beside. Section header: the same for a group of cards. */
+.page-header, .section-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12) var(--space-16); }
+.page-header-led { align-items: center; }
+.page-header-text, .section-header-text { display: flex; flex: 1 1 min(280px, 100%); flex-direction: column; min-width: 0; }
+.page-header-text { gap: var(--space-4); }
+.section-header-text { gap: var(--space-2); }
+.page-header-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; color: var(--color-fg-muted); }
+.page-header-title, .section-header-title { min-width: 0; margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
+.page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+.page-header-code { overflow: hidden; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); text-overflow: ellipsis; white-space: nowrap; }
+.page-header-number { flex: none; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
+.section-header-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.page-header-description, .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
+.page-header-cut { margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-header-actions, .section-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+
+/* Hero: the sentence an area opens with, which is its page's title: what is true now, then the rest of it. */
+.hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-14); max-width: 900px; }
+.hero-over { margin: 0; color: var(--color-fg-subtle); font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
+.hero-title { margin: 0; color: var(--color-fg-default); font: var(--text-hero-semibold); letter-spacing: var(--text-hero-semibold-tracking); overflow-wrap: anywhere; }
+.hero-rest { color: var(--color-fg-muted); font: var(--text-hero-medium); letter-spacing: var(--text-hero-medium-tracking); }
+.hero-rest-waits { color: var(--color-status-warning-fg); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+
+/* Status sentence: how the thing a page or a card is about stands, in its tone, then why, and what to do about it at the
+   end, or under it where there is no room beside. */
+.status-sentence-neutral { --status-sentence-fg: var(--color-fg-default); }
+.status-sentence-info { --status-sentence-fg: var(--color-status-info-fg); }
+.status-sentence-success { --status-sentence-fg: var(--color-status-success-fg); }
+.status-sentence-warning { --status-sentence-fg: var(--color-status-warning-fg); }
+.status-sentence-danger { --status-sentence-fg: var(--color-status-danger-fg); }
+.status-sentence-ai { --status-sentence-fg: var(--color-status-ai-fg); }
+.status-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+.status-sentence-words { flex: 1 1 200px; min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-medium); letter-spacing: var(--text-lead-medium-tracking); overflow-wrap: anywhere; }
+.status-sentence-standing { color: var(--status-sentence-fg); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); }
+.status-sentence-words code { font: var(--text-code-large-medium); letter-spacing: var(--text-code-large-medium-tracking); }
+.card > .status-sentence { padding: var(--space-16) var(--space-16) var(--space-12); }
+
+/* Panel: the one thing on a page without a shell around it, over the page's ground. */
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); box-sizing: border-box; width: min(440px, calc(100vw - 2 * var(--space-16))); padding: var(--space-32); border-radius: var(--radius-5xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.panel-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.panel-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.panel-text { display: grid; gap: var(--space-4); }
+.panel-text > p { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.panel-title { margin: 0; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); overflow-wrap: anywhere; }
+
+/* What a panel asks beside its first thing, a line between them. */
+.panel-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); padding-top: var(--space-20); border-top: 1px solid var(--color-border-default); }
+.panel-section-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+/* A provider's or a person's name may be as long as it likes: its button wraps it, and grows with it. */
+.panel-buttons { display: grid; gap: var(--space-8); }
+.panel-buttons > * { height: auto; min-height: var(--size-control-lg); padding-block: var(--space-6); text-align: center; white-space: normal; overflow-wrap: anywhere; }
+
+/* Card: a surface that its shadow alone sets off, without an edge, and without a line under its header. */
+.card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); overflow: hidden; }
+/* A card in a card, as in the issues' side panel, is a part of it, under a line. */
+.card > .card { flex: none; border-top: 1px solid var(--color-border-default); border-radius: 0; box-shadow: none; }
+/* A table alone is a card of its own, so in a card it gives up its shadow, and has the card's corners where it starts or
+   ends it, so that the ring of one that scrolls follows them. */
+.card > .table { border-radius: 0; box-shadow: none; }
+.card > .table:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.card > .table:last-child { border-bottom-right-radius: inherit; border-bottom-left-radius: inherit; }
+/* A notice at the head of a card is as wide as it. */
+.card > .notice:first-child { border-radius: 0; }
+.card-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-10); box-sizing: border-box; min-height: var(--space-48); padding: var(--space-12) var(--space-16) var(--space-4); color: var(--color-fg-muted); }
+.card-title { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
+.card-meta { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.card-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-left: auto; font: var(--text-small-regular); }
+.card-section { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-16) var(--space-16) var(--space-4); }
+.card-section-title { margin: 0; color: var(--color-fg-default); font: var(--text-small-semibold); letter-spacing: var(--text-small-semibold-tracking); }
+.card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
+.card-note { margin: 0; padding: var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
+.card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
+.card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
+/* Well: a sunken part of a card, or of a notice, where it is on the surface, for words or lines apart from the rest. */
+.well { margin: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-xl); background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.well-code { color: var(--color-fg-default); font: var(--text-code-regular); white-space: pre-wrap; }
+.notice .well { background: var(--color-bg-surface); --fill-bg: var(--color-bg-sunken); }
+.notice .well-code { font: var(--text-code-small-regular); }
+
+/* List and List row: rows without lines between them, each one thing: what it is over what more there is to say, and at
+   its end how it stands and what can be done, under it where there is no room beside. Pointing at a row tints it, and
+   the one that a pane or a form shows is picked. */
+.list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-8); list-style: none; }
+:is(.card-header, .card-section, .status-sentence, .list) + .list { padding-top: 0; }
+.list-flush { margin-inline: calc(-1 * var(--space-8)); padding: 0; }
+.list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); min-width: 0; padding: var(--space-10) var(--space-8); border-radius: var(--radius-xl); color: var(--color-fg-default); text-decoration: none; }
+.list-row:hover, .list-row[data-held="hover"] { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.list-row[aria-current="true"] { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
+.list-row:focus-visible, .list-row[data-held="focus"] { outline: none; box-shadow: var(--shadow-focus-ring); }
+.list-row-icon { display: grid; flex: none; place-items: center; width: var(--space-32); height: var(--space-32); border-radius: var(--radius-lg); background: var(--fill-bg, var(--color-bg-canvas)); color: var(--color-fg-muted); }
+.list-row-picture { flex: none; box-sizing: border-box; width: var(--space-48); height: var(--space-32); border: 1px solid var(--color-border-default); border-radius: var(--radius-md); object-fit: cover; }
+/* The words keep from 120 to 200px, by the row's width, and what stands at the row's end goes under them before they give
+   that up. */
+.list-row-text { display: flex; flex: 1 1 clamp(120px, 45%, 200px); flex-direction: column; min-width: 0; }
+.list-row-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; font: var(--text-body-medium); }
+/* What marks a title, such as a Pill or Copy, makes the row no taller. */
+.list-row-title > :not(.list-row-name) { margin-block: calc(-1 * var(--space-4)); }
+.list-row-code { font: var(--text-code-medium); }
+/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of what it holds. A
+   title that is a link itself cuts its words inside its ring. */
+.list-row-name, .list-row-meta { min-width: 0; margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.list-row-name { margin: 0; padding: 0; border-radius: var(--radius-sm); }
+.list-row-name { color: inherit; text-decoration: none; }
+.list-row-name > .principal { font: inherit; }
+a.list-row-name:hover { text-decoration: underline; }
+.list-row-meta { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.list-row-meta .principal { font: var(--text-caption-medium); }
+/* A row of one line says the rest beside its title. */
+.list-row-line > .list-row-text { flex-direction: row; align-items: center; gap: var(--space-12); }
+.list-row-line > .list-row-text > .list-row-meta { flex: 1; font: var(--text-small-regular); }
+/* A row that wraps its words cuts none, wherever they stand in it, and says the rest under its title where there is no
+   room beside. */
+.list-row-wrapped :is(.list-row-name, .list-row-meta, .list-row-aside) { white-space: normal; overflow-wrap: anywhere; }
+.list-row-wrapped.list-row-line > .list-row-text { flex-wrap: wrap; row-gap: 0; }
+.list-row-wrapped.list-row-line > .list-row-text > .list-row-meta { flex-basis: auto; }
+.list-row-ends { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-8) var(--space-12); min-width: 0; margin-left: auto; }
+.list-row-aside { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.list-row-aside-code { font: var(--text-code-small-regular); }
+.list-row-aside-code > a { color: inherit; text-decoration: none; }
+.list-row-aside-code > a:hover { text-decoration: underline; }
+
+/* Event: what someone did, and when: a line of an issue's activity, or of an organization's. */
+.events { margin: 0; padding: 0 0 var(--space-8); list-style: none; }
+.event { display: flex; align-items: flex-start; gap: var(--space-10); min-width: 0; padding: var(--space-6) var(--space-16); }
+.event-words, .event-time { align-self: baseline; }
+.event-words { flex: 1; min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.event-name { color: var(--color-fg-default); font: var(--text-small-medium); }
+.event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+
+/* Fact: one property of a card's thing. The names of a card's facts share a column, 104px or as wide as the widest, and a
+   value wraps beside its own. */
+.facts { display: grid; grid-template-columns: minmax(104px, max-content) minmax(0, 1fr); column-gap: var(--space-12); margin: 0; padding: var(--space-6) var(--space-16) var(--space-10); }
+.card-header + .facts, .card-section + .facts { padding-top: 0; }
+.fact { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: var(--space-6) 0; }
+.fact-label { color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
+/* A name in code keeps its icon and its copy button beside it, and breaks before they do. */
+.fact-code { flex-wrap: nowrap; column-gap: var(--space-4); font: var(--text-code-small-regular); }
+.fact-mixed { color: var(--color-fg-muted); }
+/* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
+.fact-value > button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+
+/* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
+   the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */
+.notice-neutral { --notice-ground: var(--color-bg-sunken); --notice-glyph: var(--color-fg-subtle); --notice-title: var(--color-fg-default); }
+.notice-info { --notice-ground: var(--color-status-info-bg); --notice-glyph: var(--color-status-info-fg); }
+.notice-success { --notice-ground: var(--color-status-success-bg); --notice-glyph: var(--color-status-success-fg); }
+.notice-warning { --notice-ground: var(--color-status-warning-bg); --notice-glyph: var(--color-status-warning-fg); }
+.notice-danger { --notice-ground: var(--color-status-danger-bg); --notice-glyph: var(--color-status-danger-fg); }
+.notice-ai { --notice-ground: var(--color-status-ai-bg); --notice-glyph: var(--color-status-ai-fg); }
+.notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-10); padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--notice-ground); --fill-bg: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular); }
+.notice-neutral { color: var(--color-fg-muted); }
+.notice > .icon { margin-top: var(--space-2); color: var(--notice-glyph); vertical-align: 0; }
+.notice-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.notice-title { color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
+/* Only its own paragraphs: an aside of an MDX document is a Notice too (frames/starlight.js), and keeps its text's margins. */
+.notice-text > p { margin: 0; }
+.notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-8) 0 var(--space-4); }
+.notice-beneath > :not(.button) { flex: 1 0 100%; min-width: 0; }
+
+/* Empty state: what a list, a page or a pane shows with nothing in it, and the way out of it, from the left as
+   everything else reads. Ways forward: the few things a first visit can do, a card each, stacked where there is no room
+   side by side. */
+.empty-state { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-16); padding: var(--space-24); }
+.card-header + .empty-state { padding: var(--space-8) var(--space-16) var(--space-16); }
+.empty-state-text { display: grid; gap: var(--space-4); max-width: 640px; }
+.empty-state-title { margin: 0; color: var(--color-fg-default); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); overflow-wrap: anywhere; }
+.empty-state-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.empty-state-action { display: flex; flex-wrap: wrap; gap: var(--space-8); max-width: 100%; }
+.ways-forward { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-16); }
+.ways-forward .empty-state-action { margin-top: auto; }

@@ -116,7 +116,7 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "read", []);
   const follower = () => waits.find((w) => w.path === list);
   // The last heading is this page's: the pages shown before it are still there, since nothing here observes a page drawing.
-  const count = app.querySelector(".app-content").children.findLast((el) => el.className === "app-page-heading").querySelector(".app-page-heading-title")
+  const count = app.querySelector(".app-content").children.findLast((el) => el.className === "app-page-heading").querySelector(".page-header-line")
     .children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
   assert.ok(await within(follower), "the page doesn't follow the mirrors");
   assert.equal(count.hidden, true);

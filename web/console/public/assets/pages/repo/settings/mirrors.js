@@ -7,7 +7,7 @@ import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
-import { banner, emptyState } from "../../../lib/ui/containers.js";
+import { card, emptyCard, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
@@ -92,12 +92,10 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
     actionsCell(actions(m))]);
   const add = manage ? primaryButton("Add mirror", { glyph: "plus", onclick: () => addMirror(org, repo, path, publish).catch(fail) }) : null;
   return [h("div", { class: "repo-mirrors" },
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Mirrors"),
-      h("p", { class: "section-header-description" }, "Exact, read-only copies of this repository on other Git hosts. Cobranch pushes every change there and puts back what anyone else writes.")),
-    add),
-    mirrors.length ? h("div", { class: "card" }, table("Mirrors", ["Remote", "Status", "Protection", "In sync", actionsColumn], tableBody(mirrors.map(row)), { fixed: true, class: "mirrors-table" }))
-      : h("div", { class: "card empty-centred" }, emptyState("copy", "No mirrors yet",
-        "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository.")))];
+    sectionHeader("Mirrors", "Exact, read-only copies of this repository on other Git hosts. Cobranch pushes every change there and puts back what anyone else writes.", add),
+    mirrors.length ? card({}, table("Mirrors", ["Remote", "Status", "Protection", "In sync", actionsColumn], tableBody(mirrors.map(row)), { fixed: true, class: "mirrors-table" }))
+      : emptyCard("copy", "No mirrors yet",
+        "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository."))];
 };
 
 // addMirror asks for a mirror's remote, who it signs in as, the secret that holds its token or key, what it does with
@@ -142,7 +140,7 @@ async function addMirror(org, repo, path, publish) {
     body: [formField("Remote URL", url, "An https:// or ssh:// URL, without credentials. The remote becomes an exact copy: what it holds that the repository doesn't is deleted."),
       github.field, usernameField, hostKeyField, secretField, formField("When someone else writes to the remote", onDrift, driftHelp),
       publish ? formField("Who reads the remote", visibility, "Publishing takes Manage on the repository. A public mirror syncs only once a publication check of the repository's whole history is clean, and Cobranch starts one.") : null,
-      github.banner],
+      github.notice],
     submit: async () => {
       // Whoever may not publish the repository adds a private mirror: through GitHub's App, the API then refuses it on
       // a public GitHub repository (mirror.github_public), whose first sync would publish this one.
@@ -156,7 +154,7 @@ async function addMirror(org, repo, path, publish) {
 
 // githubChoice asks how the repository at path would mirror to the remote url holds, a moment after it changes, and
 // holds the dialog's parts that follow the answer: Mirror as, shown for a remote on GitHub that the installation's App
-// may mirror, which picks GitHub's or any Git host's; the banner that says GitHub asks first; and the action, Add or
+// may mirror, which picks GitHub's or any Git host's; the notice that says GitHub asks first; and the action, Add or
 // Continue on GitHub. aim draws them and answers whether the mirror goes through GitHub's App; current asks again
 // first when the answer is for another remote, as when someone adds before it came; onChange hears each new answer
 // and pick.
@@ -170,9 +168,9 @@ function githubChoice(path, url) {
   const choices = segmentedControl("Mirror as", [{ value: "github", words: "GitHub" }, { value: "git", words: "Any Git host" }], pick, (value) => { pick = value; changed(); });
   const help = text("");
   const field = groupField("Mirror as", choices, help);
-  const bannerTitle = text("");
-  const bannerText = text("");
-  const askBanner = banner("info", bannerTitle, bannerText);
+  const noticeTitle = text("");
+  const noticeText = text("");
+  const askNotice = notice("info", noticeTitle, noticeText);
   const actionLabel = text("Add");
   const actionIcon = icon("external-link");
   const ask = async () => {
@@ -194,16 +192,16 @@ function githubChoice(path, url) {
     field.hidden = !onGitHub;
     help.textContent = pick === "github" ? (connection ? connection.repository : "The repository") + " on GitHub takes Cobranch's GitHub App: no token to paste, and GitHub refuses everyone else's pushes."
       : "As any Git host's, the mirror pushes with a token you give it, and Cobranch can't keep the repository read-only.";
-    askBanner.hidden = !viaApp;
+    askNotice.hidden = !viaApp;
     const installed = onGitHub && connection.installed;
-    bannerTitle.textContent = installed ? "Installed on GitHub already" : "GitHub asks first";
-    bannerText.textContent = installed ? "Cobranch's GitHub App is installed on " + connection.repository + ". Continue on GitHub to confirm that you administer it, and the mirror is added."
+    noticeTitle.textContent = installed ? "Installed on GitHub already" : "GitHub asks first";
+    noticeText.textContent = installed ? "Cobranch's GitHub App is installed on " + connection.repository + ". Continue on GitHub to confirm that you administer it, and the mirror is added."
       : "Continue on GitHub to install Cobranch's App on " + (connection ? connection.repository : "the repository") + ". GitHub checks that you administer it, then sends you back here and the mirror is added.";
     actionLabel.textContent = viaApp ? "Continue on GitHub" : "Add";
     actionIcon.hidden = !viaApp;
     return viaApp;
   };
-  return { field, banner: askBanner, action: [actionLabel, actionIcon], aim,
+  return { field, notice: askNotice, action: [actionLabel, actionIcon], aim,
     onChange: (f) => { changed = f; },
     current: async () => {
       if (connectionURL !== url.value) {
@@ -224,11 +222,11 @@ async function reviewPlan(item, m) {
   const order = ["move", "delete", "create"];
   const changes = [...plan.changes].sort((a, b) => order.indexOf(a.action) - order.indexOf(b.action));
   const shown = changes.slice(0, 12);
-  const line = (c) => h("li", { class: "mirror-line" },
-    h("code", {}, c.ref, " ", c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA)), statusWord(...planned[c.action]));
+  const line = (c) => listRow({ title: c.ref, code: true, line: true, wrapped: true, meta: c.action === "move" ? shortSHA(c.fromSHA) + " → " + shortSHA(c.toSHA) : shortSHA(c.action === "delete" ? c.fromSHA : c.toSHA) },
+    statusWord(...planned[c.action]));
   openDialog({ title: "Review the sync", action: "Sync and overwrite", danger: true,
     body: [h("p", {}, remoteName(m) + " holds refs this repository doesn't. Syncing makes it an exact copy of the repository, so it changes what is there:"),
-      h("ul", { class: "mirror-lines" }, shown.map(line)),
+      listOf(shown.map(line), { flush: true }),
       changes.length > shown.length ? h("div", { class: "caption" }, "And " + plural(changes.length - shown.length, "more ref") + ".") : null],
     submit: () => api("POST", item + "/syncs", { planID: plan.id }).then(render) });
 }
@@ -242,9 +240,8 @@ async function showHistory(item, m) {
     .map(([n, verb], i) => verb + " " + (i ? n : plural(n, "ref"))).join(", "));
   const what = (s) => s.reason || [did(s), s.drift.length ? (s.result === "synced" ? "Put back " : "Found ") + plural(s.drift.length, "ref") + " someone else wrote" : ""].filter(Boolean).join(". ") + ".";
   const drifted = (d) => h("code", {}, d.ref, " ", d.foundSHA ? "found " + shortSHA(d.foundSHA) : "found deleted", ", ", d.expectedSHA ? "left at " + shortSHA(d.expectedSHA) : "not the mirror's");
-  const entry = (s) => h("li", { class: "mirror-sync" },
-    h("div", { class: "mirror-line" }, h("span", { title: new Date(s.finishedAt).toLocaleString() }, capitalized(fromNow(s.finishedAt)) + " · " + (triggers[s.trigger] || s.trigger)), statusWord(...results[s.result])),
-    h("span", {}, what(s)), s.drift.map(drifted));
+  const entry = (s) => listRow({ title: h("span", { title: new Date(s.finishedAt).toLocaleString() }, capitalized(fromNow(s.finishedAt)) + " · " + (triggers[s.trigger] || s.trigger)),
+    meta: [what(s), s.drift.map((d) => [h("br"), drifted(d)])], wrapped: true }, statusWord(...results[s.result]));
   openDialog({ title: "History of " + remoteName(m),
-    body: syncs.length ? h("ul", { class: "mirror-lines" }, syncs.map(entry)) : h("p", {}, "No sync of this mirror did or found anything yet.") });
+    body: syncs.length ? listOf(syncs.map(entry), { flush: true }) : h("p", {}, "No sync of this mirror did or found anything yet.") });
 }

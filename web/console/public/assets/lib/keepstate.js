@@ -15,7 +15,7 @@ const keyOf = (el) => el.getAttribute("data-key") || el.id || "";
 
 // pairsOf pairs each of the elements olds with the one of news that stands for the same thing: the one of its name
 // with its key, or, without a key, the one of its name and class at its place among those, as long as the two draws
-// hold as many of them. Where they don't, one was added or removed, a row of a list or a banner above a section, and
+// hold as many of them. Where they don't, one was added or removed, a row of a list or a notice above a section, and
 // place no longer tells which is which: those pair with none, and what they held is lost, not given to another.
 export function pairsOf(olds, news) {
   const kindOf = (el) => el.nodeName + (keyOf(el) ? "#" + keyOf(el) : "." + (el.getAttribute("class") || ""));

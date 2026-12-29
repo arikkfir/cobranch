@@ -10,7 +10,6 @@ import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
 import { archivedDeliveries } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
-import { icon } from "../../lib/icons.js";
 import { branchIssueLinks } from "../../lib/issues.js";
 import { nameCrumb } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
@@ -22,7 +21,7 @@ import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { countTabs } from "../../lib/tabs.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
-import { banner, emptyState } from "../../lib/ui/containers.js";
+import { emptyCard, notice, pageHeader } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { pill } from "../../lib/ui/status.js";
@@ -54,7 +53,7 @@ function readArchived(path, id) {
 }
 
 // archivedBranch is an archived branch's page: its heading, that it is archived, by whom and when, and its tabs, each
-// what the branch's was when it was archived. The things done there are Restore, in its banner for a viewer who may
+// what the branch's was when it was archived. The things done there are Restore, in its notice for a viewer who may
 // push to the repository, and Delete for good, at the end of its Overview for one who manages it: it has no Merge, no
 // menu and no review form. It
 // follows the branch, and its Jobs and Environment tabs what they show; an ID no archived branch has says so.
@@ -66,14 +65,14 @@ async function archivedBranch(ctx, id) {
     ctx.follow(ctx.path + "/archived-branches/" + encodeURIComponent(id), answer.tag);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [emptyState("archive", "No such archived branch", "This repository has no archived branch at this address.",
-      secondaryButton("Archived branches", { href: ctx.root + "?state=archived", "data-nav": "" }), "h1")];
+    return [emptyCard("archive", "No such archived branch", "This repository has no archived branch at this address.",
+      secondaryButton("Archived branches", { size: "m", href: ctx.root + "?state=archived", "data-nav": "" }), { titleTag: "h1" })];
   }
   nameCrumb(b.name, copyBranchName(b.name));
   // A branch archived unmerged while the repository had no main has no changes to show.
   const changes = b.merged || !!b.base;
   const tab = changes || tabShown() !== "changes" ? tabShown() : "";
-  return [archivedHeader(ctx, b), archivedBanner(ctx, b), archivedTabBar(ctx, b, tab, changes), ...await tabContent(ctx, b, tab)].filter(Boolean);
+  return [archivedHeader(ctx, b), archivedNotice(ctx, b), archivedTabBar(ctx, b, tab, changes), ...await tabContent(ctx, b, tab)].filter(Boolean);
 }
 
 // tabContent is what the archived branch b's tab shows: the annotations and reviews of its head, with Delete for good
@@ -90,16 +89,16 @@ async function tabContent(ctx, b, tab) {
   }
   if (tab === "jobs") return branchJobs(path, codeAt, b, nobody, fail, ctx.follow);
   if (tab === "environment") return archivedDeliveries({ ...ctx, at: codeAt }, b);
-  // A head whose commit can't be read any more leaves the overview to the banner, which names it.
+  // A head whose commit can't be read any more leaves the overview to the notice, which names it.
   const commit = await api("GET", path + "/commits/" + b.head).catch(() => null);
-  const head = [descriptionCard(path, b, can, false), ...commit ? [commitAnnotations(path, commit, nobody, fail, undefined, at), commitReviews(path, commit, nobody, fail, null, at)] : []];
+  const head = [descriptionCard(path, b, can, false), ...commit ? [commitAnnotations(path, commit, nobody, fail, { at }), commitReviews(path, commit, nobody, fail, { at })] : []];
   return can("repo.manage") ? [...head, deleteCard(ctx, b)] : head;
 }
 
 // codeNotPublic is what a visitor's Files changed tab shows of an archived branch whose head no live branch reaches,
 // whose code the API keeps from them.
-const codeNotPublic = () => h("section", { class: "card empty-centred" }, emptyState("lock", "Its changes aren’t public",
-  "Visitors read the code a live branch reaches, and no live branch reaches this branch’s head any more."));
+const codeNotPublic = () => emptyCard("lock", "Its changes aren’t public",
+  "Visitors read the code a live branch reaches, and no live branch reaches this branch’s head any more.");
 
 // codeShown is whether the viewer reads b's code: a member does, and a visitor only the code a live branch reaches,
 // as main does b's head once b merged or held nothing main lacked.
@@ -110,7 +109,7 @@ const codeLinks = (org, at, b) => codeShown(org, b) ? at : { ...at, commit: null
 
 // deleteCard is the danger card whose Delete for good opens the dialog that deletes b for good, once the viewer typed
 // its name, at the head they saw, and then opens the repository's archived branches. A head that moved meanwhile, or
-// agent tasks that still work on b, show in the dialog's banner and keep it open.
+// agent tasks that still work on b, show in the dialog's notice and keep it open.
 const deleteCard = ({ path, root }, b) => dangerCard({ title: "Delete this branch for good", action: "Delete for good",
   meta: "Its conversation, its issue links and the Viewed marks on it go. Its commits keep their reviews, annotations and runs.",
   open: () => confirmByName({ title: "Delete " + b.name + " for good?", action: "Delete for good", name: b.name,
@@ -144,8 +143,6 @@ function archivedTabBar({ path, at }, b, shownTab, changes) {
 // a viewer who may read issues.
 // Copy branch name follows the name.
 function archivedHeader({ org }, b) {
-  const title = h("div", { class: "branch-title" }, icon("archive"), h("h1", {}, b.name), copyBranchName(b.name), pill("Archived", { glyph: "archive" }),
-    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }));
   const commits = b.aheadCount ? plural(b.aheadCount, "commit") : "it";
   const into = [" into ", h("code", {}, "main")];
   const author = b.commit && b.commit.author;
@@ -156,20 +153,21 @@ function archivedHeader({ org }, b) {
   else if (b.merged) what = [merger ? [principal(merger), " merged it"] : "Merged", ...into];
   else what = [author ? [authorPrincipal(author), " wanted to merge "] : "Wanted to merge ", commits, ...into];
   const issue = b.issues ? branchIssueLinks(org, b.issues) : null;
-  return h("header", { class: "page-header branch-header" }, h("div", { class: "page-header-text" }, title,
-    h("p", { class: "branch-meta" }, branchNumber(b), what, " · created ", h("span", { title: whenExactly(b.createdAt) }, fromNow(b.createdAt)), issue)));
+  return pageHeader({ glyph: "archive", title: b.name, code: true,
+    mark: [copyBranchName(b.name), pill("Archived", { glyph: "archive" }), b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" })],
+    description: [branchNumber(b), what, " · created ", h("span", { title: whenExactly(b.createdAt) }, fromNow(b.createdAt)), issue] });
 }
 
-// archivedBanner says who archived b and when, after its merge or without one, the head it was at, and what became of
+// archivedNotice says who archived b and when, after its merge or without one, the head it was at, and what became of
 // it: for a branch that never merged with commits main lacked, that no branch holds them any more, and so, to a
 // visitor, who reads only the code a live branch reaches, that its changes aren't there for them; with Restore, for a
 // viewer who may push to the repository.
-function archivedBanner({ org, path, at, can }, b) {
+function archivedNotice({ org, path, at, can }, b) {
   const by = b.archivedBy ? [" by ", principal(b.archivedBy)] : "";
   const reached = b.merged || b.aheadCount === 0;
   const lost = reached ? "." : ", and " + (b.aheadCount ? "its " + plural(b.aheadCount, "commit") + (b.aheadCount === 1 ? " is" : " are") : "the commits main lacked are") + " on no branch.";
   const kept = codeShown(org, b) ? "its conversation, changes, jobs and deliveries" : "its conversation, jobs and deliveries";
-  return banner(b.merged ? "info" : "warning", ["Archived", by, " " + fromNow(b.archivedAt) + (b.merged ? ", after it merged" : ", without merging")],
+  return notice(b.merged ? "info" : "warning", ["Archived", by, " " + fromNow(b.archivedAt) + (b.merged ? ", after it merged" : ", without merging")],
     ["Its head was ", commitLink(codeLinks(org, at, b), b.head), lost + " It is no longer a Git ref and its environments are torn down; " + kept + " stay here."],
     can("repo.push") ? restoreButton(path, at, b) : null);
 }

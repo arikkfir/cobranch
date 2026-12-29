@@ -8,7 +8,7 @@ import { h } from "../dom.js";
 // hold, where the component's class starts the selector or one of the selectors it lists, in :is() too: a mention, a link
 // to a branch or an issue with its status, and those that stand in for Starlight's (frames/starlight.js).
 const ownClasses = /\.((document|diagram)(-[a-z-]+)?|md-[a-z]+)(?![\w-])/;
-const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)*|icon(-spin)?|branch-link|status-icon(-[a-z0-9]+)*|pill(-[a-z]+)?|banner(-[a-z]+)?|card(-[a-z]+)?|steps|tab(-bar)?)(?![\w-])/;
+const componentClasses = /^\.(mention(-agent)?|principal(-name)?|avatar(-[a-z0-9]+)*|icon(-spin)?|branch-link|status-icon(-[a-z0-9]+)*|pill(-[a-z]+)?|notice(-[a-z]+)?|card(-[a-z]+)?|steps|tab(-bar)?)(?![\w-])/;
 
 // listed are the selectors that selectorText lists: those between its commas, and those of the :is() or :where() that one
 // starts with.
@@ -54,7 +54,7 @@ function drawnTheme() {
 }
 
 // tokens are the tokens names of a document, as the page has them now, and its colour scheme. One the page has no value
-// for, such as --tone-bg, which only a tone sets, is left out: an empty value would keep its var() from falling back.
+// for, such as --tone-fg, which only a tone sets, is left out: an empty value would keep its var() from falling back.
 function tokens(names) {
   const style = getComputedStyle(document.documentElement);
   const values = names.map((name) => [name, style.getPropertyValue(name)]).filter(([, value]) => value);

@@ -6,16 +6,15 @@ import { archiveDialog, branchNumber, branchPill, checkShort, mayArchive, proces
 import { copyBranchName, copyTagName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { commitLink, fromNow, plural } from "../../lib/format.js";
-import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
 import { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ordinal, shownStatus, timeoutWords } from "../../lib/mergequeue.js";
-import { author as authorPrincipal, authorFace, principal, principalFace } from "../../lib/principal.js";
+import { authorFace, authorParts, principalFace, principalParts } from "../../lib/principal.js";
 import { visiting } from "../../lib/organization.js";
 import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
-import { emptyState } from "../../lib/ui/containers.js";
+import { card, cardHeader, cardNote, emptyCard, fact, factsOf, listOf, listRow } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
@@ -56,23 +55,24 @@ export async function repositoryBranches(ctx) {
   if (archived.tag) follow(path + "/archived-branches?limit=1", archived.tag);
   // A repository with no live branch may still have archived ones: the switch keeps them in reach.
   if (!branches.length) return [archived.archivedCount ? h("div", { class: "branch-filters" }, stateSwitch(root, false, 0, archived.archivedCount)) : null,
-    h("section", { class: "card empty-centred" }, emptyState("git-branch", archived.archivedCount ? "No active branches" : "No branches yet",
+    emptyCard("git-branch", archived.archivedCount ? "No active branches" : "No branches yet",
       archived.archivedCount ? "Every branch of this repository is archived. Push main: every other branch is then a request to merge into it."
-        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it."))];
+        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it.")];
   const main = branches.find((b) => !b.status);
   const others = branches.filter((b) => b.status);
   // A queue that fails to arrive leaves its card out, and so does a visitor's: the API shows them no queued branch.
   const queueAnswer = main && !visiting(ctx.org) ? await readTagged(path + "/merge-queue").catch(() => null) : null;
   if (queueAnswer) follow(path + "/merge-queue", queueAnswer.tag);
   const rows = others.map((b) => [b, branchRow(ctx, b)]);
-  const none = h("li", { class: "branch-row", hidden: true }, h("span", { class: "row-meta" }, "No branches match."));
-  const list = others.length ? h("ul", { class: "list" }, rows.map(([, el]) => el), none)
-    : h("div", { class: "card-body" }, h("p", { class: "caption" }, "No branches besides main yet. Push one, and it shows here as a request to merge into main."));
+  const none = cardNote("No branches match.");
+  none.hidden = true;
+  const list = others.length ? [listOf(rows.map(([, el]) => el)), none]
+    : cardNote("No branches besides main yet. Push one, and it shows here as a request to merge into main.");
   return [h("div", { class: "branches-page" },
     h("div", { class: "branches-main" }, branchFilters(rows, none, stateSwitch(root, false, others.length, archived.archivedCount)),
-      main ? h("ul", { class: "list" }, branchRow(ctx, main)) : null,
+      main ? card({}, listOf(branchRow(ctx, main))) : null,
       queueAnswer ? queueCard(at, main, queueAnswer.data) : null,
-      h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Branches"), h("span", { class: "card-meta" }, "Into main")), list)),
+      card({ title: "Branches", meta: "Into main" }, list)),
     h("div", { class: "branches-side" }, main ? mergeCard(ctx, main) : null, environmentsCard(at, root, environments)))];
 }
 
@@ -108,14 +108,9 @@ function branchFilters(rows, none, states) {
 // Copy branch name follows the name.
 function branchRow({ org, path, at, can }, b) {
   const author = b.commit && b.commit.author;
-  const meta = h("span", { class: "row-meta" }, branchNumber(b), branchMeta(at, b));
-  meta.title = meta.textContent;
   const label = "Archive " + b.name;
-  return h("li", { class: "branch-row" }, icon("git-branch"),
-    h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("a", { class: "row-title", href: at.branchPage(b.name), "data-nav": "" }, b.name),
-      copyBranchName(b.name)), meta),
-    autoMergeWord(b),
-    b.status ? branchPill(shownStatus(b)) : null, author ? authorFace(author) : null,
+  return listRow({ glyph: "git-branch", title: b.name, href: at.branchPage(b.name), code: true, mark: copyBranchName(b.name), meta: [branchNumber(b), branchMeta(at, b)] },
+    autoMergeWord(b), b.status ? branchPill(shownStatus(b)) : null, author ? authorFace(author) : null,
     mayArchive(b, can) ? iconButton("archive", label, { onclick: () => archiveDialog({ org, path }, b, render) }) : null);
 }
 
@@ -134,32 +129,28 @@ function autoMergeWord(b) {
 // branch, its row names the candidate and shows how the annotations main requires stand on it. An empty queue says how
 // a branch joins it.
 function queueCard(at, main, { branches, candidate }) {
-  const header = (meta) => h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Merge queue"), h("span", { class: "card-meta" }, meta));
-  if (!branches.length) return h("section", { class: "card" }, header("One branch at a time"),
-    h("div", { class: "card-body" }, h("p", { class: "caption" }, "No branch is in the queue. A Ready branch joins it from its page, with Queue when ready.")));
+  const header = (meta) => cardHeader({ title: "Merge queue", meta });
+  if (!branches.length) return card({}, header("One branch at a time"), cardNote("No branch is in the queue. A Ready branch joins it from its page, with Queue when ready."));
   const required = (main.requirements && main.requirements.annotations) || [];
   const row = (q) => {
     const tested = candidate && candidate.queued === q.name ? candidate : null;
     const standing = tested ? ["Being tested as " + candidateWords(tested) + " · built " + fromNow(tested.since) + " with " + main.name + " at ", commitLink(at, tested.base)]
       : (q.position === 1 ? "Next in line" : "Waits its turn") + " · added " + fromNow(q.queuedAt);
-    const meta = h("span", { class: "row-meta" }, standing, " · for ", principal(q.holder));
-    meta.title = meta.textContent;
     const icons = tested ? annotationIcons(candidateAnnotations(tested.annotations || [], required).filter((c) => c.required && c.annotation.status).map((c) => c.annotation)) : null;
-    return h("li", { class: "branch-row" }, h("span", { class: "queue-place" }, String(q.position)),
-      h("div", { class: "row-text" }, h("a", { class: "row-title", href: at.branchPage(q.name), "data-nav": "" }, q.name), meta), icons, principalFace(q.holder));
+    return listRow({ lead: h("span", { class: "queue-place" }, String(q.position)), title: q.name, href: at.branchPage(q.name), code: true, meta: [standing, " · for ", principalParts(q.holder).name] }, icons, principalFace(q.holder));
   };
-  return h("section", { class: "card" }, header(branchCount(branches.length) + " · one at a time"), h("ul", { class: "list" }, branches.map(row)));
+  return card({}, header(branchCount(branches.length) + " · one at a time"), listOf(branches.map(row)));
 }
 
 // branchMeta is the line under a branch's name in its row: main's head, linking its commit, or what a branch would
 // merge, when it moved and by whose head, and what holds it back or how it stands.
 function branchMeta(at, b) {
   const author = b.commit && b.commit.author;
-  const by = author ? [" by ", authorPrincipal(author)] : "";
+  const by = author ? [" by ", authorParts(author).name] : "";
   if (!b.status) return ["Default branch · ", commitLink(at, b.head), " · updated " + fromNow(b.updatedAt), by];
   if (b.status === "merged") {
     const holder = autoMergedFor(b);
-    return ["Merged", holder ? [" " + autoMergedHow(b) + ", for ", principal(holder)] : b.merge && b.merge.by ? [" by ", principal(b.merge.by)] : "", " " +
+    return ["Merged", holder ? [" " + autoMergedHow(b) + ", for ", principalParts(holder).name] : b.merge && b.merge.by ? [" by ", principalParts(b.merge.by).name] : "", " " +
       fromNow(b.merge ? b.merge.at : b.updatedAt) + " · archive it to tear down its environments"];
   }
   if (b.ahead === undefined) return ["Pushed " + fromNow(b.updatedAt), by, " · working out what it would merge"];
@@ -170,43 +161,35 @@ function branchMeta(at, b) {
   return [plural(b.ahead, "commit") + " · updated " + fromNow(b.updatedAt), by, note ? " · " + note : ""];
 }
 
-// mergeCard is what a merge into main needs (Fact rows, until the Patterns page draws them): the annotations main's
+// mergeCard is what a merge into main needs: the annotations main's
 // /cobranch.yaml requires on a branch's head, the reviews, the merge queue's timeout, and
 // where to clone the repository from.
 export function mergeCard({ org, repo }, main) {
   const r = main.requirements;
-  const requires = r.annotations.length ? h("span", { class: "fact-row-pills" }, r.annotations.map((n) => pill(n)))
+  const requires = r.annotations.length ? r.annotations.map((n) => pill(n))
     : "Nothing besides the queue";
   const reviews = reviewsWords(r.reviews);
   const url = config.gitURL ? config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : config.gitSSHURL ? config.gitSSHURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return h("section", { class: "card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Merge into main")),
-    h("dl", { class: "fact-rows" }, factRow("Requires", requires), factRow("Reviews", reviews),
-      factRow("Queue", "Every merge, " + timeoutWords(r.mergeQueue.timeoutSeconds) + " timeout"),
-      url ? factRow("Clone", h("code", { class: "fact-row-mono", title: url }, url.replace(/^https?:\/\//, ""))) : null));
+  return card({ title: "Merge into main" }, factsOf(fact("Requires", requires), fact("Reviews", reviews),
+      fact("Queue", "Every merge, " + timeoutWords(r.mergeQueue.timeoutSeconds) + " timeout"),
+      url ? fact("Clone", url.replace(/^https?:\/\//, ""), { code: true }) : null));
 }
-// factRow is a label and its value, as a Fact row.
-const factRow = (label, value) => h("div", { class: "fact-row" }, h("dt", {}, label), h("dd", {}, value));
 
 // environmentsCard lists the environments the repository's branches deliver to, each its branch's name and how it
-// stands (Environment rows, until the Patterns page draws them), with a link to Delivery. A merge queue candidate's
+// stands, with a link to Delivery. A merge queue candidate's
 // environment names the queued branch and the candidate, and an environment of tags the tag it was last given, or its
 // target alone before its first tag. Copy branch name follows each name, but not a candidate's, and Copy tag name each
 // tag.
 export function environmentsCard(at, root, environments) {
   const targets = new Set(environments.map((e) => e.target.id)).size;
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Environments"),
-    link("Delivery", root + "/environments", { "data-nav": "" })),
-  environments.length ? h("ul", { class: "list" }, environments.map((e) => {
+  return card({ title: "Environments", actions: link("Delivery", root + "/environments", { "data-nav": "" }) }, environments.length ? listOf(environments.map((e) => {
     const candidate = candidateFor(e.candidate, e.branch);
     const ref = candidate ? candidateName(candidate) : e.branch || e.tag;
     const name = !ref ? e.target.displayName : targets > 1 ? e.target.displayName + " · " + ref : ref;
-    return h("li", { class: "environment-row" },
-      h("span", { class: "row-name" }, h("a", { class: "row-mono", href: at.environment(e.id), "data-nav": "", title: ref ? e.target.displayName + " · " + ref : name }, name),
-        candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null),
-      environmentPill(e));
+    return listRow({ title: h("span", { title: ref ? e.target.displayName + " · " + ref : name }, name), href: at.environment(e.id), code: true, line: true,
+      mark: candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null }, environmentPill(e));
   }))
-    : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches.")));
+    : cardNote("None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches."));
 }
 
 // environmentPill is how an environment stands, as a Pill: Paused, its health when it is degraded or missing, Syncing

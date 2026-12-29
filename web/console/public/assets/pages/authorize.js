@@ -4,7 +4,7 @@ import { app, h } from "../lib/dom.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { banner, failure } from "../lib/ui/containers.js";
+import { card, fact, factsOf, failure, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
 import { checkbox, option, radio } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
 import { showSignIn } from "./sign-in.js";
@@ -47,22 +47,11 @@ function showScreen(...children) {
     h("footer", { class: "consent-footer" }, h("span", {}, "Cobranch is a Kfirs project"), h("span", { "aria-hidden": "true" }, "·"), h("span", {}, "© 2026 Arik Kfir")));
 }
 
-// title is a screen's title over a line on it.
-const title = (text, line) => h("div", { class: "consent-title" }, h("h1", { class: "page-header-title" }, text), h("p", { class: "page-header-description" }, line));
-
 // showCantAsk says why Cobranch can't ask the viewer about an app, by the Auth server's code.
 function showCantAsk(code, clientID) {
-  showScreen(title("Cobranch can't ask you about this app", cantAsk(code, clientID)),
+  showScreen(pageHeader({ title: "Cobranch can't ask you about this app", description: cantAsk(code, clientID) }),
     h("div", { class: "consent-actions" }, secondaryButton("Go to Cobranch", { size: "l", href: base, "data-nav": "" })));
 }
-
-// fact is a Fact row of the app's card: a label and its value.
-const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("span", { class: "fact-value" }, value));
-
-// whoFact is the Fact row of the viewer the app would act as: their avatar, name and email.
-const whoFact = () => h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "As"),
-  h("div", { class: "fact-value" }, personAvatar(me.displayName, { size: 32 }), h("div", { class: "fact-person" },
-    h("span", { class: "fact-person-name" }, me.displayName), me.emails && me.emails.length ? h("span", { class: "fact-person-email" }, me.emails[0].email) : null)));
 
 // showConsent asks the viewer about the request the token names: the app, and what it may do where.
 function showConsent(token, request) {
@@ -73,12 +62,12 @@ function showConsent(token, request) {
   const deny = secondaryButton("Deny", { size: "l" });
   const allow = primaryButton("Allow", { size: "l" });
   const form = h("form", { class: "consent-form", onsubmit: (e) => e.preventDefault() },
-    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, h("h2", { class: "section-header-title", id: "consent-access" }, "What it may do"),
+    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-access" }, sectionTitle("What it may do", { id: "consent-access" }),
       option(radio({ name: "access", value: "read", checked: true }), "Read only", "Reads what you may read: code, branches, issues, conversation and runs."),
       option(radio({ name: "access", value: "write" }), "Read and write", "Does what you may do, in the organizations below. Never manages your tokens, keys or apps."),
       managesInstallation(me) ? option(radio({ name: "access", value: "administer" }), "Read, write and run the installation",
         "Also runs the installation through the Back-office's tools, as you may: its organizations, users, settings and sign-in. Always in all your organizations.") : null),
-    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-where" }, h("h2", { class: "section-header-title", id: "consent-where" }, "Where"),
+    h("div", { class: "consent-group", role: "radiogroup", "aria-labelledby": "consent-where" }, sectionTitle("Where", { id: "consent-where" }),
       option(radio({ name: "where", value: "all", checked: true }), "All your organizations", "Including those you join later."),
       option(radio({ name: "where", value: "picked" }), "Only the ones I pick"), picked));
   const value = (field) => form.querySelector("input[name=" + field + "]:checked").value;
@@ -109,9 +98,10 @@ function showConsent(token, request) {
   };
   deny.addEventListener("click", () => send(false));
   allow.addEventListener("click", () => send(true));
-  showScreen(title(name + " wants to act as you", "If you allow it, " + name + " uses Cobranch as you, within what you choose below."),
-    h("div", { class: "card" }, fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), whoFact()),
-    onThisComputer(request.redirectURI) ? banner("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
+  showScreen(pageHeader({ title: name + " wants to act as you", description: "If you allow it, " + name + " uses Cobranch as you, within what you choose below." }),
+    card({}, factsOf(fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), fact("As", [personAvatar(me.displayName), me.displayName]),
+      me.emails && me.emails.length ? fact("Email", me.emails[0].email) : null)),
+    onThisComputer(request.redirectURI) ? notice("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
     error.el, form, h("div", { class: "consent-actions consent-answer" }, deny, allow),
     h("p", { class: "consent-note" }, "You can end its access at any time in your account, under Connected apps."));
 }

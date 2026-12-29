@@ -9,7 +9,6 @@ import { principalParts } from "./principal.js";
 import { visibilityPill } from "./organization.js";
 import { base, me } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
 import { cell, cellLed, cellLines, cellNothing } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
@@ -116,6 +115,3 @@ export const kindOptions = (any) => [{ value: "", word: any }, ...Object.entries
 
 // holdsWords says whether an artifact's title or summary holds words, in either case, as the search of a list asks.
 export const holdsWords = (a, words) => [a.title, a.summary || ""].some((text) => text.toLowerCase().includes(words.toLowerCase()));
-
-// emptyCard is B's Empty state in a card: a list with nothing in it, what would fill it, and the action that does.
-export const emptyCard = (title, description, action) => h("div", { class: "card" }, emptyState("file", title, description, action));

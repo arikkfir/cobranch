@@ -2,10 +2,11 @@ import { api } from "../../lib/api.js";
 import { branchSubject } from "../../lib/chat.js";
 import { h } from "../../lib/dom.js";
 import { deliveryPage as deliveryOf } from "../../lib/delivery.js";
-import { emptyCentred, environmentCard, environmentsCard, targetsCard } from "../../lib/environments.js";
+import { environmentCard, environmentsCard, targetsCard } from "../../lib/environments.js";
 import { readTagged } from "../../lib/live.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { ghostButton } from "../../lib/ui/actions.js";
+import { emptyCard } from "../../lib/ui/containers.js";
 
 export const nav = { label: "Delivery", order: 30 };
 export const accepts = (rest) => rest.length <= 2;
@@ -32,7 +33,7 @@ async function deliveryPage({ path, at, follow, orgCan }) {
     follow(path + "/" + list, tag);
     return data[list];
   }));
-  const none = emptyCentred("globe", "No delivery targets", "Declare targets under delivery in /cobranch.yaml on main: each names the branches or tags it delivers, " +
+  const none = emptyCard("globe", "No delivery targets", "Declare targets under delivery in /cobranch.yaml on main: each names the branches or tags it delivers, " +
     "a cluster and a namespace. Every live branch a target matches then gets an environment, and a target of tags one with its first tag.");
   if (!targets.length) return envs.length ? [environmentsCard(at, envs), none] : [none];
   // Environments in the order main declares their targets, as the Targets card lists them; an environment whose target
@@ -55,7 +56,7 @@ async function environmentPage(ctx, id) {
     ctx.follow(at, answer.tag);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [h("div", { class: "environment-page" }, back, emptyCentred("globe", "No such environment", "This repository has no such environment, or it was torn down."))];
+    return [h("div", { class: "environment-page" }, back, emptyCard("globe", "No such environment", "This repository has no such environment, or it was torn down."))];
   }
   return [h("div", { class: "environment-page" }, back, await environmentCard(ctx, e, { page: true, live: await branchLives(ctx.path, e) }))];
 }

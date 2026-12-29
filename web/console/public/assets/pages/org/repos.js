@@ -6,7 +6,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { banner, emptyState } from "../../lib/ui/containers.js";
+import { emptyCard, notice } from "../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
@@ -50,7 +50,7 @@ export const crumbs = [{ label: "Repositories" }];
 export const heading = ({ org, can }) => visiting(org) ? pageHeading({ title: org.name, mark: visibilityPill("public"),
   description: "The repositories " + org.name + " makes public. Anyone may read them; its members change them." }) : pageHeading({ title: "Repositories",
   description: "Every repository " + org.name + " hosts. Push to one and Cobranch runs its pipelines, reviews the push and keeps the branch status current.",
-  actions: can("repos.create") ? [primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
+  actions: can("repos.create") ? [primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" })] : [] });
 
 // The organization's repositories that the viewer may read, as a table under its filters, followed while it shows. A
 // visitor signed in as someone else is told whose organization they visit first.
@@ -58,7 +58,7 @@ export default async function show({ org, main, can }) {
   const { data, tag } = await readTagged(reposPath(org));
   const list = data.repositories;
   const visitor = visiting(org);
-  const visited = visitor && me ? banner("info", "You are visiting " + org.name, "You read what " + org.name + " makes public, as anyone does. Its members are the ones who change it.") : null;
+  const visited = visitor && me ? notice("info", "You are visiting " + org.name, "You read what " + org.name + " makes public, as anyone does. Its members are the ones who change it.") : null;
   main.replaceChildren(...[visited, ...(list.length ? repositoriesTable(org, list, !visitor) : [visitor ? nothingPublic(org) : noRepositories(org, can)])].filter(Boolean));
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;
@@ -66,12 +66,12 @@ export default async function show({ org, main, can }) {
 }
 
 // noRepositories is the card a viewer who reads no repository sees, with New repository for one who may make one.
-const noRepositories = (org, can) => h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet",
+const noRepositories = (org, can) => emptyCard("folder-git-2", "No repositories yet",
   can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
-  can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
+  can("repos.create") ? primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null);
 
 // nothingPublic is the card a visitor sees of an organization that makes no repository public yet.
-const nothingPublic = (org) => emptyState("globe", "Nothing public yet", org.name + " hasn't made a repository public. Its members see the rest once they sign in.");
+const nothingPublic = (org) => emptyCard("globe", "Nothing public yet", org.name + " hasn't made a repository public. Its members see the rest once they sign in.");
 
 // lastPush is when a repository's last push was recorded, as the table sorts it: never pushed last.
 const lastPush = (r) => (r.summary?.lastPushAt ? Date.parse(r.summary.lastPushAt) : 0);

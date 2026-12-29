@@ -7,7 +7,7 @@ import "./support/dom.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 new ScrolledPage();
-Object.assign(document, { createTextNode: (text) => text, createElementNS: (namespace, tag) => document.createElement(tag) });
+document.createTextNode = (text) => text;
 globalThis.window = globalThis;
 globalThis.location = new URL("https://console.test/acme");
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -75,7 +75,7 @@ test("an agent's page draws it at work while a task of its works", async (t) => 
       Object.assign(answers, { "/agents/a1": { id: "a1", name: "Builder", username: "builder", builtIn: true, model: "m", secrets: {}, roles: [] }, "/tasks": { tasks: c.tasks.map((task) => ({ title: "Plan", createdAt: moment, ...task })) } });
       const main = h("main");
       await showAgent(org, main, () => false, "a1");
-      const header = main.querySelector(".agent-header");
+      const header = main.querySelector(".page-header");
       assert.ok(header.querySelector(".avatar").className.split(" ").includes(c.avatar), header.querySelector(".avatar").className);
       assert.deepEqual(standingOf(header.querySelector(".status-word")), c.standing);
     });
@@ -100,7 +100,7 @@ test("a run says how it stands, and why under the pointer", async (t) => {
       t.mock.timers.enable({ apis: ["setTimeout"] }); // a run's times are kept current every second
       Object.assign(answers, { "/runs": { runs: [run] }, "/commits/9f3c2e1": { annotations: [] } });
       const [card] = await branchJobs("/orgs/acme/repos/web", at, { name: "fix", head: "9f3c2e1" }, () => false, assert.fail, () => {});
-      const row = card.querySelector(".annotation-row");
+      const row = card.querySelector(".list-row");
       assert.deepEqual([standingOf(row.querySelector(".status-icon")), faceOf(row.querySelector(".avatar"))], [wantInCard, ["machine", null]]);
     });
   }
@@ -132,7 +132,7 @@ test("a review draws its reviewer by what they are", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const review = { reviewer: { id: "p9", displayName: "Rey", username: "rey" }, reviewerKind: c.kind, byPerson: c.byPerson, state: "approved", submittedAt: moment };
-      const header = commitReviews("/orgs/acme/repos/web", { sha: "9f3c2e1", reviews: [review] }, () => false, assert.fail, null, at).querySelector(".review-header");
+      const header = commitReviews("/orgs/acme/repos/web", { sha: "9f3c2e1", reviews: [review] }, () => false, assert.fail, { at }).querySelector(".review-header");
       assert.equal(faceOf(header.querySelector(".avatar"))[0], c.want);
       assert.equal(header.querySelectorAll(".pill").some((el) => el.textContent === "Not a person"), c.isMarked);
     });

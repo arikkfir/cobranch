@@ -2,11 +2,10 @@ import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { continueOnGitHub, forgetMirror, pendingMirror, repositoryPath } from "../lib/github.js";
 import { icon } from "../lib/icons.js";
-import { pageHeader } from "../lib/layout.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { banner } from "../lib/ui/containers.js";
+import { card, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
 
 // GitHub's return: /connect/github, the installation's GitHub App's callback URL, where GitHub sends whoever installed
 // or authorized the App with a code and the state the Console handed it (lib/github.js). The mirror this tab kept under
@@ -45,8 +44,7 @@ export default async function show({ main, rest }) {
   if (!back.code) return showRefused(main, pending, unanswered(back, pending), true);
   const { org, slug } = pending.repository;
   main.replaceChildren(pageHeader({ title: "Adding the mirror", description: "GitHub sent you back: Cobranch now makes " + remoteName(pending) + " the mirror of " + org.slug + "/" + slug + "." }),
-    h("div", { class: "card" }, h("div", { class: "card-row" }, icon("loader-circle"), h("div", { class: "card-row-text" },
-      h("span", { class: "card-row-title" }, "Asking GitHub who you are, whether you administer " + pending.github + ", and whether Cobranch's GitHub App covers it")))));
+    card({}, listOf(listRow({ lead: icon("loader-circle"), title: "Asking GitHub who you are, whether you administer " + pending.github + ", and whether Cobranch's GitHub App covers it", wrapped: true }))));
   try {
     await api("POST", repositoryPath(pending.repository) + "/mirrors", { ...pending.mirror, host: "github", githubCode: back.code });
   } catch (err) {
@@ -77,7 +75,7 @@ function showRefused(main, pending, reason, retry) {
   const again = () => continueOnGitHub(pending.repository, pending.mirror).catch((err) => showRefused(main, pending, err.message, false));
   main.replaceChildren(
     pageHeader({ title: "The mirror wasn't added", description: "GitHub sent you back, but " + remoteName(pending) + " can't become the mirror of " + org.slug + "/" + slug + " yet." }),
-    banner("danger", null, reason),
+    notice("danger", null, reason),
     h("div", { class: "connect-actions" },
       secondaryButton("Back to mirrors", { onclick: () => go(mirrorsPath(pending)) }),
       retry ? primaryButton(["Try again on GitHub", icon("external-link")], { onclick: again }) : null));

@@ -128,7 +128,7 @@ test("an environment's row says how its newest delivery stands, linking the comm
   for (const c of cases) {
     await t.test(c.name, () => {
       const e = { ...environment, latestDelivery: c.d ? deliveries[c.d] : null, ...c.e };
-      const meta = all(environmentsCard(c.at || links, [e])).find((el) => el.className === "card-row-meta environment-meta");
+      const meta = all(environmentsCard(c.at || links, [e])).find((el) => el.className === "list-row-meta");
       const standing = meta.children[meta.children.length - 1];
       if (typeof c.text === "string") assert.equal(textOf(standing), c.text);
       else assert.match(textOf(standing), c.text);

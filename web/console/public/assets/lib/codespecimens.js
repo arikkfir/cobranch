@@ -13,12 +13,12 @@ import { ghostButton, iconButton, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
-import { emptyState } from "./ui/containers.js";
+import { card, emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
 import { personAvatar } from "./ui/people.js";
 
 // ground is the raised surface that a part of a card stands on.
-const ground = (...parts) => h("section", { class: "card" }, parts);
+const ground = (...parts) => card({}, parts);
 // ghost is a Ghost button as high as the pages have one in a file's header or a thread.
 const ghost = (words, glyph) => ghostButton(words, { size: "xs", glyph });
 
@@ -207,8 +207,8 @@ export const codeSpecimens = (section) => [
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
       ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("copy", "Copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],
-      ["Not shown", fileCard("file-code", "backup.tar", "2.4 MB · binary", [ghost("Download"), ghost("History", "history")], h("div", { class: "empty-centred" },
-        emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", primaryButton("Download 2.4 MB"))))],
+      ["Not shown", fileCard("file-code", "backup.tar", "2.4 MB · binary", [ghost("Download"), ghost("History", "history")],
+        emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.", primaryButton("Download 2.4 MB", { size: "m" })))],
       ["Blame", ground(blamedLines())], ["Tree row", ground(treeRows())])),
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
     [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() diffNote()"],

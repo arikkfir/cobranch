@@ -88,5 +88,5 @@ class Element {
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }
 
-globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName),
+globalThis.document = { head: new Element("head"), body: new Element("body"), documentElement: new Element("html"), styleSheets: [], createElement: (tagName) => new Element(tagName), createElementNS: (namespace, tagName) => new Element(tagName),
   getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null };

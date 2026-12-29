@@ -1,12 +1,12 @@
 import { artifactSubject, knowTitle, showArtifact, titleOf } from "../../lib/artifact.js";
-import { accessCell, artifactHref, emptyCard, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
+import { accessCell, artifactHref, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
-import { pageHeader } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { segmentedControl } from "../../lib/ui/actions.js";
+import { emptyCard, pageHeader } from "../../lib/ui/containers.js";
 import { cell, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 
@@ -59,7 +59,7 @@ async function showArtifacts(org, main) {
     followLists(paths.map((path, i) => [path, answers[i].tag]), still, () => drawAgain(() => showArtifacts(org, main), still));
   };
   if (!list.length && !query.size) {
-    main.replaceChildren(header, emptyCard("No artifacts yet", "Ask an agent in a conversation for a document, a diagram, a report or a page, and it shows here."));
+    main.replaceChildren(header, emptyCard("file", "No artifacts yet", "Ask an agent in a conversation for a document, a diagram, a report or a page, and it shows here."));
     return follow();
   }
   const refilter = (q) => go(listPath(org, q), true);

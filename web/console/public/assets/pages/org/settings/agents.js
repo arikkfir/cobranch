@@ -11,7 +11,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, emptyCard, failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
@@ -26,10 +26,6 @@ export default ({ org, main, can }) => showAgents(org, main, can, new URLSearchP
 const tabPath = (org, id) => "/" + org.slug + "/settings/agents" + (id ? "?" + new URLSearchParams({ agent: id }) : "");
 // grantName names a grant as a list of them does: the role, and the repository it holds it on.
 const grantName = (g) => g.repositorySlug ? g.repositorySlug + " · " + g.roleName : g.roleName;
-// sectionHeader is a section's title over the line on what it holds, with its action on the right.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action || "");
-
 // showAgents lists the organization's agents (Settings · Agents): the model each runs on, marked when the installation's
 // catalog lacks it, its cap, the secrets its tasks receive, its grants and its tasks this month, each with a menu, then
 // its repositories' agents, which only their files change; the agent editing names, when the viewer may change it, opens in its editor under them. saved says the last save worked. Without an editor open, whose changes a draw would
@@ -54,8 +50,8 @@ async function showAgents(org, main, can, editing, saved = false) {
     numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
     actionsCell(rowMenu(org, a, can))], { selected: a === open });
   const listing = agents.length ? table("Agents", ["Agent", "Model", { name: "Cap per task", number: true }, "Secrets", "Grants", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)))
-    : h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent."));
-  main.replaceChildren(error.el, saved ? banner("success", null, "Saved.") : "",
+    : emptyCard("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent.");
+  main.replaceChildren(error.el, saved ? notice("success", null, "Saved.") : "",
     sectionHeader("Agents", "Each agent runs on one model with its own instructions, the secrets it may use, an optional cap, and the grants that say what it may touch.",
       can("agents.create") ? primaryButton("New agent", { glyph: "plus", onclick: () => newAgent(org, can).catch(error.fail) }) : ""),
     listing, ...(declared.length ? repositoryAgents(org, declared, models, report, monthly) : []), open ? await editor(org, open, can, models, redraw) : "");
@@ -125,18 +121,17 @@ async function editor(org, a, can, models, redraw) {
   const secrets = secretLines(a, ownSecrets, manage);
   const save = primaryButton("Save", { type: "submit" });
   const changes = { name, username, description, image, instructions, cap, model: model.input, readKey, secrets };
-  return h("form", { class: "card", onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
-    h("header", { class: "card-header" }, h("h2", { class: "card-title" }, a.name), h("span", { class: "card-meta" }, "editing"),
-      manage && !a.builtIn ? destructiveButton("Delete agent", { size: "xs", onclick: () => remove(org, a) }) : ""),
-    h("div", { class: "card-body" }, error.el,
+  return card({ title: a.name, meta: "editing", actions: manage && !a.builtIn ? destructiveButton("Delete agent", { size: "xs", onclick: () => remove(org, a) }) : "",
+    onsubmit: (e) => { e.preventDefault(); saveAgent(org, a, can, changes, current, save, error).then(() => redraw(a.id, true), () => {}); } },
+    cardBody([error.el,
       h("div", { class: "settings-agent-fields" }, formField("Name", name), username.el,
         h("div", { class: "settings-agent-model" }, model.el, manage && can("org.grants.manage") ? option(readKey, "Let it read the new model's provider key") : null),
         formField("Cap per task", cap, "Optional. A task fails once it spends this much, in US dollars.")),
       formField("Description", description, "One line, shown on the Agents page and in menus."),
-      formField("Image", image, manage ? "Optional. The container image its tasks run in, with sh, git and the tools they need, such as ghcr.io/acme/tools:1.4." : "Changed by whoever manages the organization's principals."),
-      formField("Instructions", markCode(instructions), "What the agent is told before every task."),
-      secrets.el, grantsField(org, a, can, () => redraw(a.id))),
-    h("footer", { class: "card-footer" }, secondaryButton("Cancel", { onclick: () => go(tabPath(org)) }), save));
+      formField("Image", image, manage ? "Optional. The container image its tasks run in, with sh, git and the tools they need, such as ghcr.io/acme/tools:1.4."
+        : "Changed by whoever manages the organization's principals."),
+      formField("Instructions", markCode(instructions), "What the agent is told before every task."), secrets.el, grantsField(org, a, can, () => redraw(a.id))]),
+    cardFooter(secondaryButton("Cancel", { onclick: () => go(tabPath(org)) }), save));
 }
 
 // modelPicker is the picker of agent a's model (current, a modelKey) for a viewer who may change it when manage says

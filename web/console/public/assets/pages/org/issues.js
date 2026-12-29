@@ -1,5 +1,5 @@
 import { worksIn } from "../../lib/agent.js";
-import { agentAtWork, needsYouBanner } from "../../lib/agentatwork.js";
+import { agentAtWork, needsYouNotice } from "../../lib/agentatwork.js";
 import { api } from "../../lib/api.js";
 import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
@@ -18,7 +18,7 @@ import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, emptyState, failure } from "../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, emptyCard, factsOf, failure, notice } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, mutedCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
 import { pill } from "../../lib/ui/status.js";
@@ -85,7 +85,7 @@ export const heading = ({ org, sub, rest }) => {
 };
 export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, can, sub, rest, head);
 
-const newIssueButton = (org, kind) => primaryButton("New " + kind, { glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
+const newIssueButton = (org, kind) => primaryButton("New " + kind, { size: "m", glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
 
 // issueItem is an issue as the sidebar's Issues lists it: its status's icon, its identifier and subject line, with its
 // status and the time it last changed, by which the sidebar orders it.
@@ -131,7 +131,7 @@ async function showNewIssue(org, main, can) {
   repository.addEventListener("change", offer);
   const labelsInput = textField({ name: "labels", placeholder: labels.slice(0, 2).map((l) => l.name).join(", ") || "bug, docs", autocomplete: "off" });
   const create = primaryButton("Create " + kind, { type: "submit" });
-  main.replaceChildren(error.el, h("form", { class: "card new-issue", onsubmit: async (e) => {
+  main.replaceChildren(error.el, card({ class: "new-issue", onsubmit: async (e) => {
     e.preventDefault();
     showBusy(create);
     try {
@@ -144,16 +144,15 @@ async function showNewIssue(org, main, can) {
       showReady(create);
     }
   } },
-  h("div", { class: "card-body" },
-    formField("Repository", repository, kind === "epic" ? "Whoever may read this repository’s issues reads this epic. Its issues can be in any repository."
+  cardBody([formField("Repository", repository, kind === "epic" ? "Whoever may read this repository’s issues reads this epic. Its issues can be in any repository."
       : "Whoever may read this repository’s issues reads this one. Its branches can be in any repository."),
     epic ? formField("Epic", epic, "Optional. The larger piece of work this issue is part of.") : null,
     formField("Subject line", title, subjectHelp),
     descriptionField(org, description, "new", descriptionHelp + (kind === "epic" ? "" : " Evidence and \"Done when\" help an agent act on it.")),
     formField("Assignee", assignee, (kind === "epic" ? "Who leads it: nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read it."
       : "Nobody yet, or a member" + (assign ? " or an agent" : "") + " who may read the issue." + (assign ? " An agent plans it first." : ""))),
-    formField("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")),
-  h("footer", { class: "card-footer" }, secondaryButton("Cancel", { href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }), create)));
+    formField("Labels", labelsInput, can("issues.manage") ? "Comma-separated; new ones are created." : "Comma-separated, of the organization's labels.")]),
+  cardFooter(secondaryButton("Cancel", { href: base + org.slug + "/issues" + (kind === "epic" ? "/views/epics" : ""), "data-nav": "" }), create)));
   title.focus();
 }
 
@@ -174,16 +173,16 @@ async function labelsNamed(org, labels, text, manage) {
 }
 
 // showIssue is an issue's page: its key, status and title over its rendered description, its files, its relations to
-// other issues, the branches linked to it and its activity, oldest first, under a banner while its agent waits for the
+// other issues, the branches linked to it and its activity, oldest first, under a notice while its agent waits for the
 // viewer, without its comments, which the conversation
 // pane holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
 // version the page shows, the agent that works on it (agentAtWork) or Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
 // width, in place of branches and of Assign to an agent, in the view of viewID; epic is the section that shows them
-// already, when the page draws itself again, with notice, what it has to say. It opens the issue by the number its
+// already, when the page draws itself again, with message, what it has to say. It opens the issue by the number its
 // identifier ends in, so a link made before the organization changed its key still opens it. It follows the issue, its
 // activity, its files, its relations and its branches, and draws itself again once one changes, or once the issue is
 // deleted. A visitor finds it under its repository's issues in the breadcrumbs.
-async function showIssue(org, main, can, identifier, { viewID = "all", notice = null, epic = null } = {}) {
+async function showIssue(org, main, can, identifier, { viewID = "all", message = "", epic = null } = {}) {
   const number = /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(identifier);
   if (!number) return go("/" + org.slug + "/issues", true);
   let read, choices;
@@ -191,27 +190,27 @@ async function showIssue(org, main, can, identifier, { viewID = "all", notice = 
     [read, choices] = await Promise.all([readIssue(org, number[1], !visiting(org)), issueChoices(org)]);
   } catch (err) {
     if (err.status !== 404) throw err;
-    return main.replaceChildren(h("div", { class: "card" }, emptyState("circle-dot", "No such issue",
+    return main.replaceChildren(emptyCard("circle-dot", "No such issue",
       "There is no " + (visiting(org) ? "public issue " : "issue ") + identifier + " in " + org.name + ".",
-      visiting(org) ? secondaryButton("Back to its repositories", { href: base + org.slug, "data-nav": "" })
-        : secondaryButton("Back to the issues", { href: base + org.slug + "/issues", "data-nav": "" }))));
+      visiting(org) ? secondaryButton("Back to its repositories", { size: "m", href: base + org.slug, "data-nav": "" })
+        : secondaryButton("Back to the issues", { size: "m", href: base + org.slug + "/issues", "data-nav": "" })));
   }
   const { issue } = read;
   if (issue.identifier !== identifier) return go(viewHref(org, { epic: issue }, viewID) + location.search, true);
   if (visiting(org)) visitorCrumbs(org, issue);
   else remember(org, "issues", issueItem(org, issue));
   const error = failure();
-  const again = (message) => showIssue(org, main, can, issue.identifier, { viewID, notice: message, epic: section });
+  const again = (says) => showIssue(org, main, can, issue.identifier, { viewID, message: says, epic: section });
   const page = issueContext(read, { org, can: issueCan(can, choices.repositories), choices, fail: error.fail, refresh: again, onDelete: () => go("/" + org.slug + "/issues") });
   const section = issue.kind === "epic" ? epic || await epicSection(page, viewID) : null;
   section?.show(page);
-  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouBanner(page, read.drive), descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), parts),
-    h("aside", { class: "issue-side" }, h("section", { class: "card" }, h("div", { class: "facts" }, issueFacts(page))), agentAtWork(page, read.drive) || assignToAgent(page), sharedCard(page, read.grants)));
+  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouNotice(page, read.drive), descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), parts),
+    h("aside", { class: "issue-side" }, card({}, factsOf(issueFacts(page))), agentAtWork(page, read.drive) || assignToAgent(page), sharedCard(page, read.grants)));
   const files = filesCard(page, read.files);
   const relations = relationsCard(page, read.relations);
   const activity = issueActivity(issue, read.events);
   // The section stays in the page while the rest is drawn again, with its scroll and a drag in it.
-  putChildren(main, [notice ? banner("warning", null, notice) : null, error.el,
+  putChildren(main, [message ? notice("warning", null, message) : null, error.el,
     ...(section ? [columns(), section.el, files, relations, activity] : [columns(files, relations, branchesCard(org, issue, read.branches), activity)])].filter(Boolean));
   const still = () => error.el.isConnected;
   followLists(read.lists, still, () => drawAgain(() => again(), still), { gone: true });
@@ -238,16 +237,16 @@ async function showLabels(org, main, can, head) {
   const remove = (l) => ask("Delete " + l.name + "?", l.issues ? "It comes off " + (l.issues === 1 ? "its issue." : "its " + l.issues + " issues.") : "No issue carries it.", "Delete",
     () => api("DELETE", path + "/" + l.id, undefined, { "If-Match": '"' + l.version + '"' }).then(refresh));
   const actions = head?.querySelector(".page-header-actions");
-  if (actions) actions.replaceChildren(manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
+  if (actions) actions.replaceChildren(manage ? primaryButton("New label", { size: "m", glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : "");
   const row = (l) => tableRow([cell(labelPill(l)), mutedCell(l.description),
     numberCell(link(String(l.issues), base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), { "data-nav": "", title: l.issues === 1 ? "1 issue" : l.issues + " issues" })),
     manage ? actionsCell([ghostButton("Edit", { size: "xs", onclick: () => labelDialog(path, l, refresh) }),
       ghostButton("Delete", { size: "xs", onclick: () => remove(l) })]) : null]);
   main.replaceChildren(error.el, labels.length
     ? table("Labels", ["Label", "Description", { name: "Issues", number: true }, manage ? actionsColumn : null], tableBody(labels.map(row)), { fixed: true, class: "labels-table" })
-    : h("div", { class: "card" }, emptyState("circle-dot", "No labels yet",
+    : emptyCard("circle-dot", "No labels yet",
       manage ? "A label tags issues to find them by. Make the first." : "Nobody has made a label yet.",
-      manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : null)));
+      manage ? primaryButton("New label", { size: "m", glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : null));
 }
 
 // labelDialog makes a label, or changes l from the version shown, in a dialog: its name, in lower case, its colour

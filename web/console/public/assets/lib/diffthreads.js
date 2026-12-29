@@ -17,7 +17,7 @@ import { commitLink } from "./format.js";
 import { openThread } from "./pane.js";
 import { ghostButton } from "./ui/actions.js";
 import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
-import { plainBanner } from "./ui/containers.js";
+import { failure } from "./ui/containers.js";
 
 // pages bounds how many pages of a conversation's threads a diff reads: 1,000 threads.
 const pages = 10;
@@ -81,15 +81,15 @@ export async function lineThreads(c, drafting) {
   const board = threadBoard(c, { post: c.post, moderate: c.moderate, signal: stop.signal, inline: true, draftReply: drafting ? draftReply : null,
     fail: (err, v) => {
       const w = v && held.get(v.t.id);
-      if (w) Object.assign(w.error, { textContent: err.message, hidden: false });
+      if (w) w.error.fail(err);
     },
     folded: (t) => held.get(t.id)?.loose ? looseLabel(c.at, t) : changedLabel(c.at, t),
     actions: (v) => ghostButton("Open in conversation", { size: "xs", onclick: () => openThread(v.t.id) }),
     // A thread that starts while the diff shows goes under its line, or to the top of its file.
     attach: (v) => {
       if (!v.t.anchor) return;
-      const error = plainBanner();
-      const w = { v, error, loose: true, el: diffThread(v.t.id, v.el, error) };
+      const error = failure();
+      const w = { v, error, loose: true, el: diffThread(v.t.id, v.el, error.el) };
       held.set(v.t.id, w);
       // A thread without a position is on no line the diff shows.
       const key = v.t.position ? lineKey(v.t.position) : "";
@@ -103,7 +103,7 @@ export async function lineThreads(c, drafting) {
     },
     drawn: (v) => {
       const w = held.get(v.t.id);
-      if (w) w.error.hidden = true;
+      if (w) w.error.el.hidden = true;
       if (drafting && !v.drafts) drafted(v);
       listeners.forEach((fn) => fn());
     } });

@@ -8,7 +8,7 @@ import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, emptyState } from "../../lib/ui/containers.js";
+import { card, cardHeader, emptyCard, listOf, notice } from "../../lib/ui/containers.js";
 import { clearSearch, searchField } from "../../lib/ui/forms.js";
 
 export const under = "";
@@ -30,7 +30,7 @@ export default ({ path, at, rest, fail, follow }) => repositoryHistory(path, at,
 // a page drawn again would drop.
 async function repositoryHistory(path, at, ref, fail, follow) {
   const [branches, tags] = await Promise.all([api("GET", path + "/branches").then((d) => d.branches), api("GET", path + "/tags").then((d) => d.tags)]);
-  if (!branches.length) return [h("section", { class: "card empty-centred" }, emptyState("git-commit-horizontal", "No commits yet", ["Push ", h("code", {}, "main"), " to start its history."]))];
+  if (!branches.length) return [emptyCard("git-commit-horizontal", "No commits yet", ["Push ", h("code", {}, "main"), " to start its history."])];
   const params = new URLSearchParams(location.search);
   const file = params.get("path") || "";
   let first = !file && params.get("parents") === "first";
@@ -83,12 +83,15 @@ async function repositoryHistory(path, at, ref, fail, follow) {
     for (const c of commits) {
       const day = dayOf(c.committer.at);
       if (!last || last.day !== day) {
-        const header = h("div", { class: "card-header" }, draw ? draw.through() : null, h("h2", { class: "card-title" }, dayName(c.committer.at)));
-        last = { day, list: h("ul", { class: "list" }) };
-        days.append(h("section", { class: "card" }, header, last.list));
+        const header = cardHeader({ lead: draw ? draw.through() : null, title: dayName(c.committer.at), class: "commits-day" });
+        last = { day, list: listOf() };
+        days.append(card({}, header, last.list));
       }
       const row = rowOf(c);
-      if (draw) row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));
+      if (draw) {
+        row.classList.add("commits-row");
+        row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));
+      }
       last.list.append(row);
     }
     shown += commits.length;
@@ -129,32 +132,29 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       if (err.code === "git.unavailable" && !first && !file) {
         first = true;
         gitless = true;
-        note.replaceChildren(banner("info", null, "This installation runs no Git server, so history follows first parents alone."));
+        note.replaceChildren(notice("info", null, "This installation runs no Git server, so history follows first parents alone."));
         note.hidden = false;
         return show();
       }
       older.hidden = true;
       parents.hidden = true;
-      if (err.code === "git.unavailable") days.append(none("server", "No Git server", file ? "A path's history needs the Git server, which this installation doesn't run."
+      if (err.code === "git.unavailable") days.append(emptyCard("server", "No Git server", file ? "A path's history needs the Git server, which this installation doesn't run."
         : "A tag's history needs the Git server, which this installation doesn't run: pick a branch or a commit."));
-      else if (err.code === "ref.not_found" || err.code === "ref.invalid" || err.code === "branch.not_found") days.append(none("git-branch", "No such branch, tag or commit",
+      else if (err.code === "ref.not_found" || err.code === "ref.invalid" || err.code === "branch.not_found") days.append(emptyCard("git-branch", "No such branch, tag or commit",
         "This repository has nothing named " + ref + ". Pick a ref from the list, or push the branch."));
-      else if (err.code === "q.invalid") days.append(none("search", "Can't filter by that", "A filter is up to 200 characters on one line."));
+      else if (err.code === "q.invalid") days.append(emptyCard("search", "Can't filter by that", "A filter is up to 200 characters on one line."));
       else throw err;
       return;
     }
     if (drawing !== generation || shown || next) return;
-    if (query) days.append(none("search", "No commit matches “" + query + "”", ["Nothing on ", refShown(), " says that in its message. Try fewer words, or clear the filter."],
-      secondaryButton("Clear filter", { onclick: () => clearSearch(filter) })));
-    else if (file) days.append(none("folder", "No commit changed " + file, ["Nothing on ", refShown(), " touched this path. Pick another ref, or a directory above it."]));
-    else days.append(none("git-commit-horizontal", "No commits yet", [h("code", {}, refLabel), " is at no commit a push recorded."]));
+    if (query) days.append(emptyCard("search", "No commit matches “" + query + "”", ["Nothing on ", refShown(), " says that in its message. Try fewer words, or clear the filter."],
+      secondaryButton("Clear filter", { size: "m", onclick: () => clearSearch(filter) })));
+    else if (file) days.append(emptyCard("folder", "No commit changed " + file, ["Nothing on ", refShown(), " touched this path. Pick another ref, or a directory above it."]));
+    else days.append(emptyCard("git-commit-horizontal", "No commits yet", [h("code", {}, refLabel), " is at no commit a push recorded."]));
   };
   await show();
   return [toolbar, heading, note, days, more].filter(Boolean);
 }
-
-// none is a card holding the Empty state of a history that shows no commits, with its action, if any.
-const none = (glyph, title, description, action) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, description, action));
 
 // dayOf is the day, in the viewer's time zone, of a moment; dayName names it as a day's card does: Today, Yesterday,
 // or its date, with its year when that isn't this one.

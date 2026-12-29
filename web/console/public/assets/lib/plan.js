@@ -10,6 +10,7 @@ import { pause, readTagged, untilShown } from "./live.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { noticeWith } from "./ui/containers.js";
 import { textArea } from "./ui/forms.js";
 import { statusIcon } from "./ui/status.js";
 
@@ -60,7 +61,7 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
         actions.replaceWith(form);
         form.querySelector("textarea").focus();
       } }));
-    return [answerLine(plan), actions];
+    return [planAsks(plan, actions)];
   };
   const asking = (slot, plan, cancel) => {
     const text = mentionMenu(textArea({ required: true, maxlength: 20000, rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }));
@@ -101,12 +102,19 @@ export function planAnswers(path, { answers, takeFiles, signal, fail, atBottom, 
   };
 }
 
-// answerLine is what became of a plan, in a line after its icon: that it waits, or who answered it and when.
+const waitsWords = (plan) => "Plan " + plan.number + " waits for a yes";
+
+// planAsks is the Notice in which a plan that waits asks whoever may answer it, over answer: its buttons, or the form of
+// what should change.
+export const planAsks = (plan, answer) => noticeWith({ tone: "ai", title: waitsWords(plan), beneath: answer });
+
+// answerLine is what became of a plan, in a line after its icon: that it waits, for whoever may not answer it, or who
+// answered it and when.
 export function answerLine(plan) {
   const answered = (words) => [plan.answeredBy ? principal(plan.answeredBy) : "Someone since gone", " " + words + " ",
     h("time", { datetime: plan.answeredAt, title: whenExactly(plan.answeredAt) }, ago(plan.answeredAt))];
   const [glyph, tone, words] = {
-    waiting: () => ["hand", "warning", "Plan " + plan.number + " waits for a yes"],
+    waiting: () => ["hand", "warning", waitsWords(plan)],
     approved: () => ["badge-check", "success", answered("approved it")],
     changes_asked: () => ["circle-alert", "warning", answered("asked for changes")],
     replaced: () => ["circle-slash", "neutral", "A newer plan took its place"],

@@ -6,7 +6,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { emptyCard, listOf, listRow, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
@@ -33,7 +33,7 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const ifMatch = (s) => ({ "If-Match": '"' + s.version + '"' });
   const kinds = { api_key: "API key", job: "Job", agent: "Agent" };
   const names = new Map([...members.map((m) => [m.userID, m.displayName]), ...agents.map((a) => [a.id, a.name + " (agent)"]), ...keys.map((k) => [k.id, k.name + " (API key)"])]);
-  const add = primaryButton("Add secret", { glyph: "plus", onclick: () => addSecret(path) });
+  const add = primaryButton("Add secret", { size: actions ? "m" : "s", glyph: "plus", onclick: () => addSecret(path) });
   if (actions) actions.replaceChildren(add);
   const row = (s, i) => tableRow([cell(cellLines(h("code", {}, s.name), "Value set")),
     readers ? cell(access[i].length ? access[i].map((a) => pill(a.displayName, { title: kinds[a.kind] || "Member" }))
@@ -45,15 +45,14 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const rows = list.map(row);
   const listing = table("Secrets", ["Name", readers ? "Readable by" : null, "Changed", actionsColumn], tableBody(rows), { fixed: !readers, class: "secrets-table" });
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No secret matches.");
-  const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Secrets"),
-    h("p", { class: "section-header-description" }, description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."])),
-  actions ? null : add);
+  const header = sectionHeader("Secrets", description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."],
+    actions ? null : add);
   if (follow) [[path, answer.tag], ...list.map((s, i) => [item(s) + "/access", readsOf[i].tag])].forEach(([p, tag]) => follow(p, tag));
   return [
     header,
     ...(list.length ? [h("div", { class: "filters" }, rowSearch("Filter secrets", rows, listing, none), h("span", { class: "filters-count" }, plural(list.length, "secret"))), listing, none]
-      : [h("div", { class: "card empty-centred" }, emptyState("key-round", "No secrets here yet",
-        "Add a token or a password that jobs and agents need, and grant it to them."))])];
+      : [emptyCard("key-round", "No secrets here yet",
+        "Add a token or a password that jobs and agents need, and grant it to them.")])];
 }
 
 // addSecret asks for a secret's name and value, and adds it at path.
@@ -78,8 +77,8 @@ function changeSecret(item, s, ifMatch, who, fail) {
     principal = select([["", "Nobody more"], { label: "Jobs", choices: jobs.map((j) => [j.principalID, j.repo.slug + " / " + j.displayName]) },
       { label: "Members", choices: members.map((m) => [m.userID, m.displayName]) }, { label: "API keys", choices: keys.map((k) => [k.id, k.name]) },
       { label: "Agents", choices: agents.map((a) => [a.id, a.name]) }], { name: "principalID" });
-    readers.push(groupField("Readable by", access.map((a) => h("div", { class: "card-row" }, h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, a.displayName)),
-        h("div", { class: "card-row-actions" }, ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest(".card-row").remove()).catch(fail) })))),
+    readers.push(groupField("Readable by", listOf(access.map((a) => listRow({ title: a.displayName, line: true },
+        ghostButton("Revoke", { size: "xs", onclick: (e) => api("DELETE", item + "/access/" + a.principalID).then(() => e.target.closest("li").remove()).catch(fail) }))), { flush: true }),
       access.length ? null : "Nobody on this secret alone; those who read every secret here, by a role, read it too."),
     formField("Grant to", principal, "Secret reader on this secret alone. Only a secret you may read yourself."));
   }

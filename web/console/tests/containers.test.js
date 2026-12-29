@@ -1,50 +1,162 @@
-// Tests of what holds a page's words (lib/ui/containers.js): the markup of a banner in each tone, with and without a
-// title, a text and actions, and what assistive technology hears of it, and that of an Empty state and a card's note;
-// and what a form's failure banner shows of an error, in which tone, and that the element its page placed stays the one
-// it shows. Run with `node --test web/console/tests/`.
+// Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
+// title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
+// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a Status
+// sentence and a Panel; that a line which is cut says the whole of it in its tooltip, and shows a link in it that the
+// keyboard reaches; and what a form's failure shows of an error, in which tone, and that the element its page placed
+// stays the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
+import { logo } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { banner, bannerLedBy, cardNote, emptyState, failure, plainBanner } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice,
+  noticeWith, pageHeader, pageTitle, panel, panelButtons, panelSection, rowAside, sectionHeader, sectionTitle, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
+import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
-const words = `<div class="banner-text"><span class="banner-title">Not saved</span><p>Try again.</p></div>`;
+const words = `<div class="notice-text"><span class="notice-title">Not saved</span><p>Try again.</p></div>`;
 
 for (const { name, drawn, markup } of [
-  { name: "an info banner", drawn: banner("info", "Not saved", "Try again."), markup: `<div class="banner banner-info" role="status">${glyph("info")}${words}</div>` },
-  { name: "a success banner", drawn: banner("success", "Not saved", "Try again."), markup: `<div class="banner banner-success" role="status">${glyph("circle-check")}${words}</div>` },
-  { name: "a warning banner", drawn: banner("warning", "Not saved", "Try again."), markup: `<div class="banner banner-warning" role="status">${glyph("triangle-alert")}${words}</div>` },
-  { name: "a danger banner, which interrupts", drawn: banner("danger", "Not saved", "Try again."), markup: `<div class="banner banner-danger" role="alert">${glyph("circle-x")}${words}</div>` },
-  { name: "a banner without a title", drawn: banner("info", null, "Try again."),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><p>Try again.</p></div></div>` },
-  { name: "a banner of a title alone", drawn: banner("info", "Not saved"),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><span class="banner-title">Not saved</span></div></div>` },
-  { name: "a banner whose text holds a link", drawn: banner("info", null, ["See ", h("a", { href: "/a" }, "why"), "."]),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><p>See <a href="/a">why</a>.</p></div></div>` },
-  { name: "a banner's actions, but for one that isn't there", drawn: banner("info", "Not saved", "Try again.", null, retry()),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}${words}${retry().outerHTML}</div>` },
-  { name: "a banner led by another icon", drawn: bannerLedBy(icon("eye"), "info", "Not saved", "Try again.", retry()),
-    markup: `<div class="banner banner-info" role="status">${glyph("eye")}${words}${retry().outerHTML}</div>` },
-  { name: "a danger banner led by another icon interrupts too", drawn: bannerLedBy(icon("octagon-alert"), "danger", "Not saved", "Try again."),
-    markup: `<div class="banner banner-danger" role="alert">${glyph("octagon-alert")}${words}</div>` },
-  { name: "a plain banner", drawn: plainBanner("Not saved."), markup: `<p class="banner banner-danger banner-plain">Not saved.</p>` },
-  { name: "a plain banner without text yet", drawn: plainBanner(), markup: `<p class="banner banner-danger banner-plain" hidden></p>` },
+  ...[["neutral", "lightbulb"], ["info", "info"], ["success", "circle-check"], ["warning", "triangle-alert"], ["ai", "sparkles"]].map(([tone, sign]) =>
+    ({ name: `a notice in ${tone}`, drawn: notice(tone, "Not saved", "Try again."), markup: `<div class="notice notice-${tone}" role="status">${glyph(sign)}${words}</div>` })),
+  { name: "a danger notice, which interrupts", drawn: notice("danger", "Not saved", "Try again."), markup: `<div class="notice notice-danger" role="alert">${glyph("circle-x")}${words}</div>` },
+  { name: "a notice without a title", drawn: notice("info", null, "Try again."),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}<div class="notice-text"><p>Try again.</p></div></div>` },
+  { name: "a notice of a title alone", drawn: notice("info", "Not saved"),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}<div class="notice-text"><span class="notice-title">Not saved</span></div></div>` },
+  { name: "a notice whose text holds a link", drawn: notice("info", null, ["See ", h("a", { href: "/a" }, "why"), "."]),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}<div class="notice-text"><p>See <a href="/a">why</a>.</p></div></div>` },
+  { name: "a notice's actions, but for one that isn't there", drawn: notice("info", "Not saved", "Try again.", null, retry()),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}${words}${retry().outerHTML}</div>` },
+  { name: "a notice led by another icon", drawn: noticeWith({ tone: "info", lead: icon("eye"), title: "Not saved", text: "Try again." }, retry()),
+    markup: `<div class="notice notice-info" role="status">${glyph("eye")}${words}${retry().outerHTML}</div>` },
+  { name: "a danger notice led by another icon interrupts too", drawn: noticeWith({ tone: "danger", lead: icon("octagon-alert"), title: "Not saved", text: "Try again." }),
+    markup: `<div class="notice notice-danger" role="alert">${glyph("octagon-alert")}${words}</div>` },
+  { name: "a notice with something beneath its words", drawn: noticeWith({ tone: "ai", text: "It waits.", beneath: retry() }),
+    markup: `<div class="notice notice-ai" role="status">${glyph("sparkles")}<div class="notice-text"><p>It waits.</p><div class="notice-beneath">${retry().outerHTML}</div></div></div>` },
   { name: "an Empty state", drawn: emptyState("bot", "No agents yet", "Make one."),
-    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p></div>` },
-  { name: "an Empty state with an action", drawn: emptyState("bot", "No agents yet", "Make one.", retry()),
-    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p>${retry().outerHTML}</div>` },
-  { name: "an Empty state for a whole page", drawn: emptyState("bot", "No such agent", "It is gone.", null, "h1"),
-    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h1 class="empty-title">No such agent</h1><p class="empty-description">It is gone.</p></div>` },
-  { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-body card-note">No file yet.</p>` },
+    markup: `<div class="empty-state">${statusDisc("neutral", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h2 class="empty-state-title">No agents yet</h2><p class="empty-state-description">Make one.</p></div></div>` },
+  { name: "an Empty state of a failure, for a whole page, with an action", drawn: emptyState("bot", "No such agent", ["It is ", h("i"), "."], retry(), { tone: "danger", titleTag: "h1" }),
+    markup: `<div class="empty-state">${statusDisc("danger", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h1 class="empty-state-title">No such agent</h1><p class="empty-state-description">It is <i></i>.</p></div>` +
+      `<div class="empty-state-action">${retry().outerHTML}</div></div>` },
+  { name: "an Empty state alone in a card", drawn: emptyCard("bot", "No agents yet", "Make one."), markup: `<section class="card">${emptyState("bot", "No agents yet", "Make one.").outerHTML}</section>` },
+  { name: "Ways forward", drawn: waysForward(h("i"), h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
+  { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-note">No file yet.</p>` },
   { name: "a card's note that a card sets apart", drawn: cardNote(["No agent yet.", h("a", { href: "/agents" }, "Make one")], "activity-none"),
-    markup: `<p class="card-body card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },
+    markup: `<p class="card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },
+  { name: "a Card without a header", drawn: card({}, h("i"), null), markup: `<section class="card"><i></i></section>` },
+  { name: "a Card with a title, laid out by its page and named", drawn: card({ title: "Files", class: "diff-files", "aria-label": "Files", hidden: true }, h("i")),
+    markup: `<section class="card diff-files" aria-label="Files" hidden><header class="card-header"><h2 class="card-title">Files</h2></header><i></i></section>` },
+  { name: "a Card of another element", drawn: card({ tag: "aside" }), markup: `<aside class="card"></aside>` },
+  { name: "a Card that is submitted, a form", drawn: card({ title: "Name", onsubmit() {} }), markup: `<form class="card"><header class="card-header"><h2 class="card-title">Name</h2></header></form>` },
+  { name: "a Card header of all it may hold", drawn: cardHeader({ lead: h("i"), title: "Builder", mark: h("s"), meta: "works on it now", actions: [null, retry()], class: "task-header" }),
+    markup: `<header class="card-header task-header"><i></i><h2 class="card-title">Builder</h2><s></s><span class="card-meta">works on it now</span><div class="card-actions">${retry().outerHTML}</div></header>` },
+  { name: "a Card header without a title", drawn: cardHeader({ lead: h("i"), actions: h("s") }), markup: `<header class="card-header"><i></i><div class="card-actions"><s></s></div></header>` },
+  { name: "a card's Section line", drawn: cardSection("Objects", "12 applied"), markup: `<div class="card-section"><h3 class="card-section-title">Objects</h3><span class="card-meta">12 applied</span></div>` },
+  { name: "a card's Section line without a count", drawn: cardSection("Objects"), markup: `<div class="card-section"><h3 class="card-section-title">Objects</h3></div>` },
+  { name: "a card's body", drawn: cardBody(["Words", h("i")]), markup: `<div class="card-body">Words<i></i></div>` },
+  { name: "a card's body that is submitted, a form", drawn: cardBody("Words", { class: "review-form", onsubmit() {} }), markup: `<form class="card-body review-form">Words</form>` },
+  { name: "a Card footer", drawn: cardFooter(null, retry()), markup: `<footer class="card-footer">${retry().outerHTML}</footer>` },
+  { name: "a Card footer that says something", drawn: cardFootnote(["Declared in ", h("code", {}, "/cobranch.yaml")], retry()),
+    markup: `<footer class="card-footer"><p class="card-footnote">Declared in <code>/cobranch.yaml</code></p>${retry().outerHTML}</footer>` },
+  { name: "a List", drawn: listOf([h("li"), null]), markup: `<ul class="list"><li></li></ul>` },
+  { name: "a List outside a card", drawn: listOf(h("li"), { flush: true }), markup: `<ul class="list list-flush"><li></li></ul>` },
+  { name: "a List row of a title", drawn: listRow({ title: "Theme" }), markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Theme</span></div></div></li>` },
+  { name: "a List row of all it may hold", drawn: listRow({ glyph: "git-branch", title: "main", href: "/main", mark: h("s"), code: true, meta: "3 commits", class: "commits-row", "data-filter": "main" }, null, rowAside("now"), [retry()]),
+    markup: `<li class="list-row commits-row" data-filter="main"><span class="list-row-icon">${glyph("git-branch")}</span><div class="list-row-text"><div class="list-row-title list-row-code"><a class="list-row-name" href="/main" data-nav="">main</a><s></s></div><div class="list-row-meta">3 commits</div></div><div class="list-row-ends"><span class="list-row-aside">now</span>${retry().outerHTML}</div></li>` },
+  { name: "a List row whose link is out of the Console", drawn: listRow({ title: "build", href: "https://ci.example.com/7", external: true }),
+    markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="https://ci.example.com/7" target="_blank" rel="noopener noreferrer">build</a></div></div></li>` },
+  { name: "a List row that is a link, picked", drawn: listRow({ lead: h("i"), title: "Definition", href: "/run", whole: true, line: true, selected: true }),
+    markup: `<li><a class="list-row list-row-line" aria-current="true" href="/run" data-nav=""><i></i><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Definition</span></div></div></a></li>` },
+  { name: "a List row that is a link to an address of the page's own", drawn: listRow({ title: "Definition", href: "?definition", whole: true }),
+    markup: `<li><a class="list-row" href="?definition"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Definition</span></div></div></a></li>` },
+  { name: "a List row that is a download", drawn: listRow({ title: "logs", href: "/v1/runs/7/artifacts/logs/content", download: "logs.tar", whole: true }),
+    markup: `<li><a class="list-row" download="logs.tar" href="/v1/runs/7/artifacts/logs/content"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">logs</span></div></div></a></li>` },
+  { name: "a List row that is a link out of the Console", drawn: listRow({ title: "build", href: "https://ci.example.com/7", external: true, whole: true }),
+    markup: `<li><a class="list-row" href="https://ci.example.com/7" target="_blank" rel="noopener noreferrer"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">build</span></div></div></a></li>` },
+  { name: "a List row that wraps, led by a picture", drawn: listRow({ picture: "/a.png", title: "Public", meta: "Anyone reads it", wrapped: true, selected: false }),
+    markup: `<li class="list-row list-row-wrapped"><img class="list-row-picture" src="/a.png" alt="" loading="lazy"></img><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Public</span></div><div class="list-row-meta">Anyone reads it</div></div></li>` },
+  { name: "a SHA at a row's end", drawn: rowAside("9f3c2e1", { code: true, class: "agent-task-spend", title: "The commit" }), markup: `<span class="list-row-aside list-row-aside-code agent-task-spend" title="The commit">9f3c2e1</span>` },
+  { name: "Facts", drawn: factsOf(fact("Reviews", "1 approval"), null, fact("Namespace", ["storefront", h("i")], { code: true })),
+    markup: `<dl class="facts"><div class="fact"><dt class="fact-label">Reviews</dt><dd class="fact-value">1 approval</dd></div><div class="fact"><dt class="fact-label">Namespace</dt><dd class="fact-value fact-code">storefront<i></i></dd></div></dl>` },
+  { name: "a Fact on which several things differ", drawn: mixedValue(), markup: `<span class="fact-mixed">Mixed</span>` },
+  { name: "Events", drawn: eventsOf([eventRow({ face: h("i"), name: "Noa", when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" }, "data-event-id": "e1" }, " pushed")]),
+    markup: `<ol class="events"><li class="event" data-event-id="e1"><i></i><span class="event-words"><span class="event-name">Noa</span> pushed</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li></ol>` },
+  { name: "an Event of nobody", drawn: eventRow({ when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" } }, "It was created"),
+    markup: `<li class="event"><span class="event-words">It was created</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li>` },
+  { name: "a Page header of a title", drawn: pageHeader({ title: "Artifacts" }),
+    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Artifacts</h1></div></div></header>` },
+  { name: "a Page header with a line and actions", drawn: pageHeader({ title: "Agents", description: ["Actors like ", h("b", {}, "people")], actions: [retry()] }),
+    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Agents</h1></div><p class="page-header-description">Actors like <b>people</b></p></div><div class="page-header-actions">${retry().outerHTML}</div></header>` },
+  { name: "a Page header led by whom it is about, whose line is cut", drawn: pageHeader({ lead: h("i"), glyph: "eye", title: "Builder", mark: [h("s"), null], description: ["Anthropic", " · no tasks"], cut: true }),
+    markup: `<header class="page-header page-header-led"><i></i><div class="page-header-text"><div class="page-header-line">${glyph("eye")}<h1 class="page-header-title">Builder</h1><s></s></div><p class="page-header-description page-header-cut">Anthropic · no tasks</p></div></header>` },
+  { name: "a Page header of a task, by its number, whose line would be cut if it had one", drawn: pageHeader({ number: 9, title: "Speed up checkout", cut: true }),
+    markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><span class="page-header-number">#9</span><h1 class="page-header-title">Speed up checkout</h1></div></div></header>` },
+  { name: "a page's title in code type", drawn: pageTitle("feature/push-worker", { code: true }), markup: `<h1 class="page-header-title page-header-code">feature/push-worker</h1>` },
+  { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),
+    markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
+  { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
+    markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
+  ...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => ({ name: `a Status sentence in ${tone}`, drawn: statusSentence(tone, "circle-check", "Ready.", "Every check passed."),
+    markup: `<div class="status-sentence status-sentence-${tone}">${statusDisc(tone, "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong> Every check passed.</p></div>` })),
+  { name: "a Status sentence without a why, and an action", drawn: statusSentence("success", "circle-check", "Ready.", null, null, retry()),
+    markup: `<div class="status-sentence status-sentence-success">${statusDisc("success", "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong></p>${retry().outerHTML}</div>` },
+  { name: "a Well of words", drawn: well(["Merged once ", h("code", {}, "main")]), markup: `<div class="well">Merged once <code>main</code></div>` },
+  { name: "a Well of code", drawn: well("a\n  b", { code: true }), markup: `<pre class="well well-code">a\n  b</pre>` },
+  { name: "a Section header of a title", drawn: sectionHeader("Activity"),
+    markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Activity</h2></div></header>` },
+  { name: "a Section header with a line and an action, but for one that isn't there", drawn: sectionHeader("Webhooks", "Who hears.", null, retry()),
+    markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Webhooks</h2><p class="section-header-description">Who hears.</p></div><div class="section-header-actions">${retry().outerHTML}</div></header>` },
+  { name: "a section's title that labels something", drawn: sectionTitle("Where", { id: "where" }), markup: `<h2 class="section-header-title" id="where">Where</h2>` },
+  { name: "a Panel, the page's main", drawn: panel({ title: "Sign in", text: "With your account." }, retry()),
+    markup: `<main class="panel"><div class="panel-lead">${logo().outerHTML}</div><div class="panel-text"><h1 class="panel-title">Sign in</h1><p>With your account.</p></div>${retry().outerHTML}</main>` },
+  { name: "a Panel without a text, with what the viewer's account can do", drawn: panel({ title: "Welcome", actions: [retry()] }),
+    markup: `<main class="panel"><div class="panel-lead">${logo().outerHTML}<div class="panel-actions">${retry().outerHTML}</div></div><div class="panel-text"><h1 class="panel-title">Welcome</h1></div></main>` },
+  { name: "a Panel's buttons", drawn: panelButtons(retry(), null), markup: `<div class="panel-buttons">${retry().outerHTML}</div>` },
+  { name: "one of the things a Panel asks", drawn: panelSection("Ask to join", h("i")), markup: `<section class="panel-section"><h2 class="panel-section-title">Ask to join</h2><i></i></section>` },
+  { name: "one of them without a title", drawn: panelSection(null, h("i")), markup: `<section class="panel-section"><i></i></section>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
+
+test("a line that is cut says the whole of it in its tooltip, and one that isn't, or that wraps, says nothing", async (t) => {
+  const title = (row) => row.querySelector(".list-row-name"), meta = (row) => row.querySelector(".list-row-meta");
+  const row = (attrs) => listRow({ title: ["ACME-7 ", h("code", {}, "main")], meta: "3 commits", ...attrs });
+  const cases = [
+    { name: "a row's title", line: title(row()), want: "ACME-7 main" },
+    { name: "a row's title that is a link", line: title(row({ href: "/7" })), want: "ACME-7 main" },
+    { name: "a row's meta", line: meta(row()), want: "3 commits" },
+    { name: "the title of a row that wraps", line: title(row({ wrapped: true })), want: null },
+    { name: "the meta of a row that wraps", line: meta(row({ wrapped: true })), want: null },
+    { name: "a page's line that its header cuts", line: pageHeader({ title: "Builder", description: ["Anthropic", " · no tasks"], cut: true }).querySelector(".page-header-cut"), want: "Anthropic · no tasks" },
+    { name: "a page's line that wraps", line: pageHeader({ title: "Builder", description: "No tasks" }).querySelector(".page-header-description"), want: null },
+  ];
+  for (const { name, line, want } of cases) {
+    await t.test(name, () => {
+      const over = (scrollWidth) => { Object.assign(line, { scrollWidth, clientWidth: 100 }); line.dispatchEvent({ type: "pointerenter" }); return line.getAttribute("title"); };
+      assert.equal(over(140), want);
+      assert.equal(over(100), null, "once it has room");
+    });
+  }
+});
+
+test("a link in a line that is cut moves into its view once the keyboard reaches it, and the line starts over after", async (t) => {
+  for (const { name, keyboard, movedCount } of [{ name: "the keyboard", keyboard: true, movedCount: 1 }, { name: "a press, which finds it where it is", keyboard: false, movedCount: 0 }]) {
+    await t.test(name, () => {
+      const link = h("a", { href: "/noa" }, "Noa Levi"), moves = [];
+      const line = listRow({ title: "main", meta: ["#7 · ", link] }).querySelector(".list-row-meta");
+      Object.assign(link, { matches: (selector) => selector === ":focus-visible" && keyboard, scrollIntoView: (to) => moves.push(to) });
+      link.dispatchEvent({ type: "focusin", bubbles: true });
+      assert.equal(moves.length, movedCount);
+      line.scrollLeft = 37;
+      link.dispatchEvent({ type: "focusout", bubbles: true });
+      assert.equal(line.scrollLeft, 0);
+    });
+  }
+});
 
 test("failure is hidden until it fails", () => {
   const { el } = failure();
@@ -53,9 +165,9 @@ test("failure is hidden until it fails", () => {
 
 test("fail shows why, in the element its page placed", async (t) => {
   const cases = [
-    { name: "an error", errs: [new Error("It broke.")], want: banner("danger", null, "It broke.") },
-    { name: "one that asks to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }], want: banner("warning", null, "Archive it anyway?") },
-    { name: "an error after one that asked to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }, new Error("It broke.")], want: banner("danger", null, "It broke.") },
+    { name: "an error", errs: [new Error("It broke.")], want: notice("danger", null, "It broke.") },
+    { name: "one that asks to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }], want: notice("warning", null, "Archive it anyway?") },
+    { name: "an error after one that asked to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }, new Error("It broke.")], want: notice("danger", null, "It broke.") },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {

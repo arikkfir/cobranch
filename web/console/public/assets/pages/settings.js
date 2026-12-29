@@ -3,11 +3,11 @@ import { accessWords, appFrom, appReach } from "../lib/apps.js";
 import { ask, dialog, openDialog } from "../lib/dialog.js";
 import { h } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
-import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
+import { signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
-import { banner, emptyState, failure } from "../lib/ui/containers.js";
+import { card, emptyState, fact, factsOf, failure, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, formField, option, optionsField, select, textArea, textField } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
@@ -21,11 +21,6 @@ export const crumbs = ({ rest }) => [{ label: rest[0] === "preferences" ? "Prefe
 export default ({ main, rest }) => (rest[0] === "preferences" ? showPreferences(main) : showAccount(main));
 
 const day = 24 * 60 * 60 * 1000;
-
-// card is B's Card with its header: a title, a count, and an action.
-const card = (title, meta, action, ...body) => h("section", { class: "card" },
-  h("header", { class: "card-header" }, h("h2", { class: "card-title" }, title), meta ? h("span", { class: "card-meta" }, meta) : null, action || null), ...body);
-
 
 // ago is how long ago a moment was, as a table of the viewer's things says it: 2 minutes ago, 3 days ago, 2 weeks
 // ago, 4 months ago.
@@ -46,15 +41,13 @@ function ago(at) {
 // as the avatar menu's switch does; a save that fails is said above it (Preferences · Save failed), the choice still
 // drawn here, and choosing again retries it.
 function showPreferences(main) {
-  const error = banner("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
+  const error = notice("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
     iconButton("x", "Dismiss", { onclick: () => { error.hidden = true; } }));
   error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
   main.replaceChildren(pageHeader({ title: "Preferences", description: "How Cobranch looks for you, in every browser you sign in from." }), error,
-    card("Appearance", null, null, h("div", { class: "preference" },
-      h("div", { class: "row-text" }, h("span", { class: "row-title" }, "Theme"),
-        h("span", { class: "row-meta" }, "System follows your device; Light and Dark override it. The same switch is in the avatar menu.")),
-      themeSwitch({ onSaved: showSaveError }))));
+    card({ title: "Appearance" }, listOf(listRow({ title: "Theme", meta: "System follows your device; Light and Dark override it. The same switch is in the avatar menu.", wrapped: true },
+      themeSwitch({ onSaved: showSaveError })))));
 }
 
 // showAccount draws the viewer's account: who they are, their personal tokens, which act as them wherever a password
@@ -74,13 +67,11 @@ async function showAccount(main, createdToken = null) {
 // changes it, and the organizations they are in; refresh draws the page again.
 function profile(refresh) {
   const email = me.emails && me.emails.length ? me.emails[0].email : "";
-  const fact = (name, kind, ...value) => h("div", { class: "fact-row" + (kind ? " fact-row-" + kind : "") }, h("span", { class: "fact-label" }, name), h("div", { class: "fact-value" }, value));
   const member = orgs.length ? orgs.map((o) => o.name).join(", ") : "No organization yet";
-  return card("Profile", null, secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }),
-    fact("Name", "person", personAvatar(me.displayName, { size: 32 }),
-      h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, me.displayName), email ? h("span", { class: "fact-person-email" }, email) : null)),
-    fact("Username", null, valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
-    fact("Member of", null, member));
+  return card({ title: "Profile", actions: secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }) },
+    factsOf(fact("Name", [personAvatar(me.displayName), me.displayName]), email ? fact("Email", email) : null,
+      fact("Username", valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
+      fact("Member of", member)));
 }
 
 // changeUsername asks for the viewer's new username, checked as they type it, changes it from the version of them the
@@ -114,7 +105,8 @@ function tokensCard(tokens, refresh, fail) {
     mutedCell(ago(t.createdAt)), mutedCell(t.lastUsedAt ? ago(t.lastUsedAt) : "never"), mutedCell(ends(t)),
     actionsCell([iconButton("pencil", "Edit permissions of " + t.name, { title: "Edit permissions", onclick: () => editToken(t, refresh) }),
       iconButton("x", "Revoke " + t.name, { title: "Revoke", onclick: () => revoke(t).catch(fail) })])]);
-  return card("Personal tokens", tokens.length === 1 ? "1 token" : tokens.length + " tokens", secondaryButton("New token", { size: "xs", glyph: "plus", onclick: () => newToken(refresh) }),
+  return card({ title: "Personal tokens", meta: tokens.length === 1 ? "1 token" : tokens.length + " tokens",
+    actions: secondaryButton("New token", { size: "xs", glyph: "plus", onclick: () => newToken(refresh) }) },
     tokens.length ? table("Personal tokens", ["Token", "Created", "Last used", "Expires", actionsColumn], tableBody(tokens.map(row)))
       : emptyState("key-round", "No personal tokens", "A token acts as you, narrowed to the permissions it lists: Git asks for one as your password over HTTPS, and scripts send it as a bearer token."));
 }
@@ -128,9 +120,9 @@ function appsCard(apps, refresh, fail) {
   const row = (a) => tableRow([cell(cellLines(a.app.name, appFrom(a)), { wide: true }), cell(cellLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
     mutedCell(ago(a.createdAt)), mutedCell(a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
     actionsCell(ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) }))]);
-  return card("Connected apps", apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null, null,
+  return card({ title: "Connected apps", meta: apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null },
     apps.length ? table("Connected apps", ["App", "Access", "Approved", "Last acted", actionsColumn], tableBody(apps.map(row)))
-      : h("div", { class: "empty-centred" }, emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
+      : emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time."));
 }
 
 // keysCard lists the viewer's SSH keys, each with its fingerprint, when it was added and a button that deletes it,
@@ -140,7 +132,7 @@ function keysCard(keys, refresh, fail) {
     () => api("DELETE", "/me/ssh-keys/" + k.id).then(() => refresh()));
   const row = (k) => tableRow([cell(k.name, { wide: true }), codeCell(k.fingerprint), mutedCell(ago(k.createdAt)),
     actionsCell(iconButton("x", "Delete " + k.name, { title: "Delete", onclick: () => remove(k).catch(fail) }))]);
-  return card("SSH keys", keys.length === 1 ? "1 key" : keys.length + " keys", secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }),
+  return card({ title: "SSH keys", meta: keys.length === 1 ? "1 key" : keys.length + " keys", actions: secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }) },
     keys.length ? table("SSH keys", ["Key", "Fingerprint", "Added", actionsColumn], tableBody(keys.map(row)))
       : emptyState("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
 }
@@ -168,7 +160,8 @@ function accessCard(grants, refresh, fail) {
   const row = (g) => tableRow([cell(principal(g, { org: g.org, record: g.record }), { wide: true }),
     cell(accessRoles[g.role] || g.role),
     actionsCell(iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g).catch(fail) }))]);
-  return card("Artifact access", grants.length === 1 ? "1 grant" : grants.length + " grants", secondaryButton("Share", { size: "xs", glyph: "plus", onclick: () => shareArtifacts(refresh, fail) }),
+  return card({ title: "Artifact access", meta: grants.length === 1 ? "1 grant" : grants.length + " grants",
+    actions: secondaryButton("Share", { size: "xs", glyph: "plus", onclick: () => shareArtifacts(refresh, fail) }) },
     grants.length ? table("Artifact access", ["Who", "Access", actionsColumn], tableBody(grants.map(row)))
       : emptyState("file", "Your artifacts are yours", "What agents write for you stays private until you share it: one artifact from its page, or all of them here, with a member or an agent of your organizations."));
 }
@@ -250,7 +243,7 @@ function addKey(refresh) {
 }
 
 // revealToken shows a personal token just made, which the API never shows again.
-const revealToken = (createdToken) => banner("success", "Copy " + createdToken.token.name + " now",
+const revealToken = (createdToken) => notice("success", "Copy " + createdToken.token.name + " now",
   "It is shown here and never again. Give it to Git as your password, with any user name.", copyField(createdToken.secret, { name: "Token", class: "account-token" }));
 
 // tokenLifetime chooses when a personal token ends: in 30 days (the default), 7 or 90 days, a year, or on a date

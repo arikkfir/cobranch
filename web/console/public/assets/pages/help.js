@@ -1,17 +1,14 @@
-import { annotationStatuses } from "../lib/annotations.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
-import { branchStatuses } from "../lib/branchdata.js";
+import { containerSpecimens } from "../lib/containerspecimens.js";
 import { h } from "../lib/dom.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateWord, blockedByMark, progressMeter, propertyIcon } from "../lib/issues.js";
+import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
-import { visibilityPill } from "../lib/organization.js";
-import { answerLine } from "../lib/plan.js";
-import { principal } from "../lib/principal.js";
+import { answerLine, planAsks } from "../lib/plan.js";
 import { base } from "../lib/state.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusicons.js";
 import { statusSpecimens } from "../lib/statusspecimens.js";
@@ -19,12 +16,12 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
-import { banner, emptyState } from "../lib/ui/containers.js";
+import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
-import { agentAvatar, machineAvatar, personAvatar } from "../lib/ui/people.js";
-import { key, pill, statusIcon } from "../lib/ui/status.js";
+import { agentAvatar, personAvatar } from "../lib/ui/people.js";
+import { key, pill } from "../lib/ui/status.js";
 
 // Help: the Console's reference pages, behind the sign-in. /help/components draws every component of the Console and the
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
@@ -47,7 +44,7 @@ export default function show({ main, rest }) {
 
 // section is one of the Components page's sections: its title, what it says, the Figma components it shows with the
 // builders or classes that draw each, and their specimens.
-const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "muted-paragraph" }, says),
+const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, sectionTitle(title), h("p", { class: "muted-paragraph" }, says),
   h("p", { class: "specimens-names" }, names.map(([figma, css], i) => [i ? " · " : null, figma, " ", h("code", {}, css)])), ...specimens);
 // grid lays specimens out under column headings, a row of them per line, as the Figma page does.
 const grid = (heads, rows) => h("div", { class: "specimens-grid", style: "--columns: " + heads.length }, heads.map((t) => h("span", { class: "specimens-head" }, t)),
@@ -74,7 +71,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), menus(), surfaces(), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -175,7 +172,7 @@ function fields() {
       readers("Everyone"), refused[1],
       copyStates(secret).map((el) => groupField("Its secret", el, "What it is for")),
       copyStates("https://git.example.com/acme/website.git", { size: "s" }).map((el) => groupField("Its address", el, "What it is for"))),
-    h("div", { class: "specimens-stack specimens-banners" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => banner("success", "Copy it now", "What it is for", el))));
+    h("div", { class: "specimens-stack specimens-notices" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => notice("success", "Copy it now", "What it is for", el))));
 }
 
 // sentences draws a Sentence whose words can be changed, for as long as the page is open: its name is kept, and its
@@ -259,113 +256,50 @@ function surfaces() {
     destructiveButton("Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  const banners = ["info", "success", "warning", "danger"].map((tone) => banner(tone, "Banner title", "What happened and what to do about it, in a sentence.",
-    tone === "warning" ? ghostButton("Action", { size: "xs" }) : null, close()));
-  return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, banners for inline messages, the empty state, the tooltip and the page header. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
-    [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Banner", ".banner .banner-info .banner-success .banner-warning .banner-danger"],
-      ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"], ["Page header", ".page-header .page-header-title .page-header-description .page-header-actions"]],
+  return section("Surfaces", "Overlays: the dialog and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
+    [["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Tooltip", ".tooltip [data-tooltip]"]],
     h("div", { class: "specimens-row" },
-      h("div", { class: "card specimens-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Card title"), h("span", { class: "card-meta" }, "12 items"),
-        secondaryButton("Action", { size: "xs" })),
-        h("div", { class: "card-body" }, "The card holds a table, a list of rows or a form. When the card holds only a table, the table is the card: no header, no padding.")),
-      h("div", { class: "card specimens-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Repositories"), link("View all", "#")),
-        h("div", { class: "card-body" }, "A header's action may be a link, to the whole of what the card shows part of.")),
       dialog("Dialog title", "What the dialog asks or shows. Keep it to a sentence or two; a form goes here as fields with labels above them.",
         primaryButton("Save"), { open: true })),
     h("div", { class: "specimens-row" }, secondaryButton("Open a dialog over the scrim", { onclick: () => modal.showModal() }), modal),
-    h("div", { class: "specimens-stack specimens-banners" }, banners),
-    emptyState("folder-git-2", "Nothing here yet", "Say what would fill this, and how. One or two sentences, centred.",
-      primaryButton("Add one", { glyph: "plus" })),
     h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
-      iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")),
-    h("header", { class: "page-header" }, h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, "Page title"),
-      h("p", { class: "page-header-description" }, "One line on what the page holds or where it stands.")),
-      h("div", { class: "page-header-actions" }, secondaryButton("Secondary"), primaryButton("Primary", { glyph: "plus" }))));
+      iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
 }
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
-const agentAtWork = () => h("section", { class: "card agent-at-work" },
-  h("header", { class: "card-header" }, agentAvatar("Builder", { size: 24 }), h("h2", { class: "card-title" }, "Builder"),
-    ghostButton("Pause", { size: "xs", glyph: "pause" })),
-  h("div", { class: "facts" }, [["State", agentStateWord("needs_you")], ["Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")],
-    ["Task", link("#41", "#")], ["Assigned", "12 minutes ago by Arik Kfir"]].map(([label, value]) =>
-    h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value)))));
+const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },
+  factsOf(fact("State", agentStateWord("needs_you")), fact("Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")),
+    fact("Task", link("#41", "#")), fact("Assigned", "12 minutes ago by Arik Kfir")));
 
-// planAnswers are what became of a plan in each of its states: it waits, with its actions, then with what the viewer asks
-// for, then answered, replaced and closed.
+// planAnswers are what became of a plan in each of its states: it waits for the viewer, with its actions, then with what
+// they ask for, or for someone else, then answered, replaced and closed.
 const planAnswers = () => {
-  const answered = { answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
+  const waiting = { number: 1, state: "waiting" }, answered = { number: 1, answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
   const actions = (...words) => h("div", { class: "plan-answer-actions" }, words.map(([word, build]) => build(word, { size: "xs" })));
-  return [[{ number: 1, state: "waiting" }, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])],
-    [{ number: 1, state: "waiting" }, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
-      actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))],
-    [{ number: 1, state: "approved", ...answered }], [{ number: 1, state: "changes_asked", ...answered }], [{ number: 1, state: "replaced" }], [{ number: 1, state: "closed" }]]
-    .map(([plan, more]) => h("div", { class: "plan-answer" }, answerLine(plan), more));
+  return [planAsks(waiting, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])),
+    planAsks(waiting, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
+      actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))),
+    ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map(answerLine)]
+    .map((shown) => h("div", { class: "plan-answer" }, shown));
 };
 
 function patterns() {
-  const text = (title, meta, cls = "row-title") => h("div", { class: "row-text" }, h("span", { class: cls }, title), h("span", { class: "row-meta" }, meta));
-  // commitSample is a short SHA in running text, which links its commit's page (commitLink in lib/format.js).
-  const commitSample = (sha) => link(sha, "#", { inSentence: true });
-  // named is a branch row's text: its name with Copy branch name, over its meta.
-  const named = (name, meta) => h("div", { class: "row-text" }, h("span", { class: "row-name" }, h("span", { class: "row-title" }, name), iconButton("copy", "Copy branch name " + name)),
-    h("span", { class: "row-meta" }, meta));
-  const annotation = (s) => h("li", { class: "annotation-row" }, statusIcon(s.tone, s.icon, s.word), h("a", { class: "row-title", href: "#" }, "ci/test"),
-    h("span", { class: "row-description" }, "412 tests passed"), machineAvatar("A job", { alone: true }),
-    h("span", { class: "row-aside" }, "1m 12s"));
-  return section("Patterns", "Rows that recur across screens, composed from the components above. Lists are rows on bg/surface inside a border/default card with radius/4xl; each row is divided by border/default.",
-    [["Commit row", ".commit-row .row-branch"], ["Annotation row", ".annotation-row"], ["Branch row", ".branch-row .row-name"], ["Archived branch row", ".archived-branch-row .row-name"], ["Repository row", ".repository-row"], ["Issue row", ".issue-row"], ["Member row", ".member-row"], ["the list", ".list .row-text .row-title .row-meta"],
-      ["Section header", ".section-header .section-header-title .section-header-description"], ["Filters", ".filters .filters-count"], ["Card/Row", ".card-row .card-row-wrapped .card-row-text .card-row-title .card-row-meta .card-row-actions .card-row-label"],
-      ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Resize handle", ".resize-handle .resize-handle-grip"],
+  return section("Patterns", "What recurs across screens, composed from the components above.",
+    [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
       ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
-      ["Drop line", "dropLineClasses"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
-      ["Swatch", ".swatches .swatch .is-chosen"], ["Pattern/File row", ".file-row .file-row-lead .file-row-text .file-row-name .file-row-meta .file-row-actions"], ["Pattern/Agent row", ".agent-row"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"], ["Pattern/Reviewer row", ".reviewer-row .principal .reviewer-row-detail"], ["Activity/Item", ".activity-list .activity-item"],
+      ["Drop line", "dropLineClasses"],
+      ["Swatch", ".swatches .swatch .is-chosen"], ["A branch beside what it brought", ".row-branch"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
-    h("ul", { class: "list" },
-      h("li", { class: "commit-row" }, personAvatar("Noa Levi", { size: 24 }), text("Hand pushes to the push worker before returning", "Noa Levi committed 12 minutes ago"),
-        h("a", { class: "row-branch", href: "#" }, icon("archive"), "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker"), h("span", { class: "row-icons" }, [annotationStatuses.successful, annotationStatuses.successful, annotationStatuses.in_progress].map((s) => statusIcon(s.tone, s.icon, s.word))),
-        h("code", { class: "row-mono" }, "9f3c2e1"), iconButton("copy", "Copy the SHA"))),
-    h("ul", { class: "list" }, Object.values(annotationStatuses).map(annotation)),
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
     h("div", { class: "specimens-row" }, [["merged", "#398"], ["success", "kfirs/website#87"], ["danger", "#412"], ["info", "#415"], ["neutral", "#416"]].map(([tone, reference]) =>
       h("a", { class: "branch-link", href: "#" }, branchStatusIcon({ tone }), reference))),
     h("div", { class: "specimens-row" }, Object.values(issueStatuses).map((s, n) => h("a", { class: "branch-link", href: "#" }, issueStatusIcon(s), "ACME-" + (42 + n)))),
     h("p", { class: "muted-paragraph" }, subjectLine("Show pushes before `git push` returns, **not** after")),
-    h("ul", { class: "list" },
-      h("li", { class: "branch-row" }, icon("git-branch"), named("feature/push-worker", "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi"), statusPill(branchStatuses.processing),
-        personAvatar("Noa Levi", { alone: true }), h("span", { class: "row-aside" }, icon("message-square", "Messages"), " 8")),
-      h("li", { class: "archived-branch-row" }, icon("archive"), named("feature/push-worker", "#412 · Archived by Arik Kfir 2 days ago · merged by Noa Levi"), statusPill(branchStatuses.merged),
-        personAvatar("Noa Levi", { alone: true }), ghostButton("Restore", { size: "xs", glyph: "archive-restore" }))),
-    h("ul", { class: "list" },
-      h("li", { class: "repository-row" }, icon("folder-git-2"), h("div", { class: "row-text" }, h("span", { class: "row-title" }, "website"),
-        h("span", { class: "row-description" }, "The project's website and its docs."), h("span", { class: "row-meta" }, "12 branches · 2 ready to merge · updated 5 minutes ago")),
-        visibilityPill("private"))),
-    h("ul", { class: "list" },
-      h("li", { class: "issue-row" }, issueStatusIcon(issueStatuses.todo), h("code", { class: "row-mono" }, "DEV-42"), h("span", { class: "row-title" }, "Issue title"),
-        pill("Git", { tone: "info" }), h("span", { class: "row-branch" }, icon("git-branch"), "feature/push-worker"), personAvatar("Noa Levi", { alone: true }))),
-    h("ul", { class: "list" },
-      h("li", { class: "member-row" }, personAvatar("Noa Levi", { size: 32 }), text("Noa Levi", "noa@example.com"), h("span", { class: "row-aside" }, "Joined Oct 2026"),
-        valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Section title"),
-      h("p", { class: "section-header-description" }, "One line on what the section holds.")), secondaryButton("Action", { glyph: "pencil" })),
+    h("a", { class: "row-branch", href: "#" }, icon("archive"), "feature/push-worker"),
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
-    h("section", { class: "card" },
-      h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", pill("Built-in")),
-        h("span", { class: "card-row-meta" }, "Everything · 2 hold it")), h("div", { class: "card-row-actions" }, ghostButton("View", { size: "xs" }))),
-      h("div", { class: "card-row", "aria-selected": "true" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Reviewer", pill("Custom", { tone: "info" })),
-        h("span", { class: "card-row-meta" }, "4 permissions · nobody holds it")), h("div", { class: "card-row-actions" }, ghostButton("Edit", { size: "xs", glyph: "pencil" }),
-        ghostButton("Delete", { size: "xs" }))),
-      h("div", { class: "card-row card-row-wrapped" }, icon("globe"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Public"),
-        h("span", { class: "card-row-meta" }, "Anyone reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public: a wrapped meta takes as many lines as it needs.")),
-        visibilityPill("public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))),
-      h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, "Organization"), h("div", { class: "card-row-picks" },
-        option(checkbox({ checked: true }), "Read the organization"), option(checkbox(), "Manage members"))),
-      h("footer", { class: "card-footer" }, secondaryButton("Discard"), primaryButton("Save"))),
-    ["success", "danger"].map((t) => h("section", { class: "card card-" + t }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, t === "success" ? "Key made" : "Danger zone")),
-      h("div", { class: "card-body" }, t === "success" ? "A card that announces a thing done, shown once." : "Steps that can't be undone."))),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
     h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
       h("div", { class: "board-cell" }, h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, epicLine("KF-70"), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, "Sign in with a passkey"),
@@ -373,34 +307,7 @@ function patterns() {
       h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, keyLink("KF-71")), h("span", { class: "issue-card-title" }, "Keep a passkey for each person"),
         h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
       h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " " + dropLineClasses.after))),
-    h("section", { class: "card" }, h("div", { class: "facts" },
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Status"), h("div", { class: "fact-value" }, valueButton([propertyIcon("status", "in_progress", 14), "In progress"], { size: "xs", menu: true }))),
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Priority"), h("div", { class: "fact-value" }, valueButton(h("span", { class: "fact-mixed" }, "Mixed"), { size: "xs", glyph: "ellipsis", menu: true }))),
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Created"), h("div", { class: "fact-value" }, "Oct 27, 2026 by Arik Kfir")),
-      h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "Name"), h("div", { class: "fact-value" }, personAvatar("Noa Levi", { size: 32 }),
-        h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, "Noa Levi"), h("span", { class: "fact-person-email" }, "noa@example.com")))),
-      h("div", { class: "fact-row fact-row-code" }, h("span", { class: "fact-label" }, "From task"), h("div", { class: "fact-value" }, "#16 · feature/push-worker")),
-      h("div", { class: "fact-row fact-row-who" }, h("span", { class: "fact-label" }, "Generated by"), h("div", { class: "fact-value" },
-        agentAvatar("Builder"), h("span", {}, "Builder"))))),
-    h("ol", { class: "list" }, h("li", { class: "event-row" }, h("span", {}, "Arik Kfir assigned Builder · moved it to In progress"), h("time", {}, "yesterday"))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
       h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
-    h("section", { class: "card" }, [["push-timeout.png", "Picture · 44 KiB · Arik Kfir, yesterday", true, true], ["push-worker.log", "Text · 1.8 MiB · Builder, 12 minutes ago", true],
-      ["customer-report.pdf", "File · 640 KiB · Arik Kfir, 2 minutes ago", false]].map(([name, meta, open, picture]) => h("div", { class: "file-row" },
-      h("span", { class: "file-row-lead" }, picture ? h("img", { src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#0d1520" d="M0 0h48v32H0z"/></svg>'), alt: "" }) : icon("file")),
-      h("div", { class: "file-row-text" }, h("a", { class: "file-row-name", href: "#" }, name), h("span", { class: "file-row-meta" }, meta)),
-      h("div", { class: "file-row-actions" }, pill(open ? "Everyone who reads this issue" : "Its own access", { glyph: open ? "users" : "lock" }),
-        open ? null : ghostButton("Open to readers", { size: "xs" }), iconButton("ellipsis", "More for " + name))))),
-    h("ul", { class: "list" }, [["Builder", "Implementing KF-57 on agent/kf-57-annotation-api", "working", "ai", "loader-circle", "Working"], ["Reviewer", "Reviews every push", "present", "ai", "eye", "Watching"],
-      ["Researcher", "Waiting for a task", "free", "neutral", "circle", "Idle"]].map(([name, does, state, tone, glyph, word]) => h("li", { class: "agent-row" }, agentAvatar(name, { size: 24, state }), text(name, does), pill(word, { tone, glyph })))),
-    agentAtWork(), h("section", { class: "card" }, h("div", { class: "card-body" }, planAnswers())),
-    h("ul", { class: "list" }, [["circle-x", "danger", "dana", true, ["Hasn’t reviewed ", commitSample("9f3c2e1")], null],
-      ["circle-alert", "warning", "Security", true, ["Changes requested on ", commitSample("9f3c2e1"), " · task #14"], "Review again"],
-      ["loader-circle", "info", "Migrations", false, ["Reviewing ", commitSample("9f3c2e1"), " · task #16"], null],
-      ["circle-pause", "neutral", "Reviewer", false, "Waiting for a member to start it · task #15", "Start review"]].map(([glyph, tone, name, required, detail, action]) =>
-      h("li", { class: "reviewer-row" }, statusIcon(tone, glyph), principal({ id: name, displayName: name, username: name.toLowerCase() }, { agent: name !== "dana" }), required ? pill("Required") : null,
-        h("span", { class: "reviewer-row-detail" }, detail), action ? ghostButton(action, { size: "xs" }) : null))),
-    h("section", { class: "card" }, h("ol", { class: "activity-list" },
-      h("li", { class: "activity-item" }, personAvatar("Noa Levi"), h("span", {}, "Noa Levi approved ", commitSample("3c9d0e2"), " on fix/sign-in-redirect"), h("time", {}, "4 min")),
-      h("li", { class: "activity-item" }, machineAvatar("deliver"), h("span", {}, "Job deliver synced environment main to ", commitSample("9f3c2e1")), h("time", {}, "1 h")))));
+    agentAtWork(), card({}, cardBody(planAnswers())));
 }
