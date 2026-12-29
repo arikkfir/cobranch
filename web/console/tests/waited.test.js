@@ -1,5 +1,5 @@
 // Tests of how long a run or a delivery waited before it began, and how long it ran then (lib/runs.js,
-// lib/environments.js, lib/delivery.js). A run in a pod waits in its queue and then for its pod, until its first step
+// lib/deliveries.js, lib/delivery.js). A run in a pod waits in its queue and then for its pod, until its first step
 // starts. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -25,7 +25,8 @@ globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
 const { began, pushRuns, ran, timesKept, tookInAll, tookInAllKept, waited, waitedThenRan } = await import("../public/assets/lib/runs.js");
 const { unfollow } = await import("../public/assets/lib/state.js");
-const { deliveryWaitedThenRan, environmentsCard } = await import("../public/assets/lib/environments.js");
+const { deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
+const { environmentsCard } = await import("../public/assets/lib/environments.js");
 const { metaLine } = await import("../public/assets/lib/delivery.js");
 
 // textOf is what an element says: its text and its children's, in order.
