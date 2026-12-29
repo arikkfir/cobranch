@@ -1,7 +1,7 @@
 // Tests of opening a message's link (#message-<id>), in the conversation pane (lib/chat.js conversation) and on the lines
 // of a branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or outdated
 // too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
-// doesn't hold says so. A file's link (#file-<n>) shows a file that Not viewed hides too. A link the address names after the pane drew moves the mark, or clears it and the notice once it
+// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
@@ -30,7 +30,6 @@ class Element {
     };
     this.listeners = [];
   }
-  get id() { return this.getAttribute("id") ?? ""; }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   removeAttribute(k) { this.attributes.delete(k); }
@@ -137,13 +136,12 @@ const { conversation, messageNodes } = await import("../public/assets/lib/chat.j
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
+const { arrive } = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
 const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
 
-// addressing sets the page's address to one with anchor hash, a new address each time; opening, to the link of message
-// id.
-let opened = 0;
-const addressing = (hash) => Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x?n=" + ++opened + hash });
+// addressing has the viewer arrive at the page's address with anchor hash; opening, at the link of message id.
+const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); arrive(); };
 const opening = (id) => addressing("#message-" + id);
 
 // shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
@@ -234,25 +232,25 @@ test("the file a message's link showed stays shown in another layout", async (t)
   }
 });
 
-test("opening a file's link shows a file the viewer's choice hides, once", async (t) => {
-  // Each file drawn is its card's classes: viewed folds it, which Not viewed hides, and linked keeps it shown.
+test("a message's link brings it into view on the lines once each time the viewer arrives at it", async (t) => {
   const cases = [
-    { name: "a file Not viewed hides", shown: "not-viewed", viewed: { "b.go": { object: "b1" } }, hash: "#file-2", want: [{ viewed: false, linked: false }, { viewed: false, linked: true }], again: { viewed: true, linked: false } },
-    { name: "a file With comments leaves out", shown: "with-comments", viewed: {}, hash: "#file-2", want: [{ viewed: false, linked: false }, { viewed: false, linked: true }], again: { viewed: false, linked: false } },
-    { name: "a file the diff doesn't have", shown: "not-viewed", viewed: { "b.go": { object: "b1" } }, hash: "#file-3", want: [{ viewed: false, linked: false }, { viewed: true, linked: false }], again: { viewed: true, linked: false } },
+    { name: "by the link again, or on Back", before: () => opening("t1m2"), want: ["About t1m2.", "About t1m2."] },
+    { name: "but not as the page draws again", before() {}, want: ["About t1m2."] },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
       pages = [[thread("t1")]];
-      viewed = c.viewed;
-      stored.set("cobranch.diff.shown", c.shown);
-      addressing(c.hash);
+      viewed = {};
+      scrolled.length = 0;
       const drawn = async () => {
-        const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
-        return all(parts, hasClass("diff-card")).map((card) => ({ viewed: card.classList.contains("diff-file-viewed"), linked: card.classList.contains("diff-file-linked") }));
+        await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+        for (let i = 0; i < 3; i++) await tick();
       };
-      assert.deepEqual(await drawn(), c.want);
-      assert.deepEqual((await drawn())[1], c.again, "drawn again");
+      opening("t1m2");
+      await drawn();
+      c.before();
+      await drawn();
+      assert.deepEqual(scrolled.map((el) => textOf(find(el, (p) => p.tagName === "p"))), c.want);
     });
   }
 });

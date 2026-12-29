@@ -21,6 +21,7 @@ import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
 import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, previewable, previewURL, sidesOf, splitSides } from "./mdview.js";
 import { popover } from "./menu.js";
+import { arrival, setOpener } from "./place.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
@@ -156,16 +157,15 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   if (progress) keepPinnedHeight(stats);
   drawAgain();
   if (threads) revealLinked(threads);
-  showNamedFile(cards);
   // With room, the Files card sits left of the cards and scrolls on its own (diff.css); without, it stands above them.
   const body = list ? besideFiles(list, cards) : d.files.length ? cards : null;
   return [stats, unread, unmarked, problem, shown ? shown.note : null, body,
     d.filesLeftOut ? h("p", { class: "diff-left-out" }, plural(d.filesLeftOut, "more file") + " changed past the 3,000 a diff shows.") : null];
 }
 
-// revealedAt is the address whose message or file a diff last showed: the page drawn again leaves the viewer where they
-// scrolled since, and the file as they folded it.
-let revealedAt = "";
+// revealedArrival is the arrival (lib/place.js) whose message a diff last brought into view: the page drawn again leaves
+// the viewer where they scrolled since.
+let revealedArrival = null;
 
 // showLinked shows card, the file a link leads to, unfolded, when Viewed folds it or the shown files leave it out.
 function showLinked(card) {
@@ -173,27 +173,18 @@ function showLinked(card) {
   card.classList.add("diff-file-linked");
 }
 
-// showNamedFile shows the file among cards that the page's address names (#file-<n>). The page goes to it by itself
-// (lib/place.js).
-function showNamedFile(cards) {
-  const card = revealedAt === location.href ? null : [...cards.children].find((c) => "#" + c.id === location.hash);
-  if (!card) return;
-  revealedAt = location.href;
-  showLinked(card);
-}
-
 // revealLinked brings the message the page's address names into view, when threads (lib/diffthreads.js) hold it, once
 // the page shows the diff: it unfolds the file's card, which Viewed folds or the shown files leave out, and shows a Markdown
 // file's lines in place of its Preview. Until then each frame looks again, for up to two seconds.
 function revealLinked(threads, frames = 120) {
-  if (!linkedMessage() || revealedAt === location.href || !threads.linked()) return;
+  if (!linkedMessage() || revealedArrival === arrival || !threads.linked()) return;
   requestAnimationFrame(() => {
     const el = threads.linked();
     if (!el || !el.isConnected) {
       if (frames) revealLinked(threads, frames - 1);
       return;
     }
-    revealedAt = location.href;
+    revealedArrival = arrival;
     const card = el.closest(".diff-card");
     showLinked(card);
     if (card.querySelector(".diff-source")?.hidden) card.querySelector(".diff-view").show("source");
@@ -445,12 +436,14 @@ function viewedBox(f, card, header, marks) {
 }
 
 // foldButton is a file's Collapse button, first in its card's header: chevron-down while card shows the file's change,
-// chevron-right while it is folded to its header. Pressing it folds card, or expands it, and keeps which in folds.
+// chevron-right while it is folded to its header. Pressing it folds card, or expands it, and keeps which in folds. A link
+// to the file expands it as a press does.
 function foldButton(f, card, folds) {
-  const button = iconButton("chevron-down", "Collapse " + f.path, { onclick: () => {
-    folds.set(f.path, !folds.has(f.path));
+  const fold = (on) => {
+    folds.set(f.path, on);
     paint();
-  } });
+  };
+  const button = iconButton("chevron-down", "Collapse " + f.path, { onclick: () => fold(!folds.has(f.path)) });
   const paint = () => {
     const folded = folds.has(f.path);
     const word = folded ? "Expand" : "Collapse";
@@ -459,6 +452,7 @@ function foldButton(f, card, folds) {
     setIcon(button, folded ? "chevron-right" : "chevron-down", word + " " + f.path, word);
   };
   paint();
+  setOpener(card, () => fold(false));
   return button;
 }
 
@@ -502,6 +496,7 @@ function changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds, e
   // already shows the whole file, or shows no lines.
   const full = fullButton || noFullFileButton(f);
   if (folds) header.prepend(foldButton(f, card, folds));
+  else setOpener(card, () => showLinked(card));
   if (preview) header.append(...viewSwitch(f, d, preview, card, [source, full], { threads, drafting }, layout));
   header.append(full, more);
   if (marks) header.append(viewedBox(f, card, header, marks));

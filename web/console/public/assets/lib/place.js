@@ -25,6 +25,11 @@ let page = null;
 // stopWatching lets go of the page that is going to its part.
 let stopWatching = () => {};
 
+// openers holds what shows a part that its page may hide or fold, by the part.
+const openers = new WeakMap();
+// setOpener has open run as the page first goes to part.
+export const setOpener = (part, open) => openers.set(part, open);
+
 const addressOfPage = () => location.pathname + location.search;
 
 // arrive says that the reader moved to the address shown, whose page isn't drawn yet: the one before it, which may still
@@ -65,6 +70,7 @@ export function openAtPlace(main) {
     const named = partOf(main);
     if (!named) return;
     if (named !== part) {
+      openers.get(named)?.();
       // Watching the part too has it looked at again in the same frame, after what sizes itself above it, as a diff's
       // pinned row does (lib/diff.js keepPinnedHeight).
       sizes.observe(named);
