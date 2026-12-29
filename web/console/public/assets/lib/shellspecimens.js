@@ -7,7 +7,7 @@ import { states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { choicesButton, menu, menuDivider, menuGroup, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
-import { crumbTrail, island, islandMenu, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "./ui/shell.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // latest is what a menu holds of its latest of kind: rows, filled, or what stands in their place while they are "loading",
@@ -50,8 +50,9 @@ const viewer = { name: "Olivia Owner", rows: accountRows };
 const places = [{ name: "Today", glyph: "house" }, { name: "Issues", glyph: "circle-dot", rows: () => issueRows() }, { name: "Repositories", glyph: "folder-git-2", rows: () => repositoryRows() }, { name: "Agents", glyph: "bot", rows: () => agentRows() },
   { name: "Artifacts", glyph: "file", rows: () => artifactRows() }].map((place) => ({ ...place, href: "#" + place.name.toLowerCase() }));
 const without = (name) => places.filter((place) => place.name !== name);
-const outside = { conversation: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
+const outside = { search: null, conversation: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
 const conversation = (attrs) => iconButton("message-square", "Conversation", { size: 36, "aria-pressed": "false", ...attrs });
+const search = (attrs) => islandSearch("⌘K", attrs), phoneSearch = () => iconButton("search", "Search", { size: 36 });
 
 // boxed holds specimens in a box of class name, whose links lead nowhere.
 const boxed = (name, ...specimens) => h("div", { class: name, onclick: (e) => {
@@ -64,7 +65,7 @@ const over = (shell, { class: name = "", page = null } = {}) => h("div", { class
 
 // around is the island as held holds it, where the rest is as usual, and with state, one that place, by its href, holds.
 function around(held, { place, state, ...box } = {}) {
-  const { el } = island({ homeHref: "#", conversation: conversation(), organization, places, currentHref: "#today", viewer, ...held });
+  const { el } = island({ homeHref: "#", search: search(), conversation: conversation(), organization, places, currentHref: "#today", viewer, ...held });
   const link = place && el.querySelector(`[href="${place}"]`);
   if (state) link.dataset.held = state;
   else link?.setAttribute("aria-expanded", "true");
@@ -78,7 +79,7 @@ const named = (state) => {
   else if (state) button.dataset.held = state;
   return button;
 };
-const header = (held) => over(phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
+const header = (held) => over(phoneHeader({ homeHref: "#", search: phoneSearch(), conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
 const visitor = { conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } };
 const phonePlaces = without("Artifacts");
 // bar is the Phone bar at currentHref, and with place, by its href, its menu open.
@@ -120,7 +121,7 @@ function inUse(build, shown) {
   });
   return standing.el;
 }
-const phoneInUse = () => [phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer }).el, h("div", { class: "app-phone-foot" }, inUse(phoneBar, phonePlaces))];
+const phoneInUse = () => [phoneHeader({ homeHref: "#", search: phoneSearch(), conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer }).el, h("div", { class: "app-phone-foot" }, inUse(phoneBar, phonePlaces))];
 
 const longName = "Acme International Holdings and Sons";
 const copyButton = () => iconButton("copy", "Copy the issue’s key", { size: 24 });
@@ -129,8 +130,8 @@ const everyState = (name, rows) => [name, menusOf(...["filled", "loading", "fail
 
 // shellSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const shellSpecimens = (section) => [
-  section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. The conversation’s button leaves its room empty on a page without one, so that the island is as wide on every page. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place.",
-    [["Island", "island()"], ["Island organization", "island({ organization })"]],
+  section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. Search opens the Palette, and is its icon alone in a window under 1024. The conversation’s button leaves its room empty on a page without one, so that the island is as wide on every page. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place.",
+    [["Island", "island()"], ["Island organization", "island({ organization })"], ["Island search", "islandSearch()"]],
     states(["Without a conversation", around({ conversation: null })], ["Conversation, closed", around()], ["Conversation, open", around({ conversation: conversation({ "aria-pressed": "true" }) })], ["No conversation here", around({ conversation: conversation({ hidden: true }) })],
       ["A long name", around({ organization: { name: longName, rows: organizationRows } })], ["Without Agents", around({ places: without("Agents") })], ["A place, hovered", around({}, { place: "#issues", state: "hover" })],
       ["A place, pressed", around({}, { place: "#issues", state: "pressed" })], ["A place, focused", around({}, { place: "#issues", state: "focus" })], ["A place, its menu open", around({}, { place: "#issues" })],
@@ -138,8 +139,8 @@ export const shellSpecimens = (section) => [
       ["A visitor", around({ conversation: null, organization: { name: "Acme" }, places: [{ name: "Repositories", href: "#repositories" }], currentHref: "#repositories", viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })],
       ["Signed out", around({ ...outside, organization: { name: "Cobranch" }, viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })], ["In no organization", around({ ...outside, organization: { name: "Cobranch", rows: newOrganization } })],
       ["1024 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-1024" })], ["768 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-768" })],
-      ["Island organization", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus", "open"].map(named))]),
-    over(inUse((held) => island({ homeHref: "#", conversation: conversation(), ...held }), places), { page: page() })),
+      ["Island organization", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus", "open"].map(named))], ["Island search", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus"].map((state) => search({ "data-held": state })))]),
+    over(inUse((held) => island({ homeHref: "#", search: search(), conversation: conversation(), ...held }), places), { page: page() })),
   section("Island menu", "What a name on the island opens: a Menu, 12 under it. A place’s is centred on its name, 320 wide in every state, so that it stays where it is as it fills, and at most 480 high, where it scrolls. Its first row leads to the place. It shows its latest at once where it knows them, and says so while they load, when they fail and when there are none. The organization’s starts at its name, and the account’s ends at the avatar.",
     [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows()"], ["Of=Organization, Of=Account", "organizationChoice() menuSetting()"]],
     states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))])),

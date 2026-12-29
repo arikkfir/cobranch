@@ -3,7 +3,7 @@
 // they are given and know no page: lib/menu.js says how a menu opens, and the shell what its rows are.
 //
 // The island and the phone's bars stand as the page changes. Each builder answers el, and show, which is told each time all
-// that holds now but what is the builder's alone (homeHref, conversation), and draws again only what changed. An
+// that holds now but what is the builder's alone (homeHref, search, conversation), and draws again only what changed. An
 // organization is { name, rows }, without rows where it opens no menu, as while signed out. A place is { name, href, glyph,
 // rows }, a link to its page whose menu opens beside it, or without rows a link alone. A viewer is { name, rows }, or,
 // signed out, { signInHref, onSignIn }, whose onSignIn hears the press. Every rows answers a menu's rows as it opens, and is given what has it asked again while the
@@ -17,7 +17,7 @@ import { ghostButton, iconButton, primaryButton, valueButton } from "./actions.j
 import { cutWords } from "./containers.js";
 import { menu, menuButton, menuGroup, menuItem, menuNote, moreButton } from "./overlay.js";
 import { agentAvatar, initialsOf, personAvatar } from "./people.js";
-import { statusWord } from "./status.js";
+import { key, statusWord } from "./status.js";
 
 // opening is how the island's menus open: on a hover too, 12 under the name, and at most 480 high. placeOpening is how a
 // place's does: centred on its name, and an Island menu.
@@ -72,6 +72,10 @@ const viewerPart = (viewer, { avatarSize, signInSize }) => ["viewer", viewer, ({
 // roomOf is the room of conversation, the button that opens the page's, where there is one.
 const roomOf = (conversation) => (conversation ? h("div", { class: "island-room" }, conversation) : null);
 
+// islandSearch is the island's Search, which opens what finds a thing by its name, with its shortcut, the Key keyName; a
+// narrow island has its icon alone.
+export const islandSearch = (keyName, attrs) => ghostButton([h("span", { class: "island-search-words" }, "Search"), key(keyName, { class: "island-search-words" })], { size: "s", glyph: "search", class: "island-search", "aria-label": "Search", ...attrs });
+
 // placesIn answers what has el hold places, each by what link draws for it, and marks the one at currentHref, if any.
 function placesIn(el, link) {
   const showPlaces = standing(el);
@@ -89,12 +93,12 @@ function placesIn(el, link) {
 
 const divider = () => h("hr", { class: "island-divider" });
 
-// island is the Island: organization's name beside the mark, places, the one at currentHref the current one, and viewer.
-// conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
+// island is the Island: organization's name beside the mark, places, the one at currentHref the current one, search and
+// viewer. search is an islandSearch, which hides with its divider where there is nothing to find, and conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
 // none; homeHref is where the mark leads.
-export function island({ homeHref, conversation, ...held }) {
+export function island({ homeHref, search, conversation, ...held }) {
   const start = h("div", { class: "island-start" }), nav = h("nav", { class: "island-places", "aria-label": "Places" }), end = h("div", { class: "island-end" });
-  const el = h("header", { class: "island" }, start, divider(), nav, roomOf(conversation), end);
+  const el = h("header", { class: "island" }, start, divider(), nav, search ? [divider(), search] : null, roomOf(conversation), end);
   const showStart = standing(start), showPlaces = placesIn(nav, ({ name }, attrs) => ghostButton(name, { size: "m", ...attrs })), showEnd = standing(end);
   const show = ({ organization, places, currentHref, viewer }) => {
     const isSignedOut = Boolean(viewer.signInHref);
@@ -109,19 +113,20 @@ export function island({ homeHref, conversation, ...held }) {
 
 // phoneHeader is the Phone header: the island's ends, or, on a page inside a place, the way back to parent, { name, href },
 // and what else can be done on the page, which more answers the rows of. Whoever is signed out keeps Sign in there, which
-// returns to the page. conversation and homeHref are as the island's.
-export function phoneHeader({ homeHref, conversation, ...held }) {
+// returns to the page. search is the Icon button of 36 that does what the island's does. conversation and homeHref are as
+// the island's.
+export function phoneHeader({ homeHref, search, conversation, ...held }) {
   const start = h("div", { class: "island-start" }), end = h("div", { class: "island-end" }), el = h("header", { class: "phone-header" });
-  const room = roomOf(conversation), roomPart = room && ["room", null, () => room];
+  const room = roomOf(conversation), roomPart = room && ["room", null, () => room], searchPart = search && ["search", null, () => search];
   const showStart = standing(start), showEnd = standing(end), showParts = standing(el);
   const show = ({ organization, viewer, parent, more }) => {
     showStart(startOf(homeHref, organization));
     showEnd([viewerPart(viewer, { avatarSize: 36, signInSize: "m" })]);
     showParts(parent ? [
       ["back", parent, ({ name, href }) => iconButton("arrow-left", "Back to " + name, { type: "outlined", size: 36, href, "data-nav": "" })],
-      ["parent", parent.name, (name) => h("span", { class: "phone-header-parent" }, name)], roomPart, viewer.signInHref && ["end", null, () => end],
+      ["parent", parent.name, (name) => h("span", { class: "phone-header-parent" }, name)], searchPart, roomPart, viewer.signInHref && ["end", null, () => end],
       more && ["more", more, (_, latest) => moreButton("More", (redraw) => latest()(redraw), { type: "soft", size: 36 })],
-    ] : [["start", null, () => start], roomPart, ["end", null, () => end]]);
+    ] : [["start", null, () => start], searchPart, roomPart, ["end", null, () => end]]);
   };
   show(held);
   return { el, show };

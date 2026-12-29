@@ -2,13 +2,22 @@
 
 const mac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
 
-// paneKey is whether key event e is the conversation's shortcut: ⌘J on a Mac, Ctrl+J elsewhere, and no other
-// modifier, so that Ctrl+J on a Mac still breaks a line in a field.
-export const paneKey = (e, onMac = mac()) => (e.key || "").toLowerCase() === "j" && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;
+// withCommand is whether key event e is key held with ⌘ on a Mac, with Ctrl elsewhere, and with no other modifier, so that
+// what Ctrl does in a field on a Mac stays as it is.
+const withCommand = (e, key, onMac) => (e.key || "").toLowerCase() === key && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;
+
+// paneKey is whether key event e is the conversation's shortcut: ⌘J on a Mac, Ctrl+J elsewhere.
+export const paneKey = (e, onMac = mac()) => withCommand(e, "j", onMac);
 
 // paneKeyName is the shortcut as a title says it, and paneKeyARIA as aria-keyshortcuts names it.
 export const paneKeyName = (onMac = mac()) => (onMac ? "⌘J" : "Ctrl+J");
 export const paneKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
+
+// paletteKey is whether key event e is the palette's shortcut, ⌘K on a Mac and Ctrl+K elsewhere; paletteKeyName is it as a
+// Key and a title say it, and paletteKeyARIA as aria-keyshortcuts names it.
+export const paletteKey = (e, onMac = mac()) => withCommand(e, "k", onMac);
+export const paletteKeyName = (onMac = mac()) => (onMac ? "⌘K" : "Ctrl+K");
+export const paletteKeyARIA = (onMac = mac()) => (onMac ? "Meta+K" : "Control+K");
 
 // togglePane answers key event e when it is the conversation's shortcut, pressed once, on a page that shows toggle, one of the
 // conversation's: it opens or closes pane, which holds it, with setOpen, and closing from inside it hands the focus to the toggle, which

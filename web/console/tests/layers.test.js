@@ -23,6 +23,11 @@ test("every z-index is a step of the ladder", () => {
   assert.deepEqual(others, ["ui/document.css: -1"]);
 });
 
+test("the palette stands in the ask bar's place, which it hides, on a phone too", () => {
+  const hidden = rulesOf(sourceOf("lib/shell.css")).filter(({ declarations }) => declarations.visibility === "hidden").map(({ selectorText }) => selectorText);
+  for (const selector of [".app-body:has(> .app-palette:not([hidden])) > .app-ask-bar", ".app:has(.app-palette:not([hidden])) .app-phone-foot"]) assert.ok(hidden.some((one) => one.includes(selector)), selector);
+});
+
 test("what lies over what", async (t) => {
   // indexOf is the step of the rule whose selector is exactly selector, wherever it is.
   const indexOf = (selector) => layerIndex[layered.find(({ selectorText }) => selectorText === selector).layer];
@@ -31,9 +36,11 @@ test("what lies over what", async (t) => {
     { name: "the way past the island over it", over: ".app-skip", under: ".island, .phone-header" },
     { name: "the ask bar over what a page opens over itself", over: ".app-ask-bar", under: ".issue-panel" },
     { name: "the conversation over the ask bar", over: ".app-conversation", under: ".app-ask-bar" },
+    { name: "the palette over the conversation", over: ".app-palette", under: ".app-conversation" },
     ...[".island, .phone-header", ".app-phone-foot"].flatMap((bars) => [
       { name: bars + " over what a page pins under them", over: bars, under: ".diff-stats-pinned" },
       { name: bars + " over the conversation", over: bars, under: ".app-conversation" },
+      { name: "the palette over " + bars, over: ".app-palette", under: bars },
       { name: "a menu over " + bars, over: ".app-popover", under: bars },
     ]),
     { name: "the page's progress line over a menu", over: ".app-page-progress", under: ".app-popover" },

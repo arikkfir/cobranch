@@ -9,12 +9,13 @@ import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { card, cardBody, cardFootnote, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, hero, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel,
   panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "../public/assets/lib/ui/containers.js";
-import { askBar, askBarNotice, askButton } from "../public/assets/lib/ui/askbar.js";
+import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, fieldRow, formField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, switchControl, textArea, textField,
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import * as overlay from "../public/assets/lib/ui/overlay.js";
+import { palette, paletteBranchRow, paletteRow } from "../public/assets/lib/ui/palette.js";
 import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 import * as shell from "../public/assets/lib/ui/shell.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
@@ -143,7 +144,7 @@ test("only what is an agent's, or an agent does, is violet", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell and drawnAskBar are what the builders
+// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell, drawnAskBar and drawnPalette are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, facets, tile, filterChip, showBusy } = actions;
@@ -216,8 +217,8 @@ function drawnOverlays() {
     filesMenu(fileItem("web/app.js", [4])), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
 }
 function drawnShell() {
-  const { crumbTrail, island, islandMenu, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;
-  const rows = () => [], held = { homeHref: "/", conversation: "Conversation", organization: { name: "Acme", rows }, places: [{ name: "Issues", href: "/issues", glyph: "circle-dot", rows }], currentHref: null, viewer: { name: "Noa Levi", rows } };
+  const { crumbTrail, island, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;
+  const rows = () => [], held = { homeHref: "/", search: islandSearch("⌘K"), conversation: "Conversation", organization: { name: "Acme", rows }, places: [{ name: "Issues", href: "/issues", glyph: "circle-dot", rows }], currentHref: null, viewer: { name: "Noa Levi", rows } };
   const signedOut = { ...held, organization: { name: "Acme" }, viewer: { signInHref: "/sign-in" } };
   return [...[held, signedOut].flatMap((now) => [island(now).el, phoneHeader(now).el]), phoneHeader({ ...held, parent: { name: "Issues", href: "/issues" }, more: rows }).el, phoneBar(held).el,
     islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), ["loading", "failed"].map((state) => latestRows("issues", [], { state }))]),
@@ -227,7 +228,12 @@ function drawnAskBar() {
   const { composer, composerSend, composerText, showAsked } = conversation;
   const asks = composer(composerText("Ask", "Ask"), { end: [composerSend("Ask", 40)] });
   showAsked(asks, "Builder", () => {});
-  return [askBar(asks, { readers: { thing: "this branch", name: "#419", words: "everyone who reads it" }, isAsking: true, close() {} }), askBarNotice("It didn’t send.", () => {}), askButton()];
+  return [askBar(asks, { readers: { thing: "this branch", name: "#419", words: "everyone who reads it" }, isAsking: true, close() {}, search: askBarSearch("⌘K") }), askBarNotice("It didn’t send.", () => {}), askButton()];
+}
+function drawnPalette() {
+  const { el, show } = palette({ placeholder: "Jump to", close() {} });
+  show({ heading: "Jump to", rows: [paletteRow("api", { stands: "Repository" }), paletteBranchRow("a", 1, { stands: "Blocked", isBlocked: true })], notes: ["Reading…"] });
+  return [el];
 }
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
@@ -236,7 +242,7 @@ function drawnAskBar() {
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
   ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
-  ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css"]]]) {
+  ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());

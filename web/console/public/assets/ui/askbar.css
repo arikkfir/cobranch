@@ -13,12 +13,15 @@
 .ask-bar .composer-field { align-self: center; min-width: 40%; } /* however long the names beside the words */
 .ask-bar .composer-text { font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
 @media (max-height: 640px) { .ask-bar .composer-text { max-height: calc(4lh + 2 * var(--space-8)); } } /* so that the agents have room over it */
+.ask-bar .composer-end { gap: var(--space-12); }
 .ask-bar .composer-send { margin: 0; }
 .ask-bar .composer-asked { display: flex; align-items: center; flex: 0 1 auto; align-self: flex-start; max-width: 30%; height: var(--size-control-lg); padding: 0; }
 .ask-bar-lead { display: flex; align-items: center; align-self: flex-start; flex: 0 1 auto; gap: var(--space-12); min-width: 0; max-width: 50%; height: var(--size-control-lg); color: var(--color-fg-muted); }
 .ask-bar-lead > .icon svg { width: 18px; height: 18px; }
 .ask-bar-lead-agent > .icon { color: var(--color-status-ai-fg); }
 .ask-bar-close { display: none; }
+.ask-bar-search { flex: none; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; cursor: pointer; }
+.ask-bar-search:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 /* Why something didn't go stands on the surface, since a notice's tint lets the page through. */
 .ask-bar-notice { border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
 
@@ -35,6 +38,7 @@
   .ask-bar-lead { grid-area: lead; align-self: center; max-width: none; height: auto; }
   .ask-bar-lead > .icon { display: none; }
   .ask-bar-close { display: inline-flex; grid-area: close; justify-self: end; }
+  .ask-bar-search { display: none; }
   .ask-bar .composer-asked { grid-area: asked; max-width: none; height: auto; padding-top: var(--space-4); }
   .ask-bar .composer-field { grid-area: field; align-self: end; min-width: 0; margin-top: var(--space-4); }
   .ask-bar .composer-end { grid-area: end; align-self: end; }

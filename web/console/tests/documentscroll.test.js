@@ -21,7 +21,7 @@ test("the shell says once what it covers of the window, on its own pages alone",
     assert.deepEqual(setters(property).filter((selector) => property !== "scroll-padding-block" || selector.startsWith("html")), want, property);
   }
   const measuring = rules.filter(({ path, cssText }) => path !== "ui/shell.css" && path !== "pages/help.css" && /var\(--(island|phone|ask-bar)-/.test(cssText)).map(({ selectorText }) => selectorText);
-  assert.deepEqual([...new Set(measuring)], [shellPages, signedOut, phone, asked, ".app-ask-bar", ".app-phone-foot"], "whoever else needs a bar's height goes by what it covers");
+  assert.deepEqual([...new Set(measuring)], [shellPages, signedOut, phone, asked, ".app-ask-bar", ".app-palette", ".app-phone-foot"], "whoever else needs a bar's height goes by what it covers");
 });
 
 test("the shell says once how wide a page is, and no page goes past it", () => {
@@ -40,7 +40,7 @@ test("what stays in the window as the page scrolls goes by what the shell covers
 
 // A sticky part moves with the page as far as a browser that brings its focused control into view can tell.
 test("the focus moving into the shell leaves the page where it is", async (t) => {
-  for (const selector of [".app-skip", ".island, .phone-header", ".app-ask-bar", ".app-phone-foot", ".app-conversation"]) {
+  for (const selector of [".app-skip", ".island, .phone-header", ".app-ask-bar", ".app-palette", ".app-phone-foot", ".app-conversation"]) {
     await t.test(selector, () => {
       const positions = rules.filter(({ selectorText, declarations }) => selectorText === selector && "position" in declarations).map(({ declarations }) => declarations.position);
       assert.deepEqual(positions, ["fixed"]);
@@ -66,7 +66,7 @@ test("the page leaves the conversation its room beside it on a screen, and none 
 test("what is over the page isn't on its print", () => {
   const unprinted = ["ui/shell.css", "lib/shell.css"].flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print"))
     .flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1))).filter(({ declarations }) => declarations.display === "none").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(unprinted, [".island", ".phone-header", ".app-ask-bar", ".app-phone-foot", ".app-conversation", ".app-popover"]);
+  assert.deepEqual(unprinted, [".island", ".phone-header", ".app-ask-bar", ".app-palette", ".app-phone-foot", ".app-conversation", ".app-popover"]);
 });
 
 // printed are the rules for paper alone.

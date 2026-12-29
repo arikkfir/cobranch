@@ -30,7 +30,7 @@ function contrast(...colours) {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-const sheets = { actions: rulesOf(sourceOf("ui/actions.css")), containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")), shell: rulesOf(sourceOf("ui/shell.css")), askBar: rulesOf(sourceOf("ui/askbar.css")) };
+const sheets = { actions: rulesOf(sourceOf("ui/actions.css")), containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")), shell: rulesOf(sourceOf("ui/shell.css")), askBar: rulesOf(sourceOf("ui/askbar.css")), palette: rulesOf(sourceOf("ui/palette.css")) };
 
 // tokenOf is the token that a rule of sheet, by its selector, gives property, alone or in a gradient of nothing else; for
 // one that inherits it, the token of around, the rule of what the element stands in.
@@ -202,7 +202,8 @@ test("what is written on glass passes AA whatever scrolls under it, and so does 
   }
 });
 
-test("the ask bar's words, which lie over any page, pass AA on its ground, and so do its icons", async (t) => {
+test("the words of the ask bar and of the palette, which lie over any page, pass AA on their grounds, and so do their icons", async (t) => {
+  const field = ["palette", ".palette-field", "background"], results = ["palette", ".palette-results", "background"];
   const bar = ["askBar", ".ask-bar > .composer", "background"], mark = ["askBar", ".ask-bar-mark", "background"], button = ["askBar", ".ask-button", "background"];
   const cases = [
     { name: "who reads", text: ["askBar", ".ask-bar-mark", "color"], ground: mark },
@@ -210,6 +211,10 @@ test("the ask bar's words, which lie over any page, pass AA on its ground, and s
     { name: "the sparkles", text: ["askBar", ".ask-bar-lead-agent > .icon", "color"], ground: bar, needs: 3 },
     { name: "the icon of who writes to people alone", text: ["askBar", ".ask-bar-lead", "color"], ground: bar, needs: 3 },
     { name: "a phone's button", text: ["askBar", ".ask-button", "color"], ground: button, needs: 3 },
+    { name: "what is typed to jump to", text: ["palette", ".palette-text", "color"], ground: field },
+    { name: "what may be typed there", text: ["palette", ".palette-text::placeholder", "color"], ground: field },
+    { name: "the magnifier", text: ["palette", ".palette-field > .icon", "color"], ground: field, needs: 3 },
+    { name: "a branch that is blocked", text: ["palette", ".palette-blocked", "color"], ground: results },
   ];
   for (const { name, text, ground, needs = 4.5 } of cases) {
     for (const [themeName, theme] of Object.entries({ light, dark })) {
@@ -226,4 +231,6 @@ test("the ask bar's words, which lie over any page, pass AA on its ground, and s
 test("what has the focus is told in the colours that a viewer sets, which draw no shadow", () => {
   const [forced] = blocksOf(sourceOf("console.css")).filter((block) => block.startsWith("@media (forced-colors: active)"));
   assert.match(forced, /:focus-visible:not\(h1, main\) \{ outline: 2px solid Highlight !important; \}/);
+  const [marked] = blocksOf(sourceOf("ui/overlay.css")).filter((block) => block.startsWith("@media (forced-colors: active)"));
+  assert.match(marked, /\.menu-item\[aria-selected="true"\] \{ outline: 2px solid Highlight;/, "nor a ground, under the row that a field's Enter takes");
 });

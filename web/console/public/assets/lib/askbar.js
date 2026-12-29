@@ -11,6 +11,7 @@ import { goneOf, threadBoard } from "./chat.js";
 import { enterThread, setAskBar } from "./conversationhost.js";
 import { h, putChildren } from "./dom.js";
 import { closeMenuIn } from "./menu.js";
+import { barSearchButton } from "./palette.js";
 import { endShows, scrollTop, showEnd } from "./scroll.js";
 import { askBar, askBarNotice, askButton } from "./ui/askbar.js";
 
@@ -128,7 +129,7 @@ function draw(s, drafts) {
         return api("POST", s.chat + "/threads", { body, ...asked });
       }, (err, isBack) => (isBack === undefined ? say(err.message, s, true) : unsent(s, err, isBack)));
     for (const type of ["input", "submit"]) form.addEventListener(type, () => { if (failed) changed(() => { failed = null; }); });
-    drawn = { key: s.key, hint, bar: askBar(form, { readers: s.readers, isAsking, close, class: "app-ask-bar-composer" }), fill, text, stop: signal };
+    drawn = { key: s.key, hint, bar: askBar(form, { readers: s.readers, isAsking, close, search: barSearchButton(), class: "app-ask-bar-composer" }), fill, text, stop: signal };
   });
 }
 

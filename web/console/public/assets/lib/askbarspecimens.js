@@ -6,7 +6,7 @@ import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { states } from "./specimens.js";
 import { showBusy } from "./ui/actions.js";
-import { askBar, askBarMark, askBarNotice, askButton } from "./ui/askbar.js";
+import { askBar, askBarMark, askBarNotice, askBarSearch, askButton } from "./ui/askbar.js";
 import { composer, composerSend, composerText, showAsked } from "./ui/conversation.js";
 
 const branch = { thing: "this branch", name: "#419", words: "everyone who reads it" };
@@ -22,14 +22,14 @@ function bar(value = "", { asked = null, held = null, busy = false, placeholder 
   if (asked) showAsked(form, asked, () => {});
   if (busy) showBusy(send);
   if (value) requestAnimationFrame(() => text.dispatchEvent(new Event("input"))); // the browser knows how high the words are once they are on the page
-  return askBar(form, { readers: branch, isAsking, close() {} });
+  return askBar(form, { readers: branch, isAsking, close() {}, search: askBarSearch("⌘K") });
 }
 const onPhone = (...specimen) => h("div", { class: "specimens-ask-phone" }, bar(...specimen));
 
 // askBarSpecimens are the sections of the bar on the page, each as section(title, says, names, ...specimens) lays one out.
 export const askBarSpecimens = (section) => [
   section("Ask bar", "The composer at the foot of every page of an organization, while the page’s conversation doesn’t show. Its mark says who reads what is written, in every state. Sent with no agent picked, it asks which. On a phone a round button opens it, in the place of the bar of places.",
-    [["Ask bar", "askBar()"], ["Ask bar mark", "askBarMark()"], ["Ask button", "askButton()"]],
+    [["Ask bar", "askBar()"], ["Ask bar’s key", "askBarSearch()"], ["Ask bar mark", "askBarMark()"], ["Ask button", "askButton()"]],
     states(["At rest", bar()], ["Focus", bar("", { held: "focus" })], ["Words", bar(words, { held: "focus" })], ["Many lines", bar(words + "\n\nA client that returns early shows the old status, and nobody can tell why.")],
       ["Asks an agent", bar(words, { asked: "Builder" })], ["Sending", bar(words, { asked: "Builder", busy: true })],
       ["Didn’t send", askBarNotice("It didn’t send: Cobranch doesn’t answer. Your words are still here.", () => {}), bar(words, { asked: "Builder" })],

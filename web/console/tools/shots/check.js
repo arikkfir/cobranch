@@ -19,6 +19,8 @@ const undrawnPagesLimit = 8;
 const shellPath = "/help";
 // The keys that open and close the conversation of a page that has one.
 const conversationKeys = "ControlOrMeta+j";
+// The keys that open the palette, on a page of an organization.
+const paletteKeys = "ControlOrMeta+k";
 // The widths of the window, in pixels, at which no page may scroll sideways, and the shell is the one for them: 1440 and
 // 390, which the design draws, 1101, the narrowest with a conversation beside the page, 1024, 768 and 767, the narrowest that isn't a phone's and the widest that is,
 // and 360, a small phone's.
@@ -132,7 +134,7 @@ function misplacedParts(isPhone) {
 }
 
 // shellHoldings answers the API's paths of the requests that the shell on page holds open, as heldPaths does: with its
-// menus closed, then with each open, by the name of what opens it.
+// menus closed, then with each open, by the name of what opens it, and with the palette open, where the shell has an organization.
 async function shellHoldings(page, heldPaths) {
   const holdings = [["its menus closed", await heldPaths()]];
   for (const opener of await page.locator('.app-wide [aria-haspopup="menu"]').all()) {
@@ -140,6 +142,11 @@ async function shellHoldings(page, heldPaths) {
     holdings.push([`the menu of ${await opener.getAttribute("aria-label") ?? await opener.innerText()} open`, await heldPaths()]);
     await page.keyboard.press("Escape");
   }
+  if (!await page.getByRole("banner").getByRole("button", { name: "Search" }).isVisible()) return holdings;
+  await page.keyboard.press(paletteKeys);
+  await page.getByRole("dialog", { name: "Jump to" }).getByRole("option").first().waitFor();
+  holdings.push(["the palette open", await heldPaths()]);
+  await page.keyboard.press("Escape");
   return holdings;
 }
 
