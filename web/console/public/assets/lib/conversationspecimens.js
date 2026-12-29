@@ -7,7 +7,7 @@ import { markCode } from "./codemarks.js";
 import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { principal } from "./principal.js";
-import { states } from "./specimens.js";
+import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy } from "./ui/actions.js";
 import { diffThread, diffThreads } from "./ui/code.js";
 import { card } from "./ui/containers.js";
@@ -100,13 +100,12 @@ function talking(threads, older = null) {
   return conversationFrame([], conversationMessages(older, list), writing("", [composerAsk()]));
 }
 
-// conversationSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one
-// out.
-export const conversationSpecimens = (section) => [
+// conversationSpecimens are the family's sections on the page.
+export const conversationSpecimens = () => [
   section("Messages", "What people and agents say, and what Cobranch says of an answer. A message's actions show while the pointer or the focus is on it, and one on a line of a change is a size smaller.",
     [["Mention", "asMention()"], ["Message body", "messageBody()"], ["Message", "message() markLinked() messageAsked() messageDeleted() messageForm()"], ["Artifact card", "artifactCard()"], ["Answering", "answering()"],
       ["Status reply", "statusReply()"]],
-    states(["Mention", ground(mentioned(builder), mentioned(noa))], ...Object.entries(blocks()).map(([name, block]) => [name, ground(messageBody(block))]),
+    () => [states(["Mention", ground(mentioned(builder), mentioned(noa))], ...Object.entries(blocks()).map(([name, block]) => [name, ground(messageBody(block))]),
       ["Diagram", ground(messageBody(diagramOf("flowchart LR\n  A[Graph] --> B[Answer]")))]),
     states(["Person", ground(said(noa, "yesterday", push))], ["Agent", ground(done())], ["Pointed at", ground(said(noa, "yesterday", push, { actions: actions(), "data-held": "hover" }))], ["Linked", ground(linked(said(noa, "yesterday", push)))],
       ["Edited", ground(said(noa, "yesterday", push, { edited: "Edited 12 December 2026 at 15:40" }))], ["Being edited", ground(editedMessage())],
@@ -123,17 +122,17 @@ export const conversationSpecimens = (section) => [
       ["Failed", ground(failed())],
       ["Cancelled", ground(statusReply("cancelled", [principal(builder), " won't answer: task ", link("#212", "#", { inSentence: true }), " was cancelled by ", principal(noa), "."], h("time", {}, "2 minutes ago")))],
       ["Ended, no answer", ground(statusReply("succeeded", [principal(builder), " ended task ", link("#212", "#", { inSentence: true }), " without answering here."], h("time", {}, "2 minutes ago")))],
-      ["On a line", onChange(endOf(failed()))])),
+      ["On a line", onChange(endOf(failed()))])]),
   section("Threads and conversations", "A thread holds its messages, how it stands and what its reader may do; a resolved one folds into a row. A conversation holds its threads, the oldest first, over its composer.",
     [["Thread", "thread() threadMessages() threadEnd() threadFoot() threadAnchor() threadLines() threadFold()"], ["Conversation", "conversationFrame() conversationMessages() conversationThreads() conversationEmpty()"]],
-    states(["Open", ground(open())], ["Being replied to", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Resolve"], { reply: writing("", [composerAsk()], { placeholder: "Reply", held: "focus" }) }))], ["On lines", ground(onLines({ inReview: true }))], ["Outdated", ground(onLines({ outdated: true, note: outdatedNote }))], ["Resolved", ground(thread({ label: "Thread" }, resolved(false)))],
+    () => states(["Open", ground(open())], ["Being replied to", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Resolve"], { reply: writing("", [composerAsk()], { placeholder: "Reply", held: "focus" }) }))], ["On lines", ground(onLines({ inReview: true }))], ["Outdated", ground(onLines({ outdated: true, note: outdatedNote }))], ["Resolved", ground(thread({ label: "Thread" }, resolved(false)))],
       ["Resolved, shown", ground(talk([said(noa, "yesterday", push), done()], ["Reply", "Reopen"], { row: resolved(true) }))],
       ["On a line", onChange(messagesOf(said(reviewer, "15:31", [leaks, artifactCard("Two secrets share a limit", "Markdown · only you", "#")], { onLine: true })), endOf(answeringNoa(24)), threadFoot(["Reply", "Resolve"].map(ghost)), writing("", [send()], { placeholder: "Reply" }))],
       ["Threads", pane(talking([open(), onLines({ inReview: true }, { end: answeringNoa() })]))], ["Older threads", pane(talking([open()], ghost("Older threads")))], ["No threads yet", pane(conversationFrame([], conversationMessages(conversationEmpty(noConversation({ chat: "#", title: "orch-6-gift-notes", code: true, none: "Start a thread here, or on lines of a file from its page on this branch." }))), writing("", [composerAsk()])))],
       ["Gone", pane(conversationGone())])),
   section("Composer", "The box that writes a message, and the menus that pick whom it asks: Ask's, and the one an @ opens. Enter sends it, and Shift+Enter starts a new line.",
     [["Composer", "composer() composerText() composerAsk() composerSend() showAsked() composerNote()"], ["Ask menu", "askMenu() askMenuRow() askMenuNote()"]],
-    states(["At rest", ground(writing("", [composerAsk()]))], ["Focus", ground(writing("", [composerAsk()], { held: "focus" }))],
+    () => [states(["At rest", ground(writing("", [composerAsk()]))], ["Focus", ground(writing("", [composerAsk()], { held: "focus" }))],
       ["Many lines", ground(writing(push + " A client that returns early shows the old status, and nobody can tell why.", [composerAsk()]))], ["Asks an agent", ground(writing("The push should not return early.", [send()], { asked: "Builder" }))],
       ["Asks nobody", ground(writing("", [send()], { placeholder: "Comment on the issue" }))], ["Sending", ground(writing("The push should not return early.", [busy(composerAsk())]))],
       ["In a review", ground(writing("", [secondaryButton("Add to review", { size: "xs" }), send()], { placeholder: "Reply" }))],
@@ -141,5 +140,5 @@ export const conversationSpecimens = (section) => [
     states(["Ask", menuOf(menuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "hover" }), agentRow("Reviewer", "Reviews every push"))],
       ["Ask, focus", menuOf(menuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "focus" }), agentRow("Reviewer", "Reviews every push"))],
       ["An @", menuOf(menuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), menuHeading("People"), askMenuRow(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", "@noa"))],
-      ["No agents yet", menuOf(menuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])),
+      ["No agents yet", menuOf(menuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])]),
 ];

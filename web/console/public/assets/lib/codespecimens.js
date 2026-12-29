@@ -8,7 +8,7 @@ import { looseLabel } from "./diffthreads.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
-import { states } from "./specimens.js";
+import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
@@ -199,11 +199,11 @@ const diagramOf = (source) => {
 const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor secret B", "Both work for an hour", "A stops", "B alone works", "The next rotation", "Its successor"]
   .map((name, i) => "  N" + i + "[" + name + "]" + (i ? "\n  N" + (i - 1) + " --> N" + i : "")).join("\n");
 
-// codeSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
-export const codeSpecimens = (section) => [
+// codeSpecimens are the family's sections on the page.
+export const codeSpecimens = () => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
     [["File card", "fileCard() fileEditor() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "tree() treeRow()"]],
-    states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("copy", "Copy")], pickedLines().el)],
+    () => states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("copy", "Copy")], pickedLines().el)],
       ["The document its page is about", fileCard("book-open", h("a", { href: "#" }, "README.md"), [fileEditor(null, "Noa Levi edited it 3 weeks ago · "), "Its first 1 MiB"], link("Open the file", "#"), fileDocument(renderedFrame(writtenDocument), { leading: true }))],
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
@@ -214,7 +214,7 @@ export const codeSpecimens = (section) => [
   section("Changes", "What a change does to each of its files, in one column or two, with what its reviewers say under its lines. A reviewer's comment button shows on the line under the pointer, and on the focused one.",
     [["Diff line", "diffLine()"], ["Diff split line", "diffSplitLine()"], ["Diff gap", "diffGap() diffGapButton()"], ["Diff stat", "diffStat()"], ["Changed file", "changedFiles() changedFile() threadCount()"], ["Diff card", "diffCard() foldDiffCard() diffNote()"],
       ["Diff sides", "diffSides()"], ["Diff thread", "diffThread() diffThreads() diffDraft() threadForm() threadDraft() threadDrafts()"]],
-    states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
+    () => states(["Diff line", ground(diffLines([context(32, linesOfCode[0]), [lineBefore, "hash(secret) == k.hash"], [lineAfter, "subtle.ConstantTimeCompare(hash(secret), k.hash) == 1"], added(34, linesOfCode[2]), context(38, "}", true)]
       .map((line) => Array.isArray(line) ? diffLine(line[0], words(...line), comment) : diffLine(line, [], comment))))],
       ["Diff split line", ground(diffLines([diffSplitLine({ line: context(34, linesOfCode[2]), comment }, { line: context(34, linesOfCode[2]), comment }),
         diffSplitLine({ line: returnedBefore, changes: words(returnedBefore, "false") }, { line: returnedAfter, changes: words(returnedAfter, "now.Before(k.graceEnd)") }),
@@ -232,7 +232,7 @@ export const codeSpecimens = (section) => [
       ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
     [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
-    states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
+    () => states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
       logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),
       logLine("1:32", [{ text: "--- FAIL: TestAcknowledgeAfterStatus (0.42s)", style: { tone: "danger", bold: true } }]),
@@ -242,7 +242,7 @@ export const codeSpecimens = (section) => [
       ["Terminal step", ground(agentSteps())])),
   section("Documents", "A written document, in a frame of its own that runs nothing: a README, a page, an artifact, the description of an issue or a branch. A change marks what it did on the document itself, and a mermaid block shows as its diagram, which opens at full size when its document shrinks it.",
     [["Document", "documentFrame()"], ["Document mark", "documentFrame(html, { change: true })"], ["Diagram", "diagram() diagramError() diagramDialog()"]],
-    states(["Document", ground(fileDocument(renderedFrame(writtenDocument)))], ["On the canvas", renderedFrame(codeOnCanvas, { onCanvas: true })],
+    () => states(["Document", ground(fileDocument(renderedFrame(writtenDocument)))], ["On the canvas", renderedFrame(codeOnCanvas, { onCanvas: true })],
       ["Document mark", ground(renderedFrame(changedDocument, { change: true }))],
       ["Diagram", ground(fileDocument(diagramOf("flowchart LR\n  A[Key secret A] --> R[Rotate] --> B[Successor secret B]")))],
       ["With a note", ground(fileDocument(diagramOf("sequenceDiagram\n  participant C as Caller\n  participant K as Keys\n  C->>K: Rotate\n  Note over C,K: A works for an hour\n  K-->>C: Secret B")))],
