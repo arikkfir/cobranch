@@ -9259,7 +9259,9 @@ paths:
       summary: >-
         A page of the archived branch's deliveries, newest first, of the kinds the query names: those to every
         environment it had, whatever became of them, queued before another branch took its name, so the teardowns its
-        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is.
+        archiving queued are among them; takes repo.read. Each is read by its number as any delivery is. With
+        If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client
+        follows the page by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -9287,6 +9289,7 @@ paths:
             maximum: 100
             default: 30
         - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
       responses:
         "200":
           description: The page's deliveries, newest first.
@@ -9308,7 +9311,7 @@ paths:
                     items:
                       $ref: "#/components/schemas/Delivery"
         "304":
-          description: The page is still the one If-None-Match names.
+          description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -11114,8 +11117,9 @@ paths:
       x-visitor: true
       summary: >-
         A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them
-        all. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it
-        answers 304, so a client follows the page by asking again with the answer's ETag.
+        all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to
+        wait seconds for the page to change before it answers 304, so a client follows the page by asking again with
+        the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -11196,6 +11200,8 @@ paths:
                   total:
                     type: integer
                     description: How many runs the filters keep, on every page; on the first page alone.
+                  counts:
+                    $ref: "#/components/schemas/RunCounts"
         "304":
           description: The page is still the one If-None-Match names, after waiting waitSeconds for a change.
           headers:
@@ -17268,7 +17274,7 @@ components:
           $ref: "#/components/schemas/RunState"
         reason:
           type: string
-          description: Why it waits, failed or was cancelled; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+          description: Why it waits, failed or was cancelled, or how it succeeded; what its job said of itself stands in place of how it succeeded, and before why it failed. Empty while it runs, unless its pod waits. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
         startProblem:
           description: Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; absent without one.
           allOf:
@@ -17366,6 +17372,29 @@ components:
       type: string
       description: Where a run stands. Waiting runs wait for a member to start them; queued ones for the controller.
       enum: [waiting, queued, running, succeeded, failed, cancelled]
+    RunCounts:
+      type: object
+      description: How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+      required: [waitingCount, queuedCount, runningCount, succeededCount, failedCount, cancelledCount]
+      properties:
+        waitingCount:
+          type: integer
+          description: How many wait for a member to start them.
+        queuedCount:
+          type: integer
+          description: How many are queued.
+        runningCount:
+          type: integer
+          description: How many run now.
+        succeededCount:
+          type: integer
+          description: How many ended in the last 24 hours and succeeded.
+        failedCount:
+          type: integer
+          description: How many ended in the last 24 hours and failed.
+        cancelledCount:
+          type: integer
+          description: How many were cancelled in the last 24 hours.
     RunTrigger:
       type: object
       description: The event that queued a run.
@@ -17620,6 +17649,10 @@ components:
         branch:
           type: string
           description: The branch's short name; absent for an environment that delivers tags, which has no branch.
+        branchNumber:
+          type: integer
+          format: int32
+          description: The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; absent for an environment that delivers tags, and for a candidate of the merge queue.
         tag:
           type: string
           description: The tag an environment that delivers tags was last given, which its next delivery runs; absent for a branch's environment. An environment has exactly one of branch and tag.

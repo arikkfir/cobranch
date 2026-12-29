@@ -286,6 +286,30 @@ func followDeliveries(ctx context.Context, t *testing.T, f *attentionFixture, v 
 	}, nil
 }
 
+// archivedFix is website's archived branch fix, which it records the first time.
+func (f *attentionFixture) archivedFix() code.ArchivedBranch {
+	if len(f.store.Archived[f.website]) == 0 {
+		f.store.Archived[f.website] = []code.ArchivedBranch{{ID: uuid.New(), Name: "fix", CreatedAt: now.Add(-time.Hour), ArchivedAt: now}}
+	}
+	return f.store.Archived[f.website][0]
+}
+
+// followArchivedDeliveries follows the deliveries of website's archived branch fix as v, and answers a function that
+// tells the states of the first page it sends next.
+func followArchivedDeliveries(ctx context.Context, t *testing.T, f *attentionFixture, v code.Viewer) (func() string, error) {
+	ch, err := f.service.FollowArchivedBranchDeliveries(ctx, v, f.website, f.archivedFix().ID, nil, 0, 0)
+	if err != nil {
+		return nil, fmt.Errorf("following the archived branch's deliveries: %w", err)
+	}
+	return func() string {
+		out := []string{}
+		for _, d := range sentNext(t, ch).Deliveries {
+			out = append(out, string(d.Kind)+" "+string(d.State))
+		}
+		return fmt.Sprint(out)
+	}, nil
+}
+
 // followTargets follows the targets main declares as v, and answers a function that tells the names of those it sends
 // next.
 func followTargets(ctx context.Context, t *testing.T, f *attentionFixture, v code.Viewer) (func() string, error) {
@@ -346,6 +370,9 @@ func repositoryFollows() []repositoryFollow {
 		{name: "a delivery queued", follow: followDeliveries, change: func(f *attentionFixture) {
 			f.store.AddDelivery(f.website, code.Delivery{EnvironmentID: f.production().ID, Kind: code.DeliverCommit, State: code.DeliveryQueued})
 		}, before: "[]", after: "[queued]"},
+		{name: "an archived branch's teardown queued", follow: followArchivedDeliveries, change: func(f *attentionFixture) {
+			f.store.AddDelivery(f.website, code.Delivery{Branch: f.archivedFix().Name, Kind: code.Teardown, State: code.DeliveryQueued, QueuedAt: now})
+		}, before: "[]", after: "[teardown queued]"},
 		{name: "a target declared on main", follow: followTargets, change: func(f *attentionFixture) {
 			f.store.Targets[f.website] = []code.Target{{Name: "production", Branches: []string{"main"}, Namespace: "website"}}
 		}, before: "[]", after: "[production]"},

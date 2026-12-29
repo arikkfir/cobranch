@@ -1058,6 +1058,8 @@ type Environment struct {
 	Target *PrincipalRef `json:"target"`
 	// The branch's short name; null for an environment that delivers tags, which has no branch.
 	Branch *string `json:"branch,omitempty"`
+	// The running number in the repository, such as 412 for kfirs/website#412, of the live branch of its name, or, while the environment is torn down, of the one archived last; null for an environment that delivers tags, and for a candidate of the merge queue.
+	BranchNumber *int `json:"branchNumber,omitempty"`
 	// The tag an environment that delivers tags was last given, which its next delivery runs; null for a branch's environment. An environment has exactly one of branch and tag.
 	Tag *string `json:"tag,omitempty"`
 	// The ID of the secret that holds its cluster's kubeconfig; null for the installation's own cluster, and to a visitor, from whom the cluster stays private.
@@ -3014,7 +3016,7 @@ type Repository struct {
 	ArchivedBranchDeliveries *DeliveryPage `json:"archivedBranchDeliveries,omitempty"`
 	// The targets the repository's default branch's /cobranch.yaml declares, in its order; takes repo.read.
 	DeliveryTargets []*DeliveryTarget `json:"deliveryTargets"`
-	// A page of the repository's runs, newest first, those the filters given keep: at commit sha (none for a visitor while no live branch or tag reaches it), of the job named job, on the branch named branch, on the branch of ID branchID, live or archived, which tells it from another of its name archived before it (those on its name queued since its creation and before another branch took the name), in one of states, and those whose job's name or branch or tag holds query, ignoring case, or whose commit's name starts with it (up to 200 characters, on one line); from the newest, or from after, where the previous page's nextCursor says the next one starts. The first page counts them all. Takes repo.read. first is 1 to 100.
+	// A page of the repository's runs, newest first, those the filters given keep: at commit sha (none for a visitor while no live branch or tag reaches it), of the job named job, on the branch named branch, on the branch of ID branchID, live or archived, which tells it from another of its name archived before it (those on its name queued since its creation and before another branch took the name), in one of states, and those whose job's name or branch or tag holds query, ignoring case, or whose commit's name starts with it (up to 200 characters, on one line); from the newest, or from after, where the previous page's nextCursor says the next one starts. The first page counts them all, and says how the repository's runs stand. Takes repo.read. first is 1 to 100.
 	Runs *RunPage `json:"runs"`
 	// One of the repository's runs by number: null unless it is there; takes repo.read.
 	Run *Run `json:"run,omitempty"`
@@ -3256,6 +3258,22 @@ type RunArtifact struct {
 	Held bool `json:"held"`
 }
 
+// How a repository's runs stand.
+type RunCounts struct {
+	// How many wait for a member to start them.
+	WaitingCount int `json:"waitingCount"`
+	// How many are queued.
+	QueuedCount int `json:"queuedCount"`
+	// How many run now.
+	RunningCount int `json:"runningCount"`
+	// How many ended in the last 24 hours and succeeded.
+	SucceededCount int `json:"succeededCount"`
+	// How many ended in the last 24 hours and failed.
+	FailedCount int `json:"failedCount"`
+	// How many were cancelled in the last 24 hours.
+	CancelledCount int `json:"cancelledCount"`
+}
+
 // One of a run's containers' logs, with the values the run masks hidden.
 type RunLog struct {
 	Container string `json:"container"`
@@ -3299,6 +3317,8 @@ type RunPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 	// How many runs the filters keep, on every page; on the first page alone, null on the rest.
 	Total *int `json:"total,omitempty"`
+	// How the repository's runs stand, whatever the filters keep; on the first page alone, null on the rest.
+	Counts *RunCounts `json:"counts,omitempty"`
 }
 
 // One of a run's pod's containers, as it stood when the run ended, or stands while it runs.
