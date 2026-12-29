@@ -3,12 +3,12 @@
 // what its keys are in shortcuts.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { app, answers, asked, resizeWindow, settled, tellWindow } from "./support/shell.js";
+import { app, answers, asked, hold, resizeWindow, settled, statuses, tellWindow } from "./support/shell.js";
 
 const { branchSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
-const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { converse, conversationElement, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { showShellPage, subjectOf: subjectOfPage } = await import("../public/assets/lib/organization.js");
 const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
@@ -18,9 +18,9 @@ const subjectOf = (key) => ({ key, title: key, scope: "Private to you", chat: "/
 for (const key of ["org:acme", "agent:a1", "branch:x", "branch:y"]) answers["/chats/" + key] = { threads: [] };
 state.setMe({ id: "u1", username: "noa", displayName: "Noa Levi", emails: [] });
 
-// show draws a page whose conversation is subject, or that has none.
-async function show(subject) {
-  const main = frame({ org, can: () => true, crumbs: [{ label: "Page" }], subject });
+// show draws a page whose conversation is subject, or that has none, for a viewer who has permission as can says.
+async function show(subject, can = () => true) {
+  const main = frame({ org, can, crumbs: [{ label: "Page" }], subject });
   main.append(h("h1", {}, "Page"), h("a", { href: "/acme/issues" }, "Issues"));
   await settled();
 }
@@ -32,6 +32,7 @@ const buttons = () => app.querySelectorAll('[aria-label="Conversation"]').filter
 const isHidden = () => buttons().map((button) => button.hidden);
 const isPressed = () => buttons().map((button) => button.getAttribute("aria-pressed"));
 const isOpen = () => !conversationElement().hidden;
+const closeLabel = () => conversationElement().querySelector(".app-conversation-close").getAttribute("aria-label");
 const title = () => conversationElement().querySelector(".app-conversation-subject")?.textContent;
 // drawnChat is the conversation that the host read last, while it shows one.
 const drawnChat = () => (isOpen() ? asked.filter((path) => path.startsWith("/chats/") && !path.endsWith("/updates")).at(-1) : null);
@@ -106,6 +107,12 @@ test("a page without a conversation", async (t) => {
     assert.deepEqual([placeNow(), title()], ["pane", "org:acme"], "beside a page that has a place for its own too");
     pressKeys();
     assert.equal(placeNow(), "beside", "which shows once the pane is closed");
+    await show(subjectOf("agent:a1"));
+    setOpen(true);
+    assert.equal(title(), "org:acme");
+    openThread("t1");
+    t.after(() => { location.hash = ""; });
+    assert.equal(title(), "agent:a1", "a link to the page's own conversation unpins the pane");
   });
 });
 
@@ -203,6 +210,55 @@ test("in a window without room beside the page, its conversation lies over it, c
   pressKeys();
   resizeWindow(1440);
   assert.equal(placeNow(), "beside", "closing it there tucks none away here");
+  resizeWindow(700, "print");
+  assert.equal(placeNow(), "beside", "a sheet of paper is no window");
+  resizeWindow(1440);
+  resizeWindow(1024);
+  pressKeys();
+  resizeWindow(1440);
+  moveTo("/acme/web/runs/2");
+  await show(placed("branch:x", "over"));
+  assert.equal(placeNow(), null, "a move closes what was opened over a narrower window");
+  await show(placed("branch:x", "beside"));
+  pressKeys();
+  pressKeys();
+  await show(placed("branch:x", "over"));
+  pressKeys();
+  await show(placed("branch:x", "beside"));
+  assert.deepEqual([placeNow(), closeLabel()], ["beside", "Tuck the conversation away"], "the header is the place's, though the conversation stays");
+  await show(placed("branch:x", "over"));
+  assert.deepEqual([placeNow(), closeLabel(), title()], ["over", "Close the conversation", "branch:x"]);
+});
+
+test("a conversation is out of sight until it is read, or fails to be", async (t) => {
+  t.after(() => { delete statuses["/chats/branch:y"]; });
+  for (const [name, status] of [["read", undefined], ["not read", 500]]) {
+    await t.test(name, async () => {
+      if (status) statuses["/chats/branch:y"] = status;
+      await show(subjectOf("org:acme"));
+      const release = hold("/chats/branch:y", 1);
+      await show(placed("branch:y", "beside"));
+      const isBusy = () => conversationElement().getAttribute("aria-busy");
+      assert.deepEqual([placeNow(), isBusy()], ["beside", "true"]);
+      release();
+      await settled();
+      await settled();
+      assert.deepEqual([isBusy(), conversationElement().textContent.includes("Refused")], [null, !!status]);
+    });
+  }
+});
+
+test("who may ask an agent in a conversation: who may on its page, unless its subject says", async () => {
+  const cases = [
+    { name: "on the page", can: () => true, want: true },
+    { name: "not on the page", can: (permission) => permission !== "agents.assign", want: false },
+    { name: "not of the subject", can: () => true, ask: false, want: false },
+  ];
+  for (const { name, can, ask, want } of cases) {
+    await show(null);
+    await show({ ...placed("branch:x", "beside"), ...(ask === undefined ? {} : { ask }) }, can);
+    assert.equal(!!conversationElement().querySelector(".button-ai"), want, name);
+  }
 });
 
 test("a page's conversation comes with the page, and not before it", async () => {
@@ -213,12 +269,20 @@ test("a page's conversation comes with the page, and not before it", async () =>
   main.append(h("h1", {}, "Page"));
   await settled();
   assert.equal(drawnChat(), "/chats/branch:y");
-  const { promise, resolve } = Promise.withResolvers();
-  await show(promise);
+  const late = Promise.withResolvers();
+  moveTo("/acme/web/branches/x");
+  await show(late.promise);
   assert.equal(isOpen(), false, "one still to be known leaves none of another page's");
-  resolve(placed("branch:x", "beside"));
+  late.resolve(placed("branch:x", "beside"));
   await settled();
   assert.deepEqual([isOpen(), drawnChat()], [true, "/chats/branch:x"]);
+  const again = Promise.withResolvers(), field = conversationElement().querySelector(".composer-text"), readCount = asked.length;
+  field.focus();
+  await show(again.promise);
+  again.resolve(placed("branch:x", "beside"));
+  await settled();
+  assert.deepEqual([conversationElement().querySelector(".composer-text") === field, document.activeElement === field, asked.length], [true, true, readCount],
+    "a page that draws itself again leaves its own, as its viewer has it");
 });
 
 test("a link to a message opens its conversation, in each place, and one element has its ID", async (t) => {
@@ -235,5 +299,17 @@ test("a link to a message opens its conversation, in each place, and one element
       await settled();
       assert.deepEqual([placeNow(), app.querySelectorAll("#message-m1").length, app.querySelectorAll("#thread-t1").length], [want, 1, 1]);
     });
+  }
+});
+
+test("this browser remembers whether a conversation beside its page is tucked away", async () => {
+  await show(placed("branch:x", "beside"));
+  for (const isTucked of [true, false]) {
+    setOpen(!isTucked);
+    const loaded = await import("../public/assets/lib/conversationhost.js?tucked=" + isTucked); // as the Console loads again
+    loaded.converse(placed("branch:x", "beside"));
+    await settled();
+    assert.equal(loaded.conversationElement().hidden, isTucked);
+    loaded.leave();
   }
 });

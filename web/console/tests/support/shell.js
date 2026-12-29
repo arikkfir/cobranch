@@ -9,8 +9,8 @@ export const app = document.createElement("div");
 document.body.append(app);
 document.getElementById = (id) => (id === "app" ? app : null);
 const stored = new Map(), windowListeners = [], mediaListeners = [];
-let windowWidth = 1440;
-const matches = (query) => windowWidth <= Number(/\(max-width: (\d+)px\)/.exec(query)?.[1]);
+let windowWidth = 1440, windowMedia = "screen";
+const matches = (query) => query === windowMedia || windowWidth <= Number(/\(max-width: (\d+)px\)/.exec(query)?.[1]);
 Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} },
   addEventListener: (type, listener, options) => windowListeners.push({ type, listener, signal: options?.signal }),
   matchMedia: (query) => ({ get matches() { return matches(query); }, addEventListener: (type, listener) => mediaListeners.push({ query, listener }) }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
@@ -33,11 +33,13 @@ Object.assign(document.body.constructor.prototype, { setSelectionRange() {}, scr
 // tellWindow has the window's listeners hear event.
 export const tellWindow = (event) => windowListeners.filter(({ type, signal }) => type === event.type && !signal?.aborted).forEach(({ listener }) => listener(event));
 
-// resizeWindow makes the window width wide, and tells who listens to a media query that it now matches, or no longer does.
-export function resizeWindow(width) {
+// resizeWindow makes the window width wide, or lays it out for a sheet of paper that is, with media "print", and tells who
+// listens to a media query that it now matches, or no longer does.
+export function resizeWindow(width, media = "screen") {
   const matched = mediaListeners.filter(({ query }) => matches(query));
   windowWidth = width;
-  mediaListeners.filter((media) => matches(media.query) !== matched.includes(media)).forEach(({ listener }) => listener());
+  windowMedia = media;
+  mediaListeners.filter((listened) => matches(listened.query) !== matched.includes(listened)).forEach(({ listener }) => listener());
 }
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.

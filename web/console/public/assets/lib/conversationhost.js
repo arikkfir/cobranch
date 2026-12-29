@@ -35,14 +35,15 @@ const openKeys = { pane: "cobranch.pane", beside: "cobranch.conversation" };
 const remembered = (placement) => { try { return localStorage.getItem(openKeys[placement]); } catch { return null; } };
 const isOpenIn = { pane: remembered("pane") === "open", beside: remembered("beside") !== "closed", over: false };
 
-// narrow is whether the window has no room for a conversation beside the page (lib/shell.css). A sheet of paper, which has
+// narrowQuery says whether the window has no room for a conversation beside the page (lib/shell.css). A sheet of paper, which has
 // no conversation, is no window: printing changes nothing here.
-const narrow = matchMedia("(max-width: 1100px)");
-narrow.addEventListener("change", () => { if (!matchMedia("print").matches) show(); });
+const narrowQuery = matchMedia("(max-width: 1100px)");
+narrowQuery.addEventListener("change", () => { if (!matchMedia("print").matches) show(); });
 
-let page = null; // the subject of the page on screen, null while it has none
+let ownSubject = null; // the subject of the page on screen, null while it has none
+let ownPath = null; // the path of the page that gave it
 // placementNow is where the page has its conversation now, or the pane while it is open and pinned to another.
-const placementNow = () => pinnedSubject && isOpenIn.pane ? "pane" : page?.placement === "beside" && narrow.matches ? "over" : page?.placement ?? "pane";
+const placementNow = () => pinnedSubject && isOpenIn.pane ? "pane" : ownSubject?.placement === "beside" && narrowQuery.matches ? "over" : ownSubject?.placement ?? "pane";
 let given = null; // { subject } that a page gave and the host doesn't show yet: its subject is undefined until it is known
 let pageSubject = null; // what converse was last given, which converseOn returns to
 let drawn = null; // { key, look, stop, el } of the conversation drawn, while it is open: look is what its header was drawn for, and el is it, once it is read
@@ -72,10 +73,12 @@ export function setOpen(open) {
   show();
 }
 
-// closeOverPage closes the conversation where it covers the page, as every one does on a phone (lib/shell.css): what a
-// move there shows would change behind it.
+// closeOverPage closes the conversation over the page, as every move does, for the page after a wider or a narrower window
+// too, and the pane where it covers the page, as on a phone (lib/shell.css): what a move there shows would change behind it.
 export function closeOverPage() {
-  if (!host.hidden && (placementNow() === "over" || matchMedia("(max-width: 767px)").matches)) setOpen(false);
+  isOpenIn.over = false;
+  show();
+  if (!host.hidden && matchMedia("(max-width: 767px)").matches) setOpen(false);
 }
 
 const stop = () => {
@@ -86,7 +89,7 @@ const stop = () => {
 // leave stops following the conversation shown, as a card that replaces the shell does (showOutside): a page in the shell
 // draws its own again.
 export function leave() {
-  page = given = null;
+  ownSubject = given = null;
   show();
 }
 
@@ -121,16 +124,17 @@ function give(subject, ask) {
 
 // showGiven shows the conversation of the page that shows now, which the frame calls as the page takes the place of the
 // one before (lib/swap.js), so that the page and the room beside it change at once. Until its subject is known, nothing
-// stands beside it or over it.
+// stands beside it or over it, but for a page that draws itself again, which keeps its own.
 export function showGiven() {
   if (!given) return;
   if (given.subject === undefined) {
-    if (page?.placement) page = null;
+    if (ownSubject?.placement && ownPath !== location.pathname) ownSubject = null;
     return show();
   }
-  page = given.subject;
+  ownSubject = given.subject;
+  ownPath = location.pathname;
   given = null;
-  if (page && /^#(thread|message)-/.test(location.hash)) return openLinked();
+  if (ownSubject && /^#(thread|message)-/.test(location.hash)) return openLinked();
   show();
   // A conversation drawn already forgets the message a link named, once the address names none.
   drawn?.el?.reveal();
@@ -141,13 +145,13 @@ export function showGiven() {
 // pane is pinned to, stay as the viewer left them for the next page that has one.
 function show() {
   const placement = placementNow(), isOpen = isOpenIn[placement];
-  host.hidden = !page || !isOpen;
+  host.hidden = !ownSubject || !isOpen;
   toggles.forEach((toggle) => {
-    toggle.hidden = !page;
+    toggle.hidden = !ownSubject;
     toggle.setAttribute("aria-pressed", String(isOpen));
   });
   if (host.hidden) stop();
-  else draw(placement === "pane" ? pinnedSubject ?? page : page, placement);
+  else draw(placement === "pane" ? pinnedSubject ?? ownSubject : ownSubject, placement);
 }
 
 // draw draws s's conversation in placement, out of sight until it is read but for the pane, which stands beside what the
