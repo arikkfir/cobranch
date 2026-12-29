@@ -1,6 +1,6 @@
 // Opens every page of the Console on the local stack (dev/stack.sh), light and dark, and fails when one logs an error,
-// lacks a landmark, draws without styles it should have, or holds more requests open than its budget (../README.md, "The
-// check of every page").
+// lacks a landmark, draws without styles it should have, scrolls sideways, or holds more requests open than its budget
+// (../README.md, "The check of every page").
 //
 //   node web/console/tools/shots/check.js
 //
@@ -19,6 +19,9 @@ const undrawnPagesLimit = 8;
 const shellPath = "/help";
 // The keys that open the conversation beside a page that has one.
 const conversationKeys = "ControlOrMeta+j";
+// The widths of the window, in pixels, at which no page may scroll sideways: 1440 and 390, which the design draws, 1024
+// and 768 between them, 769, the narrowest that has the sidebar beside the page, and 360, a small phone's.
+const windowWidths = [1440, 1024, 769, 768, 390, 360];
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
@@ -105,6 +108,12 @@ async function styleVariables() {
   return { definedNames, uses };
 }
 
+// sidewaysWidth runs in the page: by how many pixels it scrolls sideways, once it is laid out for the window's new width.
+const sidewaysWidth = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(() => {
+  const { scrollWidth, clientWidth } = document.documentElement;
+  resolve(scrollWidth - clientWidth);
+})));
+
 // holdingText says how many requests a page holds, for a line of the run.
 const holdingText = ({ paths, conversationShown }) => paths.length + (conversationShown ? " with its conversation" : "");
 
@@ -149,6 +158,11 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
       await page.keyboard.press(conversationKeys);
       const holding = await holdingNow();
       if (holding.conversationShown) holdings.push(holding);
+    }
+    for (const width of windowWidths) {
+      await page.setViewportSize({ width, height: 900 });
+      const pixels = await page.evaluate(sidewaysWidth);
+      if (pixels > 0) problems.push(`scrolls sideways by ${pixels} px in a window ${width} px wide`);
     }
   } catch (err) {
     problems.push(err.message);

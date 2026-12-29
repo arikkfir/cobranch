@@ -30,7 +30,7 @@ export function startPreview() {
   }
   if (asked !== null) {
     params.delete("preview");
-    history.replaceState(null, "", location.pathname + (params.size ? "?" + params : "") + location.hash);
+    history.replaceState(history.state, "", location.pathname + (params.size ? "?" + params : "") + location.hash);
   }
   return scope !== null;
 }

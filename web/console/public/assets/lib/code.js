@@ -11,11 +11,12 @@ import { renderedFrame } from "./markdown.js";
 import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { place } from "./menu.js";
+import { settle } from "./place.js";
 import { showPopover } from "./popovers.js";
 import { authorFace, authorParts, principal } from "./principal.js";
-import { go, redirect } from "./router.js";
+import { go, redirect, show } from "./router.js";
 import { reveal } from "./scroll.js";
-import { base, config, shownAddress } from "./state.js";
+import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
 import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside } from "./ui/containers.js";
@@ -229,7 +230,7 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
   if (what) return emptyState(...what);
-  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(shownAddress(), true) });
+  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => show("route") });
   return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
     : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
 }
@@ -381,7 +382,7 @@ function blameButton(path, at, f, rows, source) {
     button.setAttribute("aria-pressed", String(want));
     button.title = want ? "Hide who last changed each line" : "Show who last changed each line";
     button.replaceChildren(...(want ? ["Blame", icon("x")] : ["Blame"]));
-    history.replaceState(null, "", location.pathname + (want ? "?blame" : "") + location.hash);
+    history.replaceState(history.state, "", location.pathname + (want ? "?blame" : "") + location.hash);
   };
   button.addEventListener("click", () => set(!on));
   if (new URLSearchParams(location.search).has("blame")) set(true);
@@ -489,14 +490,16 @@ function linePicker(path, at, branch, f, can, again) {
     range = [Math.min(from, n), Math.max(from, n)];
     [start, end].forEach((line, i) => showValue(line, range[i]));
     drawn.mark(range);
-    history.replaceState(null, "", linesAnchor(...range));
+    history.replaceState(history.state, "", linesAnchor(...range));
   };
   // The marked lines come into view once the page shows them, which it does only after the calls that draw it: until
   // then, each frame looks again, for up to two seconds.
   const revealPicked = (frames = 120) => requestAnimationFrame(() => {
     const row = range && drawn.rows[range[0] - 1];
-    if (row && row.isConnected) reveal(row, "center");
-    else if (row && frames) revealPicked(frames - 1);
+    if (row && row.isConnected) {
+      settle();
+      reveal(row, "center");
+    } else if (row && frames) revealPicked(frames - 1);
   });
   return {
     picked: () => range,

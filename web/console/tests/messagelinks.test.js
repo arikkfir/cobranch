@@ -10,8 +10,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
-new ScrolledPage();
-
 // Element is as much of a DOM element as lib/chat.js, lib/diff.js and the helpers they call use here.
 class Element {
   constructor(tagName) {
@@ -83,6 +81,7 @@ const moved = []; // the addresses the Console moved to
 const stored = new Map(); // what this browser keeps, by key
 globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createTextNode: (text) => text, addEventListener() {},
   documentElement: {}, body: new Element("body") };
+new ScrolledPage();
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" });
 globalThis.ResizeObserver = class { observe() {} };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -136,12 +135,12 @@ const { conversation, messageNodes } = await import("../public/assets/lib/chat.j
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
-const { arrive } = await import("../public/assets/lib/place.js");
+const place = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
 const { converse, paneElement, setOpen } = await import("../public/assets/lib/pane.js");
 
 // addressing has the viewer arrive at the page's address with anchor hash; opening, at the link of message id.
-const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); arrive(); };
+const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); place.arrive(); };
 const opening = (id) => addressing("#message-" + id);
 
 // shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
@@ -324,6 +323,24 @@ test("opening a message's link on a Markdown file's lines", async (t) => {
     });
   }
   files = codeFiles;
+});
+
+test("a message's link wins over the place its reader left the diff at", async (t) => {
+  const cases = [
+    { name: "a message that the diff holds", id: "t1m2", settled: true },
+    { name: "a message that it doesn't", id: "gone", settled: false },
+  ];
+  t.after(() => { history.state = null; });
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      pages = [[thread("t1")]];
+      history.state = { place: { scrollTop: 700, atEnd: false } };
+      opening(c.id);
+      await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+      for (let i = 0; i < 3; i++) await tick();
+      assert.equal(place.arrival.settled, c.settled);
+    });
+  }
 });
 
 test("a link to a branch only archived opens it, on the tab and at the message it names", async (t) => {

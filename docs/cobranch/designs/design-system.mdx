@@ -221,19 +221,19 @@ The mark puts a person and an agent on one trunk, in an ink square (`bg/inverse`
 
 ## Layout
 
-A fixed sidebar and top bar, and only the content scrolls. The sidebar holds, top to bottom: the logo (to Overview), Overview and Activity, then Issues, Repositories, Agents and Artifacts, each a section: Repositories with its repositories in alphabetical order, 10 around the current one, and a More... row at either end beyond which there are more; the others with their last five children (agents with a status dot). A dot pulses while an agent works, or while a job run or delivery of a repository runs; then the organization switcher, Settings and the credit line. Collapse sidebar, at the end of the logo's row, folds the sidebar to a 56 px rail of icons (App/Sidebar rail), and the browser keeps the choice. On the rail, hovering the logo shows Expand sidebar in its place, a section's icon carries a pulsing dot while one of its items works, and hovering a section opens its rows in a menu beside it. A phone's width always shows the sidebar whole. The top bar holds the breadcrumbs, the conversation toggle and the avatar menu (Account; Preferences; Theme, a Light, Dark and System segmented control; Log out). Tasks have no page of their own: they live on their agent's page and on the issue or branch they came from.
+A fixed sidebar and top bar, and the document scrolls the content under the bar. The sidebar holds, top to bottom: the logo (to Overview), Overview and Activity, then Issues, Repositories, Agents and Artifacts, each a section: Repositories with its repositories in alphabetical order, 10 around the current one, and a More... row at either end beyond which there are more; the others with their last five children (agents with a status dot). A dot pulses while an agent works, or while a job run or delivery of a repository runs; then the organization switcher, Settings and the credit line. Collapse sidebar, at the end of the logo's row, folds the sidebar to a 56 px rail of icons (App/Sidebar rail), and the browser keeps the choice. On the rail, hovering the logo shows Expand sidebar in its place, a section's icon carries a pulsing dot while one of its items works, and hovering a section opens its rows in a menu beside it. A phone's width always shows the sidebar whole. The top bar holds the breadcrumbs, the conversation toggle and the avatar menu (Account; Preferences; Theme, a Light, Dark and System segmented control; Log out). Tasks have no page of their own: they live on their agent's page and on the issue or branch they came from.
 
 <Flow
   id="fig-shell"
   title="The app shell: sidebar, top bar, content and the conversation pane"
-  label="A 1440 by 900 screen: a fixed 240 px sidebar on the left, a fixed 48 px top bar across the rest, the content, which alone scrolls, and on the right the 320 px conversation pane, toggled from the top bar"
+  label="A 1440 by 900 screen: a fixed 240 px sidebar on the left, a fixed 48 px top bar across the rest, the content, which the document scrolls under the bar, and on the right the 320 px conversation pane, which is fixed too, toggled from the top bar"
   groups={[
       { x: 8, y: 8, w: 744, h: 344, label: 'A screen, designed at 1440 × 900', tone: 'plain' },
     ]}
   nodes={[
       { id: 'side', x: 24, y: 40, w: 160, h: 296, title: 'Sidebar · 240', lines: ['the logo, Overview;', 'Issues, Repositories,', 'Agents and Artifacts:', 'Repositories 10 A to Z,', 'the rest their last five;', 'the organization', 'switcher, Settings,', 'the credit'] },
       { id: 'top', x: 196, y: 40, w: 540, h: 40, title: 'Top bar · 48: breadcrumbs, conversation toggle, avatar menu' },
-      { id: 'main', x: 196, y: 92, w: 336, h: 244, title: 'Content', lines: ['the only part that scrolls;', 'one primary action per view'], dashed: true },
+      { id: 'main', x: 196, y: 92, w: 336, h: 244, title: 'Content', lines: ['the document scrolls it;', 'one primary action per view'], dashed: true },
       { id: 'pane', x: 544, y: 92, w: 192, h: 244, title: 'Conversation · 320', lines: ['toggled, pinned or closed;', 'its subject follows', 'the page'], tone: 'muted' },
     ]}
 />

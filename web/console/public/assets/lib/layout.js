@@ -1,14 +1,14 @@
 // The app shell every signed-in page sits in: the sidebar, the top bar with the breadcrumbs, the conversation toggle
-// and the avatar menu, the content area, which alone scrolls, and the conversation pane; and the Panel a page outside
-// it draws (signing in, the welcome, a page that couldn't load).
+// and the avatar menu, and the conversation pane, all of which stay as the document scrolls the content; and the Panel a
+// page outside it draws (signing in, the welcome, a page that couldn't load).
 
 import { app, h } from "./dom.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
-import { openAtPlace } from "./place.js";
+import { arrival, openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
-import { setScroller } from "./scroll.js";
+import { setScrollTop } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
 import { base, config, me, shownAddress } from "./state.js";
 import { showPage } from "./swap.js";
@@ -18,12 +18,21 @@ import { pageHeader, panel, panelButtons } from "./ui/containers.js";
 import { menuButton, menuDivider, menuHeading, menuItem } from "./ui/overlay.js";
 import { personAvatar } from "./ui/people.js";
 
-// showPanel draws a page outside the shell, a Panel of what says and body (panel).
-export function showPanel(says, ...body) {
+// outsideArrival is the arrival (lib/place.js) whose page was last drawn outside the shell.
+let outsideArrival = null;
+
+// showOutside draws nodes as a page outside the shell, in a body of the class given. It opens at its top, whatever page
+// the document scrolled before it, and one that draws itself again, as the welcome does, stays where it is read.
+export function showOutside({ class: className }, ...nodes) {
   leave();
-  document.body.className = "centered";
-  app.replaceChildren(panel(says, ...body));
+  document.body.className = className;
+  app.replaceChildren(...nodes);
+  if (outsideArrival !== arrival) setScrollTop(0);
+  outsideArrival = arrival;
 }
+
+// showPanel draws a page outside the shell, a Panel of what says and body (panel).
+export const showPanel = (says, ...body) => showOutside({ class: "centered" }, panel(says, ...body));
 
 export function signOut() {
   fetch(config.authURL + "/sign-out", { method: "POST", credentials: "include" }).finally(() => location.replace(base));
@@ -81,7 +90,6 @@ function build() {
     : primaryButton("Sign in", { size: "xs", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } });
   const crumbs = h("ol");
   const content = h("div", { class: "app-content" });
-  setScroller(content);
   const root = h("div", { class: "app" }, h("div", { class: "app-sidebar-slot" }),
     h("div", { class: "app-main" }, h("header", { class: "app-topbar" }, menu, h("nav", { class: "app-crumbs", "aria-label": "Breadcrumb" }, crumbs), paneToggle(), viewer),
       h("div", { class: "app-body" }, content, paneElement())),

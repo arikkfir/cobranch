@@ -28,6 +28,8 @@ test("what lies over what", async (t) => {
   const indexOf = (selector) => layerIndex[layered.find(({ selectorText }) => selectorText === selector).layer];
   const cases = [
     { name: "a menu over the conversation pane, over the content", over: ".app-popover", under: ".app-pane" },
+    { name: "the top bar over what a page pins under it", over: ".app-topbar", under: ".diff-stats-pinned" },
+    { name: "the sidebar, whose rail opens menus over the page, over the top bar", over: ".app-sidebar-slot", under: ".app-topbar" },
     { name: "the island and the phone's bars over the conversation pane", over: ".island, .phone-header, .phone-bar", under: ".app-pane" },
     { name: "a menu over the island and the phone's bars", over: ".app-popover", under: ".island, .phone-header, .phone-bar" },
     { name: "a menu over the scrim behind a phone's sidebar", over: ".app-popover", under: ".app.app-sidebar-open .app-scrim" },

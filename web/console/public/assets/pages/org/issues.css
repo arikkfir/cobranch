@@ -16,6 +16,10 @@
 .issues-spacer { flex: 1; }
 .issues-view-divider { flex: none; width: 1px; height: 20px; background: var(--color-border-default); }
 .issues-count { color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
+/* The view bar goes on to a second line where the page is too narrow for it, as beside the conversation, its spacer down
+   to nothing: 8px between the controls around it, as between any two. */
+.issues-view-bar { flex-wrap: wrap; }
+.issues-view-bar > .issues-spacer { margin-left: calc(-1 * var(--space-8)); }
 /* The groups scroll sideways together once their columns are wider than the page, the Issue column 240px at least. */
 .issues-groups { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
 .issues-group { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
@@ -40,7 +44,7 @@
 .issues-body { display: flex; align-items: flex-start; gap: var(--space-24); min-width: 0; }
 .issues-view-content { flex: 1; min-width: 0; }
 .issue-panel { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding) + var(--space-24)); flex: none; width: 400px;
-  max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--space-24)); overflow-y: auto; }
+  max-height: calc(100dvh - var(--sticky-top) - var(--inset-bottom) - 2 * var(--space-24)); overflow-y: auto; }
 .issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; }
 .issue-panel > * { flex: none; }
 .issue-panel-header { position: sticky; z-index: var(--layer-part); top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
@@ -79,17 +83,17 @@
 .epic-section { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
 .epic-section-head { display: flex; flex-direction: column; gap: var(--space-12); }
 .epic-section-head > .epic-meter { padding: 0; }
-.epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100vh - var(--inset-top) - var(--inset-bottom) - 256px)); }
+.epic-section > .issues-body:has(.issues-board) { flex: none; height: max(480px, calc(100dvh - var(--sticky-top) - var(--inset-bottom) - 256px)); }
 /* An epic's Issues card in the side panel: its Meter under the header, then its issues, flush in the card. */
 .epic-meter { padding: var(--space-12) var(--space-16) var(--space-16); }
 @media (max-width: 1100px) {
   .issue-columns { flex-direction: column; align-items: stretch; }
   .issue-side { width: auto; }
-  .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
+  .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--sticky-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
     box-shadow: var(--shadow-floating); }
 }
 @media (max-width: 768px) {
-  .issues-view-bar, .issues-filters { flex-wrap: wrap; }
+  .issues-filters { flex-wrap: wrap; }
   .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }

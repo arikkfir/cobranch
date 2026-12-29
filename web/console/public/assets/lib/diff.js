@@ -20,7 +20,7 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
 import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, previewable, previewURL, sidesOf, splitSides } from "./mdview.js";
-import { arrival, setOpener } from "./place.js";
+import { arrival, setOpener, settle } from "./place.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
@@ -188,6 +188,7 @@ function revealLinked(threads, frames = 120) {
     const card = el.closest(".diff-card");
     showLinked(card);
     if (card.querySelector(".diff-source")?.hidden) card.querySelector(".diff-view").show("source");
+    settle();
     reveal(el, "center");
   });
 }

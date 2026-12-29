@@ -7,11 +7,12 @@ import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject
 import { icon } from "./icons.js";
 import { newLines } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
+import { readsEnd } from "./place.js";
 import { principal } from "./principal.js";
 import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
 import { annotationStatusOf, began, candidateParts, duration, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
-import { endShows, showEnd } from "./scroll.js";
+import { showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
@@ -413,7 +414,7 @@ export function addLines(view, lines) {
     log.hours = true;
     relabelLog(log.el, log.seconds.map((n) => clock(n, true)));
   }
-  const atEnd = log.el.isConnected && endShows();
+  const atEnd = log.el.isConnected && readsEnd();
   if (!log.count) log.el.replaceChildren();
   log.el.append(...log.read(texts.join("\n")).map((runs, i) => timedLine(runs, times[i], seconds[i], log.hours)));
   log.count += texts.length;

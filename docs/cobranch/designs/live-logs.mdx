@@ -221,7 +221,7 @@ An agent's run has no log to follow. Its page shows the task's transcript, which
 
 - **Who gets what.** Whoever reads the task may open its stream. Only who reads its transcript gets its entries. The others get `state` and `end` alone, as a delivery's visitors do.
 - **Steps are added in place.** The page adds each new step to the end of the transcript. It draws a step again only when the step changes, as a tool's call once it answers.
-- **The page follows the newest step.** The page of a task that works opens at its newest step, and stays there as steps come, until the viewer scrolls up or opens a step. Scrolling back to the end, or Follow in the transcript's header, follows again. A task that ended opens at its top.
+- **The page follows the newest step.** The page of a task that works opens at its newest step, unless its reader comes back to a place they left above it, and stays there as steps come, until the viewer scrolls up or opens a step. Scrolling back to the end, or Follow in the transcript's header, follows again. A task that ended opens at its top.
 - **Before and after the task.** An agent's run starts its task as it starts, and ends a moment after its task ends. Before the task starts and once it ended, the run page follows the run's own stream. For an agent's run, that stream sends only `state` and `end`, since the run has no pod.
 
 ## APIs

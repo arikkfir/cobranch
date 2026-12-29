@@ -1,31 +1,32 @@
 // What scrolls the page, and how much of it shows. The modules that follow the end of a log, keep a reader's place or
-// bring a part into view ask this one, the only one that knows which element scrolls and what the shell covers.
+// bring a part into view ask this one, the only one that knows that the document scrolls and what the shell covers.
 //
 // A place in the window is what getBoundingClientRect answers: pixels down from the window's top. A place in the page is
 // how far the page is scrolled to have it at the top.
 //
 // It imports nothing, so its tests run in Node (web/console/tests/scroll.test.js).
 
-// scroller is the element that scrolls the page: the shell's content area, which lib/layout.js names as it builds it.
-let scroller = null;
-export const setScroller = (el) => { scroller = el; };
+// root is the element that the document scrolls by, all of the page in it.
+const root = () => document.documentElement;
 
-// viewport is where the page shows in the window: from top to bottom, between what the shell covers at each end.
+// viewport is where the page shows in the window: from top to bottom, between what the shell covers at each end, which
+// is the document's scroll-padding (lib/shell.css).
 export function viewport() {
-  const { top, bottom } = scroller.getBoundingClientRect();
-  return { top, bottom };
+  const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(root());
+  return { top: parseFloat(scrollPaddingTop) || 0, bottom: window.innerHeight - (parseFloat(scrollPaddingBottom) || 0) };
 }
 
-// scrollTop is how far down the page is scrolled. setScrollTop scrolls it there.
-export const scrollTop = () => scroller.scrollTop;
-export const setScrollTop = (top) => scroller.scrollTo({ top });
+// scrollTop is how far down the page is scrolled. setScrollTop scrolls it there, or as near as the page's end lets it.
+export const scrollTop = () => root().scrollTop;
+export const setScrollTop = (top) => root().scrollTo({ top });
 
 // endShows is whether the page is scrolled to less than slack pixels from its end. By default that is about a line of a
-// log, whose reader still reads the end.
-export const endShows = (slack = 24) => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < slack;
+// log, whose reader still reads the end. The window's height is what shows on a phone whose address bar slid away too,
+// where the root's own height leaves room for the bar.
+export const endShows = (slack = 24) => root().scrollHeight - scrollTop() - window.innerHeight < slack;
 
 // showEnd scrolls the page down to its end.
-export const showEnd = () => setScrollTop(scroller.scrollHeight);
+export const showEnd = () => setScrollTop(root().scrollHeight);
 
 // shows tells whether el takes a place on the page: an element that isn't drawn has no boxes.
 export const shows = (el) => el.getClientRects().length > 0;
@@ -35,34 +36,41 @@ export const shows = (el) => el.getClientRects().length > 0;
 // of a rendered document's frame shows too, in the page and the part that hold the frame.
 export const reveal = (el, block, behavior = "auto") => el.scrollIntoView({ block, behavior });
 
-// scrollsItself is whether part scrolls what it holds up and down.
-const scrollsItself = (part) =>
-  part.scrollHeight > part.clientHeight && /auto|scroll/.test(getComputedStyle(part).overflowY);
+// movesAlone is whether part moves el, which it holds, without the page: it scrolls up and down by itself, or it is
+// fixed in the window, as the conversation pane is.
+function movesAlone(part) {
+  const { overflowY, position } = getComputedStyle(part);
+  return position === "fixed" || (part.scrollHeight > part.clientHeight && /auto|scroll/.test(overflowY));
+}
 
 // revealInPart does what reveal does in the part around el that scrolls by itself, and leaves the page where it is: a
 // message shows in its conversation's list, whatever page is beside it. A browser that scrolls the nearest part
-// alone reads container; any other scrolls the page too, which then goes back, unless the page is that nearest part.
+// alone reads container; any other scrolls the page too, which then goes back, unless the page alone moves el.
 export function revealInPart(el, block) {
   let nearestAlone = false;
-  const top = scroller.scrollTop;
+  const top = scrollTop();
   el.scrollIntoView({ block, get container() { nearestAlone = true; return "nearest"; } });
   if (nearestAlone) return;
   let part = el.parentElement;
-  while (part && part !== scroller && !scrollsItself(part)) part = part.parentElement;
-  if (part !== scroller) setScrollTop(top);
+  while (part && part !== root() && !movesAlone(part)) part = part.parentElement;
+  if (part !== root()) setScrollTop(top);
 }
 
 // onScroll calls listener after the page scrolls, whoever scrolled it, and answers what stops that.
 export function onScroll(listener) {
-  scroller.addEventListener("scroll", listener, { passive: true });
-  return () => scroller.removeEventListener("scroll", listener);
+  document.addEventListener("scroll", listener, { passive: true });
+  return () => document.removeEventListener("scroll", listener);
 }
+
+// setAnchored turns the page's scroll anchoring on, as it is by default, or off: with it, the browser holds what shows
+// still as the parts above it change.
+export const setAnchored = (anchored) => { root().style.overflowAnchor = anchored ? "" : "none"; };
 
 // unanchored makes change with the page's scroll anchoring off: for a part that leaves the page, the browser would hold
 // the next one still instead, scrolling the page up by the part's height.
 export function unanchored(change) {
-  scroller.style.overflowAnchor = "none";
+  setAnchored(false);
   change();
-  void scroller.offsetHeight; // lays the change out while anchoring is off
-  scroller.style.overflowAnchor = "";
+  void root().offsetHeight; // lays the change out while anchoring is off
+  setAnchored(true);
 }

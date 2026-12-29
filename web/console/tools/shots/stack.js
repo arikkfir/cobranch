@@ -94,10 +94,16 @@ export async function open(page, path) {
 // viewerContext answers a browser context for a page's viewer, in which the scheme alone picks the colours: a theme the
 // demo user saved would draw light and dark the same. The page itself answers what they saved, not a route of
 // Playwright's, which would tell of every request late, some once open has answered. With paneOpen, the viewer left the
-// conversation pane open.
+// conversation pane open. The page takes the window's whole width, as on a system whose scrollbars lie over it: this
+// browser draws none, and still keeps the gutter that a page reserves for one.
 export async function viewerContext(browser, { paneOpen = false, ...options }) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: "reduce", ...options });
   if (paneOpen) await context.addInitScript(() => { if (window === top) localStorage.setItem("cobranch.pane", "open"); });
+  await context.addInitScript(() => {
+    const style = new CSSStyleSheet();
+    style.replaceSync("html { scrollbar-gutter: auto !important; }");
+    document.adoptedStyleSheets.push(style);
+  });
   await context.addInitScript(() => {
     const { fetch } = window;
     window.fetch = (address, options) => String(address).endsWith("/v1/me/preferences") && (options?.method ?? "GET") === "GET"

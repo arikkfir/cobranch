@@ -40,9 +40,9 @@
 .diff-body > * { flex: 1 1 100%; min-width: 0; }
 .diff-files-title, .diff-files-side, .diff-body > .resize-handle { display: none; }
 @container (min-width: 1000px) {
-  .diff-body > .diff-files { flex: 0 0 clamp(200px, var(--diff-files-width, 280px), 60%); position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding)); max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
+  .diff-body > .diff-files { flex: 0 0 clamp(200px, var(--diff-files-width, 280px), 60%); position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding)); max-height: calc(100dvh - var(--sticky-top) - var(--inset-bottom) - 2 * var(--app-content-padding)); }
   .app-content:has(.diff-stats-pinned) .diff-body > .diff-files { top: calc(var(--sticky-top) + var(--diff-pinned-height) + var(--space-16));
-    max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - var(--diff-pinned-height) - var(--space-16) - var(--app-content-padding)); }
+    max-height: calc(100dvh - var(--sticky-top) - var(--inset-bottom) - var(--diff-pinned-height) - var(--space-16) - var(--app-content-padding)); }
   .diff-body > .diff-files-folded { flex-basis: 40px; }
   .diff-body > .diff-files:not(.diff-files-folded, [hidden]) + .resize-handle { display: block; flex: none; align-self: stretch; margin-inline: calc(-1 * var(--space-24)); }
   .diff-body > .diff-cards { flex: 1 1 0; }

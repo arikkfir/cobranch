@@ -17,7 +17,7 @@ class Content extends ScrolledPage {
   }
   get offsetHeight() {
     this.layout();
-    return this.clientHeight;
+    return this.scrollHeight;
   }
 }
 

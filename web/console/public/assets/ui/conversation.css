@@ -172,12 +172,13 @@ a.message-agent:hover { text-decoration: underline; }
 .ask-menu-words > span { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .ask-menu-note { margin: 0; padding: var(--space-4) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
-/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll. The first message
+/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll, and not the page
+   once they are at an end. The first message
    starts at its top, where what scrolls is cut, so its actions float 4px lower, for a button's focus ring to be whole. */
 .conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12); }
 .conversation-notices:not(:has(> :not([hidden]))) { display: none; }
-.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: 0 var(--space-12) var(--space-12); overflow-y: auto; }
+.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: 0 var(--space-12) var(--space-12); overflow-y: auto; overscroll-behavior: contain; }
 .conversation-messages > button { align-self: center; margin-top: var(--space-8); }
 .conversation-empty { margin: auto calc(-1 * var(--space-12)); }
 .conversation-threads { display: flex; flex-direction: column; gap: var(--space-12); }

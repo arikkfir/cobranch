@@ -57,7 +57,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       const keptParams = new URLSearchParams(location.search);
       if (query) keptParams.set("q", query);
       else keptParams.delete("q");
-      history.replaceState(null, "", location.pathname + (keptParams.size ? "?" + keptParams : ""));
+      history.replaceState(history.state, "", location.pathname + (keptParams.size ? "?" + keptParams : ""));
       show().catch(fail);
     }, 300);
   }, { value: query, maxlength: 200, "aria-label": "Filter commits by their messages", class: "commits-filter" });
