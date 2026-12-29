@@ -26,6 +26,12 @@ function identified(el) {
 // names has el named, or described, by part, as attribute says: aria-labelledby or aria-describedby.
 const names = (el, attribute, part) => el.setAttribute(attribute, identified(part).getAttribute("id"));
 
+// describes adds part to what describes el, if anything does.
+function describes(el, part) {
+  const partIDs = el.getAttribute("aria-describedby")?.split(" ") ?? [], id = identified(part).getAttribute("id");
+  if (!partIDs.includes(id)) el.setAttribute("aria-describedby", [...partIDs, id].join(" "));
+}
+
 // textField is a Field, for one line of text, or for a number where its type says so. size is s, the height of the pages
 // that still have today's layout, or l; code sets a value that is read as code, such as a key or a path.
 export const textField = ({ size = "s", code, class: layoutClass, ...attrs } = {}) =>
@@ -68,8 +74,8 @@ export function showChoices(el, choices, value) {
 // select alone draws it so by itself.
 export const selectBox = (el) => h("div", { class: "field-select" }, el, icon("chevron-down"));
 
-// searchField is a Search field, which finds words in what its page shows, and stands on the page rather than on a card
-// or a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
+// searchField is a Search field, which finds words in what its page shows, and stands on the page or in the header of a
+// Settings card, rather than in a form: placeholder says what it finds, and search takes the words each time they change. Its x empties it, and a
 // press anywhere on it, as on its icon, goes to the words.
 export function searchField(placeholder, search, { size = "s", class: layoutClass, ...attrs } = {}) {
   const input = h("input", { type: "search", placeholder, "aria-label": placeholder, oninput: () => search(input.value.trim()), ...attrs });
@@ -196,14 +202,21 @@ export function groupField(label, content, help, { role = "group", class: layout
 export const optionsField = (label, options, help, { class: layoutClass, ...attrs } = {}) =>
   groupField(label, options, help, { class: classes("form-field-options", layoutClass), ...attrs });
 
+// fieldRow is Form fields side by side, or one under the other where they have no room, over help on them all, if any, which
+// may change as what they hold does. The help describes what each field's own does: a groupField, or another's control.
+export function fieldRow(fields, help) {
+  const line = help ? h("p", { class: "form-field-help", "aria-live": "polite" }, help) : null;
+  if (line) for (const field of fields) describes(field.getAttribute("role") ? field : controlIn(field), line);
+  return h("div", { class: "form-row" }, fields, line);
+}
+
 // showError has el, a Form field, say what is wrong with what control holds and what to do, until it changes. The words
 // describe that control, beside what else does.
 export function showError(el, words, control = controlIn(el)) {
   const { line } = said.get(el);
   clearRefusal(el);
   const describedBy = control.getAttribute("aria-describedby");
-  const lineID = identified(line).getAttribute("id");
-  if (!describedBy?.split(" ").includes(lineID)) control.setAttribute("aria-describedby", describedBy ? describedBy + " " + lineID : lineID);
+  describes(control, line);
   control.setAttribute("aria-invalid", "true");
   Object.assign(said.get(el), { refused: control, describedBy });
   line.className = "form-field-help form-field-error";
