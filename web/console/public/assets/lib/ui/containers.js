@@ -57,10 +57,13 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
   actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
-// it, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it, when and
-// where, and actions are what can be done about it.
-export const hero = (now, rest, { over, waits = false, actions } = {}) => h("header", { class: "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
-  h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null);
+// it, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how the
+// thing that the page is about stands. over is the line over it, when and where, under a line on what else there is, and
+// actions are what can be done about it. One with nothing more to say has no rest. size is l, or m for the page of one thing
+// among others, such as an environment.
+export const hero = (now, rest, { over, under, waits = false, tone, actions, size = "l" } = {}) => h("header", { class: size === "m" ? "hero hero-m" : "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
+  h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null),
+  under ? h("p", { class: "hero-under" }, under) : null, actions ? h("div", { class: "hero-actions" }, actions) : null);
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
 // size l, with a note beside them.
@@ -121,13 +124,17 @@ export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, 
 // cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
 export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
 
-// settingsCard is a Settings card, one part of the settings: its title over a line on what it is about, with what can be done
-// here across from them, primary last, then its content, Sentences (lib/ui/forms.js), a Status sentence or a list, and at its foot a
-// word on what else there is to know, which may end in an action.
+// settingsCard is a Settings card, one part of the settings, or all that a page says of one thing, such as an environment: its
+// title over a line on what it is about, with what can be done here across from them, primary last, then its content,
+// Sentences (lib/ui/forms.js), a Status sentence, a list or its parts (cardPart), and at its foot a word on what else there is to
+// know, which may end in an action.
 export const settingsCard = ({ title, about, actions, foot, footAction }, ...content) => card({ class: "settings-card" },
   h("header", { class: "settings-card-header" }, h("div", { class: "settings-card-text" }, h("h2", { class: "settings-card-title" }, title), about ? h("p", { class: "settings-card-about" }, about) : null),
     [actions].flat().some(Boolean) ? h("div", { class: "settings-card-actions" }, actions) : null),
   content, foot ? h("footer", { class: "settings-card-foot" }, h("p", {}, foot), footAction) : null);
+
+// cardPart is a Card part, one of the things that a Settings card about one thing says of it: its title, a caption, over content.
+export const cardPart = (title, ...content) => h("section", { class: "card-part" }, h("h3", { class: "card-part-title" }, title), content);
 
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
@@ -188,6 +195,9 @@ export const eventRow = ({ face, name, when, ...attrs }, ...did) => h("li", { cl
 
 // factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
 export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);
+
+// factsAcross are a few Facts side by side, each value under its name, and on a phone beside it.
+export const factsAcross = (...rows) => h("dl", { class: "facts facts-across" }, rows);
 
 // fact is a Fact: a property's name, then its value, such as words, a principal or the button that changes it; code
 // sets it in code type.

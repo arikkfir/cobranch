@@ -38,7 +38,7 @@ const standings = {
 
 // standingName names the one of standings that says most of e now: what its newest delivery does or waits for, before
 // where its reconciliation stands, before the health of what runs there.
-function standingName(e) {
+export function standingName(e) {
   const d = e.latestDelivery;
   if (isTornDown(d)) return "deleting";
   if (cantStart(d)) return "cantStart";
@@ -63,7 +63,7 @@ export function environmentStanding(e) {
 }
 
 // unstopped is a sentence without its stop, for one that another follows or that stands alone.
-const unstopped = (text) => text.replace(/[.\s]+$/, "");
+export const unstopped = (text) => text.replace(/[.\s]+$/, "");
 
 // whyFailed is why e's newest delivery failed, for a viewer who may read it, and when it is tried again, or that nothing
 // tries it any more.
@@ -93,36 +93,52 @@ export function environmentWords(e) {
 
 // liveSince is since when e runs its commit, " since 14:20", where its newest delivery says so: one that brought it,
 // rather than a look at it, or the same commit once more.
-const liveSince = (e) => (e.latestDelivery && e.latestDelivery.state === "succeeded" && e.latestDelivery.kind === "deliver" && e.latestDelivery.trigger !== "redeliver"
+export const liveSince = (e) => (e.latestDelivery && e.latestDelivery.state === "succeeded" && e.latestDelivery.kind === "deliver" && e.latestDelivery.trigger !== "redeliver"
   ? " since " + sinceWhen(e.latestDelivery.endedAt) : "");
 
-// clauses are what a sentence that says what an environment runs goes on with, by its standing: sha is the commit that
-// its newest delivery takes.
+// clauses are how a sentence that says what an environment runs goes on, by its standing: sha is the commit that its newest
+// delivery takes.
 const clauses = {
-  deleting: () => ", and it is being deleted",
-  cantStart: () => ", but its next delivery can't start",
-  syncing: (sha) => (sha ? ", and " + sha + " is on its way" : ""),
-  failed: (sha) => (sha ? ", but " + sha + " failed to deliver" : ", but its last delivery failed"),
-  paused: () => ", and its deliveries are paused",
-  waiting: (sha) => (sha ? ", and " + sha + " waits for a member" : ""),
-  queued: (sha) => (sha ? ", and " + sha + " waits its turn" : ""),
-  drifted: () => ", but it has drifted",
-  degraded: () => ", but it is degraded",
-  missing: () => ", but part of it is missing",
-  starting: () => ", and it is starting",
-  synced: () => "",
+  deleting: () => "and it is being deleted",
+  cantStart: () => "but its next delivery can't start",
+  syncing: (sha) => (sha ? "and " + sha + " is on its way" : null),
+  failed: (sha) => (sha ? "but " + sha + " failed to deliver" : "but its last delivery failed"),
+  paused: () => "and its deliveries are paused",
+  waiting: (sha) => (sha ? "and " + sha + " waits for a member" : null),
+  queued: (sha) => (sha ? "and " + sha + " waits its turn" : null),
+  drifted: () => "but it has drifted",
+  degraded: () => "but it is degraded",
+  missing: () => "but part of it is missing",
+  starting: () => "and it is starting",
+  synced: () => null,
 };
-// firstDelivery is what a sentence says of an environment that nothing was delivered to yet.
-const firstDelivery = { deleting: " is being deleted", syncing: " gets its first delivery", failed: "'s first delivery failed", cantStart: "'s first delivery can't start", paused: " is paused before its first delivery" };
+// firstDelivery is what a sentence says of an environment that nothing was delivered to yet: what it is about, after the
+// environment's name, then how that stands.
+const firstDelivery = { deleting: ["", "is being deleted"], syncing: ["", "gets its first delivery"], failed: ["'s first delivery", "failed"], cantStart: ["'s first delivery", "can't start"], paused: ["", "is paused before its first delivery"] };
+// untouched are the standings of an environment whose deliveries went well, of which one in dry mode says that they apply
+// nothing.
+const untouched = ["synced", "starting", "degraded", "missing"];
 
-// environmentRuns says what one environment runs, since when and how it is: "Production runs e41b6a2 since 14:20, and it
-// is healthy."
-export function environmentRuns(e) {
+// environmentLead is what one environment runs, since when, and how it is, in the two parts of its page's title: now, what is
+// true, then rest, how it stands, in tone, which a quiet standing has none of. rest is null where there is no more to say. An
+// environment in dry mode compares its commit and applies nothing.
+export function environmentLead(e) {
   const name = environmentName(e), standing = standingName(e), d = e.latestDelivery;
-  if (!e.revision) return name + (firstDelivery[standing] || " waits for its first delivery") + ".";
+  const tone = standing === "waiting" ? "warning" : standings[standing].tone === "neutral" ? null : standings[standing].tone;
+  if (!e.revision) {
+    const [about, how] = firstDelivery[standing] || ["", "waits for its first delivery"];
+    return { now: name + about, rest: how + ".", tone: tone || "info" };
+  }
   const next = d && d.sha && d.sha !== e.revision ? shortSHA(d.sha) : null;
-  const healthy = standing === "synced" && e.health === "healthy" ? ", and it is healthy" : null;
-  return name + " runs " + shortSHA(e.revision) + liveSince(e) + (healthy || clauses[standing](next)) + ".";
+  const rest = e.dryRun && untouched.includes(standing) ? "and applies nothing" : standing === "synced" && e.health === "healthy" ? "and it is healthy" : clauses[standing](next);
+  const now = name + (e.dryRun ? " compares " + shortSHA(e.revision) : " runs " + shortSHA(e.revision) + liveSince(e));
+  return rest ? { now: now + ",", rest: rest + ".", tone: rest === "and applies nothing" ? "info" : tone } : { now: now + ".", rest: null, tone: null };
+}
+
+// environmentRuns says environmentLead in one sentence: "Production runs e41b6a2 since 14:20, and it is healthy."
+export function environmentRuns(e) {
+  const { now, rest } = environmentLead(e);
+  return rest ? now + " " + rest : now;
 }
 
 // groups are how environments stand when a sentence counts them, in the order it says them, each with its verb for one
@@ -138,7 +154,7 @@ function groupOf(e) {
 
 // environmentCounts says how several environments stand together: "Two previews are up, and one is starting." They are
 // previews where none is main's or of tags. It is null for none.
-function environmentCounts(envs, other) {
+export function environmentCounts(envs, other) {
   if (!envs.length) return null;
   const noun = envs.some(isMains) ? (other ? "other " : "") + "environment" : "preview";
   const parts = groups.map(([name, one, many]) => [envs.filter((e) => groupOf(e) === name).length, one, many]).filter(([count]) => count)
