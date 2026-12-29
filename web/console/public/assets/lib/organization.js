@@ -58,21 +58,23 @@ export const visibilityPill = (visibility) => pill(visibilities[visibility].name
 export const visiting = (org) => !!org && !org.viewerPermissions.includes("org.read");
 
 // readOnly is a shared conversation as a visitor reads it: its threads, with nothing to write, ask or moderate, not to
-// be pinned, since a visitor's other pages have no pane, and a note in the composer's place on who writes there.
+// be pinned, since a visitor's other pages have no conversation, and a note in the composer's place on who writes there.
 export const readOnly = (s, org) => ({ ...s, post: false, moderate: false, ask: false, pin: false, note: "Only members of " + org.name + " write here." });
 
 // crumbsOf is the breadcrumbs a page's module names after its organization's (and its repository's): its crumbs
 // export, a list or a function of what the page shows that returns one.
 export const crumbsOf = (m, ctx) => (typeof m.crumbs === "function" ? m.crumbs(ctx) : m.crumbs) || [];
 
-// subjectOf is the conversation a page's module names for the pane (lib/pane.js), from its subject export, which
-// may answer a promise of it, or else fallback: its organization's, or its repository's. A visitor has the pane only
+// subjectOf is the conversation a page's module names for its page (lib/conversationhost.js), from its subject export, which
+// may answer a promise of it, with where the page shows it, its placement export ("beside" or "over"); or else fallback:
+// its organization's, or its repository's, which show in the pane. A visitor has a conversation only
 // where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read;
 // nowhere else, since every other conversation is a member's own.
 export function subjectOf(m, ctx, fallback) {
-  if (visiting(ctx.org)) return m.visitorsSeeSubject && m.subject ? Promise.resolve(m.subject(ctx)).then((s) => s && readOnly(s, ctx.org), () => null) : null;
+  const placed = (s) => s && Object.assign(s, { placement: m.placement });
+  if (visiting(ctx.org)) return m.visitorsSeeSubject && m.subject ? Promise.resolve(m.subject(ctx)).then((s) => s && placed(readOnly(s, ctx.org)), () => null) : null;
   const s = m.subject ? m.subject(ctx) : null;
-  return s && typeof s.then === "function" ? s.then((r) => r || fallback, () => fallback) : s || fallback;
+  return s && typeof s.then === "function" ? s.then((r) => placed(r) || fallback, () => fallback) : placed(s) || fallback;
 }
 
 // orgSubject is an organization's conversation, which every page of the organization that names no other has: each
@@ -86,8 +88,8 @@ const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, fal
 // organization's name holds, "always" or on a "phone": lib/island.js); its allowed(can, sub, org), when it has one, says whether the viewer may
 // open it (with sub, the part it shows, "" for its own), which sends anyone else to the organization's home; its crumbs name it in the breadcrumbs after the
 // organization, its heading(ctx), when it has one, draws the heading above it (a page whose views are tabs of its
-// own, lib/tabs.js), which its default export is given too, and its subject the conversation the pane shows
-// (lib/pane.js). Every other part of the route is a repository's slug: no repository takes a page's
+// own, lib/tabs.js), which its default export is given too, and its subject and placement the conversation that shows with it
+// (lib/conversationhost.js). Every other part of the route is a repository's slug: no repository takes a page's
 // (repos.ReservedSlugs).
 //
 // A visitor (visiting) reads only what the organization makes public: the pages whose allowed admits them, its
