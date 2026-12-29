@@ -4,10 +4,7 @@
    are frames of the agent's screens, not components of the design system, and the facts are Fact rows
    with the cards' own label and dividers. */
 
-/* An agent's page: its header, then its tasks beside what it runs on. */
-.agent-header { align-items: center; gap: var(--space-12); }
-/* It is cut with 4px to spare around it, for the focus ring of whom it names, as an event is. */
-.agent-header-meta { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An agent's page: its tasks beside what it runs on. */
 .agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
 .agent-column { display: grid; gap: var(--space-24); min-width: 0; }
 @media (max-width: 1024px) {
@@ -71,7 +68,6 @@ a.agent-task:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-
    the page as the steps scroll under it. */
 .task-number { flex: none; color: var(--color-fg-muted); font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
 .task-head { display: grid; gap: var(--space-16); min-width: 0; }
-.task-meta { font: var(--text-small-regular); }
 .card.task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
 .task-terminal > .card-header { position: sticky; top: var(--sticky-top); z-index: 1; background: var(--color-bg-surface); }
 

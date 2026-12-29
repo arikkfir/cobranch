@@ -7,16 +7,13 @@ import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
+import { sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 
 export const tab = { label: "Access", order: 10 };
 export default ({ org, repo, path, orgCan, fail, follow }) =>
   showAccess(org, repo, path, orgCan("org.grants.manage"), orgCan("org.principals.manage"), fail, follow);
-
-// sectionHeader is a section's title over the line on what it holds, with its action beside them.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action);
 
 // grantsOf are the roles that reach the repository for a's principal. A rest-server of the release before, which a
 // rollout may still answer from, says only the roles held on the repository, and not since when.

@@ -122,8 +122,6 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-page-heading { display: grid; }
 /* A heading whose counts were never read yet (lib/repository.js) keeps its place hidden, so it draws once, with them. */
 .app-page-heading[aria-busy="true"] { visibility: hidden; }
-.app-page-heading-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.app-page-heading-title .page-header-title { overflow-wrap: anywhere; }
 .app-page-heading > :not(:first-child) { margin-top: var(--space-24); }
 .app-page-heading > .tab-bar { margin-top: var(--space-20); }
 
@@ -198,7 +196,6 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
   .app-sidebar-toggle { display: inline-flex; }
   .app-sidebar-collapse { display: none; }
   .app-topbar { padding: 0 var(--space-12) 0 var(--space-8); }
-  .app-content .page-header { flex-direction: column; align-items: stretch; }
   .app-content { --app-content-padding: var(--space-16); }
   .app-pane { left: 0; width: auto; }
 }

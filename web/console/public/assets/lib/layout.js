@@ -1,5 +1,5 @@
 // The app shell every signed-in page sits in: the sidebar, the top bar with the breadcrumbs, the conversation toggle
-// and the avatar menu, the content area, which alone scrolls, and the conversation pane; and the card a page outside
+// and the avatar menu, the content area, which alone scrolls, and the conversation pane; and the Panel a page outside
 // it draws (signing in, the welcome, a page that couldn't load).
 
 import { logo } from "./brand.js";
@@ -15,12 +15,15 @@ import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { pageHeader, panel } from "./ui/containers.js";
 import { personAvatar } from "./ui/people.js";
 
-export function showCard(...children) {
+// showPanel draws a page outside the shell, a Panel of title over text and children under the logo, with actions, on the
+// viewer's account, across from it.
+export function showPanel({ title, text, actions }, ...children) {
   leave();
   document.body.className = "centered";
-  app.replaceChildren(h("main", { class: "card" }, h("h1", { class: "brand" }, logo()), ...children));
+  app.replaceChildren(panel({ lead: h("div", { class: "row" }, logo(), actions), title, text }, ...children));
 }
 
 export function signOut() {
@@ -28,7 +31,7 @@ export function signOut() {
 }
 
 export function notFound(slug) {
-  showCard(h("h2", { class: "section-header-title" }, "No such organization"), h("p", { class: "muted-paragraph" }, "There is no organization ", h("code", {}, slug), " that you may see."), secondaryButton("Back", { size: "m", href: base, "data-nav": "" }));
+  showPanel({ title: "No such organization", text: ["There is no organization ", h("code", {}, slug), " that you may see."] }, secondaryButton("Back", { size: "m", href: base, "data-nav": "" }));
 }
 
 // themeNames name the themes lib/theme.js knows.
@@ -55,19 +58,10 @@ function userMenu(anchor) {
   ], "app-user-menu");
 }
 
-// pageHeading is the heading a group of pages shares above their tabs, as a repository's and Settings' do: B's Page
-// header, its title with a mark beside it, such as a Pill, what it is and the actions at its end, then its tabs (B's Tab), each a link
-// to its page.
-export const pageHeading = ({ title, mark, description, actions, tabs }) => h("div", { class: "app-page-heading" },
-  pageHeader({ title, mark, description, actions }), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": title }, tabs) : null);
-
-// pageHeader is B's Page header, the top of a page's content: its title, with a mark beside it, a line on what the page
-// holds, and its actions on the right, primary last.
-export const pageHeader = ({ title, mark, description, actions }) => h("header", { class: "page-header" },
-  h("div", { class: "page-header-text" },
-    mark ? h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, title), mark) : h("h1", { class: "page-header-title" }, title),
-    description ? h("p", { class: "page-header-description" }, description) : null),
-  actions ? h("div", { class: "page-header-actions" }, actions) : null);
+// pageHeading is the heading a group of pages shares above their tabs, as a repository's and Settings' do: a Page header,
+// then its tabs (Tab), each a link to its page.
+export const pageHeading = ({ tabs, ...header }) => h("div", { class: "app-page-heading" },
+  pageHeader(header), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": header.title }, tabs) : null);
 
 // crumb is one of the breadcrumbs: a link to its page, or the page shown, the last, in code type, as App/Top bar draws
 // it. The last crumb's copyButton, when it has one, follows its name: Copy branch name on a branch's page.

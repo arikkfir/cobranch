@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
 import { h } from "./dom.js";
-import { frame, notFound, pageHeading, showCard } from "./layout.js";
+import { frame, notFound, pageHeading, showPanel } from "./layout.js";
 import { checkButton } from "./menu.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
@@ -139,7 +139,7 @@ export async function showOrganization(slug, page, sub, rest) {
 }
 
 // previewRefused says why the API refused the tab's preview, err, with Exit preview, which reads the page as the person.
-const previewRefused = (err) => showCard(h("h2", { class: "section-header-title" }, "No preview"), h("p", { class: "muted-paragraph" }, err.message),
+const previewRefused = (err) => showPanel({ title: "No preview", text: err.message },
   secondaryButton("Exit preview", { onclick: leavePreview }));
 
 // lastOrganization reads the organization this browser opened last, or the viewer's first: null for a viewer in none,

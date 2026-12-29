@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./support/dom.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
-import { failure, notice, noticeWith } from "../public/assets/lib/ui/containers.js";
+import { failure, notice, noticeWith, pageHeader, panel, sectionHeader } from "../public/assets/lib/ui/containers.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
 import { checkbox, copyField, editableWord, formField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, switchControl, textArea, textField,
@@ -170,7 +170,8 @@ function drawnStatusAndPeople() {
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." })];
 }
 function drawnContainers() {
-  return [...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => notice(tone, "Not saved", "Try again.")), noticeWith({ tone: "ai", title: "It waits", beneath: "Approve" }), failure().el];
+  return [...["neutral", "info", "success", "warning", "danger", "ai"].map((tone) => notice(tone, "Not saved", "Try again.")), noticeWith({ tone: "ai", title: "It waits", beneath: "Approve" }), failure().el,
+    pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, description: "4 commits", cut: true, actions: "Merge" }), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in" })];
 }
 function drawnConversation() {
   const { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
@@ -205,7 +206,7 @@ function drawnData() {
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
-  ["ui/containers.css", drawnContainers, ["ui/actions.css"]],  ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]]]) {
+  ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());

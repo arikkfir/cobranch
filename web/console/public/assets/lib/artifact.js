@@ -21,7 +21,7 @@ import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { failure, notice } from "./ui/containers.js";
+import { failure, notice, pageHeader } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { pill, statusDisc, statusWord } from "./ui/status.js";
 
@@ -279,12 +279,8 @@ export async function showArtifact(org, main, can, id) {
   const actions = [manage ? secondaryButton("Share", { glyph: "users", onclick: share }) : null,
     secondaryButton("Download", { glyph: "external-link", href: rawHref(org, a, v.number, true), download: "" }),
     a.permissions.includes("artifacts.write") ? primaryButton("Edit", { glyph: "pencil", onclick: () => editDialog(org, a, v, refresh) }) : null];
-  const originLine = h("p", { class: "page-header-description artifact-origin" }, origin(a, v.number, visitor));
-  const header = h("header", { class: "page-header artifact-header" }, h("div", { class: "page-header-text" },
-    h("div", { class: "app-page-heading-title artifact-heading" }, icon(kinds[a.kind].icon), h("h1", { class: "page-header-title" }, a.title),
-      pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)),
-    originLine), h("div", { class: "page-header-actions" }, actions));
-  originLine.title = originLine.textContent;
+  const header = pageHeader({ before: icon(kinds[a.kind].icon), title: a.title, mark: [pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)],
+    description: origin(a, v.number, visitor), cut: true, actions });
   const older = v.number !== a.head ? notice("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",
     secondaryButton("Show the newest", { href: artifactHref(org, a), "data-nav": "" })) : null;
   const failureNotice = failure();

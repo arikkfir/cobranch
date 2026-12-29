@@ -27,7 +27,7 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { emptyState, notice, noticeWith } from "../../lib/ui/containers.js";
+import { emptyState, notice, noticeWith, pageHeader } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
@@ -176,18 +176,17 @@ function branchTabBar({ path, at }, b, shownTab) {
 // reaches its history from its commits.
 // Copy branch name follows the name.
 function branchHeader(ctx, b, envs) {
-  const title = h("div", { class: "branch-title" }, icon("git-branch"), h("h1", {}, b.name), copyBranchName(b.name),
-    b.status ? branchPill(shownStatus(b)) : pill("Default branch"));
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
   const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 32, "aria-haspopup": "menu" });
   if (more) more.onclick = () => branchMenu(more, ctx, b);
-  const actions = h("div", { class: "page-header-actions" }, merge, more);
+  const environment = h("span", {});
   // Environments that fail to arrive leave the header without the button.
   envs.then((list) => {
     const open = list.filter((e) => e.url);
-    if (open.length === 1) actions.prepend(secondaryButton(["Environment", icon("external-link")], { href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
+    if (open.length === 1) environment.replaceWith(secondaryButton(["Environment", icon("external-link")], { href: open[0].url, target: "_blank", rel: "noopener", title: "Open " + open[0].url }));
   }, () => {});
-  return h("header", { class: "page-header branch-header" }, h("div", { class: "page-header-text" }, title, h("p", { class: "branch-meta" }, branchNumber(b), branchMeta(ctx, b))), actions);
+  return pageHeader({ before: icon("git-branch"), title: b.name, code: true, mark: [copyBranchName(b.name), b.status ? branchPill(shownStatus(b)) : pill("Default branch")],
+    description: [branchNumber(b), branchMeta(ctx, b)], actions: [environment, merge, more] });
 }
 
 // addToQueue is Queue when ready, which turns b's auto-merge on for the viewer. That puts b in its base's merge queue

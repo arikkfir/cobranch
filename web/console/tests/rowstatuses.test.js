@@ -75,7 +75,7 @@ test("an agent's page draws it at work while a task of its works", async (t) => 
       Object.assign(answers, { "/agents/a1": { id: "a1", name: "Builder", username: "builder", builtIn: true, model: "m", secrets: {}, roles: [] }, "/tasks": { tasks: c.tasks.map((task) => ({ title: "Plan", createdAt: moment, ...task })) } });
       const main = h("main");
       await showAgent(org, main, () => false, "a1");
-      const header = main.querySelector(".agent-header");
+      const header = main.querySelector(".page-header");
       assert.ok(header.querySelector(".avatar").className.split(" ").includes(c.avatar), header.querySelector(".avatar").className);
       assert.deepEqual(standingOf(header.querySelector(".status-word")), c.standing);
     });

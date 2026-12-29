@@ -356,22 +356,6 @@ a.file-row-name:hover { text-decoration: underline; }
 [data-tooltip] { position: relative; }
 [data-tooltip]:is(:hover, :focus-visible)::after { content: attr(data-tooltip); position: absolute; top: calc(100% + var(--space-4)); left: 50%; z-index: 1; translate: -50% 0; }
 
-/* Page header: the top of a content area: the title, an optional line on what the page holds, and the page's actions on
-   the right, primary last. Tabs or filters sit below it. */
-.page-header { display: flex; align-items: flex-start; gap: var(--space-16); }
-.page-header-text { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
-.page-header-title { margin: 0; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
-.page-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
-.page-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
-
-/* Section header: a section of a page, a Body large/Semibold title over a muted line on what it holds, and optional
-   actions on the right, the secondary one last. */
-.section-header { display: flex; align-items: flex-start; gap: var(--space-16); }
-.section-header-text { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-width: 0; }
-.section-header-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
-.section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.section-header-actions { display: flex; align-items: center; gap: var(--space-8); flex: none; }
-
 /* Filters: the row over a list or table: a 320px Search field on the left, and its controls, then its count in Caption,
    on the right. */
 .filters { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }

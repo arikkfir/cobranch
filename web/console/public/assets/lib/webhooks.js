@@ -6,7 +6,7 @@ import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { emptyState, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -75,8 +75,7 @@ export async function webhooksSections(org, path, { actions, description, fail, 
       ghostButton("Delete", { size: "xs", onclick: () => openDialog({ title: "Delete the webhook to " + hostOf(w.url) + "?", action: "Delete", danger: true,
         body: h("p", {}, "Cobranch stops posting to it, and its deliveries go with it."),
         submit: () => api("DELETE", item(w), undefined, ifMatch(w)).then(render) }) })])]);
-  const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Webhooks"),
-    h("p", { class: "section-header-description" }, description)), actions ? null : addButton());
+  const header = sectionHeader("Webhooks", description, actions ? null : addButton());
   if (follow) [[path, answer.tag], ...list.flatMap((w, i) => (lasts[i] ? [[newest(w), lasts[i].tag]] : []))].forEach(([p, tag]) => follow(p, tag));
   const shown = signedSecret && list.some((w) => w.id === signedSecret.webhook.id) ? signedSecret : null;
   return [

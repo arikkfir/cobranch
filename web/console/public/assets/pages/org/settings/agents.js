@@ -11,7 +11,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { emptyState, failure, notice } from "../../../lib/ui/containers.js";
+import { emptyState, failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
@@ -26,10 +26,6 @@ export default ({ org, main, can }) => showAgents(org, main, can, new URLSearchP
 const tabPath = (org, id) => "/" + org.slug + "/settings/agents" + (id ? "?" + new URLSearchParams({ agent: id }) : "");
 // grantName names a grant as a list of them does: the role, and the repository it holds it on.
 const grantName = (g) => g.repositorySlug ? g.repositorySlug + " · " + g.roleName : g.roleName;
-// sectionHeader is a section's title over the line on what it holds, with its action on the right.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action || "");
-
 // showAgents lists the organization's agents (Settings · Agents): the model each runs on, marked when the installation's
 // catalog lacks it, its cap, the secrets its tasks receive, its grants and its tasks this month, each with a menu, then
 // its repositories' agents, which only their files change; the agent editing names, when the viewer may change it, opens in its editor under them. saved says the last save worked. Without an editor open, whose changes a draw would

@@ -3,6 +3,29 @@
    draw. Each block names its Figma component. A written document may hold a Notice and a Card, so their rules stay flat:
    its frame takes them one by one (lib/ui/document.js). */
 
+/* Page header: the page's one title, a line on what the page holds and what can be done here, at the end or under them
+   where there is no room beside. Section header: the same for a group of cards. */
+.page-header, .section-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12) var(--space-16); }
+.page-header-led { align-items: center; }
+.page-header-text, .section-header-text { display: flex; flex: 1; flex-direction: column; min-width: min(240px, 100%); }
+.page-header-text { gap: var(--space-4); }
+.section-header-text { gap: var(--space-2); }
+.page-header-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; color: var(--color-fg-muted); }
+.page-header-title, .section-header-title { min-width: 0; margin: 0; color: var(--color-fg-default); overflow-wrap: anywhere; }
+.page-header-title { font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); }
+.page-header-code { overflow: hidden; font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); text-overflow: ellipsis; white-space: nowrap; }
+.section-header-title { font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.page-header-description, .section-header-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+/* What cuts a line short leaves 4px around it, without moving it, so that it doesn't cut the focus ring of whom it names. */
+.page-header-cut { margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-header-actions, .section-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+
+/* Panel: the one thing on a page without a shell around it, over the page's ground. */
+.panel { display: grid; gap: var(--space-20); box-sizing: border-box; width: min(440px, calc(100vw - 2 * var(--space-16))); padding: var(--space-32); border-radius: var(--radius-5xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+.panel-text { display: grid; gap: var(--space-4); }
+.panel-text > p { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.panel-title { margin: 0; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); overflow-wrap: anywhere; }
+
 /* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
    the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */
 .notice-neutral { --notice-ground: var(--color-bg-sunken); --notice-glyph: var(--color-fg-subtle); --notice-title: var(--color-fg-default); }

@@ -2,11 +2,10 @@ import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { continueOnGitHub, forgetMirror, pendingMirror, repositoryPath } from "../lib/github.js";
 import { icon } from "../lib/icons.js";
-import { pageHeader } from "../lib/layout.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { notice } from "../lib/ui/containers.js";
+import { notice, pageHeader } from "../lib/ui/containers.js";
 
 // GitHub's return: /connect/github, the installation's GitHub App's callback URL, where GitHub sends whoever installed
 // or authorized the App with a code and the state the Console handed it (lib/github.js). The mirror this tab kept under

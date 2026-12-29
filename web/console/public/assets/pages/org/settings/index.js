@@ -8,7 +8,7 @@ import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { failure, notice } from "../../../lib/ui/containers.js";
+import { failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
@@ -16,10 +16,6 @@ import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, swit
 export const tab = { label: "General", order: 0 };
 export const view = "organization.settings";
 export default ({ org, main, can }) => showGeneral(org, main, can);
-
-// sectionHeader is a section's title over the line on what it holds.
-const sectionHeader = (title, description) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
 
 // installationProviders are the identity providers this installation signs people in with, as its Auth server lists
 // them: none when sign-in isn't set up or the server doesn't answer.

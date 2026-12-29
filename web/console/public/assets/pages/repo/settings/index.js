@@ -7,7 +7,7 @@ import { visibilityPill } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { failure, notice } from "../../../lib/ui/containers.js";
+import { failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { formField, textArea, textField } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -26,10 +26,6 @@ export default async ({ org, path, can, follow }) => {
     ...(publishable ? publicAccess(org, repo, path, tag, can("repo.manage"), allowed) : []),
     ...(can("repo.manage") ? dangerZone(org, repo, path, tag, can("issues.read")) : [])];
 };
-
-// sectionHeader is a section's title over the line on what it holds.
-const sectionHeader = (title, description) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
 
 // visibilityOf is who reads the repository, as its Visibility field says it; paused, it is public while the
 // installation doesn't allow public access.

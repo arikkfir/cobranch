@@ -22,7 +22,7 @@ import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
-import { emptyState, notice } from "./ui/containers.js";
+import { emptyState, notice, pageHeader } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
@@ -112,13 +112,8 @@ function taskHeader(org, t, can, turns, cancel) {
   const branch = run ? secondaryButton("Open run", { glyph: "bot", href: run, "data-nav": "" })
     : t.repositorySlug && t.branch
       ? secondaryButton("Open branch", { glyph: "git-branch", href: repoLinks(org, { slug: t.repositorySlug }).branchPage(t.branch), "data-nav": "" }) : "";
-  return h("header", { class: "page-header agent-header" },
-    h("div", { class: "page-header-text" },
-      h("div", { class: "app-page-heading-title" }, h("span", { class: "task-number" }, "#" + t.number),
-        h("h1", { class: "page-header-title" }, t.title), stateWord(t)),
-      h("p", { class: "page-header-description task-meta" }, facts)),
-    h("div", { class: "page-header-actions" }, branch,
-      mayCancel(t, can) ? dangerButton("Cancel task", { glyph: "x", onclick: cancel }) : ""));
+  return pageHeader({ before: h("span", { class: "task-number" }, "#" + t.number), title: t.title, mark: stateWord(t), description: facts,
+    actions: [branch, mayCancel(t, can) ? dangerButton("Cancel task", { glyph: "x", onclick: cancel }) : ""] });
 }
 
 // outcome is how t ended, that its pod can't start, or that it waits for an answer, as a Notice in its tone; nothing

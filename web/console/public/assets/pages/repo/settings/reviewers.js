@@ -1,10 +1,10 @@
 import { readTagged } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { instructionsLine } from "../../../lib/reviewerdata.js";
-import { reviewerCell, reviewsCell, sectionHeader } from "../../../lib/reviewers.js";
+import { reviewerCell, reviewsCell } from "../../../lib/reviewers.js";
 import { base } from "../../../lib/state.js";
 import { link } from "../../../lib/ui/actions.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { pill } from "../../../lib/ui/status.js";
 

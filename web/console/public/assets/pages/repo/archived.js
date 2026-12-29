@@ -22,7 +22,7 @@ import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { countTabs } from "../../lib/tabs.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
-import { emptyState, notice } from "../../lib/ui/containers.js";
+import { emptyState, notice, pageHeader } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { pill } from "../../lib/ui/status.js";
@@ -144,8 +144,6 @@ function archivedTabBar({ path, at }, b, shownTab, changes) {
 // a viewer who may read issues.
 // Copy branch name follows the name.
 function archivedHeader({ org }, b) {
-  const title = h("div", { class: "branch-title" }, icon("archive"), h("h1", {}, b.name), copyBranchName(b.name), pill("Archived", { glyph: "archive" }),
-    b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" }));
   const commits = b.aheadCount ? plural(b.aheadCount, "commit") : "it";
   const into = [" into ", h("code", {}, "main")];
   const author = b.commit && b.commit.author;
@@ -156,8 +154,9 @@ function archivedHeader({ org }, b) {
   else if (b.merged) what = [merger ? [principal(merger), " merged it"] : "Merged", ...into];
   else what = [author ? [authorPrincipal(author), " wanted to merge "] : "Wanted to merge ", commits, ...into];
   const issue = b.issues ? branchIssueLinks(org, b.issues) : null;
-  return h("header", { class: "page-header branch-header" }, h("div", { class: "page-header-text" }, title,
-    h("p", { class: "branch-meta" }, branchNumber(b), what, " · created ", h("span", { title: whenExactly(b.createdAt) }, fromNow(b.createdAt)), issue)));
+  return pageHeader({ before: icon("archive"), title: b.name, code: true,
+    mark: [copyBranchName(b.name), pill("Archived", { glyph: "archive" }), b.merged ? branchPill("merged") : pill("Not merged", { glyph: "circle-slash" })],
+    description: [branchNumber(b), what, " · created ", h("span", { title: whenExactly(b.createdAt) }, fromNow(b.createdAt)), issue] });
 }
 
 // archivedNotice says who archived b and when, after its merge or without one, the head it was at, and what became of

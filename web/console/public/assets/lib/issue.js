@@ -26,7 +26,7 @@ import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
-import { cardNote, notice } from "./ui/containers.js";
+import { cardNote, notice, pageTitle, sectionHeader } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
@@ -160,7 +160,7 @@ function branchName(i) {
 // rendered it, or what nothing says when it has none. ground says what it stands on, as documentFrame takes it
 // (lib/ui/document.js).
 export const descriptionView = (org, issue, nothing, ground = {}) => issue.descriptionFormat === "mdx" ? mdxDescription(org, issue, ground)
-  : issue.descriptionHTML ? writtenFrame(issue.descriptionHTML, ground) : h("p", { class: "page-header-description" }, nothing);
+  : issue.descriptionHTML ? writtenFrame(issue.descriptionHTML, ground) : h("p", { class: "muted-paragraph" }, nothing);
 
 // noDescription is what an issue without a description says in its place, to a viewer who may do what can answers.
 export const noDescription = (can) => (can("issues.write") ? "No description yet. Edit adds one." : "No description.");
@@ -233,7 +233,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
 
 // issueHeader is the top of an issue's page: its key line, then its subject line.
 export const issueHeader = (page) => h("header", { class: "issue-header" }, h("div", { class: "issue-key" }, issueKeyLine(page)),
-  h("h1", { class: "page-header-title" }, subjectLine(page.issue.title, "large")));
+  pageTitle(subjectLine(page.issue.title, "large")));
 
 // issuePanelHeader is the top of an issue in the side panel: its key line, whose key opens its page and whose end is
 // closeButton, then its subject line.
@@ -357,7 +357,7 @@ function shareDialog({ issue, choices, path, refresh }) {
 // issueActivity is an issue's activity, newest first: each event a line of who did what, through which app if one
 // acted as them, and when.
 export const issueActivity = (issue, events) => h("section", { class: "issue-activity" },
-  h("div", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Activity"))),
+  sectionHeader("Activity"),
   h("ol", { class: "issue-events" }, [...events].reverse().map((e) => h("li", { class: "event-row" },
     h("span", {}, e.actor ? principal(e.actor) : e.kind === "issue.drive_needs_you" ? e.drive.agentName : "Someone since gone", (e.app ? " via " + e.app.name : "") + " ", eventWords(issue, e)),
     h("time", { datetime: e.at, title: whenExactly(e.at) }, capitalized(ago(e.at)))))));

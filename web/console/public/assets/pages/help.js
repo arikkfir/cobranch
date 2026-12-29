@@ -20,7 +20,7 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
-import { emptyState, notice } from "../lib/ui/containers.js";
+import { emptyState, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
@@ -48,7 +48,7 @@ export default function show({ main, rest }) {
 
 // section is one of the Components page's sections: its title, what it says, the Figma components it shows with the
 // builders or classes that draw each, and their specimens.
-const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "muted-paragraph" }, says),
+const section = (title, says, names, ...specimens) => h("section", { class: "specimens" }, sectionTitle(title), h("p", { class: "muted-paragraph" }, says),
   h("p", { class: "specimens-names" }, names.map(([figma, css], i) => [i ? " · " : null, figma, " ", h("code", {}, css)])), ...specimens);
 // grid lays specimens out under column headings, a row of them per line, as the Figma page does.
 const grid = (heads, rows) => h("div", { class: "specimens-grid", style: "--columns: " + heads.length }, heads.map((t) => h("span", { class: "specimens-head" }, t)),
@@ -260,9 +260,9 @@ function surfaces() {
     destructiveButton("Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, the empty state, the tooltip and the page header. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
+  return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, the empty state and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
     [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"],
-      ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"], ["Page header", ".page-header .page-header-title .page-header-description .page-header-actions"]],
+      ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"]],
     h("div", { class: "specimens-row" },
       h("div", { class: "card specimens-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Card title"), h("span", { class: "card-meta" }, "12 items"),
         secondaryButton("Action", { size: "xs" })),
@@ -275,10 +275,7 @@ function surfaces() {
     emptyState("folder-git-2", "Nothing here yet", "Say what would fill this, and how. One or two sentences, centred.",
       primaryButton("Add one", { glyph: "plus" })),
     h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
-      iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")),
-    h("header", { class: "page-header" }, h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, "Page title"),
-      h("p", { class: "page-header-description" }, "One line on what the page holds or where it stands.")),
-      h("div", { class: "page-header-actions" }, secondaryButton("Secondary"), primaryButton("Primary", { glyph: "plus" }))));
+      iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
 }
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
@@ -313,7 +310,7 @@ function patterns() {
     h("span", { class: "row-aside" }, "1m 12s"));
   return section("Patterns", "Rows that recur across screens, composed from the components above. Lists are rows on bg/surface inside a border/default card with radius/4xl; each row is divided by border/default.",
     [["Commit row", ".commit-row .row-branch"], ["Annotation row", ".annotation-row"], ["Branch row", ".branch-row .row-name"], ["Archived branch row", ".archived-branch-row .row-name"], ["Repository row", ".repository-row"], ["Issue row", ".issue-row"], ["Member row", ".member-row"], ["the list", ".list .row-text .row-title .row-meta"],
-      ["Section header", ".section-header .section-header-title .section-header-description"], ["Filters", ".filters .filters-count"], ["Card/Row", ".card-row .card-row-wrapped .card-row-text .card-row-title .card-row-meta .card-row-actions .card-row-label"],
+      ["Filters", ".filters .filters-count"], ["Card/Row", ".card-row .card-row-wrapped .card-row-text .card-row-title .card-row-meta .card-row-actions .card-row-label"],
       ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Resize handle", ".resize-handle .resize-handle-grip"],
       ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
@@ -346,8 +343,6 @@ function patterns() {
     h("ul", { class: "list" },
       h("li", { class: "member-row" }, personAvatar("Noa Levi", { size: 32 }), text("Noa Levi", "noa@example.com"), h("span", { class: "row-aside" }, "Joined Oct 2026"),
         valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Section title"),
-      h("p", { class: "section-header-description" }, "One line on what the section holds.")), secondaryButton("Action", { glyph: "pencil" })),
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("section", { class: "card" },

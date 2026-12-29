@@ -23,29 +23,6 @@ body.centered { display: grid; place-items: center; }
 .caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }
 [hidden] { display: none !important; }
-main.card {
-  width: min(440px, calc(100vw - var(--space-32)));
-  display: grid;
-  gap: var(--space-16);
-  padding: var(--space-32);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-5xl);
-  background: var(--color-bg-surface);
-}
-.brand { display: flex; margin: 0; }
-.status {
-  justify-self: start;
-  padding: var(--space-2) var(--space-8);
-  border-radius: var(--radius-full);
-  border: 1px solid transparent;
-  background: var(--color-status-warning-bg);
-  color: var(--color-status-warning-fg);
-  font: var(--text-caption-medium);
-}
-.status[data-state="ready"] {
-  background: var(--color-status-success-bg);
-  color: var(--color-status-success-fg);
-}
 .buttons { display: grid; gap: var(--space-8); }
 /* A provider's or a person's name may be as long as it likes: its button wraps it, and grows with it. */
 .buttons > a { height: auto; min-height: var(--size-control-md); padding-block: var(--space-6); text-align: center; white-space: normal; overflow-wrap: anywhere; }

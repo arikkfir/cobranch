@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { emptyState, failure, notice } from "./ui/containers.js";
+import { emptyState, failure, notice, sectionTitle } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
@@ -209,7 +209,7 @@ export function cloneMenu(anchor, org, repo, push) {
   const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
   const way = (label, url) => groupField(label, copyField(url, { size: "s" }));
   const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
-  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, h("h2", { class: "section-header-title" }, "Clone " + repo.slug),
+  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, sectionTitle("Clone " + repo.slug),
     ways.length ? ways : h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
     ways.length ? h("p", { class: "caption" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
       config.gitSSHURL ? ["SSH uses the ", settings("keys on your account"), ". "] : null, push ? null : "You may read this repository, but not push to it.") : null)])

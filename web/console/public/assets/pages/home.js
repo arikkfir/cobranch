@@ -2,13 +2,13 @@ import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { since } from "../lib/format.js";
 import { icon } from "../lib/icons.js";
-import { frame, pageHeader } from "../lib/layout.js";
+import { frame } from "../lib/layout.js";
 import { lastOrganization, visibilityPill } from "../lib/organization.js";
 import { publicAccessAllowed } from "../lib/publication.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { emptyState, failure } from "../lib/ui/containers.js";
+import { emptyState, failure, pageHeader, sectionHeader } from "../lib/ui/containers.js";
 import { cell, cellLed, cellLines, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 
 // The Console's home, at its root, for everyone (the homepage design,
@@ -56,7 +56,7 @@ const nothingPublic = () => h("div", { class: "card" }, emptyState("globe", "Not
 // draws while it has none, and Show more while the API names a page after the last one read (first is the group's
 // first page, { repositories, next }): it reads the next with its cursor as the query's parameter, and adds its rows.
 function group(title, parameter, first, key, empty, fail) {
-  const heading = h("div", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title)));
+  const heading = sectionHeader(title);
   if (!first.repositories.length) return h("section", { class: "home-group" }, heading, empty());
   const body = tableBody(first.repositories.map(row));
   let next = first.next;

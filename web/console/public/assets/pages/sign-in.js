@@ -1,5 +1,5 @@
 import { h } from "../lib/dom.js";
-import { showCard } from "../lib/layout.js";
+import { showPanel } from "../lib/layout.js";
 import { config } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
 import { notice } from "../lib/ui/containers.js";
@@ -30,7 +30,7 @@ export async function showSignIn(back) {
   const code = params.get("error");
   if (code) card.push(notice("danger", null, signInErrors[code] || signInErrors.internal));
   if (!config.authURL) {
-    return showCard(h("h2", { class: "section-header-title" }, "Sign in"), ...card, h("p", { class: "muted-paragraph" }, "Sign-in isn't set up yet: this installation lists no identity provider. Its operator adds one to the chart's ", h("code", {}, "auth.providers"), "."));
+    return showPanel({ title: "Sign in" }, ...card, h("p", { class: "muted-paragraph" }, "Sign-in isn't set up yet: this installation lists no identity provider. Its operator adds one to the chart's ", h("code", {}, "auth.providers"), "."));
   }
   try {
     const { providers, seeded } = await (await fetch(config.authURL + "/providers", { headers: { Accept: "application/json" } })).json();
@@ -43,5 +43,5 @@ export async function showSignIn(back) {
   } catch {
     card.push(h("p", { class: "muted-paragraph" }, "Sign-in isn't answering. Try again in a moment."));
   }
-  showCard(h("h2", { class: "section-header-title" }, "Sign in"), ...card);
+  showPanel({ title: "Sign in" }, ...card);
 }

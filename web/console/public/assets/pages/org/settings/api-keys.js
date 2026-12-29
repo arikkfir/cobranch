@@ -8,7 +8,7 @@ import { changeRoles, rolesMenu } from "../../../lib/organization.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { emptyState, failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, copyField, dateField, formField, groupField, option, optionsField, select, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
@@ -84,8 +84,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No key matches.");
   const listing = table("API keys", ["Name", "Role", "Created", "Last used", actionsColumn], tableBody(rows));
   main.replaceChildren(error.el, newKey ? reveal(newKey, () => refresh()) : "",
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "API keys"),
-      h("p", { class: "section-header-description" }, "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."))),
+    sectionHeader("API keys", "A key acts as the organization with the permissions of its roles. Its secret is shown once, when it is made or rotated."),
     ...(keys.length ? [h("div", { class: "filters" }, rowSearch("Filter keys", rows, listing, none), countLabel), listing, none]
       : [h("div", { class: "card" }, emptyState("key-round", "No API keys yet", "Make a key for a script that calls " + org.name + "'s API as itself."))]));
   followLists([[path, list.tag]], still, () => drawAgain(() => showAPIKeys(org, main, can, actions, newKey), still));

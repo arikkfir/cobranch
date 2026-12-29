@@ -14,7 +14,7 @@ import { base } from "./state.js";
 import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
-import { cardNote } from "./ui/containers.js";
+import { cardNote, sectionHeader } from "./ui/containers.js";
 import { selectedRowClass } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 
@@ -32,8 +32,9 @@ export const issueCardRow = (org, i) => h("div", { class: "card-row", "data-numb
 export function epicHead(page, kind, words = null) {
   const { progress } = page.issue;
   const meta = progress ? progressWords(progress) + " delivered" : words;
-  const title = h("h2", { class: kind === "card" ? "card-title" : "section-header-title" }, "Issues");
-  return [h("header", { class: kind + "-header" }, title, meta ? h("span", { class: "card-meta" }, meta) : null, holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null),
+  const action = holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null;
+  return [kind === "section" ? sectionHeader("Issues", meta, action)
+    : h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Issues"), meta ? h("span", { class: "card-meta" }, meta) : null, action),
     ...(progress ? [progressMeter(progress, null, { class: "epic-meter" })] : [])];
 }
 

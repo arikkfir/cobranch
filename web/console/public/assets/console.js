@@ -3,8 +3,7 @@
 
 import { answer, api } from "./lib/api.js";
 import { load } from "./lib/assets.js";
-import { h } from "./lib/dom.js";
-import { showCard } from "./lib/layout.js";
+import { showPanel } from "./lib/layout.js";
 import { followOrganizations, readOrganizations } from "./lib/orgs.js";
 import { startPreview } from "./lib/preview.js";
 import { show } from "./lib/router.js";
@@ -17,7 +16,7 @@ addEventListener("keydown", (e) => sendForm(e));
 addEventListener("focusin", (e) => hintSend(e));
 
 // unavailable says the Console couldn't load its pages.
-const unavailable = () => showCard(h("span", { class: "status" }, "Console unavailable"), h("p", { class: "muted-paragraph" }, "The Console couldn't load its pages. Try again in a moment."));
+const unavailable = () => showPanel({ title: "Console unavailable", text: "The Console couldn't load its pages. Try again in a moment." });
 
 // start draws the Console from its configuration (a promise), which names its files and holds the viewer's call, at
 // root, the Console's root; when its pages don't load, again() loads the Console again, or answers false once it tried
@@ -37,7 +36,7 @@ export function start(loaded, root, again) {
     }
     if (!(await assets)) return again() || unavailable();
     show("load");
-  }).catch(() => showCard(h("span", { class: "status" }, "REST API unreachable"), h("p", { class: "muted-paragraph" }, "The Console couldn't reach this installation's REST API. Try again in a moment.")));
+  }).catch(() => showPanel({ title: "REST API unreachable", text: "The Console couldn't reach this installation's REST API. Try again in a moment." }));
 }
 
 // readViewer reads who the viewer is, from their call (a promise of its response), their preferences and organizations

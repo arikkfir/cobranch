@@ -3,7 +3,7 @@ import { h } from "../lib/dom.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { link } from "../lib/ui/actions.js";
-import { emptyState } from "../lib/ui/containers.js";
+import { emptyState, pageHeader } from "../lib/ui/containers.js";
 import { personAvatar } from "../lib/ui/people.js";
 
 // A username's address, /@username (docs/cobranch/designs/mentions.mdx, "A username's address"): a person's page
@@ -28,8 +28,7 @@ export async function draw({ main, rest }) {
 }
 
 // header is the top of a person's page: their avatar, their name, and their @username under it.
-const header = (p) => h("header", { class: "page-header person-header" }, personAvatar(p.displayName, { size: 40 }),
-  h("div", { class: "page-header-text" }, h("h1", { class: "page-header-title" }, p.displayName), h("p", { class: "page-header-description" }, "@" + p.username)));
+const header = (p) => pageHeader({ lead: personAvatar(p.displayName, { size: 40 }), title: p.displayName, description: "@" + p.username });
 
 // profile is the card of what the address shows of a person: their username, and the organizations of theirs the
 // viewer reads, each a link to it, which a viewer who reads none of theirs, on their own address, doesn't get.

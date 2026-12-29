@@ -1,7 +1,7 @@
 import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { when } from "../lib/format.js";
-import { showCard, signOut } from "../lib/layout.js";
+import { showPanel, signOut } from "../lib/layout.js";
 import { readOrganizations } from "../lib/orgs.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
@@ -15,8 +15,8 @@ import { usernameField } from "../lib/usernames.js";
 export async function showWelcome() {
   const [invitations, requests] = await Promise.all([api("GET", "/me/invitations").then((d) => d.invitations), api("GET", "/me/join-requests").then((d) => d.joinRequests)]);
   const { el: error, fail } = failure();
-  const sections = [h("div", { class: "row" }, h("h2", { class: "section-header-title" }, "Welcome, " + me.displayName),
-    h("div", {}, secondaryButton("Your settings", { size: "xs", href: base + "settings", "data-nav": "" }), " ", secondaryButton("Sign out", { size: "xs", onclick: signOut }))), error];
+  const actions = h("div", {}, secondaryButton("Your settings", { size: "xs", href: base + "settings", "data-nav": "" }), " ", secondaryButton("Sign out", { size: "xs", onclick: signOut }));
+  const sections = [error];
   if (orgs.length) sections.push(h("p", { class: "muted-paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", link(o.name, base + o.slug, { inSentence: true, "data-nav": "" })]), "."));
   else sections.push(usernameSection(fail));
   if (invitations.length) {
@@ -32,7 +32,7 @@ export async function showWelcome() {
     h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
       formField("Organization slug", joinSlug), formField("Note", note), h("div", {}, secondaryButton("Ask to join", { size: "m", type: "submit" }))),
     requests.length ? h("p", { class: "muted-paragraph" }, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
-  showCard(...sections);
+  showPanel({ title: "Welcome, " + me.displayName, actions }, ...sections);
 }
 
 // usernameSection asks a user who belongs nowhere yet, as one who just signed up, to keep the username sign-up made of

@@ -1,9 +1,36 @@
 // What holds a page's words and its lists, as Figma's Components page draws it (ui/containers.css): a Notice over what it
-// is about, and an Empty state or a card's note in place of what isn't there. Every page draws them here, so a change to
-// their markup is one change.
+// is about, an Empty state or a card's note in place of what isn't there, the headers of a page and of its sections, and
+// the Panel of a page that stands alone. Every page draws them here, so a change to their markup is one change.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+
+// pageTitle is the title of a page, its one h1; code sets a branch's name in code type.
+export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
+
+// pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
+// the end, primary last. lead is the avatar of whom the page is about, before an icon that stands ahead of the title, and
+// mark what stands after it, such as a Pill. With cut, a description longer than its line is cut, and its whole is its
+// tooltip.
+export function pageHeader({ lead, before, title, code, mark, description, cut = false, actions }) {
+  const words = description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : "") }, description) : null;
+  if (cut) words.setAttribute("title", words.textContent);
+  return h("header", { class: "page-header" + (lead ? " page-header-led" : "") }, lead, h("div", { class: "page-header-text" }, h("div", { class: "page-header-line" }, before, pageTitle(title, { code }), mark), words),
+    actions ? h("div", { class: "page-header-actions" }, actions) : null);
+}
+
+// sectionTitle is the title of a section of a page, an h2, whose id names what the title labels.
+export const sectionTitle = (content, attrs) => h("h2", { class: "section-header-title", ...attrs }, content);
+
+// sectionHeader is a Section header: what the cards under it have in common, a line on them, and their actions at the end.
+export const sectionHeader = (title, description, ...actions) => h("header", { class: "section-header" },
+  h("div", { class: "section-header-text" }, sectionTitle(title), description ? h("p", { class: "section-header-description" }, description) : null),
+  actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
+
+// panel is a Panel, the main of a page without a shell around it, such as signing in: lead, such as the logo, over the
+// page's title and a text under it, then what the page asks.
+export const panel = ({ lead, title, text }, ...body) => h("main", { class: "panel" }, lead,
+  h("div", { class: "panel-text" }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
 
 // noticeGlyphs are the icon each tone of a Notice shows.
 const noticeGlyphs = { neutral: "lightbulb", info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x", ai: "sparkles" };

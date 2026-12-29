@@ -10,7 +10,7 @@ import { principal } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
-import { emptyState, failure } from "../../../lib/ui/containers.js";
+import { emptyState, failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 import { pill, statusWord } from "../../../lib/ui/status.js";
@@ -20,9 +20,6 @@ export const allowed = (can) => can("org.manage");
 export const view = "organization.settings";
 export default ({ org, main, can }) => showModels(org, main, can);
 
-// sectionHeader is a section's title over the line on what it holds, with its action on the right.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action || "");
 // providerPath and modelPath are the API's paths of one of the organization's providers and models.
 const providerPath = (org, name) => "/orgs/" + org.slug + "/model-providers/" + encodeURIComponent(name);
 const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.name);

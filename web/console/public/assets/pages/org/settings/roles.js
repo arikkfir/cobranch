@@ -6,17 +6,13 @@ import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { failure } from "../../../lib/ui/containers.js";
+import { failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, optionsField, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Roles", order: 20 };
 export const view = "organization.roles";
 export default ({ org, main, can, actions }) => showRoles(org, main, can, actions);
-
-// sectionHeader is a section's title over the line on what it holds, with its action on the right.
-const sectionHeader = (title, description, action) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)), action || null);
 
 // holdersLabel is how many hold a role at the organization, as its row says it.
 const holdersLabel = (r) => r.holderCount ? plural(r.holderCount, "holder") : "Nobody yet";
@@ -87,9 +83,7 @@ function editor(org, r, labels, editable, error, redraw) {
   editable ? h("footer", { class: "card-footer" }, secondaryButton("Discard", { onclick: () => redraw() }), save) : null);
   const line = r.builtIn ? "Built-in role · " + holdersLabel(r) + ". It cannot change." : "Custom role · " + holdersLabel(r) + "." + (editable ? " Tick what it may do: only what you hold here yourself." : "");
   return [
-    h("header", { class: "section-header" },
-      h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, r.name), h("p", { class: "section-header-description" }, [r.description, line].filter(Boolean).join(" "))),
-      editable ? secondaryButton("Rename", { glyph: "pencil", onclick: () => renameRole(org, r, () => redraw()) }) : null),
+    sectionHeader(r.name, [r.description, line].filter(Boolean).join(" "), editable ? secondaryButton("Rename", { glyph: "pencil", onclick: () => renameRole(org, r, () => redraw()) }) : null),
     form];
 }
 

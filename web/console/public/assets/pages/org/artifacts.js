@@ -2,11 +2,11 @@ import { artifactSubject, knowTitle, showArtifact, titleOf } from "../../lib/art
 import { accessCell, artifactHref, emptyCard, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
-import { pageHeader } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { segmentedControl } from "../../lib/ui/actions.js";
+import { pageHeader } from "../../lib/ui/containers.js";
 import { cell, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 

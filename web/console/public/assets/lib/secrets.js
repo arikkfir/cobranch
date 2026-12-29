@@ -6,7 +6,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { emptyState, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
@@ -45,9 +45,8 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   const rows = list.map(row);
   const listing = table("Secrets", ["Name", readers ? "Readable by" : null, "Changed", actionsColumn], tableBody(rows), { fixed: !readers, class: "secrets-table" });
   const none = h("p", { class: "muted-paragraph", hidden: true }, "No secret matches.");
-  const header = h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Secrets"),
-    h("p", { class: "section-header-description" }, description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."])),
-  actions ? null : add);
+  const header = sectionHeader("Secrets", description || ["Values jobs and agents read by ID, from ", h("code", {}, "/cobranch.yaml"), ". A value is sealed as it arrives, never shown again; change it to replace it."],
+    actions ? null : add);
   if (follow) [[path, answer.tag], ...list.map((s, i) => [item(s) + "/access", readsOf[i].tag])].forEach(([p, tag]) => follow(p, tag));
   return [
     header,

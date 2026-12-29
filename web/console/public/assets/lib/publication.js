@@ -15,7 +15,7 @@ import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { cardNote, emptyState, notice, noticeWith } from "./ui/containers.js";
+import { cardNote, emptyState, notice, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -64,14 +64,12 @@ const standing = (c) => c.state !== "done" ? states[c.state]
     : c.openFindingCount ? ["warning", "circle-alert", count(c.openFindingCount) + " to decide"]
       : c.stale ? ["warning", "history", "Changed since"] : ["success", "circle-check", "Clean"];
 
-// sectionHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
+// reportHeader is Settings · Publication's title over what a check of scope reads, and its actions: Preview as a
 // visitor, when previewable, and action.
-const sectionHeader = (scope, previewable, action) => h("header", { class: "section-header" }, h("div", { class: "section-header-text" },
-  h("h2", { class: "section-header-title" }, "Publication check"),
-  h("p", { class: "section-header-description" }, scope.repo
+const reportHeader = (scope, previewable, action) => sectionHeader("Publication check", scope.repo
     ? "Before this repository is published, Cobranch reads everything a visitor would see for what looks like a secret: its whole Git history, its runs and their logs, its issues, reviews and chats, and its deliveries. A public mirror syncs only while the newest check is clean; making the repository public waits for one that is clean and read it as it is now."
-    : "Before " + scope.org.name + " is public, Cobranch reads what the organization says of itself, its URL name and name, for what looks like a secret. Making " + scope.org.name + " public waits for a check that is clean and read it as it is now; each repository made public gets a check of its own.")),
-h("div", { class: "section-header-actions" }, previewable ? previewButton(scope) : null, action));
+    : "Before " + scope.org.name + " is public, Cobranch reads what the organization says of itself, its URL name and name, for what looks like a secret. Making " + scope.org.name + " public waits for a check that is clean and read it as it is now; each repository made public gets a check of its own.",
+  previewable ? previewButton(scope) : null, action);
 
 // previewable is whether scope ({ org } or { org, repo }) may be previewed as a visitor: where it could turn public,
 // an organization, or a repository of a public one, on an installation that allows public access.
@@ -102,7 +100,7 @@ export async function publicationReport(scope, { at, fail }) {
   const since = logs ? logFindingsSection(logList, logs, at, whoIs, fail) : null;
   const start = (button) => button("Start check", { onclick: () => api("POST", checks, {}).then(render).catch(fail) });
   if (!page.data.checks.length) {
-    return { lists, elements: [h("div", { class: "publication-report" }, sectionHeader(scope, previews, start(primaryButton)),
+    return { lists, elements: [h("div", { class: "publication-report" }, reportHeader(scope, previews, start(primaryButton)),
       h("div", { class: "card empty-centred" }, emptyState("shield-check", "No check yet",
         repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
           : "Start one to see what making " + org.name + " public would show of it.")), since)] };
@@ -116,7 +114,7 @@ export async function publicationReport(scope, { at, fail }) {
   const decide = (f, decision) => api("PATCH", item + "/findings/" + f.id, { decision },
     { "If-Match": '"' + f.version + '"', "Content-Type": "application/merge-patch+json" }).then(render).catch(fail);
   return { lists, elements: [h("div", { class: "publication-report" },
-    sectionHeader(scope, previews, running ? null : start(failed || check.stale ? primaryButton : secondaryButton)),
+    reportHeader(scope, previews, running ? null : start(failed || check.stale ? primaryButton : secondaryButton)),
     waitingNotice(mirrors.filter((m) => m.state === "active" && m.visibility === "public" && !m.publicationCleared), running, failed),
     check.stale && !failed && !check.openFindingCount ? staleNotice(scope) : null,
     checkCard(check, whoIs),
@@ -255,8 +253,7 @@ function logFindingsSection(list, first, at, whoIs, fail) {
     }
   } });
   return h("section", { class: "publication-since" },
-    h("header", { class: "section-header" }, h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, "Since it turned public"),
-      h("p", { class: "section-header-description" }, "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."))),
+    sectionHeader("Since it turned public", "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."),
     first.data.findings.length ? h("div", { class: "card" }, findingsTable(body))
       : h("div", { class: "card" }, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
     older);

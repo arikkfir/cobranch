@@ -3,7 +3,7 @@ import { size } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, codeCell, meter, numberCell, shareMeter, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Usage", order: 70 };
@@ -12,10 +12,6 @@ export default ({ org, main }) => showUsage(org, main);
 
 // bytes is a size in binary units, as limits are written: 1 GiB, 2.5 MiB.
 const bytes = (n) => size(n).replace(".0 ", " ");
-
-// sectionHeader is a section's title over the line on what it holds.
-const sectionHeader = (title, description) => h("header", { class: "section-header" },
-  h("div", { class: "section-header-text" }, h("h2", { class: "section-header-title" }, title), h("p", { class: "section-header-description" }, description)));
 
 // limitRow is one limit's row: a Meter of what is used against the limit; a limit of 0 caps nothing.
 export const limitRow = (label, { amount, limit }, format) => h("div", { class: "card-row" },

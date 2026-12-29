@@ -15,7 +15,7 @@ import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { emptyState, notice } from "./ui/containers.js";
+import { emptyState, notice, pageHeader } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
@@ -222,19 +222,13 @@ function agentHeader(org, a, can, tasks, refresh) {
   const origin = a.retiredAt ? "retired " + ago(a.retiredAt) + " from " + a.repositorySlug + "'s main /cobranch.yaml"
     : a.repositoryID ? "declared in " + a.repositorySlug + "'s main /cobranch.yaml"
       : a.builtIn ? "built in" : a.createdBy ? ["created " + ago(a.createdAt) + " by ", principal(a.createdBy)] : "";
-  const meta = h("p", { class: "page-header-description agent-header-meta" }, separated([a.provider ? providerName(a.provider) : "", a.model || (a.retiredAt ? "" : "no model yet"), origin,
-    a.description || (tasks.length ? "" : "no tasks")]));
-  meta.title = meta.textContent;
+  const meta = separated([a.provider ? providerName(a.provider) : "", a.model || (a.retiredAt ? "" : "no model yet"), origin,
+    a.description || (tasks.length ? "" : "no tasks")]);
   const assign = can("agents.assign") && !a.retiredAt ? aiButton("Assign a task", { glyph: "plus", disabled: !a.model, title: a.model ? "" : a.name + " needs a model first", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   const working = tasks.some(workingTask);
-  return h("header", { class: "page-header agent-header" }, agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }),
-    h("div", { class: "page-header-text" },
-      h("div", { class: "app-page-heading-title" }, h("h1", { class: "page-header-title" }, a.name), agentPill(),
-        retiredWord(a) || agentWord(working)),
-      meta),
-    h("div", { class: "page-header-actions" },
-      a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })
-        : mayEdit(a, can) ? secondaryButton("Edit", { glyph: "pencil", href: editorPage(org, a), "data-nav": "" }) : "", assign));
+  return pageHeader({ lead: agentAvatar(a.name, { size: 40, state: working ? "working" : "free" }), title: a.name, mark: [agentPill(), retiredWord(a) || agentWord(working)], description: meta, cut: true,
+    actions: [a.repositoryID ? secondaryButton("Open /cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" })
+      : mayEdit(a, can) ? secondaryButton("Edit", { glyph: "pencil", href: editorPage(org, a), "data-nav": "" }) : "", assign] });
 }
 
 // taskCards are an agent's tasks by where they stand: what it works on now, its queue, oldest first as it takes them,
