@@ -15,7 +15,7 @@ const addressParts = { org: "(acme|orchard)", repo: "(website|storefront|handboo
 
 // patternOf matches the paths of the pages at an address of the table: its parts in angle brackets by what they stand
 // for, and the rest letter for letter. A part that addressParts doesn't have is a mistake in the table.
-const patternOf = (address) => new RegExp("^" + address.split(/(<\w+>)/).map((piece) => {
+export const patternOf = (address) => new RegExp("^" + address.split(/(<\w+>)/).map((piece) => {
   const part = piece.match(/^<(\w+)>$/)?.[1];
   if (!part) return piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (!Object.hasOwn(addressParts, part)) throw new Error(`flow.mdx, "Pages over the budget": ${address} has an unknown part <${part}>`);
