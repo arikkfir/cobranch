@@ -228,7 +228,7 @@ The three statuses with a thick border close an issue. Solid arrows are the usua
 
 - **A person may set any status at any time.** An issue with no branch, such as a task done by hand, is closed by setting Delivered.
 - **Blocked says that the work waits** ([ENG-695](https://linear.app/arikkfir/issue/ENG-695)): for an answer, for access, for another issue. A person or an agent sets it, and says in a comment what it waits for. No branch sets it. A linked branch that changes stage moves the issue on, as after any status set by hand. A new `blocks` relation leaves the status alone ([Relations](#relations)).
-- **Merged is still open.** The work has not reached anyone yet, and its delivery can fail. Lists of open issues show it. Only the sidebar lists it with the closed issues ([In the sidebar](#in-the-sidebar)).
+- **Merged is still open.** The work has not reached anyone yet, and its delivery can fail. Lists of open issues show it. Only the island's menu lists it with the closed issues ([In the island's menu](#in-the-islands-menu)).
 - **Every Done issue became Delivered** when slice 1 shipped. Done meant finished, and Delivered is the finished status.
 - **The branches set Merged and Delivered** since slice 4 ([ENG-655](https://linear.app/arikkfir/issue/ENG-655)). Before it, a person set Merged, and a linked branch's merge moved its issue straight to Delivered.
 
@@ -511,7 +511,7 @@ An issue with several labels shows in each of its label groups.
 
 - **Slice 6 built all of this in the API.** A condition on relations names the other issues, whichever way each relation points.
 - **Property `agent` says where an issue's agent stands:** `planning`, `needs_you`, `working`, `asleep`, or `paused` whatever it was doing. An issue no agent works on has none. So "Agent is Needs you" lists what waits for a person.
-- **A condition on identifiers names issues.** It takes an identifier such as `ACME-42`, whatever its key, or the number alone. So a page reads every issue it links to in one list, and follows that list. The sidebar reads the issues a viewer opened this way ([ENG-671](https://linear.app/arikkfir/issue/ENG-671)).
+- **A condition on identifiers names issues.** It takes an identifier such as `ACME-42`, whatever its key, or the number alone. So a page reads every issue it links to in one list, and follows that list. The island's menu reads the issues a viewer opened this way ([ENG-671](https://linear.app/arikkfir/issue/ENG-671)).
 - **A filter has limits.** It holds at most 20 conditions and 100 values in all. A grouping has two levels at most, and a sort three keys.
 - **Priority runs from Low to Urgent.** A descending sort lists the urgent issues first. Priority groups always start at Urgent.
 - **Newest first breaks every tie.** Issues without the sorted property come last, from either end.
@@ -537,7 +537,7 @@ flowchart LR
 - **A view sets which issues show and how they are laid out.** Its filter picks the issues. Its layout is a table or a board, with its grouping, sort and properties. The page says so: the button that picks a view reads "View: Epics", and a note at the end of its menu says what a view is ([ENG-698](https://linear.app/arikkfir/issue/ENG-698)). The pictures of the table, the board and the side panel are older, and show the button with the name alone.
 - **A view is personal or shared.** A personal view is its owner's alone. A shared view is the organization's.
 - **Each view has an address,** `/<org>/issues/views/<view>`. The selected issue is part of the address, so a link opens with the side panel showing it.
-- **People pin views.** Pinned views show under Issues in the sidebar. A person pins any saved view they read, personal or shared. The built-in views always show there, so they have no pin.
+- **People pin views.** Pinned views show in the island's menu of Issues. A person pins any saved view they read, personal or shared. The built-in views always show there, so they have no pin.
 - **The built-in views can't change.** Nobody saves over them or deletes them. The API names them `all`, `board`, `mine` and `epics`, and a saved view by its ID.
 - **A person saves at most 100 views in an organization.** A name has at most 100 characters.
 - **A personal view goes with its owner.** When the owner's account is deleted, their personal views go. Their shared views stay, with no owner, and nobody can make them personal.
@@ -549,7 +549,7 @@ flowchart LR
 
 [![The views menu open under "View: All issues", with the note that says what a view is: the Console beside the Figma screen, light and dark](./issue-management/views-menu.webp)](./issue-management/views-menu.webp)
 
-### In the sidebar
+### In the island's menu
 
 ```mermaid
 flowchart LR
@@ -557,13 +557,13 @@ flowchart LR
   newest["The newest five open issues"] --> pool
   pool --> groups["Open first, then closed.<br/>Merged counts as closed here"]
   groups --> order["In each group, the last changed first.<br/>A tie goes to the one opened last"]
-  order --> five["The sidebar shows the first five"]
+  order --> five["The menu shows the first five"]
 ```
 
-- **The sidebar shows five issues at most** under Issues. It picks them from the issues the viewer opened last in this browser and the newest open issues.
+- **The menu of Issues shows five at most,** under Lately. It picks them from the issues the viewer opened last in this browser and the newest open issues.
 - **Open issues come first.** Merged, Delivered, Canceled and Duplicate count as closed here. A merged issue needs nothing more from the people who work on it, so it makes room for work still to do. The lists still show Merged as open.
 - **The issue that changed last comes first** in each group. An issue changes when a person or its branches change its status or another of its fields, as its `updatedAt` says. A comment doesn't change it. When two changed at the same time, the one the viewer opened last comes first.
-- **The rows stay current.** The sidebar reads the issues the viewer opened by their identifiers, in one list, and follows it with the newest open issues. A row moves once its issue changes, without a reload. An issue that is gone, or that the viewer can no longer read, leaves the sidebar.
+- **The rows stay current while the menu is open.** It reads the issues the viewer opened by their identifiers, in one list, and follows the newest open issues. Once those change it reads both again, so a row moves without a reload. An issue that is gone, or that the viewer can no longer read, leaves the menu.
 - **Built in [ENG-671](https://linear.app/arikkfir/issue/ENG-671).**
 - **The views come before the issues** since slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)): All issues, Board, My issues, [Epics](./epics.mdx#in-the-console), then the views the viewer pinned, by name. A view is highlighted only on its own address.
 
@@ -646,7 +646,7 @@ flowchart LR
 - **Every link to an issue or a branch starts with its status icon.** The icon shows the status as it is now. Its word shows on hover, or beside the icon in amber, which is too faint to stand alone: an issue's In review. Built in [ENG-672](https://linear.app/arikkfir/issue/ENG-672).
 - **An issue's icon is the icon of its status,** in the solid colour of the status's tone. Each of the nine statuses has its own icon ([Statuses](#statuses)).
 - **A branch's icon is its branch icon in the colour of its status.** A branch cited in a text shows the same icon ([branch numbers](./branch-numbers.mdx#the-status-of-a-cited-branch)). Merged and archived are ink, since nobody has to act on them. Ready is green, Blocked is red, and Processing and In queue are blue. An empty branch and `main` are grey.
-- **The icons show in every place that links an issue or a branch.** These are the sidebar's issue rows and the Issues table. They are an issue's page header, where the status Pill leads with the icon, and its Relations card. They are a branch's meta line, the issues it fixes or is part of. And they are the branch of a commit, a run, a delivery, an environment, a task and a publication finding.
+- **The icons show in every place that links an issue or a branch.** These are the issues of the island's menu and the Issues table. They are an issue's page header, where the status Pill leads with the icon, and its Relations card. They are a branch's meta line, the issues it fixes or is part of. And they are the branch of a commit, a run, a delivery, an environment, a task and a publication finding.
 - **A row that already shows the status in words keeps the plain branch icon.** These are the branch rows of a repository's overview and of Needs your attention, and an issue's Fixed by card. Their status pill says the status. The merge queue's rows, buttons, tabs and the Link to an issue dialog keep it too.
 - **Written text shows the status of the branches and the issues it cites,** such as `#412` and `ACME-42` ([below](#a-key-in-a-text)).
 - **The icons stay current.** A page follows one list for each organization whose issues it links. It reads them by their numbers, a hundred to a list, with a condition on identifiers ([Filters](#filters-grouping-and-sorting)). It follows one list of live branches for each repository whose branches it links. A change draws again only the icons whose status changed.
@@ -704,7 +704,7 @@ An issue's properties each show their value after its icon, so a glance down the
 | Priority   | The priority's own icon                                         | No priority: `minus`                         |
 | Estimate   | `ruler`, for every size                                         | No estimate: `ruler`                         |
 | Assignee   | The person's or the agent's avatar, 16px                        | Nobody yet: a dashed avatar                  |
-| Repository | Its [own icon](./repository-icons.mdx), as the sidebar shows it | Hidden from the viewer: `folder-git-2`       |
+| Repository | Its [own icon](./repository-icons.mdx), as the island shows it  | Hidden from the viewer: `folder-git-2`       |
 
 - **An empty value has an icon too,** so the values stay in line.
 - **The menus that pick these values show the same icons,** on the issue's page, in the table's cells and in a filter's values.
@@ -826,7 +826,7 @@ erDiagram
 | A hand-set status holds until the branches have news                     | A person can correct the status, and the automation keeps working after                                         | Locking the status after a hand move. The issue would then go stale                          |
 | Canceled and Duplicate by hand are final                                 | They are decisions. A stray push must not undo one                                                              |                                                                                              |
 | Merged is open, Delivered is closed                                      | Merged work can still fail to deliver                                                                           | Closing at merge. A failed delivery would hide in the closed list                            |
-| The sidebar lists Merged after the open issues                           | The sidebar holds the work in hand. A merged issue needs nothing more from the people who work on it            | Following the lists. Merged issues would push out work still to do                           |
+| The menu lists Merged after the open issues                              | The menu holds the work in hand. A merged issue needs nothing more from the people who work on it               | Following the lists. Merged issues would push out work still to do                           |
 | The description is MDX only through a fixed set of components            | Real MDX runs code. A description is written by anyone who can write issues                                     | Running MDX as written                                                                       |
 | The server decides whether a description is MDX, and the API says so     | Every client, the Console, an agent or a script, reads the description the same way                             | Each client guessing from the text                                                           |
 | A draft's preview is a `POST` that saves nothing                         | A draft can be 65,536 characters, too long for an address. An address lands in logs and traces too              | A `GET` with the draft in its address. A Markdown renderer in the browser                    |
