@@ -7,6 +7,7 @@ import { icon } from "./icons.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, popover } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
+import { openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { setScroller } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
@@ -127,6 +128,7 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
   showPage(shell.content, [head, header ? null : notice, main].filter(Boolean), main, shown);
+  openAtPlace(main);
   converse(subject, can("agents.assign"));
   return main;
 }

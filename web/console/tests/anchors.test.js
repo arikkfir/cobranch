@@ -61,11 +61,14 @@ test("a link to an anchor of its document brings it into view, smoothly, whereve
 
 test("a page opens at the anchor its address names, once", async (t) => {
   const redrawn = {}, twofold = {};
+  // A page with a part of its own that has the heading's name, such as a branch's reviews over a description's Reviews.
+  const parted = { contains: () => true };
   // Each document loads in turn; opened says for each whether it takes the page to its heading.
   const cases = [
     { name: "a page's document", hash: "#usage", documents: [documentIn({})], opened: [true] },
     { name: "a heading named as its document writes it, whose id is prefixed", hash: "#usage", documents: [documentIn({}, "user-content-usage")], opened: [true] },
     { name: "a heading named by its prefixed id", hash: "#user-content-usage", documents: [documentIn({}, "user-content-usage")], opened: [true] },
+    { name: "a heading whose name a part of the page has as its ID", hash: "#usage", part: { getClientRects: () => [{}] }, documents: [documentIn(parted, "user-content-usage")], opened: [false] },
     { name: "without an anchor", hash: "", documents: [documentIn({})], opened: [false] },
     { name: "a document outside the page, as a dialog's", hash: "#usage", documents: [documentIn(null)], opened: [false] },
     { name: "a document drawn again, after a line in its place", hash: "#usage", documents: [documentIn(redrawn), documentIn(redrawn)], opened: [true, false] },
@@ -76,6 +79,7 @@ test("a page opens at the anchor its address names, once", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       location.hash = c.hash;
+      document.getElementById = () => c.part || null;
       new ScrolledPage().scrollTo({ top: c.scrolledTo || 0 });
       c.documents.forEach(({ frame }) => frame.listeners.load());
       assert.deepEqual(c.documents.map(({ asked }) => asked), c.opened.map((opened) => opened ? [{ block: "start", behavior: "auto" }] : []));

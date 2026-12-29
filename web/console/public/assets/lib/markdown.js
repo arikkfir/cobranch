@@ -1,6 +1,7 @@
 import { citationLinksIn } from "./branchlinks.js";
 import { drawDiagrams, drawingWidth, markShrunkDiagrams, shrunkDiagram } from "./diagrams.js";
 import { decoded, idPrefix, selectTab } from "./mdx.js";
+import { placeIn } from "./place.js";
 import { mentionsIn } from "./principal.js";
 import { go } from "./router.js";
 import { reveal, scrollTop } from "./scroll.js";
@@ -101,14 +102,15 @@ export function follow(e, frame) {
 // which the shell makes anew for each page it opens (lib/layout.js frame).
 const anchoredPages = new WeakSet();
 
-// openAtAnchor opens the page of a rendered document's frame at the anchor the address names, if the document has it:
+// openAtAnchor opens the page of a rendered document's frame at the anchor the address names, if the document has it
+// and no part of the page goes by that name (lib/place.js):
 // once for each page, so a document that loads later, as one drawn again does, leaves the page where it is read. A page
 // opens at its top, so one scrolled down as the document loads is being read already, and stays. Typefaces and diagrams
 // can move the anchor until the document is drawn whole, when drawnWhole resolves. The page goes to it again then,
 // unless its reader has scrolled, which moves the page, or the frame in the window when a part around it scrolls.
 function openAtAnchor(frame, drawnWhole) {
   const page = frame.closest("main"), target = anchorTarget(frame, location.hash.slice(1));
-  if (!page || !target || anchoredPages.has(page)) return;
+  if (!page || !target || anchoredPages.has(page) || placeIn(page)) return;
   anchoredPages.add(page);
   if (scrollTop() > 0) return;
   reveal(target, "start");

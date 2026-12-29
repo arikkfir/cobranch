@@ -49,6 +49,7 @@ class Element {
   setAttribute(name, value) { this.attributes.set(name, String(value)); if (name === "value") this.value = String(value); }
   removeAttribute(name) { this.attributes.delete(name); }
   addEventListener(type, listener) { this.listeners.push([type, listener]); }
+  removeEventListener(type, listener) { this.listeners = this.listeners.filter(([t, l]) => t !== type || l !== listener); }
   // dispatchEvent tells the element's listeners of event, and then those of each element around it if it bubbles.
   dispatchEvent(event) {
     if (!event.target) Object.defineProperty(event, "target", { value: this, configurable: true });

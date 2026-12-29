@@ -27,6 +27,9 @@ export const endShows = (slack = 24) => scroller.scrollHeight - scroller.scrollT
 // showEnd scrolls the page down to its end.
 export const showEnd = () => setScrollTop(scroller.scrollHeight);
 
+// shows tells whether el takes a place on the page: an element that isn't drawn has no boxes.
+export const shows = (el) => el.getClientRects().length > 0;
+
 // reveal scrolls the page, and any part of it around el that scrolls by itself, until el shows at block: "start",
 // "center", "end", or "nearest", which scrolls no further than it must: at once unless behavior is "smooth". An element
 // of a rendered document's frame shows too, in the page and the part that hold the frame.
