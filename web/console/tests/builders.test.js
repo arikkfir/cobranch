@@ -72,5 +72,5 @@ test("only a builder writes the classes it draws", () => {
 test("only a builder writes a control", () => {
   // A label's colours wait for their own slice, and nobody sees the file picker.
   const byHand = modules.filter((module) => /h\("(input|select|textarea)"/.test(readFileSync(new URL(module, assets), "utf8"))).sort();
-  assert.deepEqual(byHand, ["lib/issuefiles.js", "pages/org/issues.js"]);
+  assert.deepEqual(byHand, ["lib/issuefiles.js", "lib/labels.js"]);
 });
