@@ -61,10 +61,9 @@ export function themeSwitch({ size = "m", isNamed = true, onSaved = () => {} } =
   return segmentedControl("Theme", themes.map(segment), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved), { size, repeatable: true });
 }
 
-// pageHeading is the heading a group of pages shares above their tabs, as a repository's and Settings' do: a Page header,
-// then its tabs (Tab), each a link to its page.
-export const pageHeading = ({ tabs, ...header }) => h("div", { class: "app-page-heading" },
-  pageHeader(header), tabs && tabs.length ? h("nav", { class: "tab-bar", "aria-label": header.title }, tabs) : null);
+// pageHeading is the heading a group of pages shares, as a repository's and Settings' do: a Page header, then their Facets
+// (lib/tabs.js), each a link to its page.
+export const pageHeading = ({ facets, ...header }) => h("div", { class: "app-page-heading" }, pageHeader(header), facets);
 
 // The shell's elements, which every page shown in it keeps, the conversation's host above all: it keeps following its conversation
 // while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).

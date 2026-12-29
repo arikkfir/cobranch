@@ -17,14 +17,13 @@ import { branchIssueLinks, holdsIssues, issueStatusPill, linkHow } from "../../l
 import { readTagged } from "../../lib/live.js";
 import { candidateAnnotations, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus } from "../../lib/mergequeue.js";
 import { visiting } from "../../lib/organization.js";
-import { busyUntil } from "../../lib/reads.js";
 import { adviceFrom, openTask, pendingWhy, requiredReviewers, reviewerStanding, reviewerState, reviewerStates, reviewersOf } from "../../lib/reviewerdata.js";
 import { commitReviews, reviewDrafting } from "../../lib/reviews.js";
 import { go, redirect, render } from "../../lib/router.js";
 import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.js";
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
-import { countTabs } from "../../lib/tabs.js";
+import { sectionFacets } from "../../lib/tabs.js";
 import { ghostButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { card, cardBody, cardNote, emptyCard, listOf, listRow, notice, noticeWith, pageHeader, rowAside, statusSentence, well } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
@@ -89,7 +88,8 @@ async function repositoryBranch(ctx, name) {
   const [parts, headRuns] = b.status ? await Promise.all([queueParts(ctx, b), runsAtHead(ctx, b)]) : [];
   return [branchHeader(ctx, b, envs.read.then((r) => r.data.environments)), settingsError(ctx.at, b),
     b.status ? mergeStatus(ctx, b, tab, required, parts, headRuns) : null,
-    branchTabBar(ctx, b, tab), ...await tabContent(ctx, b, tab, envs)].filter(Boolean);
+    branchFacets(ctx, { name: b.name, shown: tab, hasChanges: b.base, hrefOf: (t) => ctx.at.branchPage(b.name, t), branchPath: ctx.path + "/branches/" + encodeURIComponent(b.name), runFilter: { sha: b.head } }),
+    ...await tabContent(ctx, b, tab, envs)].filter(Boolean);
 }
 
 // tabContent is what b's tab shows: its overview, with the agents reviewing its head, its changes with its chat's
@@ -151,22 +151,17 @@ async function annotationPages({ path, at }, b, envs) {
   return (a) => (a.principal && pages.get(a.principal.id)) || null;
 }
 
-// branchTabBar is b's tabs (Tab), each a link to its page, Files changed with the files its diff changes and Jobs with
-// the runs of its head, once counted: at once as they were counted last, and until they were counted once, the bar
-// stays hidden, so it draws once, with them (lib/tabs.js countTabs). A count that fails to arrive leaves the tab as it
-// was.
-function branchTabBar({ path, at }, b, shownTab) {
-  const tabs = Object.entries(branchTabs).filter(([t]) => b.base || t !== "changes")
-    .map(([t, { label }]) => [t, h("a", { class: "tab", href: at.branchPage(b.name, t), "data-nav": "", "aria-current": t === shownTab ? "page" : null }, label)]);
-  const loads = {
-    changes: () => api("GET", path + "/branches/" + encodeURIComponent(b.name) + "/diff-counts").then((c) => c.fileCount || null),
-    jobs: () => api("GET", path + "/runs?" + new URLSearchParams({ sha: b.head, limit: "1" })).then((page) => page.total || null),
+// branchFacets are the Facets of a branch's tabs, which name says whose they are, each a link to its page at hrefOf(tab),
+// the shown one current: Files changed, which a branch with changes to show has (hasChanges), with the files that the diff
+// at branchPath changes, and Jobs with the runs that runFilter finds.
+export const branchFacets = ({ path }, { name, shown, hasChanges, hrefOf, branchPath, runFilter }) => {
+  const counts = {
+    changes: () => api("GET", branchPath + "/diff-counts").then((c) => c.fileCount || null),
+    jobs: () => api("GET", path + "/runs?" + new URLSearchParams({ ...runFilter, limit: "1" })).then((page) => page.total || null),
   };
-  const bar = h("nav", { class: "tab-bar", "aria-label": b.name }, tabs.map(([, a]) => a));
-  const { settled, reads } = countTabs(tabs.filter(([t]) => loads[t]).map(([t, a]) => [a, loads[t]]));
-  busyUntil(bar, settled, reads);
-  return bar;
-}
+  return sectionFacets(name, Object.entries(branchTabs).filter(([t]) => hasChanges || t !== "changes")
+    .map(([t, { label }]) => ({ words: label, href: hrefOf(t), current: t === shown, count: counts[t] }))).el;
+};
 
 // branchHeader is b's heading: its name and status, who wants to merge what into its base, when it was created and the
 // issues it works on; and Environment, which opens the address of its one environment that has one, then Queue when

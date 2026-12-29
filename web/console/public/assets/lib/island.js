@@ -106,7 +106,7 @@ const viewer = () => (me ? { name: me.displayName, rows: viewerRows } : { signIn
 // (nav.inMenu): "always", or on a "phone", whose bar has no room for it. A visitor's repositories are at the
 // organization's own address (lib/organization.js).
 function placesOf(org, can) {
-  return [...orgPages].filter(([, m]) => m.nav && !m.nav.under && (!m.allowed || m.allowed(can, "", org))).sort(([, a], [, b]) => a.nav.order - b.nav.order).map(([part, { nav }]) => {
+  return [...orgPages].filter(([, m]) => m.nav && (!m.allowed || m.allowed(can, "", org))).sort(([, a], [, b]) => a.nav.order - b.nav.order).map(([part, { nav }]) => {
     const href = base + org.slug + (part && !(part === "repos" && visiting(org)) ? "/" + part : "");
     return { part, inMenu: nav.inMenu, name: nav.label, glyph: nav.icon, href, ...(nav.rows ? placeMenu(org, can, part, href) : {}) };
   });
@@ -135,6 +135,6 @@ export function currentHref(places, org) {
   if (!org) return slug ? null : base;
   if (slug !== org.slug) return null;
   const isRepositories = page ? !orgPages.has(page) : visiting(org); // every address that is no page's is a repository's
-  const part = isRepositories ? "repos" : orgPages.get(page)?.nav?.under ?? page;
+  const part = isRepositories ? "repos" : page;
   return places.find((place) => place.part === part)?.href ?? null;
 }

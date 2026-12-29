@@ -109,8 +109,6 @@
 .document:not(.document-on-canvas) .card { background: var(--color-bg-canvas); --fill-bg: var(--color-bg-surface); box-shadow: none; }
 .document-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-16); }
 .document-tab-panel { padding-top: var(--space-14); }
-/* A tab's bar scrolls, which would cut a ring around it. */
-.document-tabs [role="tab"]:focus-visible { outline-offset: -2px; }
 
 /* What holds blocks of its own adds nothing around them. */
 .document > :first-child, .document :is(li, blockquote, td, .document-box-content, .document-tab-panel) > :first-child:not(ul, ol) { margin-top: 0; }
