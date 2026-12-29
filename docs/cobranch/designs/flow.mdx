@@ -341,7 +341,7 @@ A page draws itself again when what it follows changes. It must not do that unde
 
 ### The conversation host
 
-A message has one element with its ID, whichever page shows it. So one module (`lib/conversationhost.js`) owns the only board that carries message IDs. It sits in the shell, beside `main.page` and never in it, and a page only says where it shows: its module exports `placement`, `"beside"` or `"over"`, next to its `subject`. The threads drawn among a diff's lines are boards without IDs, as today.
+A message has one element with its ID, whichever page shows it. So one module (`lib/conversationhost.js`) owns the only board that carries message IDs. It sits in the shell, beside `main.page` and never in it, and a page only says where it shows: its module exports `placement`, `"beside"`, `"over"` or `"page"`, next to its `subject`. The threads drawn among a diff's lines are boards without IDs, as today.
 
 ```mermaid
 flowchart LR
@@ -349,21 +349,32 @@ flowchart LR
   Host -->|"a branch, an issue, an epic"| Aside["Beside the page"]
   Host -->|"a repository, an agent,<br/>an organization, on its<br/>Conversation page"| Own["The page"]
   Host -->|"a file, a run, an environment,<br/>an answer to the ask bar"| Over["Over the page"]
-  Host -.->|"until Conversation pages and<br/>Pane removed: any other"| Pane["The pane"]
+  Host -.->|"until Pane removed:<br/>any other"| Pane["The pane"]
 ```
 
-| Where           | What it is                                                                                                                                              | Open                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Beside the page | A card of 340 at the end of the page's 1280, 40 from it and level with the crumbs. It stays in the window as the page scrolls, as high as what it holds | From the first, until the viewer tucks it away. This browser remembers that (`cobranch.conversation`) |
-| Over the page   | The same card, floating at the window's edge, which also names what it is about                                                                         | Once the viewer opens it, or a link into it does. Any move closes it, and nothing remembers it        |
-| The pane        | As before, with its pin. Pinned and open, it shows in place of the page's own                                                                           | As the viewer left it (`cobranch.pane`)                                                               |
+| Where           | What it is                                                                                                                                                    | Open                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Beside the page | A card of 340 at the end of the page's 1280, 40 from it and level with the crumbs. It stays in the window as the page scrolls, as high as what it holds       | From the first, until the viewer tucks it away. This browser remembers that (`cobranch.conversation`)  |
+| Over the page   | The same card, floating at the window's edge, which also names what it is about                                                                               | Once the viewer opens it, or a link into it does. Any move closes it, and nothing remembers it         |
+| The page itself | The threads as a list, the newest first, beside one of them, whole, under the heading that the page draws ([The Conversation pages](#the-conversation-pages)) | Always. Nothing closes it, so the island has no button for it there, and its keys lead to its composer |
+| The pane        | As before, with its pin. Pinned and open, it shows in place of the page's own                                                                                 | As the viewer left it (`cobranch.pane`)                                                                |
 
 - **A window of 1100 or less has no room beside the page,** so what others have there lies over it, closed until it is opened. On a phone it covers the page. Figma draws neither a conversation over a page nor one between 390 and 1440: both follow what the pane did.
 - **It comes with its page.** Its place and its room change as the next page takes the place of the last, never before, and a card shows once its messages are read, so nothing is drawn and then replaced.
 - **It keeps the pane's calls:** `converse`, `converseOn`, `compose`, `openThread` and `openMessage`. The issues' side panel and the buttons that fill in a message call them as before.
 - **An unsent draft survives a redraw,** because no redraw reaches the host: a page that draws itself again keeps the conversation it has while its subject is read anew. It survives the conversation's own going too: closed, or left for another page's, what the viewer wrote and whom it asks wait in the host until the Console loads again, a reply's as a new thread's. A message on its way waits there only if it isn't sent, and what a page starts for the viewer goes after their own words.
-- **Links keep landing.** `#thread-…` and `#message-…` open one element in each placement. `/<org>#message-…` and `/<org>/<repo>#message-…`, which today open the pane, open the thread over the page or lead to the Conversation page.
+- **Links keep landing.** `#thread-…` and `#message-…` open one element in each placement. The API's links to what was said in a conversation of the viewer's own name its subject alone, so `/<org>/<repo>#message-…` and `/<org>/agents/<id>#message-…` lead to its Conversation page. `/<org>#message-…` opens the pane until the organization's page is there.
 - **What a conversation is doesn't change:** its subjects, who reads it, the mentions, the queue for an agent ([Conversations](./conversations.mdx)).
+
+### The Conversation pages
+
+The viewer's own conversation about a repository, or with an agent, has a page: `/<org>/<repo>/conversation` and `/<org>/agents/<id>/conversation`. The page's module draws the heading, and the host draws the threads under it (`lib/conversationpage.js`), so what the viewer writes stays while the page draws itself again, and goes with the conversation to its other places. The organization's page comes in a branch of its own, with [its slug](#open-questions).
+
+- **The address names the thread that shows:** `#thread-<id>`, `#message-<id>`, or `#thread-new` for one that is still to start. A press on a thread moves there, so Back leads to the one before, where its reader left it. Without a name, the newest shows.
+- **A phone shows one of the two:** the list at the page's address, a thread at its own, and Threads leads back to the list.
+- **The heading's switch leads to the conversation last open:** that of the repository, or the agent, whose conversation this tab showed last, or else of the latest one in the island's menu.
+- **The list says what the messages say.** A thread's title is the first line written in it, without whom it was put to. Under it stand what was said last, who takes part and when. The Console works these out until the server answers them ([Conversation threads](#the-servers-reads)), which also brings the filter by Open and Resolved that the file draws.
+- **A visitor has none,** as they have no conversation of their own, and the address leads to the repository.
 
 ### The ask bar and the palette
 
