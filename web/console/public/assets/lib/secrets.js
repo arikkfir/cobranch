@@ -62,7 +62,6 @@ function addSecret(path) {
   openDialog({ title: "Add secret", action: "Add",
     body: [formField("Name", name, "Unique here; jobs name the secret by its ID, so renaming it breaks nothing."), formField("Value", value, "At most 64 KiB. Never shown again.")],
     submit: () => api("POST", path, { name: name.value, value: value.value }).then(render) });
-  name.focus();
 }
 
 // changeSecret renames a secret and replaces its value when one is given, from the version shown; for a viewer who

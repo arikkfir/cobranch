@@ -309,7 +309,6 @@ export async function assignTask(org, list, picked, done) {
       await api("POST", "/orgs/" + org.slug + "/tasks", body);
       return done ? done() : go("/" + org.slug + "/agents/" + agent.value);
     } });
-  title.focus();
 }
 
 // readProviderKey grants agent a Secret reader on the secret that holds provider's key, which its tasks need to run;
@@ -359,5 +358,4 @@ export async function newAgent(org, can = () => false) {
       if (createdAgent.provider && can("org.grants.manage") && can("secrets.read")) await readProviderKey(org, createdAgent, createdAgent.provider).catch(() => {});
       go("/" + org.slug + "/agents/" + createdAgent.id);
     } });
-  name.focus();
 }

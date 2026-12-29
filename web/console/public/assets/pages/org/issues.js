@@ -14,7 +14,7 @@ import { pageHeading, recrumb } from "../../lib/layout.js";
 import { putChildren } from "../../lib/issuegroups.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visiting } from "../../lib/organization.js";
-import { go } from "../../lib/router.js";
+import { go, redirect } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
@@ -184,7 +184,7 @@ async function labelsNamed(org, labels, text, manage) {
 // deleted. A visitor finds it under its repository's issues in the breadcrumbs.
 async function showIssue(org, main, can, identifier, { viewID = "all", message = "", epic = null } = {}) {
   const number = /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(identifier);
-  if (!number) return go("/" + org.slug + "/issues", true);
+  if (!number) return redirect("/" + org.slug + "/issues");
   let read, choices;
   try {
     [read, choices] = await Promise.all([readIssue(org, number[1], !visiting(org)), issueChoices(org)]);
@@ -196,7 +196,7 @@ async function showIssue(org, main, can, identifier, { viewID = "all", message =
         : secondaryButton("Back to the issues", { size: "m", href: base + org.slug + "/issues", "data-nav": "" })));
   }
   const { issue } = read;
-  if (issue.identifier !== identifier) return go(viewHref(org, { epic: issue }, viewID) + location.search, true);
+  if (issue.identifier !== identifier) return redirect(viewHref(org, { epic: issue }, viewID));
   if (visiting(org)) visitorCrumbs(org, issue);
   else remember(org, "issues", issueItem(org, issue));
   const error = failure();
@@ -277,5 +277,4 @@ function labelDialog(path, l, refresh) {
       formField("Description", description, "Optional; shown on the Labels page and as the tag's tooltip.")],
     submit: () => (l ? api("PATCH", path + "/" + l.id, body(), { "Content-Type": "application/merge-patch+json", "If-Match": '"' + l.version + '"' })
       : api("POST", path, body())).then(refresh) });
-  name.focus();
 }

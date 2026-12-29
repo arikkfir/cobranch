@@ -1,53 +1,40 @@
-// Dialogs a page opens over the scrim (B's Dialog): a title with a close button, the fields or the question, and the
-// actions in the footer, the one that does it last. Escape, the close button, Cancel and a click on the scrim close
-// it; what failed shows in a notice at the top of its body, unless its fields already show it, and the dialog stays
-// open to try again.
+// The dialogs a page opens: this opens the Dialog that lib/ui/overlay.js draws, runs what its action does, and takes it
+// off the page once it closes. Escape, the x, Cancel and a press on the scrim close one.
 
 import { h } from "./dom.js";
-import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { failure } from "./ui/containers.js";
+import { showBusy, showReady } from "./ui/actions.js";
+import { dialog } from "./ui/overlay.js";
 
-let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
-
-// openDialog opens a dialog titled title over the page, holding body (its fields, or a sentence for a question), whose
-// action button, labelled action, and Destructive when danger is set, calls submit once the fields are valid;
-// once submit's promise resolves the dialog closes, and when it fails the dialog shows why, in its notice unless the
-// error is marked shown (a field that says what is wrong with it). Without an action it only
-// shows body, and its one button closes it. lead, when given, is a ghost action at the footer's start, away from the
-// others. It answers the dialog,
-// which fires close when it goes, done or cancelled, and then leaves the page.
-export function openDialog({ title, body, action, danger, submit, lead }) {
-  const id = "dialog-" + ++dialogCount;
-  const error = failure();
-  const close = () => el.close();
-  const button = action ? (danger ? destructiveButton : primaryButton)(action, { type: "submit", form: id + "-form" }) : null;
-  const form = h("form", { id: id + "-form", class: "dialog-body", onsubmit: async (e) => {
-    e.preventDefault();
-    showBusy(button);
-    error.el.hidden = true;
-    try {
-      await submit();
-      close();
-    } catch (err) {
-      if (!err.shown) error.fail(err);
-      showReady(button);
-    }
-  } }, error.el, body);
-  const el = h("dialog", { class: "dialog", "aria-labelledby": id + "-title", onclose: () => el.remove(),
-    onclick: (e) => { if (e.target === el) close(); } },
-  h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title),
-    iconButton("x", "Close", { onclick: close })),
-  form,
-  h("footer", { class: "dialog-footer" }, lead ? h("div", { class: "dialog-footer-lead" }, lead) : null,
-    secondaryButton(action ? "Cancel" : "Close", { onclick: close }), button));
+// showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on its first field, or on the
+// first of its actions, which does nothing yet. It answers el, which fires close as it goes, and then leaves the page.
+export function showDialog(el) {
+  el.addEventListener("close", () => el.remove());
   document.body.append(el);
   el.showModal();
+  if (!el.querySelector("[autofocus]")) (el.querySelector(".dialog-body :is(input, select, textarea):enabled") ?? el.querySelector(".dialog-actions > button"))?.focus();
   return el;
 }
 
-// dialog opens a dialog of body whose action, label, runs act; with danger, it can't be undone.
-export const dialog = (title, body, label, act, danger = false) => openDialog({ title, body, action: label, danger, submit: act });
+// openDialog opens a dialog of the rest, as dialog takes it (lib/ui/overlay.js), whose action calls submit once its
+// fields are valid. It closes once submit's promise is kept. When that fails it stays, to try again, and says why over
+// its body, unless the error is marked shown: a field then says what is wrong with it.
+export function openDialog({ submit, ...drawn }) {
+  const { el, form, button, refusal } = dialog(drawn);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    showBusy(button);
+    refusal.el.hidden = true;
+    try {
+      await submit();
+      el.close();
+    } catch (err) {
+      if (!err.shown) refusal.fail(err);
+      showReady(button);
+    }
+  });
+  return showDialog(el);
+}
 
-// ask asks before a step that can't be undone, with a Destructive button that takes it (act), and resolves once the
-// dialog closes, done or cancelled.
-export const ask = (title, text, label, act) => new Promise((resolve) => dialog(title, [h("p", {}, text)], label, act, true).addEventListener("close", resolve));
+// ask asks title before a step that can't be undone, says in text what goes, and takes the step (act) once its button,
+// named label, is pressed. It resolves once the dialog closes, done or cancelled.
+export const ask = (title, text, label, act) => new Promise((resolve) => openDialog({ title, body: h("p", {}, text), action: label, danger: true, submit: act }).addEventListener("close", resolve));

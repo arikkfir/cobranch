@@ -43,6 +43,7 @@ export async function pause(delay) {
 // that shows only some of a list, as a branch's files show one of the repository's branches, says with it whether
 // the list as it is now shows the same there, and a change that does is asked past, not answered.
 export async function watchLists(read, lists, still, signal, { gone = false } = {}) {
+  if (signal.aborted) return false; // it tells of that once, and a listener added now would hear nothing
   const stop = new AbortController();
   const abort = () => stop.abort();
   signal.addEventListener("abort", abort, { once: true });

@@ -10,10 +10,12 @@ import { show } from "./lib/router.js";
 import { hintSend, sendForm } from "./lib/shortcuts.js";
 import { setBase, setConfig, setMe, setPermissions } from "./lib/state.js";
 import { followPreferences } from "./lib/theme.js";
+import { showTooltips } from "./lib/tooltip.js";
 
 // ⌘Enter (Ctrl+Enter elsewhere) in any text area sends its form, and the button it presses says so.
 addEventListener("keydown", (e) => sendForm(e));
 addEventListener("focusin", (e) => hintSend(e));
+showTooltips();
 
 // unavailable says the Console couldn't load its pages.
 const unavailable = () => showPanel({ title: "Console unavailable", text: "The Console couldn't load its pages. Try again in a moment." });

@@ -54,7 +54,7 @@ const noa = () => cellLed(personAvatar("Noa Levi"), "Noa Levi"), builder = () =>
 const issueKey = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
 
 // repositories is a Table of three rows, the second one pointed at.
-const repositories = (label, attrs = {}) => table(label, ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", noa(), "2 min ago", "27"], ["catalogue", builder(), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]]
+export const repositories = (label, attrs = {}) => table(label, ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", noa(), "2 min ago", "27"], ["catalogue", builder(), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]]
   .map(([name, who, when, count], i) => tableRow([codeCell(name), cell(who), mutedCell(when), numberCell(count)], i === 1 ? { "data-held": "hover" } : {}))), { class: "specimens-wide", ...attrs });
 
 // headCells are the columns of a Table for each state of its header cell, named after it, and heads is the Table.

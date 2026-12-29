@@ -2,7 +2,6 @@ import { api } from "../../lib/api.js";
 import { branchSubject } from "../../lib/chat.js";
 import { h } from "../../lib/dom.js";
 import { shortSHA } from "../../lib/format.js";
-import { popover } from "../../lib/menu.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
@@ -11,6 +10,7 @@ import { base, follows } from "../../lib/state.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
+import { menuButton, menuDivider, menuItem } from "../../lib/ui/overlay.js";
 
 export const nav = { label: "Jobs", order: 20 };
 export const accepts = (rest) => rest.length <= 1;
@@ -52,7 +52,7 @@ function apiQuery(params) {
 // with follow(path, tag), until the viewer reads older runs, which a page drawn again would drop.
 async function jobsList(path, at, fail, follow) {
   const legacy = new URLSearchParams(location.search).get("sha");
-  if (legacy) history.replaceState(history.state, "", base + listPath({ sha: "", q: shortSHA(legacy) }).slice(1));
+  if (legacy) history.replaceState(history.state, "", base + listPath({ sha: "", q: shortSHA(legacy) }).slice(1) + location.hash);
   const params = new URLSearchParams(location.search);
   const list = runsTable(path, at, fail);
   list.more.addEventListener("click", () => follows(null));
@@ -97,19 +97,14 @@ function jobFilters(path) {
   const params = new URLSearchParams(location.search);
   const pick = (name, any, glyph, choices, word = (value) => value) => {
     const current = params.get(name) || "";
-    const button = secondaryButton(current ? word(current) : any, { glyph, menu: true });
+    const item = ([value, label]) => menuItem(label, { checked: value === current, onclick: () => go(listPath({ [name]: value }), true) });
     let choicesRead = null;
-    button.addEventListener("click", async () => {
+    return menuButton(secondaryButton(current ? word(current) : any, { glyph, menu: true }), async () => {
       choicesRead ||= choices().catch((err) => { choicesRead = null; throw err; });
       // A list that fails to arrive leaves Any alone in the menu, and the next click asks again.
       const options = await choicesRead.catch(() => []);
-      popover(button, menuAlign(button), (close) => {
-        const item = ([value, label]) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(value === current),
-          onclick: () => { close(); go(listPath({ [name]: value }), true); } }, h("span", {}, label));
-        return [item(["", any]), options.length ? h("hr", { class: "menu-divider" }) : null, options.map(item)];
-      }, "runs-menu");
-    });
-    return button;
+      return [item(["", any]), options.length ? menuDivider() : null, options.map(item)];
+    }, { name: any.replace("Any ", "") });
   };
   const named = (list) => list.map((n) => [n, n]);
   return [
@@ -119,8 +114,6 @@ function jobFilters(path) {
   ];
 }
 
-// menuAlign aligns a Menu to its button's start, or to its end when the Menu would leave the window that way.
-const menuAlign = (button) => (button.getBoundingClientRect().left + 260 > document.documentElement.clientWidth ? "end" : "start");
 // How No run matches says each status, after the run it names.
 const statusPhrases = { pending: "is pending", in_progress: "is in progress", successful: "has succeeded", failed: "has failed" };
 

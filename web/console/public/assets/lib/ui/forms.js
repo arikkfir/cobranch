@@ -7,8 +7,9 @@
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { closeMenu, popover } from "../menu.js";
+import { closeMenu } from "../menu.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./actions.js";
+import { menuButton, menuItem, popoverButton } from "./overlay.js";
 
 // classes are the names that hold, those a condition leaves out aside.
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -234,7 +235,6 @@ export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector("
 export function editableWord(name, words, { choices, field, save, code, state, class: layoutClass } = {}) {
   const look = { class: classes("editable-word", code && "editable-word-code", layoutClass) };
   if (!save) return h("span", look, words);
-  const saving = () => el.getAttribute("aria-busy") === "true";
   const show = (said, shown) => {
     el.setAttribute("aria-label", name + ": " + said + (shown ? ", " + shown : ""));
     el.setAttribute("aria-busy", String(shown === "saving"));
@@ -258,22 +258,20 @@ export function editableWord(name, words, { choices, field, save, code, state, c
   };
   const close = () => { closeMenu(); el.focus(); };
   const pick = (value, said) => {
-    close();
     if (said !== words) change(value, said).catch((err) => showRefusal(el, err.message));
   };
-  const items = () => choices.map(([value, said]) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(said === words), onclick: () => pick(value, said) }, said));
+  const items = () => choices.map(([value, said]) => menuItem(said, { checked: said === words, onclick: () => pick(value, said) }));
   // A panel that was closed before its change was refused can't say why, so the Sentence does.
   const panel = () => {
     const form = wordPanel(field(words), (value) => change(value, value).catch((err) => { if (!form.isConnected) showRefusal(el, err.message); throw err; }), close);
-    return [form];
+    return form;
   };
-  const el = h("button", { ...look, type: "button", "aria-haspopup": choices ? "menu" : "dialog",
-    onclick: () => saving() || popover(el, "start", choices ? items : panel, choices ? "" : null)?.setAttribute("aria-label", name) });
+  const el = h("button", { ...look, type: "button" });
   show(words, state);
-  return el;
+  return choices ? menuButton(el, items, { name }) : popoverButton(el, panel, { name });
 }
 
-// wordPanel is a Word panel, what an Editable word opens whose value is typed: field, a Form field, over Cancel and
+// wordPanel is a Word panel, what an Editable word opens in a Popover when its value is typed: field, a Form field, over Cancel and
 // Save. save takes the value, and answers once it is kept; close closes the panel then. Until then it stays open, and
 // field says why the value is refused.
 export function wordPanel(field, save, close) {

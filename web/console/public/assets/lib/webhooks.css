@@ -1,14 +1,12 @@
 /* Settings · Webhooks, an organization's and a repository's: the table's columns at the widths the screen draws them,
    Receiver taking the rest, the line of what a webhook watches, the Add and Change
-   dialog's fields, and the lines of the Deliveries dialog. Layout only: the components are components.css's and ui/'s. */
+   dialog's fields, and the lines of the Deliveries dialog. Layout only: the components are ui/'s. */
 .webhooks-table th:nth-child(2) { width: 296px; }
 .webhooks-table th:nth-child(3) { width: 176px; }
 .webhooks-table th:nth-child(4) { width: 244px; }
 .webhook-events { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .webhook-watch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-6); color: var(--color-fg-muted); }
 
-/* The Add and Change dialog is the Dialog component at the width its screens draw it. */
-.webhook-dialog { --dialog-width: 560px; }
 /* Two columns, however many events there are, and one where the dialog is too narrow for their words. */
 .webhook-kinds { columns: 2 160px; column-gap: var(--space-24); }
 .webhook-kinds > * { break-inside: avoid; }

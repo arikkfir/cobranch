@@ -15,8 +15,7 @@
 .reviewer-patterns dt { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .reviewer-patterns dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: pre; }
 
-/* The Add and Change dialog is the Dialog component at the width its screens draw it: the three lists of patterns side
-   by side under their help, and Include beside Max diff lines. */
-.reviewer-dialog { --dialog-width: 560px; }
+/* The Add and Change dialog: the three lists of patterns side by side under their help, and Include beside Max diff
+   lines. */
 .reviewer-pushes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
 .reviewer-include { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }

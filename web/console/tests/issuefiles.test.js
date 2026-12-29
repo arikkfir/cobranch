@@ -3,51 +3,20 @@
 // drop. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the card, its menus (lib/menu.js) and its dialogs (lib/dialog.js) use.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", innerHTML: "", textContent: "", checked: false, children: [], attributes: new Map(), listeners: {},
-      dataset: {}, style: { setProperty() {} } });
-    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
-  }
-  get firstChild() { return this.children[0]; }
-  replaceWith(el) { this.parent.children[this.parent.children.indexOf(this)] = el; }
-  // A select answers its first option's value until one is picked.
-  get value() { return this.picked ?? this.children[0]?.getAttribute("value") ?? ""; }
-  set value(v) { this.picked = v; }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
-  dispatchEvent(e) { for (const fn of this.listeners[e.type] || []) fn(e); }
-  append(...children) { for (const c of children) { if (c instanceof Element) c.parent = this; this.children.push(c); } }
-  prepend(...children) { this.replaceChildren(...children, ...this.children); }
-  replaceChildren(...children) { this.children = []; this.append(...children); }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
-  contains(el) { return all(this).includes(el); }
-  querySelectorAll() { return []; }
-  querySelector(tag) { return all(this).find((x) => x !== this && x.tagName === tag.toUpperCase()) || null; }
-  getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0 }; }
-  showModal() {}
-  close() { this.dispatchEvent({ type: "close" }); }
-  focus() {}
-}
-// all are an element and every element under it, textOf what it says, in order.
-const all = (el) => (el instanceof Element ? [el, ...el.children.flatMap(all)] : []);
-const textOf = (el) => (el instanceof Element ? el.textContent + el.children.map(textOf).join("") : String(el));
-const byClass = (el, name) => all(el).filter((x) => x.className.split(" ").includes(name));
-const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "BUTTON" && (textOf(x) === word || x.getAttribute("aria-label") === word));
-const click = (el) => el.dispatchEvent({ type: "click" });
+const { body } = document;
+// all are an element and every element under it.
+const all = (el) => [el, ...el.children.flatMap(all)];
+const byClass = (el, name) => el.querySelectorAll("." + name);
+const buttonNamed = (el, word) => all(el).find((x) => x.tagName === "BUTTON" && (x.textContent === word || x.getAttribute("aria-label") === word));
 
-const body = new Element("body");
-globalThis.document = { getElementById: () => null, createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag),
-  addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: new Element("html"), body };
 globalThis.window = globalThis;
 globalThis.location = { href: "http://console.test/acme/issues/ACME-2", origin: "http://console.test", pathname: "/acme/issues/ACME-2", search: "", hash: "" };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-globalThis.addEventListener = () => {};
+globalThis.innerHeight = 900;
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 
@@ -75,12 +44,21 @@ const page = (permissions, visibility = "private") => {
     refresh: (message) => refreshed.push(message || ""), fail: (err) => { throw err; } };
 };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+// drawn is the Files card of files on p, a page.
+const drawn = (p, files) => {
+  const card = filesCard(p, files);
+  body.replaceChildren(card);
+  return card;
+};
 const reader = ["issues.read"], writer = ["issues.read", "issues.write"];
 const api = "/api/v1/orgs/acme/issues/2";
 const readable = (visibility) => ({ ["GET " + api]: issue, "GET /api/v1/orgs/acme/repos": { repositories: repositories(visibility) } });
 // pick checks the answer of the dialog's question, and submit sends its form.
 const pick = (dialog, value) => { all(dialog).find((x) => x.tagName === "INPUT" && x.getAttribute("value") === value).checked = true; };
-const submit = (dialog) => Promise.all((all(dialog).find((x) => x.tagName === "FORM").listeners.submit).map((fn) => fn({ preventDefault() {} })));
+const submit = (dialog) => {
+  dialog.querySelector("form").dispatchEvent({ type: "submit" });
+  return settled();
+};
 
 test("the Files card shows each file, who may open it and what the viewer may do", async (t) => {
   const closed = "Its own access", open = "Everyone who reads this issue";
@@ -98,27 +76,27 @@ test("the Files card shows each file, who may open it and what the viewer may do
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
-      const card = filesCard(page(c.permissions), [c.file]);
+      const card = drawn(page(c.permissions), [c.file]);
       const [row] = byClass(card, "list-row");
       const [name] = byClass(row, "list-row-name");
-      assert.equal(textOf(byClass(card, "card-meta")[0]), "1 file");
-      assert.equal(textOf(name), c.file.title);
+      assert.equal(byClass(card, "card-meta")[0].textContent, "1 file");
+      assert.equal(name.textContent, c.file.title);
       assert.deepEqual(all(name).map((x) => x.getAttribute("href")).filter(Boolean), c.unlinked ? [] : ["/acme/artifacts/a1"]);
-      assert.equal(textOf(byClass(row, "list-row-meta")[0]), c.says);
-      assert.equal(textOf(byClass(row, "pill")[0]), c.access);
+      assert.equal(byClass(row, "list-row-meta")[0].textContent, c.says);
+      assert.equal(byClass(row, "pill")[0].textContent, c.access);
       assert.equal(all(row).find((x) => x.tagName === "IMG")?.getAttribute("src"), c.picture ? "http://console.test/api/v1/orgs/acme/artifacts/a1/versions/1/raw" : undefined);
       assert.equal(!!buttonNamed(row, "Open to readers"), !!c.opens);
       const more = buttonNamed(row, "More for " + c.file.title);
       assert.equal(!!more, !!c.menu);
       if (!more) return;
-      click(more);
-      assert.deepEqual(byClass(body.children.at(-1), "menu-item").map(textOf), c.menu);
-      click(more);
+      more.click();
+      assert.deepEqual(byClass(body.children.at(-1), "menu-item").map((x) => x.textContent), c.menu);
+      more.click();
     });
   }
   await t.test("with no file, a writer adds one and a reader sees no card", () => {
     assert.equal(filesCard(page(reader), []), null);
-    const card = filesCard(page(writer), []);
+    const card = drawn(page(writer), []);
     assert.ok(buttonNamed(card, "Add files"));
     assert.equal(byClass(card, "card-note").length, 1);
   });
@@ -136,8 +114,8 @@ test("a file's row changes it from the version it shows", async (t) => {
       calls = [];
       answers = { ["PATCH " + place]: {}, ["DELETE " + place]: { status: c.status || 204 } };
       const p = page(writer);
-      click(buttonNamed(filesCard(p, [file({ openToReaders: true })]), "More for crash.log"));
-      click(buttonNamed(body.children.at(-1), c.item));
+      buttonNamed(drawn(p, [file({ openToReaders: true })]), "More for crash.log").click();
+      buttonNamed(body.children.at(-1), c.item).click();
       await settled();
       assert.deepEqual(calls, [c.call]);
       assert.deepEqual(p.refreshed, [c.notice || ""]);
@@ -148,9 +126,9 @@ test("a file's row changes it from the version it shows", async (t) => {
       calls = [];
       answers = { ["PATCH " + place]: {} };
       const p = page(writer, visibility);
-      click(buttonNamed(filesCard(p, [file()]), "Open to readers"));
+      buttonNamed(drawn(p, [file()]), "Open to readers").click();
       const dialog = body.children.at(-1);
-      assert.ok(textOf(dialog).includes(says), textOf(dialog));
+      assert.ok(dialog.textContent.includes(says), dialog.textContent);
       assert.deepEqual(calls, []);
       await submit(dialog);
       assert.deepEqual(calls, [["PATCH", place, { openToReaders: true }, '"3"']]);
@@ -177,7 +155,7 @@ test("files are added once the viewer says who may open them", async (t) => {
         const adding = addFiles(org, 2, c.files);
         await settled();
         const dialog = body.children.at(-1);
-        for (const words of c.says) assert.ok(textOf(dialog).includes(words), textOf(dialog));
+        for (const words of c.says) assert.ok(dialog.textContent.includes(words), dialog.textContent);
         const radios = all(dialog).filter((x) => x.tagName === "INPUT");
         assert.deepEqual(radios.map((r) => [!!r.checked, r.getAttribute("required")]), [[false, "true"], [false, "true"]], "neither answer is picked, and one must be");
         assert.deepEqual(calls, []);
@@ -198,7 +176,7 @@ test("files are added once the viewer says who may open them", async (t) => {
     const dialog = body.children.at(-1);
     pick(dialog, "true");
     await submit(dialog);
-    assert.ok(textOf(dialog).includes("b.log wasn’t added: it is too large"), textOf(dialog));
+    assert.ok(dialog.textContent.includes("b.log wasn’t added: it is too large"), dialog.textContent);
     assert.equal(body.children.includes(dialog), true);
     answers = { ...refused, ["POST " + api + "/files?name=b.log&openToReaders=true"]: added("b.log", "a2") };
     await submit(dialog);
@@ -210,7 +188,7 @@ test("files are added once the viewer says who may open them", async (t) => {
     answers = readable("private");
     const adding = addFiles(org, 2, [png]);
     await settled();
-    click(buttonNamed(body.children.at(-1), "Cancel"));
+    buttonNamed(body.children.at(-1), "Cancel").click();
     assert.deepEqual(await adding, []);
     assert.deepEqual(calls, []);
   });
@@ -225,8 +203,8 @@ test("an artifact that exists is found by a search, and only who manages it open
     calls = [];
     answers = { ...readable(visibility), "GET /api/v1/orgs/acme/artifacts": { artifacts: listed }, "GET /api/v1/orgs/acme/artifacts/a2": read, ["POST " + api + "/artifacts"]: {} };
     const p = page(writer, visibility);
-    click(buttonNamed(filesCard(p, files), "Add files"));
-    click(buttonNamed(body.children.at(-1), "Existing artifact"));
+    buttonNamed(drawn(p, files), "Add files").click();
+    buttonNamed(body.children.at(-1), "Existing artifact").click();
     await settled();
     return { p, dialog: body.children.at(-1) };
   };
@@ -246,12 +224,12 @@ test("an artifact that exists is found by a search, and only who manages it open
   await t.test("the newest that match", async () => {
     const { dialog } = await start([file()]);
     assert.deepEqual(shown(dialog), ["a2", "a4", "a5", "b1", "b2"]);
-    assert.ok(textOf(dialog).includes("Noa · just now"));
-    assert.ok(textOf(dialog).includes("5 of 7 artifacts. Type to find another."), textOf(dialog));
+    assert.ok(dialog.textContent.includes("Noa · just now"));
+    assert.ok(dialog.textContent.includes("5 of 7 artifacts. Type to find another."), dialog.textContent);
     for (const [text, ids, says] of [["PUSH", ["a2", "a5"], "2 of 7 artifacts"], ["report b4", ["b4"], "1 of 7 artifacts"], ["nothing", [], "No artifact matches."]]) {
       type(dialog, text);
       assert.deepEqual(shown(dialog), ids);
-      assert.ok(textOf(dialog).includes(says), textOf(dialog));
+      assert.ok(dialog.textContent.includes(says), dialog.textContent);
     }
   });
   await t.test("one the search hides is no longer chosen", async () => {
@@ -269,7 +247,7 @@ test("an artifact that exists is found by a search, and only who manages it open
       assert.equal(radios(dialog, "openToReaders").length, 0, "the question waits for an artifact");
       await choose(dialog, "a2");
       assert.equal(!radios(dialog, "openToReaders")[0].disabled, open);
-      assert.equal(textOf(dialog).includes("Noa (@noa), who owns it, can open it to more people."), !open);
+      assert.equal(dialog.textContent.includes("Noa (@noa), who owns it, can open it to more people."), !open);
       pick(dialog, String(open));
       await submit(dialog);
       assert.deepEqual(calls, [["POST", api + "/artifacts", { artifactID: "a2", openToReaders: open }]]);
@@ -286,7 +264,7 @@ test("an artifact that exists is found by a search, and only who manages it open
     await t.test("who may open one today: " + name, async () => {
       const { dialog } = await start([], { visibility, listed: [artifact("a2", "Push design", changes)] });
       await choose(dialog, "a2");
-      assert.ok(textOf(dialog).includes(says), textOf(dialog));
+      assert.ok(dialog.textContent.includes(says), dialog.textContent);
     });
   }
   for (const [name, text] of [["none to choose", "nothing"], ["one the search hid", "notes"]]) {
@@ -295,22 +273,22 @@ test("an artifact that exists is found by a search, and only who manages it open
       await choose(dialog, "a2");
       type(dialog, text);
       await submit(dialog);
-      assert.ok(textOf(dialog).includes("Choose an artifact to add."), textOf(dialog));
+      assert.ok(dialog.textContent.includes("Choose an artifact to add."), dialog.textContent);
       assert.deepEqual(calls, []);
     });
   }
   await t.test("one that can't be read says why, and isn't added", async () => {
     const { dialog } = await start([file()], { read: { status: 500, detail: "the database is down" } });
     await choose(dialog, "a2");
-    assert.ok(textOf(dialog).includes("the database is down"), textOf(dialog));
+    assert.ok(dialog.textContent.includes("the database is down"), dialog.textContent);
     await submit(dialog);
-    assert.ok(textOf(dialog).includes("Push design can’t be added before Cobranch has read it."), textOf(dialog));
+    assert.ok(dialog.textContent.includes("Push design can’t be added before Cobranch has read it."), dialog.textContent);
     assert.deepEqual(calls, []);
     assert.equal(body.children.includes(dialog), true);
   });
   await t.test("with none left to add", async () => {
     const { dialog } = await start([file()], { listed: artifacts.slice(0, 1) });
-    assert.ok(textOf(dialog).includes("There is no other artifact you can open."));
+    assert.ok(dialog.textContent.includes("There is no other artifact you can open."));
   });
 });
 
@@ -334,7 +312,7 @@ test("a text takes the files pasted or dropped into it", async (t) => {
   for (const c of cases) {
     await t.test(c.name, async () => {
       answers = { ...readable("private"), ["POST " + api + "/files"]: file({ title: "a.png", mediaType: "image/png" }) };
-      const text = new Element("textarea");
+      const text = document.createElement("textarea");
       const written = [];
       Object.assign(text, { selectionStart: 3, selectionEnd: 5, setRangeText: (...args) => written.push(args) });
       takeFiles(text, org, 2, (err) => { throw err; });

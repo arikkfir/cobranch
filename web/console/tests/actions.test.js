@@ -66,7 +66,7 @@ for (const { name, drawn, markup } of [
   { name: "a chosen Tile that is a button", drawn: tile("Changes", "6 files", { chosen: true }),
     markup: `<button class="tile" type="button" aria-pressed="true"><span>Changes</span><span class="tile-note">6 files</span></button>` },
   { name: "a Filter chip that opens its editor", drawn: filterChip(["Status", "is not", "Canceled"], { open() {}, remove() {} }),
-    markup: `<span class="filter-chip" role="group" aria-label="Status is not Canceled"><button class="filter-chip-words" type="button" aria-haspopup="dialog"><span>Status</span> <span>is not</span> ` +
+    markup: `<span class="filter-chip" role="group" aria-label="Status is not Canceled"><button class="filter-chip-words" type="button" aria-haspopup="dialog" aria-expanded="false"><span>Status</span> <span>is not</span> ` +
       `<span class="filter-chip-value">Canceled</span></button>${removeButton}</span>` },
   { name: "a Filter chip in warning whose condition has no value and no editor", drawn: filterChip(["Branches", "is not set"], { tone: "warning", remove() {} }),
     markup: `<span class="filter-chip filter-chip-warning" role="group" aria-label="Branches is not set"><span class="filter-chip-words"><span>Branches</span> <span>is not set</span></span>${removeButton}</span>` },

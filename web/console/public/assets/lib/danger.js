@@ -20,5 +20,4 @@ export function confirmByName({ title, text, name, placeholder, action, submit }
   const check = () => { confirm.disabled = typedName.value.trim() !== name; };
   typedName.addEventListener("input", check);
   check();
-  typedName.focus();
 }

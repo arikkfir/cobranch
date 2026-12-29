@@ -1,9 +1,10 @@
 import { api } from "./api.js";
-import { h } from "./dom.js";
 import { mentionAt, mentionChoices, withMention } from "./mentiondata.js";
+import { place } from "./menu.js";
 import { showPopover } from "./popovers.js";
 import { agents, agentsOrg } from "./state.js";
-import { askMenuClass, askMenuHeading, askMenuRow } from "./ui/conversation.js";
+import { askMenu, askMenuRow } from "./ui/conversation.js";
+import { menuHeading } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // The @ menu (Ask menu, Agents and people): typing @ at the start of a word in a Markdown text box opens, above
@@ -36,14 +37,11 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
   let el = null, choices = [], active = 0, at = null, dismissed = -1, query = null;
   text.setAttribute("aria-autocomplete", "list");
   text.setAttribute("aria-expanded", "false");
-  // place puts the menu above anchor, or under it when the window has no room above.
-  const place = () => {
-    if (!el) return;
-    const r = (anchor || text.parentElement || text).getBoundingClientRect();
-    el.style.left = Math.round(r.left) + "px";
-    el.style.width = Math.round(r.width) + "px";
-    const above = r.top - 4 - el.offsetHeight;
-    el.style.top = Math.round(above >= 4 ? above : r.bottom + 4) + "px";
+  // stand puts the menu over anchor, or under it where only that has the room.
+  const stand = () => {
+    const box = anchor || text.parentElement || text;
+    el.style.width = box.offsetWidth + "px";
+    place(el, box, "above");
   };
   const close = () => {
     if (el) el.remove();
@@ -52,7 +50,7 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
     text.setAttribute("aria-expanded", "false");
     text.removeAttribute("aria-controls");
     text.removeAttribute("aria-activedescendant");
-    removeEventListener("scroll", place, true);
+    removeEventListener("scroll", stand, true);
   };
   const pick = (c) => {
     const written = withMention(text.value, at.start, text.selectionStart, c.username);
@@ -63,7 +61,7 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
     text.focus();
     if (picked) picked(c);
   };
-  const mark = () => el.querySelectorAll(".menu-item").forEach((row, i) => {
+  const mark = () => el.querySelectorAll("[role=option]").forEach((row, i) => {
     row.setAttribute("aria-selected", String(i === active));
     if (i === active) text.setAttribute("aria-activedescendant", row.id);
   });
@@ -74,17 +72,16 @@ export function mentionMenu(text, { anchor = null, picked = null } = {}) {
     if (!choices.length) return close();
     active = Math.min(active, choices.length - 1);
     if (!el) {
-      el = h("div", { class: "menu app-popover " + askMenuClass, role: "listbox", id, "aria-label": "Mention" });
-      // A text box in a dialog keeps its menu in the dialog, which the browser draws over the page.
-      showPopover(el, text, text.closest("dialog") || document.body);
-      addEventListener("scroll", place, true);
+      el = askMenu("Mention", [], { role: "listbox", id });
+      showPopover(el, text);
+      addEventListener("scroll", stand, true);
     }
-    el.replaceChildren(...(found.agents.length ? [askMenuHeading("Agents"), ...found.agents.map(row)] : []),
-      ...(found.people.length ? [askMenuHeading("People"), ...found.people.map(row)] : []));
+    el.replaceChildren(...(found.agents.length ? [menuHeading("Agents"), ...found.agents.map(row)] : []),
+      ...(found.people.length ? [menuHeading("People"), ...found.people.map(row)] : []));
     text.setAttribute("aria-expanded", "true");
     text.setAttribute("aria-controls", id);
     mark();
-    place();
+    stand();
   };
   // update opens, narrows or closes the menu for what is typed before the caret.
   const update = () => {

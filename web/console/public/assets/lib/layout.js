@@ -3,18 +3,19 @@
 // it draws (signing in, the welcome, a page that couldn't load).
 
 import { app, h } from "./dom.js";
-import { icon } from "./icons.js";
 import { replaceKeeping } from "./keepstate.js";
-import { closeMenu, popover } from "./menu.js";
+import { closeMenu } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
+import { openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { setScroller } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
-import { base, config, me } from "./state.js";
+import { base, config, me, shownAddress } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { pageHeader, panel, panelButtons } from "./ui/containers.js";
+import { menuButton, menuDivider, menuHeading, menuItem } from "./ui/overlay.js";
 import { personAvatar } from "./ui/people.js";
 
 // showPanel draws a page outside the shell, a Panel of what says and body (panel).
@@ -43,19 +44,15 @@ export function themeSwitch({ size = "m", onSaved = () => {} } = {}) {
   return segmentedControl("Theme", themes.map((value) => ({ value, words: themeNames[value] })), theme(), (value) => setTheme(value).then(() => onSaved(null), onSaved), { size, repeatable: true });
 }
 
-// userMenu opens the avatar menu (App/User menu): who is signed in, their Account, the theme, their Preferences and
-// signing out.
-function userMenu(anchor) {
-  const email = me.emails && me.emails.length ? me.emails[0].email : "";
-  popover(anchor, "end", (close) => [
-    h("div", { class: "app-user-menu-who" }, h("strong", {}, me.displayName), email ? h("span", {}, email) : null),
-    h("a", { class: "menu-item", href: base + "settings", "data-nav": "", role: "menuitem", onclick: close }, icon("user"), h("span", {}, "Account")),
-    h("div", { class: "app-user-menu-theme" }, h("span", {}, "Theme"), themeSwitch({ size: "s" })),
-    h("a", { class: "menu-item", href: base + "settings/preferences", "data-nav": "", role: "menuitem", onclick: close }, icon("cog"), h("span", {}, "Preferences")),
-    h("hr", { class: "menu-divider" }),
-    h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem", onclick: () => { close(); signOut(); } }, icon("log-out"), h("span", {}, "Log out")),
-  ], "app-user-menu");
-}
+// userItems are the rows of the avatar menu (App/User menu), under who is signed in: their Account and their
+// Preferences, the theme, and signing out.
+const userItems = () => [
+  menuHeading([me.displayName, me.emails?.[0]?.email].filter(Boolean).join(" · ")),
+  menuItem("Account", { glyph: "user", href: base + "settings", "data-nav": "" }),
+  menuItem("Preferences", { glyph: "cog", href: base + "settings/preferences", "data-nav": "" }),
+  menuDivider(), h("div", { class: "app-user-menu-theme" }, h("span", {}, "Theme"), themeSwitch({ size: "s" })),
+  menuDivider(), menuItem("Log out", { glyph: "log-out", onclick: signOut }),
+];
 
 // pageHeading is the heading a group of pages shares above their tabs, as a repository's and Settings' do: a Page header,
 // then its tabs (Tab), each a link to its page.
@@ -72,13 +69,12 @@ const crumb = (c, last) => last ? h("li", { "aria-current": "page" }, h("code", 
 let shell = null;
 
 // signInHref is where a signed-out visitor's Sign in goes: the sign-in page, which returns to the page they read.
-const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: "/" + location.pathname.slice(base.length) + location.search });
+const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: shownAddress() });
 
 function build() {
   const menu = iconButton("menu", "Menu", { size: 32, class: "app-sidebar-toggle", onclick: () => shell.root.classList.toggle("app-sidebar-open") });
   // A signed-out visitor has no account to open: Sign in takes its place, and comes back to the page they read.
-  const viewer = me ? h("button", { class: "app-avatar-button", type: "button", "aria-haspopup": "menu", "aria-label": "Your account, " + me.displayName, title: me.displayName,
-    onclick: () => userMenu(viewer) }, personAvatar(me.displayName, { size: 24 }))
+  const viewer = me ? menuButton(h("button", { class: "app-avatar-button", type: "button", "aria-label": "Your account, " + me.displayName, title: me.displayName }, personAvatar(me.displayName, { size: 24 })), userItems, { align: "end" })
     : primaryButton("Sign in", { size: "xs", href: base + "sign-in", onclick: (e) => { e.currentTarget.href = signInHref(); } });
   const crumbs = h("ol");
   const content = h("div", { class: "app-content" });
@@ -127,6 +123,7 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
   showPage(shell.content, [head, header ? null : notice, main].filter(Boolean), main, shown);
+  openAtPlace(main);
   converse(subject, can("agents.assign"));
   return main;
 }

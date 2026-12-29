@@ -4,19 +4,11 @@
 .files-toolbar { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
 .ref-picker { max-width: 280px; }
 .ref-picker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ref-menu { min-width: 200px; max-width: 320px; max-height: min(400px, 60vh); overflow-y: auto; }
-.ref-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .file-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); min-width: 0; color: var(--color-fg-default); font: var(--text-code-regular); overflow-wrap: anywhere; }
 .file-path a { color: var(--color-fg-link); text-decoration: none; }
 .file-path a:hover { text-decoration: underline; }
 .file-path-separator { color: var(--color-fg-subtle); }
 .goto { flex: none; width: 240px; margin-left: auto; }
-.goto-menu { width: 480px; max-width: calc(100vw - var(--space-32)); }
-.goto-result[aria-selected="true"] { background: var(--color-status-info-bg); }
-.goto-path { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-code-small-regular); text-overflow: ellipsis; }
-.goto-match { color: var(--color-fg-default); font: var(--text-code-regular); }
-.goto-none { display: flex; align-items: center; height: var(--size-control-sm); padding: 0 var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
-.goto-footer { padding: var(--space-6) var(--space-8) var(--space-2); border-top: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-caption-regular); }
 
 .last-commit { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .last-commit-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12) var(--space-16); }
@@ -31,5 +23,5 @@
 .file-thread-message, .file-thread-form-footer { grid-column: 1 / -1; }
 .file-thread-form-footer { display: flex; justify-content: flex-end; }
 
-/* The Clone popover, until components.css draws it. */
-.clone-menu { display: grid; gap: var(--space-12); width: min(400px, calc(100vw - var(--space-32))); padding: var(--space-12); }
+/* The Clone popover, wide enough for a URL. */
+.clone-ways { --popover-width: 420px; }

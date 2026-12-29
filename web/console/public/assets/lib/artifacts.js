@@ -4,12 +4,12 @@
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
-import { popover } from "./menu.js";
 import { principalParts } from "./principal.js";
 import { visibilityPill } from "./organization.js";
 import { base, me } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
 import { cell, cellLed, cellLines, cellNothing } from "./ui/data.js";
+import { menuButton, menuDivider, menuItem } from "./ui/overlay.js";
 import { statusWord } from "./ui/status.js";
 
 // kinds are what an artifact is for, each with its word and the icon its row leads with (Figma "Repository ·
@@ -88,10 +88,6 @@ export function nameCell(org, a, glyph, under) {
   return cell(cellLed(icon(glyph), cellLines(title, listedOnly(a) ? "Shared for listing only" : under)));
 }
 
-// choice is one of a filter menu's items: its word, checked when it is the one chosen.
-const choice = (word, checked, pick, lead = null) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(checked), onclick: pick },
-  lead, h("span", {}, word));
-
 // filterMenu is a filter of a list as a button, led by glyph's icon when given, that opens a menu of its options
 // ({ value, word, lead }), the one the page's query names under name checked: the button says label until one is
 // chosen, then the option's word, and picking one opens the list again at go(query).
@@ -99,15 +95,12 @@ export function filterMenu(name, glyph, label, options, go) {
   const query = new URLSearchParams(location.search);
   const current = query.get(name) || "";
   const chosen = options.find((o) => o.value === current);
-  const button = secondaryButton(chosen && current ? chosen.word : label, { glyph, menu: true });
-  button.addEventListener("click", () => popover(button, "start", (close) => options.map((o) => o.divider ? h("hr", { class: "menu-divider" })
-    : choice(o.word, o.value === current, () => {
-      close();
+  return menuButton(secondaryButton(chosen && current ? chosen.word : label, { glyph, menu: true }), () => options.map((o) => o.divider ? menuDivider()
+    : menuItem(o.word, { lead: o.lead, checked: o.value === current, onclick: () => {
       if (o.value) query.set(name, o.value);
       else query.delete(name);
       go(query);
-    }, o.lead))));
-  return button;
+    } })), { name: label });
 }
 
 // kindOptions are the kinds as a filter's options, after any kind.
