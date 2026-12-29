@@ -5,7 +5,7 @@ const escaped = (text) => String(text).replaceAll("&", "&amp;").replaceAll('"', 
 
 class Element {
   constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
+    Object.assign(this, { tagName: tagName.toUpperCase(), nodeType: 1, className: "", hidden: false, disabled: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), listeners: [], dataset: {} });
     if (tagName === "input") this.value = "";
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
@@ -28,7 +28,10 @@ class Element {
       toggle: (name, on = !names.includes(name)) => (on ? keep([...new Set([...names, name])]) : remove(name)),
     };
   }
+  get nodeName() { return this.tagName; }
+  get ownerDocument() { return document; }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
+  get childElementCount() { return this.children.length; }
   get firstChild() { return this.childNodes[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
@@ -84,6 +87,7 @@ class Element {
   get isConnected() { return document.body.contains(this); }
   focus() { document.activeElement = this; this.dispatchEvent({ type: "focusin", bubbles: true }); }
   getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
+  scrollTo({ top }) { this.scrollTop = top; }
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }

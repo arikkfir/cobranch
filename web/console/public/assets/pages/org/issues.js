@@ -56,7 +56,7 @@ export const allowed = (can, sub, org) => (!visiting(org) && holdsIssues(org, "i
 export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }] : visiting(org) ? [{ label: sub }] : [{ label: "Issues", href: base + org.slug + "/issues" },
   ...(sub === "new" ? [{ label: "New" }] : sub === "views" ? [] : sub ? [{ label: sub }] : [])];
 // visitorCrumbs is an issue's breadcrumbs as a visitor reads it: under its repository's issues, where they found it.
-const visitorCrumbs = (org, issue) => recrumb([{ label: org.name, href: base + org.slug },
+const visitorCrumbs = (org, main, issue) => recrumb(main, [{ label: org.name, href: base + org.slug },
   ...(issue.repository ? [{ label: issue.repository.slug, href: base + org.slug + "/" + issue.repository.slug },
     { label: "Issues", href: base + org.slug + "/" + issue.repository.slug + "/issues" }] : []), { label: issue.identifier }]);
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
@@ -197,7 +197,7 @@ async function showIssue(org, main, can, identifier, { viewID = "all", message =
   }
   const { issue } = read;
   if (issue.identifier !== identifier) return go(viewHref(org, { epic: issue }, viewID) + location.search, true);
-  if (visiting(org)) visitorCrumbs(org, issue);
+  if (visiting(org)) visitorCrumbs(org, main, issue);
   else remember(org, "issues", issueItem(org, issue));
   const error = failure();
   const again = (says) => showIssue(org, main, can, issue.identifier, { viewID, message: says, epic: section });

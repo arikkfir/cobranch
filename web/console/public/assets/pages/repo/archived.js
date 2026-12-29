@@ -11,7 +11,6 @@ import { h } from "../../lib/dom.js";
 import { archivedDeliveries } from "../../lib/environments.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { branchIssueLinks } from "../../lib/issues.js";
-import { nameCrumb } from "../../lib/layout.js";
 import { readTagged } from "../../lib/live.js";
 import { visiting } from "../../lib/organization.js";
 import { busyUntil } from "../../lib/reads.js";
@@ -68,7 +67,7 @@ async function archivedBranch(ctx, id) {
     return [emptyCard("archive", "No such archived branch", "This repository has no archived branch at this address.",
       secondaryButton("Archived branches", { size: "m", href: ctx.root + "?state=archived", "data-nav": "" }), { titleTag: "h1" })];
   }
-  nameCrumb(b.name, copyBranchName(b.name));
+  ctx.nameCrumb({ label: b.name, copyButton: copyBranchName(b.name) });
   // A branch archived unmerged while the repository had no main has no changes to show.
   const changes = b.merged || !!b.base;
   const tab = changes || tabShown() !== "changes" ? tabShown() : "";

@@ -237,7 +237,7 @@ export async function showArtifact(org, main, can, id) {
   knowTitle(a);
   const repo = await reads.repo;
   const orgCrumb = { label: org.name, href: base + org.slug };
-  recrumb(repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug },
+  recrumb(main, repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug },
     { label: "Artifacts", href: base + org.slug + "/" + repo.slug + "/artifacts" }, { label: a.title }]
     : [orgCrumb, { label: "Artifacts", href: base + org.slug + "/artifacts" }, { label: a.title }]);
   const visitor = visiting(org);
