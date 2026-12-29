@@ -81,7 +81,7 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
   const rows = listOf();
   const more = secondaryButton("Older branches", { size: "xs", hidden: true });
   const listed = card({ title: "Archived", meta: "Newest first" }, rows, h("div", { class: "branch-older" }, more));
-  const none = card({ hidden: true });
+  const none = h("div", { hidden: true });
   const switchSlot = h("div", {});
   let next = null;
   let loadCount = 0;

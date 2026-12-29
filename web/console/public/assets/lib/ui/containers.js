@@ -97,6 +97,10 @@ export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", 
 // words line up with what is around it.
 export const listOf = (rows, { flush = false } = {}) => h("ul", { class: "list" + (flush ? " list-flush" : "") }, rows);
 
+// rowLink is how a row's link goes to href: within the Console for one of its paths, apart from it for an external
+// one, and as the browser does for a download and for an address of the page's own, such as ?definition.
+const rowLink = (href, external, download) => external ? { target: "_blank", rel: "noopener noreferrer" } : href?.startsWith("/") && download == null ? { "data-nav": "" } : {};
+
 // listRow is a List row: its title, which href makes a link, with mark after it, such as a Pill, over meta, what more
 // there is to say of it, and at its end how it stands and what can be done. lead, such as an avatar, stands before the
 // title, as do glyph, an icon in a square, and picture, the address of a small picture. What is longer than its line is
@@ -108,10 +112,10 @@ export function listRow({ lead, glyph, picture, title, mark, href, external = fa
   const ofLine = wrapped ? {} : cutLine;
   const name = { class: "list-row-name", ...ofLine };
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
-    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...(external ? { target: "_blank", rel: "noopener noreferrer" } : { "data-nav": "" }) }, title) : h("span", name, title), mark),
+    h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, title) : h("span", name, title), mark),
       meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
-  return whole ? h("li", {}, h("a", { ...row, href, "data-nav": "" }, parts)) : h("li", row, parts);
+  return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }
 
 // rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
