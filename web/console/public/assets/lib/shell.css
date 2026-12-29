@@ -117,8 +117,10 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-sidebar-toggle { display: none; }
 
 /* What opens from a button (lib/popovers.js), over every layer that can hold its button: the organization switcher's
-   menu opens from the sidebar, which lies over a scrim on a phone. App/User menu has the theme in a row of its own. */
+   menu opens from the sidebar, which lies over a scrim on a phone. The bridge is what a mouse crosses to a menu that a
+   hover opened (lib/menu.js). App/User menu has the theme in a row of its own. */
 .app-popover { position: fixed; z-index: var(--layer-popover); overscroll-behavior: contain; }
+.app-popover-bridge { position: fixed; z-index: var(--layer-popover); }
 .app-user-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--size-control-md); padding: 0 var(--space-10); font: var(--text-small-medium); }
 
 /* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its

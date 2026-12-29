@@ -15,6 +15,7 @@ import { checkbox, copyField, editableWord, formField, option, optionsField, rad
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import * as overlay from "../public/assets/lib/ui/overlay.js";
 import { agentAvatar, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
+import * as shell from "../public/assets/lib/ui/shell.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 import { ruledIn } from "./support/stylesheet.js";
 
@@ -141,7 +142,7 @@ test("only what is an agent's, or an agent does, is violet", () => {
 // classesOf are the classes of el and of all it holds.
 const classesOf = (el) => [...el.className.split(" "), ...el.children.flatMap(classesOf)];
 
-// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData and drawnOverlays are what the builders
+// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays and drawnShell are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, facet, tile, filterChip, showBusy } = actions;
@@ -212,13 +213,21 @@ function drawnOverlays() {
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
     filesMenu(fileItem("web/app.js", [4])), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", "")];
 }
+function drawnShell() {
+  const { crumbTrail, island, islandMenu, latestAgent, latestFailed, latestIssue, latestLoading, latestRepository, menuSetting, organizationChoice, phoneBar, phoneHeader } = shell;
+  const rows = () => [], held = { homeHref: "/", conversation: "Conversation", organization: { name: "Acme", rows }, places: [{ name: "Issues", href: "/issues", glyph: "circle-dot", rows }], currentHref: null, viewer: { name: "Noa Levi", rows } };
+  const signedOut = { ...held, organization: { name: "Acme" }, viewer: { signInHref: "/sign-in" } };
+  return [...[held, signedOut].flatMap((now) => [island(now).el, phoneHeader(now).el]), phoneHeader({ ...held, parent: { name: "Issues", href: "/issues" }, more: rows }).el, phoneBar(held).el,
+    islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), latestLoading(), latestFailed("It failed", rows)]),
+    crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true }], { copyButton: "Copy" })];
+}
 
 // A name that code completes, such as "button-" + type, passes the tests above whatever completes it, so each builder
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
   ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
-  ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]]]) {
+  ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());

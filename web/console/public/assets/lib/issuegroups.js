@@ -12,6 +12,7 @@
 // number as data-number.
 
 import { api, apiPage } from "./api.js";
+import { putChildren } from "./dom.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
 import { burstMillis } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
@@ -267,21 +268,6 @@ async function refreshLeaf(t, leaf, delay, signal) {
 
 // sameIssue is whether two answers of the API say the same of an issue.
 const sameIssue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-// putChildren makes nodes the children of el, in their order, leaving in place each that is there already, so that it
-// keeps its focus, its scroll and the drag it is in. Those gone go first, or one that stays would move past them.
-export function putChildren(el, nodes) {
-  const kept = new Set(nodes);
-  for (let child = el.firstChild; child;) {
-    const next = child.nextSibling;
-    if (!kept.has(child)) child.remove();
-    child = next;
-  }
-  let at = el.firstChild;
-  for (const node of nodes) {
-    if (node === at) at = at.nextSibling; else el.insertBefore(node, at);
-  }
-}
 
 // moveItem puts the issue of number at index among a group's, and its element with it. The element that held the focus
 // keeps it.

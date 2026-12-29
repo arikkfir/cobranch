@@ -157,7 +157,7 @@ class Element extends Listening {
   replaceWith(...nodes) { this.before(...nodes); this.remove(); }
   replaceChildren(...nodes) {
     for (const child of this.children) if (!nodes.includes(child)) child.remove();
-    Object.assign(this, { innerMarkup: "", childNodes: [] });
+    Object.assign(this, { innerMarkup: "", childNodes: [], scrollLeft: 0, scrollTop: 0 }); // emptied, it has nothing to be scrolled over
     this.append(...nodes);
   }
   contains(node) { return node === this || this.children.some((child) => child.contains(node)); }

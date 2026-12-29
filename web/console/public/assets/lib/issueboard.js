@@ -9,11 +9,11 @@
 // cards and columns, and Enter or a click on its identifier opens an issue.
 
 import { api } from "./api.js";
-import { h } from "./dom.js";
+import { h, putChildren } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
-import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, putChildren, selectIssue, selectNone,
+import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
 import { agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";

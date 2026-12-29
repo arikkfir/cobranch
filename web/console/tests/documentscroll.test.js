@@ -8,8 +8,9 @@ import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const sheets = readdirSync(new URL("../public/assets/", import.meta.url), { recursive: true }).filter((path) => path.endsWith(".css") && !/^(vendor|frames)\//.test(path));
 const rules = sheets.flatMap((path) => rulesOf(sourceOf(path)).map((rule) => ({ path, ...rule })));
-// setters are the selectors of the rules that set property.
-const setters = (property) => rules.filter(({ declarations }) => property in declarations).map(({ selectorText }) => selectorText);
+// setters are the selectors of the rules that set property, but for the catalogue's, whose specimens of the island stand in
+// boxes in the window's place.
+const setters = (property) => rules.filter(({ path, declarations }) => path !== "pages/help.css" && property in declarations).map(({ selectorText }) => selectorText);
 
 test("the shell says once what it covers of the window, on its own pages alone", () => {
   const shellPages = ["html:has(> body.app-body-shell)"];
