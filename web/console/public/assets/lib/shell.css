@@ -37,7 +37,7 @@ body.app-body-shell { min-height: 0; }
 @keyframes app-page-progress-whole { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* App/Sidebar. */
-.app-sidebar { height: 100%; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-8); overflow-y: auto;
+.app-sidebar { height: 100%; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-8); overflow-y: auto; overscroll-behavior: contain;
   background: var(--color-bg-canvas); border-right: 1px solid var(--color-border-default); }
 /* The logo row: the logo, then Collapse sidebar at its end. */
 .app-sidebar-logo-row { display: flex; align-items: center; flex: none; padding: var(--space-6) 0 var(--space-6) var(--space-8); }
@@ -114,7 +114,7 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 
 /* What opens from a button (lib/popovers.js), over every layer that can hold its button: the organization switcher's
    menu opens from the sidebar, which lies over a scrim on a phone. App/User menu has the theme in a row of its own. */
-.app-popover { position: fixed; z-index: var(--layer-popover); }
+.app-popover { position: fixed; z-index: var(--layer-popover); overscroll-behavior: contain; }
 .app-user-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--size-control-md); padding: 0 var(--space-10); font: var(--text-small-medium); }
 
 /* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
@@ -198,6 +198,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
   .app { --sidebar-column-width: 0px; }
   .app-sidebar-slot { width: var(--sidebar-width); transform: translateX(-100%); }
   .app.app-sidebar-open .app-sidebar-slot { transform: none; box-shadow: var(--shadow-floating); }
+  html:has(.app.app-sidebar-open) { overflow: hidden; }
   .app.app-sidebar-open .app-scrim { display: block; position: fixed; z-index: var(--layer-scrim); inset: 0; background: var(--color-bg-overlay); }
   .app-sidebar-toggle { display: inline-flex; }
   .app-sidebar-collapse { display: none; }

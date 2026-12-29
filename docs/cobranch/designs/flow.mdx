@@ -300,6 +300,7 @@ The document scrolls, under today's shell and then under the island. Whatever th
 - **The shell says once what it covers.** `--inset-top` and `--inset-bottom`, on `html`, are what lies over each end of the window, with room for a control's focus ring. They are the document's `scroll-padding`, so neither an anchor nor Tab brings a part up under the bar, and `lib/scroll.js` reads them there. What sticks, is fixed or is as high as what shows goes by `--sticky-top`, right under the bar: while the bar is opaque, that is over the ring's room. The centred panels and the consent page have no shell, so none of this, nor a gutter for the scrollbar.
 - **The shell's parts are fixed, not sticky.** A browser that brings a sticky part's button into view, as Tab reaches it, takes the page to where that part would lie: to its top. On paper they are on the first sheet alone.
 - **Nothing makes the page wider than the window.** The board scrolls sideways by itself, at a height of its own, and wide content scrolls inside its card or goes on to another line.
+- **What covers the page stops it:** an open dialog, and the sidebar that slides in on a phone. The sidebar, a menu and the conversation scroll to their ends without going on to scroll the page.
 
 ### Redraw guards
 

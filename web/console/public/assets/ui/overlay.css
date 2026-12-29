@@ -76,7 +76,8 @@
 
 /* Dialog: a question or a few fields over the page, on the scrim. Its title and its actions stay, and its body scrolls
    between them, under a line where more of it is hidden: a part of the body's own ground covers each line while nothing
-   is. */
+   is. The page behind it stands still. */
+html:has(dialog:modal) { overflow: hidden; }
 .dialog {
   box-sizing: border-box; width: min(520px, 100% - 2 * var(--space-16)); max-width: none; max-height: calc(100% - 2 * var(--space-16)); padding: 0; overflow: hidden;
   border: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);

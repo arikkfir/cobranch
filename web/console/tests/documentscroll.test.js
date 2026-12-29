@@ -1,5 +1,6 @@
 // Tests of what the stylesheets promise of a document that scrolls under the shell (lib/shell.css): the shell says once
-// what it covers of the window, and no part of its frame scrolls or cuts what sticks to the window. Run with `node --test web/console/tests/`.
+// what it covers of the window, no part of its frame scrolls or cuts what sticks to the window, and what is over the page
+// stops it. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
@@ -41,4 +42,20 @@ test("nothing of the shell's frame scrolls, or is as high as the window at most"
   const frame = ["body.app-body-shell", ".app", ".app-main", ".app-body", ".app-content"];
   const found = rules.filter(({ selectorText, declarations }) => frame.includes(selectorText) && Object.keys(declarations).some((name) => /^(overflow.*|height|max-height|contain|transform)$/.test(name)));
   assert.deepEqual(found.map(({ cssText }) => cssText), []);
+});
+
+test("the page stands still behind what covers it", async (t) => {
+  const cases = [
+    { name: "a dialog, but not one drawn in the page as the catalogue draws them", selector: "html:has(dialog:modal)" },
+    { name: "the sidebar that slides in on a phone", selector: "html:has(.app.app-sidebar-open)" },
+  ];
+  for (const { name, selector } of cases) {
+    await t.test(name, () => assert.equal(rules.find(({ selectorText }) => selectorText === selector)?.declarations.overflow, "hidden"));
+  }
+});
+
+test("what scrolls beside or over the page doesn't scroll the page at its end", async (t) => {
+  for (const selector of [".app-sidebar", ".app-popover", ".conversation-messages"]) {
+    await t.test(selector, () => assert.equal(rules.find(({ selectorText }) => selectorText === selector).declarations["overscroll-behavior"], "contain"));
+  }
 });
