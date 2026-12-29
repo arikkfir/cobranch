@@ -24,6 +24,7 @@ console.error = () => {}; // where the router logs what went wrong
 const turns = async () => { for (let turn = 0; turn < 30; turn++) await new Promise((resolve) => setImmediate(resolve)); };
 const main = () => app.querySelectorAll("main").find((el) => !el.closest(".app-pending"));
 const crumbs = () => app.querySelectorAll(".app-crumbs").find((el) => !el.closest(".app-pending")).textContent;
+const links = () => main().querySelectorAll("a").map((a) => a.textContent + " " + a.getAttribute("href"));
 const says = () => main().querySelector("h1")?.textContent ?? main().textContent;
 async function moveTo(path) {
   location.href = "https://cobranch.test" + path;
@@ -48,6 +49,8 @@ test("what a move to a page that can't show leaves", async (t) => {
     { name: "the page's own read isn't allowed", path: "/acme/things", fails: { "/orgs/acme/things": 403 }, want: "This page didn’t load. Refused", label: "Things" },
     { name: "the page fails by itself", path: "/acme/broken", fails: {}, want: "This page didn’t load. The Console couldn’t draw it.", label: "Broken" },
     { name: "what the page shows isn't there", path: "/acme/things", fails: { "/orgs/acme/things": 404 }, want: nothing, label: "Things" },
+    { name: "no such organization", path: "/nowhere/web", fails: {}, want: nothing, label: "nowhere/web" },
+    { name: "no such repository", path: "/acme/nothing", fails: {}, want: nothing, label: "nothing" },
     { name: "a page that drew part of what it shows keeps it", path: "/acme/half", fails: { "/orgs/acme/things": 503 }, want: "Drawn", label: "Half" },
   ];
   for (const { name, path, fails, want, label } of cases) {
@@ -58,6 +61,18 @@ test("what a move to a page that can't show leaves", async (t) => {
       assert.equal(document.title, label + " · Cobranch");
     });
   }
+});
+
+test("where nothing is, the ways on are the viewer's own", async (t) => {
+  await t.test("to their organization", async () => {
+    await moveTo("/nowhere");
+    assert.deepEqual(links(), ["Back to Overview /acme", "See your repositories /acme/repos"]);
+  });
+  await t.test("home, for whoever is in none", async () => {
+    state.setOrgs([]);
+    await moveTo("/nowhere");
+    assert.deepEqual(links(), ["Back to Home /"]);
+  });
 });
 
 test("a page out of reach is asked for again until it answers", async (t) => {

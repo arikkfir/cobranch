@@ -15,7 +15,7 @@ import { base, config, me } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { secondaryButton, segmentedControl } from "./ui/actions.js";
-import { pageHeader, panel, panelButtons } from "./ui/containers.js";
+import { pageHeader, panel } from "./ui/containers.js";
 import { crumbTrail, island, phoneBar, phoneHeader } from "./ui/shell.js";
 
 // outsideArrival is the arrival (lib/place.js) whose page was last drawn outside the shell.
@@ -37,11 +37,6 @@ export const showPanel = (says, ...body) => showOutside({ class: "centered" }, p
 
 export function signOut() {
   fetch(config.authURL + "/sign-out", { method: "POST", credentials: "include" }).finally(() => location.replace(base));
-}
-
-export function notFound(slug) {
-  showPanel({ title: "No such organization", text: ["There is no organization ", h("code", {}, slug), " that you may see."] },
-    panelButtons(secondaryButton("Back", { size: "l", href: base, "data-nav": "" })));
 }
 
 // showUnreachable says, before there is a shell to say it in, that Cobranch doesn't answer.

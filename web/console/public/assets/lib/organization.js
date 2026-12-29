@@ -3,7 +3,8 @@ import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
 import { h } from "./dom.js";
-import { frame, notFound, pageHeading, showPanel } from "./layout.js";
+import { frame, frameAddress, pageHeading, showPanel } from "./layout.js";
+import { showNothing } from "./pagefailure.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
 import { redirect } from "./router.js";
@@ -114,7 +115,7 @@ export async function showOrganization(slug, page, sub, rest) {
   } catch (err) {
     if (previewing() && err.code && err.code.startsWith("preview.")) return previewRefused(err);
     if (!me && (err.status === 401 || err.status === 404)) return showSignIn();
-    if (err.status === 404) return notFound(slug);
+    if (err.status === 404) return showNowhere();
     throw err;
   }
   if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
@@ -139,6 +140,12 @@ export async function showOrganization(slug, page, sub, rest) {
   const crumbs = home ? [crumb] : [crumb, ...crumbsOf(pageModule, ctx)];
   const main = frame({ org, can, crumbs, subject: subjectOf(pageModule, ctx, orgSubject(org, can)), head });
   return pageModule.default({ org, main, can, sub, rest, head });
+}
+
+// showNowhere says, under the island of the organization that the viewer opened last, that they may see none here.
+async function showNowhere() {
+  const org = await lastOrganization(), can = (p) => !!org && org.viewerPermissions.includes(p);
+  showNothing({ main: frameAddress(org, can), org, can });
 }
 
 // previewRefused says why the API refused the tab's preview, err, with Exit preview, which reads the page as the person.
