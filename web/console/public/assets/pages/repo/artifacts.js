@@ -1,6 +1,6 @@
 import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
+import { compose } from "../../lib/conversationhost.js";
 import { h } from "../../lib/dom.js";
-import { compose } from "../../lib/pane.js";
 import { go } from "../../lib/router.js";
 import { aiButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
