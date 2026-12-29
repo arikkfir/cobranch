@@ -29,7 +29,7 @@ import { pill } from "../lib/ui/status.js";
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
 // Components page, in either theme, and a designer finds which code a component is. A family with builders (lib/ui/) is
 // drawn by them, in each state the file draws; the others by their classes alone (components.css), until their slice.
-// What differs from Figma is a bug here or in the file. The conversation pane (lib/shell.css) is drawn around the page, not on it.
+// What differs from Figma is a bug here or in the file. The conversation's header (lib/shell.css) is drawn around the page, not on it.
 
 export const view = (rest) => ({ components: "help.components" })[rest[0]] || "help";
 export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help", href: base + "help" }, { label: "Components" }] : [{ label: "Help" }];

@@ -288,7 +288,7 @@ test("a change waits while the layout is busy", async () => {
 test("a change waits for a menu of the page, and for none of the shell's", async (t) => {
   const cases = [
     { name: "the page's", part: h("main", { class: "page" }), wantWaits: true },
-    { name: "the shell's", part: h("aside", { class: "app-pane" }), wantWaits: false },
+    { name: "the shell's", part: h("aside", { class: "app-conversation" }), wantWaits: false },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {

@@ -17,12 +17,12 @@ const undrawnPagesLimit = 8;
 // A page in the shell that follows nothing, so that every request it holds open is the shell's. The shell shows there
 // what it shows on every other page: its viewer's organization, of which a demo user has one, or none.
 const shellPath = "/help";
-// The keys that open the conversation beside a page that has one.
+// The keys that open and close the conversation of a page that has one.
 const conversationKeys = "ControlOrMeta+j";
 // The widths of the window, in pixels, at which no page may scroll sideways, and the shell is the one for them: 1440 and
-// 390, which the design draws, 1024 between them, 768 and 767, the narrowest that isn't a phone's and the widest that is,
+// 390, which the design draws, 1101, the narrowest with a conversation beside the page, 1024, 768 and 767, the narrowest that isn't a phone's and the widest that is,
 // and 360, a small phone's.
-const windowWidths = [1440, 1024, 768, 767, 390, 360];
+const windowWidths = [1440, 1101, 1024, 768, 767, 390, 360];
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
@@ -145,8 +145,8 @@ const holdingText = ({ paths, conversationShown }) => paths.length + (conversati
 
 // check opens a page in a browser context of its own, so that none depends on another, and answers its holdings, none
 // for a page that didn't draw, its problems and its styles' variables. A holding is the API's paths of the requests the
-// page holds open besides those at shellPaths, with the budget they come out of: one of the page as it opens, and one
-// with its conversation beside it, when it has one.
+// page holds open besides those at shellPaths, with the budget they come out of: one of the page as it opens, and, when
+// it has a conversation, one with that opened or closed.
 async function check(browser, { user, storageState, path, colorScheme, paneOpen, shellPaths }) {
   const context = await viewerContext(browser, { storageState, colorScheme, paneOpen });
   const holdings = [], problems = [];
@@ -180,11 +180,12 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
     if (styledElements[path]) problems.push(...(await page.evaluate(unstyledElements, styledElements[path])).map((selector) => `its document draws no styled ${selector}`));
     variables = await page.evaluate(styleVariables);
     // Last, since everything above is of the page as it opened.
-    if (!holdings[0].conversationShown) {
-      await page.keyboard.press(conversationKeys);
-      const holding = await holdingNow();
-      if (holding.conversationShown) holdings.push(holding);
-    }
+    const { conversationShown } = holdings[0];
+    await page.keyboard.press(conversationKeys);
+    const holding = await holdingNow();
+    if (holding.conversationShown !== conversationShown) holdings.push(holding);
+    // What follows is of the page with its conversation, if it has one.
+    if (conversationShown) await page.keyboard.press(conversationKeys);
     for (const width of windowWidths) {
       await page.setViewportSize({ width, height: 900 });
       const pixels = await page.evaluate(sidewaysWidth);

@@ -8,6 +8,7 @@
 import { worksIn } from "./agent.js";
 import { agentAtWork } from "./agentatwork.js";
 import { issueSubject } from "./chat.js";
+import { converseOn } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { epicIssues, issueCardRow } from "./epic.js";
 import { plural } from "./format.js";
@@ -18,7 +19,6 @@ import { changeIssue, settled } from "./issuegroups.js";
 import { epicItems, issuesPath } from "./issues.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { readOnly, visiting } from "./organization.js";
-import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
 import { iconButton, valueButton } from "./ui/actions.js";
 import { card, cardHeader, cardNote, fact, factsOf, failure, listOf, mixedValue, notice } from "./ui/containers.js";

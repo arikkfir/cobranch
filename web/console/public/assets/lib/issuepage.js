@@ -26,8 +26,8 @@ const visitorCrumbs = (org, main, issue) => recrumb(main, [{ label: org.name, hr
 
 // showIssue is an issue's page: its key, status and title over its rendered description, its files, its relations to
 // other issues, the branches linked to it and its activity, oldest first, under a notice while its agent waits for the
-// viewer, without its comments, which the conversation
-// pane holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
+// viewer, without its comments, which the
+// conversation holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
 // version the page shows, the agent that works on it (agentAtWork) or Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
 // width, in place of branches and of Assign to an agent, in the view of viewID; epic is the section that shows them
 // already, when the page draws itself again, with message, what it has to say. It opens the issue by the number its

@@ -17,7 +17,8 @@ const pageStops = { lists: null, own: null, issues: null, standing: null, panel:
 // when it follows none. A page follows six kinds at once: its lists (lib/live.js), what it reads of its own
 // every few seconds (a run's progress, a delivery's), which goes on while the page follows its lists anew, the issues of
 // its view (lib/viewbar.js), how those stand (lib/viewhead.js), what the side panel beside them shows
-// (lib/issuepanel.js), and the issues of the epic it shows (lib/epic.js). The conversation pane follows its own, across pages (lib/pane.js).
+// (lib/issuepanel.js), and the issues of the epic it shows (lib/epic.js). The conversation follows its own, across pages
+// (lib/conversationhost.js).
 export const follows = (stop, kind = "lists") => { if (pageStops[kind]) pageStops[kind].abort(); pageStops[kind] = stop; };
 // unfollow stops everything the page follows live: the Console draws another.
 export const unfollow = () => Object.keys(pageStops).forEach((kind) => follows(null, kind));
