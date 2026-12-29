@@ -96,6 +96,7 @@ globalThis.fetch = async (url) => {
 };
 
 const { repoPages } = await import("../public/assets/lib/assets.js");
+const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
 const { foldedFiles } = await import("../public/assets/lib/folds.js");
 const { readsEnd } = await import("../public/assets/lib/place.js");
@@ -316,6 +317,7 @@ test("a page opens where its reader left it", async (t) => {
     { name: "whatever its reader did to the page before it, which still showed", moves: [() => rested(700), () => linked(next), () => scrolledBefore(() => stepped(-1))], want: 700 },
     { name: "but at its top by a link", moves: [() => rested(700), () => linked(next), () => linked(page)], want: 0 },
     { name: "at its top on Forward, though the page before it was scrolled while it still showed", moves: [() => scrolledBefore(() => linked(next)), () => stepped(-1), () => stepped(1)], want: 0 },
+    { name: "but at its top once a list with another filter takes its place", moves: [() => rested(700), async () => { go(page + "?q=late", true); await drawn(); }], want: 0 },
     { name: "but at the part its address names, which wins", from: page + "#reviews", moves: [() => rested(300), () => linked(next), () => stepped(-1)], want: 900 },
   ];
   for (const c of cases) {
@@ -338,13 +340,38 @@ test("a page outside the shell opens at its top, and stays where it is read as i
   assert.equal(scrolled.scrollTop, 120);
 });
 
-// The place is in the state of the address's entry, which a change of the address in place would otherwise drop.
+// The place is in the state of the address's entry, which a change of the address in place would otherwise drop. Only go
+// drops it, since the page it puts in the place of the one shown opens at its top.
 test("whoever writes over the address shown keeps its state", () => {
   const assets = new URL("../public/assets/", import.meta.url);
   const modules = readdirSync(assets, { recursive: true }).filter((path) => path.endsWith(".js") && !path.startsWith("vendor/"));
-  const written = modules.flatMap((path) => [...readFileSync(new URL(path, assets), "utf8").matchAll(/history\.replaceState\(.*/g)].map(([call]) => ({ path, call })));
+  const written = modules.flatMap((path) => [...readFileSync(new URL(path, assets), "utf8").matchAll(/history(?:\.replaceState\(|\[).*/g)].map(([call]) => ({ path, call })));
   assert.ok(written.length > 0);
-  assert.deepEqual(written.filter(({ call }) => !/^history\.replaceState\((history\.state,|\{ \.\.\.history\.state,)/.test(call)), []);
+  assert.deepEqual(written.filter(({ call }) => !/^history\.replaceState\((history\.state,|\{ \.\.\.history\.state,)/.test(call)),
+    [{ path: "lib/router.js", call: 'history.replaceState(null, "", addressAt(path));' }]);
+});
+
+// filePage draws a.go, a file of 40 lines, or, while isDown, that it can't be read.
+let isDown = false;
+const filePage = () => repositoryFiles("acme", { slug: "web", name: "Web" }, "/orgs/acme/repos/web",
+  { blob: () => "/blob", tree: () => "/tree", raw: () => "/raw", history: () => "/history", commit: () => "/commit" }, true, ["c0", "a.go"], () => false, () => {}, false);
+Object.assign(answers, { "/orgs/acme/repos/web/branches": () => ({ branches: [{ name: "main" }] }), "/orgs/acme/repos/web/tags": () => ({ tags: [] }),
+  "/orgs/acme/repos/web/blob": () => isDown ? { status: 500 } : { kind: "blob", name: "a.go", path: "a.go", commitSHA: "c0", text: "a\n".repeat(40), size: 80, mode: "100644" } });
+
+test("Try again, on a file that Back couldn't read, takes the reader back to their place in it", async () => {
+  await loaded("/acme/web/branches/x", filePage);
+  scrolled.scrollTo({ top: 250 });
+  await linked("/acme/web/commits");
+  // The page that says so is short, and stands for longer than a page goes back to its place.
+  isDown = true;
+  scrolled.scrollHeight = 600;
+  await stepped(-1);
+  mock.timers.tick(5000);
+  isDown = false;
+  scrolled.scrollHeight = 3000;
+  main().querySelectorAll("button").find(({ textContent }) => textContent.includes("Try again")).click();
+  await drawn();
+  assert.equal(scrolled.scrollTop, 250);
 });
 
 // A page that draws in steps is shorter at first than it was, and what draws above its reader's place moves it.

@@ -16,10 +16,14 @@ import { showWelcome } from "../pages/welcome.js";
 const reserved = ["sign-in", "new", "join", "invitations", "me", "authorize"];
 // addressAt is the address of path under the Console's root.
 const addressAt = (path) => base + path.replace(/^\//, "");
-// go navigates within the Console, to the top of the page at path; render draws the page for the path.
+// go navigates within the Console, to the top of the page at path, which with replace takes the place of the address shown,
+// as a list with another filter does, or the list that something deleted was in; render draws the page for the path.
 export function go(path, replace) {
-  keepPlace();
-  history[replace ? "replaceState" : "pushState"](null, "", addressAt(path));
+  if (replace) history.replaceState(null, "", addressAt(path));
+  else {
+    keepPlace();
+    history.pushState(null, "", addressAt(path));
+  }
   show("route");
 }
 // redirect goes to path in place of the address shown, whose page is at path now, and keeps that address's query and
@@ -45,7 +49,8 @@ const views = [];
 // first load, from now for a move inside it. A move that starts while another is in flight, as a redirect does,
 // continues that one's wait. A page that fails to draw reports nothing. A move inside the Console shows a line until
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
-// Every move is an arrival at its address, whose page opens at the part it names, or where it was left (lib/place.js).
+// Every move is an arrival at its address, whose page opens at the part it names, or where it was left (lib/place.js),
+// and so is another try at the address shown.
 export function show(navigation) {
   if (navigation === "load") keepPlaces();
   arrive();
