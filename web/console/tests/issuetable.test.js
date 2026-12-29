@@ -1,0 +1,166 @@
+// Tests of the issues table (lib/issuetable.js): the one table that its groups share, which of them start closed, what
+// stands in the place of a group's issues while they load or once they didn't, the boxes that pick its issues, and the two
+// lines a phone shows of each. Its cells are in issuefacts.test.js, its drags in issueboard.test.js and how it reads its
+// groups in issuegroups.test.js. Run with `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import "./support/dom.js";
+
+const { body } = document;
+globalThis.window = globalThis;
+globalThis.location = new URL("https://console.test/acme/issues");
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.addEventListener = globalThis.removeEventListener = () => {};
+// phone is the window's width as the table hears of it.
+const phone = { matches: false, addEventListener(type, listener, { signal }) {
+  this.heard = listener;
+  signal.addEventListener("abort", () => { this.heard = null; });
+} };
+globalThis.matchMedia = (query) => (query.includes("max-width: 767px") ? phone : { matches: false, addEventListener() {} });
+globalThis.setInterval = () => 0; // lib/router.js reports page views every 30 seconds
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+// Every group is in sight as soon as something observes it.
+globalThis.IntersectionObserver = class {
+  constructor(callback) { this.callback = callback; }
+  observe(target) { this.callback([{ target, isIntersecting: true }]); }
+  unobserve() {}
+};
+
+const { issueTable } = await import("../public/assets/lib/issuetable.js");
+const issue = (number, status, more) => ({ id: "i" + number, number, identifier: "ACME-" + number, title: "Issue " + number, kind: "issue", status, priority: "none", estimate: "none", assignee: null, labels: [], branches: [], repository: null,
+  createdAt: "2026-12-01T10:00:00Z", updatedAt: new Date(Date.now() - 12 * 60000).toISOString(), version: 1, ...more });
+const builder = { id: "a1", displayName: "Builder", type: "agent" };
+
+// issues are those the API holds, and failing the values of the groups whose issues it doesn't answer.
+let issues, failing;
+globalThis.fetch = async (address, { signal }) => {
+  const { pathname, searchParams } = new URL(address, location.href);
+  if (searchParams.get("waitSeconds")) return new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("abandoned")), { once: true }));
+  const by = searchParams.get("groupBy")?.split(",").filter(Boolean) ?? [], values = searchParams.get("group")?.split(",") ?? [];
+  const valueOf = { status: (i) => i.status, assignee: (i) => i.assignee?.id ?? "none" };
+  const grouped = (list, [property, ...rest]) => (property ? [...new Set(list.map(valueOf[property]))].map((value) => {
+    const own = list.filter((i) => valueOf[property](i) === value);
+    return { value, count: own.length, principal: property === "assignee" ? own[0].assignee : undefined, groups: grouped(own, rest) };
+  }) : undefined);
+  if (!pathname.endsWith("/groups") && failing.includes(values[0])) return Response.json({ detail: "The database is busy." }, { status: 503 });
+  return Response.json(pathname.endsWith("/groups") ? { count: issues.length, groups: grouped(issues, by) ?? [] }
+    : { issues: issues.filter((i) => values.every((value, n) => valueOf[["status", "assignee"][n]](i) === value)) }, { headers: { ETag: '"1"' } });
+};
+const until = async (done, what) => {
+  for (let n = 0; !done(); n++) {
+    if (n > 300) assert.fail("never happened: " + what);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+};
+
+let table, selection;
+// show puts the table on the page with what more says of its definition.
+async function show(more = {}) {
+  selection = { numbers: new Set(), anchor: null };
+  table = issueTable({ org: { id: "o1", slug: "acme" }, viewID: "all", choices: { members: [], agents: [], labels: [], epics: [], repositories: [] }, can: () => true, empty: () => document.createElement("p"), fail: (err) => assert.fail(err),
+    onChange() {}, onProperties() {}, selection, onSelect() {} });
+  body.replaceChildren(table.el);
+  await table.show({ filter: { match: "all", conditions: [] }, groupBy: ["status"], groupLayout: "grids", sort: [], properties: ["identifier", "status", "updated"], ...more }, "");
+}
+const numbers = () => body.querySelectorAll("tr[data-number]").filter((row) => !row.closest("[hidden]")).map((row) => row.dataset.number);
+const groups = () => body.querySelectorAll(".table-group-toggle").map((el) => [el.querySelector(".table-group-label").textContent, el.getAttribute("aria-expanded") === "true"]);
+const group = (name) => body.querySelectorAll(".table-group-toggle").find((el) => el.querySelector(".table-group-label").textContent === name);
+
+beforeEach(() => {
+  table?.stop();
+  phone.matches = false;
+  failing = [];
+  issues = [issue(1, "in_progress"), issue(2, "in_progress", { assignee: builder }), issue(3, "delivered")];
+});
+
+test("the groups share one table, and those that close an issue start closed beside others", async (t) => {
+  const cases = [
+    { name: "beside others", want: [["In progress", true], ["Delivered", false]], numbers: ["1", "2"] },
+    { name: "alone", issues: [issue(3, "delivered"), issue(4, "canceled")], want: [["Delivered", true], ["Canceled", true]], numbers: ["3", "4"] },
+    { name: "in a tree, the second level under the first", shown: { groupBy: ["status", "assignee"], groupLayout: "tree" }, want: [["In progress", true], ["Unassigned", true], ["Builder", true], ["Delivered", false]], numbers: ["1", "2"] },
+    { name: "by what closes none", shown: { groupBy: ["assignee"] }, want: [["Unassigned", true], ["Builder", true]] },
+  ];
+  for (const { name, issues: own, shown, want, numbers: rows } of cases) {
+    await t.test(name, async () => {
+      issues = own ?? issues;
+      await show(shown);
+      assert.deepEqual([body.querySelectorAll("table").length, groups()], [1, want]);
+      if (rows) await until(() => numbers().join() === rows.join(), "the open groups' issues show");
+      table.stop();
+    });
+  }
+});
+
+test("a group stays as its viewer left it while the grouping stays, and keeps the focus", async () => {
+  await show();
+  group("Delivered").focus();
+  group("Delivered").click();
+  await until(() => numbers().includes("3"), "the closed group's issues show");
+  assert.equal(document.activeElement, group("Delivered"));
+  group("In progress").click();
+  assert.deepEqual([groups(), numbers()], [[["In progress", false], ["Delivered", true]], ["3"]]);
+  await table.show({ filter: { match: "all", conditions: [] }, groupBy: ["status"], groupLayout: "grids", sort: ["priority"], properties: ["identifier"] }, "");
+  assert.deepEqual(groups(), [["In progress", false], ["Delivered", true]]);
+  await table.show({ filter: { match: "all", conditions: [] }, groupBy: ["status", "assignee"], groupLayout: "tree", sort: [], properties: ["identifier"] }, "");
+  assert.deepEqual(groups().filter(([name]) => name !== "Unassigned" && name !== "Builder"), [["In progress", true], ["Delivered", false]]);
+});
+
+test("a group whose issues didn't load says why in their place, and loads them at once when asked", async () => {
+  failing = ["in_progress"];
+  await show();
+  await until(() => body.querySelector('[role="alert"]'), "it says so");
+  assert.equal(body.querySelector('[role="alert"]').textContent, "These issues didn’t load. The database is busy.");
+  failing = [];
+  body.querySelectorAll("button").find((el) => el.textContent === "Try again").click();
+  assert.equal(document.activeElement, group("In progress"));
+  await until(() => numbers().join() === "1,2", "its issues show");
+  assert.equal(body.querySelector('[role="alert"]'), null);
+});
+
+test("a row names the branch that was linked last, the live ones first, and says how far it got", async (t) => {
+  const branch = (name, stage, deleted = false) => ({ name, stage, deleted, repository: { id: "r1", slug: "web" } });
+  const cases = [
+    { name: "one on its way", branches: [branch("fix", "active")], want: ["In progress", "fix", "/acme/web/branches/fix"] },
+    { name: "one that left, after those that are live", branches: [branch("again", "reviewed"), branch("fix", "merged", true)], want: ["Reviewed", "again", "/acme/web/branches/again"] },
+    { name: "one that left", branches: [branch("fix", "delivered", true)], want: ["Delivered", "fix", undefined] },
+    { name: "none", branches: [], want: [undefined, "No branch yet", undefined] },
+  ];
+  for (const { name, branches, want } of cases) {
+    await t.test(name, async () => {
+      issues = [issue(1, "in_progress", { branches })];
+      await show({ properties: ["identifier", "branches"] });
+      await until(() => numbers().length === 1, "the issue shows");
+      const cell = body.querySelectorAll("tr[data-number] td").at(-1);
+      assert.deepEqual([cell.querySelector('[role="img"]')?.getAttribute("aria-label"), cell.textContent, cell.querySelector("a")?.getAttribute("href")], want);
+      table.stop();
+    });
+  }
+});
+
+test("a row's box picks its issue beside those picked", async () => {
+  await show();
+  await until(() => numbers().length === 2, "the issues show");
+  const boxes = () => body.querySelectorAll('input[type="checkbox"]');
+  assert.deepEqual(boxes().map((el) => el.getAttribute("aria-label")), ["Pick ACME-1", "Pick ACME-2"]);
+  boxes()[0].click();
+  boxes()[1].click();
+  assert.deepEqual([[...selection.numbers], boxes().map((el) => el.checked), body.querySelectorAll(".row-selected").length], [["1", "2"], [true, true], 2]);
+  boxes()[0].click();
+  assert.deepEqual([[...selection.numbers], boxes().map((el) => el.checked)], [["2"], [false, true]]);
+});
+
+test("a phone shows two lines of each issue, and the table comes back in a wide window", async () => {
+  phone.matches = true;
+  issues[0].blockedBy = ["ACME-9"];
+  await show();
+  await until(() => numbers().length === 2, "the issues show");
+  const lines = () => body.querySelectorAll("tr[data-number]").map((row) => [row.children.length, row.querySelector(".cell-line")?.textContent, row.querySelector(".cell-line-more")?.textContent]);
+  assert.deepEqual(lines(), [[1, "Issue 1", "ACME-1 Blocked by ACME-9"], [1, "Issue 2", "ACME-2 12 min ago"]]);
+  assert.equal(body.querySelector("tr[data-number] .status-icon").getAttribute("aria-label"), "In progress");
+  phone.matches = false;
+  phone.heard();
+  await until(() => lines()[0]?.[0] === 4, "the columns show");
+  assert.deepEqual(body.querySelectorAll("th").map((el) => el.textContent || el.getAttribute("aria-label")), ["Picked", "Issue", "Status", "Updated"]);
+  table.stop();
+  assert.equal(phone.heard, null);
+});

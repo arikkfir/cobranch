@@ -6,9 +6,9 @@ import { isDeepStrictEqual } from "node:util";
 import "./support/dom.js";
 
 const { body } = document, Element = body.constructor;
-// Every element is 10px high, under the one before it.
+// Every issue is 10px high, under the one before it.
 Element.prototype.getBoundingClientRect = function () {
-  const top = 10 * (this.parentElement?.children.indexOf(this) ?? 0);
+  const top = 10 * Math.max(0, this.parentElement?.children.filter((el) => el.dataset.number).indexOf(this) ?? 0);
   return { top, bottom: top + 10 };
 };
 Object.defineProperty(Element.prototype, "draggable", { get() { return this.getAttribute("draggable") === "true"; }, set(isDraggable) { this.setAttribute("draggable", isDraggable); } });
@@ -177,11 +177,12 @@ test("an issue dropped beside another of its epic takes its place there", async 
           choices: { members: [], agents: [], labels: [], epics: [], repositories: [] }, can: (p, i) => p === "issues.write" && (c.writable || [70, 1, 2, 3, 8, 9]).includes(i?.number), onCount() {},
           empty: () => document.createElement("p"), fail: (err) => failures.push(err) });
         await view.show({ filter: { match: "all", conditions: [] }, groupBy: ["status"], groupLayout: "grids", sort: [], properties: [], ...c.shown }, "");
-        // The groups' boxes by the names that assistive technology hears, and the issues in each.
+        // The groups' boxes by the names that assistive technology hears, and the issues in each. A table's box
+        // holds the group's name too.
         const boxes = () => Object.fromEntries((layout === "board" ? view.el.querySelectorAll(".board-cell").map((el) => [el.getAttribute("aria-label"), el])
-          : view.el.querySelectorAll("table").map((el) => [el.getAttribute("aria-label").replace("Issues, ", ""), el.querySelectorAll("tbody")[0]]))
-          .filter(([, el]) => el.children.length));
-        const shownIssues = () => Object.fromEntries(Object.entries(boxes()).map(([name, el]) => [name, el.children.map((x) => x.dataset.number).join(" ")]));
+          : view.el.querySelectorAll("tbody").map((el) => [el.querySelector(".table-group-label").textContent, el]))
+          .filter(([, el]) => el.querySelector("[data-number]")));
+        const shownIssues = () => Object.fromEntries(Object.entries(boxes()).map(([name, el]) => [name, el.querySelectorAll("[data-number]").map((x) => x.dataset.number).join(" ")]));
         await until(() => Object.keys(shownIssues()).length === 2, "the issues show");
         const before = shownIssues();
 

@@ -167,7 +167,7 @@ a.meter:hover .meter-label { text-decoration: underline; }
 /* Table row, by its state. --row-fg is what a muted row, which no longer counts, draws all its words in, and a
    person's avatar. */
 .table td { height: calc(var(--size-control-lg) + 1px); padding: var(--space-2) var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--row-fg, var(--color-fg-default)); font: var(--text-small-regular); text-align: left; vertical-align: middle; }
-.table tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
+.table:not(.table-on-page) tbody:last-child > tr:nth-last-child(1 of :not([hidden])) > td { height: var(--size-control-lg); border-bottom: 0; }
 .table tbody > tr:hover > td { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .table .row-selected > td { background: var(--color-status-info-bg); --fill-bg: var(--color-bg-surface); --fill-info-bg: var(--color-bg-surface); }
 .table .row-muted { --row-fg: var(--color-fg-subtle); }
@@ -212,25 +212,99 @@ a.meter:hover .meter-label { text-decoration: underline; }
 .cell-led { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .cell-led:has(> .cell-lines) { gap: var(--space-12); }
 .cell-led > .icon { color: var(--color-fg-muted); }
+.cell-led:has(> .cell-lines) > .status-icon { --status-glyph: var(--size-icon-md); }
 .cell-led:has(> .cell-lines) > .icon svg { width: var(--size-icon-md); height: var(--size-icon-md); stroke-width: calc(var(--size-icon-md) / 12); }
 .table td a:is(.meter, .cell-led:has(> .cell-lines)):hover { text-decoration: none; }
 a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-tags { display: flex; align-items: center; gap: var(--space-4); min-width: 0; overflow: hidden; }
 .cell-branch { display: flex; align-items: center; gap: var(--space-4); }
-.cell-branch > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
+.cell-branch > :is(a, span:not(.status-icon)) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-says { color: var(--tone-fg); }
+.cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
 .cell-issue > .icon { color: var(--color-fg-subtle); }
 .cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
 @container issue-cell (width < 16rem) { .cell-issue-subject { flex-shrink: 1; } }
 
-/* Table group: what a group of rows shares, over a table of its own, or as a row of the table that opens and closes it. */
-.table-group-header, .table-group-toggle { display: flex; align-items: center; gap: var(--space-10); }
-.table-group-header { height: var(--size-control-sm); }
+/* Table group: what a group of rows shares, over a table or a column of a board of its own. */
+.table-group-header { display: flex; align-items: center; gap: var(--space-10); height: var(--size-control-sm); }
 .table-group-label { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-semibold); text-overflow: ellipsis; white-space: nowrap; }
 .table-group-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.table .table-group-row > td { padding: 0 var(--space-16); }
-.table .table-group-row-level-2 > td { padding-left: var(--space-40); }
-.table-group-toggle { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* Table on its page: one that has no ground of its own, so that nothing stands between a page and what it lists. It keeps
+   room around its rows for the outline of one that is picked. */
+.table-on-page { margin: calc(-1 * var(--space-4)); padding: var(--space-4); scroll-padding: var(--space-4); border-radius: 0; background: none; box-shadow: none; }
+
+/* Table names on its page. A line in the gap before a column, or after it, shows where one that is dragged would land. */
+.table-on-page th { height: auto; padding: 0 var(--space-12) var(--space-10) 0; border-bottom: 0; }
+.table-on-page th[draggable="true"]:hover { color: var(--color-fg-default); }
+.table-on-page th.column-dragging { opacity: 0.5; }
+.table-on-page .table-resize { right: var(--space-8); bottom: auto; width: var(--space-10); height: var(--space-20); }
+.table-on-page th:last-child > .table-resize { right: 0; }
+.table-on-page th:hover > .table-resize::after { top: 1px; right: var(--space-4); }
+.table-on-page th:is(.drop-line-before, .drop-line-after)::before { content: ""; position: absolute; top: -1px; width: 2px; height: var(--space-20); border-radius: var(--radius-full); background: var(--color-border-focus); }
+.table-on-page th.drop-line-before::before { left: calc(-1 * var(--space-8)); }
+.table-on-page th.drop-line-after::before { right: var(--space-6); }
+
+/* Table row on its page. The one that is pointed at gets a ground, and the one that is picked an outline around it. */
+.table-on-page td { height: calc(var(--size-control-lg) + var(--space-4)); padding: 0 var(--space-12) 0 0; border-bottom: 0; }
+.table-on-page :is(th, td):last-child { padding-right: var(--space-16); }
+.table-on-page tbody > tr { border-radius: var(--radius-xl); }
+.table-on-page td:first-child { border-radius: var(--radius-xl) 0 0 var(--radius-xl); }
+.table-on-page td:last-child { border-radius: 0 var(--radius-xl) var(--radius-xl) 0; }
+.table-on-page td:only-child { border-radius: var(--radius-xl); }
+.table-on-page tbody > tr:hover > td:not([colspan]), .table-on-page .row-selected > td, .table-on-page tr:focus-visible > td { background: var(--color-bg-surface); --fill-bg: initial; --fill-info-bg: initial; }
+.table-on-page .row-selected { outline: 2px solid var(--color-action-primary-bg); }
+.table-on-page tr:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; box-shadow: none; }
+.table-on-page :is(.drop-line-before, .drop-line-after) > td { border-radius: 0; }
+
+/* Its cells: what they hold starts where the column's name does, so a Value button's own padding lies outside them. */
+.table-on-page .cell-tick { padding: 0; }
+.cell-tick > label { display: flex; align-items: center; height: calc(var(--size-control-lg) + var(--space-4)); padding-left: var(--space-16); cursor: pointer; }
+/* What a row offers beside what it says shows once the row is pointed at or the keyboard is there, and where nothing points. */
+.table-on-page .cell-tick .checkbox, .table-on-page .cell-branch > .icon-button { opacity: 0; }
+.table-on-page :is(tr:hover, tr:focus-visible, .row-selected) :is(.cell-tick .checkbox, .cell-branch > .icon-button), .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button):focus-visible { opacity: 1; }
+@media (hover: none) { .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button) { opacity: 1; } }
+.table-on-page td.cell-time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+.table-on-page .cell-time:last-child { text-align: right; }
+.table-on-page .cell-menu { padding: 0 var(--space-12) 0 0; }
+.table-on-page .cell-menu > button { max-width: calc(100% + 2 * var(--space-10)); margin-left: calc(-1 * var(--space-10)); }
+/* An issue's marks follow its subject line, which is as wide as its words. */
+.table-on-page .cell-issue-subject { max-width: max-content; }
+.table-on-page td .button-xs { --action-icon: var(--size-icon-sm); font: var(--text-small-regular); }
+.table-on-page td .button-xs > .status-icon { --status-glyph: var(--size-icon-sm); }
+.table-on-page td :is(.button-xs, .cell-led):has(> .avatar) { gap: var(--space-8); }
+.table-on-page td .cell-led:not(:has(> .avatar, > .cell-lines)) { gap: var(--space-6); }
+.table-note { display: flex; align-items: center; gap: var(--space-8); padding-left: calc(var(--space-16) + var(--space-28)); color: var(--color-fg-muted); }
+.table-note-failed { color: var(--color-fg-default); }
+.table-note-failed > .icon { color: var(--color-status-danger-solid); }
+
+/* Table group on its page: a name that opens and closes the rows under it, the first level's apart from the group before. */
+.table-on-page .table-group-row > td { height: auto; padding: var(--space-20) 0 0; }
+.table-on-page tbody:first-of-type > .table-group-row:first-child > td, .table-on-page .table-group-row-in-tree > td, .table-on-page .table-group-row-level-2 > td { padding-top: 0; }
+.table-group-toggle { display: inline-flex; align-items: center; gap: var(--space-10); max-width: 100%; height: var(--size-control-sm); padding: 0 var(--space-12); border: 0; border-radius: var(--radius-full); background: none; color: inherit; font: inherit; cursor: pointer; vertical-align: top; }
+.table-group-toggle:hover:not(:disabled) { background: var(--color-bg-sunken); }
 .table-group-toggle:disabled { cursor: default; }
 .table-group-toggle:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
-.table-group-toggle > .icon:first-child { color: var(--color-fg-subtle); }
+.table-group-row-in-tree > td > .table-group-toggle > .icon:first-child { color: var(--color-fg-subtle); }
+.table-group-row-level-2 > td > .table-group-toggle { margin-left: var(--space-24); }
+.table-group-row-level-2 .table-group-label { font: var(--text-small-semibold); }
+.table-group-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
+
+/* On a phone it is a list: no names of columns, and rows of two lines with a line between them, under names as small as
+   those of a list's groups. */
+@media screen and (max-width: 767px) {
+  .table-on-page:has(.cell-lines) { overflow: visible; }
+  .table-on-page thead, .table-group-hint { display: none; }
+  .table-on-page td:has(.cell-lines) { padding: var(--space-12) var(--space-2); border-bottom: 1px solid var(--color-border-default); border-radius: 0; }
+  .table-on-page tbody > tr:last-child > td { border-bottom: 0; }
+  .table-on-page td .cell-led:has(> .cell-lines) { gap: var(--space-12); }
+  .table-on-page .cell-lines { flex: 1; gap: 0; }
+  .table-on-page .cell-line-more { font: var(--text-caption-regular); }
+  .table-on-page .table-group-row > td { padding: var(--space-14) 0 0; }
+  .table-on-page .table-group-row-level-2 > td { padding: 0; }
+  .table-on-page .table-group-toggle { gap: var(--space-8); margin: 0 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-12)); }
+  .table-on-page tbody:first-of-type > .table-group-row:first-child .table-group-toggle { margin-top: calc(-1 * var(--space-6)); }
+  .table-on-page .table-group-label { color: var(--color-fg-muted); font: var(--text-small-semibold); }
+  .table-on-page .table-group-toggle > .icon, .table-on-page .table-group-toggle > .status-icon, .table-on-page .table-group-toggle > .avatar { display: none; }
+  .table-on-page .table-note { padding-left: var(--space-2); }
+}

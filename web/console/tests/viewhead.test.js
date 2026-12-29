@@ -237,7 +237,7 @@ test("the first issue brings an organization's title and bar back", async () => 
   await show();
   assert.deepEqual([shownOf(".line-of-stops").length, shownOf(".view-first-step a").map((el) => el.getAttribute("href"))], [1, ["/acme/issues/new"]]);
   issues = [issue(1, "todo")];
-  phone.listeners.at(-1)(); // a head counts again as the window's width changes
+  phone.listeners.forEach((heard) => heard()); // a head counts again as the window's width changes
   await settled();
   assert.deepEqual([wordsOf("h1"), sentence(), shownOf(".view-bar").length], [["All issues"], "One issue is open. It hasn’t started.", 1]);
 });
@@ -330,7 +330,7 @@ test("a wide window has no quick choices, and shows as a condition what a phone'
   await show({ isPhone: true });
   shownOf(".facet")[0].click();
   phone.matches = false;
-  phone.listeners.at(-1)();
+  phone.listeners.forEach((heard) => heard());
   await settled();
   assert.deepEqual([shownOf(".facet").length, conditionsShown(), wordsOf(".change-note-words")], [0, ["Agent is Needs you"], ["Changed"]]);
 });

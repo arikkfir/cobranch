@@ -32,7 +32,7 @@ const choices = {
 
 test("savedDefinition", () => {
   const tt = [
-    { name: "nothing saved: every issue, ungrouped, newest first, the default columns, separate grids",
+    { name: "nothing saved: every issue, ungrouped, newest first, the default columns, sections",
       view: { definition: {} },
       want: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: defaultProperties, groupLayout: "grids", emptyGroupsShown: false } },
     { name: "a board without a grouping takes its columns from the status", view: { definition: { layout: "board" } },

@@ -1,34 +1,40 @@
-// The issues table (Figma "Issues · View" and "Issues · View · Tree"): a view's issues as a grid of the columns its
-// properties name, after the Issue column, which holds each issue's identifier, subject line and Blocked by mark. Its
-// groups show as separate grids, each under its Table group, or as one grid whose groups are Table groups
-// that open and close, the second grouping nested in the first; a second grouping in separate grids nests the same way
-// in each grid. lib/issuegroups.js reads and follows the groups, and draws again only the rows whose issue changed.
-// Status, priority, estimate, assignee and labels edit in place, from a cell's menu, for a viewer with issues.write. A
-// click selects a row, Shift a range and ⌘ or Ctrl one more; the arrow keys move the selection, and Enter or a click on
-// its identifier opens an issue. On an epic's page, without a sort, dragging a row moves it within its group
-// (lib/issuedrag.js). The viewer moves a column by dragging its header and resizes it by dragging its edge; this browser
-// keeps each view's widths.
+// The issues table (Figma "The table" and "What the table shows"): a view's issues on the page itself, under the names of
+// the columns that its properties make, after the Issue column, which holds each issue's identifier, its subject line and
+// its marks: the epic it is in, that it is blocked, and where its agent stands. Its groups follow each other in the one table, apart, or
+// as a tree with the second grouping under the first, and each opens and closes; those of the statuses that close an
+// issue start closed beside others. lib/issuegroups.js reads and follows the groups, and draws again only the rows whose
+// issue changed. Status, priority, size, assignee, labels and epic change in place, from a cell's menu, for a viewer with
+// issues.write. A click on a row picks its issue, which opens beside the table, Shift a range and ⌘, Ctrl or the row's box
+// one more; the arrow keys move from row to row, and Enter or a click on its identifier opens an issue's page. On an epic's
+// page, without a sort, dragging a row moves it within its group (lib/issuedrag.js). The viewer moves a column by dragging
+// its name and resizes it by dragging its edge; this browser keeps each view's widths. On a phone each issue is two lines,
+// which say what it waits for.
 
 import { worksIn } from "./agent.js";
 import { copyBranchName } from "./code.js";
-import { h } from "./dom.js";
-import { since, whenExactly } from "./format.js";
+import { h, putChildren } from "./dom.js";
+import { plural, since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
-import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
+import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { agentStateWord, blockedByMark, branchHref, epicIcon, epicItems, issueKeyLink, issuePath, labelPill, needsYouMark, progressMeter, propertyIcon, statusItems } from "./issues.js";
-import { agentStateOf, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
+import { agentMark, blockedByMark, branchHref, epicIcon, epicItems, epicLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
+import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
+import { issueStanding } from "./sentences/issues.js";
 import { base, me } from "./state.js";
-import { branchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
+import { branchStageIcon, closedStatuses, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
-import { valueButton } from "./ui/actions.js";
-import { cell, cellBranch, cellIssue, cellNothing, cellTags, codeCell, draggedRowClass, groupHead, groupRow, menuCell, mutedCell, selectedRowClass, table, tableBody, tableRow } from "./ui/data.js";
+import { ghostButton, valueButton } from "./ui/actions.js";
+import { cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, groupRow, menuCell, noteRow,
+  selectedRowClass, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "./ui/data.js";
+import { checkbox } from "./ui/forms.js";
 import { choicesButton, menuButton, showSaving } from "./ui/overlay.js";
 import { unclaimedAvatar } from "./ui/people.js";
+import { statusIcon } from "./ui/status.js";
+import { phoneWidth } from "./viewchange.js";
 
 // issueTable is a view's table for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its cells' menus: show(shown, q) draws it for a definition shown (lib/issueviews.js) and the search text q, and
@@ -37,7 +43,9 @@ import { unclaimedAvatar } from "./ui/people.js";
 // what went wrong. selection and onSelect are the issues selected (createGroups), which mark() shows again once
 // something else changed them. stop() stops following the groups.
 export function issueTable({ org, viewID, ...options }) {
-  const t = createGroups({ org, ...options, root: h("div", { class: "issues-groups" }), sync, box: () => tableBody(), itemOf: issueRow, selectedClass: selectedRowClass });
+  const t = createGroups({ org, ...options, root: h("div"), sync, box: () => tableBody(), itemOf: issueRow, noteOf, selectedClass: selectedRowClass });
+  // opened holds whether each group that the viewer opened or closed is open, by its key.
+  t.opened = new Map();
   t.widthsKey = "cobranch.issue-columns." + org.id + "." + viewID;
   t.widths = { ...columnWidths, ...storedWidths(t.widthsKey) };
   for (const [p, w] of Object.entries(t.widths)) t.root.style.setProperty("--issues-col-" + p, w + "px");
@@ -60,23 +68,29 @@ function storedWidths(key) {
   }
 }
 
-// show draws the table for a definition shown and the search text q (showGroups). Groups the viewer closed stay closed
-// while the grouping and its layout stay, since another grouping's rows may have no row to open them with.
+// show draws the table for a definition shown and the search text q (showGroups), and again as a phone's list, or no longer,
+// once the window gets or leaves a phone's width. Groups the viewer opened or closed stay so while the grouping and its
+// layout stay, since another grouping has other groups.
 function show(t, shown, q) {
-  if (t.shown?.groupLayout !== shown.groupLayout || t.shown.groupBy.join() !== shown.groupBy.join()) t.closed.clear();
-  return showGroups(t, shown, q);
+  if (t.shown?.groupLayout !== shown.groupLayout || t.shown.groupBy.join() !== shown.groupBy.join()) t.opened.clear();
+  const done = showGroups(t, shown, q);
+  phoneWidth.addEventListener("change", () => {
+    if (!t.answer) return;
+    drawItems(t);
+    sync(t);
+  }, { signal: t.stop.signal });
+  return done;
 }
 
 // sync draws the table's groups as its counts say, keeping each group it already shows with its rows, and gives the
-// focus back to what held it: a group's row is drawn again, so its toggle by the group's key. With first, it answers
+// focus back to what held it: a group's row is drawn again, so its button by the group's key. With first, it answers
 // once the first groups' rows have shown.
 async function sync(t, first = false) {
   const answer = t.answer;
   const focused = t.root.contains(document.activeElement) ? document.activeElement : null;
   const wanted = new Map();
-  const blocks = !answer.count ? [t.empty()] : !t.shown.groupBy.length ? [grid(t, "Issues", [leafOf(t, wanted, [], answer.count).box])]
-    : t.shown.groupLayout === "tree" ? treeBlocks(t, wanted) : gridBlocks(t, wanted);
-  t.root.replaceChildren(...blocks);
+  const bodies = !answer.count ? null : t.shown.groupBy.length ? groupBodies(t, wanted) : [leafOf(t, wanted, [], answer.count).box];
+  t.root.replaceChildren(bodies ? grid(t, bodies) : t.empty());
   const again = focused?.isConnected ? focused
     : [...t.root.querySelectorAll("button[data-key]")].find((b) => b.dataset.key === focused?.dataset.key);
   again?.focus({ preventScroll: true });
@@ -89,69 +103,98 @@ function setHead(leaf, row) {
   leaf.head = row;
 }
 
-// gridBlocks are the table's groups as separate grids: each of the first grouping under its Table group, an
-// empty one with no grid, and each of the second as a Table group in its grid.
-function gridBlocks(t, wanted) {
-  const [first, second] = t.shown.groupBy;
-  return shownGroups(t.answer, t.shown, t.choices, { meID: me?.id, repositoryID: t.repository?.id }).map((g) => {
-    const head = groupHead(groupLeading(first, g), groupWord(first, g), g.count);
-    if (!g.count) return h("section", { class: "issues-group" }, head);
-    const bodies = second ? (g.groups || []).map((s) => {
-      const leaf = leafOf(t, wanted, [g.value, s.value], s.count);
-      setHead(leaf, issueGroupRow(t, leaf.key, 1, second, s));
-      return leaf.box;
-    }) : [leafOf(t, wanted, [g.value], g.count).box];
-    return h("section", { class: "issues-group" }, head, grid(t, "Issues, " + groupWord(first, g), bodies));
-  });
+// closedKeys are the keys of the groups that show no issues: those the viewer closed, and those of a status that closes
+// an issue, beside groups of others, until the viewer opens them.
+function closedKeys(t, groups) {
+  const keysOf = (groups, [property, ...inner], outer) => {
+    const isClosing = (g) => property === "status" && closedStatuses.includes(g.value), hasOthers = groups.some((g) => g.count && !isClosing(g));
+    return groups.flatMap((g) => {
+      const values = [...outer, g.value], key = values.join(",");
+      return [...((t.opened.get(key) ?? !(isClosing(g) && hasOthers)) ? [] : [key]), ...(inner.length ? keysOf(g.groups || [], inner, values) : [])];
+    });
+  };
+  return new Set(keysOf(groups, t.shown.groupBy, []));
 }
 
-// treeBlocks are the table's groups as one grid of Table groups, those of the second grouping under each of the
-// first, while that one is open.
-function treeBlocks(t, wanted) {
-  const [first, second] = t.shown.groupBy;
-  const bodies = shownGroups(t.answer, t.shown, t.choices, { meID: me?.id, repositoryID: t.repository?.id }).flatMap((g) => {
-    if (!second) {
-      const leaf = leafOf(t, wanted, [g.value], g.count);
-      setHead(leaf, issueGroupRow(t, leaf.key, 1, first, g));
-      return [leaf.box];
-    }
+// groupBodies are the table's groups, each under its Table group, those of the second grouping under each of the first
+// while that one is open.
+function groupBodies(t, wanted) {
+  const [first, second] = t.shown.groupBy, groups = shownGroups(t.answer, t.shown, t.choices, { meID: me?.id, repositoryID: t.repository?.id });
+  t.closed = closedKeys(t, groups);
+  const headed = (values, level, property, g) => {
+    const leaf = leafOf(t, wanted, values, g.count);
+    setHead(leaf, issueGroupRow(t, leaf.key, level, property, g));
+    return leaf.box;
+  };
+  return groups.flatMap((g) => {
+    if (!second) return [headed([g.value], 1, first, g)];
     const head = tableBody(issueGroupRow(t, g.value, 1, first, g));
-    if (!g.count || t.closed.has(g.value)) return [head];
-    return [head, ...(g.groups || []).map((s) => {
-      const leaf = leafOf(t, wanted, [g.value, s.value], s.count);
-      setHead(leaf, issueGroupRow(t, leaf.key, 2, second, s));
-      return leaf.box;
-    })];
+    return [head, ...(!g.count || t.closed.has(g.value) ? [] : (g.groups || []).map((s) => headed([g.value, s.value], 2, second, s)))];
   });
-  return [grid(t, "Issues", bodies)];
 }
 
-// grid is a Table, which label names, of the definition's columns holding bodies, the rows of its groups.
-function grid(t, label, bodies) {
-  const columns = shownColumns(t).map((p) => propertyColumn(t, p));
-  return table(label, ["Issue", ...columns], bodies, { fixed: true, style: "min-width: calc(" + ["240px", ...columns.map(({ width }) => width)].join(" + ") + ")" });
+// grid is the table holding bodies, the rows of its groups: a Table on its page of the definition's columns, after a box
+// that picks each row, or on a phone of one column. While its columns stay, it is the one it showed before, as far across
+// as its reader had scrolled it.
+function grid(t, bodies) {
+  const columns = phoneWidth.matches ? ["Issue"] : tableColumns(t), key = phoneWidth.matches ? "" : shownColumns(t).join();
+  if (t.grid?.key !== key) t.grid = { key, el: table("Issues", columns, [], { onPage: true, fixed: true }) };
+  const rows = t.grid.el.querySelector("table");
+  putChildren(rows, [...rows.children].filter((part) => part.tagName !== "TBODY").concat(bodies));
+  return t.grid.el;
 }
 
-// propertyColumn is the column of property p, whose head the viewer drags to move it, and whose edge they drag to resize
-// it.
-const propertyColumn = (t, p) => ({
-  name: propertyWords[p], width: "var(--issues-col-" + p + ")", draggable: "true", "data-property": p,
-  ondragstart: (e) => {
-    e.dataTransfer.setData("text/x-cobranch-property", p);
-    e.dataTransfer.effectAllowed = "move";
-  },
-  ondragover: (e) => { if (e.dataTransfer.types.includes("text/x-cobranch-property")) e.preventDefault(); },
-  ondrop: (e) => {
-    const from = e.dataTransfer.getData("text/x-cobranch-property");
-    if (!from || from === p) return;
-    e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect();
-    t.onProperties(movedProperty(t.shown.properties, from, p, e.clientX > r.left + r.width / 2));
-  },
-  resize: (e) => resize(t, p, e),
-});
+// tableColumns are the table's columns: the box that picks a row, the issue, and the definition's. The last one holds the
+// room at the end of a row too.
+function tableColumns(t) {
+  const shown = shownColumns(t).map((p) => propertyColumn(t, p)), last = shown.at(-1);
+  if (last) last.width = "calc(" + last.width + " + var(--space-16))";
+  return [tickColumn, { name: "Issue", leastWidth: "240px" }, ...shown];
+}
 
-// resize follows a drag of a column's edge, widening every grid's column with it, and keeps the width once it ends.
+// timeProperties are the properties that say when something happened.
+const timeProperties = ["created", "updated", "closed"];
+// columnType is the type of what the drag of a column's name carries: its property.
+const columnType = "text/x-cobranch-property";
+
+// propertyColumn is the column of property p, whose name the viewer drags to move it, a line showing where it would land,
+// and whose edge they drag to resize it.
+function propertyColumn(t, p) {
+  const isAfter = (e) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    return e.clientX > left + width / 2;
+  };
+  const showLine = (th, after) => Object.entries(dropLineClasses).forEach(([side, name]) => th.classList.toggle(name, after !== null && (side === "after") === after));
+  return {
+    name: propertyWords[p], time: timeProperties.includes(p), width: "var(--issues-col-" + p + ")", draggable: "true", "data-property": p,
+    ondragstart: ({ currentTarget, dataTransfer }) => {
+      dataTransfer.setData(columnType, p);
+      dataTransfer.effectAllowed = "move";
+      setTimeout(() => currentTarget.classList.add(draggedColumnClass));
+      t.draggedProperty = p;
+    },
+    ondragend: (e) => {
+      e.currentTarget.classList.remove(draggedColumnClass);
+      t.draggedProperty = null;
+    },
+    ondragover: (e) => {
+      if (!e.dataTransfer.types.includes(columnType)) return;
+      e.preventDefault();
+      showLine(e.currentTarget, t.draggedProperty === p ? null : isAfter(e));
+    },
+    ondragleave: (e) => showLine(e.currentTarget, null),
+    ondrop: (e) => {
+      const from = e.dataTransfer.getData(columnType);
+      showLine(e.currentTarget, null);
+      if (!from || from === p) return;
+      e.preventDefault();
+      t.onProperties(movedProperty(t.shown.properties, from, p, isAfter(e)));
+    },
+    resize: (e) => resize(t, p, e),
+  };
+}
+
+// resize follows a drag of a column's edge, whose column widens with it, and keeps the width once it ends.
 function resize(t, p, e) {
   const edge = e.currentTarget, th = edge.parentElement;
   e.preventDefault();
@@ -160,7 +203,7 @@ function resize(t, p, e) {
   const startX = e.clientX;
   const startWidth = t.widths[p];
   const move = (m) => {
-    t.widths[p] = Math.round(Math.min(600, Math.max(60, startWidth + m.clientX - startX)));
+    t.widths[p] = Math.round(Math.min(600, Math.max(40, startWidth + m.clientX - startX)));
     t.root.style.setProperty("--issues-col-" + p, t.widths[p] + "px");
   };
   const end = () => {
@@ -175,13 +218,14 @@ function resize(t, p, e) {
   edge.addEventListener("lostpointercapture", end, { once: true });
 }
 
-// groupLeading is what leads a group's name: its status's or priority's icon, a person's or an agent's avatar, or
-// the icon of a label, an epic or a repository; an estimate's group has none, nor has one of an agent's states.
+// groupLeading is what leads a group's name: the icon of its status, its priority or its agent's state, a person's or an
+// agent's avatar, or the icon of a label, an epic or a repository; an estimate's group has none.
 export function groupLeading(property, g) {
   switch (property) {
     case "status": return issueStatuses[g.value] ? propertyIcon("status", g.value) : null;
     case "priority": return propertyIcon("priority", g.value);
     case "assignee": case "creator": return g.principal ? principalAvatar(g.principal) : unclaimedAvatar();
+    case "agent": return statusIcon(agentStates[g.value]?.tone ?? "neutral", agentStates[g.value]?.icon ?? "minus");
     case "labels": return icon("tag");
     case "epic": return propertyIcon("epic");
     case "repository": return icon("folder-git-2");
@@ -192,63 +236,95 @@ export function groupLeading(property, g) {
 // issueGroupRow is a group's Table group at level 1 or 2, by its key, which opens and closes it. A group without
 // issues stays closed.
 function issueGroupRow(t, key, level, property, g) {
+  const open = g.count > 0 && !t.closed.has(key);
   const toggle = () => {
-    if (t.closed.has(key)) t.closed.delete(key); else t.closed.add(key);
+    t.opened.set(key, !open);
     sync(t);
   };
-  return groupRow(groupLeading(property, g), groupWord(property, g), g.count, 1 + shownColumns(t).length, { level, open: g.count > 0 && !t.closed.has(key), toggle, "data-key": key });
+  return groupRow(groupLeading(property, g), groupWord(property, g), g.count, columnCount(t), { level, tree: t.shown.groupLayout === "tree", open, toggle, "data-key": key });
+}
+
+// noteOf says in a group's place that its issues load, or that they didn't, with a button that loads them at once.
+function noteOf(t, leaf) {
+  if (!leaf.failure) return noteRow("loader-circle", "Loading " + plural(leaf.count, "issue"), columnCount(t));
+  const again = ghostButton("Try again", { size: "xs", onclick: () => {
+    leaf.head?.querySelector("button").focus();
+    loadAgain(t, leaf);
+  } });
+  const why = (leaf.failure.status && leaf.failure.message) || "Cobranch doesn’t answer.";
+  return noteRow("circle-x", [h("span", { role: "alert" }, "These issues didn’t load. " + why), again], columnCount(t), { failed: true });
 }
 
 // shownColumns are the columns the table draws after the Issue column: the view's, without those every issue has alike.
 const shownColumns = (t) => columnsOf(t.shown).filter((p) => !alikeProperties(t).includes(p));
+// columnCount is how many columns the table has, with the boxes' and the Issue column.
+const columnCount = (t) => (phoneWidth.matches ? 1 : 2 + shownColumns(t).length);
 
 // save changes issue i as patch, from the version its row shows: the table follows its groups, so the row moves once
 // the change saved.
 const save = (t, i, patch) => changeIssue(t, i, patch).catch((err) => t.fail(err));
 
-// issueRow is an issue's row: the Issue cell, whose identifier opens the issue, then a cell for each column of the
-// definition. It drags where the viewer may order the issues.
+// issueRow is an issue's row: the box that picks it, the Issue cell, whose identifier opens the issue, then a cell for each
+// column of the definition, or on a phone its two lines. It drags where the viewer may order the issues.
 export function issueRow(t, i) {
-  return tableRow([issueCell(t, i), shownColumns(t).map((p) => cellOf(t, i, p))], { class: "issues-row", "data-number": String(i.number), tabindex: "-1", draggable: handOrdered(t) ? "true" : null });
+  const attrs = { class: "issues-row", "data-number": String(i.number), tabindex: "-1", draggable: handOrdered(t) ? "true" : null };
+  if (phoneWidth.matches) return tableRow([linesCell(t, i)], attrs);
+  const tick = checkbox({ "aria-label": "Pick " + i.identifier, onclick: (e) => selectIssue(t, String(i.number), { toggle: true, range: e.shiftKey }, e.currentTarget) });
+  return tableRow([tickCell(tick), issueCell(t, i), shownColumns(t).map((p) => cellOf(t, i, p))], attrs);
 }
 // issueCell is an issue's Issue cell: its status's icon where no column shows it, an epic's icon, its identifier, its
-// subject line and its Blocked by mark, those the definition shows, then that its agent waits for a person.
+// subject line, and its marks: the epic it is in and where its agent stands, unless a column says so, and that it is blocked.
 export function issueCell(t, i) {
-  const shown = t.shown.properties;
-  return cell(cellIssue([shown.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
-    subjectLine(i.title), [shown.includes("blocked_by") ? blockedByMark(i) : null, needsYouMark(i)]), { wide: true });
+  const shown = t.shown.properties, columns = shownColumns(t);
+  return cell(cellIssue([columns.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
+    subjectLine(i.title), [columns.includes("epic") || t.epic ? null : epicLink(t.org, i), shown.includes("blocked_by") ? blockedByMark(i, { brief: true }) : null,
+      columns.includes("agent") ? null : agentMark(i)]), { wide: true });
 }
 
-// timeCell is a time as a Muted cell: how long ago, and the time itself on hover.
-const timeCell = (at) => (at ? mutedCell(since(at), { title: whenExactly(at) }) : cell(cellNothing()));
+// linesCell is an issue on a phone: its status, its subject line over its identifier and how it stands (issueStanding),
+// and whom it is assigned to.
+function linesCell(t, i) {
+  const { word, tone, icon: glyph } = issueStatuses[i.status], { words, tone: standingTone } = issueStanding(i);
+  return cell(cellLed(statusIcon(tone, glyph, null, { role: "img", "aria-label": word }), [cellLines(subjectLine(i.title), [epicIcon(i), issueKeyLink(t.org, i), " ", cellSays(standingTone, words)]),
+    i.assignee ? principalAvatar(i.assignee, { size: 28, alone: true }) : unclaimedAvatar(null, { size: 28 })]), { wide: true });
+}
 
-// cellOf is an issue's cell of column p: a Menu cell for what edits in place, a Person, Mono or Muted cell for the rest.
+// agoCell is a time as a Time cell: how long ago, and the time itself on hover.
+const agoCell = (at) => (at ? timeCell(since(at), { title: whenExactly(at) }) : timeCell(cellNothing()));
+
+// cellOf is an issue's cell of column p: a Menu cell for what edits in place, a Person, Mono or Time cell for the rest.
 export function cellOf(t, i, p) {
   switch (p) {
     case "status": return propertyCell(t, i, "Status", [propertyIcon("status", i.status, 14), issueStatuses[i.status].word],
       (choose) => statusItems({ issue: i, path: issueAPIPath(t, i), refresh: () => null }, choose));
     case "priority": return propertyCell(t, i, "Priority", [propertyIcon("priority", i.priority), issuePriorities[i.priority].word],
       (choose) => choiceItems("priority", issuePriorities, i.priority, choose));
-    case "estimate": return propertyCell(t, i, "Size", i.estimate === "none" ? cellNothing() : issueEstimates[i.estimate].word,
+    case "estimate": return propertyCell(t, i, "Size", i.estimate === "none" ? cellNothing() : h("span", { class: "issue-size" }, issueEstimates[i.estimate].word),
       (choose) => choiceItems("estimate", issueEstimates, i.estimate, ([, word], patch) => choose(word, patch)));
-    case "assignee": return propertyCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : cellNothing("Unassigned"),
+    case "assignee": return propertyCell(t, i, "Assignee", i.assignee ? [principalAvatar(i.assignee), i.assignee.displayName] : [unclaimedAvatar(), cellNothing("Unassigned")],
       (choose) => assigneeItems({ members: t.choices.members, agents: agentsFor(t, i) }, i.assignee?.id ?? null, (value, patch) => choose(patch.assigneeID ? value : "Unassigned", patch)));
-    case "agent": return cell(agentStateOf(i.drive) ? agentStateWord(agentStateOf(i.drive)) : cellNothing());
+    case "agent": {
+      const state = agentStates[agentStateOf(i.drive)];
+      return cell(state ? cellLed(statusIcon(state.tone, state.icon), state.word, { title: state.says }) : cellNothing());
+    }
     case "labels": return labelsCell(t, i);
     case "epic": return i.kind === "epic" ? cell(cellNothing()) : propertyCell(t, i, "Epic", i.epic ? propertyValue("epic", i) : cellNothing(),
       (choose) => epicItems(t.choices.epics, i.epic?.number ?? null, choose));
     case "progress": return cell(i.progress ? progressMeter(i.progress) : cellNothing());
     case "creator": return cell(i.createdBy ? principal(i.createdBy, { org: t.org }) : cellNothing("Someone since gone"));
     case "repository": return i.repository ? codeCell(h("a", { href: base + t.org.slug + "/" + i.repository.slug, "data-nav": "" }, i.repository.slug)) : cell(cellNothing());
-    case "branches": return i.branch ? codeCell(cellBranch(branchIcon(t.org.slug, i.branch.repository.slug, i.branch),
-      h("a", { href: branchHref(t.org, i.branch.repository.slug, i.branch.name), "data-nav": "" }, i.branch.name), copyBranchName(i.branch.name)))
-      : cell(cellNothing());
-    case "created": return timeCell(i.createdAt);
-    case "updated": return timeCell(i.updatedAt);
-    case "closed": return timeCell(i.closedAt);
+    case "branches": return i.branches.length ? codeCell(rowBranch(t, i.branches[0])) : cell(cellNothing(i.kind === "epic" ? undefined : "No branch yet"));
+    case "created": return agoCell(i.createdAt);
+    case "updated": return agoCell(i.updatedAt);
+    case "closed": return agoCell(i.closedAt);
   }
   return cell(null);
 }
+
+// rowBranch is a branch of an issue in its row, the live one that was linked last where it has one: its icon says how far
+// it got, and its name opens it while it is live.
+const rowBranch = (t, b) => cellBranch(branchStageIcon(b),
+  b.deleted ? h("span", { title: b.name }, b.name) : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", title: b.name }, b.name), copyBranchName(b.name));
 
 // propertyCell is a Table cell Kind=Menu: value as an XS Value button that opens the items build(choose) answers, for a
 // viewer with issues.write on the issue, and saves the one picked, showing it saving (showSaving); for anyone else, the value alone.

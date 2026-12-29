@@ -6,9 +6,6 @@
 .issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--aside-width); }
 .issue-assign { width: 100%; }
-/* The groups scroll sideways together once their columns are wider than the page, the Issue column 240px at least. */
-.issues-groups { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; margin: calc(-1 * var(--space-8)); padding: var(--space-8); overflow-x: auto; }
-.issues-group { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 /* The board reaches the page's bottom, and is 480px high at least, past which the page scrolls: it scrolls both ways
    itself, with its columns' names held at its top and its lanes' at its left. Its columns are 264px wide, 12px apart. */
 .app-content:has(.issues-board) { display: flex; flex-direction: column; }
@@ -70,12 +67,13 @@
     box-shadow: var(--shadow-floating); }
 }
 @media screen and (max-width: 767px) {
+  .issues-body { margin-top: calc(var(--space-20) - var(--space-24)); }
   .labels-table :is(th, td):nth-child(2) { display: none; }
 }
-/* On paper, which scrolls nowhere, the groups and the board show as far as it goes, a board as high as its cards, and what
-   follows them on the page comes after, the side panel too. */
+/* On paper, which scrolls nowhere, the board shows as far as it goes and as high as its cards, and what follows it on the
+   page comes after, the side panel too. */
 @media print {
-  .issues-groups, .issues-board { overflow: visible; }
+  .issues-board { overflow: visible; }
   .issues-body { flex-direction: column; align-items: stretch; }
   .issues-view-content:has(> .issues-board) { display: block; flex: none; } /* in a row, a card that goes to the next sheet lies over what follows */
   .issues-body:has(.issues-board) { height: auto; }

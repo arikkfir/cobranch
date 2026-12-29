@@ -15,21 +15,19 @@ import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, propertyIcon } from "./issues.js";
+import { agentMark, agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
 import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { me } from "./state.js";
-import { branchIcon, issueStatuses } from "./statusicons.js";
+import { branchStageIcon, branchStages, issueStatuses } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { groupHead } from "./ui/data.js";
 
 // shownBranchCount is how many of an issue's branches its card shows, before it says how many more there are.
 const shownBranchCount = 3;
-// branchStages are the words for how far a branch got.
-const branchStages = { active: "In progress", reviewed: "Reviewed", merged: "Merged", delivered: "Delivered", abandoned: "Abandoned" };
 
 // issueBoard is a view's board for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its columns. It takes issueTable's options and answers what it does (lib/issuetable.js).
@@ -88,7 +86,7 @@ const boardHead = (property, g) => groupHead(groupLeading(property, g), groupWor
 // branches. While saving, a spinner leads the assignee, and the card stays.
 export function issueCard(t, i, saving = false) {
   const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
-  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null, needsYouMark(i),
+  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null, shows("agent") ? null : agentMark(i),
     saving ? icon("loader-circle", "Saving") : null, shows("assignee") && i.assignee ? principalAvatar(i.assignee, { alone: true }) : null].filter(Boolean);
   const properties = t.shown.properties.filter(shows).map((p) => cardProperty(t, i, p)).filter(Boolean);
   const branches = shows("branches") ? i.branches : [];
@@ -122,11 +120,11 @@ function cardProperty(t, i, p) {
   return null;
 }
 
-// cardBranch is a branch of an issue on its card: its status's icon, its name, which opens it while it is live, and how
+// cardBranch is a branch of an issue on its card: its stage's icon, its name, which opens it while it is live, and how
 // far it got.
-const cardBranch = (t, b) => h("div", { class: "issue-card-branch" }, branchIcon(t.org.slug, b.repository.slug, { name: b.name, archived: b.deleted }),
+const cardBranch = (t, b) => h("div", { class: "issue-card-branch" }, branchStageIcon(b),
   b.deleted ? h("code", { title: b.name }, b.name)
-    : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", draggable: "false", title: b.name }, b.name), h("span", {}, branchStages[b.stage]));
+    : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", draggable: "false", title: b.name }, b.name), h("span", {}, branchStages[b.stage].word));
 
 // droppedIn is what dropping the card on the cell leaf changes: the issue (movedIssue), its place in the epic (placeIn), or
 // both, or null when the drop would change nothing, or an issue that the viewer doesn't hold issues.write on, or

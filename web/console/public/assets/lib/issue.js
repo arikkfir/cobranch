@@ -12,8 +12,8 @@ import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
-  linkOrigins, linkVerbs, mayMove, moveDialog, needsYouMark, otherNumber, propertyIcon, statusItems } from "./issues.js";
+import { agentMark, blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
+  linkOrigins, linkVerbs, mayMove, moveDialog, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
 import { readTagged } from "./live.js";
@@ -221,7 +221,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
   const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
     : ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: edit });
   return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", {}, issue.identifier), copyIssueKey(issue.identifier)],
-    issueStatusPill(issue.status), blockedByMark(issue), needsYouMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
+    issueStatusPill(issue.status), blockedByMark(issue), agentMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
 }
 
 // issueHeader is the top of an issue's page: its key line, then its subject line.

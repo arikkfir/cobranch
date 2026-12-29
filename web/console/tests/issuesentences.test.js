@@ -7,7 +7,7 @@ import "./support/dom.js";
 // What lib/sentences/issues.js imports listens to the page as it loads, which this test doesn't look at.
 Object.assign(globalThis, { window: globalThis, location: new URL("https://console.test/acme/issues"), matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} },
   addEventListener() {}, setInterval: () => 0 });
-const { chosenFilter, listSentence, narrowedFilter, offeredChoices, standingGroups, standingOf } = await import("../public/assets/lib/sentences/issues.js");
+const { chosenFilter, issueStanding, listSentence, narrowedFilter, offeredChoices, standingGroups, standingOf } = await import("../public/assets/lib/sentences/issues.js");
 
 // counted is the API's answer for a list of so many issues of each status, each with how many of its agents are in each
 // state.
@@ -92,4 +92,22 @@ test("the quick choices that a view leaves to make", async (t) => {
     { name: "one that asks for more of the same property", filter: all(is("agent", "asleep", "working"), isNot("assignee", "me")), want: ["needs-you", "mine", "working"] },
   ];
   for (const { name, filter, want } of cases) await t.test(name, () => assert.deepEqual(offeredChoices(filter).map(({ id }) => id), want));
+});
+
+test("how an issue stands, beside its identifier on a phone", async (t) => {
+  const updatedAt = new Date(Date.now() - 12 * 60000).toISOString(), assignee = { displayName: "Builder" };
+  const cases = [
+    { name: "nothing holds it", issue: {}, want: { words: "12 min ago", tone: "neutral" } },
+    { name: "blocked by one, whatever its agent does", issue: { blockedBy: ["KF-61"], assignee, drive: { state: "working" } }, want: { words: "Blocked by KF-61", tone: "danger" } },
+    { name: "blocked by several", issue: { blockedBy: ["KF-61", "KF-62", "KF-63"] }, want: { words: "Blocked by KF-61 +2", tone: "danger" } },
+    { name: "a plan waits for a yes", issue: { assignee, drive: { state: "needs_you", needs: "approval" } }, want: { words: "Builder’s plan waits for a yes", tone: "warning" } },
+    { name: "a question waits for an answer", issue: { assignee, drive: { state: "needs_you", needs: "answer" } }, want: { words: "Builder asks a question", tone: "warning" } },
+    { name: "the work stopped", issue: { assignee, drive: { state: "needs_you", needs: "resume" } }, want: { words: "Builder stopped", tone: "warning" } },
+    { name: "it waits for a person, and says no more", issue: { assignee, drive: { state: "needs_you" } }, want: { words: "Builder waits for a person", tone: "warning" } },
+    { name: "an agent works", issue: { assignee, drive: { state: "working" } }, want: { words: "Builder is working", tone: "ai" } },
+    { name: "an agent is paused", issue: { assignee, drive: { state: "working", paused: true } }, want: { words: "Builder is paused", tone: "neutral" } },
+    { name: "the agent of an issue assigned to nobody since", issue: { drive: { state: "asleep" } }, want: { words: "Its agent is asleep", tone: "neutral" } },
+    { name: "an agent whose work ended", issue: { assignee, drive: { state: "ended" } }, want: { words: "12 min ago", tone: "neutral" } },
+  ];
+  for (const { name, issue, want } of cases) await t.test(name, () => assert.deepEqual(issueStanding({ updatedAt, ...issue }), want));
 });

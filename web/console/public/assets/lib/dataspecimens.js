@@ -4,11 +4,14 @@
 
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
+import { blockedByMark } from "./issues.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
+import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, shareMeter,
+  table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "./ui/data.js";
+import { checkbox } from "./ui/forms.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
@@ -65,6 +68,8 @@ const heads = () => {
   drawn.querySelector("button").setAttribute("data-held", "focus");
   return drawn;
 };
+// groupIcon is a status's icon before a group's name, which says its word.
+const groupIcon = (s) => statusIcon(s.tone, s.icon);
 // cells are the Table cell in each of its kinds, by the kind's name.
 const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { href: "#", "data-held": "hover" }, "storefront"))], ["Cut", cell("Rotate the signing keys, then tell each repository that takes a delivery from the old ones when they stop working, and what its next delivery needs so that nobody waits for one that can no longer start", { cut: true })], ["Muted", mutedCell("35 min ago")], ["Mono", codeCell("e41b6a2")],
   ["Mono with icon", codeCell(cellLed(icon("folder-git-2"), "storefront", { href: "#" }))], ["Number", numberCell("1,220")], ["Person", cell(noa())], ["Agent", cell(builder())],
@@ -72,20 +77,35 @@ const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { h
   ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
   ["Two lines with agent", cell(cellLed(agentAvatar("Builder", { size: 32 }), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
-  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [pill("Blocked by KF-57", { tone: "warning" })]), { wide: true })],
+  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [blockedByMark({ blockedBy: ["KF-57"] })]), { wide: true })],
+  ["Issue in two lines", cell(cellLed(groupIcon(issueStatuses.in_progress), [cellLines("Show pushes as they land", [issueKey("KF-42"), " ", cellSays("danger", "Blocked by KF-57")]), personAvatar("Noa Levi", { size: 28, alone: true })]), { wide: true })],
   ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker")))],
   ["Tags", cell(cellTags([pill("bug", { tone: "danger" }), pill("api", { tone: "info" })]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
-  ["Menu", menuCell(valueButton("High", { size: "xs" }))], ["Actions", actionsCell([ghostButton("Rotate", { size: "xs" }), iconButton("ellipsis", "More")])]];
+  ["Menu", menuCell(valueButton("High", { size: "xs" }))], ["Time", timeCell("35 min ago")], ["Tick", tickCell(checkbox({ "aria-label": "Pick KF-42" }))], ["Actions", actionsCell([ghostButton("Rotate", { size: "xs" }), iconButton("ellipsis", "More")])]];
 // rows are the Table row in each of its states, by the state's name.
 const rows = [["Default", {}], ["Hover", { "data-held": "hover" }], ["Selected", { selected: true }], ["Muted", { muted: true }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([name, state]) => tableRow([cell(name), cell("Rotate the signing keys"), cell(noa()), mutedCell("35 min ago"), numberCell("12")], state));
-// groupIcon is a status's icon before a group's name, which says its word.
-const groupIcon = (s) => statusIcon(s.tone, s.icon);
 const inReview = () => [groupIcon(issueStatuses.in_review), "In review", 2];
-// groups are the Table group as a row of a table, in each of its states.
-const groups = (columnCount) => [groupRow(...inReview(), columnCount, { open: true, toggle: () => null }), tableRow([cell("Open"), cell(noa())]), groupRow(personAvatar("Noa Levi"), "Noa Levi", 1, columnCount, { level: 2, open: true, toggle: () => null }), tableRow([cell("Second level"), cell(noa())]),
-  groupRow(groupIcon(issueStatuses.delivered), "Delivered", 14, columnCount, { open: false, toggle: () => null }), groupRow(...inReview(), columnCount, { open: true, toggle: () => null, "data-held": "focus" }), tableRow([cell("Focus"), cell(noa())]),
-  groupRow(groupIcon(issueStatuses.delivered), "Delivered", 0, columnCount, { open: false, toggle: () => null })];
+
+// onPage is a Table on its page as a view of issues has it, holding bodies, columns after those of every such view.
+const onPage = (label, bodies, columns = [{ name: "Priority", width: "112px" }, { name: "Branch", width: "196px" }, { name: "Updated", time: true, width: "96px" }]) =>
+  table(label, [tickColumn, { name: "Issue", leastWidth: "240px" }, ...columns], bodies, { onPage: true, fixed: true, class: "specimens-wide" });
+// namesOnPage are its columns' names in each of their states.
+const namesOnPage = () => onPage("Names on its page", tableBody(), [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Dragging", { class: draggedColumnClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
+  .map(([name, state]) => ({ name, width: "120px", draggable: "true", resize: () => null, ...state })));
+// issueRow is a row of it, whose issue is named after the row's state.
+const issueRow = (subject, attrs = {}) => tableRow([tickCell(checkbox({ "aria-label": "Pick " + subject, checked: attrs.selected })), cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), subject, [blockedByMark({ blockedBy: ["KF-57"] }, { brief: true })]), { wide: true }),
+  menuCell(valueButton([icon("signal-high"), "High"], { size: "xs" })), cell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "feature/push-worker"), iconButton("copy", "Copy branch name feature/push-worker"))), timeCell("35 min ago")], attrs);
+const rowsOnPage = () => [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { selected: true }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
+  .map(([subject, state]) => issueRow(subject, state));
+// groupsOnPage are its Table group in each state, apart or in a tree, and what stands in the place of rows that load, or
+// that failed to.
+const groupsOnPage = (tree) => {
+  const group = (lead, name, count, more) => groupRow(lead, name, count, 5, { tree, toggle: () => null, ...more }), delivered = groupIcon(issueStatuses.delivered);
+  return [tableBody(group(...inReview(), { open: true })), ...(tree ? [tableBody([group(personAvatar("Noa Levi"), "Noa Levi", 1, { level: 2, open: true }), issueRow("Second level")])] : [tableBody([group(...inReview(), { open: true, "data-held": "focus" }), issueRow("Focus")])]),
+    tableBody(group(delivered, "Delivered", 14, { open: false })), tableBody(group(delivered, "Pointed at", 14, { open: false, "data-held": "hover" })), tableBody(group(delivered, "Nothing in it", 0, { open: false })),
+    ...(tree ? [] : [tableBody([group(...inReview(), { open: true }), noteRow("loader-circle", "Loading 2 issues", 5)]), tableBody([group(...inReview(), { open: true }), noteRow("circle-x", ["These issues didn’t load. Cobranch doesn’t answer.", ghostButton("Try again", { size: "xs" })], 5, { failed: true })])])];
+};
 
 // dataSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const dataSpecimens = (section) => [
@@ -116,11 +136,14 @@ export const dataSpecimens = (section) => [
       ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
       ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
       .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), card({ class: "specimens-ground specimens-card" }, drawn))))),
-  section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. A group heads the rows that share a value, over a table of its own or as a row that opens and closes them. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
-    [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), menuCell(), actionsCell()"], ["Table group", "groupHead(), groupRow()"]],
+  section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
+    [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), timeCell(), menuCell(), tickCell(), actionsCell()"]],
     repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
     card({ title: "By repository", meta: "this month", class: "specimens-wide" }, repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),
     table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" }),
-    groupHead(...inReview()), table("Groups", ["Group", "Assignee"], tableBody(groups(2)), { class: "specimens-wide" })),
+    groupHead(...inReview())),
+  section("Tables on their page", "A table that is what its page is for, such as a view's issues, lies on the page itself: no ground, and no line between rows. The row pointed at gets a ground, and shows what it offers: a box that picks it, and Copy beside its branch. A picked one keeps an outline. A column's name is dragged to move it, and its edge to size it. A group's name opens and closes its rows, and in a tree an arrow says which. In the place of rows that load, or that didn't, a line says so. On a phone it is a list of two lines a row.",
+    [["Table names on its page", "table(…, { onPage: true })"], ["Table row on its page", "tableRow(), noteRow()"], ["Table group on its page", "groupRow()"]],
+    namesOnPage(), onPage("Rows on its page", tableBody(rowsOnPage())), onPage("Groups apart", groupsOnPage(false)), onPage("Groups in a tree", groupsOnPage(true))),
 ];

@@ -77,7 +77,7 @@ test("paper keeps no room for the shell", () => {
 
 test("what scrolls on a screen is whole on paper", () => {
   const whole = printed.filter(({ declarations }) => declarations.overflow === "visible").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(whole.sort(), [".code-lines", ".delivery-roots > nav", ".diff-lines", ".document-table", ".issues-board", ".issues-groups", ".message-body pre", ".message-body table", ".table", ".terminal-answer", ":where(.document) pre"]);
+  assert.deepEqual(whole.sort(), [".code-lines", ".delivery-roots > nav", ".diff-lines", ".document-table", ".issues-board", ".message-body pre", ".message-body table", ".table", ".terminal-answer", ":where(.document) pre"]);
 });
 
 test("a board is as high on paper as its cards, wherever a screen gives it a height", () => {

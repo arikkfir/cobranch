@@ -3,7 +3,8 @@
 // open issues narrows the list to them. On a phone the sentence is brief, and quick choices beside it narrow the list
 // instead. This module draws nothing, so its tests run in Node (web/console/tests/issuesentences.test.js).
 
-import { capitalized } from "../format.js";
+import { capitalized, since } from "../format.js";
+import { agentStateOf, agentStates } from "../issueviews.js";
 import { closedStatuses } from "../statusicons.js";
 import { inWords, opening } from "./words.js";
 
@@ -88,3 +89,17 @@ export const offeredChoices = (filter) => quickChoices.filter(({ property, value
 // same property too, so that it leaves none of the issues that filter leaves out. It is null for a filter whose issues meet
 // any of its conditions, which nothing narrows.
 export const chosenFilter = ({ match, conditions }, choice) => (match === "any" && conditions.length ? null : { match: "all", conditions: [...conditions, asked(choice)] });
+
+// agentNeeds are what a person is asked for by the agent of an issue that waits for one, by what its work says it needs.
+const agentNeeds = { approval: "’s plan waits for a yes", answer: " asks a question", resume: " stopped" };
+
+// issueStanding is what a phone's list says of issue beside its identifier, and its tone: what holds it, else what its
+// agent does or waits for, else when it last changed.
+export function issueStanding({ blockedBy, drive, assignee, updatedAt }) {
+  const [first, ...others] = blockedBy || [];
+  if (first) return { words: "Blocked by " + first + (others.length ? " +" + others.length : ""), tone: "danger" };
+  const state = agentStateOf(drive);
+  if (!state) return { words: since(updatedAt), tone: "neutral" };
+  const name = assignee?.displayName ?? "Its agent";
+  return { words: name + (state === "needs_you" ? agentNeeds[drive.needs] ?? " waits for a person" : " is " + agentStates[state].word.toLowerCase()), tone: agentStates[state].tone };
+}

@@ -200,7 +200,7 @@ function groupPanel(v) {
   if (board) return [formField("Columns", first), formField("Lanes", second)];
   const empty = switchControl({ checked: v.shown.emptyGroupsShown, onchange: () => change(v, { ...v.shown, emptyGroupsShown: empty.checked }) });
   return [formField("Group by", first), formField("Then by", second),
-    groupField("Draw groups as", segmentedControl("Draw groups as", [{ value: "grids", words: "Separate grids" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
+    groupField("Draw groups as", segmentedControl("Draw groups as", [{ value: "grids", words: "Sections" }, { value: "tree", words: "One tree" }], v.shown.groupLayout, (groupLayout) => change(v, { ...v.shown, groupLayout }), { size: "s" })),
     option(empty, "Show empty groups")];
 }
 

@@ -46,6 +46,16 @@ export const issueStatusIcon = (s, opts) => (s ? statusIcon(s.tone, s.icon, s.wo
 // word when it has one.
 export const branchStatusIcon = (s, opts) => statusIcon(s.tone, "git-branch", s.word, opts);
 
+// branchStages are how far a branch of an issue got, as the issue says it: a word, and the tone of its icon.
+export const branchStages = {
+  active: { word: "In progress", tone: "info" }, reviewed: { word: "Reviewed", tone: "success" }, merged: { word: "Merged", tone: "merged" },
+  delivered: { word: "Delivered", tone: "merged" }, abandoned: { word: "Abandoned", tone: "neutral" },
+};
+
+// branchStageIcon is the icon of b, a branch as a list of issues says it. The list says when it gets further, so the page
+// follows no list of its repository's branches for it, as branchIcon does: a view's issues may be of many repositories.
+export const branchStageIcon = (b, opts) => branchStatusIcon(branchStages[b.stage], opts);
+
 // shownStatuses holds each status the page read of an issue or a branch it shows a live icon of, by the icon's key.
 // An issue the list doesn't hold, gone or hidden from the viewer, holds null. A branch it doesn't hold holds
 // archivedBranch, since a branch leaves the list once it is archived.

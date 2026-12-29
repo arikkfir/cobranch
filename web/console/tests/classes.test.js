@@ -197,8 +197,8 @@ function drawnConversation() {
     asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks)];
 }
 function drawnData() {
-  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table,
-    tableBody, tableRow } = data;
+  const { actionsCell, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, shareMeter, table,
+    tableBody, tableRow, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "failed", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   return [...["large", "medium", "vertical", "mini"].map((size) => lineOfStops("Steps", states, { size })),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]),
@@ -207,7 +207,8 @@ function drawnData() {
     bars("Commits", "3", "in 2 days", [[1, 0], [1, 1]].map((amounts) => ({ name: "Today", amounts, says: "Some" })), { stack: [{ tone: "inverse", words: "2 by people" }, { tone: "ai", words: "1 by agents", agent: true }] }),
     table("Runs", [{ name: "Spend", sorted: "descending", sort() {}, resize() {} }], tableBody([tableRow([], { selected: true }), tableRow([], { muted: true }), ...[draggedRowClass, ...Object.values(dropLineClasses)].map((state) => tableRow([], { class: state }))]), { fixed: true, cut: true }),
     ...[actionsCell, codeCell, menuCell, mutedCell, numberCell].map((build) => build("")), cell([cellNothing(), cellLines("api", "Serves"), cellLed("", "Builder"), cellIssue([], "KF-42", "Show pushes"), cellBranch("main"), cellTags([])], { wide: true, cut: true }),
-    groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, open: true, toggle() {} })];
+    groupHead(null, "In review", 2), groupRow(null, "Noa", 1, 3, { level: 2, tree: true, open: true, toggle() {} }),
+    table("Issues", [tickColumn, { name: "Updated", time: true, class: draggedColumnClass, draggable: "true", resize() {} }], tableBody([groupRow(null, "Noa", 1, 2, { open: false, toggle() {} }), tableRow([tickCell(checkbox({})), timeCell("Now"), menuCell(actions.valueButton("High", { size: "xs" })), cell(cellBranch("main", actions.iconButton("copy", "Copy"))), cell(cellLed(statusIcon("danger", "bot"), personAvatar("Noa Levi")))]), noteRow("bot", cellSays("danger", "Blocked"), 2, { failed: true })]), { onPage: true })];
 }
 function drawnOverlays() {
   const { dialog, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, tooltip } = overlay;
@@ -227,7 +228,7 @@ function drawnShell() {
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, []],
-  ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css"]],
+  ["ui/containers.css", drawnContainers, ["ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");

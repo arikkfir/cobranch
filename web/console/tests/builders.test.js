@@ -48,9 +48,9 @@ const drawn = [
   ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
   ["numberedSteps", "(?!)", "steps"], ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
   ["figure", "figure-(?:label|line|value|note)", "figure"], ["bars", "bars-(?:days?|plot|part(?:-[a-z]+)?|axis|legend|key(?:-agent)?|lone(?:-value)?)", "bars"],
-  ["table", "table-(?:fixed|sorted|sort|resize)", "table"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
+  ["table", "table-(?:fixed|on-page|sorted|sort|resize)|column-dragging", "table"], ["noteRow", "table-note(?:-failed)?"], ["timeCell", "cell-time"], ["tickCell", "cell-tick"], ["cellSays", "cell-says"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
   ["cellNothing", "cell-unassigned"], ["cellLines", "cell-line(?:s|-more)?"], ["cellLed", "cell-led"], ["cellIssue", "cell-issue(?:-subject)?"], ["cellBranch", "cell-branch"], ["cellTags", "cell-tags"],
-  ["groupHead", "table-group-(?:header|label|count)"], ["groupRow", "table-group-(?:row(?:-level-2)?|toggle)"],
+  ["groupHead", "table-group-(?:header|label|count)"], ["groupRow", "table-group-(?:row(?:-in-tree|-level-2)?|toggle|note|hint)"],
   ["documentFrame", "document-(?:frame|on-canvas|change|old|new|table)", "document"], ["diagram", "diagram(?:-(?:shrunk|error))?"],
 ].map(([builder, classes, whole]) => ({ builder, classes: new RegExp("[\"'`\\s](?:" + classes + ")[\\s\"'`]"), whole: whole && new RegExp("\\bclass(?:Name)?\\s*[:=][^,;}\\n]*[\"'`\\s]" + whole + "[\\s\"'`]") }));
 

@@ -36,7 +36,7 @@ const choices = { members: [{ userID: "u1", displayName: "Alice" }], agents: [],
   epics: [{ number: 7, identifier: "ACME-7", title: "Billing", open: true }, { number: 3, identifier: "ACME-3", title: "Dark mode", open: false }],
   repositories: [{ id: "r1", slug: "website", viewerPermissions: [], summary: { icon: "app-window" } }, { id: "r2", slug: "infra", viewerPermissions: [], summary: {} }] };
 const org = { id: "o1", slug: "acme" };
-const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null,
+const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null, branches: [],
   repository: null, labels: [], createdAt: "2026-12-01T10:00:00Z", version: 1 };
 // factsOf are the issue's Facts by their label, for a viewer who holds permissions.
 const factsOf = (permissions, changes = {}, { repositories = choices.repositories } = {}) => {
@@ -198,19 +198,47 @@ test("an issue's key opens its page, and nothing else of its row or card does", 
 test("a table's row and a board's card say where the issue's agent stands", async (t) => {
   const layouts = { "table's row": issueRow, "board's card": issueCard };
   const cases = [
-    { name: "no agent", drive: undefined, state: [], needsYou: 0 },
-    { name: "one that writes its plan", drive: { state: "planning", paused: false }, state: ["Planning"], needsYou: 0 },
-    { name: "one that waits for a person", drive: { state: "needs_you", needs: "approval", paused: false }, state: ["Needs you"], needsYou: 1 },
-    { name: "one that waited when it was paused", drive: { state: "needs_you", needs: "approval", paused: true }, state: ["Paused"], needsYou: 0 },
+    { name: "no agent", drive: undefined, state: [], title: null },
+    { name: "one that writes its plan", drive: { state: "planning", paused: false }, state: ["Planning"], title: "Its agent writes a plan" },
+    { name: "one that waits for a person", drive: { state: "needs_you", needs: "approval", paused: false }, state: ["Needs you"], title: "Its agent waits for a person" },
+    { name: "one that waited when it was paused", drive: { state: "needs_you", needs: "approval", paused: true }, state: ["Paused"], title: "Its agent is paused" },
+    { name: "one whose work ended", drive: { state: "ended", paused: false }, state: [], title: null },
   ];
   for (const c of cases) {
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + ": " + c.name, () => {
-        const shows = (properties) => all(draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive }));
-        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("status-word ")).map((x) => x.textContent), c.state, "property Agent");
-        assert.equal(shows([]).filter((x) => x.getAttribute("title") === "Its agent waits for a person").length, c.needsYou, "the mark, whichever properties show");
+        const shows = (properties) => draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive });
+        const marks = (el) => el.querySelectorAll(".issue-mark").map((x) => [x.textContent, x.getAttribute("title")]);
+        const shown = shows(["agent"]), said = shown.querySelectorAll(".status-word, .cell-led").map((x) => x.textContent);
+        assert.deepEqual([said, marks(shown)], [c.state, []], "property Agent, which says it alone");
+        assert.deepEqual(marks(shows([])), c.state.map((word) => [word, c.title]), "a mark, without it");
       });
     }
+  }
+});
+
+test("a table's row says which epic an issue is in, and what blocks it, where no column does", async (t) => {
+  const held = { ...issue, epic: { number: 7, identifier: "ACME-7", title: "Billing" }, blockedBy: ["ACME-5", "ACME-6"], drive: { state: "working" } };
+  const cases = [
+    { name: "no column does", properties: ["blocked_by"], epics: ["In epic ACME-7 Billing"], marks: ["Blocked", "Working"], status: true },
+    { name: "columns do", properties: ["epic", "agent", "status"], epics: [], marks: [], status: false },
+    { name: "on the epic's page", epic: { number: 7 }, sort: [], properties: ["identifier"], epics: [], marks: ["Working"], status: true },
+  ];
+  for (const { name, epic, sort, properties, epics, marks, status } of cases) {
+    await t.test(name, () => {
+      const [, cell] = issueRow({ org, choices, epic, shown: { properties, sort }, can: () => true }, held).children;
+      assert.deepEqual([cell.querySelectorAll(".issue-epic-link").map((x) => x.getAttribute("title")), cell.querySelectorAll(".issue-mark").map((x) => x.textContent), Boolean(cell.querySelector(".status-icon"))], [epics, marks, status]);
+    });
+  }
+});
+
+test("a table's cells say what an issue lacks", async (t) => {
+  const cases = [
+    { property: "assignee", want: "Unassigned" }, { property: "branches", want: "No branch yet" }, { property: "branches", of: { kind: "epic" }, want: "–" }, { property: "agent", want: "–" },
+    { property: "closed", want: "–" }, { property: "priority", of: { priority: "none" }, want: "No priority" }, { property: "estimate", of: { estimate: "none" }, want: "–" },
+  ];
+  for (const { property, of, want } of cases) {
+    await t.test(property + (of ? " " + Object.values(of) : ""), () => assert.equal(cellOf({ org, choices, shown: { properties: [property] }, can: () => true }, { ...issue, ...of }, property).textContent, want));
   }
 });
 
@@ -241,6 +269,7 @@ test("an epic shows its icon and its progress where an issue shows its epic", as
         assert.equal(els.some((x) => x.className.includes("epic-icon")), c.icon);
         assert.equal(els.find((x) => x.className === "meter-bar")?.getAttribute("style"), c.width);
         if (c.says) assert.ok(els[0].textContent.includes(c.says), els[0].textContent);
+        assert.equal(els.some((x) => x.className === "issue-epic-link"), false);
       });
     }
   }

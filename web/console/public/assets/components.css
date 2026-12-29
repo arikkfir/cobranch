@@ -70,16 +70,26 @@
 .diff-thread-writing .code-marks > .code-marks-span { background: var(--color-bg-sunken); }
 
 /* An issue's links and marks, in a Table cell Kind=Issue (ui/data.css), at the head of its card and beside its title. An
-   epic's icon (.epic-icon), before its key wherever it is listed, is muted as the key is. */
-:is(.issue-card-head, .issue-marks) > .epic-icon { color: var(--color-fg-muted); }
-:is(.cell-issue, .issue-card-head, .issue-marks) > .issue-key-link { flex: none; color: var(--color-fg-muted); text-decoration: none; }
-.cell-issue > .issue-key-link { color: var(--color-fg-subtle); }
+   epic's icon (.epic-icon), before its key wherever it is listed, is muted. */
+:is(.cell-issue, .issue-card-head, .issue-marks, .cell-line-more) > .epic-icon { color: var(--color-fg-muted); }
+.cell-line-more > .epic-icon { margin-right: var(--space-4); }
+.cell-line-more > .epic-icon svg { width: var(--space-14); height: var(--space-14); }
+/* The epic that an issue of a table is in, by its icon alone. */
+.issue-epic-link { flex: none; line-height: 0; }
+.issue-epic-link > .icon { color: var(--color-fg-subtle); }
+.issue-epic-link > .icon svg { width: var(--space-14); height: var(--space-14); }
+.issue-epic-link:is(:hover, :focus-visible) > .icon { color: var(--color-fg-default); }
+.issue-size { font: var(--text-small-medium); }
+:is(.cell-issue, .cell-line-more, .issue-card-head, .issue-marks) > .issue-key-link { flex: none; color: var(--color-fg-muted); text-decoration: none; }
+:is(.cell-issue, .cell-line-more) > .issue-key-link { color: var(--color-fg-subtle); }
 .issue-key-link > code { color: inherit; font: var(--text-code-small-regular); white-space: nowrap; }
-:is(.cell-issue, .issue-card-head, .issue-marks) > .issue-key-link:is(:hover, :focus-visible) { text-decoration: underline; }
+:is(.cell-issue, .cell-line-more, .issue-card-head, .issue-marks) > .issue-key-link:is(:hover, :focus-visible) { text-decoration: underline; }
 /* In a card or a narrow column, the Blocked by mark's words are cut before the subject line is, and the issue it names never. */
 :is(.cell-issue, .issue-card-head) > .issue-mark { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 :is(.cell-issue, .issue-card-head) > .issue-mark > :not(.issue-mark-words) { flex: none; }
 .issue-mark-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Of two marks in a table, the first is its icon alone, so that the subject line keeps its room. */
+.cell-issue > .issue-mark:has(+ .issue-mark) > .issue-mark-words { display: none; }
 @container issue-cell (width < 16rem) {
   .cell-issue > .issue-mark { flex: none; }
   .cell-issue > .issue-mark > .issue-mark-words { display: none; }

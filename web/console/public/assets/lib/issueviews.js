@@ -7,13 +7,13 @@
 import { issueStatuses } from "./statusicons.js";
 import { plainSubject } from "./subjectline.js";
 
-// The priorities, most urgent first, as a priority group's rank orders them.
+// The priorities, most urgent first, as a priority group's rank orders them, with the tone of an icon that isn't ink.
 export const issuePriorities = {
-  urgent: { word: "Urgent", icon: "triangle-alert", rank: "1" },
+  urgent: { word: "Urgent", icon: "triangle-alert", tone: "danger", rank: "1" },
   high: { word: "High", icon: "signal-high", rank: "2" },
   medium: { word: "Medium", icon: "signal-medium", rank: "3" },
   low: { word: "Low", icon: "signal-low", rank: "4" },
-  none: { word: "No priority", icon: "minus" },
+  none: { word: "No priority", icon: "minus", tone: "neutral" },
 };
 // The estimates, smallest first, which the Console calls sizes: a size, not a number. A cell shows a dash for none.
 export const issueEstimates = {
@@ -24,13 +24,13 @@ export const issueEstimates = {
 export const issueKinds = { issue: { word: "Issue", icon: "circle-dot" }, epic: { word: "Epic", icon: "boxes" } };
 
 // agentStates are where the agent an issue is assigned to stands with it, most in need of a person first, each with its word,
-// its icon and its tone, and the state its avatar shows (lib/ui/people.js agentAvatar).
+// what that means in a line, its icon and its tone, and the state its avatar shows (lib/ui/people.js agentAvatar).
 export const agentStates = {
-  needs_you: { word: "Needs you", icon: "hand", tone: "warning", avatarState: "present", rank: "1" },
-  planning: { word: "Planning", icon: "loader-circle", tone: "ai", avatarState: "working", rank: "2" },
-  working: { word: "Working", icon: "loader-circle", tone: "ai", avatarState: "working", rank: "3" },
-  asleep: { word: "Asleep", icon: "circle", tone: "neutral", avatarState: "free", rank: "4" },
-  paused: { word: "Paused", icon: "circle-pause", tone: "neutral", avatarState: "free", rank: "5" },
+  needs_you: { word: "Needs you", says: "Its agent waits for a person", icon: "user", tone: "warning", avatarState: "present", rank: "1" },
+  planning: { word: "Planning", says: "Its agent writes a plan", icon: "list-checks", tone: "ai", avatarState: "working", rank: "2" },
+  working: { word: "Working", says: "Its agent works on it", icon: "bot", tone: "ai", avatarState: "working", rank: "3" },
+  asleep: { word: "Asleep", says: "Its agent waits for something to happen", icon: "moon", tone: "neutral", avatarState: "free", rank: "4" },
+  paused: { word: "Paused", says: "Its agent is paused", icon: "circle-pause", tone: "neutral", avatarState: "free", rank: "5" },
 };
 // agentStateOf is the state among agentStates of an agent's work on an issue, as the issue or the work itself (its drive)
 // says it: paused hides where it stands; null without one, or once it ended.
@@ -65,8 +65,8 @@ export const filterProperties = ["identifier", "kind", "status", "priority", "es
 export const laneProperties = ["agent", "creator"];
 // columnWidths are each column's width in pixels as the design system draws it, until the viewer resizes it. The Issue
 // column takes the width the others leave.
-export const columnWidths = { status: 136, priority: 120, estimate: 92, assignee: 150, agent: 116, creator: 150, labels: 124, epic: 206, progress: 160, repository: 120,
-  branches: 220, created: 100, updated: 100, closed: 100 };
+export const columnWidths = { status: 128, priority: 112, estimate: 44, assignee: 136, agent: 116, creator: 136, labels: 108, epic: 196, progress: 148, repository: 120,
+  branches: 196, created: 80, updated: 80, closed: 80 };
 // alikeProperties are the properties that every issue of a list has alike, so the list neither shows nor offers them: the
 // repository on a repository's tab, and on an epic's page the epic, the kind and the progress, which only an epic has.
 export const alikeProperties = ({ repository, epic }) => [...(repository ? ["repository"] : []), ...(epic ? ["epic", "kind", "progress"] : [])];
@@ -115,7 +115,7 @@ export const boardGrouping = ([first, second]) => (laneProperties.includes(first
   : [first || "status", ...(second ? [second] : [])]);
 
 // savedDefinition is a view's definition as its table or its board draws it, with the API's defaults in place of what it
-// leaves out: a table, every issue, no grouping, newest first, the default properties, separate grids, no empty groups. Each condition
+// leaves out: a table, every issue, no grouping, newest first, the default properties, sections, no empty groups. Each condition
 // holds its property, operator and values in that order, as conditionOf and filterOf make them, so that the same
 // condition compares equal wherever it came from.
 export function savedDefinition(view) {

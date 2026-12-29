@@ -130,6 +130,16 @@ test("a layout that the page shows a while after its first read follows its coun
   stopGroups(t);
 });
 
+// The page then fails, which its viewer sees and the check of every page too (tools/shots/check.js).
+test("an issue that the layout can't draw is no read that failed", async () => {
+  fakeAPI([{ number: 1 }]);
+  const failures = [];
+  const { t } = layoutOf({ fail: (err) => failures.push(err), itemOf() { throw new TypeError("It has no stage."); } });
+  await assert.rejects(showGroups(t, shown, ""), /It has no stage/);
+  assert.deepEqual([failures, [...t.leaves.values()].map((leaf) => leaf.failure)], [[], [null]]);
+  stopGroups(t);
+});
+
 test("isOpen", async (t) => {
   const cases = [
     { name: "a group with issues", count: 1, values: ["todo"], closed: [], want: true },

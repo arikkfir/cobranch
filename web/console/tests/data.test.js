@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
-  tableRow } from "../public/assets/lib/ui/data.js";
+import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, noteRow, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
+  tableRow, tickCell, tickColumn, timeCell } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
 const markupOf = (el) => el.outerHTML.replace(/ style="--spin-phase[^"]*"/g, "");
@@ -101,20 +101,32 @@ for (const { name, drawn, markup } of [
   { name: "a branch in a cell", drawn: cellBranch(icon("git-branch"), "main"), markup: `<span class="cell-branch">${glyph("git-branch")}main</span>` },
   { name: "tags in a cell", drawn: cellTags(["bug", "api"]), markup: `<span class="cell-tags">bugapi</span>` },
   { name: "a Table group over a table of its own", drawn: groupHead(icon("eye"), "In review", 2, { class: "board-head" }), markup: `<div class="table-group-header board-head">${groupMarkup("In review", 2, glyph("eye"))}</div>` },
-  { name: "a Table group as a row, open", drawn: groupRow(null, "In review", 2, 3, { open: true, toggle() {}, "data-key": "in_review" }),
-    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="true" data-key="in_review">${glyph("chevron-down")}${groupMarkup("In review", 2)}</button></td></tr>` },
-  { name: "a Table group inside another, closed", drawn: groupRow(null, "Noa", 1, 3, { level: 2, open: false, toggle() {} }),
-    markup: `<tr class="table-group-row table-group-row-level-2"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false">${glyph("chevron-right")}${groupMarkup("Noa", 1)}</button></td></tr>` },
-  { name: "a Table group without rows, which can't open", drawn: groupRow(null, "Todo", 0, 3, { open: false, toggle() {} }),
-    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false" disabled>${glyph("chevron-right")}${groupMarkup("Todo", 0)}</button></td></tr>` },
+  { name: "a Table group on its page, open", drawn: groupRow(icon("eye"), "In review", 2, 3, { open: true, toggle() {}, "data-key": "in_review" }),
+    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="true" data-key="in_review">${groupMarkup("In review", 2, glyph("eye"))}</button></td></tr>` },
+  { name: "a closed one", drawn: groupRow(null, "Delivered", 14, 3, { open: false, toggle() {} }),
+    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false">${groupMarkup("Delivered", 14)} <span class="table-group-note">\u00b7 closed<span class="table-group-hint">, click to open</span></span></button></td></tr>` },
+  { name: "one without rows, which can't open", drawn: groupRow(null, "Todo", 0, 3, { open: false, toggle() {} }),
+    markup: `<tr class="table-group-row"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false" disabled>${groupMarkup("Todo", 0)}</button></td></tr>` },
+  { name: "one in a tree, open", drawn: groupRow(null, "In review", 2, 3, { tree: true, open: true, toggle() {} }),
+    markup: `<tr class="table-group-row table-group-row-in-tree"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="true">${glyph("chevron-down")}${groupMarkup("In review", 2)}</button></td></tr>` },
+  { name: "one inside another, closed", drawn: groupRow(null, "Noa", 1, 3, { level: 2, tree: true, open: false, toggle() {} }),
+    markup: `<tr class="table-group-row table-group-row-in-tree table-group-row-level-2"><td colspan="3"><button class="table-group-toggle" type="button" aria-expanded="false">${glyph("chevron-right")}${groupMarkup("Noa", 1)}</button></td></tr>` },
+  { name: "a line in the place of rows that load", drawn: noteRow("eye", "Loading 2 issues", 3), markup: `<tr><td colspan="3"><div class="table-note">${glyph("eye")}Loading 2 issues</div></td></tr>` },
+  { name: "a line in the place of rows that didn't load", drawn: noteRow("eye", ["They didn’t load."], 3, { failed: true }), markup: `<tr><td colspan="3"><div class="table-note table-note-failed">${glyph("eye")}They didn’t load.</div></td></tr>` },
+  { name: "when something happened", drawn: timeCell("2 min ago"), markup: `<td class="cell-time">2 min ago</td>` },
+  { name: "the box that picks a row", drawn: tickCell("box"), markup: `<td class="cell-tick"><label>box</label></td>` },
+  { name: "how a row stands, on its second line", drawn: cellSays("danger", "Blocked by KF-57"), markup: `<span class="cell-says tone-danger">Blocked by KF-57</span>` },
+  { name: "a Table on its page, as wide as its columns at least", drawn: table("Issues", [tickColumn, { name: "Issue", leastWidth: "240px" }, { name: "Updated", time: true, width: "80px" }], tableBody(), { onPage: true, fixed: true }),
+    markup: `<div class="table table-on-page table-fixed"><table aria-label="Issues" style="min-width: calc(calc(var(--space-16) + var(--space-28)) + 240px + 80px)"><colgroup><col style="width: calc(var(--space-16) + var(--space-28))"></col><col></col><col style="width: 80px"></col></colgroup>` +
+      `<thead><tr><th aria-label="Picked"></th><th>Issue</th><th class="cell-time">Updated</th></tr></thead><tbody></tbody></table></div>` },
 ]) test(name, () => assert.equal(markupOf(drawn), markup));
 
-test("a press anywhere on a group's row opens or closes it, unless it has no rows", () => {
-  for (const { count, want } of [{ count: 2, want: 1 }, { count: 0, want: 0 }]) {
-    let pressCount = 0;
-    groupRow(null, "In review", count, 3, { open: false, toggle: () => pressCount++ }).click();
-    assert.equal(pressCount, want, count + " rows");
-  }
+test("a press on a group's name opens or closes it, and one beside it does nothing", () => {
+  let pressCount = 0;
+  const row = groupRow(null, "In review", 2, 3, { open: false, toggle: () => pressCount++ });
+  row.click();
+  row.querySelector("button").click();
+  assert.equal(pressCount, 1);
 });
 
 test("a column hears the press that sorts it, and the one on the edge that sizes it", () => {
