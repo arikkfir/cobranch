@@ -63,7 +63,8 @@ export function replaceKeeping(el, nodes) {
   const replace = Object.getPrototypeOf(el).replaceChildren;
   const before = [...el.childNodes];
   const top = scrollTop();
-  const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), el.ownerDocument.activeElement);
+  const active = el.ownerDocument.activeElement;
+  const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), active);
   for (const [now, height] of state.sized) now.style.height = height;
   if (state.kept.length && typeof el.moveBefore === "function") {
     el.append(...nodes);
@@ -77,6 +78,9 @@ export function replaceKeeping(el, nodes) {
     replace.call(el, ...nodes);
   }
   for (const [now, partTop, partLeft] of state.scrolled) Object.assign(now, { scrollTop: partTop, scrollLeft: partLeft });
-  if (state.focused && state.focused.isConnected) state.focused.focus({ preventScroll: true });
+  if (state.focused && state.focused.isConnected) {
+    if (active.tabIndex < 0) state.focused.tabIndex = -1; // a heading takes the focus from code alone (lib/layout.js)
+    state.focused.focus({ preventScroll: true });
+  }
   if (el.isConnected && before.length) setScrollTop(top);
 }

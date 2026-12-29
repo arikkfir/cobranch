@@ -93,6 +93,13 @@ test("the focus after a move", async (t) => {
       assert.deepEqual([document.activeElement.tagName ?? "BODY", focused()], [tagName, want]);
     });
   }
+  await t.test("stays on the heading that a page draws anew in the place of its own", () => {
+    press();
+    const main = frame({ org, can, crumbs: [{ label: "ACME-2" }], subject: null });
+    main.append(h("h1", {}, "Rotate the keys"));
+    main.replaceChildren(h("h1", {}, "Rotate every key"));
+    assert.deepEqual([focused(), document.activeElement.tabIndex], ["Rotate every key", -1], "a browser gives a heading the focus only with a tab index");
+  });
 });
 
 test("Skip to the page, the shell's first link, puts the focus on the page's heading, and leaves the address", () => {
