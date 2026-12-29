@@ -19,9 +19,10 @@ globalThis.setInterval = () => 0;
 const { h } = await import("../public/assets/lib/dom.js");
 const { drawAgain, followLists, keepingFilter } = await import("../public/assets/lib/live.js");
 const { mentionMenu } = await import("../public/assets/lib/mentionmenu.js");
-const { closeMenu, popover } = await import("../public/assets/lib/menu.js");
+const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { mentionsIn, principal } = await import("../public/assets/lib/principal.js");
 const { setAgents } = await import("../public/assets/lib/state.js");
+const { menu, menuItem } = await import("../public/assets/lib/ui/overlay.js");
 setAgents({ id: "o1", slug: "acme", name: "Acme" }, [{ id: "a1", name: "Builder", username: "builder" }], true);
 
 let sidebar, heading, main, pane;
@@ -46,7 +47,7 @@ async function passes(millis) {
 function menuOf(part, onClose) {
   const button = h("button");
   part.append(button);
-  popover(button, "start", () => [h("button", { class: "menu-item" })], "", onClose);
+  openOver(menu("More", menuItem("Rename")), button, { onClose });
   return closeMenu;
 }
 // writes types text in a text box in part, with the @ menu every Markdown text box has, and answers what clears it.

@@ -33,8 +33,8 @@
 @media (prefers-reduced-motion: reduce) { .icon-spin svg { animation: none; } }
 
 /* Disabled controls fade to 40% and take no clicks; keyboard focus shows Focus/Ring. */
-:is(.menu-item, .tab):is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
-:is(.menu-item, .tab):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.tab:is(:disabled, [aria-disabled="true"]) { opacity: 0.4; cursor: default; pointer-events: none; }
+.tab:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
 /* Inline code: text in backticks within written text (a chat message, a comment, a review), in Code/Regular on bg/sunken,
    space/4 either side, radius/md; never in a file's code view, where every line is code. A message's has it from
@@ -87,46 +87,6 @@
 .tab:hover { color: var(--color-fg-default); }
 .tab:is([aria-selected="true"], [aria-current="page"]) { border-bottom-color: var(--color-fg-default); color: var(--color-fg-default); }
 .tab-count { padding: 0 var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-caption-medium); }
-
-/* Menu and Menu item: secondary actions on Floating, each an icon, a label and an optional shortcut or
-   check, or a minus while it holds for only some of what the menu is about (Mixed); destructive items come last, after
-   a divider, in the danger tone. */
-.menu {
-  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); margin: 0;
-  border: 1px solid var(--color-border-default); border-radius: var(--radius-3xl);
-  background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
-}
-.menu-item {
-  display: flex; align-items: center; gap: var(--space-8); width: 100%;
-  height: var(--size-control-sm); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-lg);
-  background: none; color: var(--color-fg-default); font: var(--text-small-regular); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
-}
-.menu-item > .icon { color: var(--color-fg-muted); }
-.menu-item:hover { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
-.menu-item:hover > .icon { color: var(--color-fg-default); }
-.menu-item-danger, .menu-item-danger > .icon, .menu-item-danger:hover > .icon { color: var(--color-status-danger-fg); }
-.menu-item-danger:hover { background: var(--color-status-danger-bg); }
-.menu-key { margin-left: auto; }
-.menu-item[aria-checked="true"]::after {
-  content: ""; width: var(--size-icon-sm); height: var(--size-icon-sm); margin-left: auto; background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.menu-item[aria-checked="mixed"]::after {
-  content: ""; width: var(--size-icon-sm); height: var(--size-icon-sm); margin-left: auto; background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-/* A menu whose items name issues is at most a pane wide, and cuts a longer subject line. */
-.menu:has(> .menu-item .subject-line) { max-width: var(--pane-width); }
-.menu-item > span:has(> .subject-line) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.menu-divider { height: 1px; margin: var(--space-4) 0; border: 0; background: var(--color-border-default); }
-/* Menu heading: the title of a section of a menu's items, in Caption/Medium, fg/subtle. Menu note: a Caption under a
-   menu's items that says how they work, muted; it wraps. */
-.menu-heading { padding: var(--space-8) var(--space-8) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-medium); }
-.menu-note { margin: 0; padding: var(--space-4) var(--space-8) var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: normal; }
-/* Menu panel: a Menu that holds fields rather than items (selects, a segmented control, checkboxes), 12px inside and
-   12px apart. */
-.menu.menu-panel { gap: var(--space-12); padding: var(--space-12); }
-.menu-panel > .menu-note { padding: 0; }
 
 /* An issue's links and marks, in a Table cell Kind=Issue (ui/data.css), at the head of its card and beside its title. An
    epic's icon (.epic-icon), before its key wherever it is listed, is muted as the key is. */

@@ -1,6 +1,6 @@
 // Tests that a change reads: what a diff and a changed document write on a tint passes WCAG AA on it, light and dark,
-// whatever ground the tint is laid on, and each tint tells what happened to what stands on it; and that a code chip shows
-// on whatever holds it. The colours are those the stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
+// whatever ground the tint is laid on, and each tint tells what happened to what stands on it; that a code chip shows
+// on whatever holds it; and that what opens over a page reads whatever is under it. The colours are those the stylesheets give, as tokens.css has them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
@@ -29,7 +29,7 @@ function contrast(...colours) {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-const sheets = { containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")) };
+const sheets = { containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")) };
 
 // tokenOf is the token that a rule of sheet, by its selector, gives property; for one that inherits it, the token of
 // around, the rule of what the element stands in.
@@ -132,5 +132,37 @@ test("a code chip shows on the ground of what holds it, light and dark", async (
     await t.test(name, () => {
       for (const theme of [light, dark]) assert.notDeepEqual(colour(tokenOf(sheet, holder, "--fill-bg"), theme), colour(tokenOf(sheet, ...ground), theme));
     });
+  }
+});
+
+test("what opens over a page lies on an opaque ground, so that nothing beneath it shows through", async (t) => {
+  for (const holder of [".menu", ".popover"]) {
+    await t.test(holder, () => {
+      for (const theme of [light, dark]) assert.equal(colour(tokenOf("overlay", holder, "background"), theme)[3], 1);
+    });
+  }
+});
+
+test("the text of what opens over a page passes AA, on a row pointed at too", async (t) => {
+  const pointed = '.menu-item:is(:hover, :active, [aria-selected="true"]):not([aria-disabled="true"])', pointedDanger = '.menu-item-danger:is(:hover, :active):not([aria-disabled="true"])';
+  const cases = [
+    { name: "a menu's row", text: ".menu-item", holder: ".menu", on: [pointed] },
+    { name: "a row for what can't be undone", text: ".menu-item-danger", holder: ".menu", on: [pointedDanger] },
+    { name: "what a row ends in", text: ".menu-item-tail", holder: ".menu", on: [pointed] },
+    { name: "why a row can't be taken", text: ".menu-item-why", holder: ".menu" },
+    { name: "a menu's heading", text: ".menu-heading", holder: ".menu" },
+    { name: "a menu's note", text: ".menu-note", holder: ".menu" },
+    { name: "a popover", text: ".popover", holder: ".popover" },
+  ];
+  for (const { name, text, holder, on = [] } of cases) {
+    for (const [themeName, theme] of Object.entries({ light, dark })) {
+      await t.test(name + ", " + themeName, () => {
+        const ground = colour(tokenOf("overlay", holder, "background"), theme).slice(0, 3);
+        for (const under of [ground, ...on.map((selector) => laidOn(colour(tokenOf("overlay", selector, "background-color"), theme), ground))]) {
+          const ratio = contrast(laidOn(colour(tokenOf("overlay", text, "color"), theme), under), under);
+          assert.ok(ratio >= 4.5, "is " + ratio.toFixed(2) + " to 1");
+        }
+      });
+    }
   }
 });

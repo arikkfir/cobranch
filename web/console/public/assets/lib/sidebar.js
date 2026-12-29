@@ -12,7 +12,6 @@ import { logo, mark } from "./brand.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { watchLists } from "./live.js";
-import { popover } from "./menu.js";
 import { busyUntil, readStore } from "./reads.js";
 import { go } from "./router.js";
 import { base, me, orgs } from "./state.js";
@@ -20,6 +19,7 @@ import { issueStatusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { revealedRange, shownRange } from "./subwindow.js";
 import { iconButton } from "./ui/actions.js";
+import { menuButton, menuDivider, menuGroup, menuItem } from "./ui/overlay.js";
 import { agentAvatar } from "./ui/people.js";
 
 // subItemCount is how many sub items a section shows.
@@ -259,16 +259,11 @@ export const orgMark = (org) => h("span", { class: "app-org-mark", "aria-hidden"
 // place, as a row that opens nothing.
 function switcher(org) {
   if (!me) return h("div", { class: "app-org-switcher app-org-visited", title: org.name }, orgMark(org), h("span", { class: "app-org-name" }, org.name));
-  const button = h("button", { class: "app-org-switcher", type: "button", "aria-haspopup": "menu", "aria-label": "Switch organization", title: org.name },
+  const button = h("button", { class: "app-org-switcher", type: "button", "aria-label": "Switch organization", title: org.name },
     orgMark(org), h("span", { class: "app-org-name" }, org.name), icon("chevron-down"));
-  button.addEventListener("click", () => popover(button, "above", (close) => [
-    h("div", { class: "app-org-menu-heading", "aria-hidden": "true" }, "Switch organization"),
-    ...orgs.map((o) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(o.slug === org.slug),
-      onclick: () => { close(); if (o.slug !== org.slug) go("/" + o.slug); } }, h("span", {}, o.name))),
-    h("hr", { class: "menu-divider" }),
-    h("button", { class: "menu-item", type: "button", role: "menuitem", onclick: () => { close(); go("/new"); } }, icon("plus"), h("span", {}, "Create or join an organization")),
-  ], "app-org-menu"));
-  return button;
+  return menuButton(button, () => [
+    menuGroup("Switch organization", orgs.map((o) => menuItem(o.name, { checked: o.slug === org.slug, onclick: () => { if (o.slug !== org.slug) go("/" + o.slug); } }))),
+    menuDivider(), menuItem("Create or join an organization", { glyph: "plus", href: base + "new", "data-nav": "" })], { align: "above" });
 }
 
 // sidebar draws the sidebar of org, which the viewer may act in with can, where the page shown is the organization's

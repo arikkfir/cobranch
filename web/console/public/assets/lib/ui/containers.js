@@ -14,7 +14,7 @@ const classed = (component, layoutClass) => component + (layoutClass ? " " + lay
 // cutLine are the attributes of a line whose words are cut to its width. The pointer over one finds the whole of them in
 // its tooltip, which it has only while something of them is cut. A link in it that the keyboard reaches moves into its
 // view, whole, which a browser does only for one that is out of it altogether, and the line starts over once it leaves.
-const cutLine = {
+export const cutLine = {
   onpointerenter: ({ currentTarget: line }) => {
     if (line.scrollWidth > line.clientWidth) line.setAttribute("title", line.textContent);
     else line.removeAttribute("title");

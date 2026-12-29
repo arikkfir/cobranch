@@ -102,7 +102,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
       items[c.pick].click();
       assert.deepEqual(saved, [c.patch]);
       assert.equal(leadOf(button), drawing(c.icons[c.pick]));
-      assert.equal(button.ariaBusy, "true");
+      assert.equal(button.getAttribute("aria-busy"), "true");
     });
   }
 });

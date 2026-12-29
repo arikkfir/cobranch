@@ -1,134 +1,144 @@
-// Menus the shell opens from a button: the avatar menu, the organization switcher, the conversation's mode. One is
-// open at a time; it closes on a choice, a click outside, Escape, or a move to another page. A check menu (checkMenu,
-// opened by checkButton) stays open through its choices and saves them as it closes, unless Escape closed it.
+// The engine of what a button opens over the page and that goes away again: a Menu, a Popover, and what other families
+// open the same way, such as a Word panel. It says where such a thing stands, what the keys do in it and what closes it;
+// the builders say what it is and what it holds (lib/ui/overlay.js). One is open at a time.
 
-import { h } from "./dom.js";
-import { icon } from "./icons.js";
 import { showPopover } from "./popovers.js";
-import { valueButton } from "./ui/actions.js";
 
-let open = null; // the menu open now: { el, anchor, close }
+const gap = 4, edge = 8; // between what opens and what it opens from, and between it and the window's edges
+const restTimeout = 100, leaveTimeout = 200; // how long a mouse rests on a button that opens on a hover, and how long after it left the menu stays
 
-// closeMenu closes the menu open now, if any.
+let open = null; // what is open now: { el, anchor, close, focusWithin, hovered }
+
+// closeMenu closes what is open now, if anything.
 export function closeMenu() {
   if (open) open.close();
 }
 
-// popover opens a menu (B's .menu) under anchor, its start or end edge aligned with the anchor's (align "start" or
-// "end"), or above it, aligned with its start (align "above"), holding what build(close) returns, with the shell's
-// class for it, if any, or without the menu's own look where kind is null, for a panel that has its own (Word panel),
-// and answers it; the anchor's button opens it again once closed, and a second click on it
-// closes it (answering null). It reports itself to assistive technology through the anchor's aria-expanded. closed,
-// when given, runs once the menu closes, however it does, told whether Escape closed it. box, when given, is what the
-// menu stands by in place of the anchor, and is as wide as: the field that a button in it opens the menu for.
-export function popover(anchor, align, build, kind = "", onClose = null, box = null) {
-  const again = open && open.anchor === anchor;
+// place puts el by box, 4 under it, or over it with align above, and on the other side where only that has the room; its
+// start is at box's start, or its end at box's end with align end, within the window. It is at most as high as its room.
+export function place(el, box, align = "start") {
+  const { left, right, top, bottom } = box.getBoundingClientRect();
+  const height = el.scrollHeight + el.offsetHeight - el.clientHeight;
+  const rooms = { over: top - gap - edge, under: window.innerHeight - bottom - gap - edge };
+  const [side, other] = align === "above" ? ["over", "under"] : ["under", "over"];
+  const isOver = (height > rooms[side] && rooms[other] > rooms[side] ? other : side) === "over";
+  const last = document.documentElement.clientWidth - edge - el.offsetWidth;
+  Object.assign(el.style, { left: Math.round(Math.max(edge, Math.min(last, align === "end" ? right - el.offsetWidth : left))) + "px",
+    top: isOver ? "auto" : Math.round(bottom + gap) + "px", bottom: isOver ? Math.round(window.innerHeight - top + gap) + "px" : "auto", maxHeight: Math.floor(isOver ? rooms.over : rooms.under) + "px" });
+}
+
+// rowsOf are what the arrows move through in el: the rows of a menu, those that are locked too, the values that a panel
+// has checked, and the segments of a control in either.
+const rowsOf = (el) => [...el.querySelectorAll("[role^=menuitem], [role=checkbox], .segment")];
+const fields = "select, input, textarea";
+const stops = "a[href], button, select, input, textarea";
+
+// openOver opens el, a Menu or a panel, from anchor, a button, by which it stands (place), or by box and as wide as it,
+// when given. focusOn is which of its rows takes the focus, first or last, a panel's first field in either case, or none
+// for one that opened under a resting mouse. onClose hears it close, however it does, told whether Escape closed it.
+export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null } = {}) {
   closeMenu();
-  if (again) return null;
-  const el = h("div", kind === null ? { class: "app-popover", role: "dialog" } : { class: ("menu app-popover " + kind).trim(), role: "menu" });
+  const listening = new AbortController();
+  const listen = (target, type, heard) => target.addEventListener(type, heard, { capture: true, signal: listening.signal });
+  const holds = (target) => el.contains(target) || anchor.contains(target);
   const close = (escaped = false) => {
-    if (!open || open.el !== el) return;
+    if (open?.el !== el) return;
     open = null;
+    listening.abort();
     el.remove();
     anchor.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", outside, true);
-    document.removeEventListener("keydown", keys, true);
-    if (onClose) onClose(escaped === true);
+    onClose?.(escaped);
   };
-  const outside = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) close(); };
-  const items = () => [...el.querySelectorAll(".menu-item:not([disabled]), .segment")];
-  const keys = (e) => {
-    if (e.key === "Escape") {
-      close(true);
-      anchor.focus();
-    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !document.activeElement?.closest("select, input, textarea")) {
-      // A panel's field keeps its arrows, which pick its option or move in its text.
-      e.preventDefault();
-      const all = items();
-      const at = all.indexOf(document.activeElement);
-      all[(at + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus();
-    }
+  const leave = (escaped) => {
+    const isFocusHere = holds(document.activeElement) || document.activeElement === document.body;
+    close(escaped);
+    if (isFocusHere) anchor.focus({ preventScroll: true });
   };
-  el.append(...build(close).flat(Infinity).filter(Boolean));
+  const focusWithin = (which) => ((which === "last" ? rowsOf(el).at(-1) : rowsOf(el)[0]) ?? el.querySelector(fields) ?? el.querySelector(stops) ?? el).focus({ preventScroll: true });
+  const stand = () => place(el, box || anchor, align);
+
   if (box) el.style.width = box.offsetWidth + "px";
   showPopover(el, anchor);
-  const r = (box || anchor).getBoundingClientRect();
-  el.style.top = Math.round(r.bottom + 4) + "px";
-  if (align === "end") el.style.right = Math.round(document.documentElement.clientWidth - r.right) + "px";
-  else el.style.left = Math.round(r.left) + "px";
-  // A menu that would leave the window on the right stops short of its edge, as the page's own content does.
-  if (align !== "end" && el.getBoundingClientRect().right > document.documentElement.clientWidth) el.style.left = Math.max(4, Math.round(document.documentElement.clientWidth - 24 - el.offsetWidth)) + "px";
-  // A menu that would leave the window opens above its button instead.
-  if (align === "above" || el.getBoundingClientRect().bottom > window.innerHeight) el.style.top = Math.max(4, Math.round(r.top - 4 - el.offsetHeight)) + "px";
-  open = { el, anchor, close };
+  stand();
+  open = { el, anchor, close, focusWithin, hovered: focusOn === "none" };
   anchor.setAttribute("aria-expanded", "true");
-  document.addEventListener("pointerdown", outside, true);
-  document.addEventListener("keydown", keys, true);
-  // A panel focuses its first field, a menu its first item.
-  (kind === null || el.classList.contains("menu-panel") ? el.querySelector("select, input, button") : items()[0])?.focus();
-  return el;
+  listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
+  listen(document, "focusin", (e) => { if (!holds(e.target)) close(); });
+  listen(document, "keydown", (e) => pressed(e, el, anchor, leave));
+  let leaving = 0;
+  listen(document, "pointerover", (e) => {
+    if (open.hovered && !holds(e.target) && !el.contains(document.activeElement)) leaving ||= setTimeout(close, leaveTimeout);
+    else leaving = clearTimeout(leaving);
+  });
+  listen(window, "resize", stand);
+  listen(window, "scroll", (e) => { if (!el.contains(e.target)) stand(); });
+  // A row that acts, leads somewhere or is one choice closes its menu before it does what it is for, so that a dialog it
+  // opens hands the focus back to the button. One of several choices leaves it open, and a locked one does nothing.
+  listen(el, "click", (e) => {
+    const row = e.target.closest("[role^=menuitem]");
+    if (row?.getAttribute("aria-disabled") === "true") {
+      e.preventDefault();
+      e.stopPropagation();
+    } else if (row && row.getAttribute("role") !== "menuitemcheckbox") leave();
+  });
+  if (focusOn !== "none") focusWithin(focusOn);
 }
 
-// checkMenu opens a menu of choices (each { id, name, title, lead, checked, mixed }, lead an element before the name)
-// under anchor, as popover does, that stays open while they are checked and unchecked, and on closing (a click outside,
-// the anchor again, or focus moving out of it) calls save(added, removed) with the choices whose check changed, if any;
-// Escape closes it without saving. A choice that holds for only some of what the menu is about is mixed: it stays as it
-// is until the viewer checks it, for all, or then unchecks it, for none. With keepOne, the last choice still checked
-// can't be unchecked, and says why in why.
-export function checkMenu(anchor, align, choices, save, { keepOne = false, why = "" } = {}) {
-  const checkedIDs = new Set(choices.filter((c) => c.checked).map((c) => c.id));
-  const mixedIDs = new Set(choices.filter((c) => c.mixed).map((c) => c.id));
-  const items = choices.map((c) => h("button", { class: "menu-item", type: "button", role: "menuitemcheckbox", title: c.title || null,
-    onclick: () => { mixedIDs.delete(c.id); checkedIDs.has(c.id) ? checkedIDs.delete(c.id) : checkedIDs.add(c.id); mark(); } }, c.lead || null, h("span", {}, c.name)));
-  // mark shows each choice as it stands, and locks the last one checked when one must stay.
-  const mark = () => items.forEach((item, i) => {
-    const on = checkedIDs.has(choices[i].id);
-    const locked = keepOne && on && checkedIDs.size === 1;
-    item.setAttribute("aria-checked", mixedIDs.has(choices[i].id) ? "mixed" : String(on));
-    item.disabled = locked;
-    item.title = locked ? why : choices[i].title || "";
-  });
-  mark();
-  const el = popover(anchor, align, () => items, "", (escaped) => {
-    const addedChoices = choices.filter((c) => !c.checked && checkedIDs.has(c.id));
-    const removedChoices = choices.filter((c) => (c.checked || c.mixed) && !checkedIDs.has(c.id) && !mixedIDs.has(c.id));
-    if (!escaped && (addedChoices.length || removedChoices.length)) save(addedChoices, removedChoices, choices.filter((c) => checkedIDs.has(c.id)));
-  });
-  // Focus leaving it closes it too. Tab hands focus back to the anchor first, so the browser moves on from there, as
-  // from the button that opened it; focus that moves elsewhere on the page closes it as it goes, while a click inside
-  // that takes no focus moves it nowhere.
-  el?.addEventListener("keydown", (e) => { if (e.key === "Tab") { closeMenu(); anchor.focus(); } });
-  el?.addEventListener("focusout", (e) => { if (e.relatedTarget && !el.contains(e.relatedTarget) && e.relatedTarget !== anchor) closeMenu(); });
-  return el;
+// pressed is what a key does while el is open from anchor. Escape closes it, and only it, and leave hands the focus back.
+// In a menu the arrows, Home and End move between its rows, and Tab leaves it, as it leaves a panel past its last stop:
+// from the button, so that the next stop is the one after it. A field keeps its keys.
+function pressed(e, el, anchor, leave) {
+  const at = document.activeElement;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    leave(true);
+  } else if (!el.contains(at) && at !== anchor) return;
+  else if (e.key === "Tab" && at !== anchor) {
+    const all = el.getAttribute("role") === "menu" || el === at ? [at] : [...el.querySelectorAll(stops)].filter((stop) => !stop.disabled && !stop.closest("[hidden]"));
+    if (at !== (e.shiftKey ? all[0] : all.at(-1))) return;
+    if (e.shiftKey) e.preventDefault();
+    leave();
+  } else if (!at.matches(fields)) {
+    const rows = rowsOf(el), last = rows.length - 1, from = rows.indexOf(at);
+    const to = { ArrowDown: from === last ? 0 : from + 1, ArrowUp: from <= 0 ? last : from - 1, Home: 0, End: last }[e.key];
+    if (to === undefined || !rows.length) return;
+    e.preventDefault();
+    rows[to].focus();
+  }
 }
 
-// showSaving shows that a change a standalone control made on its own is saving: its button holds content (what the
-// value will be) with a spinning loader-circle (icon/loader-circle) in place of its chevron, busy and not opening,
-// until done settles; a page that draws itself again then replaces it, and one that doesn't gets it back as it was.
-// Every menu that saves its pick by itself shows it, as Menu says; one inside a form that saves as a whole doesn't,
-// as the form's action saves it.
-export function showSaving(button, content, done) {
-  const buttonNodes = [...button.childNodes];
-  button.replaceChildren(...[content].flat(), icon("loader-circle", "Saving"));
-  button.ariaBusy = "true";
-  Promise.resolve(done).catch(() => null).finally(() => {
-    if (!button.isConnected) return;
-    button.replaceChildren(...buttonNodes);
-    button.ariaBusy = null;
-  });
+// toggleOver opens what build answers from anchor, or closes it when it is open from there. build may answer a promise of
+// it, for one whose rows are read first, and nothing, for one that can't open.
+export function toggleOver(anchor, build, options) {
+  if (open?.anchor === anchor) return closeMenu();
+  const show = (el) => { if (el && anchor.isConnected && open?.anchor !== anchor) openOver(el, anchor, options); };
+  const built = build();
+  if (built instanceof Promise) built.then(show);
+  else show(built);
 }
 
-// saving reports whether button shows a change saving (showSaving), when it doesn't open its menu.
-export const saving = (button) => button.ariaBusy === "true";
-
-// checkButton is a value of several choices (each as checkMenu takes it) shown as an XS Value button, the names of
-// those checked or empty when none is, that opens them as a check menu. Once the menu closes with a change, it shows
-// the choices now checked saving (showSaving) until save(added, removed) settles. It is the Console's control for any
-// value that holds several choices and saves by itself: roles, labels.
-export function checkButton({ choices, save, empty, align = "start", keepOne = false, why = "", ...attrs }) {
-  const names = (picked) => picked.map((c) => c.name).join(", ") || empty;
-  const button = valueButton(names(choices.filter((c) => c.checked)), { size: "xs", menu: true, ...attrs });
-  button.addEventListener("click", () => saving(button) || checkMenu(button, align, choices,
-    (added, removed, picked) => showSaving(button, names(picked), save(added, removed)), { keepOne, why }));
-  return button;
+// opens makes anchor, a button, open what build answers (toggleOver): on a click, which Enter, Space and a touch are too,
+// and on the arrows where it opens a menu. With hover, it also opens while a mouse rests on the button, without taking
+// the focus, and closes once the mouse left them both; a click then keeps it open. A busy button opens nothing.
+export function opens(anchor, build, { hover = false, ...options } = {}) {
+  let resting = 0;
+  const isOpen = () => open?.anchor === anchor;
+  const toggle = (focusOn) => { if (anchor.getAttribute("aria-busy") !== "true") toggleOver(anchor, build, { ...options, focusOn }); };
+  anchor.setAttribute("aria-expanded", "false");
+  anchor.addEventListener("click", () => {
+    clearTimeout(resting);
+    if (!isOpen() || !open.hovered) return toggle("first");
+    open.hovered = false;
+    open.focusWithin("first");
+  });
+  anchor.addEventListener("keydown", (e) => {
+    if (isOpen() || anchor.getAttribute("aria-haspopup") !== "menu" || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    e.preventDefault();
+    toggle(e.key === "ArrowUp" ? "last" : "first");
+  });
+  if (!hover) return anchor;
+  anchor.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") resting = setTimeout(() => { if (!open || (open.hovered && !isOpen())) toggle("none"); }, restTimeout); });
+  anchor.addEventListener("pointerleave", () => clearTimeout(resting));
+  return anchor;
 }

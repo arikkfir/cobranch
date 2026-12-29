@@ -1,4 +1,4 @@
-/* The issues pages' layout: the list's filters, its menus and its empty card, New issue's card, the labels' table,
+/* The issues pages' layout: the list's filters, its popovers and its empty card, New issue's card, the labels' table,
    and an issue's page, its main column and its description beside its properties; the components draw everything
    else. */
 .new-issue { max-width: calc(3 * var(--sidebar-width)); }
@@ -50,24 +50,16 @@
 .issue-panel-note:has(> [hidden]) { display: none; }
 .issue-panel-failure { display: block; }
 .issue-panel-description, .issue-panel-agent { padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
-/* The view bar's menus and panels, and a cell's. */
-.issues-views-menu { width: 260px; }
-.issues-view-actions-menu { width: 240px; }
-.issues-group-panel { width: 280px; }
-.issues-sort-panel { width: 420px; }
+/* The view bar's popovers. */
+.issues-sort-panel { --popover-width: 420px; }
 .issues-sort-rows { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
 .issues-sort-row { display: flex; align-items: center; gap: var(--space-8); align-self: stretch; }
 .issues-sort-row > :first-child { flex: 1; min-width: 0; }
-.issues-properties-menu { width: 240px; }
-.issues-add-filter-menu { width: 220px; }
-.issues-condition-panel { width: 300px; }
 .issues-condition { display: flex; flex-direction: column; gap: var(--space-12); }
 .issues-condition-head { display: flex; gap: var(--space-8); }
 .issues-condition-head > * { flex: 1; min-width: 0; }
-.issues-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: 320px; margin: 0 calc(-1 * var(--space-8)); overflow-y: auto; }
-.issues-cell-menu { width: 220px; }
-.issues-cell-menu:has(.subject-line) { width: auto; min-width: 220px; }
-.issue-more-menu, .epic-add-menu { width: 220px; }
+/* As high as the statuses, the longest list that is always the same. */
+.issues-condition-values { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(9 * var(--size-control-md) + 8 * var(--space-2)); margin: 0 calc(-1 * var(--space-8)); overflow-y: auto; }
 .labels-table th:nth-child(1) { width: 220px; }
 .labels-table th:nth-child(3) { width: 120px; }
 .labels-table th:nth-child(4) { width: 180px; }

@@ -2,17 +2,16 @@ import { api } from "../../../lib/api.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
 import { h } from "../../../lib/dom.js";
 import { plural } from "../../../lib/format.js";
-import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
-import { popover } from "../../../lib/menu.js";
 import { dollars, providerLists, providerName, retires } from "../../../lib/modeldata.js";
 import { principal } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base } from "../../../lib/state.js";
-import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
+import { ghostButton, link, secondaryButton } from "../../../lib/ui/actions.js";
 import { card, emptyCard, emptyState, failure, listOf, listRow, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
+import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { pill, statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Models", order: 60 };
@@ -23,13 +22,6 @@ export default ({ org, main, can }) => showModels(org, main, can);
 // providerPath and modelPath are the API's paths of one of the organization's providers and models.
 const providerPath = (org, name) => "/orgs/" + org.slug + "/model-providers/" + encodeURIComponent(name);
 const modelPath = (org, m) => "/orgs/" + org.slug + "/models/" + encodeURIComponent(m.provider) + "/" + encodeURIComponent(m.name);
-// more is a row's menu of what the viewer may do with it.
-function more(label, items) {
-  const button = iconButton("ellipsis", label, { "aria-haspopup": "menu" });
-  button.addEventListener("click", () => popover(button, "end", (close) => items.map(([word, glyph, run, danger]) =>
-    h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: () => { close(); run(); } }, icon(glyph), h("span", {}, word)))));
-  return button;
-}
 
 // showModels is Settings · Models: the providers the organization's agents reach, each through one of its secrets, those
 // the installation knows that it hasn't connected, and its models, which the installation's catalog lists of those
@@ -112,8 +104,8 @@ function modelsTable(org, models, providers, refresh, fail) {
     cell(h("span", { class: "settings-models-name" }, h("code", {}, m.name), mark(m))), cell(providerName(m.provider)),
     ...[m.inputPrice, m.cacheReadPrice, m.outputPrice].map((price) => numberCell(dollars(price))), cell(usedBy(m)),
     cell(m.default ? pill("Default", { tone: "info", glyph: "check" }) : null),
-    actionsCell(m.default || !m.listed ? null : more("More for " + m.name, [
-      ["Make default", "check", () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail)]]))], { "data-filter": m.name.toLowerCase() });
+    actionsCell(m.default || !m.listed ? null : moreButton("More for " + m.name, () => [
+      menuItem("Make default", { glyph: "check", onclick: () => api("PUT", modelPath(org, m), { default: true }, { "If-Match": `"${m.version}"` }).then(refresh, fail) })]))], { "data-filter": m.name.toLowerCase() });
   const rows = models.map(row);
   const listing = table("Models", ["Model", "Provider", ...["Input", "Cache read", "Output"].map((name) => ({ name, number: true })), "Used by", "Default", actionsColumn], tableBody(rows), { class: "settings-models" });
   const none = h("p", { class: "filters-count", hidden: true }, "No model matches.");

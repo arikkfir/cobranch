@@ -11,9 +11,10 @@ import { states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy } from "./ui/actions.js";
 import { diffThread, diffThreads } from "./ui/code.js";
 import { card } from "./ui/containers.js";
-import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
+import { answering, artifactCard, askMenu, askMenuNote, askMenuRow, asMention, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages, conversationThreads,
   markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
+import { menuHeading } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
@@ -90,7 +91,7 @@ function writing(words, end, { placeholder = "Message, or @mention an agent", as
 const busy = (button) => { showBusy(button); return button; };
 const send = () => composerSend("Send");
 
-const menuOf = (...rows) => h("div", { class: "menu specimens-pane " + askMenuClass, role: "menu" }, rows);
+const menuOf = (...rows) => askMenu("Ask an agent", rows, { class: "specimens-pane" });
 const agentRow = (name, note, attrs) => askMenuRow(agentAvatar(name, { size: 24 }), name, note, attrs);
 // talking is a Conversation of threads, with a button for older ones, if any.
 function talking(threads, older = null) {
@@ -131,14 +132,14 @@ export const conversationSpecimens = (section) => [
       ["Threads", pane(talking([open(), onLines({ inReview: true }, { end: answeringNoa() })]))], ["Older threads", pane(talking([open()], ghost("Older threads")))], ["No threads yet", pane(conversationFrame([], conversationMessages(conversationEmpty(noConversation({ chat: "#", title: "orch-6-gift-notes", code: true, none: "Start a thread here, or on lines of a file from its page on this branch." }))), writing("", [composerAsk()])))],
       ["Gone", pane(conversationGone())])),
   section("Composer", "The box that writes a message, and the menus that pick whom it asks: Ask's, and the one an @ opens. Enter sends it, and Shift+Enter starts a new line.",
-    [["Composer", "composer() composerText() composerAsk() composerSend() showAsked() composerNote()"], ["Ask menu", "askMenuClass askMenuHeading() askMenuRow() askMenuNote()"]],
+    [["Composer", "composer() composerText() composerAsk() composerSend() showAsked() composerNote()"], ["Ask menu", "askMenu() askMenuRow() askMenuNote()"]],
     states(["At rest", ground(writing("", [composerAsk()]))], ["Focus", ground(writing("", [composerAsk()], { held: "focus" }))],
       ["Many lines", ground(writing(push + " A client that returns early shows the old status, and nobody can tell why.", [composerAsk()]))], ["Asks an agent", ground(writing("The push should not return early.", [send()], { asked: "Builder" }))],
       ["Asks nobody", ground(writing("", [send()], { placeholder: "Comment on the issue" }))], ["Sending", ground(writing("The push should not return early.", [busy(composerAsk())]))],
       ["In a review", ground(writing("", [secondaryButton("Add to review", { size: "xs" }), send()], { placeholder: "Reply" }))],
       ["Read-only", ground(writing("", [], { placeholder: "Read-only: the branch was archived", disabled: true }))], ["Not a member", ground(composerNote("Only members of Acme write here."))]),
-    states(["Ask", menuOf(askMenuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "hover" }), agentRow("Reviewer", "Reviews every push"))],
-      ["Ask, focus", menuOf(askMenuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "focus" }), agentRow("Reviewer", "Reviews every push"))],
-      ["An @", menuOf(askMenuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), askMenuHeading("People"), askMenuRow(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", "@noa"))],
-      ["No agents yet", menuOf(askMenuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])),
+    states(["Ask", menuOf(menuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "hover" }), agentRow("Reviewer", "Reviews every push"))],
+      ["Ask, focus", menuOf(menuHeading("Ask an agent"), agentRow("Builder", "Writes the change an issue asks for", { "data-held": "focus" }), agentRow("Reviewer", "Reviews every push"))],
+      ["An @", menuOf(menuHeading("Agents"), agentRow("Builder", "@builder", { "data-held": "hover" }), menuHeading("People"), askMenuRow(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", "@noa"))],
+      ["No agents yet", menuOf(menuHeading("Ask an agent"), askMenuNote("The organization has no agents yet."))])),
 ];

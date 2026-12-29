@@ -10,15 +10,17 @@ import { readTagged } from "./live.js";
 import { renderedFrame } from "./markdown.js";
 import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
-import { popover } from "./menu.js";
+import { place } from "./menu.js";
+import { showPopover } from "./popovers.js";
 import { authorFace, authorParts, principal } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside, sectionTitle } from "./ui/containers.js";
+import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
+import { menu, menuButton, menuDivider, menuItem, menuNote } from "./ui/overlay.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
@@ -67,13 +69,9 @@ function splitRef(parts, names) {
 export function refPicker(branches, tags, ref, link) {
   const isTag = !branches.some((b) => b.name === ref) && tags.some((t) => t.name === ref);
   const sha = !isTag && !branches.some((b) => b.name === ref) && /^[0-9a-f]{40,64}$/.test(ref);
-  const button = secondaryButton(h("span", { class: "ref-picker-name" }, sha ? shortSHA(ref) : ref), { glyph: isTag ? "tag" : sha ? "git-commit-horizontal" : "git-branch", menu: true, class: "ref-picker", "aria-expanded": "false", title: ref });
-  button.addEventListener("click", () => popover(button, "start", (close) => {
-    const item = (glyph, name) => h("a", { class: "menu-item", role: "menuitemradio", "aria-checked": String(name === ref), href: link(name), "data-nav": "",
-      onclick: close }, icon(glyph), h("span", { class: "ref-menu-name" }, name));
-    return [branches.map((b) => item("git-branch", b.name)), tags.length ? [h("hr", { class: "menu-divider" }), tags.map((t) => item("tag", t.name))] : null];
-  })?.classList.add("ref-menu"));
-  return button;
+  const button = secondaryButton(h("span", { class: "ref-picker-name" }, sha ? shortSHA(ref) : ref), { glyph: isTag ? "tag" : sha ? "git-commit-horizontal" : "git-branch", menu: true, class: "ref-picker", title: ref });
+  const item = (glyph, name) => menuItem(name, { glyph, checked: name === ref, href: link(name), "data-nav": "" });
+  return menuButton(button, () => [branches.map((b) => item("git-branch", b.name)), tags.length ? [menuDivider(), tags.map((t) => item("tag", t.name))] : null], { name: "Branches and tags" });
 }
 
 // filePath is the path of a directory or a file from the repository's root, which its slug names: a link to each
@@ -99,32 +97,26 @@ function goToFile(path, at, ref, dir) {
     list = null;
     box.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", outside, true);
-    window.removeEventListener("scroll", close, true);
+    window.removeEventListener("scroll", stand, true);
   };
   const outside = (e) => { if (!field.contains(e.target) && !(list && list.contains(e.target))) close(); };
-  const footer = (text) => h("div", { class: "goto-footer" }, text);
-  const show = (rows) => {
+  const stand = () => place(list, field, "end");
+  const footer = (words) => [menuDivider(), menuNote(words)];
+  const show = (...rows) => {
     if (!list) {
-      list = h("div", { class: "menu app-popover goto-menu", role: "listbox", id: "goto-files" });
-      document.body.append(list);
+      list = menu("Files", [], { role: "listbox", id: "goto-files", class: "goto-menu" });
+      showPopover(list, field);
       box.setAttribute("aria-controls", "goto-files");
       box.setAttribute("aria-expanded", "true");
       document.addEventListener("pointerdown", outside, true);
-      window.addEventListener("scroll", close, true);
+      window.addEventListener("scroll", stand, true);
     }
     list.replaceChildren(...rows.flat());
-    const r = field.getBoundingClientRect();
-    list.style.top = Math.round(r.bottom + 4) + "px";
-    list.style.right = Math.round(document.documentElement.clientWidth - r.right) + "px";
+    stand();
   };
   const pick = (i) => {
     at0 = i;
-    list.querySelectorAll(".goto-result").forEach((row, n) => {
-      row.setAttribute("aria-selected", String(n === i));
-      const hint = row.querySelector(".menu-key");
-      if (n === i && !hint) row.append(key("↵ open", { class: "menu-key" }));
-      else if (n !== i && hint) hint.remove();
-    });
+    list.querySelectorAll(".goto-result").forEach((row, n) => row.setAttribute("aria-selected", String(n === i)));
   };
   const update = async () => {
     const typed = box.value.trim();
@@ -133,14 +125,14 @@ function goToFile(path, at, ref, dir) {
     try {
       all = await readPaths();
     } catch (err) {
-      return show([h("div", { class: "goto-none" }, "Can't read this ref's files: " + err.message), footer("esc close")]);
+      return show(menuNote("Can't read this ref's files: " + err.message), footer("esc close"));
     }
     if (box.value.trim() !== typed) return;
     results = bestPaths(all.paths, typed, 10, dir);
-    if (!results.length) return show([h("div", { class: "goto-none" }, "No file matches \"" + typed + "\""), footer("Type a path or a few of its letters · esc close")]);
+    if (!results.length) return show(menuNote("No file matches \"" + typed + "\""), footer("Type a path or a few of its letters · esc close"));
     const total = all.paths.length.toLocaleString("en-US") + (all.truncated ? "+" : "");
-    show([results.map((m) => h("a", { class: "menu-item goto-result", role: "option", href: at.blob(ref, m.path), "data-nav": "", onclick: close },
-      h("span", { class: "goto-path" }, marked(m.path, m.at)))), footer(results.length + " of " + total + " files · ↑↓ move · ↵ open · esc close")]);
+    show(results.map((m) => menuItem(h("span", { class: "goto-path" }, marked(m.path, m.at)), { role: "option", href: at.blob(ref, m.path), "data-nav": "", class: "goto-result",
+      tail: key("↵ open", { class: "goto-open" }), onclick: close })), footer(results.length + " of " + total + " files · ↑↓ move · ↵ open · esc close"));
     pick(0);
   };
   box.addEventListener("focus", () => { readPaths().catch(() => {}); if (box.value.trim()) update(); });
@@ -201,19 +193,16 @@ function marked(path, at) {
   return parts;
 }
 
-// cloneMenu opens the Clone popover under anchor, the heading's Clone button: the repository's URLs over HTTPS and
-// over SSH, each with a button that copies it, and how each signs in. An installation that names no Git server says
-// it has nothing to clone yet.
-export function cloneMenu(anchor, org, repo, push) {
+// cloneWays are what the heading's Clone button opens: the repository's URLs over HTTPS and over SSH, each to copy, over
+// how it signs in. An installation that names no Git server says it has nothing to clone yet.
+export function cloneWays(org, repo, push) {
   const path = "/" + org.slug + "/" + repo.slug + ".git";
   const settings = (text) => link(text, base + "settings", { inSentence: true, "data-nav": "" });
-  const way = (label, url) => groupField(label, copyField(url, { size: "s" }));
-  const ways = [config.gitURL ? way("HTTPS", config.gitURL + path) : null, config.gitSSHURL ? way("SSH", config.gitSSHURL + path) : null].filter(Boolean);
-  popover(anchor, "end", () => [h("div", { class: "clone-menu" }, sectionTitle("Clone " + repo.slug),
-    ways.length ? ways : h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one."),
-    ways.length ? h("p", { class: "caption" }, config.gitURL ? ["Over HTTPS, sign in with a ", settings("personal token"), " as the password. "] : null,
-      config.gitSSHURL ? ["SSH uses the ", settings("keys on your account"), ". "] : null, push ? null : "You may read this repository, but not push to it.") : null)])
-    ?.setAttribute("role", "dialog");
+  const way = (protocol, url, help) => groupField("Clone over " + protocol, copyField(url + path, { size: "s" }), help);
+  if (!config.gitURL && !config.gitSSHURL) return h("p", { class: "muted-paragraph" }, "This installation's Git server has no address yet, so its repositories can't be cloned. Its operator gives it one.");
+  return [config.gitURL ? way("HTTPS", config.gitURL, ["Sign in with a ", settings("personal token"), " as the password."]) : null,
+    config.gitSSHURL ? way("SSH", config.gitSSHURL, ["Sign in with the ", settings("keys on your account"), "."]) : null,
+    push ? null : h("p", { class: "caption" }, "You may read this repository, but not push to it.")];
 }
 
 // noFiles is the Files screen of a repository nothing was pushed to: what pushing does, and a Copy field with the

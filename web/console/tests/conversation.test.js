@@ -7,7 +7,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
-import { answering, artifactCard, asMention, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
+import { answering, artifactCard, asMention, askMenu, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
   conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages } from "../public/assets/lib/ui/conversation.js";
 import { statusWord } from "../public/assets/lib/ui/status.js";
 
@@ -95,13 +95,14 @@ for (const { name, drawn, markup } of [
   { name: "a Composer whose message asks nobody again", drawn: asking("Builder", null),
     markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">${composerSend("Send").outerHTML}</div></form>` },
   { name: "a note in a Composer's place", drawn: composerNote("Only members write here."), markup: `<p class="composer-note">${glyph("lock")}<span>Only members write here.</span></p>` },
-  { name: "an Ask menu's heading", drawn: askMenuHeading("Agents"), markup: `<div class="ask-menu-heading" role="presentation">Agents</div>` },
+  { name: "an Ask menu", drawn: askMenu("Ask an agent", "Builder"), markup: `<div class="ask-menu" role="menu" aria-label="Ask an agent" tabindex="-1">Builder</div>` },
+  { name: "an Ask menu that is a list, for a text that keeps the focus", drawn: askMenu("Mention", [], { role: "listbox", id: "l1" }), markup: `<div class="ask-menu" role="listbox" aria-label="Mention" tabindex="-1" id="l1"></div>` },
   { name: "an item of an Ask menu", drawn: askMenuRow(h("i", {}, "B"), "Builder", "Writes changes"),
-    markup: `<button class="menu-item ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong><span>Writes changes</span></span></button>` },
+    markup: `<button class="ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong><span>Writes changes</span></span></button>` },
   { name: "an item of an Ask menu for an agent without a description", drawn: askMenuRow(h("i", {}, "B"), "Builder", ""),
-    markup: `<button class="menu-item ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong></span></button>` },
+    markup: `<button class="ask-menu-row" type="button" role="menuitem"><i>B</i><span class="ask-menu-words"><strong>Builder</strong></span></button>` },
   { name: "an option of an Ask menu, for a text that keeps the focus", drawn: askMenuRow(h("i", {}, "NL"), "Noa Levi", "@noa", { role: "option", id: "o1", "aria-selected": "true" }),
-    markup: `<div class="menu-item ask-menu-row" role="option" id="o1" aria-selected="true"><i>NL</i><span class="ask-menu-words"><strong>Noa Levi</strong><span>@noa</span></span></div>` },
+    markup: `<div class="ask-menu-row" role="option" id="o1" aria-selected="true"><i>NL</i><span class="ask-menu-words"><strong>Noa Levi</strong><span>@noa</span></span></div>` },
   { name: "an Ask menu's note", drawn: askMenuNote("No agents yet."), markup: `<p class="ask-menu-note">No agents yet.</p>` },
   { name: "a Conversation", drawn: conversationFrame([h("p", {}, "Reconnecting…"), null], conversationMessages(conversationThreads()), composerNote("Members write here.")),
     markup: `<div class="conversation"><div class="conversation-notices"><p>Reconnecting…</p></div><div class="conversation-messages"><div class="conversation-threads"></div></div>` +

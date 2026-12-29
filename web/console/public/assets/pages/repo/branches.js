@@ -15,7 +15,6 @@ import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";
 import { branchIssueLinks, holdsIssues, issueStatusPill, linkHow } from "../../lib/issues.js";
 import { readTagged } from "../../lib/live.js";
-import { popover } from "../../lib/menu.js";
 import { candidateAnnotations, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus } from "../../lib/mergequeue.js";
 import { visiting } from "../../lib/organization.js";
 import { busyUntil } from "../../lib/reads.js";
@@ -26,11 +25,12 @@ import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.j
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
-import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
+import { ghostButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
 import { card, cardBody, cardNote, emptyCard, listOf, listRow, notice, noticeWith, pageHeader, rowAside, statusSentence, well } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
+import { menuDivider, menuItem, moreButton } from "../../lib/ui/overlay.js";
 import { pill, statusIcon } from "../../lib/ui/status.js";
 
 // branches/ shows a branch's page, and the repository's branches without a name: their address before they became
@@ -174,8 +174,7 @@ function branchTabBar({ path, at }, b, shownTab) {
 // Copy branch name follows the name.
 function branchHeader(ctx, b, envs) {
   const merge = mayMerge(ctx, b) && !b.autoMerge && checking.includes(b.status) ? addToQueue(ctx, b) : null;
-  const more = visiting(ctx.org) ? null : iconButton("ellipsis", "More", { type: "outlined", size: 36, "aria-haspopup": "menu" });
-  if (more) more.onclick = () => branchMenu(more, ctx, b);
+  const more = visiting(ctx.org) ? null : moreButton("More", () => branchItems(ctx, b), { type: "outlined", size: 36 });
   const environment = h("span", { hidden: true });
   // Environments that fail to arrive leave the header without the button.
   envs.then((list) => {
@@ -486,22 +485,17 @@ export async function noLiveBranch({ path, at, root }, name) {
 // mayMerge reports whether the viewer may merge b, Ready, into its base: with repo.merge, while it has commits to merge.
 const mayMerge = ({ can }, b) => b.base && b.status !== "merged" && can("repo.merge");
 
-// branchMenu opens b's menu (Branch more-menu) under anchor: its links to issues, for a viewer who may link one; its
+// branchItems are the rows of b's menu (Branch more-menu): its links to issues, for a viewer who may link one; its
 // history; Merge now, skipping the queue, for one who may bypass its requirements, whatever b's status; and Archive
 // branch.
-function branchMenu(anchor, ctx, b) {
+function branchItems(ctx, b) {
   const { at, can } = ctx;
-  const item = (iconName, label, act, danger) => h("button", { class: "menu-item" + (danger ? " menu-item-danger" : ""), type: "button", role: "menuitem", onclick: act },
-    icon(iconName), h("span", {}, label));
   const live = b.base && b.status !== "merged";
   const skip = live && b.ahead && can("repo.merge") && can("repo.bypass");
-  popover(anchor, "end", (close) => {
-    const then = (act) => () => { close(); act(); };
-    return [b.base && holdsIssues(ctx.org, "issues.write") ? item("circle-dot", "Link to an issue", then(() => linkDialog(ctx, b))) : null,
-      h("a", { class: "menu-item", href: at.history(b.name), "data-nav": "", role: "menuitem", onclick: close }, icon("history"), h("span", {}, "History")),
-      skip ? [h("hr", { class: "menu-divider" }), item("git-merge", "Merge now, skipping the queue", then(() => mergeDialog(ctx, b)))] : null,
-      mayArchive(b, can) ? [h("hr", { class: "menu-divider" }), item("archive", "Archive branch", then(() => archiveDialog(ctx, b, () => go(at.branchPage(b.name).slice(base.length - 1)))))] : null];
-  })?.classList.add("branch-menu");
+  return [b.base && holdsIssues(ctx.org, "issues.write") ? menuItem("Link to an issue", { glyph: "circle-dot", onclick: () => linkDialog(ctx, b) }) : null,
+    menuItem("History", { glyph: "history", href: at.history(b.name), "data-nav": "" }),
+    skip ? [menuDivider(), menuItem("Merge now, skipping the queue", { glyph: "git-merge", onclick: () => mergeDialog(ctx, b) })] : null,
+    mayArchive(b, can) ? [menuDivider(), menuItem("Archive branch", { glyph: "archive", onclick: () => archiveDialog(ctx, b, () => go(at.branchPage(b.name).slice(base.length - 1))) })] : null];
 }
 
 // mergeDialog merges b into its base now, past the merge queue, at the head the page shows, as Branch · Merge queue ·

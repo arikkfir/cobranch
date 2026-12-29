@@ -291,7 +291,7 @@ test("a change waits for a menu of the page, and for none of the shell's", async
       const [leaf] = layout.leaves.values();
       setInSight(leaf.box, true);
       await until(() => server.held.size === 2, "the layout follows its counts and its group");
-      const menu = Object.assign(elementOf("div"), { className: "app-popover" });
+      const menu = elementOf("div");
       document.body.append(c.part);
       showPopover(menu, c.part);
       try {

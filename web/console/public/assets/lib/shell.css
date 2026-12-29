@@ -1,7 +1,7 @@
 /* The app shell (lib/layout.js) as the design system draws it: App/Sidebar with its Nav items and Nav/Sub items, the
    organization switcher, App/Top bar with the breadcrumbs, App/User menu, App/Conversation pane,
    and the heading a group of pages shares above its tabs. Tokens only (tokens.css); the general
-   components inside them are components.css's (menus, tabs) and ui/'s (avatars, pills, buttons, icon buttons, the
+   components inside them are components.css's (tabs) and ui/'s (menus, avatars, pills, buttons, icon buttons, the
    segmented control). */
 
 /* The frame: the sidebar, then the top bar over the content, which alone scrolls, and the pane beside it. */
@@ -88,10 +88,6 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-org-switcher:hover, .app-org-switcher[aria-expanded="true"] { background: var(--color-bg-sunken); }
 .app-org-visited, .app-org-visited:hover { background: none; cursor: default; }
 .app-org-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The switcher's menu opens above it, as wide as its longest item, from the sidebar's width to the pane's, under its
-   caption. */
-.app-org-menu { min-width: var(--sidebar-width); max-width: var(--pane-width); }
-.app-org-menu-heading { padding: var(--space-6) var(--space-8); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .app-org-mark { display: inline-grid; place-items: center; flex: none; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-md);
   background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-caption-medium); font-weight: 600; }
 
@@ -107,15 +103,10 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-avatar-button { display: inline-flex; flex: none; padding: 0; border: 0; border-radius: var(--radius-full); background: none; cursor: pointer; }
 .app-sidebar-toggle { display: none; }
 
-/* A menu the shell opens from a button (lib/menu.js), and App/User menu. It shows above every layer that can hold its
-   button: the organization switcher's opens from the sidebar, which lies over a scrim on a phone. */
+/* What opens from a button (lib/popovers.js), over every layer that can hold its button: the organization switcher's
+   menu opens from the sidebar, which lies over a scrim on a phone. App/User menu has the theme in a row of its own. */
 .app-popover { position: fixed; z-index: var(--layer-popover); }
-.app-user-menu { width: var(--sidebar-width); }
-.app-user-menu-who { display: grid; gap: var(--space-2); padding: var(--space-6) calc(var(--space-8) + var(--space-2)) var(--space-8); }
-.app-user-menu-who strong { color: var(--color-fg-default); font: var(--text-small-medium); }
-.app-user-menu-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.app-user-menu-theme { display: grid; gap: var(--space-6); padding: var(--space-4) calc(var(--space-8) + var(--space-2)) var(--space-8); }
-.app-user-menu-theme > span { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.app-user-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: var(--size-control-md); padding: 0 var(--space-10); font: var(--text-small-medium); }
 
 /* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
    tabs under it, with a preview's notice between them (lib/preview.js). */
@@ -167,11 +158,11 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
   /* A menu is fixed, so the rail keeps its scrolling on a short window. Its top is the section's, which the section
      sets as it is hovered or focused; its left is where it would sit in the section, and its margin moves it beside the
      section's icon. */
-  .app-sidebar-rail .nav-flyout { display: none; position: fixed; z-index: var(--layer-popover); top: calc(var(--nav-flyout-top, 0px) - var(--space-4)); margin-left: var(--space-40);
+  .app-sidebar-rail .nav-flyout { display: none; position: fixed; z-index: var(--layer-popover); top: calc(var(--nav-flyout-top, 0px) - var(--space-8)); margin-left: var(--space-40);
     padding-left: var(--space-12); }
   .app-sidebar-rail .app-sidebar-section:is(:hover, :focus-within) > .nav-flyout { display: block; }
-  .app-sidebar-rail .nav-flyout-menu { display: flex; flex-direction: column; gap: var(--space-4); width: var(--sidebar-width); padding: var(--space-4);
-    border: 1px solid var(--color-border-default); border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
+  .app-sidebar-rail .nav-flyout-menu { display: flex; flex-direction: column; gap: var(--space-4); width: var(--sidebar-width); padding: var(--space-8);
+    border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }
   .app-sidebar-rail .nav-flyout-heading { display: block; }
   .app-sidebar-rail .nav-flyout-heading > .nav-item { justify-content: flex-start; padding: 0 var(--space-8); }
   .app-sidebar-rail .nav-flyout-heading > .nav-item > .nav-item-label { position: static; width: auto; height: auto; clip-path: none; }

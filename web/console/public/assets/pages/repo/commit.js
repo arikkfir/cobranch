@@ -8,12 +8,12 @@ import { foldedFiles } from "../../lib/folds.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { readTagged } from "../../lib/live.js";
-import { popover } from "../../lib/menu.js";
 import { visiting } from "../../lib/organization.js";
 import { author, principal } from "../../lib/principal.js";
 import { commitReviews } from "../../lib/reviews.js";
 import { link, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
+import { menuButton, menuItem } from "../../lib/ui/overlay.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
@@ -114,12 +114,9 @@ function commitJobs(path, at, c, can) {
     const label = a.name + " " + annotationWords[a.status];
     const title = (a.summary ? plainText(a.summary) + " · " : "") + (a.principal ? "Set by " + a.principal.displayName : "Set by a principal since gone");
     if (!a.link && !mayDeleteAnnotation(a, can)) return statusWord(s.tone, s.icon, label, { title });
-    const button = statusWord(s.tone, s.icon, label, { title, "aria-haspopup": "menu", onclick: () => popover(button, "start", (close) => [
-      a.link ? h("a", { class: "menu-item", href: a.link, target: "_blank", rel: "noopener noreferrer", role: "menuitem", onclick: close }, icon("link"), h("span", {}, "Open " + a.name)) : null,
-      mayDeleteAnnotation(a, can) ? h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem",
-        onclick: () => { close(); askToDeleteAnnotation(path, c, a); } }, icon("trash-2"), h("span", {}, "Delete annotation")) : null])
-      ?.classList.add("commit-annotation-menu") });
-    return button;
+    return menuButton(statusWord(s.tone, s.icon, label, { title, "aria-haspopup": "menu" }), () => [
+      a.link ? menuItem("Open " + a.name, { glyph: "link", href: a.link, target: "_blank", rel: "noopener noreferrer" }) : null,
+      mayDeleteAnnotation(a, can) ? menuItem("Delete annotation", { glyph: "trash-2", danger: true, onclick: () => askToDeleteAnnotation(path, c, a) }) : null]);
   };
   const jobs = link("", at.runs(c.sha), { class: "commit-jobs-count", "data-nav": "", hidden: true });
   const line = h("div", { class: "commit-jobs", hidden: !c.annotations.length }, c.annotations.map(annotationWord), jobs);

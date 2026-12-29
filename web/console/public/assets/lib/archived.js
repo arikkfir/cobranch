@@ -5,13 +5,13 @@ import { copyBranchName } from "./code.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { fromNow, shortSHA, whenExactly } from "./format.js";
-import { popover } from "./menu.js";
 import { principalFace, principalParts } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
 import { card, emptyCard, listOf, listRow } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
+import { menuButton, menuDivider, menuItem } from "./ui/overlay.js";
 import { pill } from "./ui/status.js";
 
 // archivedCount reads how many archived branches the repository at path has, and the ETag of the read, which a page
@@ -170,7 +170,6 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
 // first opens.
 function personFilter(org, current) {
   const label = h("span", {}, me && current === me.id ? "Me" : current ? "One person" : "Anyone");
-  const button = secondaryButton(label, { size: "xs", menu: true, title: "Who archived, merged or wrote the head of them" });
   const people = () => Promise.all([api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members.map((m) => [m.userID, m.displayName])),
     api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.map((a) => [a.id, a.name]), () => [])])
     .then(([members, agents]) => [...members, ...agents].filter(([id]) => !me || id !== me.id).sort(([, x], [, y]) => x.localeCompare(y)));
@@ -178,16 +177,12 @@ function personFilter(org, current) {
   const read = () => (peopleRead ||= people().catch((err) => { peopleRead = null; throw err; }));
   // The button names the person the address does, once the people arrive; until then, and when they don't, One person.
   if (current && !(me && current === me.id)) read().then((list) => { const found = list.find(([id]) => id === current); if (found) label.textContent = found[1]; }, () => {});
-  button.addEventListener("click", async () => {
+  const item = ([value, name]) => menuItem(name, { checked: value === current, onclick: () => go(listPath({ person: value }), true) });
+  return menuButton(secondaryButton(label, { size: "xs", menu: true, title: "Who archived, merged or wrote the head of them" }), async () => {
     // People who fail to arrive leave Anyone and the viewer in the menu, and the next click asks again.
     const list = await read().catch(() => []);
-    popover(button, "start", (close) => {
-      const item = ([value, name]) => h("button", { class: "menu-item", type: "button", role: "menuitemradio", "aria-checked": String(value === current),
-        onclick: () => { close(); go(listPath({ person: value }), true); } }, h("span", {}, name));
-      return [item(["", "Anyone"]), me ? item([me.id, "Me"]) : null, list.length ? h("hr", { class: "menu-divider" }) : null, list.map(item)];
-    });
-  });
-  return button;
+    return [item(["", "Anyone"]), me ? item([me.id, "Me"]) : null, list.length ? menuDivider() : null, list.map(item)];
+  }, { name: "Who" });
 }
 
 // archivedMeta is the line under an archived branch's name in its row: who archived it and when, and who merged it,

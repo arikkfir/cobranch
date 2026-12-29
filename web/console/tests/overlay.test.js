@@ -1,0 +1,164 @@
+// Tests of what opens over a page (lib/ui/overlay.js): the markup of a Menu, its rows and what sets them apart, and
+// a Popover in each state, and the names and roles they give to assistive technology; what each button opens; and how a
+// menu of several choices saves them. How a menu opens, moves and closes is in menu.test.js. Run with
+// `node --test web/console/tests/`.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./support/dom.js";
+import { h } from "../public/assets/lib/dom.js";
+import { icon } from "../public/assets/lib/icons.js";
+import { closeMenu } from "../public/assets/lib/menu.js";
+import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
+import { choicesButton, choicesValue, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showChecked, showSaving } from "../public/assets/lib/ui/overlay.js";
+
+const { body } = document;
+const glyph = (name) => icon(name).outerHTML;
+const words = (text) => `<span class="menu-item-text"><span class="menu-item-words">${text}</span></span>`;
+const mark = (name) => `<span class="menu-item-mark">${name ? glyph(name) : ""}</span>`;
+
+for (const { name, drawn, markup } of [
+  { name: "a Menu item", drawn: menuItem("Rename"), markup: `<button class="menu-item" type="button" role="menuitem">${words("Rename")}</button>` },
+  { name: "a Menu item with its icon, and a count at its end", drawn: menuItem("Epics", { glyph: "boxes", tail: "12" }),
+    markup: `<button class="menu-item" type="button" role="menuitem">${glyph("boxes")}${words("Epics")}<span class="menu-item-tail">12</span></button>` },
+  { name: "a Menu item that goes to a page is a link", drawn: menuItem("Settings", { lead: h("i", {}, "S"), href: "/settings", "data-nav": "" }),
+    markup: `<a class="menu-item" role="menuitem" href="/settings" data-nav=""><i>S</i>${words("Settings")}</a>` },
+  { name: "a Menu item for what can't be undone", drawn: menuItem("Delete", { glyph: "trash-2", danger: true }), markup: `<button class="menu-item menu-item-danger" type="button" role="menuitem">${glyph("trash-2")}${words("Delete")}</button>` },
+  { name: "a Menu item that is the choice made", drawn: menuItem("Todo", { checked: true }), markup: `<button class="menu-item" type="button" role="menuitemradio" aria-checked="true">${words("Todo")}${mark("check")}</button>` },
+  { name: "a Menu item that is another choice", drawn: menuItem("Todo", { checked: false }), markup: `<button class="menu-item" type="button" role="menuitemradio" aria-checked="false">${words("Todo")}${mark()}</button>` },
+  { name: "a Menu item that is one of several choices", drawn: menuItem("Bug", { checked: true, several: true }), markup: `<button class="menu-item" type="button" role="menuitemcheckbox" aria-checked="true">${words("Bug")}${mark("check")}</button>` },
+  { name: "a Menu item that is a choice of some alone", drawn: menuItem("Bug", { checked: "mixed", several: true }), markup: `<button class="menu-item" type="button" role="menuitemcheckbox" aria-checked="mixed">${words("Bug")}${mark("minus")}</button>` },
+  { name: "a Menu item that can't be taken now, and why", drawn: menuItem("Archive", { why: "It is main." }),
+    markup: `<button class="menu-item" type="button" role="menuitem" aria-disabled="true"><span class="menu-item-text"><span class="menu-item-words">Archive</span><span class="menu-item-why">It is main.</span></span></button>` },
+  { name: "a Menu item that its page lays out", drawn: menuItem("Rename", { class: "row-pick", title: "Names it anew" }), markup: `<button class="menu-item row-pick" type="button" role="menuitem" title="Names it anew">${words("Rename")}</button>` },
+  { name: "a Menu heading, which its group is named after", drawn: menuGroup("Built in", [menuDivider()]),
+    markup: `<div role="group" aria-label="Built in"><div class="menu-heading" role="presentation">Built in</div><hr class="menu-divider"></hr></div>` },
+  { name: "a Menu heading that names no group", drawn: menuHeading("Noa Levi"), markup: `<div class="menu-heading" role="presentation">Noa Levi</div>` },
+  { name: "a Menu note", drawn: menuNote("A view sets ", h("em", {}, "which"), " issues show."), markup: `<p class="menu-note">A view sets <em>which</em> issues show.</p>` },
+  { name: "a Menu", drawn: menu("More for web", menuNote("Nothing.")), markup: `<div class="menu" role="menu" aria-label="More for web" tabindex="-1"><p class="menu-note">Nothing.</p></div>` },
+  { name: "a Menu that its page lays out", drawn: menu("Views", [], { class: "issues-views" }), markup: `<div class="menu issues-views" role="menu" aria-label="Views" tabindex="-1"></div>` },
+  { name: "a Popover", drawn: popover("Clone", "Its address"), markup: `<div class="popover" role="dialog" aria-label="Clone" tabindex="-1">Its address</div>` },
+  { name: "a Popover that its page sets the width of", drawn: popover("Clone", [], { class: "clone-ways" }), markup: `<div class="popover clone-ways" role="dialog" aria-label="Clone" tabindex="-1"></div>` },
+  { name: "a button that opens a Menu", drawn: menuButton(ghostButton("Sort"), () => []), markup: `<button class="button button-ghost button-s" type="button" aria-haspopup="menu" aria-expanded="false">Sort</button>` },
+  { name: "the button of what else can be done", drawn: moreButton("More for web", () => []),
+    markup: `<button class="icon-button icon-button-ghost icon-button-28" type="button" aria-label="More for web" title="More" aria-haspopup="menu" aria-expanded="false">${glyph("ellipsis")}</button>` },
+  { name: "a button that opens a Popover", drawn: popoverButton(ghostButton("Clone"), () => []), markup: `<button class="button button-ghost button-s" type="button" aria-haspopup="dialog" aria-expanded="false">Clone</button>` },
+]) {
+  test(name, () => assert.equal(drawn.outerHTML, markup));
+}
+
+test("showChecked marks a choice, and lockItem locks one and unlocks it", () => {
+  const row = menuItem("Bug", { checked: false, several: true }), plain = row.outerHTML;
+  showChecked(row, "mixed");
+  assert.deepEqual([row.getAttribute("aria-checked"), row.querySelector(".menu-item-mark").innerHTML], ["mixed", glyph("minus")]);
+  showChecked(row, false);
+  lockItem(row, "An issue has one at least.");
+  lockItem(row, "It has one alone.");
+  assert.deepEqual([row.getAttribute("aria-disabled"), row.textContent], ["true", "BugIt has one alone."]);
+  lockItem(row, null);
+  assert.equal(row.outerHTML, plain);
+});
+
+// opened is what button, on the page, opens as it is pressed.
+function opened(button) {
+  closeMenu();
+  body.replaceChildren(button);
+  button.click();
+  return body.querySelector(".app-popover");
+}
+
+test("what a button opens is named after it", async (t) => {
+  const rows = () => [menuItem("Rename")], content = () => "Its address";
+  const cases = [
+    { name: "a menu, by the button's words", button: menuButton(secondaryButton("Sort"), rows), want: ["menu", "Sort"] },
+    { name: "a menu, by the button's name", button: moreButton("More for web", rows), want: ["menu", "More for web"] },
+    { name: "a menu, by a name of its own", button: menuButton(secondaryButton("Todo"), rows, { name: "Status" }), want: ["menu", "Status"] },
+    { name: "a popover, by the button's words", button: popoverButton(secondaryButton("Clone"), content), want: ["dialog", "Clone"] },
+    { name: "a popover, by a name of its own", button: popoverButton(secondaryButton("main"), content, { name: "Branch" }), want: ["dialog", "Branch"] },
+  ];
+  for (const { name, button, want } of cases) {
+    await t.test(name, () => {
+      const el = opened(button);
+      assert.deepEqual([el.getAttribute("role"), el.getAttribute("aria-label")], want);
+    });
+  }
+});
+
+test("a menu with nothing to open doesn't, and one whose rows are read first opens once they are", async () => {
+  assert.equal(opened(menuButton(secondaryButton("Sort"), () => null)), null);
+  const read = Promise.withResolvers();
+  assert.equal(opened(menuButton(secondaryButton("Agents"), () => read.promise)), null);
+  read.resolve([menuItem("Builder")]);
+  await new Promise(setImmediate);
+  assert.equal(body.querySelector(".menu").textContent, "Builder");
+});
+
+// The choices of the menus below, by their ids, which are their names too.
+const choices = [{ id: "a", name: "a", checked: true }, { id: "b", name: "b" }, { id: "c", name: "c", mixed: true }];
+const rows = () => body.querySelectorAll("[role=menuitemcheckbox]");
+const press = (id) => rows().find((row) => row.querySelector(".menu-item-words").textContent === id).click();
+const pressOutside = () => body.dispatchEvent({ type: "pointerdown" });
+const pressEscape = () => document.activeElement.dispatchEvent({ type: "keydown", key: "Escape", bubbles: true });
+
+test("a menu of several choices saves those whose check changed, as it closes", async (t) => {
+  const cases = [
+    { name: "nothing picked", picks: [], marks: ["true", "false", "mixed"], want: null },
+    { name: "an unchecked one", picks: ["b"], marks: ["true", "true", "mixed"], want: [["b"], [], ["a", "b"]] },
+    { name: "a checked one", picks: ["a"], marks: ["false", "false", "mixed"], want: [[], ["a"], []] },
+    { name: "a mixed one, checked", picks: ["c"], marks: ["true", "false", "true"], want: [["c"], [], ["a", "c"]] },
+    { name: "a mixed one, checked and unchecked", picks: ["c", "c"], marks: ["true", "false", "false"], want: [[], ["c"], ["a"]] },
+    { name: "one picked and put back", picks: ["b", "b"], marks: ["true", "false", "mixed"], want: null },
+    { name: "Escape saves nothing", picks: ["b", "c"], marks: ["true", "true", "true"], close: pressEscape, want: null },
+  ];
+  for (const { name, picks, marks, close = pressOutside, want } of cases) {
+    await t.test(name, () => {
+      let saved = null;
+      opened(choicesButton(secondaryButton("Labels"), choices, (...lists) => { saved = lists.map((list) => list.map(({ id }) => id)); }));
+      picks.forEach(press);
+      assert.deepEqual(rows().map((row) => row.getAttribute("aria-checked")), marks);
+      assert.equal(saved, null, "nothing is saved while it is open");
+      close();
+      assert.deepEqual([saved, rows().length], [want, 0]);
+    });
+  }
+});
+
+test("the last choice still checked stays, and says why, where one must", () => {
+  let saved = null;
+  opened(choicesButton(secondaryButton("Roles"), choices.slice(0, 2), (added, removed) => { saved = [added, removed].map((list) => list.map(({ id }) => id)); }, { keepOne: true, why: "A member has a role." }));
+  const stands = () => rows().map((row) => [row.getAttribute("aria-checked"), row.querySelector(".menu-item-why")?.textContent ?? null]);
+  const start = [["true", "A member has a role."], ["false", null]];
+  assert.deepEqual(stands(), start);
+  press("a");
+  assert.deepEqual(stands(), start, "it does nothing");
+  press("b");
+  assert.deepEqual(stands(), [["true", null], ["true", null]]);
+  press("a");
+  assert.deepEqual(stands(), [["false", null], ["true", "A member has a role."]]);
+  pressOutside();
+  assert.deepEqual(saved, [["b"], ["a"]]);
+});
+
+test("a value of several choices says those checked, and those picked while they save", async () => {
+  const saving = Promise.withResolvers();
+  const button = choicesValue({ choices: choices.slice(0, 2), save: () => saving.promise, empty: "None", name: "Labels" });
+  assert.equal(button.textContent, "a");
+  assert.equal(opened(button).getAttribute("aria-label"), "Labels");
+  press("a");
+  pressOutside();
+  assert.deepEqual([button.textContent, button.getAttribute("aria-busy")], ["None", "true"]);
+  button.click();
+  assert.equal(body.querySelector(".menu"), null, "it opens nothing while it saves");
+  saving.reject(new Error("refused"));
+  await new Promise(setImmediate);
+  assert.deepEqual([button.textContent, button.getAttribute("aria-busy")], ["a", null], "as it was, when the page didn't draw itself again");
+});
+
+test("a saving button that its page drew again meanwhile is left alone", async () => {
+  const button = secondaryButton("Todo"), saving = Promise.withResolvers();
+  body.replaceChildren(button);
+  showSaving(button, "In review", saving.promise);
+  button.remove();
+  saving.resolve();
+  await new Promise(setImmediate);
+  assert.equal(button.textContent, "In review");
+});

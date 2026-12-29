@@ -1,5 +1,5 @@
 // Tests of the side panel beside a view of issues (lib/issuepanel.js): one issue in full, several with what they share,
-// a change of several and those it fails for, and its check menu of labels (lib/menu.js checkMenu). Run with
+// a change of several and those it fails for, and its menu of labels. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -55,7 +55,6 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
 const { converse, paneElement } = await import("../public/assets/lib/pane.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
-const { checkMenu } = await import("../public/assets/lib/menu.js");
 setMe({ id: "u1" });
 
 const bug = { id: "l1", name: "Bug", tone: "red" };
@@ -95,9 +94,8 @@ const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className ===
 const menuItems = () => body.querySelectorAll(".menu-item");
 const pick = (word) => menuItems().find((x) => x.textContent === word).click();
 const buttonIn = (el) => all(el).find((x) => x.tagName === "BUTTON");
-// closeMenus closes the open menu as a press outside it does, and escape as Escape does.
+// closeMenus closes the open menu, as a press outside it does.
 const closeMenus = () => body.dispatchEvent({ type: "pointerdown" });
-const escape = () => body.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {} });
 
 test("the panel with one issue shows it in full", async () => {
   issues = [issueOf(2, { labels: [bug], assignee: alice })];
@@ -295,28 +293,6 @@ test("the labels of several issues", async (t) => {
       closeMenus();
       await wait();
       assert.deepEqual(patches, c.want);
-    });
-  }
-});
-
-test("checkMenu saves the choices whose check changed", async (t) => {
-  const menu = [{ id: "a", name: "a", checked: true }, { id: "b", name: "b" }, { id: "c", name: "c", mixed: true }];
-  const cases = [
-    { name: "nothing picked", picks: [], marks: ["true", "false", "mixed"], want: null },
-    { name: "an unchecked one", picks: ["b"], marks: ["true", "true", "mixed"], want: [["b"], []] },
-    { name: "a checked one", picks: ["a"], marks: ["false", "false", "mixed"], want: [[], ["a"]] },
-    { name: "a mixed one, checked", picks: ["c"], marks: ["true", "false", "true"], want: [["c"], []] },
-    { name: "a mixed one, checked and unchecked", picks: ["c", "c"], marks: ["true", "false", "false"], want: [[], ["c"]] },
-    { name: "Escape saves nothing", picks: ["b", "c"], marks: ["true", "true", "true"], escapes: true, want: null },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      let saved = null;
-      checkMenu(document.createElement("button"), "start", menu, (added, removed) => { saved = [added.map((x) => x.id), removed.map((x) => x.id)]; });
-      c.picks.forEach(pick);
-      assert.deepEqual(menuItems().map((x) => x.getAttribute("aria-checked")), c.marks);
-      (c.escapes ? escape : closeMenus)();
-      assert.deepEqual(saved, c.want);
     });
   }
 });

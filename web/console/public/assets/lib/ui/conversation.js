@@ -108,7 +108,7 @@ export function composer(text, { field = text, end = [], cancel = null, ...attrs
   return form;
 }
 
-// composerAsk opens the agents that a Composer's message may ask (askMenuClass), and composerSend sends it, for one that
+// composerAsk opens the agents that a Composer's message may ask (askMenu), and composerSend sends it, for one that
 // asks nobody or somebody already: words name what it sends.
 export const composerAsk = (attrs) => aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents", ...attrs });
 export function composerSend(words) {
@@ -127,12 +127,11 @@ export function showAsked(form, name, clear) {
 // composerNote stands in a Composer's place for a reader who may not write, and says who may.
 export const composerNote = (words) => h("p", { class: "composer-note" }, icon("lock"), h("span", {}, words));
 
-// askMenuClass makes an Ask menu of a menu that lib/menu.js or lib/mentionmenu.js opens, as wide as its composer: under
-// each askMenuHeading an askMenuRow for each agent or person, whose attributes say its role, an item of a menu unless it is
-// an option of a list; or an askMenuNote, where there is none.
-export const askMenuClass = "ask-menu";
-export const askMenuHeading = (words) => h("div", { class: "ask-menu-heading", role: "presentation" }, words);
-export const askMenuRow = (face, name, note, attrs = {}) => h(attrs.role === "option" ? "div" : "button", { class: "menu-item ask-menu-row", ...(attrs.role === "option" ? {} : { type: "button", role: "menuitem" }), ...attrs },
+// askMenu is an Ask menu, which lib/menu.js or lib/mentionmenu.js opens over its composer, as wide as it: under each Menu
+// heading (lib/ui/overlay.js) an askMenuRow for each agent or person, whose attributes say its role, an item of a menu
+// unless it is an option of a list; or an askMenuNote, where there is none.
+export const askMenu = (name, rows, { class: layoutClass, ...attrs } = {}) => h("div", { class: "ask-menu" + (layoutClass ? " " + layoutClass : ""), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
+export const askMenuRow = (face, name, note, attrs = {}) => h(attrs.role === "option" ? "div" : "button", { class: "ask-menu-row", ...(attrs.role === "option" ? {} : { type: "button", role: "menuitem" }), ...attrs },
   face, h("span", { class: "ask-menu-words" }, h("strong", {}, name), note ? h("span", {}, note) : null));
 export const askMenuNote = (words) => h("p", { class: "ask-menu-note" }, words);
 
