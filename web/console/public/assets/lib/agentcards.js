@@ -14,12 +14,12 @@ import { pill } from "./ui/status.js";
 
 // stands are the Pills that say where an agent stands, by its state, each a word, a tone and an icon, and the state its
 // avatar shows.
-const stands = {
+export const stands = {
   working: { word: "Working", tone: "ai", avatarState: "working" }, needs_you: { word: "Needs you", tone: "warning", avatarState: "free" }, queued: { word: "Queued", glyph: "clock", avatarState: "free" },
   paused: { word: "Paused", tone: "warning", avatarState: "free" }, asleep: { word: "Asleep", glyph: "moon", avatarState: "free" }, free: { word: "Free", avatarState: "free" }, retired: { word: "Retired", avatarState: "retired" },
 };
 // standsPill is the Pill of a state. What waits for somebody needs a viewer only where they may direct agents.
-const standsPill = (state, directs) => pill(state === "needs_you" && !directs ? "Waits" : stands[state].word, { tone: stands[state].tone, glyph: stands[state].glyph });
+export const standsPill = (state, directs) => pill(state === "needs_you" && !directs ? "Waits" : stands[state].word, { tone: stands[state].tone, glyph: stands[state].glyph });
 
 // askOf is the link from an agent's card to what waits for the viewer because of it: an issue's page, or a task's.
 const askOf = (org, { state, task, waiting }) => (waiting ? { words: askWords(waiting), href: issueHref(org, waiting) }

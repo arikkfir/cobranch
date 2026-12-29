@@ -59,10 +59,12 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it,
 // when and where, and actions are what can be done about it. end is a control beside it that changes what it tells of,
-// such as the period. size is l, or m for the page of one thing among others, such as a file.
-export const hero = (now, rest, { over, waits = false, actions, end, size = "l" } = {}) => {
+// such as the period. size is l, or m for the page of one thing among others, such as a file. lead, an avatar of 64, stands
+// before a sentence on whom the page is about, with about, a few more words on them, under it.
+export const hero = (now, rest, { over, waits = false, actions, end, size = "l", lead, about } = {}) => {
   const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)] : null);
-  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null, end ? h("div", { class: "hero-line" }, title, end) : title,
+  const line = lead ? [lead, h("div", { class: "hero-text" }, title, about ? h("p", { class: "hero-about" }, about) : null), end] : [title, end];
+  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null, end || lead ? h("div", { class: "hero-line" }, line) : title,
     actions ? h("div", { class: "hero-actions" }, actions) : null);
 };
 

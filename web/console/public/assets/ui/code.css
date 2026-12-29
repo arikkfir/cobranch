@@ -319,5 +319,31 @@ summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
 .terminal-answer { max-height: 480px; margin: var(--space-10) 0 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 @media print { .terminal-answer { max-height: none; overflow: visible; } }
 .terminal-answer + .terminal-note { display: block; margin-top: var(--space-8); font: var(--text-caption-regular); }
+/* Deed: a thing an agent did, in words, in a list of its latest. Its face is the icon of what it did, on an agent's ground,
+   and filled while it is doing it. One that opens shows what came of it, under its words. */
+.deeds { margin: 0; padding: var(--space-8) 0; list-style: none; }
+.deed-line { display: flex; align-items: center; gap: var(--space-14); padding: var(--space-10) var(--space-24); color: var(--color-fg-default); font: var(--text-body-regular); list-style: none; }
+summary.deed-line { cursor: pointer; }
+summary.deed-line::-webkit-details-marker { display: none; }
+summary.deed-line:hover, summary.deed-line[data-held="hover"] { background: var(--color-bg-canvas); }
+summary.deed-line:focus-visible, summary.deed-line[data-held="focus"] { border-radius: var(--radius-xl); outline: 2px solid var(--color-border-focus); outline-offset: -2px; }
+.deed-face-ai { display: grid; flex: none; place-items: center; width: var(--space-24); height: var(--space-24); border-radius: var(--radius-full); background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.deed-running .deed-face-ai { background: var(--color-status-ai-solid); color: var(--color-fg-on-solid); }
+.deed-face-ai > .icon { color: inherit; vertical-align: 0; }
+.deed-face-ai > .icon svg { width: var(--space-14); height: var(--space-14); }
+.deed-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deed-words > strong { font: var(--text-body-medium); }
+.deed-words > span { color: var(--color-fg-muted); }
+.deed-words > code { color: var(--color-fg-muted); font: var(--text-code-regular); font-variant-ligatures: none; }
+.deed-went { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; }
+.deed-went-failed { color: var(--color-status-danger-fg); }
+.deed-line > .icon { color: var(--color-fg-subtle); }
+.deed-line > .icon svg { width: var(--space-14); height: var(--space-14); }
+details[open] > .deed-line > .icon { rotate: 90deg; }
+.deed-more { display: grid; gap: var(--space-8); padding: 0 var(--space-24) var(--space-12) 62px; }
+@media screen and (max-width: 767px) {
+  .deed-line { padding-inline: var(--space-16); }
+  .deed-more { padding-inline: var(--space-16); }
+}
 /* Each character as it is written, as in a file's lines. */
 :is(.log-line, .log-bold, .terminal-prompt, .terminal-command .log-text, .terminal-call-name, .terminal-call-asked, .terminal-answer) { font-variant-ligatures: none; }

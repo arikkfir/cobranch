@@ -19,9 +19,9 @@ function spoken(classes, { class: layoutClass, ...attrs }, ...children) {
 export const pill = (content, { tone = "neutral", glyph, ...attrs } = {}) => spoken(`pill pill-${tone}`, attrs, glyph ? icon(glyph) : null, content);
 
 // statusWord is a Status word: how a thing stands in a row or a line of facts, by an icon, a word and a colour. size is
-// m, or s among captions.
+// m, or s among captions. glyph is null where the thing's row starts with that icon.
 export const statusWord = (tone, glyph, word, { size = "m", ...attrs } = {}) =>
-  spoken(`status-word status-word-${size} status-word-${tone}`, attrs, icon(glyph), word);
+  spoken(`status-word status-word-${size} status-word-${tone}`, attrs, glyph ? icon(glyph) : null, word);
 
 // statusIcon is a Status icon: how an issue or a branch stands, by an icon before its name, whose word shows under the
 // pointer and is its accessible name. In amber, too faint to stand alone, the word stands beside it. Without a word, or

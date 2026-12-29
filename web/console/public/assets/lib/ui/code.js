@@ -308,3 +308,15 @@ export function terminalCall(at, { name, asked, went, failed }, answer) {
   return terminalStep("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
     h("summary", { class: "terminal-call-line" }, line, icon("chevron-right")), answer.texts.map((text) => h("pre", { class: "terminal-answer" }, text)), answer.note ? terminalNote(answer.note) : null));
 }
+
+// deedsOf is a list of the latest things an agent did, each a Deed (deed), in words where the terminal has them as they were.
+export const deedsOf = (rows) => h("ol", { class: "deeds" }, rows);
+// deed is a Deed: its icon, its verb and what the agent did it to, code or words, and how it went, in the danger's ink where it
+// failed. It is filled while running. With more, { content, open, toggle }, it opens to content, and tells toggle whether it is.
+export function deed({ glyph, verb, what, isCode = false, went, failed = false, running = false, ...attrs }, more) {
+  const line = [h("span", { class: "deed-face-ai" }, icon(glyph)), h("span", { class: "deed-words", title: what || null }, h("strong", {}, verb), what ? [" ", h(isCode ? "code" : "span", {}, what)] : null),
+    went ? h("span", { class: "deed-went" + (failed ? " deed-went-failed" : "") }, went) : null];
+  const row = { class: running ? "deed-running" : null };
+  if (!more) return h("li", row, h("div", { class: "deed-line", ...attrs }, line));
+  return h("li", row, h("details", { open: more.open || null, ontoggle: (e) => more.toggle(e.currentTarget.open) }, h("summary", { class: "deed-line", ...attrs }, line, icon("chevron-right")), h("div", { class: "deed-more" }, more.content)));
+}

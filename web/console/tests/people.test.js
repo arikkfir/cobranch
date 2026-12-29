@@ -10,7 +10,7 @@ import { answeringDots } from "../public/assets/lib/ui/conversation.js";
 import { agentAvatar, agentCard, agentPill, asPrincipal, avatarStack, initialsOf, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 
 const glyph = (name) => icon(name).outerHTML;
-const sizes = [20, 24, 28, 32, 36, 40];
+const sizes = [20, 24, 28, 32, 36, 40, 64];
 const noa = `<span class="avatar avatar-20 avatar-person" data-initials="NL" aria-hidden="true"></span>`;
 
 for (const { name, of, want } of [

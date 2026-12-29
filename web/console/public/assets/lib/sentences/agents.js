@@ -41,6 +41,8 @@ export const planTask = (t) => Boolean(t.issue) && t.title.startsWith("Plan " + 
 
 // workTitle is what a task is about, without the key of the issue it works on, which its page says beside it.
 export const workTitle = (t) => (t.issue && !hiddenTask(t) ? taskTitle(t).replace(t.issue.identifier + " ", "") : taskTitle(t));
+// keyedTitle is what a task is about with that key, for a list that says it nowhere else.
+export const keyedTitle = (t) => (t.issue && !hiddenTask(t) && !taskTitle(t).includes(t.issue.identifier) ? t.issue.identifier + " " + taskTitle(t) : taskTitle(t));
 
 // needWords say what an agent that stands still on an issue waits for.
 const needWords = { approval: "Its plan waits for a yes", answer: "It asked a question, and waits for the answer", resume: "It stopped before it was done" };

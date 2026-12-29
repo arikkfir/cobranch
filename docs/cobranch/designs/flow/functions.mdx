@@ -697,20 +697,20 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### An agent
 
-| #   | Function                                                                          | Fate       | In the new design                       | Slice          | Where today                                        |
-| --- | --------------------------------------------------------------------------------- | ---------- | --------------------------------------- | -------------- | -------------------------------------------------- |
-| A13 | Name, what it is for, status, model                                               | Keep       | An agent, hero                          | Agent          | `lib/agentpage.js`                                 |
-| A14 | Who made it, built in, or the file that declares it                               | Draw first | Not drawn                               | Agent          | `lib/agentpage.js`                                 |
-| A15 | Working on, and the latest ten it ended                                           | Keep       | Now, and Tasks                          | Agent          | `lib/agentpage.js`                                 |
-| A16 | Its queue, in order                                                               | Draw first | Not drawn                               | Agent          | `lib/agentpage.js`                                 |
-| A17 | Retired; no model yet; its provider's key gone; a model not in the catalog        | Draw first | Not drawn                               | Agent          | `lib/agentpage.js`, `pages/org/settings/agents.js` |
-| A18 | A task asked in another's private conversation: its state alone, no link          | Draw first | Not drawn                               | Agent          | `lib/agentpage.js`                                 |
-| A19 | What happened to its tasks                                                        | Keep       | Tasks, on the vertical line             | Agent          | `lib/agentpage.js`                                 |
-| A20 | Give it a task: title, instructions, repository, branch                           | Keep       | The dialog, and the ask bar's Give work | Agent, Palette | `lib/agentdialogs.js`                              |
-| A21 | The task does no more than you may; no free agent; a branch of its own when empty | Keep       | Drawn, with what waits before it        | Agent          | `lib/agentdialogs.js`                              |
-| A22 | Acts as whoever assigned the task                                                 | Draw first | Not drawn                               | Agent          | `lib/agentpage.js`                                 |
-| A23 | Its permissions, image and secrets' names, for one a file declares                | Draw first | Setup draws an organization's agent     | Agent          | `lib/agentpage.js`                                 |
-| A24 | No such agent                                                                     | Keep       | Nothing is here                         | Agent          | `lib/agentpage.js`                                 |
+| #   | Function                                                                          | Fate       | In the new design                                                            | Slice          | Where today                                        |
+| --- | --------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------- | -------------- | -------------------------------------------------- |
+| A13 | Name, what it is for, status, model                                               | Keep       | Drawn: a sentence on how it stands, with its face; its model on Setup's Tile | Agent          | `lib/agentpage.js`                                 |
+| A14 | Who made it, built in, or the file that declares it                               | Keep       | Setup's facts                                                                | Agent          | `lib/agentsetup.js`                                |
+| A15 | Working on, and the latest ten it ended                                           | Keep       | Now, with its last three under Lately, and Tasks                             | Agent          | `lib/agentnow.js`, `lib/agenttasks.js`             |
+| A16 | Its queue, in order                                                               | Keep       | Drawn: Next, beside what it is on                                            | Agent          | `lib/agentnow.js`                                  |
+| A17 | Retired; no model yet; its provider's key gone; a model not in the catalog        | Keep       | Drawn: the first two; the others on Setup                                    | Agent          | `lib/agentnow.js`, `lib/agentsetup.js`             |
+| A18 | A task asked in another's private conversation: its state alone, no link          | Keep       | The same, on Now and in Tasks                                                | Agent          | `lib/agentnow.js`, `lib/agenttasks.js`             |
+| A19 | What happened to its tasks                                                        | Keep       | Tasks: a row each, and how the month's ended                                 | Agent          | `lib/agenttasks.js`                                |
+| A20 | Give it a task: title, instructions, repository, branch                           | Keep       | The dialog, and the ask bar's Give work                                      | Agent, Palette | `lib/agentdialogs.js`                              |
+| A21 | The task does no more than you may; no free agent; a branch of its own when empty | Keep       | Drawn, with what waits before it                                             | Agent          | `lib/agentdialogs.js`                              |
+| A22 | Acts as whoever assigned the task                                                 | Keep       | Now says who, beside whose task it is                                        | Agent          | `lib/agentnow.js`, `lib/agentsetup.js`             |
+| A23 | Its permissions, image and secrets' names, for one a file declares                | Keep       | Setup's facts                                                                | Agent          | `lib/agentsetup.js`                                |
+| A24 | No such agent                                                                     | Keep       | Drawn: No such agent                                                         | Agent          | `lib/agentpage.js`                                 |
 
 ### An agent's setup (Settings · Agents today)
 

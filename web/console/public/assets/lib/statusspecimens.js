@@ -43,7 +43,7 @@ const status = (section, grid) => section("Status", "A status is an icon, a word
     h("a", { class: "branch-link", href: "#" }, branchStatusIcon(branchStatusOf({ name: "feature/push-worker", status: stands })), "#" + (398 + n))))]]));
 
 // faces are an avatar's specimens at each of its sizes, as build draws one.
-const faces = (name, build) => [name, ...[20, 24, 28, 32, 36, 40].map((size) => build({ size, alone: true }))];
+const faces = (name, build) => [name, ...[20, 24, 28, 32, 36, 40, 64].map((size) => build({ size, alone: true }))];
 // stack is a stack of two people and two agents, each of whom draw draws, saying who they are, as an avatar alone or as
 // a link to their page.
 const stack = (size, draw) => avatarStack("Who works on it", [[personAvatar, "Arik Kfir"], [personAvatar, "Noa Levi"], [agentAvatar, "Builder"], [agentAvatar, "Reviewer"]].map(([avatar, name]) => draw(avatar, name, size)), { size });

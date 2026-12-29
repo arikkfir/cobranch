@@ -11,10 +11,10 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton } from "./ui/actions.js";
-import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
+import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, deed, deedsOf, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, pickCommitStop, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
-import { card, cardBody, emptyState } from "./ui/containers.js";
+import { card, cardBody, emptyState, well } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
 import { personAvatar } from "./ui/people.js";
 
@@ -37,6 +37,12 @@ function broughtLines() {
   brought([3, 4]);
   return el;
 }
+
+// agentDeeds are the latest things an agent did: one that opens, open and not, one that failed, and the one it is on.
+const agentDeeds = () => deedsOf([deed({ glyph: "file-text", verb: "Read", what: "internal/services/auth/rotate.go", isCode: true, went: "212 lines" }, { content: "", open: false, toggle() {} }),
+  deed({ glyph: "brain", verb: "Thought", what: "The grace is compared on the instance\u2019s own clock, not the database\u2019s." }),
+  deed({ glyph: "square-terminal", verb: "Ran", what: "go test ./internal/services/auth", isCode: true, went: "failed", failed: true }, { content: well("--- FAIL: TestGraceEndsOnTheDatabasesClock (0.42s)", { code: true }), open: true, toggle() {} }),
+  deed({ glyph: "pencil", verb: "Editing", what: "internal/services/auth/rotate.go", isCode: true, went: "running", running: true })]);
 
 // fileCommits are the commits that changed a file, the first of which is picked, and on this page a press moves that.
 function fileCommits() {
@@ -249,7 +255,7 @@ export const codeSpecimens = (section) => [
       ["Away", h("div", { class: "diff-parts" }, ground(awayThreads()))], ["Reply drafted", h("div", { class: "diff-parts" }, ground(diffLines([thread({ reply: "The test holds it for a hash of another length too." })])))],
       ["At rest", ground(diffLines([writtenThread()]))], ["Draft", ground(diffLines([diffDraft(draft("Say why an hour, where the grace is set."))]))])),
   section("Logs and terminals", "A log's line starts with how long its step had run, or with its number, and keeps the colours of its own codes: red for danger, green for success, yellow for warning, and blue, cyan and magenta for info, since violet means an agent. What an agent did in its task shows as in a terminal: its commands with what they printed, and anything else between them.",
-    [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"]],
+    [["Log line", "logBlock() logLine() logNote()"], ["Terminal step", "terminal() terminalCommand() terminalThought() terminalSaid() terminalCall() terminalSubagent()"], ["Deed", "deedsOf() deed()"]],
     states(["Log line", ground(logBlock(logLine("0:14", [{ text: "go test -race ./..." }]),
       logLine("0:27", [{ text: "ok", style: { tone: "success" } }, { text: "   cobranch.dev/internal/services/auth  1.204s" }, { text: "   (cached)", style: { tone: "muted" } }]),
       logLine("0:29", [{ text: "warn", style: { tone: "warning" } }, { text: "   no answer yet, trying again", style: { italic: true } }, { text: "   " }, { text: "https://status.example", style: { tone: "info", underline: true } }]),
@@ -257,7 +263,7 @@ export const codeSpecimens = (section) => [
       logLine("1:32", [{ text: "    worker_test.go:88: the push was acknowledged 214 ms before its status was recorded, want after: the client saw a branch that had not moved yet" }])))],
       ["Numbered", ground(logBlock(logLine(128, [{ text: "google_cloud_run_v2_service.web: Modifying... [id=projects/acme/web]" }])))],
       ["No log", ground(logBlock(logNote("This installation keeps no logs: it has no object store for them.")))],
-      ["Terminal step", ground(agentSteps())])),
+      ["Terminal step", ground(agentSteps())], ["Deed", ground(agentDeeds())])),
   section("Documents", "A written document, in a frame of its own that runs nothing: a README, a page, an artifact, the description of an issue or a branch. A change marks what it did on the document itself, and a mermaid block shows as its diagram, which opens at full size when its document shrinks it.",
     [["Document", "documentFrame()"], ["Document mark", "documentFrame(html, { change: true })"], ["Diagram", "diagram() diagramError() diagramDialog()"]],
     states(["Document", ground(fileDocument(renderedFrame(writtenDocument)))], ["On the canvas", renderedFrame(codeOnCanvas, { onCanvas: true })],

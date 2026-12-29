@@ -5,7 +5,7 @@
 import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
-import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, valueButton } from "./ui/actions.js";
+import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, valueButton } from "./ui/actions.js";
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
@@ -158,6 +158,7 @@ export const containerSpecimens = (section) => [
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
       ["Hero, a control at its end", hero("December so far: 42 tasks and $41.20.", "Spend is 12% under November at this day.", { end: segmentedControl("Period", [{ value: "", words: "This month" }, { value: "last-month", words: "Last month" }], "", () => {}) })],
+      ["Hero, on somebody", hero("Builder is working on KF-65.", null, { size: "m", lead: agentAvatar("Builder", { size: 64, state: "working" }), about: "Works issues to Delivered. It holds four issues.", end: aiButton("Give it work", { size: "l", glyph: "sparkles" }) })],
       ["Hero, M", hero("rotate.go changed 2 hours ago.", "Noa Levi: keep the old key alive until its grace ends.", { size: "m" })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
       ["Title", pageHeader({ title: "Artifacts" })],
