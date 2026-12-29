@@ -1,4 +1,4 @@
-// Tests of the Facets of a branch's page and an archived branch's (pages/repo/branches.js): which tabs they lead to, at
+// Tests of the Facets of a branch's page and an archived branch's (lib/branch.js): which tabs they lead to, at
 // which addresses, and which reads count them. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -12,7 +12,7 @@ globalThis.fetch = async (url) => {
   const body = answers.get(url.replace(/^.*\/v1/, ""));
   return { status: body ? 200 : 500, ok: !!body, statusText: "", headers: { get: () => null }, json: async () => body || { title: "Broken" } };
 };
-const { branchFacets } = await import("../public/assets/pages/repo/branches.js");
+const { branchFacets } = await import("../public/assets/lib/branch.js");
 
 const path = "/orgs/acme/repos/web";
 const cases = [
