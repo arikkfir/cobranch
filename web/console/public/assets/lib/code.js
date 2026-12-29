@@ -11,6 +11,7 @@ import { renderedFrame } from "./markdown.js";
 import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { place } from "./menu.js";
+import { settle } from "./place.js";
 import { showPopover } from "./popovers.js";
 import { authorFace, authorParts, principal } from "./principal.js";
 import { go, redirect, show } from "./router.js";
@@ -495,8 +496,10 @@ function linePicker(path, at, branch, f, can, again) {
   // then, each frame looks again, for up to two seconds.
   const revealPicked = (frames = 120) => requestAnimationFrame(() => {
     const row = range && drawn.rows[range[0] - 1];
-    if (row && row.isConnected) reveal(row, "center");
-    else if (row && frames) revealPicked(frames - 1);
+    if (row && row.isConnected) {
+      settle();
+      reveal(row, "center");
+    } else if (row && frames) revealPicked(frames - 1);
   });
   return {
     picked: () => range,

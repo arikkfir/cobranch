@@ -27,7 +27,7 @@ globalThis.ResizeObserver = class { observe() {} };
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { follow, renderedFrame } = await import("../public/assets/lib/markdown.js");
-const { arrive } = await import("../public/assets/lib/place.js");
+const { arrive, goesBack } = await import("../public/assets/lib/place.js");
 
 // documentIn is the frame of a rendered document in page, its page's main element, or in none, as in a dialog. top is
 // where the frame is in the window, asked is how its heading "usage" was asked into view each time, and whole draws the
@@ -92,6 +92,17 @@ test("a page opens at the anchor its address names, once", async (t) => {
       assert.deepEqual(c.documents.map(({ asked }) => asked), c.opened.map((opened) => opened ? [{ block: "start", behavior: "auto" }] : []));
     });
   }
+});
+
+test("the heading that an address names wins over the place its page was left at", () => {
+  location.hash = "#usage";
+  history.state = { place: { scrollTop: 200, atEnd: false } };
+  arrive();
+  new ScrolledPage().scrollTo({ top: 200 });
+  const { frame, asked } = documentIn({});
+  frame.listeners.load();
+  history.state = null;
+  assert.deepEqual({ asked, goesBack: goesBack() }, { asked: [{ block: "start", behavior: "auto" }], goesBack: false });
 });
 
 test("a page that opened at an anchor goes back to it once its document is drawn whole, unless its reader has scrolled", async (t) => {

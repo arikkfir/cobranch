@@ -26,7 +26,7 @@ const keepIntervalMillis = 400;
 // arrival is the reader's last move to an address: the Console's first load, a link, Back, Forward or a redirect. A
 // module that opens what an address names keeps the arrival it did so in, to do it once in each. settled is whether the
 // page has stopped going to its part or to its place; place is where it was left, how far it was scrolled (scrollTop) and
-// whether its end showed (atEnd), or null when it is new to the reader, or its address names a part of it.
+// whether its end showed (atEnd), or null when it is new to the reader, or once it goes to its part.
 export let arrival = { settled: true, place: null };
 // page is the page the shell shows: its main element, and its address when it opened, without the fragment; null from
 // an arrival until its page opens.
@@ -72,7 +72,7 @@ export function keepPlace() {
 // show, is no longer where they are.
 export function arrive() {
   stopWatching();
-  const place = namesPart() ? null : history.state?.place ?? null;
+  const place = history.state?.place ?? null;
   arrival = { settled: !place && !namesPart(), place };
   page = null;
 }
@@ -84,9 +84,11 @@ export function settle() {
   stopWatching();
 }
 
-// holdsPlace is whether the page is going back to a place that its reader left above its end. While it is short, its end
-// shows, and what follows the end of a log or a transcript that grows would take it there.
-export const holdsPlace = () => !arrival.settled && arrival.place !== null && !arrival.place.atEnd;
+// goesBack is whether the page is going back to the place that its reader left it at, and holdsPlace whether that place
+// is above its end. While it is short, its end shows, and what follows the end of a log or a transcript that grows would
+// take it there.
+export const goesBack = () => !arrival.settled && arrival.place !== null;
+export const holdsPlace = () => goesBack() && !arrival.place.atEnd;
 // readsEnd is whether the reader reads the page's end, where a log that grows keeps them.
 export const readsEnd = () => !holdsPlace() && endShows();
 
@@ -103,13 +105,13 @@ export function placeIn(main) {
   return part && shows(part) ? part : null;
 }
 
-// toPart takes main's page to the part its address names, once that shows: go goes there, atPart says whether it is there
-// already, and left whether its reader has scrolled away. sizes is the observer that has the page go there again.
+// toPart takes main's page to the part its address names, once isShown answers that it shows: go goes there, and left is
+// whether its reader has scrolled away. sizes is the observer that has the page go there again.
 function toPart(main, sizes) {
   let part = null, atPart = false, top = 0;
-  const go = () => {
+  const isShown = () => {
     const named = partOf(main);
-    if (!named) return;
+    if (!named) return false;
     if (named !== part) {
       openers.get(named)?.();
       // Watching the part too has it looked at again in the same frame, after what sizes itself above it, as a diff's
@@ -117,7 +119,9 @@ function toPart(main, sizes) {
       sizes.observe(named);
       part = named;
     }
-    if (!shows(part)) return;
+    return shows(part);
+  };
+  const go = () => {
     atPart = true;
     reveal(part, "start");
     top = part.getBoundingClientRect().top;
@@ -125,7 +129,7 @@ function toPart(main, sizes) {
   // A page opens at its top, so a scroll before its part shows is its reader's, who reads it already. Later, the page's
   // own scrolls leave the part where it was put in the window; its reader's move it.
   const left = () => atPart ? shows(part) && Math.abs(part.getBoundingClientRect().top - top) > 1 : scrollTop() > 0;
-  return { go, left, atPart: () => atPart };
+  return { isShown, go, left };
 }
 
 // toPlace takes the page back to where it was left, or to its end while it is shorter than that. A page that gets
@@ -138,26 +142,33 @@ function toPlace(place) {
     top = scrollTop();
   };
   const left = () => Math.abs(scrollTop() - top) > 1 && !(scrollTop() < top && endShows(1));
-  return { go, left, atPart: () => false };
+  return { go, left };
 }
 
 // openAtPlace opens the page that draws into main. The page of an arrival opens at the part its address names, or at the
-// place it was left at, and goes there again as it grows, until the reader scrolls or settleMillis pass since it drew. It
-// answers whether the page is at its part already.
+// place it was left at, and goes there again as it grows, until the reader scrolls or settleMillis pass since it drew.
+// With both, it opens at the place until the part shows, which a page that changed since may no longer have. It answers
+// whether the page is at its part already.
 export function openAtPlace(main) {
   stopWatching();
   page = { main, address: addressOfPage() };
   if (arrival.settled) return false;
   let timer = 0;
   const sizes = new ResizeObserver(() => go());
-  const way = arrival.place ? toPlace(arrival.place) : toPart(main, sizes);
+  const part = toPart(main, sizes), back = arrival.place && toPlace(arrival.place);
   const go = () => {
     // The shell holds a page back until it draws (lib/swap.js).
-    if (!main.childNodes.length || !shows(main)) return;
+    if (!main.childNodes.length || !shows(main)) return false;
     timer ||= setTimeout(settle, settleMillis);
-    way.go();
+    const atPart = part.isShown();
+    if (atPart) {
+      arrival.place = null;
+      setAnchored(true);
+      part.go();
+    } else if (arrival.place) back.go();
+    return atPart;
   };
-  const unhear = onScroll(() => { if (shows(main) && way.left()) settle(); });
+  const unhear = onScroll(() => { if (shows(main) && (arrival.place ? back : part).left()) settle(); });
   // The browser would hold what shows of a page still as it draws, and so move the page off its place.
   if (arrival.place) setAnchored(false);
   stopWatching = () => {
@@ -168,8 +179,7 @@ export function openAtPlace(main) {
     stopWatching = () => {};
   };
   sizes.observe(main);
-  go();
-  return way.atPart();
+  return go();
 }
 
 // goToPlace brings the part that the address names into view on the page shown, and answers whether that page has it: a

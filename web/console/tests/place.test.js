@@ -54,7 +54,7 @@ Object.assign(document.body.constructor.prototype, {
   getClientRects() { return shows(this) ? [{}] : []; },
   getBoundingClientRect() { return { top: (this.top ?? 0) - scrolled.scrollTop }; },
   scrollIntoView({ block }) {
-    assert.equal(block, "start");
+    assert.equal(block, this.matches(".code-line") ? "center" : "start");
     scrolled.scrollTo({ top: this.top ?? 0 });
   },
 });
@@ -319,6 +319,7 @@ test("a page opens where its reader left it", async (t) => {
     { name: "at its top on Forward, though the page before it was scrolled while it still showed", moves: [() => scrolledBefore(() => linked(next)), () => stepped(-1), () => stepped(1)], want: 0 },
     { name: "but at its top once a list with another filter takes its place", moves: [() => rested(700), async () => { go(page + "?q=late", true); await drawn(); }], want: 0 },
     { name: "but at the part its address names, which wins", from: page + "#reviews", moves: [() => rested(300), () => linked(next), () => stepped(-1)], want: 900 },
+    { name: "at an address whose part it no longer has", from: page + "#file-9", moves: [() => rested(700), () => linked(next), () => stepped(-1)], want: 700 },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -372,6 +373,47 @@ test("Try again, on a file that Back couldn't read, takes the reader back to the
   main().querySelectorAll("button").find(({ textContent }) => textContent.includes("Try again")).click();
   await drawn();
   assert.equal(scrolled.scrollTop, 250);
+});
+
+test("the lines that an address names win over the place their file was left at", async () => {
+  await loaded("/acme/web/branches/x#L30", filePage);
+  scrolled.scrollTo({ top: 700 });
+  await linked("/acme/web/commits");
+  const frames = [], { requestAnimationFrame } = globalThis, { dispatchEvent } = document;
+  globalThis.requestAnimationFrame = (frame) => frames.push(frame);
+  await stepped(-1);
+  assert.equal(scrolled.scrollTop, 700);
+  main().querySelectorAll(".code-line")[29].top = 1200;
+  // A browser tells of the sizes that a frame's work made in that frame, and of its scroll in the next one.
+  document.dispatchEvent = () => {};
+  frames.forEach((frame) => frame());
+  await drawn();
+  Object.assign(document, { dispatchEvent });
+  globalThis.requestAnimationFrame = requestAnimationFrame;
+  assert.equal(scrolled.scrollTop, 1200);
+});
+
+test("a page that goes back to its place goes to the part its address names once that shows", async (t) => {
+  const cases = [
+    { name: "though it draws late", meanwhile() {}, want: 900 },
+    { name: "unless its reader scrolled", meanwhile: () => scrolled.scrollTo({ top: 200 }), want: 200 },
+    { name: "and stays at it as the parts above it draw", meanwhile() {}, then: async () => { document.getElementById("reviews").top = 1400; await drawn(); }, want: 1400 },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      await loaded("/acme/web/branches/x#reviews", () => [part("description", { top: 100 })]);
+      scrolled.scrollTo({ top: 700 });
+      await linked("/acme/web/commits");
+      await stepped(-1);
+      assert.equal(scrolled.scrollTop, 700);
+      c.meanwhile();
+      main().append(part("reviews"));
+      await drawn();
+      await c.then?.();
+      assert.equal(scrolled.scrollTop, c.want);
+      assert.equal(scrolled.style.overflowAnchor, "", "the browser holds still what shows");
+    });
+  }
 });
 
 // A page that draws in steps is shorter at first than it was, and what draws above its reader's place moves it.
