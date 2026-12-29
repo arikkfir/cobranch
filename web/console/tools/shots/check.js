@@ -14,8 +14,8 @@ const openPagesCount = 4;
 // After this many pages that don't draw, each of which takes as long as open waits, the others would tell nothing new.
 const undrawnPagesLimit = 8;
 
-// A page in the shell that follows nothing, so that every request it holds open is the shell's: that of the one
-// organization its viewer is in, as each demo user is.
+// A page in the shell that follows nothing, so that every request it holds open is the shell's. The shell shows there
+// what it shows on every other page: its viewer's organization, of which a demo user has one, or none.
 const shellPath = "/help";
 // The keys that open the conversation beside a page that has one.
 const conversationKeys = "ControlOrMeta+j";
