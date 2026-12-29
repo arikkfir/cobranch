@@ -9,7 +9,7 @@ scalar Map
 scalar Any
 
 extend type Repository {
-  "A page of the repository's runs, newest first, those the filters given keep: at commit sha (none for a visitor while no live branch or tag reaches it), of the job named job, on the branch named branch, on the branch of ID branchID, live or archived, which tells it from another of its name archived before it (those on its name queued since its creation and before another branch took the name), in one of states, and those whose job's name or branch or tag holds query, ignoring case, or whose commit's name starts with it (up to 200 characters, on one line); from the newest, or from after, where the previous page's nextCursor says the next one starts. The first page counts them all. Takes repo.read. first is 1 to 100."
+  "A page of the repository's runs, newest first, those the filters given keep: at commit sha (none for a visitor while no live branch or tag reaches it), of the job named job, on the branch named branch, on the branch of ID branchID, live or archived, which tells it from another of its name archived before it (those on its name queued since its creation and before another branch took the name), in one of states, and those whose job's name or branch or tag holds query, ignoring case, or whose commit's name starts with it (up to 200 characters, on one line); from the newest, or from after, where the previous page's nextCursor says the next one starts. The first page counts them all, and says how the repository's runs stand. Takes repo.read. first is 1 to 100."
   runs(sha: String, job: String, branch: String, branchID: ID, states: [RunState!], query: String, first: Int! = 30, after: String): RunPage! @visitor
   "One of the repository's runs by number: null unless it is there; takes repo.read."
   run(number: Int!): Run @visitor
@@ -35,6 +35,24 @@ type RunPage {
   nextCursor: String
   "How many runs the filters keep, on every page; on the first page alone, null on the rest."
   total: Int
+  "How the repository's runs stand, whatever the filters keep; on the first page alone, null on the rest."
+  counts: RunCounts
+}
+
+"How a repository's runs stand."
+type RunCounts {
+  "How many wait for a member to start them."
+  waitingCount: Int!
+  "How many are queued."
+  queuedCount: Int!
+  "How many run now."
+  runningCount: Int!
+  "How many ended in the last 24 hours and succeeded."
+  succeededCount: Int!
+  "How many ended in the last 24 hours and failed."
+  failedCount: Int!
+  "How many were cancelled in the last 24 hours."
+  cancelledCount: Int!
 }
 
 "How a job's runs, or a target's deliveries, that ended in their last days did, by days in UTC. One that was cancelled counts as neither a success nor a failure. A target's deliveries are those that render a commit and apply it: a resync, a teardown and a dry delivery aren't counted."
@@ -78,7 +96,7 @@ type Run {
   "The audiences it was issued ID tokens for, in order; null in a list of runs, for a run issued none, and to a visitor."
   idTokenAudiences: [String!]
   state: RunState!
-  "Why it waits, failed or was cancelled; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on."
+  "Why it waits, failed or was cancelled, or what its job said of itself, which a failure's reason follows; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on."
   reason: String!
   "Its start, which the controller tried and failed, and tries again, while the run is queued, or its pod, which the cluster hasn't started, while it runs; null without one."
   startProblem: StartProblem

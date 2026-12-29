@@ -5202,6 +5202,9 @@ type Environment struct {
 	// Branch The branch's short name; absent for an environment that delivers tags, which has no branch.
 	Branch *string `json:"branch,omitempty"`
 
+	// BranchNumber The branch's running number in the repository, such as 412 for kfirs/website#412, which finds it once archived too, while the environment is torn down; absent for an environment that delivers tags, and for a candidate of the merge queue.
+	BranchNumber *int32 `json:"branchNumber,omitempty"`
+
 	// Candidate The merge queue's candidate that a run or an environment on its hidden branch is of; left out of any other. Cobranch keeps it after the hidden branch is gone.
 	Candidate *CandidateRef `json:"candidate,omitempty"`
 
@@ -8471,7 +8474,7 @@ type Run struct {
 	Performance *[]Performance `json:"performance,omitempty"`
 	QueuedAt    time.Time      `json:"queuedAt"`
 
-	// Reason Why it waits, failed or was cancelled; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
+	// Reason Why it waits, failed or was cancelled, or what its job said of itself, which a failure's reason follows; empty otherwise. A visitor reads it without the secrets it names, nor the repository a grant on one may be made on.
 	Reason string `json:"reason"`
 
 	// Ref The branch or tag it runs on, in full.
@@ -8531,6 +8534,27 @@ type RunArtifactUpload struct {
 // RunArtifacts defines model for RunArtifacts.
 type RunArtifacts struct {
 	Artifacts []RunArtifact `json:"artifacts"`
+}
+
+// RunCounts How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+type RunCounts struct {
+	// CancelledCount How many were cancelled in the last 24 hours.
+	CancelledCount int `json:"cancelledCount"`
+
+	// FailedCount How many ended in the last 24 hours and failed.
+	FailedCount int `json:"failedCount"`
+
+	// QueuedCount How many are queued.
+	QueuedCount int `json:"queuedCount"`
+
+	// RunningCount How many run now.
+	RunningCount int `json:"runningCount"`
+
+	// SucceededCount How many ended in the last 24 hours and succeeded.
+	SucceededCount int `json:"succeededCount"`
+
+	// WaitingCount How many wait for a member to start them.
+	WaitingCount int `json:"waitingCount"`
 }
 
 // RunIDToken An ID token issued to a run.
@@ -12642,7 +12666,7 @@ type ServerInterface interface {
 	// ListRepositoryRoles The roles the repository grants, each with the permissions it gives there; takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/roles)
 	ListRepositoryRoles(w http.ResponseWriter, r *http.Request, org Org, repo Repo)
-	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params ListRunsParams)
 	// GetRun One of the repository's runs by its number; takes repo.read.
@@ -64829,7 +64853,9 @@ type ListRuns200ResponseHeaders struct {
 
 type ListRuns200JSONResponse struct {
 	Body struct {
-		Runs []Run `json:"runs"`
+		// Counts How a repository's runs stand, whatever the filters keep; on the first page of its runs alone.
+		Counts *RunCounts `json:"counts,omitempty"`
+		Runs   []Run      `json:"runs"`
 
 		// Total How many runs the filters keep, on every page; on the first page alone.
 		Total *int `json:"total,omitempty"`
@@ -72853,7 +72879,7 @@ type StrictServerInterface interface {
 	// ListRepositoryRoles The roles the repository grants, each with the permissions it gives there; takes repo.read.
 	// (GET /orgs/{org}/repos/{repo}/roles)
 	ListRepositoryRoles(ctx context.Context, request ListRepositoryRolesRequestObject) (ListRepositoryRolesResponseObject, error)
-	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
+	// ListRuns A page of the repository's runs of its jobs, newest first, those its filters keep; the first page counts them all, and says how the repository's runs stand. Takes repo.read. With If-None-Match and wait, it waits up to wait seconds for the page to change before it answers 304, so a client follows the page by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
 	// GetRun One of the repository's runs by its number; takes repo.read.

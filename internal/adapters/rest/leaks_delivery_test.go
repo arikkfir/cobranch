@@ -165,16 +165,26 @@ func (s *leakStack) checkSubjects(t *testing.T) {
 }
 
 // checkRunsByCommit checks that a visitor, and someone signed in who belongs to neither organization, find no run by
-// a commit no live ref reaches, gone's, and a member finds its run.
+// a commit no live ref reaches, gone's, and a member finds its run; how the repository's runs stand, all of them read
+// the same.
 func (s *leakStack) checkRunsByCommit(t *testing.T) {
+	var all struct{ Counts *RunCounts }
+	decodeInto(t, s.call("max", http.MethodGet, websitePath+"/runs"), &all)
+	if all.Counts == nil || *all.Counts == (RunCounts{}) {
+		t.Fatalf("max reads counts %+v, want some", all.Counts)
+	}
 	for caller, want := range map[string]int{"anyone": 0, "nia": 0, "max": 1} {
 		var page struct {
-			Runs  []Run
-			Total *int
+			Runs   []Run
+			Total  *int
+			Counts *RunCounts
 		}
 		decodeInto(t, s.call(caller, http.MethodGet, websitePath+"/runs?sha="+stacktest.SHA("e")), &page)
 		if len(page.Runs) != want || page.Total == nil || *page.Total != want {
 			t.Errorf("%s: runs %+v, total %v; want %d", caller, page.Runs, page.Total, want)
+		}
+		if page.Counts == nil || *page.Counts != *all.Counts {
+			t.Errorf("%s: counts %+v, want %+v", caller, page.Counts, all.Counts)
 		}
 	}
 }
