@@ -201,7 +201,6 @@ export function opens(anchor, build, { hover = false, ...options } = {}) {
     endRest();
     if (isLink) {
       const isFirstTap = isTapped && e.detail !== 0 && !isOpen(); // a click whose detail is 0 is the keyboard's
-      isTapped = false;
       if (!isFirstTap) {
         if (isOpen()) closeMenu();
         return;

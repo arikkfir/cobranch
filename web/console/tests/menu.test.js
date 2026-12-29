@@ -330,25 +330,25 @@ test("a link's menu opens beside where the link leads", async (t) => {
   document.addEventListener("click", heard);
   t.after(() => document.removeEventListener("click", heard));
   const place = menuButton(ghostButton("Issues", { href: "/acme/issues" }), () => [menuItem("All issues", { href: "/acme/issues" }), menuItem("Epics")], { hover: true });
-  const press = (pointerType, detail = 1) => { if (pointerType) fire(place, "pointerdown", { pointerType }); fire(place, "click", { detail }); };
+  const press = (pointerType, detail = 1) => { if (pointerType) fire(place, "pointerdown", { pointerType }); return fire(place, "click", { detail }); };
   const rest = () => { fire(place, "pointerenter", { pointerType: "mouse" }); t.mock.timers.tick(100); };
   const cases = [
     { name: "a click leads there, and opens nothing", act: () => press("mouse"), followed: [false], open: false },
     { name: "Enter too", act: () => press(null, 0), followed: [false], open: false },
     { name: "a click before the mouse has rested opens nothing later", act: () => { fire(place, "pointerenter", { pointerType: "mouse" }); press("mouse"); t.mock.timers.tick(100); }, followed: [false], open: false },
-    { name: "a click closes what the hover opened, and leads there", act: () => { rest(); press("mouse"); }, followed: [false], open: false },
-    { name: "a finger's first tap opens its menu on its first row", act: () => press("touch"), followed: [], open: true, focused: "All issues" },
-    { name: "the next leads there", act: () => { press("touch"); press("touch"); }, followed: [false], open: false },
+    { name: "a click closes what the hover opened, and leads there", act: () => { rest(); return press("mouse"); }, followed: [false], open: false },
+    { name: "a finger's first tap opens its menu on its first row", act: () => press("touch"), followed: [], isPrevented: true, open: true, focused: "All issues" },
+    { name: "the next leads there", act: () => { press("touch"); return press("touch"); }, followed: [false], open: false },
     { name: "Enter leads there after a finger's press that came to nothing", act: () => { fire(place, "pointerdown", { pointerType: "touch" }); press(null, 0); }, followed: [false], open: false },
     { name: "the down arrow opens its menu on its first row", act: () => { place.focus(); pressKey("ArrowDown"); }, followed: [], open: true, focused: "All issues" },
     { name: "the down arrow goes into a menu that a hover opened", act: () => { place.focus(); rest(); pressKey("ArrowDown"); }, followed: [], open: true, focused: "All issues" },
     { name: "a hover opens its menu, and leaves the focus", act: rest, followed: [], open: true, focused: "" },
   ];
-  for (const { name, act, followed: want, open, focused } of cases) {
+  for (const { name, act, followed: want, isPrevented = false, open, focused } of cases) {
     await t.test(name, () => {
       body.append(place);
-      act();
-      assert.deepEqual([followed.splice(0), Boolean(shown())], [want, open]);
+      const pressed = act();
+      assert.deepEqual([followed.splice(0), Boolean(pressed?.defaultPrevented), Boolean(shown())], [want, isPrevented, open]);
       if (open) assert.equal(document.activeElement === body ? "" : focusedWords(), focused);
       if (!open || !focused) return;
       pressKey("Escape");
