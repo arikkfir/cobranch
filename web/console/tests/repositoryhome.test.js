@@ -1,5 +1,6 @@
 // Tests of a repository's home (pages/repo/index.js): main's README, or its files where it has none, the first push of a
-// repository whose main has no commits (lib/clone.js), and what it follows. Run with `node --test web/console/tests/`.
+// repository whose main has no commits (lib/clone.js), and what it follows; and of its branches at their own address
+// (pages/repo/branches.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -30,6 +31,7 @@ const { repositoryFiles } = await import("../public/assets/lib/code.js");
 const { repoLinks } = await import("../public/assets/lib/repository.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 const home = (await import("../public/assets/pages/repo/index.js")).default;
+const branchesPage = (await import("../public/assets/pages/repo/branches.js")).default;
 
 const org = { slug: "acme", name: "Acme" }, repo = { slug: "web", name: "Web" };
 const main = { name: "main", head: "c0" }, feature = { name: "feature/x", head: "c9", status: "ready" };
@@ -47,7 +49,7 @@ async function homeOf(answered, { permissions = ["repo.push"], draw = home, ...r
   answers = Object.fromEntries(Object.entries(answered).map(([end, answer]) => [ownPath + end, answer]));
   const follow = (followed, tag, same) => { follows[followed.slice(ownPath.length)] = { tag, same }; };
   const el = document.createElement("main");
-  el.replaceChildren(...await draw({ org, repo, path: ownPath, at: repoLinks(org, repo), can: (p) => permissions.includes(p), follow, ...rest }));
+  el.replaceChildren(...await draw({ org, repo, root: "/acme/web", rest: [], path: ownPath, at: repoLinks(org, repo), can: (p) => permissions.includes(p), follow, ...rest }));
   return { el, follows };
 }
 const hrefs = (el) => el.querySelectorAll("a").map((a) => a.getAttribute("href"));
@@ -136,4 +138,30 @@ test("the home follows main, and no other branch's pushes", async (t) => {
     { name: "another branch moved", branches: [main, { ...feature, head: "c5" }], same: true },
   ];
   for (const { name, branches, same } of cases) await t.test(name, () => assert.equal(follows["/branches"].same({ branches }), same));
+});
+
+test("a repository whose branches have no main yet opens on them", async () => {
+  const { el, follows } = await homeOf({ "/branches": { branches: [feature] } });
+  assert.equal(el.querySelector(".empty-state-title").textContent, "main has no commits yet");
+  assert.deepEqual(hrefs(el), ["/acme/web/branches"]);
+  assert.equal(follows["/branches"].same, undefined); // main's first commit draws it again
+});
+
+test("the Branches page switches between the active branches and the archived ones", async (t) => {
+  const branches = [{ ...feature, status: "empty", commit: { message: "Find it", author: ada } }];
+  const answered = { "/branches": { branches }, "/archived-branches": { archivedCount: 3, branches: [] }, "/environments": { environments: [] } };
+  const active = ["Active1", "/acme/web/branches"], archived = ["Archived3", "/acme/web/branches?state=archived"];
+  const cases = [
+    { name: "at its own address", search: "", shown: active, other: archived },
+    { name: "at the archived ones'", search: "?state=archived", shown: archived, other: active },
+  ];
+  for (const { name, search, shown, other } of cases) {
+    await t.test(name, async () => {
+      location.search = search;
+      const { el } = await homeOf(answered, { draw: branchesPage, fail: assert.fail });
+      location.search = "";
+      const segments = (pressed) => el.querySelectorAll(".segment").filter((segment) => segment.getAttribute("aria-pressed") === pressed).map((segment) => [segment.textContent, segment.getAttribute("value")]);
+      assert.deepEqual([segments("true"), segments("false")], [[shown], [other]]);
+    });
+  }
 });

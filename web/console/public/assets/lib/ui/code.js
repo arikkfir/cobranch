@@ -14,9 +14,11 @@ const nameLink = (className, href, words, title) => h(href ? "a" : "span", { cla
 
 // fileCard is a File card: the icon glyph names and a file's name, which may be a link, over body. facts says what the
 // file is, "128 lines · Go", and actions are the header's buttons.
+// fileEditor is who edited the file last, for facts, which a phone leaves out over a leading document (fileDocument).
 export const fileCard = (glyph, name, facts, actions, ...body) => h("section", { class: "file-card" },
   h("div", { class: "file-card-header" }, icon(glyph), h("h2", { class: "file-card-name" }, name), h("span", { class: "file-card-facts" }, facts),
     actions ? h("div", { class: "file-card-actions" }, actions) : null), body);
+export const fileEditor = (title, ...words) => h("span", { class: "file-card-editor", title }, words);
 
 // fileDocument, fileText, filePicture and fileLink are what a File card holds in place of lines: a rendered document, a
 // text whose lines nobody counts, a picture, and the file at href that a link's target names, with note after it. A

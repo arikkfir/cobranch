@@ -11,7 +11,7 @@ import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, link, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+  fileCard, fileDocument, fileEditor, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
 import { card, emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
@@ -202,9 +202,9 @@ const wideDiagram = "flowchart LR\n" + ["Key secret A", "Rotate", "Successor sec
 // codeSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const codeSpecimens = (section) => [
   section("Files", "A file on a page of its own, its lines, who last changed them, and a directory's rows.",
-    [["File card", "fileCard() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "tree() treeRow()"]],
+    [["File card", "fileCard() fileEditor() fileDocument() fileText() filePicture() fileLink()"], ["Code line", "codeLines()"], ["Blame", "blameCell()"], ["Tree row", "tree() treeRow()"]],
     states(["Its lines", fileCard("file-code", "rotate.go", "4 lines · 156 B · Go", [ghost("Raw"), ghost("Blame"), ghost("History", "history"), iconButton("copy", "Copy")], pickedLines().el)],
-      ["The document its page is about", fileCard("book-open", h("a", { href: "#" }, "README.md"), "Noa Levi edited it 3 weeks ago", link("Open the file", "#"), fileDocument(renderedFrame(writtenDocument), { leading: true }))],
+      ["The document its page is about", fileCard("book-open", h("a", { href: "#" }, "README.md"), [fileEditor(null, "Noa Levi edited it 3 weeks ago · "), "Its first 1 MiB"], link("Open the file", "#"), fileDocument(renderedFrame(writtenDocument), { leading: true }))],
       ["Its text", fileCard("file-text", h("a", { href: "#" }, "README"), "", null, fileText(plainText))],
       ["Its picture", fileCard("file-code", "logo.png", "32 × 32 · 1.2 KB · PNG", [ghost("Download"), ghost("History", "history")], filePicture(mark("logo.png")))],
       ["A link", fileCard("link", "LATEST", "symlink · 14 bytes", [ghost("History", "history"), iconButton("copy", "Copy")], fileLink("#", "docs/v3/notes.md", "Links to this file in the same commit"))],

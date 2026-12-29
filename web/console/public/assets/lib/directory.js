@@ -5,7 +5,7 @@ import { renderedFrame } from "./markdown.js";
 import { authorParts } from "./principal.js";
 import { show } from "./router.js";
 import { link, secondaryButton } from "./ui/actions.js";
-import { fileCard, fileDocument, fileText, treeRow } from "./ui/code.js";
+import { fileCard, fileDocument, fileEditor, fileText, treeRow } from "./ui/code.js";
 import { emptyState } from "./ui/containers.js";
 
 // A directory of a repository at a ref, as its Files (lib/code.js) and its home (pages/repo/index.js) both show it: its
@@ -46,8 +46,8 @@ function entryRow(at, ref, e, c) {
 export function readmeCard(at, ref, read, { leading = false } = {}) {
   const { name, path, html, text, truncated } = read.directory.readme;
   const c = commitOf(read, name);
-  const edited = c ? h("span", { title: whenExactly(c.author.at) }, authorParts(c.author).name, " edited it " + fromNow(c.author.at)) : null;
-  return fileCard("book-open", h("a", { href: at.blob(ref, path), "data-nav": "" }, name), [edited, edited && truncated ? " · " : null, truncated ? "Its first 1 MiB" : null],
+  const edited = c ? fileEditor(whenExactly(c.author.at), authorParts(c.author).name, " edited it " + fromNow(c.author.at), truncated ? " · " : null) : null;
+  return fileCard("book-open", h("a", { href: at.blob(ref, path), "data-nav": "" }, name), [edited, truncated ? "Its first 1 MiB" : null],
     link("Open the file", at.blob(ref, path), { "data-nav": "" }), html !== undefined ? fileDocument(renderedFrame(html), { leading }) : fileText(text));
 }
 
