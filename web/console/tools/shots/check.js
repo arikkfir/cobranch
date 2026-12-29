@@ -176,8 +176,8 @@ try {
     const context = await viewerContext(browser, { storageState });
     const shellPage = await context.newPage();
     const heldPaths = await open(shellPage, shellPath);
-    // A viewer whom shellPath turns away, as it does a visitor, is shown no shell: nothing of it is taken off a page's count.
-    const shellShown = withoutIDs(shellPage.url().slice(consoleURL.length)) === shellPath;
+    // A viewer whom shellPath asks to sign in, as it does a visitor, is shown no shell: nothing of it is taken off a page's count.
+    const shellShown = await shellPage.getByRole("banner").count() > 0;
     const shellPaths = shellShown ? await heldPaths() : [];
     await context.close();
     viewers.set(user, { storageState, shellPaths });
