@@ -152,14 +152,17 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // the link is the whole row. An external href is out of the Console, so it opens apart from it. words are what a row on
 // its page (listOf's onPage) says between its title and its end, words on one line or a picture of how the thing stands,
 // which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
-// whoever is behind them, stands before them. number tells the thing from others of its title, such as #1484, and stands
-// after it, quieter.
-export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
+// whoever is behind them, stands before them. note, { words, tone }, stands under them, smaller, for what a row has to add,
+// such as why its thing failed, in danger's tone; without words, it stands in their place. number tells the thing from
+// others of its title, such as #1484, and stands after it, quieter.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
   const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
-  const said = words ? h(face ? "span" : "div", { class: face ? "list-row-said" : "list-row-words" }, words) : null;
-  const between = face && said ? h("div", { class: "list-row-words list-row-words-led" }, face, said) : said;
-  const name = { class: "list-row-name", ...ofLine, ...(said ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, said) } : {}) };
+  const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
+  const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
+  const between = noted ? h("div", { class: "list-row-words list-row-words-noted" }, said, noted) : face && said ? h("div", { class: "list-row-words list-row-words-led" }, face, said) : said;
+  const cutParts = [said, noted].filter(Boolean);
+  const name = { class: "list-row-name", ...ofLine, ...(cutParts.length ? { onpointerenter: ({ currentTarget: line }) => sayWhole(line, line, ...cutParts) } : {}) };
   const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
     h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, named) : h("span", name, named), mark),

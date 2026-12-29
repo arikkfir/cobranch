@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
-import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
+import { dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
@@ -48,6 +48,9 @@ const report = (attrs) => listRow({ lead: statusDisc("success", "activity"), tit
 // ran is a run in a repository's Jobs, a row of a list that stacks.
 const ran = (attrs) => listRow({ lead: statusDisc("success", "circle-check"), title: "ci/test", number: "#1481", code: true, href: "#", meta: [icon("git-branch"), " feature/search ", iconButton("copy", "Copy branch name"), " \u00b7 9f3c2e1"],
   face: principalFace(personAvatar("Noa Levi", { alone: true })), words: "312 tests passed", ...attrs }, rowAside(statusWord("success", null, "Passed"), { width: "word" }), rowAside([h("span", {}, "3m 38s"), h("span", {}, "waited 14s \u00b7 9 min ago")], { width: "times" }));
+const failedPreview = () => listRow({ lead: statusDisc("danger", "circle-x"), title: "Preview of #419", href: "#", meta: [icon("git-branch"), " feature/keys \u00b7 a7c4d02"],
+  words: link(["pr-419.example.com ", icon("external-link")], "#"), note: { words: "Deployment api exceeded its progress deadline. Tries again in 4 minutes", tone: "danger" } },
+rowAside(statusWord("danger", null, "Failed"), { width: "word" }), rowAside([h("span", {}, "10m 00s"), h("span", {}, "#815 \u00b7 12 min ago")], { width: "times" }));
 const covered = (kind, word, tone, title, text) => coverCard({ kind, title, href: kind === "listed" ? null : "#", text, marks: [pill(word, { tone }), h("code", {}, "storefront")],
   end: kind === "listed" ? statusWord("neutral", "lock", "Listed", { size: "s" }) : statusWord("neutral", "building-2", "Organization", { size: "s" }), foot: [personAvatar("Noa Levi", { size: 20 }), "Noa Levi"], when: "v3 · 2 h ago" });
 
@@ -99,10 +102,10 @@ export const containerSpecimens = (section) => [
         eventRow({ face: personAvatar("Noa Levi"), name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " pushed 1 commit to feature/search, and asked for a review of it"),
         eventRow({ face: agentAvatar("Reviewer"), name: "Reviewer", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " approved 9f3c2e1"),
         eventRow({ name: "Noa Levi", when: said("2026-12-29T08:00:00Z", "2 hours ago") }, " moved it to In review")]))])),
-  section("Lists on a page", "A list that is what its page holds stands on the page's own ground, under a Lead sentence. Its row says what the thing is, who made it, a line on what is in it and how it stands, and rises off the page under the pointer. A press anywhere on it opens the thing, but on another link that it holds. On a phone the line in its middle goes, and a line parts the rows. A list whose rows say there what no other place does stacks instead, wherever it is narrow: each part of a row takes a line of its own, with how the thing stands across from its title.",
-    [["List row, on its page", "listOf(rows, { onPage: true }) listRow({ words })"], ["One that stacks", "listOf(rows, { onPage: true, stacks: true }) listRow({ number, face, words })"]],
+  section("Lists on a page", "A list that is what its page holds stands on the page's own ground, under a Lead sentence. Its row says what the thing is, who made it, a line on what is in it and how it stands, and rises off the page under the pointer. A press anywhere on it opens the thing, but on another link that it holds. On a phone the line in its middle goes, and a line parts the rows. A list whose rows say there what no other place does stacks instead, wherever it is narrow: each part of a row takes a line of its own, with how the thing stands across from its title. Its words may have a note under them, such as why the thing failed.",
+    [["List row, on its page", "listOf(rows, { onPage: true }) listRow({ words })"], ["One that stacks", "listOf(rows, { onPage: true, stacks: true }) listRow({ number, face, words, note })"]],
     states(["Default", listOf([report(), report({ title: "The merge queue, step by step", words: null })], { onPage: true })], ["Hover", listOf(report({ "data-held": "hover" }), { onPage: true })],
-      ["One that stacks", listOf([ran(), ran({ "data-held": "hover" })], { onPage: true, stacks: true })])),
+      ["One that stacks", listOf([ran(), ran({ "data-held": "hover" }), failedPreview()], { onPage: true, stacks: true })])),
   section("Covers", "Cover card is a thing that people open to read, under a cover that tells its kind at a glance: a sheet drawn as one of that kind looks. It says what it is, where it belongs and who may read it, then its title, a line on what is in it, who made it and when. It rises under the pointer, and a press anywhere on it opens the thing, but on another link that it holds. One that its viewer can't open has a lock for a cover, and opens nothing.",
     [["Cover", "cover()"], ["Cover card", "coverCard() coverCards()"]],
     states(["Each kind", coverCards([covered("document", "Document", "info", "Push worker design", "How a push waits for the worker"), covered("diagram", "Diagram", "warning", "From a push to production", "Every stop of a branch, and who waits at it"),

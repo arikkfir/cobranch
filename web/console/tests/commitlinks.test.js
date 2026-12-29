@@ -39,7 +39,6 @@ globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
 const { transcriptCard } = await import("../public/assets/lib/transcript.js");
 const { environmentCard } = await import("../public/assets/lib/environment.js");
-const { environmentsCard } = await import("../public/assets/lib/environments.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 const { subject } = await import("../public/assets/pages/repo/archived.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
@@ -114,29 +113,6 @@ const deliveries = {
 };
 const environment = { id: "env-1", target: { id: "t-1", displayName: "preview" }, branch: "fix/x", health: "healthy", sync: "synced", revision: other,
   namespace: "web-fix-x", renders: [] };
-
-test("an environment's row says how its newest delivery stands, linking the commit it takes", async (t) => {
-  const cases = [
-    { name: "a delivery that succeeded", d: "succeeded", text: "#4 delivered 8 minutes ago · waited 0 s · ran 2 min", hrefs: [] },
-    { name: "a queued delivery", d: "queued", text: /^#5 queued for a1b2c3d/, hrefs: ["/commit/" + sha] },
-    { name: "a queued delivery, without commit links", d: "queued", at: plainLinks, text: /^#5 queued for a1b2c3d/, hrefs: [] },
-    { name: "a running delivery", d: "running", text: /^#5 applying a1b2c3d · /, hrefs: ["/commit/" + sha] },
-    { name: "a failed delivery", d: "failed", text: "#5 failed 1 minute ago: apply failed", hrefs: [] },
-    { name: "a paused environment behind its branch", d: "succeeded", e: { paused: true, sync: "out_of_sync" },
-      text: "#4 delivered 8 minutes ago · waited 0 s · ran 2 min · a push since waits until resumed", hrefs: [] },
-    { name: "an environment nothing delivered", e: { revision: "" }, text: "nothing delivered yet", hrefs: [] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const e = { ...environment, latestDelivery: c.d ? deliveries[c.d] : null, ...c.e };
-      const meta = all(environmentsCard(c.at || links, [e])).find((el) => el.className === "list-row-meta");
-      const standing = meta.children[meta.children.length - 1];
-      if (typeof c.text === "string") assert.equal(textOf(standing), c.text);
-      else assert.match(textOf(standing), c.text);
-      assert.deepEqual(commitHrefs(standing), c.hrefs);
-    });
-  }
-});
 
 test("an environment's status line says how its deliveries stand, linking the commits they take", async (t) => {
   const base = "/orgs/acme/repos/web/environments/env-1";

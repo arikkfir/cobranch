@@ -38,8 +38,9 @@ export const stateWords = (r) => runStates[r.state].word + (r.reason && r.reason
 export const runStanding = (r) => (cantStart(r) ? { word: "Can't start", icon: "triangle-alert", tone: "warning" }
   : r.state === "cancelled" ? runStates.failed : r.state === "succeeded" ? { ...runStates.succeeded, word: "Passed" } : runStates[r.state]);
 
-// clock is how long from one moment to another, or to now, as the Jobs table says it: 38s, 4m 12s, 1h 05m.
-function clock(from, to) {
+// clock is how long from one moment to another, or to now, as a list of runs or of environments says it: 38s, 4m 12s,
+// 1h 05m.
+export function clock(from, to) {
   const s = Math.max(0, Math.round(((to ? new Date(to) : new Date()) - new Date(from)) / 1000));
   const two = (n) => String(n).padStart(2, "0");
   return s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + two(s % 60) + "s" : Math.floor(s / 3600) + "h " + two(Math.floor(s / 60) % 60) + "m";
