@@ -245,7 +245,7 @@ So the island reads its menus once and follows a list only while its menu is ope
 
 Today `.app-content` scrolls. In Flow the document does, under the island. That is two steps. The first is in, and changed one thing anyone sees: an anchor in a rendered document, which asked the window to scroll and so went nowhere, lands.
 
-1. **A seam (Scrolling).** `lib/scroll.js` is the one place that knows what scrolls: `viewport`, `scrollTop` and `setScrollTop`, `endShows` and `showEnd`, `reveal` and `revealInPart`, `onScroll` and `unanchored`. The logs, the transcript, the diff, the board, anchors and `lib/swap.js` call it, and none asks for an element's `scrollTop` itself.
+1. **A seam (Scrolling).** `lib/scroll.js` is the one place that knows what scrolls: `viewport`, `scrollTop` and `setScrollTop`, `endShows` and `showEnd`, `shows`, `reveal` and `revealInPart`, `onScroll` and `unanchored`. The logs, the transcript, the diff, the board, anchors, the parts an address names and `lib/swap.js` call it, and none asks for an element's `scrollTop` itself.
 2. **The switch (Island).** The seam answers with the document. The same slice settles what the element gave for free:
    - `history.scrollRestoration` is `manual`. Back returns to where the page was, a link starts at its top, and a fragment wins over both.
    - `--inset-top` and `--inset-bottom` say what the island and the ask bar cover. Sticky heads, `scroll-padding` and the pages' last rows use them, in place of the top bar's height.

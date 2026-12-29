@@ -112,10 +112,10 @@ function startFrame(receive) {
 
 // idPrefix starts every id and name of a page's HTML, as the API's for a Markdown file's (internal/adapters/markdown),
 // so that no page clobbers its frame's own and an anchor finds its heading the same way.
-const idPrefix = "user-content-";
+export const idPrefix = "user-content-";
 
 // decoded is s with its percent-escapes decoded, or s as written when it has none that decode.
-const decoded = (s) => {
+export const decoded = (s) => {
   try {
     return decodeURIComponent(s);
   } catch {
@@ -140,19 +140,21 @@ const namesHost = (address) => /^\/\/[^/?#]/.test(address);
 // markdown link): a web or mail address as it is, at https when it names a host alone; an anchor of the page with
 // idPrefix; a path in the repository, relative to the page or from the root, at the Console's page of it (links.blob,
 // or links.tree for a directory, whose path ends in a slash). An organization's document, such as an issue's
-// description, has no repository: a path, with its query, is a page of the Console instead (links.page), from the
-// root as it is written, or else relative to the document. It is null for anything else.
+// description, has no repository: a path is a page of the Console instead (links.page), from the root as it is written,
+// or else relative to the document. A link to another page keeps its query and its fragment, which that page reads. It is
+// null for anything else.
 export function link(href, path, links) {
   const address = href.trim();
   if (namesHost(address)) return "https:" + address;
   if (scheme(address)) return ["http", "https", "mailto"].includes(scheme(address)) ? address : null;
-  const hash = address.indexOf("#"), fragment = hash < 0 ? "" : address.slice(hash + 1), anchored = fragment ? "#" + anchor(fragment) : "";
+  const hash = address.indexOf("#"), fragment = hash < 0 ? "" : address.slice(hash + 1);
   const pathAndQuery = hash < 0 ? address : address.slice(0, hash), query = /\?.*$/.exec(pathAndQuery)?.[0] ?? "", filePath = pathAndQuery.replace(/\?.*$/, "");
-  if (filePath === "") return anchored || null;
+  if (filePath === "") return fragment ? "#" + anchor(fragment) : null;
+  const rest = query + (fragment && "#" + fragment);
   const p = resolve(path, decoded(filePath));
   if (p === null) return null;
-  if (links.page) return links.page(filePath.startsWith("/") ? filePath.slice(1).split("/").map(decoded) : p.split("/"), filePath.startsWith("/")) + query + anchored;
-  return (p === "" || filePath.endsWith("/") ? links.tree(p) : links.blob(p)) + anchored;
+  if (links.page) return links.page(filePath.startsWith("/") ? filePath.slice(1).split("/").map(decoded) : p.split("/"), filePath.startsWith("/")) + rest;
+  return (p === "" || filePath.endsWith("/") ? links.tree(p) : links.blob(p)) + rest;
 }
 
 // image is where src, an image of the page at path, loads from, as the API takes a Markdown file's (internal/adapters/

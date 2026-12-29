@@ -15,7 +15,7 @@ import { icon } from "./icons.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
-import { go } from "./router.js";
+import { redirect } from "./router.js";
 import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
 import { base, follows, me } from "./state.js";
 import { followStream } from "./stream.js";
@@ -67,7 +67,7 @@ export async function showTask(org, main, can, agentID, number) {
     api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(agentID)).then((a) => named(org, a.id, a.name), () => {});
     return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
   }
-  if (t.agent.id !== agentID) return go("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, true);
+  if (t.agent.id !== agentID) return redirect("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number);
   named(org, t.agent.id, t.agent.displayName, "#" + t.number + " " + t.title);
   const transcript = transcriptCard(t, org);
   const head = h("div", { class: "task-head" });

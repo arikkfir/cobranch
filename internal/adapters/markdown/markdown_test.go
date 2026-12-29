@@ -46,7 +46,10 @@ var renderCases = []struct {
 	{name: "a footnote's ids and links are prefixed", src: "See[^1].\n\n[^1]: There.\n",
 		want: []string{`id="user-content-fnref:1"`, `href="#user-content-fn:1"`, `id="user-content-fn:1"`}},
 	{name: "a relative link opens the Console's page at the ref", src: "[setup](setup.md#install)\n",
-		want: []string{`href="https://console.example.com/acme/website/blob/feature/x/docs/setup.md#user-content-install"`}},
+		want: []string{`href="https://console.example.com/acme/website/blob/feature/x/docs/setup.md#install"`}},
+	{name: "a link to a file's lines keeps its query and them", src: "[here](../main.go?blame#L10-L12)\n",
+		want: []string{`href="https://console.example.com/acme/website/blob/feature/x/main.go?blame#L10-L12"`}},
+	{name: "a link to a directory keeps its query", src: "[all](../?a=b&c=d)\n", want: []string{`href="https://console.example.com/acme/website/tree/feature/x?a=b&amp;c=d"`}},
 	{name: "a link from the root", src: "[root](/README.md)\n", want: []string{`href="https://console.example.com/acme/website/blob/feature/x/README.md"`}},
 	{name: "a directory's link opens its tree", src: "[up](../)\n", want: []string{`href="https://console.example.com/acme/website/tree/feature/x"`}},
 	{name: "a name with a space is escaped", src: "[it](<a b.md>)\n", want: []string{`href="https://console.example.com/acme/website/blob/feature/x/docs/a%20b.md"`}},
@@ -186,7 +189,10 @@ func TestRenderOrganizationDocument(t *testing.T) {
 	issue := code.Document{Org: "acme", Path: "issues/ACME-3"}
 	for src, want := range map[string]string{
 		"[next](ACME-4)\n":              `href="https://console.example.com/acme/issues/ACME-4"`,
-		"[part](ACME-4#why)\n":          `href="https://console.example.com/acme/issues/ACME-4#user-content-why"`,
+		"[part](ACME-4#why)\n":          `href="https://console.example.com/acme/issues/ACME-4#why"`,
+		"[said](ACME-4#message-1)\n":    `href="https://console.example.com/acme/issues/ACME-4#message-1"`,
+		"[lines](/acme/web/b?x=1#L3)\n": `href="https://console.example.com/acme/web/b?x=1#L3"`,
+		"[its own](#why)\n":             `href="#user-content-why"`,
 		"[site](../website)\n":          `href="https://console.example.com/acme/website"`,
 		"[root](/globex/issues?x=1)\n":  `href="https://console.example.com/globex/issues?x=1"`,
 		"[out](../../../x)\n":           `<p>out</p>`,

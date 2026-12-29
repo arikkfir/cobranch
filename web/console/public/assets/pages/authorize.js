@@ -17,22 +17,19 @@ import { showSignIn } from "./sign-in.js";
 // server couldn't put to them comes as /authorize?error=<code>&client=<its client ID>, and the page says why
 // (Authorize · Can't ask). A signed-out viewer signs in first, and comes back here.
 
-// path is the page's own path for a request, which a sign-in returns to.
-const path = (token) => "/authorize/" + encodeURIComponent(token);
-
 // showAuthorize draws the consent page for the route's parts after /authorize.
 export async function showAuthorize(rest) {
   const params = new URLSearchParams(location.search);
   const token = rest[0];
   if (params.get("error") || !token) return showCantAsk(params.get("error") || "expired", params.get("client"));
-  if (!me) return showSignIn(path(token));
+  if (!me) return showSignIn();
   let read;
   try {
     read = await fetch(config.authURL + "/authorizations/" + encodeURIComponent(token), { credentials: "include", headers: { Accept: "application/json" } });
   } catch {
     return showCantAsk("internal");
   }
-  if (read.status === 401) return showSignIn(path(token));
+  if (read.status === 401) return showSignIn();
   if (read.status === 404) return showCantAsk("expired");
   if (!read.ok) return showCantAsk("internal");
   showConsent(token, await read.json());
@@ -89,7 +86,7 @@ function showConsent(token, request) {
     error.el.hidden = true;
     const next = await answer(token, answerOf(allowed, value("access"), value("where") === "picked" ? chosen() : null));
     if (next.redirectURL) return location.assign(next.redirectURL);
-    if (next.status === 401) return showSignIn(path(token));
+    if (next.status === 401) return showSignIn();
     if (next.status === 404) return showCantAsk("expired");
     error.fail(next);
     showReady(allowed ? allow : deny);

@@ -13,9 +13,9 @@ import { mentionMenu } from "./mentionmenu.js";
 import { place } from "./menu.js";
 import { showPopover } from "./popovers.js";
 import { authorFace, authorParts, principal } from "./principal.js";
-import { go } from "./router.js";
+import { go, redirect } from "./router.js";
 import { reveal } from "./scroll.js";
-import { base, config } from "./state.js";
+import { base, config, shownAddress } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
 import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside } from "./ui/containers.js";
@@ -229,7 +229,7 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
   if (what) return emptyState(...what);
-  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
+  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(shownAddress(), true) });
   return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
     : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
 }
@@ -244,7 +244,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
   try {
     directory = await api("GET", path + "/tree?" + query);
   } catch (err) {
-    if (err.code === "path.file") return go(at.blob(ref, dir).slice(base.length - 1), true), [];
+    if (err.code === "path.file") return redirect(at.blob(ref, dir).slice(base.length - 1)), [];
     return [card({}, unreadable(err, repo, ref, dir, false))];
   }
   const last = await reading;
@@ -319,7 +319,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   try {
     f = await api("GET", path + "/blob?" + new URLSearchParams({ ref, path: file }));
   } catch (err) {
-    if (err.code === "path.directory") return go(at.tree(ref, file).slice(base.length - 1), true), [];
+    if (err.code === "path.directory") return redirect(at.tree(ref, file).slice(base.length - 1)), [];
     const raw = ghostButton("Raw", { size: "xs", href: at.raw(ref, file), target: "_blank", rel: "noopener" });
     return [card("file-code", [language(name)], [raw, historyLink], unreadable(err, repo, ref, file, true))];
   }

@@ -20,7 +20,7 @@ import { visiting } from "../../lib/organization.js";
 import { busyUntil } from "../../lib/reads.js";
 import { adviceFrom, openTask, pendingWhy, requiredReviewers, reviewerStanding, reviewerState, reviewerStates, reviewersOf } from "../../lib/reviewerdata.js";
 import { commitReviews, reviewDrafting } from "../../lib/reviews.js";
-import { go, render } from "../../lib/router.js";
+import { go, redirect, render } from "../../lib/router.js";
 import { branchJobs, pushRuns, timesKept, tookInAllKept } from "../../lib/runs.js";
 import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
@@ -475,7 +475,7 @@ async function recentCommits({ path, at }, b) {
 export async function noLiveBranch({ path, at, root }, name) {
   const archived = await archivedNamed(path, name);
   if (archived) {
-    go(at.archived(archived.id, tabShown()).slice(base.length - 1) + location.hash, true);
+    redirect(at.archived(archived.id).slice(base.length - 1));
     return [];
   }
   return [emptyCard("git-branch", "No branch " + name, "No branch of this repository has had that name.",

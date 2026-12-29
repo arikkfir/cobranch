@@ -6,10 +6,11 @@ import { app, h } from "./dom.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
+import { openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { setScroller } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
-import { base, config, me } from "./state.js";
+import { base, config, me, shownAddress } from "./state.js";
 import { showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
@@ -68,7 +69,7 @@ const crumb = (c, last) => last ? h("li", { "aria-current": "page" }, h("code", 
 let shell = null;
 
 // signInHref is where a signed-out visitor's Sign in goes: the sign-in page, which returns to the page they read.
-const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: "/" + location.pathname.slice(base.length) + location.search });
+const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: shownAddress() });
 
 function build() {
   const menu = iconButton("menu", "Menu", { size: 32, class: "app-sidebar-toggle", onclick: () => shell.root.classList.toggle("app-sidebar-open") });
@@ -122,6 +123,7 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
   showPage(shell.content, [head, header ? null : notice, main].filter(Boolean), main, shown);
+  openAtPlace(main);
   converse(subject, can("agents.assign"));
   return main;
 }

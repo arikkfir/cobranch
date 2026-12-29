@@ -5,7 +5,7 @@ import { h } from "./dom.js";
 import { frame, notFound, pageHeading, showPanel } from "./layout.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
-import { go } from "./router.js";
+import { redirect } from "./router.js";
 import { base, me, orgs, roles, setAgents, setRoles } from "./state.js";
 import { showSignIn } from "../pages/sign-in.js";
 import { secondaryButton } from "./ui/actions.js";
@@ -115,7 +115,7 @@ export async function showOrganization(slug, page, sub, rest) {
     if (err.status === 404) return notFound(slug);
     throw err;
   }
-  if (org.slug !== slug) return go("/" + [org.slug, page, sub].filter(Boolean).join("/"), true);
+  if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   const visitor = visiting(org);
   // The Console's own pages draw in the sidebar of the organization the viewer opened last: one of theirs, never one they visit.
   if (!visitor) try { localStorage.setItem("cobranch.org", org.slug); } catch { /* a convenience */ }
@@ -127,7 +127,7 @@ export async function showOrganization(slug, page, sub, rest) {
   const can = (p) => org.viewerPermissions.includes(p);
   const home = !page && visitor;
   const pageModule = orgPages.get(home ? "repos" : page);
-  if (pageModule && pageModule.allowed && !pageModule.allowed(can, sub, org)) return go("/" + org.slug);
+  if (pageModule && pageModule.allowed && !pageModule.allowed(can, sub, org)) return redirect("/" + org.slug);
   const crumb = { label: org.name, href: base + org.slug };
   if (!pageModule) return showRepository(org, can, crumb, orgSubject(org, can), page, sub, rest);
   const ctx = { org, can, sub, rest, root: base + org.slug };
