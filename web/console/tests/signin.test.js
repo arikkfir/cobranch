@@ -62,6 +62,7 @@ test("a sign-in returns to the whole address a visitor came for", async (t) => {
     { name: "a name with a slash and a space", at: "/private/web/blob/v1%2F2/a%20b.md#L3", want: "/private/web/blob/v1%2F2/a%20b.md#L3" },
     { name: "a page of the viewer's own", at: "/settings/preferences?x=1#y", want: "/settings/preferences?x=1#y" },
     { name: "an invitation", at: "/invitations#i1", want: "/invitations#i1" },
+    { name: "what an app asks of the viewer", at: "/authorize/t%2F1", want: "/authorize/t%2F1" },
     { name: "a page of a Console below its host's root", base: "/console/", at: "/console/private/web/4?tab=changes#message-m1", want: "/private/web/4?tab=changes#message-m1" },
     { name: "the sign-in page, whose query names it", at: "/sign-in?return=%2Fopen%2Fweb%3Ftab%3Dchanges%23message-m1", want: "/open/web?tab=changes#message-m1" },
     { name: "the sign-in page, whose query names another site", at: "/sign-in?return=%2F%2Fevil.test", want: "/" },

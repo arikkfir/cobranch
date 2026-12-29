@@ -24,11 +24,11 @@ const returnPath = (params) => {
   return path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : "/";
 };
 
-// showSignIn draws the sign-in page, which returns to back, a Console path, or else to the page its address names.
-export async function showSignIn(back) {
+// showSignIn draws the sign-in page, which returns to the page its address names.
+export async function showSignIn() {
   const card = [];
   const params = new URLSearchParams(location.search);
-  back = back || returnPath(params);
+  const back = returnPath(params);
   const code = params.get("error");
   if (code) card.push(notice("danger", null, signInErrors[code] || signInErrors.internal));
   if (!config.authURL) {
