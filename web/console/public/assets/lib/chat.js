@@ -139,12 +139,15 @@ export const issueSubject = (org, number, identifier, can) => ({
   takeFiles: (text, fail) => takeFiles(text, org, number, fail), placeholder: "Comment on the issue", none: "Comments on the issue show here, to everyone who can see it.",
 });
 
+// pageHrefOf is the address of the Conversation page of the viewer's own conversation that the API has at path chat.
+const pageHrefOf = (chat) => base + chat.replace(/^\/orgs\//, "").replace("/repos/", "/");
+
 // privateSubject is the viewer's own conversation about an organization or one of its repositories, which every page of
 // it that names no other has: private to them, where a viewer who may ask the organization's agents (can's
 // agents.assign) brings one in by its tag. Nobody else reads it (alone), so a message there that asks no agent gets no
 // answer, which the conversation then says.
 export const privateSubject = (key, title, code, chat, can) => ({
-  key, title, code, chat, post: true, moderate: true, ask: can("agents.assign"), alone: true,
+  key, title, code, chat, pageHref: pageHrefOf(chat), post: true, moderate: true, ask: can("agents.assign"), alone: true,
   scope: can("agents.assign") ? "Private to you · tag an agent to bring it in" : "Private to you", placeholder: "Message " + title,
   none: can("agents.assign") ? "Ask one of the organization's agents with Ask or @ to get an answer here; a message that asks none is a note only you read."
     : "Write a note or a question; only you read it.",
@@ -155,7 +158,8 @@ export const privateSubject = (key, title, code, chat, can) => ({
 // and its queue. A viewer who may not ask it reads the conversation and replies in its threads.
 export const agentSubject = (org, agent, can) => ({
   key: "agent:" + org.slug + "/" + agent.id, title: agent.name, scope: "Private to you · every message asks " + agent.name,
-  chat: "/orgs/" + org.slug + "/agents/" + agent.id + "/conversation", post: true, moderate: true, ask: can("agents.assign"), asks: agent,
+  chat: "/orgs/" + org.slug + "/agents/" + agent.id + "/conversation", pageHref: base + org.slug + "/agents/" + agent.id + "/conversation",
+  post: true, moderate: true, ask: can("agents.assign"), asks: agent,
   placeholder: "Message " + agent.name,
   none: can("agents.assign") ? "Ask " + agent.name + " for work, or about its tasks and queue." : "Asking " + agent.name + " takes the Assign tasks permission.",
 });
@@ -169,8 +173,9 @@ export const agentSubject = (org, agent, can) => ({
 // folds one that isn't resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
 // which hands o.draftReply(v, body) what was written, to send with the viewer's review, rather than posting it.
 // With o.single, a Conversation page's (lib/conversationpage.js), one thread shows at a time, whole though it is resolved,
-// in a card that holds what the viewer may do with it: resolveButton(v, button, look) makes the button that resolves or reopens it,
-// and replyBox(v) the composer that answers it.
+// in a card that holds what the viewer may do with it: resolveButton(v, button, look) makes the button that resolves or
+// reopens it, and replyBox(v) the composer that answers it. o.drawn(v) then hears of each message drawn too, which its
+// row in the list of threads tells of.
 // o.drafts is a Map that keeps what the viewer wrote and hasn't sent once signal stops the board, for the next that draws
 // the conversation: { words, agent }, agent the one it asks, by the ID of the thread it replies to, "" for one it starts.
 export function threadBoard(s, o) {
@@ -284,6 +289,7 @@ export function threadBoard(s, o) {
     else v.list.append(el);
     v.messages.set(m.id, { m, el, editButton });
     settle(v);
+    if (o.single) o.drawn(v);
   };
   // byAgent says whether an agent posted m.
   const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
@@ -325,7 +331,8 @@ export function threadBoard(s, o) {
     const at = ms.findLastIndex((m) => m.askedTaskNumber);
     if (at >= 0) {
       const e = askedTasks.get(ms[at].askedTaskNumber), t = e && e.task;
-      if (t && t.state === "running" && t.agent) return answering(agentAvatar(nameOf(t.agent), { size: faceSize }), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""));
+      if (t && t.state === "running" && t.agent) return answering(agentAvatar(nameOf(t.agent), { size: faceSize }), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""),
+        o.single ? { href: taskAt(t.agent, t.number), "data-nav": "" } : null);
       if (!t || !ended(t)) return null;
       // A task that failed or was cancelled says so whatever its agent posted first; one that succeeded, only when its
       // agent posted nothing after the ask.
@@ -492,7 +499,7 @@ export function threadBoard(s, o) {
     return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, ...asked }).then((m) => {
       sent();
       placeMessage(v, m);
-      keepDown(was);
+      keepDown(was || o.single);
       // A reply changes its thread's version, which Resolve sends; the chat's updates bring it if this read fails.
       return api("GET", chat + "/threads/" + v.t.id).then(place, () => {});
     });
@@ -587,13 +594,13 @@ export function threadBoard(s, o) {
 }
 
 // threadPages is a conversation's threads as the API answers them, a page at a time, the newest first: first is the page
-// read already, show shows one, more is the button that reads the next, hidden once there is none, and fail says why
-// one couldn't be read. find reads on until found answers something, for the thread that an address names, and answers
-// it, or null once there is no page left; isWhole is whether there is none.
+// read already, show shows one, and hears whether it is the last, more is the button that reads the next, hidden once
+// there is none, and fail says why one couldn't be read. find reads on until found answers something, for the thread that
+// an address names, and answers it, or null once there is no page left.
 export function threadPages(first, { show, more, fail }) {
   let next = null;
   const showPage = (p) => {
-    show(p.data.threads);
+    show(p.data.threads, !p.next);
     next = p.next;
     more.hidden = !next;
   };
@@ -603,13 +610,10 @@ export function threadPages(first, { show, more, fail }) {
   };
   more.onclick = () => readNext().catch(fail);
   showPage(first);
-  return {
-    isWhole: () => !next,
-    find: async (found) => {
-      while (!found() && next) await readNext();
-      return found();
-    },
-  };
+  return { find: async (found) => {
+    while (!found() && next) await readNext();
+    return found();
+  } };
 }
 
 // conversationNotices are the notices over a conversation on how it stands: that something failed (fail), that it isn't
@@ -702,14 +706,15 @@ export async function conversation(s, signal, drafts) {
 }
 
 // noConversation is what shows while a subject's conversation has no threads yet: B's Empty state, naming the
-// subject, with what would start one.
-export const noConversation = (s) => emptyState("sparkles",
-  s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
+// subject, with what would start one; and what shows as another thread starts, in one that hasThreads.
+export const noConversation = (s, hasThreads = false) => emptyState("sparkles",
+  hasThreads ? "Start another thread" : s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
   s.none);
 
 // conversationGone is what shows of a conversation that the API doesn't answer: its subject went, or its viewer
-// can't see it any more.
-export const conversationGone = () => conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
+// can't see it any more; noSubject is it without the list that would hold it.
+export const conversationGone = () => conversationMessages(conversationEmpty(noSubject()));
+export const noSubject = () => emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.");
 
 // goneState is what shows of an archived branch's conversation that had no threads, on the pages that name the
 // branch by its name; goneNotice tops one that had: the branch isn't live, and its conversation shows as it was, to be

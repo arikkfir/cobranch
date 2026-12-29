@@ -66,20 +66,22 @@ export const readOnly = (s, org) => ({ ...s, post: false, moderate: false, ask: 
 export const crumbsOf = (m, ctx) => (typeof m.crumbs === "function" ? m.crumbs(ctx) : m.crumbs) || [];
 
 // subjectOf is the conversation a page's module names for its page (lib/conversationhost.js), from its subject export, which
-// may answer a promise of it, with where the page shows it, its placement export ("beside" or "over"); or else fallback:
-// its organization's, or its repository's, which show in the pane. A visitor has a conversation only
-// where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read;
-// nowhere else, since every other conversation is a member's own.
+// may answer a promise of it, with where the page shows it, its placement export, "beside", "over" or "page", or a
+// function of what the page shows that answers one; or else fallback: its organization's, or its repository's, which show
+// in the pane unless a module that has no subject of its own places them, as a Conversation page's does. A visitor has a
+// conversation only where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's
+// comments), to read; nowhere else, since every other conversation is a member's own.
 export function subjectOf(m, ctx, fallback) {
-  const placed = (s) => s && Object.assign(s, { placement: m.placement });
+  const placed = (s) => s && Object.assign(s, { placement: typeof m.placement === "function" ? m.placement(ctx) : m.placement });
   if (visiting(ctx.org)) return m.visitorsSeeSubject && m.subject ? Promise.resolve(m.subject(ctx)).then((s) => s && placed(readOnly(s, ctx.org)), () => null) : null;
-  const s = m.subject ? m.subject(ctx) : null;
+  if (!m.subject) return placed(fallback);
+  const s = m.subject(ctx);
   return s && typeof s.then === "function" ? s.then((r) => placed(r) || fallback, () => fallback) : placed(s) || fallback;
 }
 
 // orgSubject is an organization's conversation, which every page of the organization that names no other has: each
 // viewer's own, private to them.
-const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can);
+const orgSubject = (org, can) => ({ ...privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can), pageHref: null });
 
 // An organization's pages, each a module of pages/org/ (its home index.js), and its repositories' pages, in the app
 // shell (lib/layout.js). A page's module draws it into main from its default export, given the organization, main,
