@@ -163,11 +163,19 @@ function pressed(e, el, anchor, leave) {
   }
 }
 
+// pressCount counts what was asked to open or close by other than a hover, so that the last one wins.
+let pressCount = 0;
+
 // toggleOver opens what build answers from anchor, or closes it when it is open from there. build may answer a promise of
 // it, for one whose rows are read first, and nothing, for one that can't open. It is given redraw, which has it answer
 // again, for as long as what it answered is open, and shows that in its place (replaceRows): what is read once its menu
-// opened calls it as it comes. isWanted, where given, is asked as it is about to open, whether it still should.
-export function toggleOver(anchor, build, { isWanted = () => true, ...options } = {}) {
+// opened calls it as it comes. isWanted, where given, is asked as it is about to open, whether it still should: unless
+// given, for as long as nothing else was pressed.
+export function toggleOver(anchor, build, { isWanted, ...options } = {}) {
+  if (!isWanted) {
+    const press = ++pressCount;
+    isWanted = () => press === pressCount;
+  }
   if (open?.anchor === anchor) return closeMenu();
   const draw = (show) => {
     const built = build(redraw);

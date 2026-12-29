@@ -348,6 +348,32 @@ test("only the opening that a menu's rows were read for has them drawn again", a
   assert.equal(shown(), null, "closed while its rows were read again");
 });
 
+test("a press whose rows are read first opens them unless its viewer pressed another since", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const cases = [
+    { name: "nothing since", act() {}, want: "Agent" },
+    { name: "another, which is open", act: ({ other }) => other.click(), want: "Labels" },
+    { name: "another, which is closed again", act: ({ other }) => { other.click(); other.click(); }, want: undefined },
+    { name: "another, whose rows come first", act: ({ slower }) => slower.click(), want: "Slower" },
+    { name: "none, though a hover opened a menu", act: ({ hovered }) => { fire(hovered, "pointerenter", { pointerType: "mouse" }); t.mock.timers.tick(100); }, want: "Agent" },
+  ];
+  for (const { name, act, want } of cases) {
+    await t.test(name, async () => {
+      closeMenu();
+      const { promise, resolve } = Promise.withResolvers();
+      const read = menuButton(secondaryButton("Agents"), () => promise), other = menuButton(secondaryButton("Labels"), () => [menuItem("Labels")]);
+      const slower = menuButton(secondaryButton("Slower"), () => Promise.resolve([menuItem("Slower")])), hovered = menuButton(secondaryButton("Hovered"), () => [menuItem("Hovered")], { hover: true });
+      body.replaceChildren(read, other, slower, hovered);
+      read.click();
+      act({ other, slower, hovered });
+      for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+      resolve([menuItem("Agent")]);
+      for (let turn = 0; turn < 4; turn++) await Promise.resolve();
+      assert.equal(shown()?.textContent, want);
+    });
+  }
+});
+
 test("a row that has its menu drawn again leaves it open", () => {
   let isFailed = true;
   const button = menuButton(secondaryButton("Issues"), (redraw) => (isFailed ? menuItem("Try again", { keepsOpen: true, onclick: () => { isFailed = false; redraw(); } }) : menuItem("All issues")));
