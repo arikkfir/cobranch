@@ -57,11 +57,11 @@ What an agent produces today is a commit or a chat message, so a document, a dia
 - **Text only, up to 1 MiB a version,** for the other kinds. Bodies are UTF-8 text without NUL characters; an image an artifact needs is drawn in SVG or embedded as a `data:` URL.
 - **People write them too.** The API that the agent's tool calls is the one a person or a script calls, with the same checks: an agent is just who usually writes the first version.
 
-| Where                                                    | Lists                                                                                                                                                                              | Answer |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| The organization's Artifacts page, a place on the island | Every artifact of the organization the viewer may list or read: those attached to its repositories, the viewer's own and those shared with them; filters Kind, Repository and Mine | 21.1   |
-| A repository's Artifacts tab                             | Those attached to the repository that the viewer may list or read                                                                                                                  | 21.2   |
-| The conversation pane                                    | Those generated in the conversation, each a card where it was posted                                                                                                               | 21.3   |
+| Where                                                    | Lists                                                                                                                                                                                                                                                                                                                | Answer |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| The organization's Artifacts page, a place on the island | Every artifact of the organization the viewer may list or read, a card each under its cover: those attached to its repositories, the viewer's own and those shared with them. The kinds, and those by agents, are segments with their counts; two menus pick a repository and the viewer's own; a search finds words | 21.1   |
+| A repository's Artifacts tab                             | Those attached to the repository that the viewer may list or read, a row each. The same segments and search, and a menu of who reads them                                                                                                                                                                            | 21.2   |
+| The conversation pane                                    | Those generated in the conversation, each a card where it was posted                                                                                                                                                                                                                                                 | 21.3   |
 
 ## Generating one
 
@@ -165,7 +165,8 @@ What an agent produces today is a commit or a chat message, so a document, a dia
 - **All of one's artifacts at once.** A person grants Artifact lister or viewer on themselves to another person or an agent, from their account: the grantee then lists, or reads, every artifact they own, in each organization both belong to, since every check starts from `org.read`. Nobody else grants on a person.
 - **Narrowed by the credential.** A personal token uses only the artifact permissions it lists; a task token only those the task's assigner holds on the artifact too; a job's run token and a delivery's token reach no artifact but a public one, and make none.
 - **Invisible without `artifacts.read`.** An artifact the viewer can't read answers 404, as one that isn't there does, and a list leaves it out unless the viewer may list it.
-- **The list's badge** names the widest audience in the organization: Organization, Repository, or Only you when neither is set, whatever people it is shared with one by one. The public audience stays apart, in `publicAccess`.
+- **A list says who reads each,** by its widest audience: Public, while the repository is public too; Organization; Repository; or, with none of them set, Only you on the viewer's own and Shared with you on another's, whatever people it is shared with one by one. One that the viewer may list and not read says Listed, and that they may see that it exists, not open it.
+- **The lists filter in the browser.** Each reads its artifacts once and shows those that pass, so a choice shows at once. The page's address keeps the choices, but not the words searched, so a filtered list can be sent and comes back with Back.
 
 ## Versions
 
