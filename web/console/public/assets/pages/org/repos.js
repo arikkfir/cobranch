@@ -6,7 +6,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { banner, emptyState } from "../../lib/ui/containers.js";
+import { emptyState, notice } from "../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
@@ -58,7 +58,7 @@ export default async function show({ org, main, can }) {
   const { data, tag } = await readTagged(reposPath(org));
   const list = data.repositories;
   const visitor = visiting(org);
-  const visited = visitor && me ? banner("info", "You are visiting " + org.name, "You read what " + org.name + " makes public, as anyone does. Its members are the ones who change it.") : null;
+  const visited = visitor && me ? notice("info", "You are visiting " + org.name, "You read what " + org.name + " makes public, as anyone does. Its members are the ones who change it.") : null;
   main.replaceChildren(...[visited, ...(list.length ? repositoriesTable(org, list, !visitor) : [visitor ? nothingPublic(org) : noRepositories(org, can)])].filter(Boolean));
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;

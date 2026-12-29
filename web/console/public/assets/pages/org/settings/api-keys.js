@@ -45,7 +45,7 @@ async function showAPIKeys(org, main, can, actions, newKey = null, failureMessag
   if (failureMessage) error.fail(failureMessage);
   const refresh = (createdKey) => showAPIKeys(org, main, can, actions, createdKey || null);
   // saveRoles changes a key's roles, then draws the page again with what was saved and what failed, if anything, and
-  // answers once it has; the page doesn't follow its keys meanwhile, as a draw then would replace the banner the
+  // answers once it has; the page doesn't follow its keys meanwhile, as a draw then would replace the notice the
   // failure shows on.
   let saving = false;
   const still = () => error.el.isConnected && !saving;

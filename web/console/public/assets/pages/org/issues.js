@@ -1,5 +1,5 @@
 import { worksIn } from "../../lib/agent.js";
-import { agentAtWork, needsYouBanner } from "../../lib/agentatwork.js";
+import { agentAtWork, needsYouNotice } from "../../lib/agentatwork.js";
 import { api } from "../../lib/api.js";
 import { issueSubject } from "../../lib/chat.js";
 import { ask, openDialog } from "../../lib/dialog.js";
@@ -18,7 +18,7 @@ import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, emptyState, failure } from "../../lib/ui/containers.js";
+import { emptyState, failure, notice } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, mutedCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
 import { pill } from "../../lib/ui/status.js";
@@ -174,16 +174,16 @@ async function labelsNamed(org, labels, text, manage) {
 }
 
 // showIssue is an issue's page: its key, status and title over its rendered description, its files, its relations to
-// other issues, the branches linked to it and its activity, oldest first, under a banner while its agent waits for the
+// other issues, the branches linked to it and its activity, oldest first, under a notice while its agent waits for the
 // viewer, without its comments, which the conversation
 // pane holds; beside them, its properties, each changed from its menu for a viewer with issues.write on it, from the
 // version the page shows, the agent that works on it (agentAtWork) or Assign to an agent, and for a member whom it is shared with. An epic's page shows its issues (epicSection), at the page's full
 // width, in place of branches and of Assign to an agent, in the view of viewID; epic is the section that shows them
-// already, when the page draws itself again, with notice, what it has to say. It opens the issue by the number its
+// already, when the page draws itself again, with message, what it has to say. It opens the issue by the number its
 // identifier ends in, so a link made before the organization changed its key still opens it. It follows the issue, its
 // activity, its files, its relations and its branches, and draws itself again once one changes, or once the issue is
 // deleted. A visitor finds it under its repository's issues in the breadcrumbs.
-async function showIssue(org, main, can, identifier, { viewID = "all", notice = null, epic = null } = {}) {
+async function showIssue(org, main, can, identifier, { viewID = "all", message = "", epic = null } = {}) {
   const number = /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(identifier);
   if (!number) return go("/" + org.slug + "/issues", true);
   let read, choices;
@@ -201,17 +201,17 @@ async function showIssue(org, main, can, identifier, { viewID = "all", notice = 
   if (visiting(org)) visitorCrumbs(org, issue);
   else remember(org, "issues", issueItem(org, issue));
   const error = failure();
-  const again = (message) => showIssue(org, main, can, issue.identifier, { viewID, notice: message, epic: section });
+  const again = (says) => showIssue(org, main, can, issue.identifier, { viewID, message: says, epic: section });
   const page = issueContext(read, { org, can: issueCan(can, choices.repositories), choices, fail: error.fail, refresh: again, onDelete: () => go("/" + org.slug + "/issues") });
   const section = issue.kind === "epic" ? epic || await epicSection(page, viewID) : null;
   section?.show(page);
-  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouBanner(page, read.drive), descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), parts),
+  const columns = (...parts) => h("div", { class: "issue-columns" }, h("div", { class: "issue-main" }, issueHeader(page), needsYouNotice(page, read.drive), descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), parts),
     h("aside", { class: "issue-side" }, h("section", { class: "card" }, h("div", { class: "facts" }, issueFacts(page))), agentAtWork(page, read.drive) || assignToAgent(page), sharedCard(page, read.grants)));
   const files = filesCard(page, read.files);
   const relations = relationsCard(page, read.relations);
   const activity = issueActivity(issue, read.events);
   // The section stays in the page while the rest is drawn again, with its scroll and a drag in it.
-  putChildren(main, [notice ? banner("warning", null, notice) : null, error.el,
+  putChildren(main, [message ? notice("warning", null, message) : null, error.el,
     ...(section ? [columns(), section.el, files, relations, activity] : [columns(files, relations, branchesCard(org, issue, read.branches), activity)])].filter(Boolean));
   const still = () => error.el.isConnected;
   followLists(read.lists, still, () => drawAgain(() => again(), still), { gone: true });

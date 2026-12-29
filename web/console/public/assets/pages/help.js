@@ -1,6 +1,7 @@
 import { annotationStatuses } from "../lib/annotations.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { branchStatuses } from "../lib/branchdata.js";
+import { containerSpecimens } from "../lib/containerspecimens.js";
 import { h } from "../lib/dom.js";
 import { markCode } from "../lib/codemarks.js";
 import { codeSpecimens } from "../lib/codespecimens.js";
@@ -19,7 +20,7 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
-import { banner, emptyState } from "../lib/ui/containers.js";
+import { emptyState, notice } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
@@ -74,7 +75,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
     h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The app shell's own components (App/*, Nav item, Nav/Sub item and Brand/Credit) are drawn by the shell, not here."),
-    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), menus(), surfaces(), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
+    brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), menus(), surfaces(), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 
 function brand() {
@@ -175,7 +176,7 @@ function fields() {
       readers("Everyone"), refused[1],
       copyStates(secret).map((el) => groupField("Its secret", el, "What it is for")),
       copyStates("https://git.example.com/acme/website.git", { size: "s" }).map((el) => groupField("Its address", el, "What it is for"))),
-    h("div", { class: "specimens-stack specimens-banners" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => banner("success", "Copy it now", "What it is for", el))));
+    h("div", { class: "specimens-stack specimens-notices" }, copyStates(secret, { name: "Its secret", class: "specimens-copy" }).map((el) => notice("success", "Copy it now", "What it is for", el))));
 }
 
 // sentences draws a Sentence whose words can be changed, for as long as the page is open: its name is kept, and its
@@ -259,10 +260,8 @@ function surfaces() {
     destructiveButton("Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  const banners = ["info", "success", "warning", "danger"].map((tone) => banner(tone, "Banner title", "What happened and what to do about it, in a sentence.",
-    tone === "warning" ? ghostButton("Action", { size: "xs" }) : null, close()));
-  return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, banners for inline messages, the empty state, the tooltip and the page header. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
-    [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Banner", ".banner .banner-info .banner-success .banner-warning .banner-danger"],
+  return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, the empty state, the tooltip and the page header. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
+    [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"],
       ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"], ["Page header", ".page-header .page-header-title .page-header-description .page-header-actions"]],
     h("div", { class: "specimens-row" },
       h("div", { class: "card specimens-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Card title"), h("span", { class: "card-meta" }, "12 items"),
@@ -273,7 +272,6 @@ function surfaces() {
       dialog("Dialog title", "What the dialog asks or shows. Keep it to a sentence or two; a form goes here as fields with labels above them.",
         primaryButton("Save"), { open: true })),
     h("div", { class: "specimens-row" }, secondaryButton("Open a dialog over the scrim", { onclick: () => modal.showModal() }), modal),
-    h("div", { class: "specimens-stack specimens-banners" }, banners),
     emptyState("folder-git-2", "Nothing here yet", "Say what would fill this, and how. One or two sentences, centred.",
       primaryButton("Add one", { glyph: "plus" })),
     h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),

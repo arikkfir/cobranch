@@ -17,7 +17,7 @@ import { shownPrincipal } from "./principaldata.js";
 import { revealInPart } from "./scroll.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
-import { banner, emptyState, plainBanner } from "./ui/containers.js";
+import { emptyState, failure, notice } from "./ui/containers.js";
 import { answering, artifactCard, askMenuClass, askMenuHeading, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
   conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
   threadMessages } from "./ui/conversation.js";
@@ -549,9 +549,8 @@ export async function conversation(s, signal) {
     typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return conversationGone();
   const post = s.post && !gone, moderate = s.moderate && !gone;
-  const error = plainBanner();
-  const fail = (err) => { error.textContent = err.message; error.hidden = false; };
-  const live = banner("warning", null, "Reconnecting…");
+  const { el: error, fail } = failure();
+  const live = notice("warning", null, "Reconnecting…");
   live.hidden = true;
   const list = conversationThreads();
   const empty = conversationEmpty(gone ? goneState(s) : noConversation(s));
@@ -575,7 +574,7 @@ export async function conversation(s, signal) {
   // scrolls to it, or to the message (to its beginning when it is taller than the list, as a plan may be), reading older pages until it shows, as a link to it does (lib/pane.js
   // openLinked); a thread the conversation doesn't have leaves it where it was, and a message it doesn't have, which
   // may be one the viewer can't see, says so.
-  const missing = banner("info", null, "This message isn't in this conversation, or you can't see it.");
+  const missing = notice("info", null, "This message isn't in this conversation, or you can't see it.");
   missing.hidden = true;
   const reveal = async () => {
     const threadID = location.hash.startsWith("#thread-") ? location.hash.slice("#thread-".length) : "", messageID = linkedMessage();
@@ -611,7 +610,7 @@ export async function conversation(s, signal) {
   const box = post && (!s.asks || s.ask) ? composerBox("Send", "New thread", { asks: s.ask && !s.asks, placeholder: (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "") },
     (body, asked) => api("POST", chat + "/threads", { body, ...asked }).then((t) => { place(t); keepDown(true); })) : null;
   const foot = gone ? composer(composerText("New thread", "Read-only: the branch was archived", { disabled: true }), { "aria-disabled": "true" }) : box ? box.form : s.note ? composerNote(s.note) : null;
-  const el = conversationFrame([error, missing, gone && threadViews.size ? goneBanner(s) : null, gone ? null : live], messages, foot);
+  const el = conversationFrame([error, missing, gone && threadViews.size ? goneNotice(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
   // compose puts words in the composer, where there is one, for the viewer to finish and send, and with asks opens the
   // agents to ask, as a page's "Ask an agent for one" does (lib/pane.js).
@@ -642,15 +641,15 @@ export const noConversation = (s) => emptyState("sparkles",
 export const conversationGone = () => conversationMessages(conversationEmpty(emptyState("message-square", "This conversation is gone", "What it was about was deleted, or you can't see it any more.")));
 
 // goneState is what the pane shows of an archived branch's conversation that had no threads, on the pages that name the
-// branch by its name; goneBanner tops one that had: the branch isn't live, and its conversation shows as it was, to be
+// branch by its name; goneNotice tops one that had: the branch isn't live, and its conversation shows as it was, to be
 // read. The archived branch's own page carries it on.
 const goneState = (s) => emptyState("circle-x", "This branch was archived",
   [h("code", {}, s.title), " was archived. Its conversation carries on from its page, under the archived branches."]);
-const goneBanner = (s) => banner("info", null,
+const goneNotice = (s) => notice("info", null,
   [h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches."]);
 
 // followChat applies a chat's updates after cursor after as they come, until signal stops it (the pane stops it when it
-// closes, shows another conversation or a card replaces the shell) or the chat is gone; its banner, live, says when it doesn't follow, and it tries again,
+// closes, shows another conversation or a card replaces the shell) or the chat is gone; its notice, live, says when it doesn't follow, and it tries again,
 // waiting longer each time, when a read fails.
 export async function followChat(chat, after, apply, live, signal) {
   let delay = 1000;

@@ -14,8 +14,8 @@ import { opensCard, principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
-import { aiButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
-import { banner, emptyState } from "./ui/containers.js";
+import { aiButton, link, secondaryButton } from "./ui/actions.js";
+import { emptyState, notice } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
@@ -194,10 +194,10 @@ export async function showAgent(org, main, can, id) {
   const refresh = () => showAgent(org, main, can, id);
   const working = tasks.filter(workingTask);
   main.replaceChildren(agentHeader(org, a, can, tasks, refresh),
-    a.retiredAt ? banner("warning", "Retired", "Main's /cobranch.yaml no longer declares " + a.name + ", so it takes no new task and holds nothing on " +
+    a.retiredAt ? notice("warning", "Retired", "Main's /cobranch.yaml no longer declares " + a.name + ", so it takes no new task and holds nothing on " +
       a.repositorySlug + ". Declared there again under its name, it comes back.") : "",
-    a.model || a.retiredAt ? "" : banner("warning", "No model yet", "Pick a model in Settings · Agents. Until then " + a.name + " can't take a task.",
-      mayEdit(a, can) ? ghostButton("Open Settings · Agents", { size: "xs", href: editorPage(org, a), "data-nav": "" }) : ""),
+    a.model || a.retiredAt ? "" : notice("warning", "No model yet", "Pick a model in Settings · Agents. Until then " + a.name + " can't take a task.",
+      mayEdit(a, can) ? secondaryButton("Open Settings · Agents", { href: editorPage(org, a), "data-nav": "" }) : ""),
     h("div", { class: "agent-columns" },
       h("div", { class: "agent-column" }, ...taskCards(org, a, can, tasks, working, refresh)),
       h("div", { class: "agent-column" }, factsCard(a, providers, report), activityCard(a, tasks))));

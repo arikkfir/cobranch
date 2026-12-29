@@ -11,7 +11,7 @@ import { inCatalog, modelGroups, modelKey } from "../../../lib/modeldata.js";
 import { go } from "../../../lib/router.js";
 import { base, roles } from "../../../lib/state.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, emptyState, failure } from "../../../lib/ui/containers.js";
+import { emptyState, failure, notice } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { checkbox, formField, groupField, option, select, selectBox, showChoices, showError, showHelp, textArea, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
@@ -55,7 +55,7 @@ async function showAgents(org, main, can, editing, saved = false) {
     actionsCell(rowMenu(org, a, can))], { selected: a === open });
   const listing = agents.length ? table("Agents", ["Agent", "Model", { name: "Cap per task", number: true }, "Secrets", "Grants", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)))
     : h("div", { class: "card" }, emptyState("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent."));
-  main.replaceChildren(error.el, saved ? banner("success", null, "Saved.") : "",
+  main.replaceChildren(error.el, saved ? notice("success", null, "Saved.") : "",
     sectionHeader("Agents", "Each agent runs on one model with its own instructions, the secrets it may use, an optional cap, and the grants that say what it may touch.",
       can("agents.create") ? primaryButton("New agent", { glyph: "plus", onclick: () => newAgent(org, can).catch(error.fail) }) : ""),
     listing, ...(declared.length ? repositoryAgents(org, declared, models, report, monthly) : []), open ? await editor(org, open, can, models, redraw) : "");

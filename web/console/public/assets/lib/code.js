@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { banner, emptyState, failure } from "./ui/containers.js";
+import { emptyState, failure, notice } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
@@ -377,7 +377,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   const blame = count ? blameButton(path, at, f, rows, fileView.source) : null;
   const actions = [ghostButton("Raw", { size: "xs", href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" }),
     blame && blame.button, historyLink, copyIcon(f.text, "Copy the file's text")];
-  return [card("file-code", fileFacts, [fileView.views, actions], blame && blame.banner, fileView.body), await lines.panel()].filter(Boolean);
+  return [card("file-code", fileFacts, [fileView.views, actions], blame && blame.failed, fileView.body), await lines.panel()].filter(Boolean);
 }
 
 // blameButton is a text file's Blame button, which shows beside each of its lines, as File · Blame draws them, the
@@ -385,7 +385,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
 // whose strength says how recent it is among the file's commits; the button, pressed then, hides them again. The
 // page's ?blame keeps it on, so a link shows it too. A Markdown file shows its source to show its blame.
 function blameButton(path, at, f, rows, source) {
-  const { el: banner, fail } = failure();
+  const { el: failed, fail } = failure();
   const button = ghostButton("Blame", { size: "xs", "aria-pressed": "false", title: "Show who last changed each line" });
   let blame = null, on = false;
   const set = async (want) => {
@@ -398,7 +398,7 @@ function blameButton(path, at, f, rows, source) {
       } finally {
         showReady(button);
       }
-      banner.hidden = true;
+      failed.hidden = true;
       source();
       annotate(rows, blame, at);
     } else unannotate(rows);
@@ -410,7 +410,7 @@ function blameButton(path, at, f, rows, source) {
   };
   button.addEventListener("click", () => set(!on));
   if (new URLSearchParams(location.search).has("blame")) set(true);
-  return { button, banner };
+  return { button, failed };
 }
 
 // annotate puts a file's blame beside its rows: a run's first line has its commit and its second the branch that brought
@@ -477,10 +477,10 @@ export async function mdxPage(path, at, ref, f) {
 const pageFailure = (err) => ({ error: String((err && err.message) || err) });
 
 // mdxFrame is page, a rendered MDX page (mdxPage), as its Preview shows it: its frame, which title names, or a danger
-// Banner that says why it can't be shown.
+// Notice that says why it can't be shown.
 export async function mdxFrame(page, title) {
   const shown = page.error === undefined ? await documentOf(page).catch(pageFailure) : page;
-  return shown.error === undefined ? renderedFrame(shown.html, { style: shown.style, title }) : banner("danger", "This page can't be shown", sentence(shown.error));
+  return shown.error === undefined ? renderedFrame(shown.html, { style: shown.style, title }) : notice("danger", "This page can't be shown", sentence(shown.error));
 }
 
 // renderedFile is a rendered file's views: preview, or code, its lines, which it shows first when the page's anchor

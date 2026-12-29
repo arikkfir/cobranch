@@ -2,7 +2,7 @@ import { h } from "../lib/dom.js";
 import { showCard } from "../lib/layout.js";
 import { config } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { plainBanner } from "../lib/ui/containers.js";
+import { notice } from "../lib/ui/containers.js";
 
 // What a failed sign-in's error code means, by the code the Auth server sent us back with.
 const signInErrors = {
@@ -28,7 +28,7 @@ export async function showSignIn(back) {
   const params = new URLSearchParams(location.search);
   back = back || returnPath(params);
   const code = params.get("error");
-  if (code) card.push(plainBanner(signInErrors[code] || signInErrors.internal));
+  if (code) card.push(notice("danger", null, signInErrors[code] || signInErrors.internal));
   if (!config.authURL) {
     return showCard(h("h2", { class: "section-header-title" }, "Sign in"), ...card, h("p", { class: "muted-paragraph" }, "Sign-in isn't set up yet: this installation lists no identity provider. Its operator adds one to the chart's ", h("code", {}, "auth.providers"), "."));
   }

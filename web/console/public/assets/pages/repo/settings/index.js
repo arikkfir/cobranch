@@ -7,7 +7,7 @@ import { visibilityPill } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, failure } from "../../../lib/ui/containers.js";
+import { failure, notice } from "../../../lib/ui/containers.js";
 import { formField, textArea, textField } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -43,28 +43,28 @@ const visibilityOf = (org, repo, paused) => paused ? "Public, paused · nobody o
 // with nothing to change.
 function showGeneral(org, repo, path, manage, paused, publishable) {
   const error = failure();
-  const savedBanner = banner("success", null, "Saved.");
-  savedBanner.hidden = true;
+  const savedNotice = notice("success", null, "Saved.");
+  savedNotice.hidden = true;
   const name = textField({ name: "name", required: true, maxlength: 100, value: repo.name, disabled: !manage });
   const slug = textField({ name: "slug", required: true, value: repo.slug, placeholder: "website", pattern: "[a-z0-9][a-z0-9._\\-]*", title: "Lower case letters, digits, dots, underscores and hyphens, starting with a letter or a digit.", maxlength: 100, disabled: !manage });
   const description = textArea({ name: "description", value: repo.description, maxlength: 500, rows: 4, disabled: !manage });
   const save = primaryButton("Save", { type: "submit" });
   const submit = async (e) => {
     e.preventDefault();
-    error.el.hidden = savedBanner.hidden = true;
+    error.el.hidden = savedNotice.hidden = true;
     showBusy(save);
     try {
       const updatedRepo = await api("PATCH", path, { slug: slug.value, name: name.value, description: description.value });
       if (updatedRepo.slug !== repo.slug) return go("/" + org.slug + "/" + updatedRepo.slug + "/settings");
       // The whole page draws again, so the heading takes a new name and description too.
       await render();
-      document.querySelector("main .banner-success").hidden = false;
+      document.querySelector("main .notice-success").hidden = false;
     } catch (err) {
       error.fail(err);
       showReady(save);
     }
   };
-  return [error.el, savedBanner,
+  return [error.el, savedNotice,
     sectionHeader("General", "Name, URL name and description. Visibility follows who holds the repository's roles, under Access."),
     h("form", { class: "card repo-general", onsubmit: submit },
       h("div", { class: "card-body" },
@@ -116,7 +116,7 @@ async function issuesText(org, repo, readable) {
 
 // dangerZone is the card that deletes the repository, for a viewer with repo.manage, once they typed its URL name, at
 // the version they read, and then opens the organization's page in its place. A repository that changed meanwhile, or
-// whose environments hold Terraform roots, shows why in the dialog's banner and keeps it open.
+// whose environments hold Terraform roots, shows why in the dialog's notice and keeps it open.
 function dangerZone(org, repo, path, tag, issuesReadable) {
   const open = async (e) => {
     const button = e.currentTarget;

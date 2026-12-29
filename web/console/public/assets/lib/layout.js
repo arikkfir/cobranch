@@ -8,7 +8,7 @@ import { icon } from "./icons.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, popover } from "./menu.js";
 import { converse, leave, paneElement, paneToggle } from "./pane.js";
-import { previewBanner, previewing } from "./preview.js";
+import { previewNotice, previewing } from "./preview.js";
 import { setScroller } from "./scroll.js";
 import { bareSidebar, sidebar } from "./sidebar.js";
 import { base, config, me } from "./state.js";
@@ -130,10 +130,10 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
   main.replaceChildren = (...nodes) => replaceKeeping(main, nodes);
-  const banner = previewing() && org ? previewBanner(org) : null;
-  const header = banner && head ? head.querySelector(".page-header") : null;
-  if (header) header.after(banner);
-  showPage(shell.content, [head, header ? null : banner, main].filter(Boolean), main, shown);
+  const notice = previewing() && org ? previewNotice(org) : null;
+  const header = notice && head ? head.querySelector(".page-header") : null;
+  if (header) header.after(notice);
+  showPage(shell.content, [head, header ? null : notice, main].filter(Boolean), main, shown);
   converse(subject, can("agents.assign"));
   return main;
 }

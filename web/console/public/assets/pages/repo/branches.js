@@ -27,7 +27,7 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, bannerLedBy, emptyState } from "../../lib/ui/containers.js";
+import { emptyState, notice, noticeWith } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
@@ -226,9 +226,8 @@ function branchMeta({ org, at }, b) {
 // null when it parses.
 function settingsError(at, b) {
   if (!b.settingsError) return null;
-  const el = bannerLedBy(icon("octagon-alert"), "danger", ["/cobranch.yaml doesn't parse at ", commitLink(at, b.head)], "Its jobs run nothing at this head until it does:");
-  el.querySelector(".banner-text").append(h("pre", { class: "settings-error" }, b.settingsError));
-  return el;
+  return noticeWith({ tone: "danger", lead: icon("octagon-alert"), title: ["/cobranch.yaml doesn't parse at ", commitLink(at, b.head)], text: "Its jobs run nothing at this head until it does:",
+    beneath: h("pre", { class: "settings-error" }, b.settingsError) });
 }
 
 // The tone of each branch status's merge card: Merged and Empty have nothing left to hold them back.
@@ -250,8 +249,8 @@ function mergeStatus(ctx, b, tab, required, parts, headRuns) {
   const last = queueRows(ctx, b, required, parts);
   const rows = (checking.includes(b.status) ? [...checkRows(ctx, b, headRuns), last]
     : b.status === "empty" ? [last] : []).filter(Boolean);
-  return h("section", { class: "card merge-status tone-" + statusTones[shown] },
-    h("div", { class: "merge-status-reason" }, icon(s.icon), h("div", { class: "banner-text" }, h("strong", { class: "banner-title" }, title),
+  return h("section", { class: "card tone-" + statusTones[shown] },
+    h("div", { class: "merge-status-reason" }, icon(s.icon), h("div", { class: "merge-status-text" }, h("strong", { class: "merge-status-title" }, title),
       message ? h("p", {}, message) : null), action),
     rows.length ? h("ul", { class: "list" }, rows) : null);
 }
@@ -524,7 +523,7 @@ function branchMenu(anchor, ctx, b) {
 // requirements. It asks how: a merge commit or a fast-forward, and only a merge commit for a branch behind its base. It
 // says what the repository's policy does with b once merged: where the policy archives merged branches at once, that
 // it will; otherwise a viewer who may archive b may have it archived once merged, and is told what becomes of it if
-// not, and one who may not is told what becomes of it, in the Info banner of the first case, since there is nothing to
+// not, and one who may not is told what becomes of it, in the Info notice of the first case, since there is nothing to
 // choose. A branch that moved meanwhile is kept, and the merge stands, and one archived first is already as asked.
 function mergeDialog({ path, can }, b) {
   // Until the push worker counts a branch's commits, Cobranch picks the method.
@@ -535,9 +534,9 @@ function mergeDialog({ path, can }, b) {
     : h("p", {}, !known ? "Cobranch picks how." : "By a merge commit: it is " + plural(b.behind, "commit") + " behind " + b.base + ".");
   const atOnce = b.archivePolicy && b.archivePolicy.mergedAfterSeconds === 0;
   const archive = !atOnce && mayArchive(b, can) ? checkbox() : null;
-  const archiving = atOnce ? banner("info", null, "Once merged, it is archived and its environments are torn down: the repository's policy archives merged branches at once.")
+  const archiving = atOnce ? notice("info", null, "Once merged, it is archived and its environments are torn down: the repository's policy archives merged branches at once.")
     : archive ? option(archive, "Archive it once merged", archivePolicyHelp(b))
-      : banner("info", null, archivePolicyHelp(b, false));
+      : notice("info", null, archivePolicyHelp(b, false));
   const bypassing = b.status === "ready" ? null : "It is " + branchStatuses[b.status].word + ": " + (b.status === "blocked" ? [whyNot(null, b)].flat(Infinity).join("") : processingWhat(b) + ".") +
     " Merging it bypasses " + b.base + "'s requirements.";
   const skipping = b.base + " merges through its merge queue. Merging now skips it, so nothing tests the branch with " +
@@ -547,7 +546,7 @@ function mergeDialog({ path, can }, b) {
     if (archive && archive.checked) await archiveBranch(path, b).catch((err) => { if (err.status !== 404) setCarried(new Error("Merged, but the branch was kept: " + err.message)); });
     render();
   };
-  dialog("Merge " + b.name + " now, skipping the queue", [banner("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", merge, true);
+  dialog("Merge " + b.name + " now, skipping the queue", [notice("danger", null, [skipping, bypassing].filter(Boolean).join(" ")), how, archiving], "Merge now", merge, true);
 }
 
 // methodChoice is the How field of a merge's dialog, a radio for each of methods with the first picked, and a function

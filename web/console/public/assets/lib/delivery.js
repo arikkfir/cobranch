@@ -17,7 +17,7 @@ import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
 import { logBlock, logLine, logNote } from "./ui/code.js";
-import { banner } from "./ui/containers.js";
+import { notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -41,7 +41,7 @@ const causes = { push: "pushed", redeliver: "Sync now", resume: "resumed", sched
 
 // deliveryPage is a delivery's page: its environment's target and its number, its state, and Dry run when it applied
 // nothing; a line of its branch, its commit and the commit's subject, what queued it, when it started and how long it
-// took; a banner that says why it failed or was cancelled, or what a dry run found; and its Roots card beside the
+// took; a notice that says why it failed or was cancelled, or what a dry run found; and its Roots card beside the
 // selected root's card and log. To a visitor, and for a delivery that planned no roots, an Empty state takes the cards' place.
 // Until the delivery ends, the page follows its stream: its roots, and their logs' lines as they are written
 // (followDelivery). It draws again whole once the delivery's state changes.
@@ -61,7 +61,7 @@ export async function deliveryPage(ctx) {
   const visitor = !orgCan("org.read");
   // A delivery that hasn't ended has its roots and their logs from its stream.
   const streamed = !ended(d);
-  // An environment that was torn down leaves the banner without when it tries again; roots or logs that can't be
+  // An environment that was torn down leaves the notice without when it tries again; roots or logs that can't be
   // read, as from a rest-server of the release before while a rollout replaces it, leave the cards saying so.
   const [e, roots, logs] = await Promise.all([
     api("GET", path + "/environments/" + rest[0]).catch(() => null),
@@ -71,7 +71,7 @@ export async function deliveryPage(ctx) {
   const view = { d, e, roots, logs, reports: await rootReports(path, d, roots), reportsRead: 0, live: streamed && !visitor ? new Map() : null,
     awaited: await waitsOn(path, d) };
   const body = h("div");
-  // The line under the title and its banners, drawn again as the stream brings the delivery and its roots: a start
+  // The line under the title and its notices, drawn again as the stream brings the delivery and its roots: a start
   // that fails shows there without a change of state.
   const meta = h("div", { class: "run-meta-slot" });
   const drawMeta = () => meta.replaceChildren(...[metaLine(at, view.d, e), ratesLine(view.d.performance, ["delivery", "deliveries"]), outcome(at, view.d, e, view.awaited),
@@ -148,8 +148,8 @@ export function metaLine(at, d, e) {
 // sentence ends text with a full stop, unless it ends with one of its own.
 const sentence = (text) => (/[.!?]$/.test(text) ? text : text + ".");
 
-// rootsCantStart are the warning banners of the roots that have failed to start for ten minutes, each named.
-const rootsCantStart = (roots) => roots.filter(cantStart).map((r) => banner("warning", null, (r.name === "*" ? "" : "Root " + r.name + ": ") + cantStartText(r.startProblem)));
+// rootsCantStart are the warning notices of the roots that have failed to start for ten minutes, each named.
+const rootsCantStart = (roots) => roots.filter(cantStart).map((r) => notice("warning", null, (r.name === "*" ? "" : "Root " + r.name + ": ") + cantStartText(r.startProblem)));
 
 // commitRuns are the runs queued delivery d waits for (awaitedRuns), read from every page of its commit's; none for
 // one that waits for none, or whose viewer may not list runs.
@@ -177,30 +177,30 @@ async function waitsOn(path, d) {
   return { runs, busy: busyDelivery(d, deliveries) };
 }
 
-// waits is the banner of a queued delivery that says why it hasn't started (waitParts), its runs and the delivery
+// waits is the notice of a queued delivery that says why it hasn't started (waitParts), its runs and the delivery
 // before it linked; none when it waits for nothing the Console knows.
 export function waits(at, d, { runs, busy }) {
   const parts = waitParts(d, runs, busy).map((p) => (p.run ? link(p.run.job.displayName, at.run(p.run.number), { inSentence: true, "data-nav": "", title: "Open run #" + p.run.number })
     : p.delivery ? link("#" + p.delivery.number, at.delivery(d.environmentID, p.delivery.number), { inSentence: true, "data-nav": "" }) : p));
-  return parts.length ? banner("info", null, parts) : null;
+  return parts.length ? notice("info", null, parts) : null;
 }
 
-// outcome is the banner under a delivery's line: what a queued one waits for; that it can't start yet; why it failed, and, while it is its environment's newest, when the
+// outcome is the notice under a delivery's line: what a queued one waits for; that it can't start yet; why it failed, and, while it is its environment's newest, when the
 // environment tries again or that it gave up; why it was cancelled; or, for a dry run that succeeded, what would
 // change, and that nothing was applied.
 function outcome(at, d, e, waiting) {
-  if (cantStart(d)) return banner("warning", null, cantStartText(d.startProblem) + " Nothing was delivered.");
+  if (cantStart(d)) return notice("warning", null, cantStartText(d.startProblem) + " Nothing was delivered.");
   if (d.state === "queued") return waits(at, d, waiting);
-  if (d.state === "cancelled") return banner("danger", null, sentence(capitalized(plainText(d.reason) || "cancelled")));
+  if (d.state === "cancelled") return notice("danger", null, sentence(capitalized(plainText(d.reason) || "cancelled")));
   if (d.state === "failed") {
     const newest = e && e.latestDelivery && e.latestDelivery.number === d.number;
     const minuteCount = newest ? tries(e) : null;
     const next = !newest ? "" : e.state === "error" ? " The environment gave up retrying; a new commit or Sync now tries again."
       : minuteCount === null ? "" : " The environment tries again " + (minuteCount < 1 ? "now" : "in " + plural(minuteCount, "minute")) + ".";
-    return banner("danger", null, sentence("Failed: " + (plainText(d.reason) || "it ended with an error")) + next);
+    return notice("danger", null, sentence("Failed: " + (plainText(d.reason) || "it ended with an error")) + next);
   }
   if (d.state === "succeeded" && d.dryRun) {
-    return banner("info", null, sentence("Dry run: " + wouldChange(d)) + " Terraform roots were planned and Kubernetes roots compared with the cluster; nothing was applied.");
+    return notice("info", null, sentence("Dry run: " + wouldChange(d)) + " Terraform roots were planned and Kubernetes roots compared with the cluster; nothing was applied.");
   }
   return null;
 }

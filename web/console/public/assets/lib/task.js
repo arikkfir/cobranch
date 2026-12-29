@@ -22,7 +22,7 @@ import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
-import { banner, emptyState } from "./ui/containers.js";
+import { emptyState, notice } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
@@ -46,7 +46,7 @@ const ends = { succeeded: "finished", failed: "failed", cancelled: "cancelled" }
 // whenOf is when t started, or was queued, and by whom, then when it ended.
 const whenOf = (t) => [[t.startedAt ? "started " + ago(t.startedAt) : "queued " + ago(t.createdAt), t.assignedBy ? [" by ", assigner(t)] : null],
   t.endedAt ? (ends[t.state] || "ended") + " " + ago(t.endedAt) : ""];
-// waitsOf is what t's pod waits for, said in its header beside when it was queued, until it is stalled, which its banner says.
+// waitsOf is what t's pod waits for, said in its header beside when it was queued, until it is stalled, which its notice says.
 const waitsOf = (t) => t.startProblem && !cantStart(t) ? t.startProblem.reason : "";
 // stateWord is t's state; a task's page says a task that succeeded finished.
 const stateWord = (t) => t.state === "succeeded" ? statusWord("success", "circle-check", "Finished") : taskWord(t.state);
@@ -121,16 +121,16 @@ function taskHeader(org, t, can, turns, cancel) {
       mayCancel(t, can) ? dangerButton("Cancel task", { glyph: "x", onclick: cancel }) : ""));
 }
 
-// outcome is how t ended, that its pod can't start, or that it waits for an answer, as a Banner in its tone; nothing
+// outcome is how t ended, that its pod can't start, or that it waits for an answer, as a Notice in its tone; nothing
 // while it is queued or runs.
 function outcome(t) {
-  if (cantStart(t)) return banner("warning", null, cantStartText(t.startProblem));
-  if (t.state === "succeeded") return banner("success", "Finished", t.summaryHTML ? rendered(t.summaryHTML) : t.summary);
-  if (t.state === "failed") return banner("danger", "Failed", t.reason && capitalized(t.reason));
+  if (cantStart(t)) return notice("warning", null, cantStartText(t.startProblem));
+  if (t.state === "succeeded") return notice("success", "Finished", t.summaryHTML ? rendered(t.summaryHTML) : t.summary);
+  if (t.state === "failed") return notice("danger", "Failed", t.reason && capitalized(t.reason));
   // The Console's Cancel task gives no reason of its own, which the API records as "Cancelled".
   const why = t.reason && t.reason.toLowerCase() !== "cancelled" ? capitalized(t.reason) : "";
-  if (t.state === "cancelled") return banner("info", ["Cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null], why);
-  if (t.state === "waiting") return banner("warning", "Waiting for an answer", "It asked in its thread and carries on once someone answers.");
+  if (t.state === "cancelled") return notice("info", ["Cancelled", t.cancelledBy ? [" by ", principal(t.cancelledBy)] : null], why);
+  if (t.state === "waiting") return notice("warning", "Waiting for an answer", "It asked in its thread and carries on once someone answers.");
   return "";
 }
 

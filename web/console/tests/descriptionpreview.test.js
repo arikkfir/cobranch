@@ -123,8 +123,8 @@ test("Preview asks the API to render the draft and shows its answer", async (t) 
       check: (shown) => assert.equal(textOf(shown), "Nothing to preview yet.") },
     { name: "a draft the API refuses", draft: "x".repeat(10), answer: response(400, { title: "Bad Request", detail: "the description is too long" }),
       check: (shown) => {
-        const [banner] = byClass(shown, "banner-danger");
-        assert.equal(textOf(banner), "This draft can't be previewedthe description is too long");
+        const [notice] = byClass(shown, "notice-danger");
+        assert.equal(textOf(notice), "This draft can't be previewedthe description is too long");
       } },
   ];
   for (const c of cases) {
@@ -147,7 +147,7 @@ test("an MDX draft renders in the browser, as the issue's page renders it", asyn
       check: (shown) => assert.match(byClass(shown, "document-frame")[0].getAttribute("srcdoc"), /<body class="document"><p>Built<\/p>$/) },
     { name: "a draft that can't be shown", answer: { error: "unexpected character at 1:3" },
       check: (shown) => {
-        assert.equal(textOf(byClass(shown, "banner-danger")[0]), "This description can't be shownUnexpected character at 1:3.");
+        assert.equal(textOf(byClass(shown, "notice-danger")[0]), "This description can't be shownUnexpected character at 1:3.");
         assert.match(byClass(shown, "document-frame")[0].getAttribute("srcdoc"), /<pre><code>&lt;Aside type="tip"&gt;Built&lt;\/Aside&gt;<\/code><\/pre>$/);
       } },
   ];

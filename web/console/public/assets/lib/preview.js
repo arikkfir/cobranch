@@ -8,8 +8,8 @@
 
 import { icon } from "./icons.js";
 import { base } from "./state.js";
-import { ghostButton } from "./ui/actions.js";
-import { bannerLedBy } from "./ui/containers.js";
+import { ghostButton, secondaryButton } from "./ui/actions.js";
+import { noticeWith } from "./ui/containers.js";
 
 // The key of the tab's preview in sessionStorage, which each tab keeps for itself.
 const storageKey = "cobranch.preview";
@@ -61,11 +61,11 @@ export const previewHref = ({ org, repo }) => base + org.slug + (repo ? "/" + re
 // previewButton is Preview as a visitor, a ghost button with an eye, which opens scope's preview in a tab of its own.
 export const previewButton = (scope) => ghostButton("Preview as a visitor", { glyph: "eye", href: previewHref(scope), target: "_blank", rel: "noopener" });
 
-// previewBanner is the Info banner over a previewed page of org: what it previews, the repository by its slug or the
+// previewNotice is the Info notice over a previewed page of org: what it previews, the repository by its slug or the
 // organization by its name, that nothing there is public yet, and Exit preview.
-export function previewBanner(org) {
+export function previewNotice(org) {
   const name = scope.split("/")[1] || org.name;
-  return bannerLedBy(icon("eye"), "info", "Previewing " + name + " as a visitor",
-    "Nothing here is public yet. This is what anyone will read once " + name + " is public, and nothing more.",
-    ghostButton("Exit preview", { size: "xs", onclick: leavePreview }));
+  return noticeWith({ tone: "info", lead: icon("eye"), title: "Previewing " + name + " as a visitor",
+    text: "Nothing here is public yet. This is what anyone will read once " + name + " is public, and nothing more." },
+    secondaryButton("Exit preview", { onclick: leavePreview }));
 }

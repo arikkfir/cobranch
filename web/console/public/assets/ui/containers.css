@@ -1,0 +1,22 @@
+/* Containers: what holds a page's words and its lists, one class for each component of the section Containers on the
+   Components page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/containers.js
+   draw. Each block names its Figma component. A written document may hold a Notice and a Card, so their rules stay flat:
+   its frame takes them one by one (lib/ui/document.js). */
+
+/* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
+   the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */
+.notice-neutral { --notice-ground: var(--color-bg-sunken); --notice-glyph: var(--color-fg-subtle); --notice-title: var(--color-fg-default); }
+.notice-info { --notice-ground: var(--color-status-info-bg); --notice-glyph: var(--color-status-info-fg); }
+.notice-success { --notice-ground: var(--color-status-success-bg); --notice-glyph: var(--color-status-success-fg); }
+.notice-warning { --notice-ground: var(--color-status-warning-bg); --notice-glyph: var(--color-status-warning-fg); }
+.notice-danger { --notice-ground: var(--color-status-danger-bg); --notice-glyph: var(--color-status-danger-fg); }
+.notice-ai { --notice-ground: var(--color-status-ai-bg); --notice-glyph: var(--color-status-ai-fg); }
+.notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-10); padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--notice-ground); --fill-bg: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular); }
+.notice-neutral { color: var(--color-fg-muted); }
+.notice > .icon { margin-top: var(--space-2); color: var(--notice-glyph); vertical-align: 0; }
+.notice-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.notice-title { color: var(--notice-title, var(--notice-glyph)); font: var(--text-body-semibold); }
+/* Only its own paragraphs: an aside of an MDX document is a Notice too (frames/starlight.js), and keeps its text's margins. */
+.notice-text > p { margin: 0; }
+.notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-6) 0 var(--space-4); }
+.notice-beneath > :not(.button) { flex: 1 0 100%; min-width: 0; }

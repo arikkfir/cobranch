@@ -1,5 +1,5 @@
 // The agent an issue is assigned to, while it works on the issue (Figma "Pattern/Agent at work", docs/cobranch/designs/issues.mdx,
-// "Agents"): its card beside the issue, with Pause and Resume, and the banner that says it waits for a person. The API
+// "Agents"): its card beside the issue, with Pause and Resume, and the notice that says it waits for a person. The API
 // calls its work on the issue the issue's drive. Its plan is answered in the conversation (lib/plan.js).
 
 import { taskPage } from "./agent.js";
@@ -11,8 +11,8 @@ import { agentStateWord } from "./issues.js";
 import { agentStateOf, agentStates } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
-import { ghostButton, link, showBusy, showReady } from "./ui/actions.js";
-import { banner } from "./ui/containers.js";
+import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
+import { notice } from "./ui/containers.js";
 
 // planWords say what became of an issue's newest plan, after its version, on the agent's card.
 const planWords = { waiting: "waits for a yes", approved: "approved", changes_asked: "changes asked" };
@@ -51,17 +51,17 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
       drive.pausedAt ? moment("Paused", drive.pausedAt, drive.pausedBy) : null));
 }
 
-// needsYouBanner says, over an issue's description, what the agent of drive waits for, and leads there: to its plan, to
+// needsYouNotice says, over an issue's description, what the agent of drive waits for, and leads there: to its plan, to
 // its question or to the task that stopped. Null unless it waits for the viewer, who then directs agents; a paused agent
 // waits for nobody.
-export function needsYouBanner({ org, can }, drive) {
+export function needsYouNotice({ org, can }, drive) {
   if (!drive || agentStateOf(drive) !== "needs_you" || !directsAgents(can)) return null;
-  const show = (words, onclick) => ghostButton(words, { size: "xs", onclick });
-  const says = (text, action) => banner("warning", drive.agent.displayName + " needs you", text, action);
+  const show = (words, onclick) => secondaryButton(words, { onclick });
+  const says = (text, action) => notice("warning", drive.agent.displayName + " needs you", text, action);
   switch (drive.needs) {
     case "approval": return says("Nothing starts until its plan gets a yes.", show("Read the plan", () => openMessage(drive.plans.at(-1).messageID)));
     case "answer": return says("It asked a question, and waits for the answer.", drive.threadID ? show("Read the question", () => openThread(drive.threadID)) : null);
   }
   return says("Its task ended before the work was done. Resume starts another.",
-    drive.task ? ghostButton("See the task", { size: "xs", href: taskPage(org, drive.task, drive.agent.id), "data-nav": "" }) : null);
+    drive.task ? secondaryButton("See the task", { href: taskPage(org, drive.task, drive.agent.id), "data-nav": "" }) : null);
 }

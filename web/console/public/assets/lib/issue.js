@@ -26,7 +26,7 @@ import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
-import { banner, cardNote } from "./ui/containers.js";
+import { cardNote, notice } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
@@ -50,8 +50,8 @@ const liveDrive = (path) => api("GET", path + "/drive").then((d) => (d.state ===
 
 // issueContext is what the parts of an issue read in full (readIssue) are built from: the issue, org, what the viewer
 // may do with it (can, as issueCan answers it), choices as issueChoices answers them, and save(patch), which changes the fields patch names from the
-// version read, and shows the issue as it then is, through refresh(notice): when someone changed it meanwhile, as they
-// left it, notice saying so. fail shows any other refusal, and onDelete runs once the viewer deleted it.
+// version read, and shows the issue as it then is, through refresh(message): when someone changed it meanwhile, as they
+// left it, message saying so. fail shows any other refusal, and onDelete runs once the viewer deleted it.
 export function issueContext({ issue, path }, { org, can, choices, refresh, fail, onDelete }) {
   const tag = '"' + issue.version + '"';
   const save = (patch) => api("PATCH", path, patch, { "Content-Type": "application/merge-patch+json", "If-Match": tag })
@@ -182,7 +182,7 @@ export function descriptionField(org, description, identifier, help) {
     const latest = (draw) => (answer) => { if (mine === asked) preview.replaceChildren(draw(answer)); };
     api("POST", "/orgs/" + org.slug + "/issues/preview", { description: draft }).then(
       latest((rendered) => descriptionView(org, { ...rendered, description: draft, identifier }, "Nothing to preview yet.")),
-      latest((err) => banner("danger", "This draft can't be previewed", err.message)));
+      latest((err) => notice("danger", "This draft can't be previewed", err.message)));
   }, { size: "s", repeatable: true, class: "issue-description-views" });
   return h("div", { class: "issue-description-editor" }, views, formField("Description", [box, preview], help, { class: "issue-description-field" }));
 }
@@ -196,7 +196,7 @@ function mdxDescription(org, issue, ground) {
     .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
     .catch((err) => ({ error: String((err && err.message) || err) }))
     .then((page) => el.replaceChildren(...(page.error === undefined ? [writtenFrame(page.html, { ...ground, style: page.style })]
-      : [banner("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)])))
+      : [notice("danger", "This description can't be shown", sentence(page.error)), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)])))
     .finally(() => el.removeAttribute("aria-busy"));
   return el;
 }

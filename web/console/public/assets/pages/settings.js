@@ -7,7 +7,7 @@ import { pageHeader, signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
-import { banner, emptyState, failure } from "../lib/ui/containers.js";
+import { emptyState, failure, notice } from "../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, formField, option, optionsField, select, textArea, textField } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
@@ -46,7 +46,7 @@ function ago(at) {
 // as the avatar menu's switch does; a save that fails is said above it (Preferences · Save failed), the choice still
 // drawn here, and choosing again retries it.
 function showPreferences(main) {
-  const error = banner("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
+  const error = notice("danger", "Your theme wasn't saved", "Cobranch could not keep the theme with your account. It stays as you set it here; choose it again to retry.",
     iconButton("x", "Dismiss", { onclick: () => { error.hidden = true; } }));
   error.hidden = true;
   const showSaveError = (err) => { error.hidden = !err; };
@@ -250,7 +250,7 @@ function addKey(refresh) {
 }
 
 // revealToken shows a personal token just made, which the API never shows again.
-const revealToken = (createdToken) => banner("success", "Copy " + createdToken.token.name + " now",
+const revealToken = (createdToken) => notice("success", "Copy " + createdToken.token.name + " now",
   "It is shown here and never again. Give it to Git as your password, with any user name.", copyField(createdToken.secret, { name: "Token", class: "account-token" }));
 
 // tokenLifetime chooses when a personal token ends: in 30 days (the default), 7 or 90 days, a year, or on a date

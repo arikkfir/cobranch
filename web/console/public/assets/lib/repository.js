@@ -13,7 +13,7 @@ import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { countTabs } from "./tabs.js";
 import { secondaryButton } from "./ui/actions.js";
-import { plainBanner } from "./ui/containers.js";
+import { failure } from "./ui/containers.js";
 import { pill } from "./ui/status.js";
 
 // repoSubject is a repository's conversation, which every page of the repository that names no other has: each
@@ -91,8 +91,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     description: repo.description, actions: clone, tabs: tabLinks.map(([a]) => a) }) : null;
   const main = frame({ org, can: orgCan, part: "repos", crumbs: [orgCrumb, { label: repo.slug, href: root }, ...crumbsOf(pageModule, ctx)],
     subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head });
-  const error = plainBanner();
-  const fail = (err) => { error.textContent = err.message; error.hidden = false; };
+  const { el: error, fail } = failure();
   if (carried) {
     fail(carried);
     setCarried(null);

@@ -9,7 +9,7 @@ import { recrumb } from "./layout.js";
 import { newLines } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
-import { logFindingsBanner, logFindingsPath } from "./publication.js";
+import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
 import { annotationStatusOf, began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
@@ -18,7 +18,7 @@ import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
-import { banner, cardNote } from "./ui/containers.js";
+import { cardNote, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -35,7 +35,7 @@ const active = ["waiting", "queued", "running"];
 
 // repositoryRun is a run's page (Repository · Jobs · Run): its job, number and status, with Start, Cancel or Re-run
 // and Download logs; a line of its ref, commit, cause, when it started, how long it ran and which attempt it is; a
-// banner when it failed or was cancelled, and, for someone who may decide them, one when its logs hold what looks like
+// notice when it failed or was cancelled, and, for someone who may decide them, one when its logs hold what looks like
 // a secret nobody decided yet, its repository being public; and its steps beside the log of the one selected, or its
 // job's definition.
 // A webhook's run shows where it posted; an agent's run, its task in place of steps and its transcript in place of a
@@ -57,7 +57,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   // A commit or a first attempt that can't be read leaves the line without its subject or its pusher's name; steps
   // that can't be read, as from a rest-server of the release before while a rollout replaces it, leave those its logs
   // name; logs that can't be read leave the log card saying why.
-  // Findings that can't be read leave the banner out.
+  // Findings that can't be read leave the notice out.
   const searched = podStarted && !active.includes(r.state) && repo.visibility === "public" && can("repo.manage");
   // A run that hasn't ended, but an agent's, has its steps and logs from its stream.
   const streamed = r.definition.kind !== "agent" && active.includes(r.state);
@@ -74,7 +74,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
   const meta = h("div", { class: "run-meta-slot" });
   const body = h("div");
   const drawMeta = () => meta.replaceChildren(...[metaLine(at, view.r, view.steps, commit, first), ratesLine(view.r.performance, ["run", "runs"]), failure(view.r, can),
-    logFindingsBanner(found, root + "/settings/publication")].filter(Boolean));
+    logFindingsNotice(found, root + "/settings/publication")].filter(Boolean));
   const draw = () => {
     drawMeta();
     body.replaceChildren(...runBody(org, path, view, select));
@@ -143,7 +143,7 @@ function metaLine(at, r, steps, commit, first) {
   else {
     // A member who started a run that waited is named, unless they are who pushed it.
     const starter = r.startedBy && !r.rerunOf && r.startedBy.id !== r.trigger.actorID ? [" by ", principal(r.startedBy)] : "";
-    // Its pod waits for the cluster: said here until it is stalled, which the banner says.
+    // Its pod waits for the cluster: said here until it is stalled, which the notice says.
     const waits = r.state === "running" && r.startProblem && !cantStart(r) ? "; " + r.startProblem.reason : "";
     parts.push([h("span", { title: whenExactly(r.startedAt) }, "started " + fromNow(r.startedAt) + waits), starter], waitedThenRan(r, steps));
   }
@@ -182,17 +182,17 @@ function cause(r, first) {
   })[t.kind] || t.kind;
 }
 
-// failure is the banner of a run that failed or was cancelled, saying why, and, for a viewer who may re-run it, what
+// failure is the notice of a run that failed or was cancelled, saying why, and, for a viewer who may re-run it, what
 // Re-run does; an agent's run that succeeded says what its task found; and a run that can't start says so, as
 // a warning.
 function failure(r, can) {
-  if (cantStart(r)) return banner("warning", null, cantStartText(r.startProblem));
-  if (r.state === "succeeded" && r.definition.kind === "agent" && r.reason && r.reason !== "Succeeded") return banner("success", null, r.reason);
-  if (r.state === "cancelled") return banner("danger", null, capitalized(r.reason || "cancelled") + ".");
+  if (cantStart(r)) return notice("warning", null, cantStartText(r.startProblem));
+  if (r.state === "succeeded" && r.definition.kind === "agent" && r.reason && r.reason !== "Succeeded") return notice("success", null, r.reason);
+  if (r.state === "cancelled") return notice("danger", null, capitalized(r.reason || "cancelled") + ".");
   if (r.state !== "failed") return null;
   const branch = r.ref.startsWith("refs/heads/");
   const next = [branch && r.trigger.kind === "push" ? "Every push checks the branch again" : null, can("jobs.run") ? "Re-run tries this commit once more" : null].filter(Boolean);
-  return banner("danger", null, "Failed: " + (r.reason || "it ended with an error") + "." + (next.length ? " " + next.join("; ") + "." : ""));
+  return notice("danger", null, "Failed: " + (r.reason || "it ended with an error") + "." + (next.length ? " " + next.join("; ") + "." : ""));
 }
 
 // runBody is what a run's page shows under its header: a webhook's card; an agent's task; an Empty state while it has

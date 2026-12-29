@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
-import { banner, cardNote, failure } from "./ui/containers.js";
+import { cardNote, failure, notice } from "./ui/containers.js";
 import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -95,7 +95,7 @@ function openToReaders({ issue, choices, refresh }, a, open) {
   const readers = readersOf(issue, choices.repositories);
   const ends = "Closing it later, or taking it off " + issue.identifier + ", ends that.";
   openDialog({ title: "Open " + a.title + " to readers?", action: "Open to readers", submit: () => open().then(() => refresh()),
-    body: readers.everyone ? [banner("warning", readers.slug + " is public", "Anyone will open it, signed in or not."), h("p", {}, ends)]
+    body: readers.everyone ? [notice("warning", readers.slug + " is public", "Anyone will open it, signed in or not."), h("p", {}, ends)]
       : [h("p", {}, readersWords(issue, readers) + " opens it from then on. " + ends)] });
 }
 

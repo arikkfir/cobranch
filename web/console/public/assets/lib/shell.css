@@ -118,14 +118,14 @@ button.nav-sub-item { border: 0; background: none; cursor: pointer; text-align: 
 .app-user-menu-theme > span { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
 /* The heading a group of pages shares (a repository's, Settings'): B's Page header, a Pill beside its title, and its
-   tabs under it, with a preview's banner between them (lib/preview.js). */
+   tabs under it, with a preview's notice between them (lib/preview.js). */
 .app-page-heading { display: grid; }
 /* A heading whose counts were never read yet (lib/repository.js) keeps its place hidden, so it draws once, with them. */
 .app-page-heading[aria-busy="true"] { visibility: hidden; }
 .app-page-heading-title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; }
 .app-page-heading-title .page-header-title { overflow-wrap: anywhere; }
-.app-page-heading .tab-bar { margin-top: var(--space-20); }
-.app-page-heading > .banner { margin-top: var(--space-24); }
+.app-page-heading > :not(:first-child) { margin-top: var(--space-24); }
+.app-page-heading > .tab-bar { margin-top: var(--space-20); }
 
 /* App/Conversation pane: who and what it is about, the conversation, and the composer. */
 .app-pane { display: flex; flex-direction: column; flex: none; width: var(--pane-width); min-height: 0; background: var(--color-bg-surface); border-left: 1px solid var(--color-border-default); }

@@ -23,7 +23,7 @@ import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
 import { iconButton, valueButton } from "./ui/actions.js";
-import { banner, cardNote, failure } from "./ui/containers.js";
+import { cardNote, failure, notice } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -76,19 +76,19 @@ async function show(p) {
 // draw reads the issues selected, draws them, and follows them. A read that fails says why in their place, and is
 // tried again after delay, then longer, unless the viewer may not read them. The conversation pane leaves another
 // issue's comments, and keeps this one's, with what the viewer writes there.
-async function draw(p, signal, notice = null, delay = 1000) {
+async function draw(p, signal, said = null, delay = 1000) {
   const numbers = [...p.selection.numbers];
   try {
-    const lists = numbers.length === 1 ? await drawIssue(p, numbers[0], signal, notice) : await drawIssues(p, numbers, signal);
+    const lists = numbers.length === 1 ? await drawIssue(p, numbers[0], signal, said) : await drawIssues(p, numbers, signal);
     if (!signal.aborted) follow(p, lists, signal);
   } catch (err) {
     if (signal.aborted) return;
     dropEpicIssues(p);
-    place(p, "failed", [["header", "", () => panelHeader(p, "Selected issues")], ["failed", err.message, () => note(banner("danger", "This can't be shown now", err.message))]]);
+    place(p, "failed", [["header", "", () => panelHeader(p, "Selected issues")], ["failed", err.message, () => note(notice("danger", "This can't be shown now", err.message))]]);
     if (numbers.length === 1) p.onName(numbers[0]);
     if (numbers[0] !== p.conversationNumber) converse(p, null);
     if ([401, 403].includes(err.status)) return;
-    pause(delay).then((longer) => { if (!signal.aborted) draw(p, signal, notice, longer); });
+    pause(delay).then((longer) => { if (!signal.aborted) draw(p, signal, said, longer); });
   }
 }
 
@@ -124,12 +124,12 @@ function place(p, key, parts) {
 const closeButton = (p) => iconButton("x", "Close the side panel", { title: "Close", onclick: () => p.onClose() });
 // panelHeader is the panel's header where it shows no single issue.
 const panelHeader = (p, title) => h("header", { class: "card-header issue-panel-header" }, h("h2", { class: "card-title" }, title), closeButton(p));
-// note is a Banner at the top of the panel.
+// note is a Notice at the top of the panel.
 const note = (el) => h("div", { class: "issue-panel-note" }, el);
 
 // drawIssue shows the issue of number in full, and answers the lists to follow it by; an issue that isn't there says
 // so. The conversation pane shows its comments meanwhile.
-async function drawIssue(p, number, signal, notice) {
+async function drawIssue(p, number, signal, said) {
   const { org, can, choices } = p;
   const key = "issue " + number;
   let read;
@@ -150,10 +150,10 @@ async function drawIssue(p, number, signal, notice) {
   const page = issueContext(read, { org, can, choices, fail: p.error.fail, refresh: (message) => draw(p, followed(), message ? { key, message } : null), onDelete: p.onClose });
   await showEpicIssues(p, page);
   if (signal.aborted) return [];
-  const { message = "" } = notice?.key === key ? notice : {};
+  const { message = "" } = said?.key === key ? said : {};
   place(p, key, [
     ["header", issue, () => issuePanelHeader(page, closeButton(p))],
-    ["notice", message, () => (message ? note(banner("warning", null, message)) : null)],
+    ["notice", message, () => (message ? note(notice("warning", null, message)) : null)],
     ["error", "", () => note(p.error.el)],
     ["facts", issue, () => h("div", { class: "facts" }, issueFacts(page))],
     ["agent", [issue, read.drive], () => { const agent = agentAtWork(page, read.drive) || assignToAgent(page); return agent && h("div", { class: "issue-panel-agent" }, agent); }],
@@ -197,22 +197,22 @@ async function drawIssues(p, numbers, signal) {
   const kind = issues.length && issues.every((i) => i.kind === "epic") ? "epic" : "issue";
   place(p, "issues", [
     ["header", [issues.length, kind], () => panelHeader(p, plural(issues.length, kind) + " selected")],
-    ["failures", p.failures, () => (p.failures ? note(failuresBanner(p)) : null)],
+    ["failures", p.failures, () => (p.failures ? note(failuresNotice(p)) : null)],
     ["facts", issues, () => h("div", { class: "facts" }, sharedFacts(p, issues))],
     ["issues", issues.map((i) => [i.identifier, i.title, i.status]), () => h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, kind === "epic" ? "Epics" : "Issues")), issues.map((i) => issueCardRow(p.org, i)))],
   ]);
   return paths.map((path, n) => [path, answers[n].tag]);
 }
 
-// failuresBanner says how many of the issues the last change failed for, and why each did, until the viewer dismisses
+// failuresNotice says how many of the issues the last change failed for, and why each did, until the viewer dismisses
 // it, changes the issues again or selects others.
-function failuresBanner(p) {
+function failuresNotice(p) {
   const { count, failures } = p.failures;
   const dismiss = iconButton("x", "Dismiss", { onclick: (e) => {
     p.failures = null;
     e.currentTarget.closest(".issue-panel-note").remove();
   } });
-  return banner("danger", failures.length + " of " + (count === 1 ? "1 issue" : count + " issues") + (failures.length === 1 ? " wasn’t changed" : " weren’t changed"),
+  return notice("danger", failures.length + " of " + (count === 1 ? "1 issue" : count + " issues") + (failures.length === 1 ? " wasn’t changed" : " weren’t changed"),
     failures.map(([identifier, reason]) => h("span", { class: "issue-panel-failure" }, identifier + ": " + reason)), dismiss);
 }
 

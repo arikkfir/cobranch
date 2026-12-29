@@ -7,7 +7,7 @@ import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
-import { banner, emptyState } from "../../../lib/ui/containers.js";
+import { emptyState, notice } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
@@ -142,7 +142,7 @@ async function addMirror(org, repo, path, publish) {
     body: [formField("Remote URL", url, "An https:// or ssh:// URL, without credentials. The remote becomes an exact copy: what it holds that the repository doesn't is deleted."),
       github.field, usernameField, hostKeyField, secretField, formField("When someone else writes to the remote", onDrift, driftHelp),
       publish ? formField("Who reads the remote", visibility, "Publishing takes Manage on the repository. A public mirror syncs only once a publication check of the repository's whole history is clean, and Cobranch starts one.") : null,
-      github.banner],
+      github.notice],
     submit: async () => {
       // Whoever may not publish the repository adds a private mirror: through GitHub's App, the API then refuses it on
       // a public GitHub repository (mirror.github_public), whose first sync would publish this one.
@@ -156,7 +156,7 @@ async function addMirror(org, repo, path, publish) {
 
 // githubChoice asks how the repository at path would mirror to the remote url holds, a moment after it changes, and
 // holds the dialog's parts that follow the answer: Mirror as, shown for a remote on GitHub that the installation's App
-// may mirror, which picks GitHub's or any Git host's; the banner that says GitHub asks first; and the action, Add or
+// may mirror, which picks GitHub's or any Git host's; the notice that says GitHub asks first; and the action, Add or
 // Continue on GitHub. aim draws them and answers whether the mirror goes through GitHub's App; current asks again
 // first when the answer is for another remote, as when someone adds before it came; onChange hears each new answer
 // and pick.
@@ -170,9 +170,9 @@ function githubChoice(path, url) {
   const choices = segmentedControl("Mirror as", [{ value: "github", words: "GitHub" }, { value: "git", words: "Any Git host" }], pick, (value) => { pick = value; changed(); });
   const help = text("");
   const field = groupField("Mirror as", choices, help);
-  const bannerTitle = text("");
-  const bannerText = text("");
-  const askBanner = banner("info", bannerTitle, bannerText);
+  const noticeTitle = text("");
+  const noticeText = text("");
+  const askNotice = notice("info", noticeTitle, noticeText);
   const actionLabel = text("Add");
   const actionIcon = icon("external-link");
   const ask = async () => {
@@ -194,16 +194,16 @@ function githubChoice(path, url) {
     field.hidden = !onGitHub;
     help.textContent = pick === "github" ? (connection ? connection.repository : "The repository") + " on GitHub takes Cobranch's GitHub App: no token to paste, and GitHub refuses everyone else's pushes."
       : "As any Git host's, the mirror pushes with a token you give it, and Cobranch can't keep the repository read-only.";
-    askBanner.hidden = !viaApp;
+    askNotice.hidden = !viaApp;
     const installed = onGitHub && connection.installed;
-    bannerTitle.textContent = installed ? "Installed on GitHub already" : "GitHub asks first";
-    bannerText.textContent = installed ? "Cobranch's GitHub App is installed on " + connection.repository + ". Continue on GitHub to confirm that you administer it, and the mirror is added."
+    noticeTitle.textContent = installed ? "Installed on GitHub already" : "GitHub asks first";
+    noticeText.textContent = installed ? "Cobranch's GitHub App is installed on " + connection.repository + ". Continue on GitHub to confirm that you administer it, and the mirror is added."
       : "Continue on GitHub to install Cobranch's App on " + (connection ? connection.repository : "the repository") + ". GitHub checks that you administer it, then sends you back here and the mirror is added.";
     actionLabel.textContent = viaApp ? "Continue on GitHub" : "Add";
     actionIcon.hidden = !viaApp;
     return viaApp;
   };
-  return { field, banner: askBanner, action: [actionLabel, actionIcon], aim,
+  return { field, notice: askNotice, action: [actionLabel, actionIcon], aim,
     onChange: (f) => { changed = f; },
     current: async () => {
       if (connectionURL !== url.value) {

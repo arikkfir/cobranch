@@ -11,16 +11,16 @@
    background, and a part of it on bg/surface sets it back to initial. --fill-info-bg does the same for an info pill, on a
    picked row, card or message, whose ground is info's own. */
 
-/* Tones: the status language's six tones, and inverse, the ink of a meter's or a chart's bar. A banner, a card, a meter, a
-   log's text or a note takes its colours from the tone class on it or around it; a status has its own
+/* Tones: the status language's six tones, and inverse, the ink of a meter's or a chart's bar. A card, a meter, a log's
+   text or a note takes its colours from the tone class on it or around it; a status has its own
    (ui/status-and-people.css). */
-.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-border: var(--color-border-default); --tone-solid: var(--color-fg-subtle); }
-.tone-info, .banner-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-border: transparent; --tone-solid: var(--color-status-info-solid); }
-.tone-success, .banner-success, .card-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-border: transparent; --tone-solid: var(--color-status-success-solid); }
-.tone-warning, .banner-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-border: transparent; --tone-solid: var(--color-status-warning-solid); }
-.tone-danger, .banner-danger, .card-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-border: transparent; --tone-solid: var(--color-status-danger-solid); }
-.tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-border: transparent; --tone-solid: var(--color-status-ai-solid); }
-.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-border: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
+.tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-solid: var(--color-fg-subtle); }
+.tone-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-solid: var(--color-status-info-solid); }
+.tone-success, .card-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-solid: var(--color-status-success-solid); }
+.tone-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-solid: var(--color-status-warning-solid); }
+.tone-danger, .card-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-solid: var(--color-status-danger-solid); }
+.tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-solid: var(--color-status-ai-solid); }
+.tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
 
 /* icon/*: a Lucide icon, 16px with a 1.5px stroke at any size, in its tone's colour or its context's. */
 .icon { display: inline-flex; flex: none; color: var(--tone-fg, currentColor); vertical-align: -3px; }
@@ -333,22 +333,6 @@ a.file-row-name:hover { text-decoration: underline; }
 .dialog-body p { margin: 0; color: inherit; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-20); border-top: 1px solid var(--color-border-default); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .dialog-footer-lead { margin-right: auto; }
-
-/* Banner: an inline message in a page or a dialog, in its tone's colours (Info unless Success, Warning or Danger): an
-   icon, a title over the message, then an optional ghost action and a dismiss button. */
-.banner {
-  display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-8) var(--space-12);
-  border: 1px solid var(--tone-border, transparent); border-radius: var(--radius-2xl);
-  background: var(--tone-bg, var(--color-status-info-bg)); --fill-bg: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-body-regular);
-}
-.banner > .icon { margin-top: var(--space-2); color: var(--tone-fg, var(--color-status-info-fg)); vertical-align: 0; }
-.banner-text { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; min-width: 0; }
-.banner-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-medium); }
-.banner-text p { color: inherit; }
-/* Only its own paragraphs: an aside of an MDX document is a Banner too (lib/code.js), and keeps its text's margins. */
-.banner-text > p { margin: 0; }
-/* Plain: words alone in their tone, without an icon. Figma has no such variant yet. */
-.banner-plain { display: block; margin: 0; border-radius: var(--radius-2xl); color: var(--tone-fg); }
 
 /* Empty state: what a list, table or page shows with nothing in it: an icon in a sunken circle, a title, a sentence on
    what would fill it, and the action that does, centred. */

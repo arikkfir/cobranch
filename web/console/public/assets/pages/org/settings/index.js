@@ -8,7 +8,7 @@ import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { base, config } from "../../../lib/state.js";
 import { ghostButton, primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { banner, failure } from "../../../lib/ui/containers.js";
+import { failure, notice } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
@@ -33,13 +33,13 @@ const installationProviders = () => config.authURL
 async function showGeneral(org, main, can) {
   const manage = can("org.manage");
   const error = failure();
-  const savedBanner = banner("success", null, "Saved.");
-  savedBanner.hidden = true;
+  const savedNotice = notice("success", null, "Saved.");
+  savedNotice.hidden = true;
   const [providers, visibility] = await Promise.all([installationProviders(), org.visibility ? visibilitySection(org, manage) : null]);
 
   // change sends one card's fields, and draws the tab again with what the API answers; a new slug opens its address.
   const change = async (fields, button) => {
-    error.el.hidden = savedBanner.hidden = true;
+    error.el.hidden = savedNotice.hidden = true;
     showBusy(button);
     try {
       const updatedOrg = await api("PATCH", "/orgs/" + org.slug, fields, { "If-Match": `"${org.version}"` });
@@ -47,7 +47,7 @@ async function showGeneral(org, main, can) {
       if (updatedOrg.slug !== org.slug) return go("/" + updatedOrg.slug + "/settings");
       // The whole page draws again, so the sidebar, breadcrumb and heading take a new name too.
       await render();
-      document.querySelector("main .banner-success").hidden = false;
+      document.querySelector("main .notice-success").hidden = false;
     } catch (err) {
       error.fail(err);
       showReady(button);
@@ -68,7 +68,7 @@ async function showGeneral(org, main, can) {
   role.disabled = !manage;
   const acceptsInput = checkbox({ name: "acceptsJoinRequests", checked: org.acceptsJoinRequests, disabled: !manage });
 
-  main.replaceChildren(error.el, savedBanner,
+  main.replaceChildren(error.el, savedNotice,
     sectionHeader("Organization", "How the organization appears across Cobranch."),
     card(h("div", { class: "general-fields" },
       formField("Name", name),

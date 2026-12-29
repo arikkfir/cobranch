@@ -1,6 +1,6 @@
 /* Settings · Publication, of a repository or an organization: the check's status line under its card's header, in
    Small/Regular muted after its Status word, as an environment's is, its Fact rows edge to edge, and the findings' columns at the
-   widths the screen draws them, Where taking the rest. Layout only: the card, the banner, the table and the Status words are
+   widths the screen draws them, Where taking the rest. Layout only: the card, the notice, the table and the Status words are
    components'. */
 .publication-report { display: contents; }
 .publication-status { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); color: var(--color-fg-muted); font: var(--text-small-regular); }

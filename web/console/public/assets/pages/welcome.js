@@ -6,7 +6,7 @@ import { readOrganizations } from "../lib/orgs.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { plainBanner } from "../lib/ui/containers.js";
+import { failure } from "../lib/ui/containers.js";
 import { formField, textField } from "../lib/ui/forms.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -14,8 +14,7 @@ import { usernameField } from "../lib/usernames.js";
 // join, or accepts an invitation. It is also /new.
 export async function showWelcome() {
   const [invitations, requests] = await Promise.all([api("GET", "/me/invitations").then((d) => d.invitations), api("GET", "/me/join-requests").then((d) => d.joinRequests)]);
-  const error = plainBanner();
-  const fail = (err) => { error.textContent = err.message; error.hidden = false; };
+  const { el: error, fail } = failure();
   const sections = [h("div", { class: "row" }, h("h2", { class: "section-header-title" }, "Welcome, " + me.displayName),
     h("div", {}, secondaryButton("Your settings", { size: "xs", href: base + "settings", "data-nav": "" }), " ", secondaryButton("Sign out", { size: "xs", onclick: signOut }))), error];
   if (orgs.length) sections.push(h("p", { class: "muted-paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", link(o.name, base + o.slug, { inSentence: true, "data-nav": "" })]), "."));

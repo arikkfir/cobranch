@@ -8,7 +8,7 @@ import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { banner, emptyState } from "../../lib/ui/containers.js";
+import { emptyState, notice } from "../../lib/ui/containers.js";
 import { clearSearch, searchField } from "../../lib/ui/forms.js";
 
 export const under = "";
@@ -129,7 +129,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
       if (err.code === "git.unavailable" && !first && !file) {
         first = true;
         gitless = true;
-        note.replaceChildren(banner("info", null, "This installation runs no Git server, so history follows first parents alone."));
+        note.replaceChildren(notice("info", null, "This installation runs no Git server, so history follows first parents alone."));
         note.hidden = false;
         return show();
       }

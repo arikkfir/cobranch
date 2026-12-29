@@ -41,7 +41,7 @@ export const busyDelivery = (d, deliveries) => (d.state === "queued"
 // sentence ends text with a full stop, unless it ends with one of its own.
 const sentence = (text) => (/[.!?]$/.test(text) ? text : text + ".");
 
-// waitParts are the parts of the banner that says why queued delivery d hasn't started, each a text, a run to link
+// waitParts are the parts of the notice that says why queued delivery d hasn't started, each a text, a run to link
 // ({ run }) or a delivery to link ({ delivery }): the jobs of its commit it waits for, as runs holds them
 // (awaitedRuns), else the server's reason, else busy, the delivery of its environment it waits behind. None when it
 // waits for nothing the Console knows.

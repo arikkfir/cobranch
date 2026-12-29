@@ -4,7 +4,7 @@ import { app, h } from "../lib/dom.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { banner, failure } from "../lib/ui/containers.js";
+import { failure, notice } from "../lib/ui/containers.js";
 import { checkbox, option, radio } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
 import { showSignIn } from "./sign-in.js";
@@ -111,7 +111,7 @@ function showConsent(token, request) {
   allow.addEventListener("click", () => send(true));
   showScreen(title(name + " wants to act as you", "If you allow it, " + name + " uses Cobranch as you, within what you choose below."),
     h("div", { class: "card" }, fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), whoFact()),
-    onThisComputer(request.redirectURI) ? banner("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
+    onThisComputer(request.redirectURI) ? notice("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
     error.el, form, h("div", { class: "consent-actions consent-answer" }, deny, allow),
     h("p", { class: "consent-note" }, "You can end its access at any time in your account, under Connected apps."));
 }

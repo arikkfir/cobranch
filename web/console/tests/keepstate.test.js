@@ -46,7 +46,7 @@ const names = (els) => els.map((e) => e.nodeName + (e.attrs["data-key"] ? "#" + 
 
 test("pairsOf", async (t) => {
   const row = (key) => el("LI", { "data-key": key });
-  const banner = () => el("DIV", { class: "alert" }), columns = () => el("DIV", { class: "columns" });
+  const notice = () => el("DIV", { class: "alert" }), columns = () => el("DIV", { class: "columns" });
   const cases = [
     { name: "elements without keys pair by their name, class and place", olds: [el("P"), el("UL"), el("P")], news: [el("P"), el("UL"), el("P")], want: [[0, 0], [2, 2], [1, 1]] },
     { name: "a keyed row added above leaves each row its own", olds: [row("a"), row("b")], news: [row("new"), row("a"), row("b")], want: [[0, 1], [1, 2]] },
@@ -56,8 +56,8 @@ test("pairsOf", async (t) => {
     { name: "an element of another name pairs with none", olds: [el("P")], news: [el("DIV")], want: [] },
     { name: "a row without a key added above pairs no row with another's", olds: [el("LI"), el("LI")], news: [el("LI"), el("LI"), el("LI")], want: [] },
     { name: "a row without a key removed pairs no row with another's", olds: [el("LI"), el("LI")], news: [el("LI")], want: [] },
-    { name: "a banner that appears above a section leaves the section its own", olds: [banner(), columns()], news: [banner(), el("DIV", { class: "banner" }), columns()], want: [[0, 0], [1, 2]] },
-    { name: "a second banner of the same class pairs neither, and the section still", olds: [banner(), columns()], news: [banner(), banner(), columns()], want: [[1, 2]] },
+    { name: "a notice that appears above a section leaves the section its own", olds: [notice(), columns()], news: [notice(), el("DIV", { class: "notice" }), columns()], want: [[0, 0], [1, 2]] },
+    { name: "a second notice of the same class pairs neither, and the section still", olds: [notice(), columns()], news: [notice(), notice(), columns()], want: [[1, 2]] },
   ];
   for (const c of cases) {
     await t.test(c.name, () => assert.deepEqual(pairsOf(c.olds, c.news).map(([old, now]) => [c.olds.indexOf(old), c.news.indexOf(now)]), c.want));

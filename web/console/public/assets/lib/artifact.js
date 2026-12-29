@@ -21,7 +21,7 @@ import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { banner, failure } from "./ui/containers.js";
+import { failure, notice } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { pill, statusDisc, statusWord } from "./ui/status.js";
 
@@ -285,9 +285,9 @@ export async function showArtifact(org, main, can, id) {
       pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)),
     originLine), h("div", { class: "page-header-actions" }, actions));
   originLine.title = originLine.textContent;
-  const older = v.number !== a.head ? banner("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",
-    ghostButton("Show the newest", { size: "xs", href: artifactHref(org, a), "data-nav": "" })) : null;
-  const failureBanner = failure();
-  main.replaceChildren(...[header, failureBanner.el, older, h("div", { class: "artifact-columns" }, h("div", { class: "artifact-main" }, body(org, a, v)),
-    h("div", { class: "artifact-side" }, about(a, visitor), visitor ? null : access(org, a, who, repo, manage, share, () => refresh(), failureBanner.fail), versions(org, a, list, v.number)))].filter(Boolean));
+  const older = v.number !== a.head ? notice("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",
+    secondaryButton("Show the newest", { href: artifactHref(org, a), "data-nav": "" })) : null;
+  const failureNotice = failure();
+  main.replaceChildren(...[header, failureNotice.el, older, h("div", { class: "artifact-columns" }, h("div", { class: "artifact-main" }, body(org, a, v)),
+    h("div", { class: "artifact-side" }, about(a, visitor), visitor ? null : access(org, a, who, repo, manage, share, () => refresh(), failureNotice.fail), versions(org, a, list, v.number)))].filter(Boolean));
 }

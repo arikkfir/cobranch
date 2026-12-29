@@ -45,8 +45,9 @@
 .merge-status-reason { display: flex; align-items: flex-start; gap: var(--space-8); padding: var(--space-12) var(--space-16); background: var(--tone-bg); --fill-bg: var(--color-bg-surface); }
 .merge-status-reason:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
 .merge-status-reason > .icon { margin-top: var(--space-2); color: var(--tone-fg); }
-.merge-status .banner-title { color: var(--tone-fg); }
-.merge-status .banner-text p { color: var(--color-fg-default); font: var(--text-small-regular); }
+.merge-status-text { display: grid; flex: 1; gap: var(--space-2); min-width: 0; }
+.merge-status-title { color: var(--tone-fg); font: var(--text-body-medium); }
+.merge-status-text > p { margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
 .check-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
 .check-row:last-child { border-bottom: 0; }
 .check-row-label { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); }

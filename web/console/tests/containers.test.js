@@ -1,38 +1,37 @@
-// Tests of what holds a page's words (lib/ui/containers.js): the markup of a banner in each tone, with and without a
-// title, a text and actions, and what assistive technology hears of it, and that of an Empty state and a card's note;
-// and what a form's failure banner shows of an error, in which tone, and that the element its page placed stays the one
-// it shows. Run with `node --test web/console/tests/`.
+// Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
+// title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of an Empty state and
+// a card's note; and what a form's failure shows of an error, in which tone, and that the element its page placed stays
+// the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { banner, bannerLedBy, cardNote, emptyState, failure, plainBanner } from "../public/assets/lib/ui/containers.js";
+import { cardNote, emptyState, failure, notice, noticeWith } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
-const words = `<div class="banner-text"><span class="banner-title">Not saved</span><p>Try again.</p></div>`;
+const words = `<div class="notice-text"><span class="notice-title">Not saved</span><p>Try again.</p></div>`;
 
 for (const { name, drawn, markup } of [
-  { name: "an info banner", drawn: banner("info", "Not saved", "Try again."), markup: `<div class="banner banner-info" role="status">${glyph("info")}${words}</div>` },
-  { name: "a success banner", drawn: banner("success", "Not saved", "Try again."), markup: `<div class="banner banner-success" role="status">${glyph("circle-check")}${words}</div>` },
-  { name: "a warning banner", drawn: banner("warning", "Not saved", "Try again."), markup: `<div class="banner banner-warning" role="status">${glyph("triangle-alert")}${words}</div>` },
-  { name: "a danger banner, which interrupts", drawn: banner("danger", "Not saved", "Try again."), markup: `<div class="banner banner-danger" role="alert">${glyph("circle-x")}${words}</div>` },
-  { name: "a banner without a title", drawn: banner("info", null, "Try again."),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><p>Try again.</p></div></div>` },
-  { name: "a banner of a title alone", drawn: banner("info", "Not saved"),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><span class="banner-title">Not saved</span></div></div>` },
-  { name: "a banner whose text holds a link", drawn: banner("info", null, ["See ", h("a", { href: "/a" }, "why"), "."]),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}<div class="banner-text"><p>See <a href="/a">why</a>.</p></div></div>` },
-  { name: "a banner's actions, but for one that isn't there", drawn: banner("info", "Not saved", "Try again.", null, retry()),
-    markup: `<div class="banner banner-info" role="status">${glyph("info")}${words}${retry().outerHTML}</div>` },
-  { name: "a banner led by another icon", drawn: bannerLedBy(icon("eye"), "info", "Not saved", "Try again.", retry()),
-    markup: `<div class="banner banner-info" role="status">${glyph("eye")}${words}${retry().outerHTML}</div>` },
-  { name: "a danger banner led by another icon interrupts too", drawn: bannerLedBy(icon("octagon-alert"), "danger", "Not saved", "Try again."),
-    markup: `<div class="banner banner-danger" role="alert">${glyph("octagon-alert")}${words}</div>` },
-  { name: "a plain banner", drawn: plainBanner("Not saved."), markup: `<p class="banner banner-danger banner-plain">Not saved.</p>` },
-  { name: "a plain banner without text yet", drawn: plainBanner(), markup: `<p class="banner banner-danger banner-plain" hidden></p>` },
+  ...[["neutral", "lightbulb"], ["info", "info"], ["success", "circle-check"], ["warning", "triangle-alert"], ["ai", "sparkles"]].map(([tone, sign]) =>
+    ({ name: `a notice in ${tone}`, drawn: notice(tone, "Not saved", "Try again."), markup: `<div class="notice notice-${tone}" role="status">${glyph(sign)}${words}</div>` })),
+  { name: "a danger notice, which interrupts", drawn: notice("danger", "Not saved", "Try again."), markup: `<div class="notice notice-danger" role="alert">${glyph("circle-x")}${words}</div>` },
+  { name: "a notice without a title", drawn: notice("info", null, "Try again."),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}<div class="notice-text"><p>Try again.</p></div></div>` },
+  { name: "a notice of a title alone", drawn: notice("info", "Not saved"),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}<div class="notice-text"><span class="notice-title">Not saved</span></div></div>` },
+  { name: "a notice whose text holds a link", drawn: notice("info", null, ["See ", h("a", { href: "/a" }, "why"), "."]),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}<div class="notice-text"><p>See <a href="/a">why</a>.</p></div></div>` },
+  { name: "a notice's actions, but for one that isn't there", drawn: notice("info", "Not saved", "Try again.", null, retry()),
+    markup: `<div class="notice notice-info" role="status">${glyph("info")}${words}${retry().outerHTML}</div>` },
+  { name: "a notice led by another icon", drawn: noticeWith({ tone: "info", lead: icon("eye"), title: "Not saved", text: "Try again." }, retry()),
+    markup: `<div class="notice notice-info" role="status">${glyph("eye")}${words}${retry().outerHTML}</div>` },
+  { name: "a danger notice led by another icon interrupts too", drawn: noticeWith({ tone: "danger", lead: icon("octagon-alert"), title: "Not saved", text: "Try again." }),
+    markup: `<div class="notice notice-danger" role="alert">${glyph("octagon-alert")}${words}</div>` },
+  { name: "a notice with something beneath its words", drawn: noticeWith({ tone: "ai", text: "It waits.", beneath: retry() }),
+    markup: `<div class="notice notice-ai" role="status">${glyph("sparkles")}<div class="notice-text"><p>It waits.</p><div class="notice-beneath">${retry().outerHTML}</div></div></div>` },
   { name: "an Empty state", drawn: emptyState("bot", "No agents yet", "Make one."),
     markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p></div>` },
   { name: "an Empty state with an action", drawn: emptyState("bot", "No agents yet", "Make one.", retry()),
@@ -53,9 +52,9 @@ test("failure is hidden until it fails", () => {
 
 test("fail shows why, in the element its page placed", async (t) => {
   const cases = [
-    { name: "an error", errs: [new Error("It broke.")], want: banner("danger", null, "It broke.") },
-    { name: "one that asks to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }], want: banner("warning", null, "Archive it anyway?") },
-    { name: "an error after one that asked to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }, new Error("It broke.")], want: banner("danger", null, "It broke.") },
+    { name: "an error", errs: [new Error("It broke.")], want: notice("danger", null, "It broke.") },
+    { name: "one that asks to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }], want: notice("warning", null, "Archive it anyway?") },
+    { name: "an error after one that asked to confirm", errs: [{ tone: "warning", message: "Archive it anyway?" }, new Error("It broke.")], want: notice("danger", null, "It broke.") },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {

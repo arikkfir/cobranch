@@ -10,8 +10,8 @@ import { principalParts } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base, me, roles } from "../../../lib/state.js";
 import { recount } from "../../../lib/tabs.js";
-import { ghostButton, iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
-import { bannerLedBy, failure } from "../../../lib/ui/containers.js";
+import { iconButton, primaryButton, secondaryButton } from "../../../lib/ui/actions.js";
+import { failure, noticeWith } from "../../../lib/ui/containers.js";
 import { formField, textField } from "../../../lib/ui/forms.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
@@ -34,7 +34,7 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
   if (failureMessage) error.fail(failureMessage);
   const refresh = () => showMembers(org, main, can, actions);
   // act makes a change, then draws the page again with what was saved and what failed, if anything, and answers once
-  // it has; the page doesn't follow its lists meanwhile, as a draw then would replace the banner the failure shows on.
+  // it has; the page doesn't follow its lists meanwhile, as a draw then would replace the notice the failure shows on.
   let saving = false;
   const still = () => error.el.isConnected && !saving;
   const act = (call) => {
@@ -81,17 +81,17 @@ async function showMembers(org, main, can, actions, failureMessage = null) {
     more("More for the invitation of " + inv.email, [
       ["Copy the invitation's link", "link", () => navigator.clipboard.writeText(inviteLink(inv)).catch(error.fail)],
       ["Cancel the invitation", "x", () => act(api("DELETE", "/orgs/" + org.slug + "/invitations/" + inv.id)), true]]));
-  const requestBanner = (r) => bannerLedBy(personAvatar(r.userName, { size: 32 }), "info", r.userName + " asked to join " + org.name,
-    [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · "),
-    ghostButton("Decline", { size: "xs", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }),
-    secondaryButton("Approve as " + (membership ? membership.name : "a member"), { size: "xs", onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/approve", { roleID: org.membershipRoleID })) }));
+  const requestNotice = (r) => noticeWith({ tone: "info", lead: personAvatar(r.userName, { size: 32 }), title: r.userName + " asked to join " + org.name,
+    text: [r.note, ago(r.createdAt), "until " + when(r.expiresAt)].filter(Boolean).join(" · ") },
+    secondaryButton("Decline", { onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/decline")) }),
+    secondaryButton("Approve as " + (membership ? membership.name : "a member"), { onclick: () => act(api("POST", "/orgs/" + org.slug + "/join-requests/" + r.id + "/approve", { roleID: org.membershipRoleID })) }));
 
   const rows = [...members.map(memberRow), ...invitations.map(invitationRow)];
   const countLabel = h("span", { class: "filters-count" });
   const list = h("ul", { class: "list" }, rows);
   const none = h("p", { class: "filters-count", hidden: true }, "Nobody matches.");
   countLabel.textContent = members.length + (members.length === 1 ? " member" : " members") + (invitations.length ? " · " + invitations.length + " invited" : "");
-  main.replaceChildren(error.el, ...requests.map(requestBanner),
+  main.replaceChildren(error.el, ...requests.map(requestNotice),
     h("div", { class: "filters" }, rowSearch("Filter by name or email", rows, list, none), countLabel),
     list, none);
   followLists(lists.map((path, i) => [path, answers[i].tag]), still, () => drawAgain(refresh, still));

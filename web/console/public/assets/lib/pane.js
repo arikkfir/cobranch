@@ -21,7 +21,7 @@ import { icon } from "./icons.js";
 import { popover } from "./menu.js";
 import { paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
 import { iconButton } from "./ui/actions.js";
-import { plainBanner } from "./ui/containers.js";
+import { notice } from "./ui/containers.js";
 import { conversationEmpty, conversationMessages } from "./ui/conversation.js";
 
 const openKey = "cobranch.pane";
@@ -152,7 +152,7 @@ function draw() {
     // One that is gone has nothing to reveal.
     if (el.reveal) drawn.el = el;
     fill();
-  }, (err) => { if (!signal.signal.aborted) body.replaceChildren(plainBanner(err.message)); });
+  }, (err) => { if (!signal.signal.aborted) body.replaceChildren(notice("danger", null, err.message)); });
 }
 
 // compose opens the pane on the page's conversation with text in its composer, for the viewer to finish and send, and,

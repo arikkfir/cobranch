@@ -26,7 +26,7 @@ import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
 import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, foldDiffCard, threadCount } from "./ui/code.js";
-import { banner } from "./ui/containers.js";
+import { notice } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { documentTitles } from "./ui/document.js";
 import { checkbox, option, switchControl } from "./ui/forms.js";
@@ -91,21 +91,21 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   } catch (err) {
     if (missing && err.status === 404) return missing();
     // A diff that hides whitespace and can't be read keeps Hide whitespace, to show it with whitespace again.
-    return [banner("warning", null, err.code === "git.unavailable" ? "This installation runs no Git server, so its changes can't be shown."
+    return [notice("warning", null, err.code === "git.unavailable" ? "This installation runs no Git server, so its changes can't be shown."
       : "The changes couldn't be read: " + err.message),
     whitespace.ignored ? h("div", { class: "diff-stats" }, h("span", { class: "spacer" }), whitespaceBox(whitespace)) : null];
   }
   let layout = savedLayout();
   const cards = h("div", { class: "diff-cards" });
-  const unread = threads && threads.failed ? banner("warning", null, "The branch's threads on these lines couldn't be read: " + threads.failed.message) : null;
+  const unread = threads && threads.failed ? notice("warning", null, "The branch's threads on these lines couldn't be read: " + threads.failed.message) : null;
   if (unread) threads = null;
   if (threads) threads.follow(cards);
-  const unmarked = marks && marks.failed ? banner("warning", null, "Your Viewed marks couldn't be read: " + marks.failed.message) : null;
+  const unmarked = marks && marks.failed ? notice("warning", null, "Your Viewed marks couldn't be read: " + marks.failed.message) : null;
   if (unmarked) marks = null;
   // Why a mark didn't change, once one didn't.
   const problem = h("div", { hidden: true });
   if (marks) {
-    marks.fails((err) => { problem.replaceChildren(banner("warning", null, "The Viewed mark couldn't change: " + err.message)); problem.hidden = false; });
+    marks.fails((err) => { problem.replaceChildren(notice("warning", null, "The Viewed mark couldn't change: " + err.message)); problem.hidden = false; });
     marks.listen(() => { problem.hidden = true; });
   }
   // How far each file's gaps show, kept while the layout changes: the n-th file's under n.

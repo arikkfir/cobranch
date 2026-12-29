@@ -1,6 +1,6 @@
 // Starlight's components, as an MDX page that the Console renders imports them from @astrojs/starlight/components
 // (frames/mdx-worker.js), and as an issue's MDX description uses them: Starlight's are Astro components, which only
-// Astro builds, so Cobranch's own stand in for them, drawn as the Console's components: a Badge as a Pill, an Aside as a Banner, a
+// Astro builds, so Cobranch's own stand in for them, drawn as the Console's components: a Badge as a Pill, an Aside as a Notice, a
 // Card as a Card, Steps as Steps and Tabs as a Tab bar over each tab's content. A class of the document's own on each
 // stands it among the document's blocks (ui/document.css). A component of Starlight's that isn't here renders only its
 // children.
@@ -17,7 +17,7 @@ const asideTitles = { note: "Note", tip: "Tip", caution: "Caution", danger: "Dan
 // such as toString.
 const own = (table, name) => (Object.hasOwn(table, name) ? table[name] : undefined);
 
-// glyphs are the icons a Banner of each tone shows, as lib/icons.js draws them; the worker can't import that module.
+// glyphs are the icons a Notice of each tone shows, as lib/icons.js draws them; the worker can't import that module.
 const glyphs = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   success: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
@@ -25,7 +25,7 @@ const glyphs = {
   danger: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
 };
 
-// content holds what a page wrote in a Banner or a Card, which lay their own parts out one under the other, so that its
+// content holds what a page wrote in a Notice or a Card, which lay their own parts out one under the other, so that its
 // words, and the bold, links and marks among them, run on as one text.
 const content = (children) => jsx("div", { className: "document-box-content", children });
 
@@ -33,9 +33,9 @@ export const Badge = ({ text, variant }) => jsx("span", { className: "pill pill-
 
 export const Aside = ({ type = "note", title, children }) => {
   const tone = own(tones, type) || "info";
-  return jsxs("div", { className: "document-box banner banner-" + tone, role: "note", children: [
+  return jsxs("div", { className: "document-box notice notice-" + tone, role: "note", children: [
     jsx("span", { className: "icon", "aria-hidden": "true", children: jsx("svg", { viewBox: "0 0 24 24", dangerouslySetInnerHTML: { __html: glyphs[tone] } }) }),
-    jsxs("div", { className: "banner-text", children: [jsx("span", { className: "banner-title", children: title || own(asideTitles, type) || "Note" }), content(children)] }),
+    jsxs("div", { className: "notice-text", children: [jsx("span", { className: "notice-title", children: title || own(asideTitles, type) || "Note" }), content(children)] }),
   ] });
 };
 
