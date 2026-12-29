@@ -4,7 +4,8 @@
    grounds, so that they read alike over anything. */
 
 /* The layers of a page, the lowest first, each over all that the ones before it hold. Every z-index of the Console is one
-   of these. A dialog and a tooltip need none: the browser puts them above the page. */
+   of these, but for that of a tint behind the words of a document (ui/document.css), whose frame holds nothing else. A
+   dialog and a tooltip need none: the browser puts them above the page. */
 :root {
   --layer-part: 1; /* what stays over the list, the card or the panel it is part of */
   --layer-part-header: 2; /* the header that stays over such a part's own */
