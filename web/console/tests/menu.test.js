@@ -206,6 +206,12 @@ test("a menu that opens on a hover does so without the focus, and closes once th
   t.mock.timers.tick(200);
   assert.equal(shown(), null);
   rest();
+  after.focus();
+  assert.ok(shown(), "the mouse still rests on it, wherever the focus goes");
+  fire(after, "pointerover");
+  t.mock.timers.tick(200);
+  assert.equal(shown(), null);
+  rest();
   more.click();
   assert.equal(focusedWords(), "Rename", "a click keeps it open, on its first row");
   fire(after, "pointerover");

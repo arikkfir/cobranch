@@ -97,8 +97,9 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   anchor.setAttribute("aria-expanded", "true");
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
   listen(document, "focusin", (e) => {
-    if (!holds(e.target)) close();
-    else if (el.contains(e.target)) {
+    if (!holds(e.target)) {
+      if (!shown.hovered) close(); // the mouse alone holds one that it opened, wherever the focus goes, as to a page that shows
+    } else if (el.contains(e.target)) {
       shown.hovered = false; // its viewer is in it now, and no mouse closes it
       bridge?.remove(); // nor crosses to it, and what lies under the bridge is the page's again
     }

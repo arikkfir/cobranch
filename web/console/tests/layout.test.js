@@ -29,7 +29,7 @@ function page(title, ...crumbs) {
 const currentPlaces = () => app.querySelectorAll("nav [aria-current]").filter((el) => el.matches("a")).map((a) => a.textContent);
 const focused = () => (document.activeElement === document.body ? "" : document.activeElement.textContent);
 const openMenus = () => document.body.querySelectorAll(".menu").map((el) => el.getAttribute("aria-label"));
-const opens = (name, from) => openOver(menu(name, menuItem("Rename")), from);
+const opens = (name, from, options) => openOver(menu(name, menuItem("Rename")), from, options);
 
 beforeEach(() => {
   closeMenu();
@@ -65,13 +65,15 @@ test("the menus open as the viewer moves", async (t) => {
     { name: "the island's closes at the click", act: () => { opens("Organization", ofIsland()); moveTo("/acme/issues"); }, want: [] },
     { name: "the page's closes at the click", act: () => { opens("Period", ofPage()); moveTo("/acme/issues"); }, want: [] },
     { name: "the island's stays as the page draws, opened since the click", act: () => { moveTo("/acme/issues"); opens("Organization", ofIsland()); page("Issues").draws(); }, want: ["Organization"] },
+    { name: "so does one that a hover opened, as the page takes the focus", act: () => { moveTo("/acme/issues"); opens("Agents", ofIsland(), { focusOn: "none" }); page("Issues").draws(); }, want: ["Agents"], focus: "H1" },
     { name: "one that opened from the page before closes with it, opened since the click", act: () => { moveTo("/acme/issues"); opens("Period", ofPage()); page("Issues").draws(); }, want: [] },
     { name: "none stays over a page outside the shell", act: () => { opens("Organization", ofIsland()); showPanel({ title: "No such organization" }); }, want: [] },
   ];
-  for (const { name, act, want } of cases) {
+  for (const { name, act, want, focus } of cases) {
     await t.test(name, () => {
       act();
       assert.deepEqual(openMenus(), want);
+      if (focus) assert.equal(document.activeElement.tagName, focus);
     });
   }
 });
