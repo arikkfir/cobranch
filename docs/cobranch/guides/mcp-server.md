@@ -121,7 +121,7 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `list_issues`, `get_issue` | The issues a view or a filter shows, grouped and sorted, and epics when a condition on `kind` asks for them; one of them |
 | `list_issue_groups` | How many issues each of a view's groups holds |
 | `list_issue_views`, `get_issue_view`, `create_issue_view`, `update_issue_view`, `delete_issue_view` | An organization's saved views of its issues, personal and shared |
-| `pin_issue_view`, `unpin_issue_view` | Pins a view to the sidebar; unpins it |
+| `pin_issue_view`, `unpin_issue_view` | Pins a view to the Issues menu; unpins it |
 | `create_issue`, `update_issue`, `delete_issue` | Files an issue in the repository `repositoryID` names, or with `kind` `epic` an epic, which holds issues; changes, closes or moves it to another repository, or puts it in an epic with `epicNumber`; deletes one filed by mistake |
 | `get_issue_drive` | The work of the agent an issue is assigned to: where it stands, what it waits for a person to do, its newest task, its plans and its notes |
 | `post_issue_plan` | Posts the plan of the agent whose task calls it, in the issue's comments; `body` is the plan, in Markdown |

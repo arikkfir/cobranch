@@ -190,7 +190,7 @@ type IssueView {
   "Who saved it; null for a built-in view, and once they are gone."
   owner: IssuePrincipal
   definition: IssueViewDefinition!
-  "Whether the viewer pinned it, which the Console shows under Issues in the sidebar."
+  "Whether the viewer pinned it, which the Console shows in the Issues menu."
   pinned: Boolean!
   "When it was saved; null for a built-in view."
   createdAt: Time
@@ -866,7 +866,7 @@ extend type Mutation {
   updateIssueView(organizationID: ID!, id: String!, input: IssueViewPatch!, expectedVersion: Int): IssueView!
   "Deletes one of the organization's saved views, with everyone's pins of it, and answers true; takes what updateIssueView takes."
   deleteIssueView(organizationID: ID!, id: String!, expectedVersion: Int): Boolean!
-  "Pins one of the organization's saved views for the viewer and answers it. It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows in the sidebar, so it has no pin (CONFLICT, issue_view.built_in). Pinning a view again changes nothing."
+  "Pins one of the organization's saved views for the viewer and answers it. It takes a saved view the viewer reads; a visitor pins none. A built-in view always shows in the Issues menu, so it has no pin (CONFLICT, issue_view.built_in). Pinning a view again changes nothing."
   pinIssueView(organizationID: ID!, id: String!): IssueView!
   "Takes one of the organization's saved views off the viewer's pins and answers true; takes what pinIssueView takes."
   unpinIssueView(organizationID: ID!, id: String!): Boolean!

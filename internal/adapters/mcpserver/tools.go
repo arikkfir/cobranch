@@ -429,7 +429,7 @@ var issueTools = []Tool{
 	{Name: "delete_issue_view", Operation: "deleteIssueView",
 		Description: "Deletes a saved view, with everyone's pins of it. ifMatch is the etag of the view as last read, or its version."},
 	{Name: "pin_issue_view", Operation: "pinIssueView",
-		Description: "Pins a saved view for the caller, which the Console shows under Issues in the sidebar. The built-in views always show there."},
+		Description: "Pins a saved view for the caller, which the Console shows in the Issues menu. The built-in views always show there."},
 	{Name: "unpin_issue_view", Operation: "unpinIssueView", Description: "Takes a saved view off the caller's pins."},
 	{Name: "get_issue", Operation: "getIssue",
 		Description: "One of an organization's issues by its number, such as 42 for ACME-42, with its description, kind (issue, or epic, which holds the issues of one large piece of work), status and who set it (statusOrigin: hand, branches or, for an epic, issues), priority, estimate, assignee, repository, labels, the epic it is in, an epic's progress, the open issues that block it, where the agent that works on it stands (drive), and version."},
