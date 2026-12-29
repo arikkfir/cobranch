@@ -445,7 +445,7 @@ Inside a lane the slices ship in this order, and each page's slice follows the s
 
 | Lane                 | Slices, in order                                                                                                                                         | Needs from other lanes                                                             |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Runs and delivery    | Split · Runs · Run · Environments · Deliveries                                                                                                           | –                                                                                  |
+| Runs and delivery    | Split · Runs · Environments · Run · Deliveries                                                                                                           | –                                                                                  |
 | Code and review      | Split · Code · Commit · Review · Commits · Branch · Archived branch                                                                                      | The builders of Runs and delivery, before Branch                                   |
 | Issues               | Split · Issue views · Issue table · Issue board · Issue panel · New issue · Labels · Issue · Journey · Plans · Epic                                      | –                                                                                  |
 | Settings             | General and Publication · Members and Roles · Keys, Apps and Secrets · Agents and Reviewers · Webhooks, Models and Usage · Repository settings · Account | An agent's Setup, before the agents' settings lose its editor                      |
@@ -467,7 +467,7 @@ Which page belongs to which slice is in [Addresses](./flow/routes.mdx), and whic
 | `lib/diff.js`, `lib/diffthreads.js`                                        | Code and review   | –                                                     |
 | `lib/branches.js`, `lib/branch.js`, `lib/branchmerge.js`                   | Code and review   | Issues, Home                                          |
 | `lib/code.js`                                                              | Code and review   | Home, which owns what a README and a first push need  |
-| `lib/runs.js`, `lib/run.js`, `lib/environments.js`, `lib/delivery.js`      | Runs and delivery | Code and review                                       |
+| `lib/runs.js`, `lib/run.js`, `lib/environment.js`, `lib/delivery.js`       | Runs and delivery | Code and review                                       |
 | `lib/issuegroups.js`, `lib/viewbar.js`, `lib/issuepanel.js`, `lib/plan.js` | Issues            | The shell, for a plan in a conversation               |
 | `lib/agent.js`, `lib/agentdialogs.js`, `lib/transcript.js`                 | Agents            | Issues, Runs and delivery, Settings, Home             |
 | `lib/ui/`, `assets/ui/`, `lib/sentences/`, `lib/scroll.js`                 | The shell         | Every lane. A lane adds a builder with its first user |

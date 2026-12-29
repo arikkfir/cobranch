@@ -9,7 +9,7 @@ import { copyBranchName } from "../../lib/code.js";
 import { confirmByName, dangerCard } from "../../lib/danger.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
-import { archivedDeliveries } from "../../lib/environments.js";
+import { archivedDeliveries } from "../../lib/environment.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { branchIssueLinks } from "../../lib/issues.js";
 import { readTagged } from "../../lib/live.js";
