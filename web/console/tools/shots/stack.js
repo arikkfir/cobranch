@@ -41,14 +41,19 @@ function apiPathOf(r) {
 
 // addressOf answers path with an ID in place of its *, since each stack makes its IDs anew: that of the first of its
 // kind which the page above it links to, as /orchard/storefront/environments does for /orchard/storefront/environments/*.
+// That page opens in a context of its own, for the viewer of context, which then still has seen no page.
 async function addressOf(context, path) {
   const [listPath, rest] = path.split("/*");
   if (rest === undefined) return path;
-  const page = await context.newPage();
-  await page.goto(consoleURL + listPath);
-  const href = await page.locator(`a[href^="${listPath}/"]`).first().getAttribute("href");
-  await page.close();
-  return listPath + "/" + href.slice(listPath.length + 1).split(/[/?#]/)[0] + rest;
+  const listContext = await viewerContext(context.browser(), { storageState: await context.storageState() });
+  try {
+    const page = await listContext.newPage();
+    await page.goto(consoleURL + listPath);
+    const href = await page.locator(`a[href^="${listPath}/"]`).first().getAttribute("href");
+    return listPath + "/" + href.slice(listPath.length + 1).split(/[/?#]/)[0] + rest;
+  } finally {
+    await listContext.close();
+  }
 }
 
 // open opens the Console's page at path and answers the API's paths of the requests it holds open, once it is drawn and
