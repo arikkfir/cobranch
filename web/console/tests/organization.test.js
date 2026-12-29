@@ -1,5 +1,6 @@
 // Tests of a move to an organization's page (lib/organization.js showOrganization): what it reads of the organization's
-// agents, and whom it leaves the other modules (lib/state.js). Run with `node --test web/console/tests/`.
+// agents, and whom it leaves the other modules (lib/state.js); and that the page of an issue, an agent or an artifact
+// has the browser remember it (lib/sections.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answers, asked, hold, settled } from "./support/shell.js";
@@ -11,7 +12,7 @@ const state = await import("../public/assets/lib/state.js");
 orgPages.set("things", { default: ({ main }) => main.replaceChildren(document.createElement("p")) });
 
 const agentsPath = (org) => "/orgs/" + org.slug + "/agents";
-const move = (org) => showOrganization(org.slug, "things", "", []);
+const move = (org, page = "things", sub = "") => showOrganization(org.slug, page, sub, []);
 // organization is an organization of its own for a test, with agents of these names.
 let orgCount = 0;
 function organization(...names) {
@@ -57,6 +58,36 @@ test("the agents known after a move to an organization's page", async (t) => {
       const org = organization("builder");
       await act(org);
       assert.deepEqual({ known: [...state.agents.keys()], readCount: asked.filter((path) => path === agentsPath(org)).length, org: state.agentsOrg.slug }, { ...want, org: org.slug });
+    });
+  }
+});
+
+test("this browser remembers what a page showed", async (t) => {
+  for (const page of ["issues", "agents", "artifacts"]) orgPages.set(page, await import("../public/assets/pages/org/" + page + ".js"));
+  state.setMe({ id: "u1", displayName: "Noa Levi" });
+  const agentID = "0197a1f2-0000-7000-8000-00000000000a", agent = { id: agentID, name: "Builder", secrets: {}, permissions: [] };
+  const issue = { number: 2, identifier: "ORG-2", title: "Search", status: "todo", priority: "none", estimate: "none", labels: [], createdAt: "2026-12-18T09:00:00Z", updatedAt: "2026-12-18T09:00:00Z" };
+  const artifact = { id: "f1", title: "The plan", kind: "document", permissions: ["artifacts.read"], head: 1 }, version = { number: 1, mediaType: "text/plain", createdAt: "2026-12-18T09:00:00Z" };
+  const cases = [
+    { name: "an issue", page: "issues", sub: "ORG-2", want: "ORG-2 Search" },
+    { name: "an agent", page: "agents", sub: agentID, want: "Builder" },
+    { name: "no agent that is retired", page: "agents", sub: agentID, changes: { ["/agents/" + agentID]: { ...agent, retiredAt: "2026-12-18T09:00:00Z", repositorySlug: "web" } } },
+    { name: "an artifact", page: "artifacts", sub: "f1", want: "The plan" },
+    { name: "no issue that a visitor read", page: "issues", sub: "ORG-2", visiting: true },
+    { name: "no artifact that a visitor read", page: "artifacts", sub: "f1", visiting: true },
+  ];
+  for (const { name, page, sub, changes, visiting, want } of cases) {
+    await t.test(name, async () => {
+      const org = organization();
+      if (visiting) org.viewerPermissions = [];
+      const parts = { ["/agents/" + agentID]: agent, "/tasks": { tasks: [] }, "/model-providers": { modelProviders: [] }, "/spend": { agents: [] }, "/artifacts/f1": artifact, "/artifacts/f1/versions/0": version, "/artifacts/f1/versions": { versions: [version] }, "/artifacts/f1/access": { grants: [] }, "/repos": { repositories: [] }, "/members": { members: [] },
+        "/labels": { labels: [] }, "/issues": { issues: [] }, "/issues/2": issue, "/issues/2/activity": { events: [] }, "/issues/2/relations": { relations: [] }, "/issues/2/branches": { branches: [] }, "/issues/2/artifacts": { artifacts: [] },
+        "/issues/2/access": { grants: [] }, ...changes };
+      for (const [path, body] of Object.entries(parts)) answers["/orgs/" + org.slug + path] = body;
+      await move(org, page, sub);
+      state.unfollow();
+      const remembered = JSON.parse(localStorage.getItem("cobranch.recent." + org.id + "." + page) ?? "[]");
+      assert.deepEqual(remembered.map((item) => item.label), want ? [want] : []);
     });
   }
 });

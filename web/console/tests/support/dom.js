@@ -60,6 +60,7 @@ class Element {
   // click presses the element, which does nothing while it is disabled.
   click() { if (!this.disabled) this.dispatchEvent({ type: "click", bubbles: true }); }
   append(...nodes) { for (const node of nodes) { if (node instanceof Element) { node.remove(); node.parentElement = this; } this.childNodes.push(node); } }
+  insertBefore(node, next) { if (next) next.before(node); else this.append(node); }
   before(...nodes) { this.replaceWith(...nodes, this); }
   after(...nodes) { this.replaceWith(this, ...nodes); }
   replaceWith(...nodes) {
