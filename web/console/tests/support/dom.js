@@ -79,8 +79,15 @@ class Element extends Listening {
     super();
     Object.assign(this, { tagName: tagName.toUpperCase(), nodeType: 1, className: "", hidden: false, disabled: false, checked: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), scrollLeft: 0, scrollTop: 0 });
     if (tagName === "input" || tagName === "textarea") Object.assign(this, { value: "", defaultValue: "" });
+    if (tagName === "select") this.offersOptions();
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };
+  }
+  // offersOptions gives a select the value of the option picked last, or else of the one drawn as selected, or the first.
+  offersOptions() {
+    let picked = null;
+    const offered = () => this.querySelectorAll("option");
+    Object.defineProperty(this, "value", { get: () => picked ?? (offered().find((one) => one.selected || one.hasAttribute("selected")) ?? offered()[0])?.getAttribute("value") ?? "", set: (value) => { picked = value; } });
   }
   // className is text whatever it is set to, as a browser has it: null reads "null".
   get className() { return this.classNames; }
