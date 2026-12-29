@@ -146,7 +146,7 @@ test("what opens over a page lies on an opaque ground, so that nothing beneath i
 test("the text of what opens over a page passes AA, on a row pointed at or pressed too", async (t) => {
   const enabled = ':not([aria-disabled="true"])', veil = [`.menu-item:active${enabled}`, "background-image"];
   // The grounds of a row, each as what lies on the menu's own, the lowest first.
-  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"])${enabled}`, "background-color"]], pressed = [...pointed, veil];
+  const pointed = [[`.menu-item:is(:hover, :active, [aria-selected="true"], [aria-current="page"])${enabled}`, "background-color"]], pressed = [...pointed, veil];
   const pointedDanger = [[`.menu-item-danger:is(:hover, :active)${enabled}`, "background-color"]], pressedDanger = [...pointedDanger, veil];
   const cases = [
     { name: "a menu's row", text: ".menu-item", holder: ".menu", on: [pointed, pressed] },

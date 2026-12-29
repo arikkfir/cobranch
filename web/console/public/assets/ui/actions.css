@@ -41,15 +41,16 @@
 /* The types of a Button and of an Icon button. */
 .button-primary, .icon-button-primary { --action-ground: var(--color-action-primary-bg); --action-ground-hovered: var(--color-action-primary-bg-hover); color: var(--color-action-primary-fg); }
 .button-ai { --action-ground: var(--color-status-ai-solid); --action-veil-hovered: var(--color-bg-veil); color: var(--color-fg-on-solid); }
-.button-inverse, .icon-button-inverse {
-  --action-ground: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); --action-veil-hovered: var(--color-bg-veil-inverse); color: var(--color-fg-inverse);
+/* A Ghost that leads to the page shown, such as a place on the island, is inked as an Inverse is. */
+.button-inverse, .icon-button-inverse, .button-ghost[aria-current="page"] {
+  --action-ground: var(--color-bg-inverse); --action-ground-hovered: var(--color-bg-inverse); --action-veil: var(--color-bg-veil-inverse); --action-veil-hovered: var(--color-bg-veil-inverse); color: var(--color-fg-inverse);
 }
 .button-secondary, .icon-button-outlined { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); border: 1px solid var(--color-border-strong); }
 .button-soft, .icon-button-soft { --action-ground: var(--fill-bg, var(--color-bg-sunken)); --action-veil-hovered: var(--color-bg-veil); }
 .button-ghost, .button-value, .icon-button-ghost { --action-ground-hovered: var(--fill-bg, var(--color-bg-sunken)); }
 .button-ghost, .icon-button-soft { color: var(--color-fg-muted); }
 .icon-button-ghost { color: var(--color-fg-subtle); }
-:is(.button-ghost, .icon-button-soft, .icon-button-ghost):is(:hover, [aria-haspopup][aria-expanded="true"]):not([aria-busy="true"]) { color: var(--color-fg-default); }
+:is(.button-ghost, .icon-button-soft, .icon-button-ghost):is(:hover, [aria-haspopup][aria-expanded="true"]):not([aria-busy="true"], [aria-current="page"]) { color: var(--color-fg-default); }
 .button-danger { --action-ground: var(--color-status-danger-bg); --action-veil-hovered: var(--color-bg-veil); color: var(--color-status-danger-fg); }
 .button-destructive { --action-ground: var(--color-action-danger-bg); --action-ground-hovered: var(--color-action-danger-bg-hover); color: var(--color-action-danger-fg); }
 /* One that stays on: a Ghost, such as Blame, is Soft while it's on, and an Outlined one, such as Conversation, lies on

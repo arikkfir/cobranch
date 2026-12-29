@@ -26,7 +26,8 @@
 }
 .menu:focus { outline: none; }
 
-/* Menu item: a row of a menu. Its icon and its mark are in the colour of its words. */
+/* Menu item: a row of a menu. Its icon and its mark are in the colour of its words. One whose page shows has a ground of
+   its own. */
 .menu-item {
   display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; width: 100%; min-height: var(--size-control-md); padding: 0 var(--space-10); border: 0; border-radius: var(--radius-lg);
   background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
@@ -37,7 +38,7 @@
 .menu-item-words { overflow: hidden; text-overflow: ellipsis; }
 .menu-item-tail { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .menu-item-mark { display: inline-grid; flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); }
-.menu-item:is(:hover, :active, [aria-selected="true"]):not([aria-disabled="true"]) { background-color: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.menu-item:is(:hover, :active, [aria-selected="true"], [aria-current="page"]):not([aria-disabled="true"]) { background-color: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .menu-item:active:not([aria-disabled="true"]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
 .menu-item:active:not([aria-disabled="true"]) > .menu-item-tail { color: var(--color-fg-muted); }
 .menu-item-danger { color: var(--color-status-danger-fg); }
