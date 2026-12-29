@@ -96,10 +96,11 @@ function build() {
   return { root, content, ...parts };
 }
 
-// focusPage puts the focus at the head of the page shown: on its main heading, or on its main element while it has none.
+// focusPage puts the focus at the head of the page shown: on its own main heading, or else the one it shares with a group
+// of pages (pageHeading), or on its main element while it has neither. One in what somebody wrote, as in a message, is none.
 function focusPage(options) {
-  const isShown = (el) => !el.closest(".app-pending");
-  const heading = [...shell.content.querySelectorAll("h1")].find(isShown) ?? [...shell.content.querySelectorAll("main")].find(isShown);
+  const shown = (selector) => [...shell.content.querySelectorAll(selector)].find((el) => !el.closest(".app-pending, .message-body"));
+  const heading = shown("main h1") ?? shown("h1") ?? shown("main");
   heading.tabIndex = -1; // for code alone: Tab goes on from it, and never to it
   heading.focus(options);
 }

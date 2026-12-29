@@ -84,6 +84,8 @@ test("the focus after a move", async (t) => {
   const press = () => { link().focus(); moveTo("/acme/issues"); };
   const cases = [
     { name: "goes to the page's main heading as the page shows", act: () => { press(); page("Issues").draws(); }, want: "Issues" },
+    { name: "goes to the page's own heading, under the one its group shares", act: () => { press(); page("Storefront").draws(h("h1", {}, "test #24")); }, want: "test #24" },
+    { name: "goes to the group's where the page's only one is in what someone wrote", act: () => { press(); page("Storefront").draws(h("div", { class: "message-body" }, h("h1", {}, "What it changes"))); }, want: "Storefront" },
     { name: "stays on the link until then", act: () => { press(); page("Issues"); }, want: "Issues", tagName: "A" },
     { name: "goes to the main element of a page without one", act: () => { press(); const main = frame({ org, can, crumbs: [{ label: "Issues" }], subject: null }); main.append(h("p", {}, "No heading")); }, want: "No heading", tagName: "MAIN" },
     { name: "stays where the viewer put it since", act: () => { press(); app.querySelector(".island-organization").focus(); page("Issues").draws(); }, want: "Acme", tagName: "BUTTON" },
