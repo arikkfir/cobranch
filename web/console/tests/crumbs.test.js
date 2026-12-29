@@ -8,7 +8,7 @@ import { answers, app, hold, settled } from "./support/shell.js";
 
 const { repoPages } = await import("../public/assets/lib/assets.js");
 const { frame, nameCrumb, recrumb, showPanel } = await import("../public/assets/lib/layout.js");
-const { showAgent } = await import("../public/assets/lib/agent.js");
+const { showAgent } = await import("../public/assets/lib/agentpage.js");
 const { showArtifact } = await import("../public/assets/lib/artifact.js");
 const { showRepository } = await import("../public/assets/lib/repository.js");
 const { showTask } = await import("../public/assets/lib/task.js");

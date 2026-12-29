@@ -54,7 +54,7 @@ export function standsTail({ mainStatus, working, lastPushAt, createdAt }) {
 
 // reposPath is the API's path of the organization's repositories.
 const reposPath = (org) => "/orgs/" + org.slug + "/repos";
-export const view = "organization";
+export const view = "organization.repositories";
 export const crumbs = [{ label: "Repositories" }];
 
 // heading is the page's title, what it holds and New repository, for a viewer holding repos.create; for a visitor, whose

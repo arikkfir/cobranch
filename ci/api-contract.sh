@@ -18,4 +18,5 @@ response-optional-property-removed err
 optional-response-header-removed err
 EOF
 echo "api/openapi.yaml, compared with commit $base of main:"
-oasdiff breaking --fail-on WARN --severity-levels /tmp/severity-levels "$base:api/openapi.yaml" api/openapi.yaml
+# With a day to go at least, an operation can't be deprecated without its x-sunset, before which it can't be removed.
+oasdiff breaking --fail-on WARN --deprecation-days-stable 1 --severity-levels /tmp/severity-levels "$base:api/openapi.yaml" api/openapi.yaml
