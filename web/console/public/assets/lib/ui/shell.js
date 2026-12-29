@@ -4,7 +4,7 @@
 //
 // The island and the phone's bars stand as the page changes. Each builder answers el, and show, which is told each time all
 // that holds now but what is the builder's alone (homeHref, conversation), and draws again only what changed. An
-// organization is { name, rows }, without rows where it opens no menu, as for a visitor. A place is { name, href, glyph,
+// organization is { name, rows }, without rows where it opens no menu, as while signed out. A place is { name, href, glyph,
 // rows }, a link to its page whose menu opens beside it, or without rows a link alone. A viewer is { name, rows }, or,
 // signed out, { signInHref }. Every rows answers a menu's rows as it opens, and is given what has it asked again while the
 // menu is open, for rows that are read meanwhile; onClose beside it hears the menu close.
