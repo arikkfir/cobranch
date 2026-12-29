@@ -400,7 +400,7 @@ Choices beyond the principals design are collected under [Decisions](#decisions)
 
 ### Deleting one
 
-**Proposed** ([ENG-261](https://linear.app/arikkfir/issue/ENG-261)): an Owner deletes the organization from Settings · General's Danger zone. It is gone for everyone at once; its data goes once what it runs elsewhere is torn down.
+**Proposed** ([ENG-261](https://linear.app/arikkfir/issue/ENG-261)): an Owner deletes the organization from the foot of Settings · General. It is gone for everyone at once; its data goes once what it runs elsewhere is torn down.
 
 <Sequence
   id="fig-delete-org"
@@ -778,7 +778,7 @@ These tables fill in the principals design's [data model](./principals-and-permi
 | The Console asks for the name typed; the API takes the ETag                                                                                 | A deletion nobody can undo takes a deliberate step; scripts keep the house rule for `DELETE`                                                                                                         | Proposed |
 | The purge waits for teardowns at most a day                                                                                                 | A cluster that never answers doesn't keep an organization's data                                                                                                                                     | Proposed |
 | Maintenance deletes the run logs of repositories that are gone, not only those past retention                                               | Its logs go with the organization, not 30 days later                                                                                                                                                 | Proposed |
-| No grace period and no undo                                                                                                                 | The design's Danger zone says it can't be undone; a backup restores one                                                                                                                              | Proposed |
+| No grace period and no undo                                                                                                                 | The design's dialog says it can't be undone; a backup restores one                                                                                                                                   | Proposed |
 | The viewer's organizations follow changes live: database triggers notify, servers wait on the list's ETag (REST) or send it again (GraphQL) | One mechanism for every way the list changes, with nothing a store must remember to call; the same wake as chats ([ENG-277](https://linear.app/arikkfir/issue/ENG-277))                              | Proposed |
 
 ## Settled questions
