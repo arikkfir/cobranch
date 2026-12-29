@@ -61,24 +61,24 @@ const passes = {
   mine: (a) => isMine(a),
   repository: (a, value) => a.repository?.id === value,
   access: (a, value, audience) => audience === value,
+  q: (a, value) => holdsWords(a, value),
 };
 
 // filteredArtifacts are artifacts under their filters, as a page's elements: a segment for each kind they are of and one for
 // those by agents, menus, a search and actions; then those left, as draw draws them, or that none is. Each of menus is
 // { name, label, any, choices }: the parameter its choice takes, what it chooses by, what it says without one, and its
-// choices, { value, words, glyph }. audience answers who reads one. A choice shows at once, and the page's address keeps
-// it, but for the words searched.
+// choices, { value, words, glyph }. audience answers who reads one. A choice, and the words searched, show at once, and the
+// page's address keeps them.
 export function filteredArtifacts(artifacts, { audience, menus, actions, draw }) {
   const query = new URLSearchParams(location.search);
   const left = h("div");
-  let words = "";
   const chosenIn = (menu) => menu.choices.find((c) => c.value === query.get(menu.name));
   const show = () => {
     const asked = [...query].filter(([name]) => passes[name]);
-    const shown = artifacts.filter((a) => asked.every(([name, value]) => passes[name](a, value, audience(a))) && holdsWords(a, words));
+    const shown = artifacts.filter((a) => asked.every(([name, value]) => passes[name](a, value, audience(a))));
     const repository = menus.find((menu) => menu.name === "repository");
     left.replaceChildren(shown.length ? draw(shown) : emptyCard("search", "No artifact matches", noMatch({ kind: kinds[query.get("kind")]?.word.toLowerCase(), byAgents: query.has("by"), mine: query.has("mine"),
-      repositoryName: repository && chosenIn(repository)?.words, audience: query.get("access"), words }), secondaryButton("Clear the filters", { onclick: clear })));
+      repositoryName: repository && chosenIn(repository)?.words, audience: query.get("access"), words: query.get("q") || "" }), secondaryButton("Clear the filters", { onclick: clear })));
   };
   // choose keeps what changes say in the page's address, a parameter's value or none, and shows what is left.
   const choose = (changes) => {
@@ -108,10 +108,7 @@ export function filteredArtifacts(artifacts, { audience, menus, actions, draw })
       say();
     } })), { name: menu.label }) };
   });
-  const search = searchField("Find an artifact", (typed) => {
-    words = typed;
-    show();
-  }, { class: "artifact-search" });
+  const search = searchField("Find an artifact", (words) => choose({ q: words }), { value: query.get("q") || "", class: "artifact-search" });
   const clear = () => {
     choose(Object.fromEntries(Object.keys(passes).map((name) => [name, ""])));
     chooseSegment(kindControl, "");
