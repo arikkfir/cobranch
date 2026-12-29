@@ -70,8 +70,9 @@ const crumb = (c, last) => last ? h("li", { "aria-current": "page" }, h("code", 
 // The shell's elements, which every page shown in it keeps, the pane above all: it keeps following its conversation
 // while the viewer moves between pages.
 let shell = null;
-// latestPage is the page the shell drew last: its main element, null before the first, and its breadcrumbs.
-let latestPage = { main: null, crumbs: [] };
+// latestMain is the main element of the page the shell drew last, null before the first, and latestCrumbs its
+// breadcrumbs.
+let latestMain = null, latestCrumbs = [];
 
 // signInHref is where a signed-out visitor's Sign in goes: the sign-in page, which returns to the page they read.
 const signInHref = () => base + "sign-in?" + new URLSearchParams({ return: "/" + location.pathname.slice(base.length) + location.search });
@@ -93,12 +94,12 @@ function build() {
 }
 
 // recrumb draws the breadcrumbs of the page that draws into main, each { label, href }, the last the page itself, and
-// names the browser's tab after it, as frame does, and as a page does again once it has read what it shows. The last
-// may carry a copyButton, and a windowTitle that names the tab in its label's place. Nothing else writes either, so a
-// page the viewer left before its read answered renames neither.
+// names the browser's tab after it, as frame does, and as a page does again once it has read what it shows, when the
+// crumb that has the focus keeps it. The last may carry a copyButton, and a windowTitle that names the tab in its
+// label's place. Nothing else writes either, so a page the viewer left before its read answered renames neither.
 export function recrumb(main, crumbs) {
-  if (main !== latestPage.main || !main.isConnected) return;
-  latestPage.crumbs = crumbs;
+  if (main !== latestMain || !main.isConnected) return;
+  latestCrumbs = crumbs;
   replaceKeeping(shell.crumbs, crumbs.map((c, i) => crumb(c, i === crumbs.length - 1)));
   const last = crumbs.at(-1);
   document.title = (last ? (last.windowTitle || last.label) + " · " : "") + "Cobranch";
@@ -106,7 +107,7 @@ export function recrumb(main, crumbs) {
 
 // nameCrumb draws the last of main's breadcrumbs again as last, a crumb of recrumb's: what a page calls once it has read
 // the name of what it shows, which its address doesn't hold.
-export const nameCrumb = (main, last) => recrumb(main, [...latestPage.crumbs.slice(0, -1), last]);
+export const nameCrumb = (main, last) => recrumb(main, [...latestCrumbs.slice(0, -1), last]);
 
 // frame draws the shell for a page and answers the element the page draws into: the sidebar of org (where the viewer
 // acts with can, and the page shown is the organization's part), or of no organization when org is null; the
@@ -129,7 +130,9 @@ export function frame({ org, can, part, crumbs, subject, head }) {
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
   showPage(shell.content, [head, header ? null : notice, main].filter(Boolean), main, shown);
-  latestPage = { main, crumbs };
+  latestMain = main;
+  // The last page's crumbs go first, or recrumb would give the focus one of them had to this page's at its place.
+  shell.crumbs.replaceChildren();
   recrumb(main, crumbs);
   converse(subject, can("agents.assign"));
   return main;

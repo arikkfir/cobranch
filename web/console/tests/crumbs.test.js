@@ -4,40 +4,28 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import "./support/dom.js";
+import { answers, app, hold, settled } from "./support/shell.js";
 
-const app = document.createElement("div");
-document.body.append(app);
-Object.assign(document, { getElementById: (id) => (id === "app" ? app : null), querySelector: (selector) => document.body.querySelector(selector), querySelectorAll: (selector) => document.body.querySelectorAll(selector) });
-Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} }, addEventListener() {},
-  matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} }, MutationObserver: class { observe() {} disconnect() {} },
-  // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
-  setInterval: () => 0 });
-
-// answers are what the API answers at each path; a path it has none for is not found. heldPath is the one whose answer
-// waits for release.
-const answers = {};
-let heldPath = null, release = () => {};
-globalThis.fetch = async (url) => {
-  const path = new URL(url, "https://cobranch.test").pathname.replace(/^\/v1/, "");
-  if (path === heldPath) await new Promise((resolve) => { release = resolve; });
-  const found = Object.hasOwn(answers, path);
-  return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: () => null }, json: async () => (found ? answers[path] : { title: "Not found" }) };
-};
-const { frame, nameCrumb, recrumb } = await import("../public/assets/lib/layout.js");
+const { repoPages } = await import("../public/assets/lib/assets.js");
+const { frame, nameCrumb, recrumb, showPanel } = await import("../public/assets/lib/layout.js");
 const { showAgent } = await import("../public/assets/lib/agent.js");
 const { showArtifact } = await import("../public/assets/lib/artifact.js");
-const { repositoryRun } = await import("../public/assets/lib/run.js");
+const { showRepository } = await import("../public/assets/lib/repository.js");
 const { showTask } = await import("../public/assets/lib/task.js");
 const issues = await import("../public/assets/pages/org/issues.js");
-const archived = await import("../public/assets/pages/repo/archived.js");
+// Branches, the tab an archived branch's page is under.
+repoPages.set("", await import("../public/assets/pages/repo/index.js"));
+repoPages.set("runs", await import("../public/assets/pages/repo/runs.js"));
+repoPages.set("archived", await import("../public/assets/pages/repo/archived.js"));
 
 const member = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, visitor = { ...member, viewerPermissions: [] };
 const nobody = () => false;
 // page is a page the shell drew: its main element, with crumbs after its organization's.
 const page = (org, ...crumbs) => frame({ org: null, can: nobody, part: null, crumbs: [{ label: org.name, href: "/acme" }, ...crumbs], subject: null });
-// said is what the breadcrumbs say, each with its address, and the browser's tab.
-const said = () => ({ crumbs: app.querySelector(".app-crumbs").querySelectorAll("li").map((li) => li.textContent + (li.querySelector("a") ? " → " + li.querySelector("a").getAttribute("href") : "")), title: document.title });
+// crumbLinks are the breadcrumbs that lead to a page.
+const crumbLinks = () => app.querySelector(".app-crumbs").querySelectorAll("a");
+// said is what the breadcrumbs say, each with its address, and the browser's tab; a page outside the shell has none.
+const said = () => ({ crumbs: app.querySelectorAll(".app-crumbs").flatMap((nav) => nav.querySelectorAll("li")).map((li) => li.textContent + (li.querySelector("a") ? " → " + li.querySelector("a").getAttribute("href") : "")), title: document.title });
 
 test("recrumb names a page in the breadcrumbs and the browser's tab", async (t) => {
   const copyButton = document.createElement("button");
@@ -59,61 +47,87 @@ test("recrumb names a page in the breadcrumbs and the browser's tab", async (t) 
   }
 });
 
-test("nameCrumb names the page shown, and leaves the breadcrumbs before it", () => {
-  nameCrumb(page(member, { label: "Agents", href: "/acme/agents" }, { label: "Agent" }), { label: "Builder" });
-  assert.deepEqual(said(), { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder"], title: "Builder · Cobranch" });
+test("nameCrumb names the page shown, and leaves the breadcrumbs before it", async (t) => {
+  const agents = { label: "Agents", href: "/acme/agents" }, web = { label: "web", href: "/acme/web" };
+  const cases = [
+    { name: "as the shell drew them", rename: () => {}, want: ["Acme → /acme", "Agents → /acme/agents", "Builder"] },
+    { name: "as the page drew them again since", rename: (main) => recrumb(main, [web, { label: "Agent" }]), want: ["web → /acme/web", "Builder"] },
+  ];
+  for (const { name, rename, want } of cases) {
+    await t.test(name, () => {
+      const main = page(member, agents, { label: "Agent" });
+      rename(main);
+      nameCrumb(main, { label: "Builder" });
+      assert.deepEqual(said(), { crumbs: want, title: "Builder · Cobranch" });
+    });
+  }
 });
 
-test("a crumb keeps the focus while the page names itself again", () => {
-  const main = page(member, { label: "Agents", href: "/acme/agents" }, { label: "Agent" });
-  app.querySelector(".app-crumbs").querySelectorAll("a")[1].focus();
-  nameCrumb(main, { label: "Builder" });
-  assert.equal(document.activeElement, app.querySelector(".app-crumbs").querySelectorAll("a")[1]);
+test("a crumb that has the focus", async (t) => {
+  const agents = { label: "Agents", href: "/acme/agents" };
+  const cases = [
+    { name: "keeps it while its page names itself again", redraw: (main) => nameCrumb(main, { label: "Builder" }), want: "Agents" },
+    { name: "gives it to no crumb of the next page, though one is at its place", redraw: () => page(member, { label: "Issues", href: "/acme/issues" }, { label: "ACME-2" }) },
+  ];
+  for (const { name, redraw, want } of cases) {
+    await t.test(name, () => {
+      const main = page(member, agents, { label: "Agent" });
+      crumbLinks()[1].focus();
+      redraw(main);
+      assert.equal(crumbLinks().find((a) => a === document.activeElement)?.textContent, want);
+    });
+  }
 });
 
 test("a page names itself once it has read what it shows, unless the viewer left it meanwhile", async (t) => {
-  const agent = { id: "a1", name: "Builder", secrets: {}, permissions: [] };
-  const repo = { id: "r1", slug: "web", name: "Website", viewerPermissions: ["repo.read"] };
-  Object.assign(answers, { "/orgs/acme/agents/a1": agent, "/orgs/acme/tasks": { tasks: [] }, "/orgs/acme/spend": { agents: [] }, "/orgs/acme/model-providers": { modelProviders: [] },
+  const repo = { id: "r1", slug: "web", name: "Website", visibility: "private", viewerPermissions: ["repo.read"] };
+  Object.assign(answers, { "/orgs/acme/agents/a1": { id: "a1", name: "Builder", secrets: {}, permissions: [] }, "/orgs/acme/tasks": { tasks: [] }, "/orgs/acme/spend": { agents: [] },
+    "/orgs/acme/model-providers": { modelProviders: [] },
     "/orgs/acme/tasks/9": { number: 9, title: "Fix the build", state: "succeeded", agent: { id: "a1", displayName: "Builder" } },
     "/orgs/acme/artifacts/f1": { id: "f1", title: "The plan", repository: { slug: "web" } }, "/orgs/acme/repos/web": repo,
-    "/orgs/acme/repos/web/runs/24": { number: 24, job: { displayName: "Build" }, definition: { kind: "pod" }, state: "succeeded", sha: "" },
+    "/orgs/acme/repos/web/runs/24": { number: 24, job: { displayName: "Build" }, definition: { kind: "pod" }, state: "succeeded", sha: "", ref: "refs/tags/v1" },
     "/orgs/acme/repos/web/archived-branches/b1": { id: "b1", name: "fix/login" },
     "/orgs/acme/issues/2": { number: 2, identifier: "ACME-2", title: "Search", repository: { slug: "web" } }, "/orgs/acme/issues/2/activity": { events: [] }, "/orgs/acme/issues/2/relations": { relations: [] },
     "/orgs/acme/issues/2/branches": { branches: [] }, "/orgs/acme/issues/2/artifacts": { artifacts: [] }, "/orgs/acme/repos": { repositories: [repo] } });
-  // repoPage is what lib/repository.js gives a repository's page.
-  const repoPage = (main, rest) => ({ org: member, repo, path: "/orgs/acme/repos/web", root: "/acme/web", rest, can: nobody, orgCan: nobody, follow() {}, nameCrumb: (crumb) => nameCrumb(main, crumb) });
+  const agents = { label: "Agents", href: "/acme/agents" };
+  const repositoryPage = (sub, of) => showRepository(member, nobody, { label: "Acme", href: "/acme" }, null, "web", sub, [of]);
   const cases = [
-    { name: "an agent's page", path: "/orgs/acme/agents/a1", crumbs: [{ label: "Agents", href: "/acme/agents" }, { label: "Agent" }], draw: (main) => showAgent(member, main, nobody, "a1"),
+    { name: "an agent's page", path: "/orgs/acme/agents/a1", draw: () => showAgent(member, page(member, agents, { label: "Agent" }), nobody, "a1"),
       want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder"], title: "Builder · Cobranch" } },
-    { name: "a task's page", path: "/orgs/acme/tasks/9", crumbs: [{ label: "Agents", href: "/acme/agents" }, { label: "Agent", href: "/acme/agents/a1" }, { label: "#9" }],
-      draw: (main) => showTask(member, main, nobody, "a1", "9"),
+    { name: "a task's page", path: "/orgs/acme/tasks/9", draw: () => showTask(member, page(member, agents, { label: "Agent", href: "/acme/agents/a1" }, { label: "#9" }), nobody, "a1", "9"),
       want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder → /acme/agents/a1", "#9"], title: "#9 Fix the build · Cobranch" } },
-    { name: "an artifact's page", path: "/orgs/acme/artifacts/f1", crumbs: [{ label: "Artifacts", href: "/acme/artifacts" }, { label: "Artifact" }], draw: (main) => showArtifact(member, main, nobody, "f1"),
+    { name: "an artifact's page", path: "/orgs/acme/artifacts/f1", draw: () => showArtifact(member, page(member, { label: "Artifacts", href: "/acme/artifacts" }, { label: "Artifact" }), nobody, "f1"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Artifacts → /acme/web/artifacts", "The plan"], title: "The plan · Cobranch" } },
-    { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", crumbs: [{ label: "web", href: "/acme/web" }, { label: "#24" }], draw: (main) => repositoryRun(repoPage(main, ["24"])),
+    { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", draw: () => repositoryPage("runs", "24"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Build #24"], title: "Build #24 · Cobranch" } },
-    { name: "an archived branch's page", path: "/orgs/acme/repos/web/archived-branches/b1", crumbs: [{ label: "web", href: "/acme/web" }, { label: "Archived branch" }],
-      draw: (main) => archived.default(repoPage(main, ["b1"])), want: { crumbs: ["Acme → /acme", "web → /acme/web", "fix/login"], title: "fix/login · Cobranch" } },
-    { name: "an issue's page as a visitor reads it", path: "/orgs/acme/issues/2", org: visitor, crumbs: [{ label: "ACME-2" }],
-      draw: (main) => issues.default({ org: visitor, main, can: nobody, sub: "ACME-2", rest: [] }),
+    { name: "an archived branch's page", path: "/orgs/acme/repos/web/archived-branches/b1", draw: () => repositoryPage("archived", "b1"),
+      want: { crumbs: ["Acme → /acme", "web → /acme/web", "Branches → /acme/web?state=archived", "fix/login"], title: "fix/login · Cobranch" } },
+    { name: "an issue's page as a visitor reads it", path: "/orgs/acme/issues/2", draw: () => issues.default({ org: visitor, main: page(visitor, { label: "ACME-2" }), can: nobody, sub: "ACME-2", rest: [] }),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Issues → /acme/web/issues", "ACME-2"], title: "ACME-2 · Cobranch" } },
   ];
-  // drawn is what draw, a page's, comes to once its read answers; what it draws after its name is not this test's.
-  const drawn = async (draw, main, meanwhile) => {
-    const drawing = draw(main).catch(() => {});
-    await new Promise((resolve) => setTimeout(resolve));
+  const panel = () => showPanel({ title: "No such organization" });
+  // leavings are how a viewer leaves a page while it reads what it shows: for another page, which it stays in sight for
+  // until that one draws, or for a panel, which takes the shell's place.
+  const leavings = [{ name: "for another page", leave: () => page(member, { label: "Activity" }) }, { name: "for a page outside the shell", leave: panel }];
+  // drawn is what the names said after meanwhile, which happens while draw, a page's, waits for the answer at path. The
+  // page opens from a panel, so that it shows at once. What it draws after its name is not this test's.
+  const drawn = async (draw, path, meanwhile) => {
+    panel();
+    const release = hold(path), drawing = draw().catch(() => {});
+    await settled();
     meanwhile();
+    const left = said();
     release();
     await drawing;
+    return left;
   };
-  for (const { name, path, org = member, crumbs, draw, want } of cases) {
-    await t.test(name, async () => {
-      heldPath = path;
-      await drawn(draw, page(org, ...crumbs), () => {});
+  for (const { name, path, draw, want } of cases) {
+    await t.test(name, async (t) => {
+      await drawn(draw, path, () => assert.notDeepEqual(said(), want));
       assert.deepEqual(said(), want);
-      await drawn(draw, page(org, ...crumbs), () => page(member, { label: "Activity" }));
-      assert.deepEqual(said(), { crumbs: ["Acme → /acme", "Activity"], title: "Activity · Cobranch" });
+      for (const { name, leave } of leavings) {
+        await t.test("left " + name, async () => assert.deepEqual(await drawn(draw, path, leave), said()));
+      }
     });
   }
 });
