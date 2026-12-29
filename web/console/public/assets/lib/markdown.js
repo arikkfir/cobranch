@@ -78,8 +78,8 @@ function enlarge(e) {
   return true;
 }
 
-// follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, with
-// the anchor they name, which their frame scrolls to once it loads; an anchor of the document by scrolling to it;
+// follow follows a click on a link in a rendered document's frame: the Console's own pages within the Console, at their
+// whole address, whose anchor their frame scrolls to once it loads; an anchor of the document by scrolling to it;
 // any other web or mail address in a new tab, and nothing else, whatever the document holds.
 export function follow(e, frame) {
   const a = e.target.closest ? e.target.closest("a[href]") : null;
@@ -93,7 +93,7 @@ export function follow(e, frame) {
   }
   const url = new URL(href, location.href);
   if (!/^(https?|mailto):$/.test(url.protocol)) return;
-  if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.hash);
+  if (isConsolePage(url) && !e.metaKey && !e.ctrlKey) return go(url.pathname.slice(base.length - 1) + url.search + url.hash);
   open(url.href, "_blank", "noopener");
 }
 

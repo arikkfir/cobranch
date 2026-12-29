@@ -5,7 +5,7 @@
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
-// and opens in the Console only when it names one of its pages. Run with `node --test web/console/tests/`.
+// and opens in the Console, at its whole address, only when it names one of its pages. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScrolledPage } from "./support/scrolledpage.js";
@@ -375,6 +375,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
   const ownHosts = { restURL: "http://api.test", authURL: "http://auth.test" };
   const cases = [
     { name: "a branch's page", config: oneHost, href: "http://console.test/acme/web/412", console: true },
+    { name: "a message on a branch's changes, whose query names the tab", config: oneHost, href: "http://console.test/acme/web/branches/x?tab=changes#message-t1m1", console: true },
     { name: "a page whose path starts as the API's does", config: oneHost, href: "http://console.test/apiary/web", console: true },
     { name: "a file of the REST API, as a picture links to itself", config: oneHost, href: "http://console.test/api/v1/orgs/acme/repos/web/raw?path=a.webp", console: false },
     { name: "the auth server", config: oneHost, href: "http://console.test/auth/providers", console: false },
@@ -399,7 +400,7 @@ test("a link opens in the Console only when it names one of its pages", async (t
       const opened = [], movedBefore = moved.length;
       globalThis.open = (url) => opened.push(url);
       follow({ target: { closest: () => ({ getAttribute: () => c.href }) }, preventDefault() {} }, null);
-      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + new URL(c.href).pathname] : []);
+      assert.deepEqual(moved.slice(movedBefore), c.console ? ["pushed " + c.href.slice(location.origin.length)] : []);
       assert.deepEqual(opened, c.console ? [] : [c.href]);
     });
   }
