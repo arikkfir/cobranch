@@ -64,7 +64,7 @@
     <tr><td class="p">Primitives</td><td><code>api</code> (fetch, problems, paging), <code>dom</code> (<code>h</code>), <code>state</code> (config, me, orgs, permissions), <code>router</code>, <code>assets</code>, <code>format</code>, <code>icons</code>, <code>dialog</code>, <code>menu</code>, <code>tabs</code>, <code>theme</code>, <code>brand</code></td><td>Know nothing of any feature</td></tr>
     <tr><td class="p">Shell</td><td><code>layout</code>, <code>sidebar</code>, <code>pane</code> (the conversation pane on every page), <code>organization</code>, <code>repository</code></td><td>Load the organization or repository once, then hand the page its part</td></tr>
     <tr><td class="p">Features</td><td><code>code</code> (578), <code>chat</code> (673), <code>run</code>, <code>agent</code>, <code>task</code>, <code>environments</code>, <code>diff</code>, <code>artifact</code>, <code>runs</code>, <code>issues</code>, <code>reviews</code>, <code>diffthreads</code>, <code>artifacts</code>, <code>secrets</code>, <code>markdown</code>, <code>branches</code>, <code>annotations</code>, <code>history</code></td><td>What several pages draw the same way</td></tr>
-    <tr><td class="p">Builders</td><td><code>lib/ui/*</code>, a module per family of components, or two: <code>actions</code>, <code>forms</code>, <code>status</code> and <code>people</code>, <code>code</code>, <code>document</code>, <code>conversation</code> and <code>data</code> have moved to Flow so far</td><td>One builder per Figma component, with its class, name, role and keys; only a builder writes its class</td></tr>
+    <tr><td class="p">Builders</td><td><code>lib/ui/*</code>, a module per family of components, or two: <code>actions</code>, <code>forms</code>, <code>status</code> and <code>people</code>, <code>containers</code>, <code>code</code>, <code>document</code>, <code>conversation</code> and <code>data</code> have moved to Flow so far</td><td>One builder per Figma component, with its class, name, role and keys; only a builder writes its class</td></tr>
     <tr><td class="p">Pages</td><td><code>pages/**</code></td><td>Compose features, builders and the classes of components that have no builder yet; write no component CSS</td></tr>
   </table></div>
 </section>
@@ -75,10 +75,10 @@
   <div class="tw"><table>
     <tr><th>File</th><th>Lines</th><th>Holds</th><th>Changes how</th></tr>
     <tr><td class="p">tokens.css</td><td class="n">405</td><td>Every colour, size, radius, text style and shadow, light and dark</td><td>Generated from the Figma export by <code>web/console/tools</code>. Never by hand</td></tr>
-    <tr><td class="p">components.css</td><td class="n">459</td><td>One class per Figma component: <code>Card/Row</code> is <code>.card-row</code>, for the families that have not moved to Flow yet</td><td>With the component in Figma, first</td></tr>
-    <tr><td class="p">ui/*.css</td><td class="n">1,225</td><td>A moved family's classes: <code>ui/actions.css</code>, <code>ui/forms.css</code>, <code>ui/status-and-people.css</code>, Code's <code>ui/code.css</code> and <code>ui/document.css</code>, <code>ui/conversation.css</code> and <code>ui/data.css</code>, so far. Its builders in <code>lib/ui/</code> draw them</td><td>With the component in Figma, first</td></tr>
-    <tr><td class="p">console.css · lib/shell.css</td><td class="n">264</td><td>The base and the app shell</td><td></td></tr>
-    <tr><td class="p">lib/*.css · pages/**/*.css</td><td class="n">about 900</td><td>Layout of one feature or page, beside its module</td><td>Found by file name, linked after the four above</td></tr>
+    <tr><td class="p">components.css</td><td class="n">268</td><td>One class per Figma component: <code>Menu item</code> is <code>.menu-item</code>, for the families that have not moved to Flow yet</td><td>With the component in Figma, first</td></tr>
+    <tr><td class="p">ui/*.css</td><td class="n">1,392</td><td>A moved family's classes: <code>ui/actions.css</code>, <code>ui/forms.css</code>, <code>ui/status-and-people.css</code>, <code>ui/containers.css</code>, Code's <code>ui/code.css</code> and <code>ui/document.css</code>, <code>ui/conversation.css</code> and <code>ui/data.css</code>, so far. Its builders in <code>lib/ui/</code> draw them</td><td>With the component in Figma, first</td></tr>
+    <tr><td class="p">console.css · lib/shell.css</td><td class="n">235</td><td>The base and the app shell</td><td></td></tr>
+    <tr><td class="p">lib/*.css · pages/**/*.css</td><td class="n">about 700</td><td>Layout of one feature or page, beside its module</td><td>Found by file name, linked after the four above</td></tr>
   </table></div>
   <p class="cap"><code>/help/components</code> shows every component live, for comparison with the Figma file.</p>
 </section>
@@ -88,7 +88,7 @@
   <h2>Behaviours that cut across pages</h2>
   <ul class="know">
     <li><b>Permissions shape the page.</b> The Console reads the viewer's permissions and hides what they may not do; the API still decides.</li>
-    <li><b>Chats follow live</b> by long-polling the REST API from a cursor (<code>followChat</code> in <code>lib/chat.js</code>), with a banner when it cannot.</li>
+    <li><b>Chats follow live</b> by long-polling the REST API from a cursor (<code>followChat</code> in <code>lib/chat.js</code>), with a notice when it cannot.</li>
     <li><b>Each page view is timed</b> and its Git reads counted from <code>Server-Timing</code>, then posted in batches to <code>/v1/page-views</code> without the cookie. Nothing names who viewed what.</li>
     <li><b>Theme is the person's, not the browser's.</b> <code>lib/theme.js</code> keeps it in their preferences through the API and mirrors it in <code>localStorage</code> so the first paint is right.</li>
     <li><b>Links marked <code>data-nav</code></b> route in the browser; anything else is a normal link.</li>

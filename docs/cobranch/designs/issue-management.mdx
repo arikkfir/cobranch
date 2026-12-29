@@ -92,7 +92,7 @@ A description is Markdown. It becomes MDX when it uses one of Cobranch's compone
 
 **An MDX description: an Aside, Steps and Tabs**
 
-[![An issue whose description shows a caution Banner, three numbered steps and two tabs](./issue-management/mdx-description.webp)](./issue-management/mdx-description.webp)
+[![An issue whose description shows a caution Notice, three numbered steps and two tabs](./issue-management/mdx-description.webp)](./issue-management/mdx-description.webp)
 
 ```mermaid
 flowchart LR
@@ -109,7 +109,7 @@ flowchart LR
 
 | A description's                                                                   | Shows as                                                  |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `Aside`                                                                           | A Banner in its tone: note, tip, caution or danger        |
+| `Aside`                                                                           | A Notice in its tone: note, tip, caution or danger        |
 | `Badge`                                                                           | A Pill                                                    |
 | `Card` and `CardGrid`                                                             | Cards, in a grid                                          |
 | `Steps`                                                                           | Steps: numbered circles joined by a line                  |
@@ -137,9 +137,9 @@ flowchart LR
 
 **A description with a mistake says where it failed, over its source**
 
-[![A danger Banner that names line 3, over the description's source](./issue-management/mdx-error.webp)](./issue-management/mdx-error.webp)
+[![A danger Notice that names line 3, over the description's source](./issue-management/mdx-error.webp)](./issue-management/mdx-error.webp)
 
-A description that fails to parse, or whose component gets a property that isn't data, shows a danger Banner: "This description can't be shown", with the line and the reason. Its source shows under it, as a code block. The same Banner shows when the renderer says nothing for 20 seconds, or when the HTML would be more than 5 MiB.
+A description that fails to parse, or whose component gets a property that isn't data, shows a danger Notice: "This description can't be shown", with the line and the reason. Its source shows under it, as a code block. The same Notice shows when the renderer says nothing for 20 seconds, or when the HTML would be more than 5 MiB.
 
 #### Previewing a draft
 
@@ -170,7 +170,7 @@ sequenceDiagram
 - **The server renders a Markdown draft.** It renders it as it renders a saved description, so links and mentions come out the same. A Markdown renderer in the browser would differ in small ways, and the preview would then show something the page doesn't.
 - **The server says whether a draft is MDX.** It tells the two apart as it does for a saved description. The browser renders an MDX draft, as it renders a saved one.
 - **A preview saves nothing.** `POST /issues/preview` takes the draft in its body and answers 200. A draft can be 65,536 characters. An address that long breaks proxies, and would land in logs and traces.
-- **Each Preview asks again.** The Console shows only the answer to the latest ask. An empty draft shows "Nothing to preview yet.", and an MDX draft with a mistake shows the same danger Banner as a saved one.
+- **Each Preview asks again.** The Console shows only the answer to the latest ask. An empty draft shows "Nothing to preview yet.", and an MDX draft with a mistake shows the same danger Notice as a saved one.
 - **It takes `issues.write`,** as saving a description does. The MCP tool `preview_issue_description` does the same for an agent.
 - **In Figma:** Issue · Edit description and Issue · Edit description · Preview, each with its Dark, and New issue · Preview, in the [design system](./design-system.mdx). New issue's Description has Write and Preview too.
 

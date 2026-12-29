@@ -942,7 +942,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | P29 | Markdown in a frame that runs nothing, in the theme's colours, sized to its text | Keep       | Unchanged, restyled; it draws with the page's own rules        | Tokens                      | `lib/markdown.js`, `lib/ui/document.js`                  |
 | P30 | Mermaid diagrams, in the theme's colours; opened at full size                    | Keep       | Unchanged; draw the full-size panel                            | Tokens, Restyle: overlay    | `lib/diagrams.js`, `lib/markdown.js`                     |
 | P31 | A diagram that can't be drawn, with why and its source                           | Keep       | Drawn: Diagram, Failed                                         | Restyle: code               | `lib/diagrams.js`, `lib/ui/document.js`                  |
-| P32 | MDX pages with their own components, tabs, steps, cards and design diagrams      | Keep       | The document components sheet                                  | Tokens, Restyle: containers | `lib/mdx.js`, `frames/starlight.js`, `frames/designs.js` |
+| P32 | MDX pages with their own components, tabs, steps, cards and design diagrams      | Keep       | Drawn: Notice and Card; the document components sheet          | Tokens, Restyle: containers | `lib/mdx.js`, `frames/starlight.js`, `frames/designs.js` |
 | P33 | Links to branches and issues show their live status                              | Keep       | Drawn: Status icon                                             | Restyle: status and people  | `lib/branchlinks.js`, `lib/statusicons.js`               |
 
 ### Shared behaviour of forms and dialogs
