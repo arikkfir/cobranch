@@ -1,6 +1,6 @@
 // Opens every page of the Console on the local stack (dev/stack.sh), light and dark, and fails when one logs an error,
-// lacks a landmark, draws without styles it should have, scrolls sideways, or holds more requests open than its budget
-// (../README.md, "The check of every page").
+// lacks a landmark, draws without styles it should have, scrolls sideways, shows the shell of another width, or holds more
+// requests open than its budget (../README.md, "The check of every page").
 //
 //   node web/console/tools/shots/check.js
 //
@@ -19,8 +19,9 @@ const undrawnPagesLimit = 8;
 const shellPath = "/help";
 // The keys that open the conversation beside a page that has one.
 const conversationKeys = "ControlOrMeta+j";
-// The widths of the window, in pixels, at which no page may scroll sideways: 1440 and 390, which the design draws, 1024
-// between them, 768 and 767, the narrowest that isn't a phone's and the widest that is, and 360, a small phone's.
+// The widths of the window, in pixels, at which no page may scroll sideways, and the shell is the one for them: 1440 and
+// 390, which the design draws, 1024 between them, 768 and 767, the narrowest that isn't a phone's and the widest that is,
+// and 360, a small phone's.
 const windowWidths = [1440, 1024, 768, 767, 390, 360];
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
@@ -114,6 +115,17 @@ const sidewaysWidth = () => new Promise((resolve) => requestAnimationFrame(() =>
   resolve(scrollWidth - clientWidth);
 })));
 
+// misplacedParts runs in the page: what the shell shows that isn't for the window's width, the island in a phone's, or a
+// phone's header and bar in a wider one, and the issue's panel where one of those lies over it.
+function misplacedParts(isPhone) {
+  const shownBoxes = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()).filter(({ height }) => height);
+  const [island, header, bar] = [".app-wide .island", ".app-phone .phone-header", ".app-phone .phone-bar"].map((selector) => shownBoxes(selector)[0]);
+  const parts = { island: [island, !isPhone], "phone's header": [header, isPhone], "phone's bar": [bar, isPhone] };
+  const problems = !document.querySelector(".app-wide") ? [] : Object.entries(parts).filter(([, [box, isExpected]]) => !box === isExpected).map(([name, [box]]) => `${box ? "shows" : "lacks"} the ${name}`);
+  const top = (island ?? header)?.bottom ?? 0, bottom = bar?.top ?? innerHeight;
+  return problems.concat(shownBoxes(".issue-panel").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"));
+}
+
 // shellHoldings answers the API's paths of the requests that the shell on page holds open, as heldPaths does: with its
 // menus closed, then with each open, by the name of what opens it.
 async function shellHoldings(page, heldPaths) {
@@ -175,6 +187,7 @@ async function check(browser, { user, storageState, path, colorScheme, paneOpen,
       await page.setViewportSize({ width, height: 900 });
       const pixels = await page.evaluate(sidewaysWidth);
       if (pixels > 0) problems.push(`scrolls sideways by ${pixels} px in a window ${width} px wide`);
+      problems.push(...(await page.evaluate(misplacedParts, width < 768)).map((problem) => `${problem} in a window ${width} px wide`));
     }
   } catch (err) {
     problems.push(err.message);
