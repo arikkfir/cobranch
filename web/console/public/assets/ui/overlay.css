@@ -57,12 +57,13 @@
 }
 .popover:focus { outline: none; }
 
-/* Tooltip. The one that lib/tooltip.js shows is a popover of the browser's, which has a look of its own to undo. */
+/* Tooltip. The one that lib/tooltip.js shows is a popover of the browser's, which has a look of its own to undo. It takes
+   no press, so one goes to what it covers. */
 .tooltip {
   box-sizing: border-box; width: max-content; max-width: min(320px, 100vw - 2 * var(--space-8)); margin: 0; padding: var(--space-6) var(--space-10); border: 0; border-radius: var(--radius-md);
   background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-caption-medium); overflow-wrap: anywhere;
 }
-.tooltip[popover] { inset: auto; }
+.tooltip[popover] { inset: auto; pointer-events: none; }
 
 /* Dialog: a question or a few fields over the page, on the scrim. Its title and its actions stay, and its body scrolls
    between them, under a line where more of it is hidden: a part of the body's own ground covers each line while nothing

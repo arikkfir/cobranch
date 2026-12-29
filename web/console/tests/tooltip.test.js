@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { menu, menuItem } from "../public/assets/lib/ui/overlay.js";
+import { choicesButton, menu, menuItem } from "../public/assets/lib/ui/overlay.js";
+import { closeMenu } from "../public/assets/lib/menu.js";
+import { openDialog } from "../public/assets/lib/dialog.js";
+import { secondaryButton } from "../public/assets/lib/ui/actions.js";
 
 const { body } = document;
 document.documentElement.clientWidth = 1200;
@@ -40,19 +43,20 @@ const fire = (el, type, more = {}) => el.dispatchEvent({ type, bubbles: true, ..
 const shown = () => document.querySelector(".tooltip");
 const said = () => shown()?.textContent ?? null;
 
-let copy, after;
+// row holds copy where a test puts it there, and after follows on the page.
+let copy, after, row;
 beforeEach(() => {
   timers.clear();
   fire(body, "pointerdown");
   copy = h("button", { title: "Copy" }, h("i", {}));
   after = h("button", {}, "After");
+  row = h("a", { href: "/a" });
   body.replaceChildren(copy, after);
   body.focus();
 });
-// point moves a mouse onto el, at x, and waits for millis.
-function point(el, { x = 0, millis = 400 } = {}) {
-  fire(el, "pointermove", { clientX: x });
-  fire(el, "pointerover", { pointerType: "mouse" });
+// point moves a mouse onto el, at x and y, and waits for millis.
+function point(el, { x = 0, y = 0, millis = 400 } = {}) {
+  for (const type of ["pointerover", "pointermove"]) fire(el, type, { clientX: x, clientY: y, pointerType: "mouse" });
   wait(millis);
 }
 
@@ -107,24 +111,45 @@ test("what closes a tooltip, and what keeps it", async (t) => {
     { name: "a press", act: () => fire(copy, "pointerdown"), want: null },
     { name: "a mouse that leaves the page", act: () => fire(document.documentElement, "pointerleave"), want: null },
     { name: "a mouse that moves in what it is of", act: () => point(copy.firstChild, { millis: 1000 }), want: "Copy" },
-    { name: "a mouse that moves onto it", act: () => { point(body, { millis: 99 }); point(shown(), { millis: 1000 }); }, want: "Copy" },
+    { name: "a mouse that moves onto it", act: () => { point(body, { y: 30, millis: 99 }); point(body, { y: 40, millis: 1000 }); }, want: "Copy" },
+    { name: "a mouse that moves onto it, over the row that holds what it is of", act: () => point(row, { y: 40, millis: 1000 }), want: "Copy" },
+    { name: "a mouse that moves on past it", act: () => { point(body, { y: 40 }); point(body, { y: 90, millis: 100 }); }, want: null },
+    { name: "a mouse that moves on it to what it covers, which can be pressed", act: () => point(after, { y: 40, millis: 100 }), want: null },
     { name: "a mouse that moves to another title", act: () => { after.title = "What follows"; point(after); }, want: "What follows" },
   ];
   for (const { name, act, want } of cases) {
     await t.test(name, () => {
       fire(body, "pointerdown");
+      row.replaceChildren(copy);
+      body.replaceChildren(row, after);
       point(copy);
       assert.equal(said(), "Copy");
+      Object.assign(shown(), { top: 32, offsetWidth: 80, offsetHeight: 24 });
       act();
       assert.equal(said(), want);
     });
   }
 });
 
-test("Escape closes a tooltip and not the dialog it stands over, which the next Escape closes", () => {
-  point(copy);
-  const closes = () => { const event = { type: "keydown", key: "Escape", bubbles: true, defaultPrevented: false }; copy.dispatchEvent(event); return !event.defaultPrevented; };
-  assert.deepEqual([closes(), closes()], [false, true]);
+test("Escape closes one thing at a time: the tooltip, the menu, which keeps its choices until then, and the dialog", () => {
+  const heard = [];
+  let saved = null;
+  const labels = choicesButton(secondaryButton("Labels"), [{ id: "bug", name: "Bug", checked: true }, { id: "chore", name: "Chore", title: "Upkeep nobody sees" }], (added, removed) => { saved = [added, removed]; });
+  const el = openDialog({ title: "New issue", body: labels, action: "Create" });
+  el.addEventListener("keydown", (e) => heard.push(e.key));
+  labels.click();
+  const [bug, chore] = el.querySelectorAll(".menu-item");
+  bug.click();
+  chore.focus();
+  wait(400);
+  const stands = () => [said(), bug.isConnected && bug.getAttribute("aria-checked"), document.activeElement === labels];
+  // The browser closes the dialog on an Escape that nothing takes.
+  const closesDialog = () => { const event = { type: "keydown", key: "Escape", bubbles: true, defaultPrevented: false }; document.activeElement.dispatchEvent(event); return !event.defaultPrevented; };
+  assert.deepEqual(stands(), ["Upkeep nobody sees", "false", false]);
+  assert.deepEqual([closesDialog(), stands(), heard], [false, [null, "false", false], []]);
+  assert.deepEqual([closesDialog(), stands(), heard], [false, [null, false, true], []]);
+  assert.deepEqual([closesDialog(), saved, heard], [true, null, ["Escape"]]);
+  el.close();
 });
 
 test("a tooltip stays true to what it is of", async (t) => {

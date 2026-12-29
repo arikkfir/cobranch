@@ -41,15 +41,18 @@ function isIn(el, selectors) {
 }
 
 // tell tells the listeners of event that target and each of around, the nearest first, have: those that listen ahead of
-// it (capture) from the outermost in, then target's own, and those around it if the event bubbles, until one stops it.
+// it (capture) from the outermost in, then target's own, and those around it if the event bubbles, until one stops it,
+// for the listeners of the same element too when it does so at once.
 function tell(event, target, around) {
   if (!event.target) Object.defineProperty(event, "target", { value: target, configurable: true });
+  let isStoppedAtOnce = false;
   event.stopPropagation ??= () => { event.cancelBubble = true; };
+  event.stopImmediatePropagation = () => { event.cancelBubble = isStoppedAtOnce = true; };
   event.preventDefault ??= () => { event.defaultPrevented = true; };
   const heard = (el, ahead) => {
     if (event.cancelBubble) return;
     Object.defineProperty(event, "currentTarget", { value: el, configurable: true });
-    for (const one of [...el.listeners]) if (one.type === event.type && ahead.includes(one.capture) && el.listeners.includes(one)) one.listener.call(el, event);
+    for (const one of [...el.listeners]) if (!isStoppedAtOnce && one.type === event.type && ahead.includes(one.capture) && el.listeners.includes(one)) one.listener.call(el, event);
   };
   for (const el of around.toReversed()) heard(el, [true]);
   heard(target, [true, false]);

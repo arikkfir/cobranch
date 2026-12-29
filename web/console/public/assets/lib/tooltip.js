@@ -1,6 +1,7 @@
 // The tooltips: what a title says shows in a Tooltip (lib/ui/overlay.js) in place of the browser's own, once a mouse rests
 // on what has it, or once the keyboard gives it the focus. What a chart's day says, its data-tooltip, shows at once, over
-// its bar. The pointer may move onto a tooltip, and Escape or a press closes it. A touch opens none.
+// its bar. The mouse may move onto a tooltip, which takes no press itself: one goes to what it covers. Escape or a press
+// closes it. A touch opens none.
 
 import { tooltip } from "./ui/overlay.js";
 
@@ -11,10 +12,12 @@ const restTimeout = 400, leaveTimeout = 100; // how long before a title shows, a
 // each time it reaches one.
 const owners = "[title]:not(iframe), [data-tooltip]";
 const fields = "input, select, textarea";
+// What a tooltip that covers it gives way to, once the mouse is there.
+const pressables = "a[href], button, input, select, textarea, label, summary, [data-tooltip]";
 
 let shown = null; // the tooltip that shows: { el, owner, title, x, changes }
 let resting = 0, leaving = 0;
-let pointerX = 0;
+let pointerX = 0, pointerY = 0;
 
 // hideTooltip closes the tooltip that shows, if any, and shows no other that was about to.
 function hideTooltip() {
@@ -24,7 +27,7 @@ function hideTooltip() {
 
 // closeTooltip closes the tooltip that shows, if any, and gives what it is of its title back, unless the page set another.
 function closeTooltip() {
-  clearTimeout(leaving);
+  leaving = clearTimeout(leaving);
   if (!shown) return;
   const { el, owner, title, changes } = shown;
   shown = null;
@@ -89,15 +92,27 @@ function stand() {
 // restTimeoutOf is how long a mouse, or the focus, is on target before its tooltip shows.
 const restTimeoutOf = (target) => (target.closest(owners)?.matches("[data-tooltip]") ? 0 : restTimeout);
 
-// pointed hears the mouse move onto target. The tooltip that shows stays while it is on that, or on what it is of.
+// keepsTooltip says whether the tooltip that shows stays while the mouse is on target: on what the tooltip is of, or, by
+// where the mouse is, on the tooltip itself, unless something else to press lies under it there.
+function keepsTooltip(target) {
+  const { el, owner } = shown;
+  const inner = target.closest(owners);
+  if (owner.contains(target)) return !inner || inner.contains(owner);
+  const { left, right, top, bottom } = el.getBoundingClientRect(), covered = target.closest(pressables);
+  return pointerX >= left && pointerX <= right && pointerY >= top && pointerY <= bottom && (!covered || covered.contains(owner));
+}
+
+// moved hears the mouse move on target while a tooltip shows, which goes once the mouse has left it for a moment.
+function moved(target) {
+  if (keepsTooltip(target)) leaving = clearTimeout(leaving);
+  else leaving ||= setTimeout(closeTooltip, leaveTimeout);
+}
+
+// pointed hears the mouse move onto target, whose own tooltip shows once it rests there.
 function pointed(target) {
   clearTimeout(resting);
-  clearTimeout(leaving);
-  const owner = target.closest(owners);
-  if (shown && (shown.el.contains(target) || (shown.owner.contains(target) && (!owner || owner.contains(shown.owner))))) return;
-  if (shown) leaving = setTimeout(closeTooltip, leaveTimeout);
   // A line that is cut has its title only once the pointer is in it (lib/ui/containers.js cutLine), so this looks again.
-  resting = setTimeout(() => showTooltip(target.closest(owners), pointerX), restTimeoutOf(target));
+  if (!shown || !keepsTooltip(target)) resting = setTimeout(() => showTooltip(target.closest(owners), pointerX), restTimeoutOf(target));
 }
 
 // focused hears target take the focus.
@@ -109,14 +124,22 @@ function focused(target) {
 // showTooltips shows the page's tooltips from now on.
 export function showTooltips() {
   const listen = (type, heard) => document.addEventListener(type, heard, true);
-  listen("pointermove", (e) => { pointerX = e.clientX; });
-  listen("pointerover", (e) => { if (e.pointerType === "mouse") pointed(e.target); });
+  const heardMouse = (type, heard) => listen(type, (e) => {
+    if (e.pointerType !== "mouse") return;
+    [pointerX, pointerY] = [e.clientX, e.clientY];
+    if (shown) moved(e.target);
+    heard?.(e.target);
+  });
+  heardMouse("pointermove");
+  heardMouse("pointerover", pointed);
   listen("pointerdown", hideTooltip);
   listen("focusin", (e) => focused(e.target));
   listen("focusout", hideTooltip);
   listen("keydown", (e) => {
     if (e.key !== "Escape" || !shown) return;
-    e.preventDefault(); // or a dialog that it stands over closes too, with what was typed in it
+    // Escape closes the tooltip alone, and not the menu or the dialog that it stands over, with what was done in it.
+    e.preventDefault();
+    e.stopImmediatePropagation();
     hideTooltip();
   });
   listen("scroll", () => { if (shown) stand(); });
