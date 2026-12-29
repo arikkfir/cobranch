@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import "./support/dom.js";
-import { appDeeds } from "../public/assets/lib/sentences/apps.js";
+import { appDeeds, peopleOf } from "../public/assets/lib/sentences/apps.js";
 import { keyStanding, keyWords } from "../public/assets/lib/sentences/keys.js";
 
 mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-29T12:00:00Z") });
@@ -26,19 +26,26 @@ test("a key says how each of its secrets stands, and what asks for somebody's ey
     { name: "rotated, the old secret revoked", key: key(300, secret("81d0", 300, { lastUsedAt: at(-3), revokedAt: at(-2) }), secret("c7e5", 9, { lastUsedAt: at(-1) })), words: "…c7e5 used yesterday, never ends · made Mar 4, 2026", standing: null },
     { name: "ended", key: key(380, secret("22c8", 380, { lastUsedAt: at(-20), expiresAt: at(-15) })), words: "…22c8 expired Dec 14, 2026 · made Dec 14, 2025", standing: ["neutral", "circle-x", "Expired"] },
     { name: "revoked", key: key(200, secret("9d34", 200, { revokedAt: at(-27) })), words: "…9d34 revoked Dec 2, 2026 · made Jun 12, 2026", standing: ["neutral", "ban", "Revoked"] },
+    { name: "rotated, the old secret revoked and the new one ended", key: key(200, secret("9d34", 200, { revokedAt: at(-27) }), secret("c7e5", 28, { expiresAt: at(-1) })),
+      words: "…c7e5 expired yesterday · made Jun 12, 2026", standing: ["neutral", "circle-x", "Expired"] },
+    { name: "rotated, the new secret revoked and the old one ended since", key: key(200, secret("9d34", 200, { expiresAt: at(-1) }), secret("c7e5", 28, { revokedAt: at(-27), expiresAt: at(300) })),
+      words: "…9d34 expired yesterday · made Jun 12, 2026", standing: ["neutral", "circle-x", "Expired"] },
     { name: "without a secret", key: key(200), words: "no secret · made Jun 12, 2026", standing: ["neutral", "circle-x", "Expired"] },
   ];
   for (const c of cases) await t.test(c.name, () => assert.deepEqual([keyWords(c.key), keyStanding(c.key)], [c.words, c.standing]));
 });
 
 test("a connected app says what it does, and as whom", async (t) => {
-  const by = (access, displayName) => ({ access, person: displayName ? { displayName } : undefined });
+  const by = (access, displayName) => ({ access, person: displayName ? { id: displayName, displayName } : undefined });
   const cases = [
     { name: "one person", connections: [by("write", "Noa Levi")], want: "reads and writes as Noa Levi" },
     { name: "one who is gone", connections: [by("read")], want: "reads as someone since gone" },
     { name: "one who runs the installation", connections: [by("administer", "Noa Levi")], want: "reads, writes and runs the installation as Noa Levi" },
     { name: "several, who let it do the same", connections: [by("read", "Noa Levi"), by("read", "Dan Cohen")], want: "reads as each of them" },
     { name: "several, who don't", connections: [by("read", "Noa Levi"), by("write", "Dan Cohen"), by("write", "Avi Bar")], want: "reads and writes as two of them, reads as one" },
+    { name: "one person, twice", connections: [by("read", "Noa Levi"), by("write", "Noa Levi")], want: "reads and writes as Noa Levi" },
+    { name: "one person twice, beside another", connections: [by("write", "Noa Levi"), by("read", "Dan Cohen"), by("read", "Noa Levi")], want: "reads and writes as one of them, reads as one" },
+    { name: "two who are gone", connections: [by("read"), by("read")], want: "reads as each of them" },
   ];
-  for (const { name, connections, want } of cases) await t.test(name, () => assert.equal(appDeeds(connections), want));
+  for (const { name, connections, want } of cases) await t.test(name, () => assert.equal(appDeeds(peopleOf(connections)), want));
 });

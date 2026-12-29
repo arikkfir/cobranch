@@ -9,7 +9,7 @@ import { h } from "../../../lib/dom.js";
 import { fromNow, plural, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
-import { appDeeds } from "../../../lib/sentences/apps.js";
+import { appDeeds, peopleOf } from "../../../lib/sentences/apps.js";
 import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { personAvatar } from "../../../lib/ui/people.js";
@@ -44,16 +44,17 @@ async function showConnectedApps(org, main) {
 
 // appRow is an app: where it is from, what it does as those who let it, when it last did, and how many they are.
 function appRow(org, connections) {
-  const { app } = connections[0], host = appHost(app.id), lastUsedAt = connections.map((c) => c.lastUsedAt).filter(Boolean).sort().at(-1);
-  return listRow({ glyph: "plug", title: app.name, meta: [host, appDeeds(connections), actedWords(lastUsedAt)].join(" · "), wrapped: true,
+  const { app } = connections[0], host = appHost(app.id), people = peopleOf(connections), lastUsedAt = connections.map((c) => c.lastUsedAt).filter(Boolean).sort().at(-1);
+  return listRow({ glyph: "plug", title: app.name, meta: [host, appDeeds(people), actedWords(lastUsedAt)].join(" · "), wrapped: true,
     "data-filter": [app.name, host, ...connections.map(personName)].join(" ").toLowerCase() },
-  rowAside(plural(connections.length, "member")), moreButton("More for " + app.name, () => [menuItem("See who let it", { glyph: "eye", onclick: () => showPeople(org, connections) })]));
+  rowAside(plural(people.length, "member")), moreButton("More for " + app.name, () => [menuItem("See who let it", { glyph: "eye", onclick: () => showPeople(org, connections) })]));
 }
 
-// showPeople says who let an app act, and for each what it may do and where, since when, and when it last did.
+// showPeople says who let an app act, and for each time they did what it may do and where, since when, and when it last did.
 function showPeople(org, connections) {
   const { app } = connections[0], orgNames = new Map([[org.id, org.name]]);
-  openDialog({ title: app.name, wide: true, body: [h("p", {}, "From " + appHost(app.id) + ". It acts as each of them, within what they allowed it."),
+  const several = connections.length > peopleOf(connections).length ? " Whoever allowed it more than once has a row for each time." : "";
+  openDialog({ title: app.name, wide: true, body: [h("p", {}, "From " + appHost(app.id) + ". It acts as each of them, within what they allowed it." + several),
     listOf(connections.map((c) => listRow({ lead: personAvatar(personName(c), { size: 32 }), title: personName(c), wrapped: true,
       meta: [accessWords[c.access], appReach(c, orgNames), onThisComputer(c.redirectURI) ? "on their computer" : null, "since " + when(c.createdAt), actedWords(c.lastUsedAt)].filter(Boolean).join(" · ") })), { flush: true })] });
 }

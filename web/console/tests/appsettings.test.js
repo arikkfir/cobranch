@@ -52,6 +52,19 @@ test("its menu says who let it act, what it may do and where", async () => {
   assert.deepEqual(sent, []);
 });
 
+test("a person who let an app act twice is one member, with a row for each time", async () => {
+  const { rows } = await apps([connections[0], { ...connections[0], id: "c4", access: "read", redirectURI: web, createdAt: "2026-12-02T12:00:00Z", lastUsedAt: undefined }]);
+  assert.deepEqual([textOf(rows()[0])[1], rows()[0].querySelector(".list-row-ends").firstElementChild.textContent],
+    ["assistant.example · reads and writes as Noa Levi · last acted 2 hours ago", "1 member"]);
+  rows()[0].querySelector("button").click();
+  document.body.querySelector(".menu-item").click();
+  const dialog = document.querySelector("dialog");
+  assert.equal(dialog.querySelector(".dialog-body p").textContent, "From assistant.example. It acts as each of them, within what they allowed it. Whoever allowed it more than once has a row for each time.");
+  assert.deepEqual(dialog.querySelectorAll(".list-row").map((row) => textOf(row)[1]), [
+    "Read and write · All organizations · on their computer · since Nov 19, 2026 · last acted 2 hours ago", "Read only · All organizations · since Dec 2, 2026 · never acted"]);
+  dialog.close();
+});
+
 test("without an app, the page says what shows there, and follows its apps", async () => {
   const { main } = await apps([]);
   assert.equal(main.querySelector(".status-sentence").textContent, "No app is connected. Those that members let act for them show here, with who let them and what they may do.");
