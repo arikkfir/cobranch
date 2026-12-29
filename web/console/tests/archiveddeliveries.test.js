@@ -20,10 +20,13 @@ test("an archived branch's deliveries are followed until each of its environment
     { name: "a teardown that failed", deliveries: [delivery("preview", 2, "teardown", "failed"), delivery("preview", 1, "deliver", "succeeded")], follows: true },
     { name: "one of two torn down", deliveries: [delivery("preview", 2, "teardown", "succeeded"), delivery("staging", 1, "deliver", "succeeded"), delivery("preview", 1, "deliver", "succeeded")], follows: true },
   ];
+  const manyTornDown = [3, 2, 1].map((number) => delivery("preview-" + number, 1, "teardown", "succeeded"));
+  cases.push({ name: "older teardowns that the page leaves out", deliveries: manyTornDown, next: true, follows: true },
+    { name: "older deliveries that the page leaves out", deliveries: [...manyTornDown, delivery("preview-1", 1, "deliver", "succeeded")], next: true, follows: false });
   for (const c of cases) {
     await t.test(c.name, async () => {
-      const followed = [];
-      globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: (name) => (name.toLowerCase() === "etag" ? '"3"' : null) }, json: async () => ({ deliveries: c.deliveries }) });
+      const followed = [], sent = { etag: '"3"', link: c.next ? '<https://api.test/v1/older>; rel="next"' : null };
+      globalThis.fetch = async () => ({ status: 200, ok: true, headers: { get: (name) => sent[name.toLowerCase()] ?? null }, json: async () => ({ deliveries: c.deliveries }) });
       const [el] = await archivedDeliveries({ path: "/orgs/acme/repos/web", at, fail: assert.fail, follow: (path, tag) => followed.push([path, tag]) }, { id: "b1", name: "feature/cart" });
       assert.deepEqual(followed, c.follows ? [["/orgs/acme/repos/web/archived-branches/b1/deliveries?kind=deliver&kind=teardown", '"3"']] : []);
       assert.equal(el.querySelectorAll(".list-row").length, c.deliveries.length);
