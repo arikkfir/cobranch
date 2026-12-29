@@ -17,7 +17,7 @@ orgPages.set("repos", { nav: { label: "Repositories", order: 1, icon: "folder-gi
 orgPages.set("things", { crumbs: [{ label: "Things" }], default: drawsRead });
 orgPages.set("half", { crumbs: [{ label: "Half" }], default: (ctx) => { ctx.main.replaceChildren(h("p", {}, "Drawn")); return drawsRead({ ...ctx, main: h("div") }); } });
 orgPages.set("broken", { crumbs: [{ label: "Broken" }], default: async () => { throw new TypeError("x is undefined"); } });
-repoPages.set("", { nav: { label: "Branches", order: 0 }, default: () => [h("h1", {}, "Branches")] });
+repoPages.set("", { nav: { label: "Overview", order: 0 }, default: () => [h("h1", {}, "Overview")] });
 
 console.error = () => {}; // where the router logs what went wrong
 // turns answers once what a move does without waiting for a timer is done.

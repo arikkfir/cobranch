@@ -93,23 +93,32 @@ export function showValue(control, value) {
   control.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-// copyField is a Copy field: value, which nobody changes here, and a button that copies it and says so for two seconds.
-// Where the clipboard refuses, the button selects the value instead, for the viewer to copy. name says what the value
-// is where no label does. size is l, for a secret shown once, or s, for an address in a menu. copied has it say so from
-// the start, for as long as nobody presses it.
+// copying is what the press of a Copy button does: it copies value, and has the button say so for two seconds with say,
+// which gives it an icon and a word. Where the clipboard refuses, it selects shown, the element that shows the value,
+// for the viewer to copy.
+const copying = (value, shown, say) => async () => {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    return getSelection().selectAllChildren(shown);
+  }
+  say("check", "Copied");
+  setTimeout(() => say("copy", "Copy"), 2000);
+};
+
+// copyButton is a Button that copies value, which the element shown shows above it, such as a few lines of commands.
+export function copyButton(value, shown) {
+  const button = secondaryButton("Copy", { glyph: "copy", onclick: copying(value, shown, (glyph, word) => button.replaceChildren(icon(glyph), word)) });
+  return button;
+}
+
+// copyField is a Copy field: value, which nobody changes here, and a button that copies it. name says what the value
+// is where no label does. size is l, for a secret shown once, or s, for an address in a menu. copied has it say that it
+// copied from the start, for as long as nobody presses it.
 export function copyField(value, { size = "l", name, copied, class: layoutClass } = {}) {
   const text = h("code", { title: value }, value);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      return getSelection().selectAllChildren(text);
-    }
-    say("check", "Copied");
-    setTimeout(() => say("copy", "Copy"), 2000);
-  };
-  const button = size === "l" ? secondaryButton("Copy", { glyph: "copy", onclick: copy }) : iconButton("copy", "Copy", { onclick: copy });
   const say = (glyph, word) => (size === "l" ? button.replaceChildren(icon(glyph), word) : setIcon(button, glyph, word));
+  const button = size === "l" ? copyButton(value, text) : iconButton("copy", "Copy", { onclick: copying(value, text, say) });
   if (copied) say("check", "Copied");
   return h("div", { class: classes("copy-field", "copy-field-" + size, layoutClass), role: name ? "group" : null, "aria-label": name }, text, button);
 }

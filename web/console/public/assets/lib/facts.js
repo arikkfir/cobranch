@@ -2,7 +2,7 @@ import { notesLines, releaseStatus } from "./releases.js";
 import { logBlock, logLine } from "./ui/code.js";
 import { statusWord } from "./ui/status.js";
 
-// What the cards of an environment and of a delivery's roots share (lib/environments.js, lib/deliveryroots.js): an
+// What the cards of an environment and of a delivery's roots share (lib/environment.js, lib/deliveryroots.js): an
 // object's health and a Helm release's status as a status word, and a chart's notes.
 
 // healths are an environment's or an object's healths, as a Status word says them.
