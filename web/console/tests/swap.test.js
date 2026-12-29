@@ -93,7 +93,7 @@ test("showPage", async (t) => {
     const first = page("first");
     const next = page("next");
     showPage(content, [first.head, first.main], first.main, false);
-    showPage(content, [next.head, next.main], next.main, true, 20);
+    showPage(content, [next.head, next.main], next.main, true, { longestMillis: 20 });
     assert.deepEqual(shown(content), ["first heading", "first main"]);
     await new Promise((r) => setTimeout(r, 40));
     assert.deepEqual(shown(content), ["next heading", "next main"]);

@@ -40,7 +40,7 @@ export const view = (rest) => rest.length ? branchView() : "repository.branches"
 // A branch's page has a heading of its own, and the pane shows its conversation.
 export const heading = (rest) => !rest.length;
 // A branch's page names the branch last in the breadcrumbs, with Copy branch name after it.
-export const crumbs = ({ root, rest }) => rest.length ? [{ label: "Branches", href: root }, { label: rest.join("/"), copyButton: copyBranchName(rest.join("/")) }]
+export const crumbs = ({ root, rest }) => rest.length ? [{ label: "Branches", href: root }, { label: rest.join("/"), code: true, copyButton: copyBranchName(rest.join("/")) }]
   : [{ label: "Branches" }];
 // visitorsSeeSubject says that a visitor reads a branch's chat on its page, as anyone who reads the repository does.
 export const visitorsSeeSubject = true;

@@ -4,8 +4,9 @@ import { redirect } from "../../lib/router.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 
 // Settings: one page with tabs, always about the organization shown, each tab a module of pages/org/settings/
-// (lib/tabs.js) at /<organization>/settings/<tab>, General (its index.js) at /<organization>/settings.
-export const nav = { label: "Settings", order: 90, icon: "settings", place: "foot" };
+// (lib/tabs.js) at /<organization>/settings/<tab>, General (its index.js) at /<organization>/settings. The menu of the
+// organization's name leads here.
+export const nav = { label: "Settings", order: 90, icon: "settings", inMenu: "always" };
 // allowed keeps Settings to members: no Settings page is ever a visitor's.
 export const allowed = (can) => can("org.read");
 

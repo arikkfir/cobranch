@@ -18,7 +18,7 @@ import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
 export const accepts = (rest) => rest.length === 1;
-export const crumbs = ({ rest }) => [{ label: shortSHA(rest[0]) }];
+export const crumbs = ({ rest }) => [{ label: shortSHA(rest[0]), code: true }];
 export default ({ org, path, at, rest, can, fail, follow }) => repositoryCommit(org, path, at, rest[0], can, fail, follow);
 
 // repositoryCommit is a commit's page, as the Commit screens draw it: its subject beside Browse files and its SHA,

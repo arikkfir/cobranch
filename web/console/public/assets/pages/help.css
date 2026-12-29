@@ -15,7 +15,7 @@
 .specimens-states { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: var(--space-20) var(--space-16); align-items: center; width: 100%; max-width: 900px; }
 /* What opens over a page, or stands alone in the window, is as wide as the window lets it: here it is in a column. */
 .specimens-states > div > * { max-width: 100%; }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .specimens-states { grid-template-columns: minmax(0, 1fr); }
   .specimens-copy { flex-basis: 100%; }
 }

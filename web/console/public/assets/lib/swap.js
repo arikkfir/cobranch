@@ -18,13 +18,14 @@ let pendingPage = null;
 // shown (shown is false for a shell drawn anew), else once main has something in it. Until then the parts wait in
 // content, hidden (app-pending) but connected, so the page draws into them as into a page shown; after longestMillis
 // they show as they are. A page that another takes the place of before it drew never shows. Showing a page ends the
-// line that shows a move to it (lib/progress.js), once the router has drawn the latest move's page.
-export function showPage(content, parts, main, shown, longestMillis = pageLongestMillis) {
+// line that shows a move to it (lib/progress.js), once the router has drawn the latest move's page, and calls onShow.
+export function showPage(content, parts, main, shown, { onShow = () => {}, longestMillis = pageLongestMillis } = {}) {
   if (pendingPage) pendingPage();
   if (!shown || !content.childElementCount) {
     content.replaceChildren(...parts);
     setScrollTop(0);
     endProgress();
+    onShow();
     return;
   }
   const before = [...content.children];
@@ -41,6 +42,7 @@ export function showPage(content, parts, main, shown, longestMillis = pageLonges
     parts.forEach((el) => el.classList.remove("app-pending"));
     setScrollTop(0);
     endProgress();
+    onShow();
   };
   parts.forEach((el) => el.classList.add("app-pending"));
   content.append(...parts);

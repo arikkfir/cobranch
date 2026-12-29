@@ -8,7 +8,8 @@ import { epicHead } from "../../lib/epic.js";
 import { assignToAgent, branchesCard, descriptionField, descriptionHelp, descriptionView, issueActivity, issueContext, issueFacts, issueHeader, noDescription,
   readIssue, relationsCard, sharedCard, subjectHelp } from "../../lib/issue.js";
 import { filesCard } from "../../lib/issuefiles.js";
-import { holdsIssues, issueCan, issueChoices, issuePath, issuesPath, issueStatuses, labelPill, labelTones, openFilter, sidebarIssueOrder, sidebarIssuePaths } from "../../lib/issues.js";
+import { holdsIssues, issueCan, issueChoices, issuePath, issuesPath, issueStatuses, labelPill, labelTones, latestIssueOrder, latestIssuePaths } from "../../lib/issues.js";
+import { leadsTo } from "../../lib/island.js";
 import { conditionOf, epicName, filterParams } from "../../lib/issueviews.js";
 import { pageHeading, recrumb } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
@@ -16,48 +17,52 @@ import { visiting } from "../../lib/organization.js";
 import { go, redirect } from "../../lib/router.js";
 import { remember } from "../../lib/sections.js";
 import { base, me } from "../../lib/state.js";
+import { issueStatusIcon } from "../../lib/statusicons.js";
+import { subjectLine } from "../../lib/subjectline.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
 import { card, cardBody, cardFooter, emptyCard, factsOf, failure, notice } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, mutedCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
+import { menuDivider, menuGroup, menuItem } from "../../lib/ui/overlay.js";
+import { latestIssue } from "../../lib/ui/shell.js";
 import { pill } from "../../lib/ui/status.js";
 import { issuesView, viewHref, viewIcons } from "../../lib/viewbar.js";
 
-// nav puts Issues in the sidebar, counting the open ones. Under it are the views first: All issues, Board, My issues for a
-// member, Epics, and the views the viewer pinned. Then come five issues at most, from those the viewer opened last and the
-// newest open ones, in the order of sidebarIssueOrder. It follows the issues and the count; the views list has no ETag
-// to follow, so the pages that pin, rename or delete a view read the section again.
-const sidebarCountPath = (org) => issuesPath(org, { filter: openFilter, groups: true });
-export const nav = { label: "Issues", order: 10, icon: "circle-dot", itemOrder: sidebarIssueOrder,
-  items: async ({ org, visited }) => {
-    const paths = [sidebarCountPath(org), ...sidebarIssuePaths(org, visited)];
-    const views = visiting(org) ? Promise.resolve([]) : api("GET", "/orgs/" + org.slug + "/issue-views").then((d) => d.views).catch(() => []);
-    const [counted, ...lists] = await Promise.all(paths.map((path) => readTagged(path)));
-    const listed = new Map(lists.flatMap((l) => l.data.issues).map((i) => [i.number, issueItem(org, i)]));
-    return { count: counted.data.count, items: [...listed.values()], leading: viewItems(org, await views), sought: visited,
-      follow: paths.map((path, n) => [path, [counted, ...lists][n].tag]) };
-  } };
-// viewItems are the views the sidebar shows under Issues: All issues, Board, My issues and Epics, built in, then the views the viewer
-// pinned, by name. Each is current only on its own address, not on an issue's page under it.
-function viewItems(org, views) {
-  const shown = views.filter((v) => (v.builtIn && viewIcons[v.id] && (v.id !== "mine" || me)) || (!v.builtIn && v.pinned));
-  const builtIn = Object.keys(viewIcons);
-  const ordered = [...shown.filter((v) => v.builtIn).sort((a, b) => builtIn.indexOf(a.id) - builtIn.indexOf(b.id)),
-    ...shown.filter((v) => !v.builtIn).sort((a, b) => a.name.localeCompare(b.name))];
-  return ordered.map((v) => ({ key: "view-" + v.id, label: v.builtIn && v.id === "all" ? "All issues" : v.builtIn && v.id === "mine" ? "My issues" : v.name,
-    href: base + viewHref(org, {}, v.id).slice(1), icon: v.builtIn ? viewIcons[v.id] : "pin", exact: true }));
+// nav is the island's Issues, whose menu holds the views, then five issues at most, from those the viewer opened last and
+// the open ones that changed last (lib/issues.js latestIssueOrder), then New issue. It follows the open ones; the views
+// have no ETag to follow, so the pages that pin, rename or delete one read the section again.
+export const nav = { label: "Issues", order: 10, icon: "circle-dot", itemOrder: latestIssueOrder, items: readLatest, rows: issueRows };
+async function readLatest({ org, visited }) {
+  const paths = latestIssuePaths(org, visited);
+  const views = visiting(org) ? Promise.resolve([]) : api("GET", "/orgs/" + org.slug + "/issue-views").then((d) => d.views).catch(() => []);
+  const lists = await Promise.all(paths.map((path) => readTagged(path)));
+  const listed = new Map(lists.flatMap((l) => l.data.issues).map((i) => [i.number, issueItem(org, i)]));
+  return { items: [...listed.values()], views: await views, sought: visited, follow: [paths[0], lists[0].tag] };
+}
+function issueRows({ org, href, read, latest }) {
+  return [
+    menuGroup("Views", [menuItem("All issues", { glyph: viewIcons.all, ...leadsTo(href, { exact: true }) }), ...pinnedViews(read?.views ?? []).map((v) =>
+      menuItem(v.id === "mine" ? "My issues" : v.name, { glyph: viewIcons[v.id] ?? "pin", ...leadsTo(base + viewHref(org, {}, v.id).slice(1), { exact: true }) }))]),
+    latest((i) => latestIssue(i.identifier, subjectLine(i.title), { lead: issueStatusIcon(issueStatuses[i.status]), ...leadsTo(i.href) }), { heading: "Lately", nothing: "No issue yet." }),
+    holdsIssues(org, "issues.write") ? [menuDivider(), menuItem("New issue", { glyph: "plus", ...leadsTo(href + "/new") })] : null];
+}
+// pinnedViews are the ones of views that the menu shows under All issues: Board, My issues and Epics, built in, then those
+// the viewer pinned, by name.
+function pinnedViews(views) {
+  const builtInIDs = Object.keys(viewIcons), builtIn = views.filter((v) => v.builtIn && v.id !== "all" && viewIcons[v.id]);
+  return [...builtIn.sort((a, b) => builtInIDs.indexOf(a.id) - builtInIDs.indexOf(b.id)), ...views.filter((v) => !v.builtIn && v.pinned).sort((a, b) => a.name.localeCompare(b.name))];
 }
 // allowed opens the list and the labels to a member with issues.read at the organization or on any of its repositories,
 // and an issue's page to anyone else too: a visitor reads the issues of the repositories it makes public, one by one, and the API answers no other.
 export const allowed = (can, sub, org) => (!visiting(org) && holdsIssues(org, "issues.read")) || (!!sub && sub !== "new" && sub !== "labels" && sub !== "views");
 // crumbs names the list, its labels, its form or an issue; a visitor's issue alone, until its page names its repository's
 // issues before it (visitorCrumbs), since a visitor has no list of the organization's.
-export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }] : visiting(org) ? [{ label: sub }] : [{ label: "Issues", href: base + org.slug + "/issues" },
-  ...(sub === "new" ? [{ label: "New" }] : sub === "views" ? [] : sub ? [{ label: sub }] : [])];
+export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }] : visiting(org) ? [{ label: sub, code: true }] : [{ label: "Issues", href: base + org.slug + "/issues" },
+  ...(sub === "new" ? [{ label: "New" }] : sub === "views" ? [] : sub ? [{ label: sub, code: true }] : [])];
 // visitorCrumbs is an issue's breadcrumbs as a visitor reads it: under its repository's issues, where they found it.
 const visitorCrumbs = (org, main, issue) => recrumb(main, [{ label: org.name, href: base + org.slug },
-  ...(issue.repository ? [{ label: issue.repository.slug, href: base + org.slug + "/" + issue.repository.slug },
-    { label: "Issues", href: base + org.slug + "/" + issue.repository.slug + "/issues" }] : []), { label: issue.identifier }]);
+  ...(issue.repository ? [{ label: issue.repository.slug, href: base + org.slug + "/" + issue.repository.slug, code: true },
+    { label: "Issues", href: base + org.slug + "/" + issue.repository.slug + "/issues" }] : []), { label: issue.identifier, code: true }]);
 // visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
 export const visitorsSeeSubject = true;
@@ -86,10 +91,9 @@ export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, ca
 
 const newIssueButton = (org, kind) => primaryButton("New " + kind, { size: "m", glyph: "plus", href: base + org.slug + "/issues/new" + (kind === "epic" ? "?kind=epic" : ""), "data-nav": "" });
 
-// issueItem is an issue as the sidebar's Issues lists it: its status's icon, its identifier and subject line, with its
-// status and the time it last changed, by which the sidebar orders it.
-const issueItem = (org, i) => ({ key: String(i.number), label: i.identifier + " " + i.title, subject: true, href: base + issuePath(org, i).slice(1),
-  statusIcon: issueStatuses[i.status], status: i.status, updatedAt: i.updatedAt });
+// issueItem is an issue as one of the latest of the section Issues (lib/sections.js), which its status and the time it last
+// changed order.
+const issueItem = (org, i) => ({ key: String(i.number), identifier: i.identifier, title: i.title, href: base + issuePath(org, i).slice(1), status: i.status, updatedAt: i.updatedAt });
 // A label's colour, by the names the label dialog offers.
 const labelColors = { gray: "Gray", blue: "Blue", green: "Green", yellow: "Yellow", red: "Red" };
 

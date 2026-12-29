@@ -97,8 +97,9 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   anchor.setAttribute("aria-expanded", "true");
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) close(); });
   listen(document, "focusin", (e) => {
-    if (!holds(e.target)) close();
-    else if (el.contains(e.target)) {
+    if (!holds(e.target)) {
+      if (!shown.hovered) close(); // the mouse alone holds one that it opened, wherever the focus goes, as to a page that shows
+    } else if (el.contains(e.target)) {
       shown.hovered = false; // its viewer is in it now, and no mouse closes it
       bridge?.remove(); // nor crosses to it, and what lies under the bridge is the page's again
     }
@@ -109,7 +110,11 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
     if (open.hovered && !holds(e.target)) leaving ||= setTimeout(() => { if (shown.hovered) close(); }, leaveTimeout);
     else leaving = clearTimeout(leaving);
   });
-  listen(window, "resize", stand);
+  listen(window, "resize", () => {
+    const by = box || shown.anchor;
+    if (by.isConnected && !by.getClientRects().length) close(); // the new width hides what it opened from, as the island on a phone
+    else stand();
+  });
   listen(window, "scroll", (e) => { if (!el.contains(e.target)) stand(); });
   // A row that acts, leads somewhere or is one choice closes its menu before it does what it is for, so that a dialog it
   // opens hands the focus back to the button. One of several choices leaves it open, as does one that says so, and a

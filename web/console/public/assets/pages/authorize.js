@@ -1,4 +1,4 @@
-import { logo } from "../lib/brand.js";
+import { credit, logo } from "../lib/brand.js";
 import { answerOf, appHost, cantAsk, managesInstallation, onThisComputer, sendsTo } from "../lib/consent.js";
 import { h } from "../lib/dom.js";
 import { showOutside } from "../lib/layout.js";
@@ -39,7 +39,7 @@ export async function showAuthorize(rest) {
 function showScreen(...children) {
   showOutside({ class: "consent" }, h("header", { class: "consent-header" }, logo()),
     h("main", { class: "consent-body" }, h("div", { class: "consent-column" }, ...children)),
-    h("footer", { class: "consent-footer" }, h("span", {}, "Cobranch is a Kfirs project"), h("span", { "aria-hidden": "true" }, "·"), h("span", {}, "© 2026 Arik Kfir")));
+    h("footer", { class: "consent-footer" }, h("span", {}, credit), h("span", { "aria-hidden": "true" }, "·"), h("span", {}, "© 2026 Arik Kfir")));
 }
 
 // showCantAsk says why Cobranch can't ask the viewer about an app, by the Auth server's code.

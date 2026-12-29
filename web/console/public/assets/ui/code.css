@@ -89,14 +89,14 @@ button.code-line-number { cursor: pointer; }
    header on the canvas; State=Folded, which a file its reader viewed has too, is the header alone. What the page pins
    above it (--diff-pinned-height) stays above its header, and above the card brought into view. */
 .diff-card { overflow: clip; scroll-margin-top: var(--diff-pinned-height, var(--space-16)); }
-.diff-card-header { position: sticky; top: calc(var(--sticky-top) + var(--diff-pinned-height, 0px)); z-index: var(--layer-part-header); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+.diff-card-header { position: sticky; top: calc(var(--inset-top) + var(--diff-pinned-height, 0px)); z-index: var(--layer-part-header); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
 .diff-card:hover > .diff-card-header { background: var(--color-bg-canvas); }
 /* What takes the focus in a card comes into view under its header, not behind it. */
 .diff-card > :not(.diff-card-header) :is(a, button, input, summary, textarea) { scroll-margin-top: calc(var(--diff-pinned-height, 0px) + 52px + var(--space-8)); }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
 .diff-card-header > label { flex: none; font: var(--text-small-regular); }
 /* On a phone the header's controls go under the file's path, which they would push out. */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .diff-card-header { flex-wrap: wrap; }
   .diff-card-path { flex: 1 1 50%; }
   .diff-card-spacer { display: none; }

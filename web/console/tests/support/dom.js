@@ -193,6 +193,8 @@ class Element extends Listening {
     const { left, top, offsetWidth: width, offsetHeight: height } = this;
     return { left, top, width, height, right: left + width, bottom: top + height };
   }
+  // getClientRects are its boxes: none while it, or what holds it, is hidden.
+  getClientRects() { return this.closest("[hidden]") ? [] : [this.getBoundingClientRect()]; }
   get open() { return this.hasAttribute("open"); }
   set open(isOpen) { if (isOpen) this.setAttribute("open", ""); else this.removeAttribute("open"); }
   showModal() {

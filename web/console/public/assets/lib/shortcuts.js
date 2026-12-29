@@ -10,13 +10,13 @@ export const paneKey = (e, onMac = mac()) => (e.key || "").toLowerCase() === "j"
 export const paneKeyName = (onMac = mac()) => (onMac ? "⌘J" : "Ctrl+J");
 export const paneKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
 
-// togglePane answers key event e when it is the pane's shortcut, pressed once, on a page that shows the pane's toggle:
-// it opens or closes the pane with setOpen, and closing from inside the pane hands the focus to the toggle, which
+// togglePane answers key event e when it is the pane's shortcut, pressed once, on a page that shows toggle, one of the
+// pane's: it opens or closes the pane with setOpen, and closing from inside the pane hands the focus to the toggle, which
 // stays on screen. Any other event is left to the page and the browser.
 export function togglePane(e, toggle, pane, setOpen, onMac = mac()) {
-  if (e.repeat || !paneKey(e, onMac) || toggle.hidden || !toggle.isConnected) return;
+  if (e.repeat || !paneKey(e, onMac) || !toggle) return;
   e.preventDefault();
-  const within = !pane.hidden && pane.contains(toggle.ownerDocument.activeElement);
+  const within = !pane.hidden && pane.contains(pane.ownerDocument.activeElement);
   setOpen(pane.hidden);
   if (within) toggle.focus();
 }

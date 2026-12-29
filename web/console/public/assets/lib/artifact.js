@@ -24,8 +24,8 @@ import { card, cardNote, cardSection, emptyCard, fact, factsOf, failure, listOf,
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { pill, statusDisc, statusWord } from "./ui/status.js";
 
-// artifactItem is artifact a as a sub item of the section Artifacts (lib/sections.js): it opens the artifact's page.
-export const artifactItem = (org, a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" });
+// artifactItem is artifact a as one of the section Artifacts (lib/sections.js).
+export const artifactItem = (org, a) => ({ key: a.id, title: a.title, href: artifactHref(org, a), updatedAt: a.updatedAt });
 
 // reading is the read of the artifact the page shows, and whether the viewer reads its repository, which its subject
 // starts and its body takes, so the two make one call each: { key, read, repo }.
@@ -233,7 +233,7 @@ export async function showArtifact(org, main, can, id) {
   }
   const repo = await reads.repo;
   const orgCrumb = { label: org.name, href: base + org.slug };
-  recrumb(main, repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug },
+  recrumb(main, repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug, code: true },
     { label: "Artifacts", href: base + org.slug + "/" + repo.slug + "/artifacts" }, { label: a.title }]
     : [orgCrumb, { label: "Artifacts", href: base + org.slug + "/artifacts" }, { label: a.title }]);
   const visitor = visiting(org);

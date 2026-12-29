@@ -183,6 +183,15 @@ test("what is open goes on from what its page drew in its button's place", () =>
   assert.equal(sort.getAttribute("aria-expanded"), "false", "nothing is open");
 });
 
+test("what is open closes as the window's new width hides its button, and stays by one that shows", () => {
+  sort.click();
+  fire(window, "resize");
+  assert.ok(shown());
+  sort.hidden = true;
+  fire(window, "resize");
+  assert.equal(shown(), null);
+});
+
 test("a menu that opens on a hover does so without the focus, and closes once the mouse left", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const more = menuButton(secondaryButton("More"), () => [menuItem("Rename")], { hover: true });
@@ -202,6 +211,12 @@ test("a menu that opens on a hover does so without the focus, and closes once th
   fire(shown(), "pointerover");
   t.mock.timers.tick(300);
   assert.ok(shown(), "the mouse came back in time");
+  fire(after, "pointerover");
+  t.mock.timers.tick(200);
+  assert.equal(shown(), null);
+  rest();
+  after.focus();
+  assert.ok(shown(), "the mouse still rests on it, wherever the focus goes");
   fire(after, "pointerover");
   t.mock.timers.tick(200);
   assert.equal(shown(), null);

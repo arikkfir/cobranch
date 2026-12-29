@@ -68,7 +68,7 @@ async function showAccount(main, createdToken = null) {
 function profile(refresh) {
   const email = me.emails && me.emails.length ? me.emails[0].email : "";
   const member = orgs.length ? orgs.map((o) => o.name).join(", ") : "No organization yet";
-  return card({ title: "Profile", actions: secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }) },
+  return card({ title: "Profile", actions: secondaryButton("Sign out", { size: "xs", glyph: "log-out", onclick: signOut }) },
     factsOf(fact("Name", [personAvatar(me.displayName), me.displayName]), email ? fact("Email", email) : null,
       fact("Username", valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
       fact("Member of", member)));
@@ -120,7 +120,7 @@ function appsCard(apps, refresh, fail) {
   const row = (a) => tableRow([cell(cellLines(a.app.name, appFrom(a)), { wide: true }), cell(cellLines(accessWords[a.access] || a.access, appReach(a, orgNames))),
     mutedCell(ago(a.createdAt)), mutedCell(a.lastUsedAt ? ago(a.lastUsedAt) : "never"),
     actionsCell(ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) }))]);
-  return card({ title: "Connected apps", meta: apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null },
+  return card({ id: "connected-apps", title: "Connected apps", meta: apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null },
     apps.length ? table("Connected apps", ["App", "Access", "Approved", "Last acted", actionsColumn], tableBody(apps.map(row)))
       : emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time."));
 }
@@ -132,7 +132,7 @@ function keysCard(keys, refresh, fail) {
     () => api("DELETE", "/me/ssh-keys/" + k.id).then(() => refresh()));
   const row = (k) => tableRow([cell(k.name, { wide: true }), codeCell(k.fingerprint), mutedCell(ago(k.createdAt)),
     actionsCell(iconButton("x", "Delete " + k.name, { title: "Delete", onclick: () => remove(k).catch(fail) }))]);
-  return card({ title: "SSH keys", meta: keys.length === 1 ? "1 key" : keys.length + " keys", actions: secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }) },
+  return card({ id: "ssh-keys", title: "SSH keys", meta: keys.length === 1 ? "1 key" : keys.length + " keys", actions: secondaryButton("Add key", { size: "xs", glyph: "plus", onclick: () => addKey(refresh) }) },
     keys.length ? table("SSH keys", ["Key", "Fingerprint", "Added", actionsColumn], tableBody(keys.map(row)))
       : emptyState("key-round", "No SSH keys", "An SSH key acts as you over SSH, with everything your roles give: Git signs in with it instead of a password."));
 }

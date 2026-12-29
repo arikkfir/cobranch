@@ -2,9 +2,10 @@
    the same variants and states, drawn from the tokens in tokens.css alone, so both themes follow; the few sizes a
    component keeps as its own in Figma are custom properties on it. A page
    composes these classes and styles no component of its own; a component changes in Figma first, then here, and the
-   change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component; the app
-   shell's own components (App/*, Nav item, Nav/Sub item) are the shell's. The page /help/components draws
-   every one of these, and each component in the Figma file names its class here and links this file. */
+   change reaches every page (docs/cobranch/designs/design-system.mdx). Each block names its Figma component. A family
+   that has moved to Flow, such as the island's, has a stylesheet of its own in ui/, and the app shell's own components
+   (App/Page progress, App/Conversation pane) are in lib/shell.css. The page /help/components draws every one of these,
+   and each component in the Figma file names its class here and links this file. */
 
 /* --fill-bg: what fills a chip, a neutral pill, a person's avatar or a hovered button on a ground that is tinted itself, a
    hovered row's or a footer's, which would hide the fill it has elsewhere. Such a ground sets it to bg/surface beside its
@@ -48,7 +49,7 @@
 
 /* Subject line: an issue's subject line, one line of inline Markdown, at the size of wherever it shows (lib/subjectline.js).
    Its code is in the Code style of its Size, on bg/sunken, as Inline code is: Code/Regular, Code heading/Medium in .subject-line-large
-   (an issue's header) and Code small/Regular in .subject-line-small (the sidebar, the activity, a branch's issue). Bold is a
+   (an issue's header) and Code small/Regular in .subject-line-small (the activity, a branch's issue). Bold is a
    weight heavier. */
 .subject-line code { padding: 0 var(--space-4); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-sunken)); font: var(--text-code-regular); }
 .subject-line-large code { font: var(--text-code-heading-medium); }
@@ -183,7 +184,7 @@ a.row-branch:hover { text-decoration: underline; }
    they are. Its grip stays in view as the page scrolls, in border/strong, and in border/focus while hovered or dragged. */
 .resize-handle { width: var(--space-24); cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .resize-handle:focus-visible { outline: none; box-shadow: none; }
-.resize-handle-grip { position: sticky; top: calc(var(--sticky-top) + var(--app-content-padding) + 50vh); display: block; width: var(--space-4); height: var(--space-32); margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
+.resize-handle-grip { position: sticky; top: calc(var(--inset-top) + var(--app-content-padding) + 50vh); display: block; width: var(--space-4); height: var(--space-32); margin: 0 auto; border-radius: var(--radius-full); background: var(--color-border-strong); }
 :is(.resize-handle:hover, .resize-handle-dragged) > .resize-handle-grip { background: var(--color-border-focus); }
 .resize-handle:focus-visible > .resize-handle-grip { box-shadow: var(--shadow-focus-ring); }
 
@@ -192,6 +193,6 @@ a.row-branch:hover { text-decoration: underline; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); min-width: 0; }
 .filters-search { flex: 1 1 200px; max-width: 320px; margin-right: auto; }
 .filters-count { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .filters-search { flex-basis: 100%; max-width: none; }
 }

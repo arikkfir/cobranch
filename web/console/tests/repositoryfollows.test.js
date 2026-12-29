@@ -4,41 +4,9 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import "./support/dom.js";
 
-// Element is as much of a DOM element as the shell and the repository's pages use to draw.
-class Element {
-  constructor(tagName) {
-    Object.assign(this, { tagName: tagName.toUpperCase(), nodeName: tagName.toUpperCase(), nodeType: 1, className: "", innerHTML: "", textContent: "", value: "", childNodes: [], attributes: new Map(),
-      dataset: {}, ownerDocument: globalThis.document, style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {}, toggle() {}, contains: () => false } });
-  }
-  get children() { return this.childNodes.filter((c) => c instanceof Element); }
-  get childElementCount() { return this.children.length; }
-  get lastElementChild() { return this.children.at(-1) || null; }
-  get isConnected() { return this === document.body || !!this.parentNode?.isConnected; }
-  setAttribute(k, v) { this.attributes.set(k, String(v)); }
-  getAttribute(k) { return this.attributes.get(k) ?? null; }
-  removeAttribute(k) { this.attributes.delete(k); }
-  addEventListener() {}
-  scrollTo() {}
-  append(...children) { for (const c of children) { if (c instanceof Element) { c.remove(); c.parentNode = this; } this.childNodes.push(c); } }
-  after() {}
-  replaceChildren(...children) { this.children.forEach((c) => c.remove()); this.childNodes = []; this.append(...children); }
-  remove() { if (this.parentNode) this.parentNode.childNodes = this.parentNode.childNodes.filter((c) => c !== this); this.parentNode = null; }
-  // querySelector finds the descendant whose classes hold the last class its selector names.
-  querySelector(selector) {
-    const name = selector.split(".").pop();
-    for (const c of this.children) {
-      const found = c.className.split(" ").includes(name) ? c : c.querySelector(selector);
-      if (found) return found;
-    }
-    return null;
-  }
-  querySelectorAll() { return []; }
-}
-
-globalThis.document = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], createTextNode: (text) => text };
-Object.assign(document, { createElement: (tag) => new Element(tag), createElementNS: (_, tag) => new Element(tag), documentElement: new Element("html"), body: new Element("body"), head: new Element("head") });
-const app = new Element("div");
+const app = document.createElement("div");
 document.getElementById = (id) => id === "app" ? app : null;
 document.body.append(app);
 globalThis.window = globalThis;
@@ -116,7 +84,7 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "read", []);
   const follower = () => waits.find((w) => w.path === list);
   // The last heading is this page's: the pages shown before it are still there, since nothing here observes a page drawing.
-  const count = app.querySelector(".app-content").children.findLast((el) => el.className === "app-page-heading").querySelector(".page-header-line")
+  const count = app.querySelector(".app-content").children.findLast((el) => el.classList.contains("app-page-heading")).querySelector(".page-header-line")
     .children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
   assert.ok(await within(follower), "the page doesn't follow the mirrors");
   assert.equal(count.hidden, true);

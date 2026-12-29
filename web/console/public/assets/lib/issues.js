@@ -103,22 +103,22 @@ export const progressMeter = (progress, words = progressWords(progress), attrs =
 const closedStatuses = ["delivered", "canceled", "duplicate"];
 // openFilter is the API's filter of the issues still open: those in no status that closes one.
 export const openFilter = { conditions: [{ property: "status", operator: "none_of", values: closedStatuses }] };
-// sidebarClosedStatuses are the statuses whose issues the sidebar lists after the open ones. Merged is one of them
+// doneStatuses are the statuses whose issues the island's Issues menu lists after the open ones. Merged is one of them
 // there, unlike in the lists: its work is done, and only its delivery is to come.
-const sidebarClosedStatuses = ["merged", ...closedStatuses];
-// sidebarIssuePaths are the API's paths of the issues the sidebar's Issues picks from: the newest five that it counts
-// as open, then those the viewer opened last, by the numbers that visited holds, when it holds any. A key that is no
-// issue's number is left out.
-export function sidebarIssuePaths(org, visited) {
-  const newest = issuesPath(org, { filter: { conditions: [{ property: "status", operator: "none_of", values: sidebarClosedStatuses }] }, limit: "5" });
+const doneStatuses = ["merged", ...closedStatuses];
+// latestIssuePaths are the API's paths of the issues that menu picks its latest from: the five it counts as open that
+// changed last, a list that so changes with any of them, then those the viewer opened last, by the numbers that visited
+// holds, when it holds any. A key that is no issue's number is left out.
+export function latestIssuePaths(org, visited) {
+  const newest = issuesPath(org, { filter: { conditions: [{ property: "status", operator: "none_of", values: doneStatuses }] }, sort: "-updated", limit: "5" });
   const numbers = visited.filter((key) => /^[1-9][0-9]{0,9}$/.test(key) && Number(key) < 2 ** 31);
   if (!numbers.length) return [newest];
   return [newest, issuesPath(org, { filter: { conditions: [{ property: "identifier", operator: "any_of", values: numbers }] }, limit: String(numbers.length) })];
 }
-// sidebarIssueOrder orders the sidebar's issues, each with its status and the time it last changed (updatedAt): the
-// open ones first, then the one that changed last.
-export function sidebarIssueOrder(a, b) {
-  const closed = (i) => (sidebarClosedStatuses.includes(i.status) ? 1 : 0);
+// latestIssueOrder orders them, each with its status and the time it last changed (updatedAt): the open ones first, then
+// the one that changed last.
+export function latestIssueOrder(a, b) {
+  const closed = (i) => (doneStatuses.includes(i.status) ? 1 : 0);
   const changedAt = (i) => Date.parse(i.updatedAt) || 0;
   return closed(a) - closed(b) || changedAt(b) - changedAt(a);
 }

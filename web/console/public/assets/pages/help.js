@@ -29,7 +29,7 @@ import { pill } from "../lib/ui/status.js";
 // brand's marks, in the Figma file's order and under its names, so a reviewer holds the page beside the Figma file's
 // Components page, in either theme, and a designer finds which code a component is. A family with builders (lib/ui/) is
 // drawn by them, in each state the file draws; the others by their classes alone (components.css), until their slice.
-// What differs from Figma is a bug here or in the file. Today's shell (lib/shell.css) is drawn around the page, not on it.
+// What differs from Figma is a bug here or in the file. The conversation pane (lib/shell.css) is drawn around the page, not on it.
 
 export const view = (rest) => ({ components: "help.components" })[rest[0]] || "help";
 export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help", href: base + "help" }, { label: "Components" }] : [{ label: "Help" }];
@@ -71,7 +71,7 @@ const everyState = (build, staysOn) => [...heldStates(build), staysOn ? build({ 
 
 function components() {
   return [h("h1", { class: "display-title" }, "Components"),
-    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both. The sidebar and the top bar are drawn around this page; what takes their place is under Island and after it."),
+    h("p", { class: "muted-paragraph" }, "Every component of the Console, and the brand's marks, as the design system's Figma files draw them. Buttons, links, choices, options and fields hold each of their states; hover any other control to see its hover state and Tab to it to see its focus ring. The theme's segmented control, under Choices, switches it, to compare both."),
     brand(), actions(), choices(), options(), statusSpecimens(section, grid), fields(), sentences(), tabs(), shellSpecimens(section), overlaySpecimens(section, grid), containerSpecimens(section), dataSpecimens(section), codeSpecimens(section), conversationSpecimens(section), patterns()].flat();
 }
 

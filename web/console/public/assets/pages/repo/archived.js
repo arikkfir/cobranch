@@ -67,7 +67,7 @@ async function archivedBranch(ctx, id) {
     return [emptyCard("archive", "No such archived branch", "This repository has no archived branch at this address.",
       secondaryButton("Archived branches", { size: "m", href: ctx.root + "?state=archived", "data-nav": "" }), { titleTag: "h1" })];
   }
-  ctx.nameCrumb({ label: b.name, copyButton: copyBranchName(b.name) });
+  ctx.nameCrumb({ label: b.name, code: true, copyButton: copyBranchName(b.name) });
   // A branch archived unmerged while the repository had no main has no changes to show.
   const changes = b.merged || !!b.base;
   const tab = changes || tabShown() !== "changes" ? tabShown() : "";

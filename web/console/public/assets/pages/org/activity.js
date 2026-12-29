@@ -16,8 +16,8 @@ import { card, cardNote, emptyState, eventRow, eventsOf, listOf, listRow, rowAsi
 import { unclaimedAvatar } from "../../lib/ui/people.js";
 import { pill } from "../../lib/ui/status.js";
 
-// nav puts Activity in the sidebar beside Overview.
-export const nav = { label: "Activity", order: 5, icon: "activity" };
+// nav puts Activity in the menu of the organization's name.
+export const nav = { label: "Activity", order: 5, icon: "history", inMenu: "always" };
 // allowed keeps the activity to members: a visitor reads no agent, task or member.
 export const allowed = (can) => can("org.read");
 export const crumbs = [{ label: "Activity" }];

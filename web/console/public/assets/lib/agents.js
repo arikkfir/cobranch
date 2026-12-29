@@ -1,7 +1,6 @@
 // The agents of an organization, whom its pages tell from people, name and describe (lib/state.js agents). This is
-// their one reader. They stay current two ways: a page of the organization reads them again before it draws
-// (lib/organization.js), one request a move, and the sidebar's Agents, which lists them, reads them again whenever they
-// change while a page shows, with the request it holds for them anyway.
+// their one reader. A page of the organization reads them again before it draws (lib/organization.js), one request a move,
+// and so does the island's Agents each time its menu opens.
 
 import { readTagged } from "./live.js";
 import { setAgents } from "./state.js";

@@ -147,7 +147,7 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   const list = chat && d.files.length ? filesCard(d, cards, marks, threads) : null;
   const progress = marks && d.files.length ? viewedProgress(d.files, marks) : null;
   const shown = list && (marks || threads) ? shownFiles(d.files, marks, threads, cards, list) : null;
-  // With Viewed marks, the stats row stays pinned under the top bar, its Viewed meter along its bottom (diff.css).
+  // With Viewed marks, the stats row stays pinned under the island, its Viewed meter along its bottom (diff.css).
   const stats = h("div", { class: progress ? "diff-stats diff-stats-pinned" : "diff-stats" },
     h("span", {}, files ? plural(files, "file") + " changed" : "No files changed"),
     files ? diffStat(d.additions, d.deletions) : null,

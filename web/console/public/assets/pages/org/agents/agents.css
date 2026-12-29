@@ -50,7 +50,7 @@
    it. */
 .task-head { display: grid; gap: var(--space-16); min-width: 0; }
 .task-terminal { overflow: clip; scroll-margin-bottom: var(--app-content-padding, 0px); }
-.task-terminal-header { position: sticky; top: var(--sticky-top); z-index: var(--layer-part); background: var(--color-bg-surface); }
+.task-terminal-header { position: sticky; top: var(--inset-top); z-index: var(--layer-part); background: var(--color-bg-surface); }
 
 /* What a task spent (Spend): a Meter of it against the cap, over its counts. */
 .task-spend { padding: var(--space-8) var(--space-16); }

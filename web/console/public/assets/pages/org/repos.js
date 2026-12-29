@@ -1,6 +1,7 @@
 import { h } from "../../lib/dom.js";
 import { plural, since } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
+import { leadsTo } from "../../lib/island.js";
 import { pageHeading } from "../../lib/layout.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
@@ -9,10 +10,12 @@ import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard, notice } from "../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
+import { menuDivider, menuItem } from "../../lib/ui/overlay.js";
+import { latestRepository } from "../../lib/ui/shell.js";
 import { statusWord } from "../../lib/ui/status.js";
 
-// mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its sidebar dot say it:
-// the word, the icon and the tone; one without pipelines has no dot.
+// mainStatuses are how a repository's main stands by the annotations on its head, as its Status and its row in the island's menu say it:
+// the word, the icon and the tone.
 export const mainStatuses = {
   failing: { word: "Failing", icon: "circle-x", tone: "danger" },
   running: { word: "Running", icon: "loader-circle", tone: "info" },
@@ -20,24 +23,33 @@ export const mainStatuses = {
   none: { word: "No pipelines", icon: "circle-dashed", tone: "neutral" },
 };
 
-// nav puts Repositories in the sidebar, with the repositories the viewer may read under it in alphabetical order, ten of
-// them around the one the page shows, each with main's status as its dot, and follows them.
-export const nav = { label: "Repositories", order: 20, icon: "folder-git-2", windowItemCount: 10,
-  items: ({ org }) => readTagged(reposPath(org)).then(({ data: d, tag }) => ({ whole: true, count: d.repositories.length,
-    items: [...d.repositories].sort((a, b) => a.slug.localeCompare(b.slug)).map((r) => repoItem(org, r)), follow: [[reposPath(org), tag]] })) };
+// nav is the island's Repositories, whose menu holds those the viewer may read, all of them, by name, each with who may
+// read it and how it stands, and New repository for a viewer holding repos.create. It follows them.
+export const nav = { label: "Repositories", order: 20, icon: "folder-git-2", shownCount: Infinity,
+  items: ({ org }) => readTagged(reposPath(org)).then(({ data: d, tag }) => ({ whole: true, follow: [reposPath(org), tag],
+    items: [...d.repositories].sort((a, b) => a.slug.localeCompare(b.slug)).map((r) => repoItem(org, r)) })),
+  rows: ({ org, can, href, read, latest }) => [
+    menuItem("All repositories", { glyph: "layout-dashboard", tail: read?.items.length || null, ...leadsTo(href, { exact: true }) }), menuDivider(),
+    latest((r) => latestRepository(r.key, { glyph: r.icon, visibility: r.visibility, tail: standsTail(r), ...leadsTo(r.href) }), { nothing: "No repository yet." }),
+    can("repos.create") ? [menuDivider(), menuItem("New repository", { glyph: "plus", ...leadsTo(base + org.slug + "/new") })] : null] };
 
-// repoItem is repository r as a sub item of the sidebar's Repositories: its icon, the one its organization's default
-// model picked from its README, or else a folder; main's status as its dot, which pulses while the repository is working; and its visibility as a small icon
-// after the dot, which its title says in words. A working repository whose main has no status shows the dot of a run.
-export function repoItem(org, r) {
-  const main = mainStatuses[r.summary?.mainStatus] || mainStatuses.none;
-  const working = !!r.summary?.working;
-  const dot = main !== mainStatuses.none ? main.tone : working ? mainStatuses.running.tone : null;
-  const labels = [main !== mainStatuses.none ? "main " + main.word.toLowerCase() : "", working ? "a job or delivery running" : ""].filter(Boolean);
-  const visibility = visibilities[r.visibility];
-  return { key: r.slug, label: r.slug, href: base + org.slug + "/" + r.slug, code: true, icon: r.summary?.icon || "folder-git-2",
-    badge: visibilityIcon(r.visibility), badgeLabel: visibility ? visibility.name : null, title: visibility ? r.slug + " · " + visibility.name : r.slug,
-    dot, dotLabel: labels.join(", ") || null, pulsing: working };
+// repoItem is repository r as one of the section Repositories (lib/sections.js): its icon, the one its organization's
+// default model picked from its README, or else a folder; who may read it, an icon and its word; and what its summary says
+// of how it stands (standsTail).
+export const repoItem = (org, r) => ({ key: r.slug, href: base + org.slug + "/" + r.slug, icon: r.summary?.icon || "folder-git-2",
+  visibility: [visibilityIcon(r.visibility), visibilities[r.visibility].name], mainStatus: r.summary?.mainStatus, working: !!r.summary?.working, lastPushAt: r.summary?.lastPushAt, createdAt: r.createdAt });
+
+// quietMillis is how long after its last push, or after it was made while it has none, a repository with no status counts
+// as quiet.
+const quietMillis = 7 * 24 * 3600 * 1000;
+// standsTail is how a repository stands at the end of its row, by what matters most of it: that its main fails, that a job
+// or a delivery of any of its branches runs, that its main passes, or that nobody pushed to it lately.
+export function standsTail({ mainStatus, working, lastPushAt, createdAt }) {
+  const says = (status, words) => statusWord(mainStatuses[status].tone, mainStatuses[status].icon, words, { size: "s" });
+  if (mainStatus === "failing") return says("failing", "main failing");
+  if (working || mainStatus === "running") return says("running", "running");
+  if (mainStatus === "passing") return says("passing", "main passing");
+  return Date.now() - Date.parse(lastPushAt ?? createdAt) < quietMillis ? null : "quiet";
 }
 
 // reposPath is the API's path of the organization's repositories.

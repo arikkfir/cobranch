@@ -631,11 +631,11 @@ export async function conversation(s, signal) {
   return el;
 }
 
-// noConversation is what the pane shows while a subject has no conversation, or its conversation no threads yet: B's Empty
-// state, naming the subject, with what would start one.
+// noConversation is what the pane shows while a subject's conversation has no threads yet: B's Empty state, naming the
+// subject, with what would start one.
 export const noConversation = (s) => emptyState("sparkles",
-  s.chat && s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
-  s.chat ? s.none : "The Console's own pages have none; every page of an organization has one.");
+  s.title ? ["There's no conversation " + (s.asks ? "with " : "about "), h(s.code ? "code" : "span", {}, s.title), " yet"] : "There's no conversation here yet",
+  s.none);
 
 // conversationGone is what the pane shows of a conversation that the API doesn't answer: its subject went, or its viewer
 // can't see it any more.

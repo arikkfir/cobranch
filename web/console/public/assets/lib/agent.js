@@ -69,8 +69,8 @@ export const retiredWord = (a) => a.retiredAt ? statusWord("neutral", "archive",
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
 // agentCrumbs are the breadcrumbs after the organization's that lead to the page of the agent of id, by its name.
 export const agentCrumbs = (org, id, name) => [{ label: "Agents", href: base + org.slug + "/agents" }, { label: name, href: agentPage(org, id) }];
-// agentItem is agent a as a sub item of the section Agents (lib/sections.js): it opens the agent's page.
-export const agentItem = (org, a) => ({ key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
+// agentItem is agent a as one of the section Agents (lib/sections.js).
+export const agentItem = (org, a) => ({ key: a.id, name: a.name, href: agentPage(org, a.id) });
 
 // agentCell is the cell of a table that names agent a of org: its avatar beside its name over line, all a link to its
 // page that opens its card. state is its avatar's, on a page that shows who works.

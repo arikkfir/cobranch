@@ -75,14 +75,14 @@ The root of an installation becomes a page for everyone, signed in or not: the r
 <Flow
   id="fig-screen"
   title="The screen: a list, not a dashboard"
-  label="The home page under the top bar. For a signed-out visitor, a one-line introduction, with Sign in in the top bar. Then the section Your repositories, shown only when the viewer has any: rows of organization slash repository, description, visibility tag and when it was last pushed. Then the section Public repositories with the same rows and a Show more button."
+  label="The home page under the island. For a signed-out visitor, a one-line introduction, with Sign in on the island. Then the section Your repositories, shown only when the viewer has any: rows of organization slash repository, description, visibility tag and when it was last pushed. Then the section Public repositories with the same rows and a Show more button."
   groups={[
       { x: 8, y: 8, w: 744, h: 332, label: 'cobranch.app/' },
       { x: 24, y: 104, w: 712, h: 104, label: 'Your repositories', tone: 'accent' },
       { x: 24, y: 220, w: 712, h: 108, label: 'Public repositories', tone: 'success' },
     ]}
   nodes={[
-      { id: 'top', x: 24, y: 36, w: 712, h: 24, title: 'Top bar: Home · Sign in or your avatar' },
+      { id: 'top', x: 24, y: 36, w: 712, h: 24, title: 'Island: Home · Sign in or your avatar' },
       { id: 'intro', x: 24, y: 68, w: 712, h: 28, title: 'Signed out only: “Cobranch hosts code, CI, delivery and review in one place.”' },
       { id: 'y1', x: 40, y: 132, w: 680, h: 28, title: 'acme / api · The public API · Private · pushed 2 hours ago' },
       { id: 'y2', x: 40, y: 168, w: 680, h: 28, title: 'acme / website · Marketing site · Public · pushed yesterday' },
@@ -93,14 +93,14 @@ The root of an installation becomes a page for everyone, signed in or not: the r
   A sketch of the layout; the Figma screens are the source for how it looks.
 </Flow>
 
-- **Signed out:** one line saying what Cobranch is, under the top bar's Sign in. No marketing page: cobranch.dev is that.
+- **Signed out:** one line saying what Cobranch is, under the island's Sign in. No marketing page: cobranch.dev is that.
 - **Signed in, member of nothing:** the links to create or ask to join an organization (today's welcome page, which stays at `/new`), above the public repositories.
 - **Nothing to show:** an empty state per group; a signed-out visitor of an installation with nothing public is asked to sign in.
 - **12 rows per group**, then Show more.
 - **A row** names the repository as `organization/repository`, each part a link to its page, over its description, with its visibility tag and its last push.
-- **The shell** is every page's: a member keeps the sidebar of the organization they opened last, a viewer in none has the link to create or join one there, and a signed-out visitor has the mark alone.
+- **The shell** is every page's: a member keeps the island of the organization they opened last. Whoever is in none has Home alone on it, under the name Cobranch, whose menu creates or joins an organization, and a signed-out visitor has Sign in.
 - **In Figma:** Home · Visitor, Home · Member, Home · Member of nothing and Home · Empty, light and dark, on the [design system](./design-system.mdx)'s Screens page.
-- **Getting here:** the Cobranch mark, at the top of the sidebar, opens the root. A member who opens the root lands here rather than in the organization they last used; the organization switcher is unchanged.
+- **Getting here:** the Cobranch mark, at the start of the island, opens the root. A member who opens the root lands here rather than in the organization they last used; the organization switcher is unchanged.
 
 ## The read
 

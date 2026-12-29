@@ -1,13 +1,12 @@
 // The conversation pane (App/Conversation pane): one pane on the right of every page in the shell, opened and closed
-// from the top bar, whose subject follows the page, or stays while the viewer pins it. A page's module names its
+// from the island, or a phone's header, whose subject follows the page, or stays while the viewer pins it. A page's module names its
 // subject with its subject export (lib/organization.js, lib/repository.js), and without one the frame gives it its
 // organization's or its repository's. The pane draws a subject's conversation (lib/chat.js) only while it is open,
 // and keeps following it, live, while the viewer moves between pages of the same subject.
 //
 // A subject is { key, title, code, scope, chat, post, moderate, ask, pin, asks, placeholder, gone, at, note }: two pages whose
 // subjects have the same key share the conversation the pane shows; title names it in the header, in code type when
-// code is set, and scope says under it who sees it. chat is the REST API's path of its conversation, or null for a
-// page that has none; post and moderate are what the viewer may do there, and ask whether they may ask the
+// code is set, and scope says under it who sees it. chat is the REST API's path of its conversation; post and moderate are what the viewer may do there, and ask whether they may ask the
 // organization's agents there (the page's agents.assign, unless the subject says); pin false leaves the header without
 // its mode menu, for a subject the viewer may not pin (a visitor's); asks is the agent of an agent's
 // conversation, whose name heads the pane and which every thread asks; placeholder is the composer's text; gone shows
@@ -15,13 +14,12 @@
 // says, under the pane's empty state, what would start the subject's conversation; note, for a viewer who may not post,
 // says in the composer's place who may (a visitor's).
 
-import { conversation, noConversation } from "./chat.js";
+import { conversation } from "./chat.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { paneKeyARIA, paneKeyName, togglePane } from "./shortcuts.js";
 import { iconButton } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
-import { conversationEmpty, conversationMessages } from "./ui/conversation.js";
 import { menuButton, menuItem } from "./ui/overlay.js";
 
 const openKey = "cobranch.pane";
@@ -32,24 +30,36 @@ let page = null; // the subject of the page on screen, which Following shows
 let pageSubject = null; // what converse was last given, which converseOn returns to
 let pinned = false; // whether it stays on its subject while the viewer moves to another page's
 let drawn = null; // { key, stop, el } of the conversation drawn, while the pane is open: el is it, once it is read
+let isAbsent = false; // whether the page has none
 let draft = null; // the text compose leaves for the composer of the page's conversation, until the pane draws it
 const pane = h("aside", { class: "app-pane", "aria-label": "Conversation", hidden: !opened() });
-const toggle = iconButton("message-square", "Conversation", { type: "outlined", size: 32, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(opened()), onclick: () => setOpen(pane.hidden) });
+const toggles = []; // the buttons that open and close it, in step: one for each part of the shell that has it (paneToggle)
 
-// The pane's shortcut opens and closes it from anywhere on a page that has one, its own composer included.
-addEventListener("keydown", (e) => togglePane(e, toggle, pane, setOpen));
+// The pane's shortcut opens and closes it from anywhere on a page that has one, its own composer included. The toggle that
+// shows is the island's, or the phone's header's.
+addEventListener("keydown", (e) => togglePane(e, toggles.find((toggle) => toggle.getClientRects().length), pane, setOpen));
 
-// paneElement and paneToggle are the pane and the top bar's button that opens and closes it, which the shell places.
+// paneElement is the pane, and paneToggle a button that opens and closes it, one for each part of the shell that has it.
 export const paneElement = () => pane;
-export const paneToggle = () => toggle;
+export function paneToggle() {
+  const toggle = iconButton("message-square", "Conversation", { size: 36, title: `Conversation (${paneKeyName()})`, "aria-keyshortcuts": paneKeyARIA(), "aria-pressed": String(!pane.hidden), onclick: () => setOpen(pane.hidden) });
+  toggles.push(toggle);
+  return toggle;
+}
 
 // setOpen opens or closes the pane, which this browser remembers for the next page it loads.
 export function setOpen(open) {
   pane.hidden = !open;
-  toggle.setAttribute("aria-pressed", String(open));
+  toggles.forEach((toggle) => toggle.setAttribute("aria-pressed", String(open)));
   try { localStorage.setItem(openKey, open ? "open" : "closed"); } catch { /* a convenience */ }
   if (open) draw();
   else stop();
+}
+
+// closeOverPage closes the pane where it covers the page whole, as on a phone (lib/shell.css): what a move there shows would
+// change behind it.
+export function closeOverPage() {
+  if (!pane.hidden && matchMedia("(max-width: 767px)").matches) setOpen(false);
 }
 
 const stop = () => {
@@ -63,14 +73,14 @@ export const leave = () => stop();
 
 let given = 0; // numbers the subjects pages give, so that one a page works out late never replaces a later page's
 
-// absent leaves a page without the pane, as a visitor's page is but for a branch's or an issue's: the toggle and the
-// pane hide, and the pane forgets its subject, until a page gives it one; whether it was open stays as the viewer left
-// it.
+// absent leaves a page without the pane, as one of the Console's own is, or a visitor's but for a branch's or an issue's:
+// the toggles, which keep their room (ui/shell.css), and the pane hide until a page gives it a subject. Whether it was
+// open, and what it is pinned to, stay as the viewer left them.
 function absent() {
   stop();
-  page = shownSubject = null;
-  pinned = false;
-  toggle.hidden = pane.hidden = true;
+  page = null;
+  toggles.forEach((toggle) => { toggle.hidden = true; });
+  pane.hidden = isAbsent = true;
 }
 
 // converse gives the pane the page's subject, or a promise of it, and whether the viewer may ask the organization's
@@ -95,13 +105,14 @@ function give(subject, ask) {
   Promise.resolve(subject).catch(() => null).then((p) => (p && p.ask === undefined ? { ...p, ask: !!ask } : p)).then((s) => {
     if (n !== given) return;
     if (!s) return absent();
-    if (toggle.hidden) {
-      toggle.hidden = false;
+    if (isAbsent) {
+      isAbsent = false;
+      toggles.forEach((toggle) => { toggle.hidden = false; });
       pane.hidden = !opened();
     }
     page = s;
     if (!pinned || !shownSubject) shownSubject = s;
-    if (s.chat && /^#(thread|message)-/.test(location.hash)) return openLinked();
+    if (/^#(thread|message)-/.test(location.hash)) return openLinked();
     if (!pane.hidden) draw();
     // A conversation drawn already forgets the message a link named, once the address names none.
     drawn?.el?.reveal();
@@ -140,10 +151,6 @@ function draw() {
   drawn = { key: s.key, stop: signal };
   const body = h("div", { class: "app-pane-body" });
   pane.replaceChildren(header(s), body);
-  if (!s.chat) {
-    draft = null;
-    return void body.append(conversationMessages(conversationEmpty(noConversation(s))));
-  }
   conversation(s, signal.signal).then((el) => {
     if (signal.signal.aborted) return;
     body.replaceWith(el);

@@ -7,14 +7,13 @@ import { states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { choicesButton, menu, menuDivider, menuGroup, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
-import { crumbTrail, island, islandMenu, latestAgent, latestFailed, latestIssue, latestLoading, latestRepository, menuSetting, organizationChoice, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, islandMenu, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneBar, phoneHeader } from "./ui/shell.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
-// latest is what a menu holds of its latest: rows, filled, or what stands in their place while they are "loading", once
-// they "failed" or where there is "nothing", which words say. readAgain is what Try again does.
-const latest = (state, rows, kind, words, readAgain) => ({ loading: latestLoading, failed: () => latestFailed("The " + kind + " didn’t load", readAgain), nothing: () => menuNote(words) })[state]?.() ?? rows();
-// lately is latest under the heading Lately, which nothing has none of.
-const lately = (state, ...reading) => (state === "nothing" ? latest(state, ...reading) : menuGroup("Lately", latest(state, ...reading)));
+// latest is what a menu holds of its latest of kind: rows, filled, or what stands in their place while they are "loading",
+// once they "failed" or where there is "nothing", which words say. readAgain is what Try again does.
+const latest = (state = "filled", rows, kind, nothing, readAgain, heading) => latestRows(kind, state === "filled" ? rows() : [], { heading, state: state === "nothing" ? "read" : state, nothing, readAgain });
+const lately = (...reading) => latest(...reading, "Lately");
 
 // issueRows, repositoryRows, agentRows and artifactRows are the rows of the places' menus: filled, unless state says
 // otherwise. first is what the first row, which leads to the place, takes.
@@ -80,6 +79,7 @@ const named = (state) => {
   return button;
 };
 const header = (held) => over(phoneHeader({ homeHref: "#", conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
+const visitor = { conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } };
 const phonePlaces = without("Artifacts");
 // bar is the Phone bar at currentHref, and with place, by its href, its menu open.
 function bar(currentHref, place) {
@@ -141,7 +141,7 @@ export const shellSpecimens = (section) => [
       ["Island organization", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus", "open"].map(named))]),
     over(inUse((held) => island({ homeHref: "#", conversation: conversation(), ...held }), places), { page: page() })),
   section("Island menu", "What a name on the island opens: a Menu, 12 under it. A place’s is centred on its name, 320 wide in every state, so that it stays where it is as it fills, and at most 480 high, where it scrolls. Its first row leads to the place. It shows its latest at once where it knows them, and says so while they load, when they fail and when there are none. The organization’s starts at its name, and the account’s ends at the avatar.",
-    [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestLoading() latestFailed()"], ["Of=Organization, Of=Account", "organizationChoice() menuSetting()"]],
+    [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows()"], ["Of=Organization, Of=Account", "organizationChoice() menuSetting()"]],
     states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))])),
   section("Crumbs", "Where the page stands, at its head under the island: each step a link to its page, and the last the page itself, in code type where its name is code. What a person copies often has its button after it. One line, where the last step is cut and its Tooltip gives it whole.",
     [["Crumbs", "crumbTrail()"]],
@@ -150,6 +150,7 @@ export const shellSpecimens = (section) => [
   section("Phone header and phone bar", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu.",
     [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"]],
     states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues / ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
-      ["A visitor", header({ conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } })], ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
+      ["A visitor", header(visitor)], ["A visitor, inside one", header({ ...visitor, parent: { name: "website", href: "#repositories" } })],
+      ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")],
       ["To use", over(phoneInUse(), { class: "specimens-phone", page: page() })])),
 ];
