@@ -105,6 +105,14 @@ export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, 
 // cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
 export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
 
+// settingsCard is a Settings card, one part of the settings: its title over a line on what it is about, with what can be done
+// here across from them, primary last, then its content, Sentences (lib/ui/forms.js), a Status sentence or a list, and at its foot a
+// word on what else there is to know, which may end in an action.
+export const settingsCard = ({ title, about, actions, foot, footAction }, ...content) => card({ class: "settings-card" },
+  h("header", { class: "settings-card-header" }, h("div", { class: "settings-card-text" }, h("h2", { class: "settings-card-title" }, title), about ? h("p", { class: "settings-card-about" }, about) : null),
+    [actions].flat().some(Boolean) ? h("div", { class: "settings-card-actions" }, actions) : null),
+  content, foot ? h("footer", { class: "settings-card-foot" }, h("p", {}, foot), footAction) : null);
+
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
 
