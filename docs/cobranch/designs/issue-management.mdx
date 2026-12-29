@@ -84,7 +84,7 @@ flowchart LR
 
 - **The subject line links nowhere.** A link in it renders as its text. The line is already part of a link, or of a row or card that a click [selects](#table).
 - **The API calls the field `status`.** It was `state` before slice 1, which renamed it in one step, with no period where both worked.
-- **The estimate is a size, not a number.** Sorting orders it XS to XL. Nothing sums it.
+- **The estimate is a size, not a number.** Sorting orders it XS to XL. Nothing sums it. The Console calls it Size, and the APIs keep the name `estimate`.
 
 ### The description
 
@@ -516,10 +516,11 @@ An issue with several labels shows in each of its label groups.
 - **Priority runs from Low to Urgent.** A descending sort lists the urgent issues first. Priority groups always start at Urgent.
 - **Newest first breaks every tie.** Issues without the sorted property come last, from either end.
 - **A board's columns don't come from the creator, nor from where the agent stands.** A board without a grouping takes its columns from the status.
-- **The Console's filter row** came in slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It holds a search box, a chip for each condition, and Filter, which adds a condition. A chip opens its condition: the property, the operator and the values. With two conditions or more, the row offers All of and Any of.
+- **The Console's filter** came in slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). A chip shows each condition, and Filter adds one. A chip opens its condition: the property, the operator and the values. With two conditions or more, Match says All or Any, and changes it. The search opens its field in the place of its icon.
+- **What the bar opens shows its effect at once,** behind the open panel. While nothing matches, the page says which condition to take away, and how many issues match without it.
 - **The search is a condition too:** text in the subject or description contains what was typed. Under Any of it counts as one of the conditions.
 
-[![A filter condition open under its chip: the Console beside the Figma screen, light and dark](./issue-management/table-filter.webp)](./issue-management/table-filter.webp)
+[![What the bar over a view opens, each on its own: Filter, a condition by its values, a day, identifiers or none, Match, Group and Lanes, Sort and Properties: the Console beside the Figma screen, light and dark](./issue-management/table-filter.webp)](./issue-management/table-filter.webp)
 
 ### Saved views
 
@@ -534,7 +535,9 @@ flowchart LR
   save -- "Reset" --> back["Back to the view as saved"]
 ```
 
-- **A view sets which issues show and how they are laid out.** Its filter picks the issues. Its layout is a table or a board, with its grouping, sort and properties. The page says so: the button that picks a view reads "View: Epics", and a note at the end of its menu says what a view is ([ENG-698](https://linear.app/arikkfir/issue/ENG-698)). The pictures of the table, the board and the side panel are older, and show the button with the name alone.
+- **A view sets which issues show and how they are laid out.** Its filter picks the issues. Its layout is a table or a board, with its grouping, sort and properties. The page's title is the view's name, and opens the others and what can be done with this one ([KFIRS-930](https://cobranch.app/kfirs/issues/KFIRS-930)). The pictures of the table, the board, the side panel and the board's Group menu are older, and show the head and the bar of before.
+- **A sentence under the title says how the view's issues stand:** how many are open, being built, in review and blocked, and how many wait for a person. A part of it that stands for some issues narrows the list to them, as a condition of its own. The sentence counts what the view lists, conditions and search included. It counts again a moment after a change that the list shows, and each minute for the rest.
+- **On a phone, quick choices do the narrowing:** Needs you, Mine, Working and All, each with its count, under a shorter sentence. A choice lives in the address and is no change of the view, so nothing offers to save it.
 - **A view is personal or shared.** A personal view is its owner's alone. A shared view is the organization's.
 - **Each view has an address,** `/<org>/issues/views/<view>`. The selected issue is part of the address, so a link opens with the side panel showing it.
 - **People pin views.** Pinned views show in the island's menu of Issues. A person pins any saved view they read, personal or shared. The built-in views always show there, so they have no pin.
@@ -544,10 +547,10 @@ flowchart LR
 - **A repository's Issues tab shows the same views,** with the repository fixed in the filter.
 - **Built in slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). All issues is at `/<org>/issues`, and any other view at `/<org>/issues/views/<view>`. A repository's tab has the same two under `/<org>/<repo>/issues`. It shows no Repository column.
 - **An unsaved change is the address's query:** `filter`, `groupBy`, `sort`, `properties`, `groupLayout` and `emptyGroups`, and `q` for the search. Reset drops them.
-- **Save shows to whoever may change the view:** the owner of a personal view, and for a shared one its owner with `issues.write` on any repository, or anyone with `issues.manage` at the organization. Save as new view asks for a name, and whether the view is personal or shared.
-- **A saved view's menu** renames it, pins it, makes it personal or shares it, copies its link and deletes it.
+- **Save shows to whoever may change the view:** the owner of a personal view, and for a shared one its owner with `issues.write` on any repository, or anyone with `issues.manage` at the organization. Save as new view says what the view will list, and asks for its name and whether it is personal or shared.
+- **The end of the views menu** acts on the view shown. For a saved view, it renames it, pins it, makes it personal or shares it, copies its link and deletes it.
 
-[![The views menu open under "View: All issues", with the note that says what a view is: the Console beside the Figma screen, light and dark](./issue-management/views-menu.webp)](./issue-management/views-menu.webp)
+[![The views menu open under the page's title, the view's name: the Console beside the Figma screen, light and dark](./issue-management/views-menu.webp)](./issue-management/views-menu.webp)
 
 ### In the island's menu
 
