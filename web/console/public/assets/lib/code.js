@@ -20,8 +20,8 @@ import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryB
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
 import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
-import { menu, menuButton, menuDivider, menuItem, menuNote } from "./ui/overlay.js";
-import { key, pill, statusWord } from "./ui/status.js";
+import { fileItem, filesMenu, menuButton, menuDivider, menuItem, menuNote } from "./ui/overlay.js";
+import { pill, statusWord } from "./ui/status.js";
 
 // repositoryFiles is the Files tab's directory or file, as the Files and File screens draw them: under the ref picker
 // and the path, a directory's latest commit, its entries beside the commits that last changed them, and its README;
@@ -104,7 +104,7 @@ function goToFile(path, at, ref, dir) {
   const footer = (words) => [menuDivider(), menuNote(words)];
   const show = (...rows) => {
     if (!list) {
-      list = menu("Files", [], { role: "listbox", id: "goto-files", class: "goto-menu" });
+      list = filesMenu([], { id: "goto-files" });
       showPopover(list, field);
       box.setAttribute("aria-controls", "goto-files");
       box.setAttribute("aria-expanded", "true");
@@ -116,7 +116,7 @@ function goToFile(path, at, ref, dir) {
   };
   const pick = (i) => {
     at0 = i;
-    list.querySelectorAll(".goto-result").forEach((row, n) => row.setAttribute("aria-selected", String(n === i)));
+    list.querySelectorAll("[role=option]").forEach((row, n) => row.setAttribute("aria-selected", String(n === i)));
   };
   const update = async () => {
     const typed = box.value.trim();
@@ -131,8 +131,7 @@ function goToFile(path, at, ref, dir) {
     results = bestPaths(all.paths, typed, 10, dir);
     if (!results.length) return show(menuNote("No file matches \"" + typed + "\""), footer("Type a path or a few of its letters · esc close"));
     const total = all.paths.length.toLocaleString("en-US") + (all.truncated ? "+" : "");
-    show(results.map((m) => menuItem(h("span", { class: "goto-path" }, marked(m.path, m.at)), { role: "option", href: at.blob(ref, m.path), "data-nav": "", class: "goto-result",
-      tail: key("↵ open", { class: "goto-open" }), onclick: close })), footer(results.length + " of " + total + " files · ↑↓ move · ↵ open · esc close"));
+    show(results.map((m) => fileItem(m.path, m.at, { href: at.blob(ref, m.path), "data-nav": "", onclick: close })), footer(results.length + " of " + total + " files · ↑↓ move · ↵ open · esc close"));
     pick(0);
   };
   box.addEventListener("focus", () => { readPaths().catch(() => {}); if (box.value.trim()) update(); });
@@ -178,19 +177,6 @@ function bestPaths(paths, typed, n, dir = "") {
   }
   found.sort((a, b) => a.runs - b.runs || a.far - b.far || a.path.length - b.path.length || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return found.slice(0, n);
-}
-
-// marked is a path with the letters at the positions given marked, as Go to file's results show them.
-function marked(path, at) {
-  const hit = new Set(at);
-  const parts = [];
-  for (let i = 0; i < path.length;) {
-    let j = i;
-    while (j < path.length && hit.has(j) === hit.has(i)) j++;
-    parts.push(hit.has(i) ? h("span", { class: "goto-match" }, path.slice(i, j)) : path.slice(i, j));
-    i = j;
-  }
-  return parts;
 }
 
 // cloneWays are what the heading's Clone button opens: the repository's URLs over HTTPS and over SSH, each to copy, over

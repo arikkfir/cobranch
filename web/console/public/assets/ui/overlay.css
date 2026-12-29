@@ -47,6 +47,12 @@
 
 /* What sets a menu's rows apart: the name of a group, a line between two, and what the menu says of itself. */
 .menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-semibold); overflow-wrap: anywhere; }
+/* The files that Go to file finds, by their paths. */
+.menu-files { width: 480px; max-width: calc(100vw - 2 * var(--space-8)); }
+.menu-item-path { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
+.menu-item-typed { color: var(--color-fg-default); }
+.menu-item[aria-selected="false"] > .menu-item-tail { visibility: hidden; }
+
 .menu-divider { height: 1px; margin: var(--space-6) var(--space-4); border: 0; background: var(--color-border-default); }
 .menu-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-6) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-regular); overflow-wrap: anywhere; }
 

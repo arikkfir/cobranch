@@ -9,10 +9,6 @@
 .file-path a:hover { text-decoration: underline; }
 .file-path-separator { color: var(--color-fg-subtle); }
 .goto { flex: none; width: 240px; margin-left: auto; }
-.goto-menu { width: 480px; max-width: calc(100vw - 2 * var(--space-8)); }
-.goto-path { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
-.goto-match { color: var(--color-fg-default); font: var(--text-code-regular); }
-.goto-result:not([aria-selected="true"]) .goto-open { visibility: hidden; }
 
 .last-commit { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
 .last-commit-row { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12) var(--space-16); }

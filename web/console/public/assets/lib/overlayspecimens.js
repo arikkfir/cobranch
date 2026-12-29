@@ -8,9 +8,8 @@ import { states } from "./specimens.js";
 import { iconButton, secondaryButton, showBusy, valueButton } from "./ui/actions.js";
 import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, textField } from "./ui/forms.js";
-import { choicesButton, choicesValue, dialog, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving, tooltip } from "./ui/overlay.js";
+import { choicesButton, choicesValue, dialog, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote, moreButton, popover, popoverButton, showSaving, tooltip } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, principal } from "./ui/people.js";
-import { key } from "./ui/status.js";
 
 const why = "Why it can’t be taken now";
 const item = (attrs) => menuItem("Menu item", { glyph: "layers", tail: "4", ...attrs });
@@ -83,8 +82,8 @@ const invites = () => {
 // overlaySpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out,
 // with grid for a component's states side by side.
 export const overlaySpecimens = (section, grid) => [
-  section("Menus", "A Menu is rows to do, to go to or to choose from, under the button that opens it: 260 wide at least and 320 at most, where a longer row is cut and says the whole in its tooltip. A Menu item is an action, a way to another page, or a choice, which its mark says is made; its tail says a count, a state or a shortcut. What can’t be undone is in danger and stands last, and one that can’t be taken now stays, and says why. A click opens a menu, and so do Enter, Space, a touch and the arrows, which then move in it, as Home and End do; Escape closes it, and hands the focus back. A choice of one closes it. Choices of several keep it open and are saved as it closes, but for Escape, which saves nothing. While a choice saves by itself, its button says what the value will be, with a loader in the chevron’s place, and doesn’t open.",
-    [["Menu item", "menuItem() showChecked() lockItem()"], ["Menu heading", "menuGroup() menuHeading()"], ["Menu divider", "menuDivider()"], ["Menu note", "menuNote()"], ["Menu", "menu()"], ["Menu button", "menuButton() moreButton() choicesButton() choicesValue() showSaving()"]],
+  section("Menus", "A Menu is rows to do, to go to or to choose from, under the button that opens it: 260 wide at least and 320 at most, where a longer row is cut and says the whole in its tooltip. A Menu item is an action, a way to another page, or a choice, which its mark says is made; its tail says a count, a state or a shortcut. What can’t be undone is in danger and stands last, and one that can’t be taken now stays, and says why. A click opens a menu, and so do Enter, Space, a touch and the arrows, which then move in it, as Home and End do; Escape closes it, and hands the focus back. A choice of one closes it. Choices of several keep it open and are saved as it closes, but for Escape, which saves nothing. The list that Go to file opens holds paths, and is 480 wide. While a choice saves by itself, its button says what the value will be, with a loader in the chevron’s place, and doesn’t open.",
+    [["Menu item", "menuItem() showChecked() lockItem()"], ["Menu heading", "menuGroup() menuHeading()"], ["Menu divider", "menuDivider()"], ["Menu note", "menuNote()"], ["Menu", "menu() filesMenu() fileItem()"], ["Menu button", "menuButton() moreButton() choicesButton() choicesValue() showSaving()"]],
     grid(["Menu item", "Default", "Hover", "Pressed", "Focus", "Disabled"], [["Default", {}], ["Checked", { checked: true }], ["Mixed", { checked: "mixed", several: true }], ["Danger", { danger: true }]].map(([name, attrs]) =>
       [name, ...[{}, held("hover"), held("pressed"), held("focus"), { why }].map((state) => item({ ...attrs, ...state }))])),
     states(["Actions", menu("ACME-2", branchRows(held("hover")))],
@@ -93,7 +92,8 @@ export const overlaySpecimens = (section, grid) => [
       ["Several choices", menu("Labels", [["Bug", true], ["Docs", "mixed"], ["Feature", false]].map(([words, checked]) => menuItem(words, { checked, several: true })).concat(menuNote("A line marks what only some of the 3 issues have. They are saved as the menu closes.")))],
       ["Last choice", menu("Roles", [menuItem("Owner", { checked: true, several: true, why: "A member keeps at least one role" }), menuItem("Release manager", { checked: false, several: true })])],
       ["Nothing", menu("Agents", menuNote("No agent works here yet."))],
-      ["Picked by the keys", menu("Files", [menuItem("docs/brand.mdx", { role: "option", "aria-selected": "true", tail: key("↵ open") }), menuItem("docs/build.md", { role: "option", "aria-selected": "false" })], { role: "listbox" })],
+      ["Go to file", filesMenu([[["docs/brand.mdx", [5, 6, 7, 8, 9]], ["web/brand/tokens.css", [4, 5, 6, 7, 8]], ["docs/cobranch/designs/branch-numbers.mdx", [7, 8, 9, 10, 14]]]
+        .map(([path, positions], i) => fileItem(path, positions, { "aria-selected": String(i === 0) })), menuDivider(), menuNote("3 of 214 files · ↑↓ move · ↵ open · esc close")])],
       ["Button, closed", statusButton()], ["Button, open", h("div", { class: "specimens-opened" }, openedButton(), menu("Status", statusRows()))], ["Button, saving", savingButton()]),
     h("div", { class: "specimens-row" }, menuButton(secondaryButton("Open a menu", { menu: true }), branchRows), menuButton(secondaryButton("Open it on a hover too", { menu: true }), branchRows, { hover: true }), moreButton("More for ACME-2", branchRows),
       choicesButton(secondaryButton("Labels", { menu: true }), roles(), () => {}, { name: "Labels" }), choicesValue({ choices: roles(), empty: "No role", save: waited, keepOne: true, why: "A member keeps at least one role", "aria-label": "Roles: change them" }))),

@@ -9,12 +9,13 @@ import { icon } from "../icons.js";
 import { closeMenu, opens, toggleOver } from "../menu.js";
 import { destructiveButton, iconButton, primaryButton, secondaryButton, valueButton } from "./actions.js";
 import { cutWords, failure } from "./containers.js";
+import { key } from "./status.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
 
-// menuItem is a Menu item, a row of a menu: words, after the icon glyph names or lead, an avatar, with tail at its end, a
-// count, a state or a Key. It is a link where its attributes hold an href, and otherwise a button. danger is for what
+// menuItem is a Menu item, a row of a menu: words, or a Pill in their place, after the icon glyph names or lead, a Status
+// icon or an avatar, with tail at its end, a count, a state or a Key. It is a link where its attributes hold an href, and otherwise a button. danger is for what
 // can't be undone. With checked, true, false or "mixed", it is a choice, one of several where several may be checked, and
 // its mark says so. why locks it: it stays, does nothing, and says why under its words.
 export function menuItem(words, { glyph, lead = glyph ? icon(glyph) : null, tail, danger = false, checked, several = false, why, class: layoutClass, ...attrs } = {}) {
@@ -50,6 +51,19 @@ export const menuNote = (...words) => h("p", { class: "menu-note" }, words);
 
 // menu is a Menu of rows; name says what it is of, for assistive technology.
 export const menu = (name, rows, { class: layoutClass, ...attrs } = {}) => h("div", { class: classed("menu", layoutClass), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
+
+// filesMenu is the Menu that Go to file opens under its field, of the files that hold the letters typed there, each a
+// fileItem: its path, with those letters, at positions, marked. The field keeps the focus and moves through the rows, and
+// the one that Enter opens, aria-selected, says so.
+export const filesMenu = (rows, attrs) => menu("Files", rows, { role: "listbox", class: "menu-files", ...attrs });
+export function fileItem(path, positions, attrs) {
+  const isTyped = new Set(positions), parts = [];
+  for (let start = 0, end = 0; start < path.length; start = end) {
+    while (end < path.length && isTyped.has(end) === isTyped.has(start)) end++;
+    parts.push(isTyped.has(start) ? h("span", { class: "menu-item-typed" }, path.slice(start, end)) : path.slice(start, end));
+  }
+  return menuItem(h("span", { class: "menu-item-path" }, parts), { role: "option", tail: key("↵ open"), ...attrs });
+}
 
 // popover is a Popover, a panel named name of what isn't a list of rows. It is 320 wide, or --popover-width.
 export const popover = (name, content, { class: layoutClass } = {}) => h("div", { class: classed("popover", layoutClass), role: "dialog", "aria-label": name, tabindex: "-1" }, content);
