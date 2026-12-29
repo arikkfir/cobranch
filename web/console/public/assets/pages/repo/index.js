@@ -2,19 +2,19 @@ import { annotationIcons } from "../../lib/annotations.js";
 import { api } from "../../lib/api.js";
 import { archivedCount, archivedList, stateSwitch } from "../../lib/archived.js";
 import { autoMergedFor, autoMergedHow } from "../../lib/automerge.js";
+import { mergeCard } from "../../lib/branchmerge.js";
 import { archiveDialog, branchNumber, branchPill, checkShort, mayArchive, processingWhat } from "../../lib/branches.js";
 import { copyBranchName, copyTagName } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { commitLink, fromNow, plural } from "../../lib/format.js";
 import { readTagged } from "../../lib/live.js";
-import { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ordinal, shownStatus, timeoutWords } from "../../lib/mergequeue.js";
+import { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ordinal, shownStatus } from "../../lib/mergequeue.js";
 import { authorFace, authorParts, principalFace, principalParts } from "../../lib/principal.js";
 import { visiting } from "../../lib/organization.js";
-import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
-import { config, me } from "../../lib/state.js";
+import { me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
-import { card, cardHeader, cardNote, emptyCard, fact, factsOf, listOf, listRow } from "../../lib/ui/containers.js";
+import { card, cardHeader, cardNote, emptyCard, listOf, listRow } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
@@ -159,20 +159,6 @@ function branchMeta(at, b) {
     ready: () => { const a = b.checks.find((c) => c.kind === "approvals"); return a && a.count ? plural(a.count, "approval") : null; } };
   const note = notes[b.status] && notes[b.status]();
   return [plural(b.ahead, "commit") + " · updated " + fromNow(b.updatedAt), by, note ? " · " + note : ""];
-}
-
-// mergeCard is what a merge into main needs: the annotations main's
-// /cobranch.yaml requires on a branch's head, the reviews, the merge queue's timeout, and
-// where to clone the repository from.
-export function mergeCard({ org, repo }, main) {
-  const r = main.requirements;
-  const requires = r.annotations.length ? r.annotations.map((n) => pill(n))
-    : "Nothing besides the queue";
-  const reviews = reviewsWords(r.reviews);
-  const url = config.gitURL ? config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : config.gitSSHURL ? config.gitSSHURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return card({ title: "Merge into main" }, factsOf(fact("Requires", requires), fact("Reviews", reviews),
-      fact("Queue", "Every merge, " + timeoutWords(r.mergeQueue.timeoutSeconds) + " timeout"),
-      url ? fact("Clone", url.replace(/^https?:\/\//, ""), { code: true }) : null));
 }
 
 // environmentsCard lists the environments the repository's branches deliver to, each its branch's name and how it

@@ -2,6 +2,7 @@ import { commitAnnotations } from "../../lib/annotations.js";
 import { api } from "../../lib/api.js";
 import { restoreButton } from "../../lib/archived.js";
 import { autoMergedFor, autoMergedHow } from "../../lib/automerge.js";
+import { branchFacets, branchTabs, tabShown } from "../../lib/branch.js";
 import { branchNumber, branchPill, descriptionCard } from "../../lib/branches.js";
 import { archivedSubject } from "../../lib/chat.js";
 import { copyBranchName } from "../../lib/code.js";
@@ -19,7 +20,6 @@ import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard, notice, pageHeader } from "../../lib/ui/containers.js";
-import { branchFacets, branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { pill } from "../../lib/ui/status.js";
 
