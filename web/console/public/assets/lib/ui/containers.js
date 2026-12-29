@@ -5,6 +5,7 @@
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+import { statusDisc } from "./status.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
 const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
@@ -131,10 +132,19 @@ export function failure() {
   } };
 }
 
-// emptyState is an Empty state, for a list or a page with nothing to show: its icon in a sunken circle, a title, text on
-// what would fill it, and the action that does, if any. titleTag is h1 where it stands for the whole page.
-export const emptyState = (glyph, title, text, action, titleTag = "h2") => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),
-  h(titleTag, { class: "empty-title" }, title), h("p", { class: "empty-description" }, text), action);
+// emptyState is an Empty state, for a list or a page with nothing to show: its icon in a disc of tone, neutral unless it
+// is good news or a failure, a title, text on what would fill it, and the action that does, if any. titleTag is h1 where
+// it stands for the whole page.
+export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2" } = {}) => h("div", { class: "empty-state" }, statusDisc(tone, glyph, { size: 40 }),
+  h("div", { class: "empty-state-text" }, h(titleTag, { class: "empty-state-title" }, title), h("p", { class: "empty-state-description" }, text)),
+  action ? h("div", { class: "empty-state-action" }, action) : null);
+
+// emptyCard is a card that holds an Empty state alone, for what isn't in a card yet: a page's list, or the whole page.
+export const emptyCard = (...state) => card({}, emptyState(...state));
+
+// waysForward are the Ways forward of who starts with nothing: a card for each thing they can do, an Empty state (emptyState)
+// whose action does it, the primary one first.
+export const waysForward = (...states) => h("div", { class: "ways-forward" }, states.map((state) => (state ? card({}, state) : null)));
 
 // cardNote is the muted line a card shows in place of what it would list, or under it; layoutClass sets it apart where
 // a card spaces it otherwise.

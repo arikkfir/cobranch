@@ -14,7 +14,7 @@ import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
-import { card, cardHeader, cardNote, emptyState, fact, factsOf, listOf, listRow } from "../../lib/ui/containers.js";
+import { card, cardHeader, cardNote, emptyCard, fact, factsOf, listOf, listRow } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
@@ -55,9 +55,9 @@ export async function repositoryBranches(ctx) {
   if (archived.tag) follow(path + "/archived-branches?limit=1", archived.tag);
   // A repository with no live branch may still have archived ones: the switch keeps them in reach.
   if (!branches.length) return [archived.archivedCount ? h("div", { class: "branch-filters" }, stateSwitch(root, false, 0, archived.archivedCount)) : null,
-    card({ class: "empty-centred" }, emptyState("git-branch", archived.archivedCount ? "No active branches" : "No branches yet",
+    emptyCard("git-branch", archived.archivedCount ? "No active branches" : "No branches yet",
       archived.archivedCount ? "Every branch of this repository is archived. Push main: every other branch is then a request to merge into it."
-        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it."))];
+        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it.")];
   const main = branches.find((b) => !b.status);
   const others = branches.filter((b) => b.status);
   // A queue that fails to arrive leaves its card out, and so does a visitor's: the API shows them no queued branch.

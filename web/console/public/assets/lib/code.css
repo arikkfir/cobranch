@@ -27,8 +27,6 @@
 .last-commit-history { display: inline-flex; align-items: center; gap: var(--space-6); color: var(--color-fg-link); font: var(--text-small-regular); text-decoration: none; white-space: nowrap; }
 :is(.last-commit-title, .last-commit-history):hover { text-decoration: underline; }
 
-.files-empty .files-clone { padding: 0 var(--space-32) var(--space-32); }
-
 .file-thread-form { display: grid; grid-template-columns: 120px 120px minmax(0, 1fr); align-items: start; gap: var(--space-12); padding: var(--space-16); border-top: 1px solid var(--color-border-default); }
 .file-thread-message, .file-thread-form-footer { grid-column: 1 / -1; }
 .file-thread-form-footer { display: flex; justify-content: flex-end; }

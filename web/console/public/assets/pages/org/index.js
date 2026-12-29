@@ -7,7 +7,7 @@ import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, cardBody, cardNote, emptyState } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyCard } from "../../lib/ui/containers.js";
 import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
@@ -73,9 +73,9 @@ export default async function show({ org, main, can, head }) {
 
 // nothingYet is the Card an organization shows until a repository, an issue or a task gives it something to count,
 // with New repository for a viewer who may make one.
-const nothingYet = (org, can) => card({ class: "empty-centred overview-empty" }, emptyState("folder-git-2", "Nothing to count yet",
+const nothingYet = (org, can) => emptyCard("folder-git-2", "Nothing to count yet",
   "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will.",
-  can("repos.create") ? primaryButton("New repository", { href: base + org.slug + "/new", "data-nav": "" }) : null));
+  can("repos.create") ? primaryButton("New repository", { size: "m", href: base + org.slug + "/new", "data-nav": "" }) : null);
 
 // inCard is a Card of content alone.
 const inCard = (content) => card({}, cardBody(content));

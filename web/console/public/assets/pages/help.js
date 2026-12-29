@@ -16,7 +16,7 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
-import { card, cardBody, emptyState, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
+import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
@@ -256,15 +256,12 @@ function surfaces() {
     destructiveButton("Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  return section("Surfaces", "Overlays, and what a list shows with nothing in it: the dialog, the empty state and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
-    [["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"],
-      ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"]],
+  return section("Surfaces", "Overlays: the dialog and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
+    [["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"], ["Tooltip", ".tooltip [data-tooltip]"]],
     h("div", { class: "specimens-row" },
       dialog("Dialog title", "What the dialog asks or shows. Keep it to a sentence or two; a form goes here as fields with labels above them.",
         primaryButton("Save"), { open: true })),
     h("div", { class: "specimens-row" }, secondaryButton("Open a dialog over the scrim", { onclick: () => modal.showModal() }), modal),
-    emptyState("folder-git-2", "Nothing here yet", "Say what would fill this, and how. One or two sentences, centred.",
-      primaryButton("Add one", { glyph: "plus" })),
     h("div", { class: "specimens-row" }, h("span", { class: "tooltip" }, "Tooltip"),
       iconButton("copy", "Copy the SHA", { type: "outlined", size: 32, title: null, "data-tooltip": "Copy the SHA" }), h("span", { class: "specimens-head" }, "Hover or focus the button")));
 }

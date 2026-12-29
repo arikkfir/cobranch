@@ -6,7 +6,7 @@ import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { rowSearch } from "./rowsearch.js";
 import { ghostButton, primaryButton } from "./ui/actions.js";
-import { card, emptyState, listOf, listRow, sectionHeader } from "./ui/containers.js";
+import { emptyCard, listOf, listRow, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, groupField, select, textArea, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
@@ -51,8 +51,8 @@ export async function secretsSections(org, path, grants, fail, repos, actions, {
   return [
     header,
     ...(list.length ? [h("div", { class: "filters" }, rowSearch("Filter secrets", rows, listing, none), h("span", { class: "filters-count" }, plural(list.length, "secret"))), listing, none]
-      : [card({ class: "empty-centred" }, emptyState("key-round", "No secrets here yet",
-        "Add a token or a password that jobs and agents need, and grant it to them."))])];
+      : [emptyCard("key-round", "No secrets here yet",
+        "Add a token or a password that jobs and agents need, and grant it to them.")])];
 }
 
 // addSecret asks for a secret's name and value, and adds it at path.

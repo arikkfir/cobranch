@@ -11,14 +11,14 @@ import { candidateFor } from "./mergequeue.js";
 import { principal } from "./principal.js";
 import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
-import { annotationStatusOf, began, candidateParts, duration, noRuns, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
+import { annotationStatusOf, began, candidateParts, duration, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
 import { endShows, showEnd } from "./scroll.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
-import { card, cardHeader, cardNote, listOf, listRow, notice, rowAside } from "./ui/containers.js";
+import { card, cardHeader, cardNote, emptyCard, listOf, listRow, notice, rowAside } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -49,7 +49,7 @@ export async function repositoryRun({ org, repo, path, at, rest, can, root, fail
     r = await api("GET", runPath);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [noRuns("search", "No run #" + rest[0], "This repository has no run with that number. Jobs lists every run it has.")];
+    return [emptyCard("search", "No run #" + rest[0], "This repository has no run with that number. Jobs lists every run it has.")];
   }
   recrumb([{ label: org.name, href: base + org.slug }, { label: repo.slug, href: root }, { label: r.job.displayName + " #" + r.number }]);
   const pod = r.definition.kind !== "webhook" && r.definition.kind !== "agent";
@@ -302,9 +302,9 @@ function noTask(r) {
     waiting: "The run starts when a member starts it; its agent's task appears here.",
     queued: "The run starts when the controller takes it; its agent's task appears here.",
   }[r.state];
-  if (says) return noRuns("clock", "No task yet", says);
-  if (r.taskNumber) return noRuns("eye", "Not yours to read", "Its task's assigner, the organization's admins and whoever reads its repository see its task.");
-  return noRuns("ban", "No task", "The run ended before it started" + (r.reason ? ": " + r.reason : "") + ".");
+  if (says) return emptyCard("clock", "No task yet", says);
+  if (r.taskNumber) return emptyCard("eye", "Not yours to read", "Its task's assigner, the organization's admins and whoever reads its repository see its task.");
+  return emptyCard("ban", "No task", "The run ended before it started" + (r.reason ? ": " + r.reason : "") + ".");
 }
 
 // keptSteps are the steps of a run that ended before runs kept their steps: its logs' containers, in their order,
@@ -334,9 +334,9 @@ function notStarted(r) {
     running: "The run's pod is starting; its steps and logs appear here.",
   }[r.state];
   const why = r.reason ? ": " + r.reason : "";
-  if (says) return noRuns("clock", "No steps yet", says);
-  if (r.startedAt) return noRuns("clock", "No steps yet", "The run ended after it started" + why + ". Its steps and logs appear here once they're kept from its pod, which can take a few minutes.");
-  return noRuns("ban", "No steps", "The run ended before it started" + why + ".");
+  if (says) return emptyCard("clock", "No steps yet", says);
+  if (r.startedAt) return emptyCard("clock", "No steps yet", "The run ended after it started" + why + ". Its steps and logs appear here once they're kept from its pod, which can take a few minutes.");
+  return emptyCard("ban", "No steps", "The run ended before it started" + why + ".");
 }
 
 // stepLog is the card of a step's log (Log line): its name, how long it ran and how it exited, Live while it's read

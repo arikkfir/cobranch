@@ -5,7 +5,7 @@ import { capitalized, fromNow } from "./format.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { emptyState, noticeWith, sectionHeader } from "./ui/containers.js";
+import { emptyCard, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -61,7 +61,7 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   const list = answer.data.webhooks;
   const newest = (w) => item(w) + "/deliveries?limit=1";
   const lasts = await Promise.all(list.map((w) => newestDelivery(newest(w))));
-  const addButton = () => primaryButton("Add webhook", { glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
+  const addButton = (attrs) => primaryButton("Add webhook", { ...attrs, glyph: "plus", onclick: () => addWebhook(path, list, inRepository) });
   if (actions) actions.replaceChildren(addButton());
   const ifMatch = (w) => ({ "If-Match": '"' + w.version + '"' });
   const row = (w, i) => tableRow([
@@ -81,8 +81,8 @@ export async function webhooksSections(org, path, { actions, description, fail, 
     shown ? reveal(shown) : "",
     header,
     list.length ? table("Webhooks", ["Receiver", "Events", "Last delivery", actionsColumn], tableBody(list.map(row)), { fixed: true, class: "webhooks-table" })
-      : emptyState("send", "No webhooks yet",
-        "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger.", addButton()),
+      : emptyCard("send", "No webhooks yet",
+        "Add one to have Cobranch post events, such as a review submitted, to a receiver such as a Claude routine’s API trigger.", addButton({ size: "m" })),
   ];
 }
 

@@ -6,7 +6,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, emptyState, notice } from "../../lib/ui/containers.js";
+import { emptyCard, notice } from "../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
@@ -66,12 +66,12 @@ export default async function show({ org, main, can }) {
 }
 
 // noRepositories is the card a viewer who reads no repository sees, with New repository for one who may make one.
-const noRepositories = (org, can) => card({}, emptyState("folder-git-2", "No repositories yet",
+const noRepositories = (org, can) => emptyCard("folder-git-2", "No repositories yet",
   can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
-  can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
+  can("repos.create") ? primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null);
 
 // nothingPublic is the card a visitor sees of an organization that makes no repository public yet.
-const nothingPublic = (org) => emptyState("globe", "Nothing public yet", org.name + " hasn't made a repository public. Its members see the rest once they sign in.");
+const nothingPublic = (org) => emptyCard("globe", "Nothing public yet", org.name + " hasn't made a repository public. Its members see the rest once they sign in.");
 
 // lastPush is when a repository's last push was recorded, as the table sorts it: never pushed last.
 const lastPush = (r) => (r.summary?.lastPushAt ? Date.parse(r.summary.lastPushAt) : 0);

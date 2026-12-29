@@ -29,7 +29,7 @@ const drawn = [
   ["principalCard", "principal-card-[a-z]+"], ["noticeWith", "notice-(?:text|title|beneath)", "notice"], ["pageHeader", "page-header(?:-[a-z]+)?"], ["sectionHeader", "section-header(?:-[a-z]+)?"], ["panel", "panel-(?:text|title)", "panel"], ["panelSection", "panel-section(?:-title)?"],
   ["card", "(?!)", "card"], ["cardHeader", "card-(?:header|title|meta|actions)"], ["cardSection", "card-section(?:-title)?"], ["cardBody", "card-body"], ["cardFooter", "card-footer"], ["cardFootnote", "card-footnote"],
   ["listOf", "(?!)", "list"], ["listRow", "list-row(?:-(?:line|wrapped|icon|picture|text|title|code|name|meta|ends))?"], ["factsOf", "(?!)", "facts"], ["fact", "fact-(?:label|value|code)", "fact"], ["mixedValue", "fact-mixed"], ["rowAside", "list-row-aside(?:-code)?"], ["eventsOf", "(?!)", "events"], ["eventRow", "event-(?:words|time)", "event"],
-  ["emptyState", "empty-(?:icon|title|description)"], ["cardNote", "card-note"],
+  ["emptyState", "empty-state(?:-(?:text|title|description|action))?"], ["waysForward", "ways-forward"], ["cardNote", "card-note"],
   ["fileCard", "file-card(?:-[a-z]+)?"], ["codeLines", "code-line(?:s|-[a-z]+)?"], ["blameCell", "blame-[a-z]+", "blame"], ["treeRow", "tree-row(?:-[a-z]+)?", "tree"],
   ["diffStat", "diff-stat(?:-[a-z]+)?"], ["changedFile", "changed-files?(?:-(?:path|check|binary|viewed))?"], ["diffCard", "diff-card(?:-(?:header|path|folded))?"], ["diffNote", "diff-note"],
   ["diffSides", "diff-sides(?:-empty)?"], ["diffLine", "diff-(?:lines?(?:-[a-z]+)?|number|sign|text|change|no-newline|comment)"], ["diffSplitLine", "diff-(?:split-line|half(?:-[a-z]+)?)"],

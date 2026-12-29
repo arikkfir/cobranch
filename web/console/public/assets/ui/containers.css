@@ -122,3 +122,15 @@
 .notice-text > p { margin: 0; }
 .notice-beneath { display: flex; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-6) 0 var(--space-4); }
 .notice-beneath > :not(.button) { flex: 1 0 100%; min-width: 0; }
+
+/* Empty state: what a list, a page or a pane shows with nothing in it, and the way out of it, from the left as
+   everything else reads. Ways forward: the few things a first visit can do, a card each, stacked where there is no room
+   side by side. */
+.empty-state { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-16); padding: var(--space-24); }
+.card-header + .empty-state { padding: var(--space-8) var(--space-16) var(--space-16); }
+.empty-state-text { display: grid; gap: var(--space-4); max-width: 640px; }
+.empty-state-title { margin: 0; color: var(--color-fg-default); font: var(--text-lead-semibold); letter-spacing: var(--text-lead-semibold-tracking); overflow-wrap: anywhere; }
+.empty-state-description { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.empty-state-action { display: flex; flex-wrap: wrap; gap: var(--space-8); max-width: 100%; }
+.ways-forward { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-16); }
+.ways-forward .empty-state-action { margin-top: auto; }

@@ -6,9 +6,10 @@ import { popover } from "../../lib/menu.js";
 import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
-import { noRuns, runStatuses, runsTable } from "../../lib/runs.js";
+import { runsTable, runStatuses } from "../../lib/runs.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
+import { emptyCard } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
 
 export const nav = { label: "Jobs", order: 20 };
@@ -127,11 +128,11 @@ const statusPhrases = { pending: "is pending", in_progress: "is in progress", su
 // which says what they ask for and clears them.
 function noneShown(params) {
   if (!filterNames.some((n) => params.get(n))) {
-    return noRuns("play", "No runs yet", ["The jobs ", h("code", {}, "/cobranch.yaml"), " declares run when what they name under ", h("code", {}, "on"), " happens, such as a push."]);
+    return emptyCard("play", "No runs yet", ["The jobs ", h("code", {}, "/cobranch.yaml"), " declares run when what they name under ", h("code", {}, "on"), " happens, such as a push."]);
   }
   const [q, job, branch, status] = filterNames.map((n) => params.get(n));
   const run = "No run" + (job ? " of " + job : "") + (branch ? " on " + branch : "");
   const filterPhrase = statusPhrases[status] ? run + " " + statusPhrases[status] + (q ? ", matching “" + q + "”" : "") : q ? run + " matches “" + q + "”" : run + " yet";
-  return noRuns("list-filter", "No run matches", filterPhrase + ". Clear the filters to see every run.",
-    secondaryButton("Clear filters", { href: base + listPath({ q: "", job: "", branch: "", status: "" }).slice(1), "data-nav": "" }));
+  return emptyCard("list-filter", "No run matches", filterPhrase + ". Clear the filters to see every run.",
+    secondaryButton("Clear filters", { size: "m", href: base + listPath({ q: "", job: "", branch: "", status: "" }).slice(1), "data-nav": "" }));
 }

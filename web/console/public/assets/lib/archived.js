@@ -10,7 +10,7 @@ import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { card, emptyState, listOf, listRow } from "./ui/containers.js";
+import { card, emptyCard, listOf, listRow } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -258,14 +258,14 @@ async function openRestored(path, at, b, err) {
   throw Object.assign(err, { message: "It is no longer archived: it was restored under another name, or deleted, meanwhile." });
 }
 
-// noneShown is what the list shows in place of its card when it has no branch to show: none archived yet, or none the
+// noneShown is the card the list shows when it has no branch to show: none archived yet, or none the
 // filters params name keep, of the archivedCount the repository has, with the way to clear them.
 function noneShown(params, archivedCount) {
   if (!filterNames.some((n) => params.get(n))) {
-    return h("div", { class: "empty-centred" }, emptyState("archive", "No archived branches",
-      "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries."));
+    return emptyCard("archive", "No archived branches",
+      "Archive a branch once its work is done. It leaves the active branches and stays here, with its conversation, changes, jobs and deliveries.");
   }
   const of = archivedCount === undefined ? "." : " of the " + archivedCount.toLocaleString() + " archived " + (archivedCount === 1 ? "branch." : "branches.");
-  return h("div", { class: "empty-centred" }, emptyState("search", "No archived branch matches", "Change or clear the filters to see more" + of,
-    secondaryButton("Clear filters", { onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) })));
+  return emptyCard("search", "No archived branch matches", "Change or clear the filters to see more" + of,
+    secondaryButton("Clear filters", { size: "m", onclick: () => go(listPath(Object.fromEntries(filterNames.map((n) => [n, ""]))), true) }));
 }

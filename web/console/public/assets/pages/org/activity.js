@@ -110,7 +110,7 @@ function repositoriesCard(org, list, can) {
   return card({ title: "Repositories", actions: list.length ? link("View all", base + org.slug + "/repos", { "data-nav": "" }) : null },
     list.length ? listOf(shownRepos.map(row)) : emptyState("folder-git-2", "No repository yet",
       can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
-      can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
+      can("repos.create") ? primaryButton("New repository", { size: "m", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 }
 
 // The states an agent at work shows, as its Pill says them and its avatar shows them, in the order the card lists them.

@@ -27,7 +27,7 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { card, cardBody, cardNote, emptyState, listOf, listRow, notice, noticeWith, pageHeader, rowAside } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyCard, listOf, listRow, notice, noticeWith, pageHeader, rowAside } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
@@ -483,8 +483,8 @@ export async function noLiveBranch({ path, at, root }, name) {
     go(at.archived(archived.id, tabShown()).slice(base.length - 1) + location.hash, true);
     return [];
   }
-  return [emptyState("git-branch", "No branch " + name, "No branch of this repository has had that name.",
-    secondaryButton("Branches", { href: root, "data-nav": "" }), "h1")];
+  return [emptyCard("git-branch", "No branch " + name, "No branch of this repository has had that name.",
+    secondaryButton("Branches", { size: "m", href: root, "data-nav": "" }), { titleTag: "h1" })];
 }
 
 // mayMerge reports whether the viewer may merge b, Ready, into its base: with repo.merge, while it has commits to merge.

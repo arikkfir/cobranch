@@ -7,7 +7,7 @@ import { icon } from "../../../lib/icons.js";
 import { readTagged } from "../../../lib/live.js";
 import { render } from "../../../lib/router.js";
 import { ghostButton, primaryButton, secondaryButton, segmentedControl } from "../../../lib/ui/actions.js";
-import { card, emptyState, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, emptyCard, listOf, listRow, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, groupField, select, textArea, textField } from "../../../lib/ui/forms.js";
 import { statusWord } from "../../../lib/ui/status.js";
@@ -94,8 +94,8 @@ export default async ({ org, repo, path, root, can, fail, follow }) => {
   return [h("div", { class: "repo-mirrors" },
     sectionHeader("Mirrors", "Exact, read-only copies of this repository on other Git hosts. Cobranch pushes every change there and puts back what anyone else writes.", add),
     mirrors.length ? card({}, table("Mirrors", ["Remote", "Status", "Protection", "In sync", actionsColumn], tableBody(mirrors.map(row)), { fixed: true, class: "mirrors-table" }))
-      : card({ class: "empty-centred" }, emptyState("copy", "No mirrors yet",
-        "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository.")))];
+      : emptyCard("copy", "No mirrors yet",
+        "Add a remote on another Git host, and Cobranch keeps it an exact copy of this repository."))];
 };
 
 // addMirror asks for a mirror's remote, who it signs in as, the secret that holds its token or key, what it does with

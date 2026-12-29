@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { card, cardNote, emptyState, failure, listOf, listRow, notice, rowAside, sectionTitle } from "./ui/containers.js";
+import { card, cardNote, emptyCard, emptyState, failure, listOf, listRow, notice, rowAside, sectionTitle } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
@@ -220,10 +220,10 @@ export function cloneMenu(anchor, org, repo, push) {
 // command that clones it over HTTPS, when the installation's Git server has an address.
 function noFiles(org, repo) {
   const command = config.gitURL ? "git clone " + config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return h("div", { class: "empty-centred files-empty" }, emptyState("folder-git-2", "No files yet",
+  return emptyCard("folder-git-2", "No files yet",
     command ? "Push a branch and its files show here. The clone path is below; main becomes the default branch with the first push."
-      : "Push a branch and its files show here; main becomes the default branch with the first push."),
-    command ? groupField("Clone", copyField(command, { size: "s" }), null, { class: "files-clone" }) : null);
+      : "Push a branch and its files show here; main becomes the default branch with the first push.",
+    command ? groupField("Clone", copyField(command, { size: "s" })) : null);
 }
 
 // copyIcon copies text from a ghost icon button, as a Commit row's, and shows a check for two seconds once it has.
@@ -254,9 +254,9 @@ function unreadable(err, repo, ref, path, isFile) {
     "path.submodule": ["folder-git-2", "A submodule", [h("code", {}, path), " is a submodule, whose files are another repository's."]],
     "git.unavailable": ["server", "No Git server", "This installation runs no Git server, so its files can't be shown."] }[err.code];
   if (what) return emptyState(...what);
-  const again = primaryButton("Try again", { glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
-  return isFile ? emptyState("circle-x", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again)
-    : emptyState("circle-x", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again);
+  const again = secondaryButton("Try again", { size: "m", glyph: "refresh-cw", onclick: () => go(location.pathname.slice(base.length - 1) + location.search + location.hash, true) });
+  return isFile ? emptyState("triangle-alert", "Can't read this file", path.split("/").pop() + " couldn't be read from the repository just now. Try again, or clone the repository and open it there.", again, { tone: "danger" })
+    : emptyState("triangle-alert", "Can't read this directory", [repo.slug, path].filter(Boolean).join("/") + " couldn't be read from the repository just now. Try again, or clone the repository and read it there.", again, { tone: "danger" });
 }
 
 // repositoryTree lists the directory at dir of ref: the latest commit that changed it, with how many did, which
@@ -270,7 +270,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
     directory = await api("GET", path + "/tree?" + query);
   } catch (err) {
     if (err.code === "path.file") return go(at.blob(ref, dir).slice(base.length - 1), true), [];
-    return [card({ class: "empty-centred" }, unreadable(err, repo, ref, dir, false))];
+    return [card({}, unreadable(err, repo, ref, dir, false))];
   }
   const last = await reading;
   // Entries come directories first, each group by name as people sort them, whatever their case.
@@ -346,7 +346,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   } catch (err) {
     if (err.code === "path.directory") return go(at.tree(ref, file).slice(base.length - 1), true), [];
     const raw = ghostButton("Raw", { size: "xs", href: at.raw(ref, file), target: "_blank", rel: "noopener" });
-    return [card("file-code", [language(name)], [raw, historyLink], h("div", { class: "empty-centred" }, unreadable(err, repo, ref, file, true)))];
+    return [card("file-code", [language(name)], [raw, historyLink], unreadable(err, repo, ref, file, true))];
   }
   const fileAddress = at.raw(f.commitSHA, f.path, true);
   const type = f.name.includes(".") ? f.name.split(".").pop().toUpperCase() : null;
@@ -365,8 +365,8 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   if (f.binary || f.truncated) {
     return [card("file-code", [size(f.size), f.binary ? "binary" : language(f.name)], [ghostButton("Download", { size: "xs", href: fileAddress }), historyLink],
-      h("div", { class: "empty-centred" }, emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
-        primaryButton("Download " + size(f.size), { href: fileAddress }))))];
+      emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren't shown. Download it, or clone the repository.",
+        primaryButton("Download " + size(f.size), { size: "m", href: fileAddress })))];
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;

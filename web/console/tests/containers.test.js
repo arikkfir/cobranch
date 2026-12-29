@@ -8,7 +8,8 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, failure, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle, waysForward } from "../public/assets/lib/ui/containers.js";
+import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
@@ -33,11 +34,12 @@ for (const { name, drawn, markup } of [
   { name: "a notice with something beneath its words", drawn: noticeWith({ tone: "ai", text: "It waits.", beneath: retry() }),
     markup: `<div class="notice notice-ai" role="status">${glyph("sparkles")}<div class="notice-text"><p>It waits.</p><div class="notice-beneath">${retry().outerHTML}</div></div></div>` },
   { name: "an Empty state", drawn: emptyState("bot", "No agents yet", "Make one."),
-    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p></div>` },
-  { name: "an Empty state with an action", drawn: emptyState("bot", "No agents yet", "Make one.", retry()),
-    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p>${retry().outerHTML}</div>` },
-  { name: "an Empty state for a whole page", drawn: emptyState("bot", "No such agent", "It is gone.", null, "h1"),
-    markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h1 class="empty-title">No such agent</h1><p class="empty-description">It is gone.</p></div>` },
+    markup: `<div class="empty-state">${statusDisc("neutral", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h2 class="empty-state-title">No agents yet</h2><p class="empty-state-description">Make one.</p></div></div>` },
+  { name: "an Empty state of a failure, for a whole page, with an action", drawn: emptyState("bot", "No such agent", ["It is ", h("i"), "."], retry(), { tone: "danger", titleTag: "h1" }),
+    markup: `<div class="empty-state">${statusDisc("danger", "bot", { size: 40 }).outerHTML}<div class="empty-state-text"><h1 class="empty-state-title">No such agent</h1><p class="empty-state-description">It is <i></i>.</p></div>` +
+      `<div class="empty-state-action">${retry().outerHTML}</div></div>` },
+  { name: "an Empty state alone in a card", drawn: emptyCard("bot", "No agents yet", "Make one."), markup: `<section class="card">${emptyState("bot", "No agents yet", "Make one.").outerHTML}</section>` },
+  { name: "Ways forward, of which one isn't the viewer's", drawn: waysForward(h("i"), null, h("b")), markup: `<div class="ways-forward"><section class="card"><i></i></section><section class="card"><b></b></section></div>` },
   { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-note">No file yet.</p>` },
   { name: "a card's note that a card sets apart", drawn: cardNote(["No agent yet.", h("a", { href: "/agents" }, "Make one")], "activity-none"),
     markup: `<p class="card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },

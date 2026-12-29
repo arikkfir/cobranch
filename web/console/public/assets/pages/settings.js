@@ -122,7 +122,7 @@ function appsCard(apps, refresh, fail) {
     actionsCell(ghostButton("End access", { size: "xs", onclick: () => end(a).catch(fail) }))]);
   return card({ title: "Connected apps", meta: apps.length ? (apps.length === 1 ? "1 app" : apps.length + " apps") : null },
     apps.length ? table("Connected apps", ["App", "Access", "Approved", "Last acted", actionsColumn], tableBody(apps.map(row)))
-      : h("div", { class: "empty-centred" }, emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time.")));
+      : emptyState("link", "No connected apps", "Apps you let act as you, such as Claude, show here, and you can end their access at any time."));
 }
 
 // keysCard lists the viewer's SSH keys, each with its fingerprint, when it was added and a button that deletes it,

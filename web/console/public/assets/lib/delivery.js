@@ -5,7 +5,7 @@ import { h, replaceKeepingScroll } from "./dom.js";
 import { cantStart, cantStartText, capitalized, doing, fromNow, plural, subject, whenExactly } from "./format.js";
 import { rootCard } from "./deliveryroots.js";
 import { awaitedRuns, busyDelivery, rootWaitNote, waitParts, waitReason } from "./deliverywaits.js";
-import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryRunWord, emptyCentred, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
+import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryRunWord, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
 import { icon } from "./icons.js";
 import { newLines, shownLog } from "./livelog.js";
 import { candidateFor } from "./mergequeue.js";
@@ -17,7 +17,7 @@ import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
 import { logBlock, logLine, logNote } from "./ui/code.js";
-import { card, cardHeader, notice } from "./ui/containers.js";
+import { card, cardHeader, emptyCard, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -47,7 +47,7 @@ const causes = { push: "pushed", redeliver: "Sync now", resume: "resumed", sched
 // (followDelivery). It draws again whole once the delivery's state changes.
 export async function deliveryPage(ctx) {
   const { path, at, rest, orgCan } = ctx;
-  const none = () => [emptyCentred("search", "No delivery #" + rest[1], "This environment has no delivery with that number. Its page lists every delivery it has.")];
+  const none = () => [emptyCard("search", "No delivery #" + rest[1], "This environment has no delivery with that number. Its page lists every delivery it has.")];
   if (!/^[1-9][0-9]*$/.test(rest[1])) return none();
   const deliveryPath = path + "/deliveries/" + rest[1];
   let d;
@@ -210,7 +210,7 @@ function outcome(at, d, e, waiting) {
 function deliveryBody(path, view, visitor, select) {
   const { d, roots } = view;
   view.shown = undefined;
-  if (visitor) return [emptyCentred("eye", "Roots and logs are the members’", "The organization’s members read a delivery’s roots and their logs.")];
+  if (visitor) return [emptyCard("eye", "Roots and logs are the members’", "The organization’s members read a delivery’s roots and their logs.")];
   if (!roots.length) return [noRoots(d)];
   const picked = pickedRoot(roots);
   const log = rootLog(path, view, picked);
@@ -246,8 +246,8 @@ async function rootReports(path, d, roots) {
 // noRoots is the Empty state of a delivery with no roots to show: it hasn't planned them yet, or it ended without any,
 // as one that ended before it planned them, or before deliveries kept their roots.
 function noRoots(d) {
-  if (!ended(d)) return emptyCentred("clock", "No roots yet", "The delivery plans its roots once the controller takes it; they and their logs appear here.");
-  return emptyCentred("ban", "No roots", "The delivery ended without running a root" + (d.reason ? ": " + plainText(d.reason) : "") + ".");
+  if (!ended(d)) return emptyCard("clock", "No roots yet", "The delivery plans its roots once the controller takes it; they and their logs appear here.");
+  return emptyCard("ban", "No roots", "The delivery ended without running a root" + (d.reason ? ": " + plainText(d.reason) : "") + ".");
 }
 
 // pick is the root a delivery's page shows unless the address names one: the first that failed, else the one running,

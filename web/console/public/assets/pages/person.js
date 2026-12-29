@@ -2,7 +2,7 @@ import { api } from "../lib/api.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { link } from "../lib/ui/actions.js";
-import { card, emptyState, fact, factsOf, pageHeader } from "../lib/ui/containers.js";
+import { card, emptyCard, fact, factsOf, pageHeader } from "../lib/ui/containers.js";
 import { personAvatar } from "../lib/ui/people.js";
 
 // A username's address, /@username (docs/cobranch/designs/mentions.mdx, "A username's address"): a person's page
@@ -37,5 +37,5 @@ function profile(p) {
 }
 
 // nobody is what the address of a username shows when the viewer may see no one by it.
-const nobody = (username) => card({}, emptyState("at-sign", "No one goes by @" + username + " here",
-  "A username shows who holds it only to people who share an organization with them."));
+const nobody = (username) => emptyCard("at-sign", "No one goes by @" + username + " here",
+  "A username shows who holds it only to people who share an organization with them.");

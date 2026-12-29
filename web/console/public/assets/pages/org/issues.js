@@ -18,7 +18,7 @@ import { go } from "../../lib/router.js";
 import { remember } from "../../lib/sidebar.js";
 import { base, me } from "../../lib/state.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "../../lib/ui/actions.js";
-import { card, cardBody, cardFooter, emptyState, factsOf, failure, notice } from "../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, emptyCard, factsOf, failure, notice } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, mutedCell, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 import { formField, groupField, select, showChoices, textArea, textField } from "../../lib/ui/forms.js";
 import { pill } from "../../lib/ui/status.js";
@@ -190,10 +190,10 @@ async function showIssue(org, main, can, identifier, { viewID = "all", message =
     [read, choices] = await Promise.all([readIssue(org, number[1], !visiting(org)), issueChoices(org)]);
   } catch (err) {
     if (err.status !== 404) throw err;
-    return main.replaceChildren(card({}, emptyState("circle-dot", "No such issue",
+    return main.replaceChildren(emptyCard("circle-dot", "No such issue",
       "There is no " + (visiting(org) ? "public issue " : "issue ") + identifier + " in " + org.name + ".",
-      visiting(org) ? secondaryButton("Back to its repositories", { href: base + org.slug, "data-nav": "" })
-        : secondaryButton("Back to the issues", { href: base + org.slug + "/issues", "data-nav": "" }))));
+      visiting(org) ? secondaryButton("Back to its repositories", { size: "m", href: base + org.slug, "data-nav": "" })
+        : secondaryButton("Back to the issues", { size: "m", href: base + org.slug + "/issues", "data-nav": "" })));
   }
   const { issue } = read;
   if (issue.identifier !== identifier) return go(viewHref(org, { epic: issue }, viewID) + location.search, true);
@@ -244,9 +244,9 @@ async function showLabels(org, main, can, head) {
       ghostButton("Delete", { size: "xs", onclick: () => remove(l) })]) : null]);
   main.replaceChildren(error.el, labels.length
     ? table("Labels", ["Label", "Description", { name: "Issues", number: true }, manage ? actionsColumn : null], tableBody(labels.map(row)), { fixed: true, class: "labels-table" })
-    : card({}, emptyState("circle-dot", "No labels yet",
+    : emptyCard("circle-dot", "No labels yet",
       manage ? "A label tags issues to find them by. Make the first." : "Nobody has made a label yet.",
-      manage ? primaryButton("New label", { glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : null)));
+      manage ? primaryButton("New label", { size: "m", glyph: "plus", onclick: () => labelDialog(path, null, refresh) }) : null));
 }
 
 // labelDialog makes a label, or changes l from the version shown, in a dialog: its name, in lower case, its colour

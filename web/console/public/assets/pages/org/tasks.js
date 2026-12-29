@@ -1,6 +1,6 @@
 import { api } from "../../lib/api.js";
 import { go } from "../../lib/router.js";
-import { emptyState } from "../../lib/ui/containers.js";
+import { emptyCard } from "../../lib/ui/containers.js";
 
 // Tasks: the addresses tasks had before each moved under its agent (lib/task.js), kept for the links that name them,
 // agents' reviews of branches among them. /<organization>/tasks/<number> opens the task under its agent,
@@ -19,7 +19,7 @@ export default async function show({ org, main, sub }) {
     t = await api("GET", "/orgs/" + org.slug + "/tasks/" + encodeURIComponent(sub));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return main.replaceChildren(emptyState("sparkles", "No such task", "There is no task #" + sub + " in " + org.name + ", or you may not see it."));
+    return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + sub + " in " + org.name + ", or you may not see it."));
   }
   return go("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, true);
 }

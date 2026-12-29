@@ -8,7 +8,7 @@ import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { iconButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, emptyState } from "../../lib/ui/containers.js";
+import { emptyCard } from "../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cellNothing, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 // nav makes Agents one of a repository's tabs, after Issues, and count counts the agents main's /cobranch.yaml
@@ -35,12 +35,12 @@ async function showAgents(org, repo, follow) {
   const [list, report] = await Promise.all([readTagged(path), spendReport(org).catch(() => null)]);
   const repoAgents = list.data.agents.filter((a) => a.repositoryID === repo.id)
     .sort((x, y) => (x.retiredAt ? 1 : 0) - (y.retiredAt ? 1 : 0) || x.name.localeCompare(y.name));
-  const open = secondaryButton("Open /cobranch.yaml", { size: "xs", glyph: "file", href: base + fileOf(org, repo), "data-nav": "" });
+  const open = (size) => secondaryButton("Open /cobranch.yaml", { size, glyph: "file", href: base + fileOf(org, repo), "data-nav": "" });
   follow(path, list.tag);
   return repoAgents.length ? [h("div", { class: "filters" }, h("p", { class: "repo-agents-note" },
-    "Declared in main's /cobranch.yaml, and changed only by a push to main. Each works in this repository alone, within its jobs' ceiling."), open),
+    "Declared in main's /cobranch.yaml, and changed only by a push to main. Each works in this repository alone, within its jobs' ceiling."), open("xs")),
   agentsTable(org, repoAgents, report)]
-    : [card({}, emptyState("bot", "No agents yet", "Declare one under agents: in main's /cobranch.yaml, and it shows here once main has it.", open))];
+    : [emptyCard("bot", "No agents yet", "Declare one under agents: in main's /cobranch.yaml, and it shows here once main has it.", open("m"))];
 }
 
 // agentsTable lists agents: what each is for, or when it was retired, the model it runs on, its image, the secrets its tasks

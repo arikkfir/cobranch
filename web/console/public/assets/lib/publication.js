@@ -15,7 +15,7 @@ import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, emptyState, fact, factsOf, notice, noticeWith, sectionHeader } from "./ui/containers.js";
+import { card, cardNote, emptyCard, fact, factsOf, notice, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -101,9 +101,9 @@ export async function publicationReport(scope, { at, fail }) {
   const start = (button) => button("Start check", { onclick: () => api("POST", checks, {}).then(render).catch(fail) });
   if (!page.data.checks.length) {
     return { lists, elements: [h("div", { class: "publication-report" }, reportHeader(scope, previews, start(primaryButton)),
-      card({ class: "empty-centred" }, emptyState("shield-check", "No check yet",
+      emptyCard("shield-check", "No check yet",
         repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
-          : "Start one to see what making " + org.name + " public would show of it.")), since)] };
+          : "Start one to see what making " + org.name + " public would show of it."), since)] };
   }
   const item = checks + "/" + page.data.checks[0].id;
   const answer = await readTagged(item);

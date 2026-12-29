@@ -3,7 +3,7 @@ import { size } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
-import { card, cardBody, emptyState, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, cardBody, emptyCard, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, codeCell, meter, numberCell, shareMeter, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Usage", order: 70 };
@@ -36,7 +36,7 @@ async function showUsage(org, main) {
       limitMeter("Artifact storage", usage.artifacts, bytes)])),
     sectionHeader("Git data per repository", "Each repository's packs as the object store keeps them, and its share of the organization's."),
     list.length ? table("Git data per repository", ["Repository", { name: "Total", number: true, sorted: "descending" }, "Share"], tableBody(list.map(row)))
-      : card({}, emptyState("folder-git-2", "No repositories yet", "Their Git data shows here once there are some.")),
+      : emptyCard("folder-git-2", "No repositories yet", "Their Git data shows here once there are some."),
     unread > 0 ? h("p", { class: "usage-unread" }, (unread === 1 ? "1 repository you can't read counts" : unread + " repositories you can't read count") + " toward these too.") : "");
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;

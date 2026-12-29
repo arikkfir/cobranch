@@ -10,7 +10,7 @@ import { principal } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
 import { base } from "../../../lib/state.js";
 import { ghostButton, iconButton, link, secondaryButton } from "../../../lib/ui/actions.js";
-import { card, emptyState, failure, listOf, listRow, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, emptyCard, emptyState, failure, listOf, listRow, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 import { pill, statusWord } from "../../../lib/ui/status.js";
@@ -51,7 +51,7 @@ async function showModels(org, main, can) {
     sectionHeader("Providers", "A provider is reached with one of the organization's secrets. Connecting it brings its models from the installation's catalog, with their prices.",
       unconnected.length ? secondaryButton("Add provider", { glyph: "plus", onclick: () => connect(unconnected[0]) }) : ""),
     providerRows.length ? card({}, listOf(providerRows))
-      : card({}, emptyState("key-round", "No providers", "This installation knows no model providers, so its agents run on none.")),
+      : emptyCard("key-round", "No providers", "This installation knows no model providers, so its agents run on none."),
     sectionHeader("Models", "Agents run only on these: the installation's catalog lists them for the providers above, with LiteLLM's prices per million tokens. The default is the model each new agent starts on."),
     ...(models.length ? modelsTable(org, models, providers, refresh, error.fail)
       : [card({}, providers.length ? emptyState("sparkles", "No models", "The installation's catalog lists no models of the connected providers.")

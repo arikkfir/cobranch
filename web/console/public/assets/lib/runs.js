@@ -10,7 +10,7 @@ import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, emptyState, listOf, listRow, rowAside } from "./ui/containers.js";
+import { card, cardNote, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
 import { cell, cellBranch, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { machineAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
@@ -185,7 +185,7 @@ export async function branchJobs(path, at, b, can, fail, follow) {
     const page = await apiPage(runs);
     follow(runs, page.tag);
     if (!page.data.runs.length && !(b.manualJobs || []).length) {
-      return [noRuns("play", "No runs on this branch", b.archivedAt ? "No job ran on it while it lived."
+      return [emptyCard("play", "No runs on this branch", b.archivedAt ? "No job ran on it while it lived."
         : ["Jobs run when a push to this branch matches what they name under ", h("code", {}, "on"), ". Manual jobs appear here with a Run button."])];
     }
     const pushes = [b.head, ...pushesIn(page.data.runs, new Set([b.head]))];
@@ -303,9 +303,6 @@ function manualRow(path, at, b, job, can, fail) {
   });
   return listRow({ lead: icon("play", "Manual"), title: job, line: true, meta: "Manual · runs when a member starts it" }, run);
 }
-
-// noRuns is the card a list of runs shows when it has none: an Empty state saying why, and action under it, if any.
-export const noRuns = (glyph, title, text, action = null) => card({ class: "empty-centred" }, emptyState(glyph, title, text, action));
 
 // runRow is a run's row in the Jobs table: its job and number, linking to its page; its branch, linking to its page,
 // or tag; its commit; its status; when it started, or was queued while it waits; how long it waited, then ran, and

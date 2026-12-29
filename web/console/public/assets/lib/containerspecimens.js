@@ -6,7 +6,7 @@ import { logo } from "./brand.js";
 import { icon } from "./icons.js";
 import { states } from "./specimens.js";
 import { destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, eventRow, eventsOf, fact, factsOf, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, panel, panelSection, rowAside, sectionHeader } from "./ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, panel, panelSection, rowAside, sectionHeader, waysForward } from "./ui/containers.js";
 import { agentAvatar, personAvatar, principal } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
@@ -65,6 +65,16 @@ export const containerSpecimens = (section) => [
       ["Led by a person", noticeWith({ tone: "info", lead: personAvatar("Maya Peretz", { size: 32 }), title: "Maya Peretz asked to join Acme", text: "maya@example.com, 2 hours ago" }, secondaryButton("Decline"), primaryButton("Accept"))],
       ["Led by an agent", noticeWith({ tone: "ai", lead: agentAvatar("Builder", { size: 32 }), title: "Builder’s plan waits for a yes",
         text: "Move the search’s index into a table of its own, in two branches. The plan binds Builder: for more, it posts a new one.", beneath: [primaryButton("Approve"), secondaryButton("Ask for changes")] })])),
+  section("Empty states", "What a list, a page or a pane shows with nothing in it: what is missing, what would fill it, and the action that does. It stands in a card, from the left as everything else reads, and its disc is neutral unless it is good news or a failure. Ways forward are the few things a first visit can do, a card each, one of them primary.",
+    [["Empty state", "emptyState() emptyCard()"], ["Ways forward", "waysForward()"]],
+    states(["Nothing yet", emptyCard("circle-dot", "No issues yet", "An issue says what will be true once it is done. Branches link to it, and their merge closes it.", primaryButton("New issue", { size: "m" }))],
+      ["All clear", card({}, emptyState("circle-check", "You’re all caught up", "Reviews, plans and findings that wait for you show here.", null, { tone: "success" }))],
+      ["A failure", card({},
+        emptyState("triangle-alert", "This page can’t be shown", "Cobranch didn’t answer. What you wrote is still here.", secondaryButton("Try again", { size: "m" }), { tone: "danger" }))],
+      ["Under a header", card({ title: "Queue" }, emptyState("clock", "No tasks queued", "Tasks wait here until Builder starts them."))],
+      ["Ways forward", waysForward(emptyState("plus", "Create a repository", "Start empty, or with a README that says what it is for.", primaryButton("New repository", { size: "m" }), { tone: "info" }),
+      emptyState("bot", "Bring an agent in", "It clones, writes and opens branches like anyone else here.", secondaryButton("New agent", { size: "m" }), { tone: "ai" }),
+      emptyState("users", "Invite people", "By email. They join as soon as they sign in.", secondaryButton("Invite", { size: "m" })))])),
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut, and a branch's name is in code type. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it.",
     [["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection()"]],
     states(["Title", pageHeader({ title: "Artifacts" })],

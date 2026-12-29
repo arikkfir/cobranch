@@ -5,7 +5,7 @@
 // one as Public, without who reaches it or the task it came from.
 
 import { api } from "./api.js";
-import { artifactHref, emptyCard, formats, isPublic, kinds, privateAudience, updatedLabel } from "./artifacts.js";
+import { artifactHref, formats, isPublic, kinds, privateAudience, updatedLabel } from "./artifacts.js";
 import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { markCode } from "./codemarks.js";
@@ -21,7 +21,7 @@ import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sidebar.js";
 import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { card, cardNote, cardSection, fact, factsOf, failure, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
+import { card, cardNote, cardSection, emptyCard, fact, factsOf, failure, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { pill, statusDisc, statusWord } from "./ui/status.js";
 
@@ -97,7 +97,7 @@ const rawHref = (org, a, n, download) => config.restURL + "/v1/orgs/" + org.slug
 // serves under a policy that runs nothing and calls nowhere. A file is an image, or text in such a frame, or nothing the
 // page can show, which Download gets.
 function body(org, a, v) {
-  if (a.kind === "file" && v.mediaType === "application/octet-stream") return emptyCard("No preview", "Cobranch shows images and text. Download the file to open it.");
+  if (a.kind === "file" && v.mediaType === "application/octet-stream") return emptyCard("file", "No preview", "Cobranch shows images and text. Download the file to open it.");
   if (v.mediaType === "text/markdown") return card({}, h("div", { class: "artifact-document" }, renderedFrame(v.html || "")));
   if (v.mediaType.startsWith("image/")) return card({}, h("div", { class: "artifact-image" }, h("img", { src: rawHref(org, a, v.number), alt: a.title })));
   return card({}, h("iframe", { class: "artifact-frame", sandbox: "", src: rawHref(org, a, v.number), title: a.title }));
@@ -221,9 +221,9 @@ const people = (org) => Promise.all([api("GET", "/orgs/" + org.slug + "/members"
 
 // gone is the page of an artifact that isn't there, or that the viewer may not read; a visitor goes back to the
 // organization's repositories, since they have no list of its artifacts.
-const gone = (org, main) => main.replaceChildren(visiting(org) ? emptyCard("No such artifact", "It was deleted, or it isn't public.",
-  secondaryButton("Back to its repositories", { href: base + org.slug, "data-nav": "" })) : emptyCard("No such artifact", "It was deleted, or it isn't shared with you.",
-  secondaryButton("Back to the artifacts", { href: base + org.slug + "/artifacts", "data-nav": "" })));
+const gone = (org, main) => main.replaceChildren(visiting(org) ? emptyCard("file", "No such artifact", "It was deleted, or it isn't public.",
+  secondaryButton("Back to its repositories", { size: "m", href: base + org.slug, "data-nav": "" })) : emptyCard("file", "No such artifact", "It was deleted, or it isn't shared with you.",
+  secondaryButton("Back to the artifacts", { size: "m", href: base + org.slug + "/artifacts", "data-nav": "" })));
 
 // showArtifact draws an artifact's page into main, with the version the page's query names, or its newest.
 export async function showArtifact(org, main, can, id) {

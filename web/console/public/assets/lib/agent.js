@@ -15,7 +15,7 @@ import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { card, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
+import { card, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
@@ -175,7 +175,7 @@ export async function showAgent(org, main, can, id) {
     a = await api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(id));
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return main.replaceChildren(emptyState("bot", "No such agent", "There is no such agent in " + org.name + ", or you may not see it."));
+    return main.replaceChildren(emptyCard("bot", "No such agent", "There is no such agent in " + org.name + ", or you may not see it."));
   }
   const queue = "/orgs/" + org.slug + "/tasks?" + new URLSearchParams({ agent: a.id, limit: "100" });
   const [{ data, tag }, report, providers] = await Promise.all([
@@ -234,7 +234,7 @@ function taskCards(org, a, can, tasks, working, refresh) {
   const history = card({ title: "History", meta: endedTasks.length ? "latest " + endedTasks.length : "" },
     endedTasks.length ? rows(endedTasks) : emptyState("circle-check", "Nothing ended yet", "The tasks " + a.name + " finished, failed or had cancelled show here."));
   if (a.retiredAt) return [history];
-  const give = can("agents.assign") && a.model ? aiButton("Give it work", { size: "xs", onclick: () => assignTask(org, [a], a, refresh) }) : "";
+  const give = can("agents.assign") && a.model ? aiButton("Give it work", { size: "m", onclick: () => assignTask(org, [a], a, refresh) }) : null;
   return [
     card({ title: "Working on", meta: working.length && working[0].startedAt ? "started " + ago(working[0].startedAt) : "" },
       working.length ? rows(working) : emptyState("sparkles", "Nothing right now", "Give " + a.name + " a task, and it shows here while " + a.name + " works on it.", give)),

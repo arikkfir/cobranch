@@ -22,7 +22,7 @@ import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
-import { card, cardHeader, emptyState, fact, factsOf, notice, pageHeader } from "./ui/containers.js";
+import { card, cardHeader, emptyCard, emptyState, fact, factsOf, notice, pageHeader } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
@@ -65,7 +65,7 @@ export async function showTask(org, main, can, agentID, number) {
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
     api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(agentID)).then((a) => named(org, a.id, a.name), () => {});
-    return main.replaceChildren(emptyState("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
+    return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
   }
   if (t.agent.id !== agentID) return go("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, true);
   named(org, t.agent.id, t.agent.displayName, "#" + t.number + " " + t.title);

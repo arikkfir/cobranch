@@ -22,7 +22,7 @@ import { branchJobs } from "../../lib/runs.js";
 import { base } from "../../lib/state.js";
 import { countTabs } from "../../lib/tabs.js";
 import { secondaryButton } from "../../lib/ui/actions.js";
-import { card, emptyState, notice, pageHeader } from "../../lib/ui/containers.js";
+import { emptyCard, notice, pageHeader } from "../../lib/ui/containers.js";
 import { branchTabs, tabShown } from "./branches.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { pill } from "../../lib/ui/status.js";
@@ -66,8 +66,8 @@ async function archivedBranch(ctx, id) {
     ctx.follow(ctx.path + "/archived-branches/" + encodeURIComponent(id), answer.tag);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [emptyState("archive", "No such archived branch", "This repository has no archived branch at this address.",
-      secondaryButton("Archived branches", { href: ctx.root + "?state=archived", "data-nav": "" }), "h1")];
+    return [emptyCard("archive", "No such archived branch", "This repository has no archived branch at this address.",
+      secondaryButton("Archived branches", { size: "m", href: ctx.root + "?state=archived", "data-nav": "" }), { titleTag: "h1" })];
   }
   nameCrumb(b.name, copyBranchName(b.name));
   // A branch archived unmerged while the repository had no main has no changes to show.
@@ -98,8 +98,8 @@ async function tabContent(ctx, b, tab) {
 
 // codeNotPublic is what a visitor's Files changed tab shows of an archived branch whose head no live branch reaches,
 // whose code the API keeps from them.
-const codeNotPublic = () => card({ class: "empty-centred" }, emptyState("lock", "Its changes aren’t public",
-  "Visitors read the code a live branch reaches, and no live branch reaches this branch’s head any more."));
+const codeNotPublic = () => emptyCard("lock", "Its changes aren’t public",
+  "Visitors read the code a live branch reaches, and no live branch reaches this branch’s head any more.");
 
 // codeShown is whether the viewer reads b's code: a member does, and a visitor only the code a live branch reaches,
 // as main does b's head once b merged or held nothing main lacked.

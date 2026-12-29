@@ -14,7 +14,7 @@ import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardFootnote, cardNote, cardSection, emptyState, fact, factsOf, listOf, listRow, rowAside } from "./ui/containers.js";
+import { card, cardFootnote, cardNote, cardSection, emptyCard, fact, factsOf, listOf, listRow, rowAside } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
@@ -396,9 +396,6 @@ export function targetsCard(at, targets, visitor) {
     cardFootnote(["Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing.")]));
 }
 
-// emptyCentred is an Empty state, centred on the page: an icon in a sunken circle, a title and what would fill it.
-export const emptyCentred = (glyph, title, text) => h("section", { class: "empty-centred" }, emptyState(glyph, title, text));
-
 // archivedDeliveries is an archived branch's Environment tab: the deliveries of commits and teardowns to every
 // environment it had, newest first, the teardowns its archiving queued among them; or that it had none. Nobody starts
 // one there. It follows the first page with ctx.follow(path, tag).
@@ -406,7 +403,7 @@ export async function archivedDeliveries(ctx, b) {
   const deliveries = ctx.path + "/archived-branches/" + b.id + "/deliveries?" + new URLSearchParams([["kind", "deliver"], ["kind", "teardown"]]);
   const first = await apiPage(deliveries);
   ctx.follow(deliveries, first.tag);
-  if (!first.data.deliveries.length) return [emptyCentred("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
+  if (!first.data.deliveries.length) return [emptyCard("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
   return [card({ title: "Environments", meta: "Torn down when the branch was archived", class: "environment-card", "aria-label": "Deliveries of " + b.name },
     deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false))];
 }
@@ -414,7 +411,7 @@ export async function archivedDeliveries(ctx, b) {
 // environmentsOf draws a branch's environments, as its Environment tab does: a card each, or why it has none.
 export async function environmentsOf(ctx, b, envs) {
   if (!envs.length) {
-    return [emptyCentred("globe", "No environment", "No target in /cobranch.yaml on main matches " + b.name +
+    return [emptyCard("globe", "No environment", "No target in /cobranch.yaml on main matches " + b.name +
       ". Add its pattern to a target’s branches on main to deliver this branch.")];
   }
   return Promise.all(envs.map((e) => environmentCard(ctx, e, { head: b.head })));
