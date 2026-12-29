@@ -13,8 +13,14 @@ const pageBudget = { limit: 3 };
 // data. An ID is the * that check.js puts in its place.
 const addressParts = { org: "(acme|orchard)", repo: "(website|storefront|handbook)", KEY: "[A-Z]+-\\d+", name: "[^?]+", sha: "[0-9a-f]+", id: "\\*" };
 
-// patternOf matches the paths of the pages at an address of the table.
-const patternOf = (address) => new RegExp("^" + address.replace(/[.?]/g, "\\$&").replace(/<(\w+)>/g, (_, part) => addressParts[part]) + "$");
+// patternOf matches the paths of the pages at an address of the table: its parts in angle brackets by what they stand
+// for, and the rest letter for letter. A part that addressParts doesn't have is a mistake in the table.
+const patternOf = (address) => new RegExp("^" + address.split(/(<\w+>)/).map((piece) => {
+  const part = piece.match(/^<(\w+)>$/)?.[1];
+  if (!part) return piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (!Object.hasOwn(addressParts, part)) throw new Error(`flow.mdx, "Pages over the budget": ${address} has an unknown part <${part}>`);
+  return addressParts[part];
+}).join("") + "$");
 
 // readTable answers the rows of the table in the design's section of that title, each its cells by their column's title.
 function readTable(title) {
