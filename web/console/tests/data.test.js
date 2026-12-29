@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody,
+import { actionsCell, actionsColumn, amountCell, amountMeter, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, rowOfCounts, shareMeter, table, tableBody,
   tableRow } from "../public/assets/lib/ui/data.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML.replace(/ style="[^"]*"/, "");
@@ -60,7 +60,12 @@ for (const { name, drawn, markup } of [
   { name: "a Meter's share alone, beside its words", drawn: shareMeter("Share of api", 0.42, "42%"), markup: `<span class="meter-share">${trackMarkup("inverse", "Share of api", 42, "42.0")} <span class="meter-words">42%</span></span>` },
   { name: "a Meter's share that takes the width there is, whose page says it", drawn: shareMeter("Files viewed", 1 / 3, null, { tone: "success", fill: true, class: "epic-meter" }),
     markup: `<span class="meter-share meter-share-fill epic-meter">${trackMarkup("success", "Files viewed", 33, "33.3")}</span>` },
+  { name: "an amount beside its share of the most", drawn: amountMeter("Spend of docs", "$5.10", 0.17, { tone: "ai", whole: "the most" }),
+    markup: `<span class="meter-led"><span class="meter-led-amount">$5.10</span> ${trackMarkup("ai", "Spend of docs", 17, "17.0", " of the most")}</span>` },
+  { name: "a row of Counts, one of which leads to what it counts", drawn: rowOfCounts("Now", [{ glyph: "bot", amount: "6", words: "agents", href: "/agents" }, { glyph: "users", amount: "1", words: "person" }]),
+    markup: `<ul class="counts" aria-label="Now"><li><a class="count" href="/agents">${glyph("bot")}<span class="count-amount">6</span> <span>agents</span></a></li><li><span class="count">${glyph("users")}<span class="count-amount">1</span> <span>person</span></span></li></ul>` },
   { name: "a Figure", drawn: figure("Open issues", "9"), markup: figureMarkup("Open issues", "9", "") },
+  { name: "a large Figure", drawn: figure("What agents spent", "$41.20", null, { large: true }), markup: figureMarkup("What agents spent", "$41.20", "").replace(`class="figure"`, `class="figure figure-large"`) },
   { name: "a Figure whose note says what is wrong", drawn: figure("Branches ready", "3", "2 blocked", { tone: "warning" }), markup: figureMarkup("Branches ready", "3", ` <span class="figure-note tone-warning">2 blocked</span>`) },
   { name: "a Figure whose label titles a part of its page", drawn: figure("Open issues", "9", null, { headingLevel: 2 }), markup: figureMarkup("Open issues", "9", "", "h2") },
   { name: "Bars of a single series, one of whose days has none", drawn: bars("Tasks per day", "6", "in 3 days", threeDays(4, 0, 2), { tone: "ai" }),
@@ -79,13 +84,15 @@ for (const { name, drawn, markup } of [
   { name: "a Table, whose columns are names, a figure's, a sorted one and that of its rows' actions", drawn: table("Runs", ["Job", null, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Started", sorted: "ascending" }, actionsColumn], tableBody([tableRow([cell("test")])])),
     markup: `<div class="table"><table aria-label="Runs"><thead><tr><th>Job</th><th class="cell-number">Tasks</th><th class="cell-number" aria-sort="descending">Spend<span class="table-sorted" aria-hidden="true">\u2193</span></th>` +
       `<th aria-sort="ascending">Started<span class="table-sorted" aria-hidden="true">\u2191</span></th><th aria-label="Actions"></th></tr></thead><tbody><tr><td>test</td></tr></tbody></table></div>` },
+  { name: "a Table with a column of amounts beside their shares", drawn: table("Spend", ["Agent", { name: "Spent", amount: true, sorted: "descending" }], tableBody()),
+    markup: `<div class="table"><table aria-label="Spend"><thead><tr><th>Agent</th><th class="cell-amount" aria-sort="descending">Spent<span class="table-sorted" aria-hidden="true">\u2193</span></th></tr></thead><tbody></tbody></table></div>` },
   { name: "a Table whose columns keep their widths, move, resize and sort", drawn: table("Issues", ["Issue", { name: "Status", width: "120px", draggable: "true", resize: () => null }, { name: "Spend", sort: () => null }], [tableBody(), tableBody()], { fixed: true, cut: true, class: "issues", hidden: true }),
     markup: `<div class="table table-fixed table-cut issues" hidden><table aria-label="Issues"><colgroup><col></col><col style="width: 120px"></col><col></col></colgroup><thead><tr><th>Issue</th>` +
       `<th draggable="true">Status<span class="table-resize" aria-hidden="true"></span></th><th><button class="table-sort" type="button">Spend</button></th></tr></thead><tbody></tbody><tbody></tbody></table></div>` },
   { name: "a Table row", drawn: tableRow([cell("test")], { "data-filter": "test" }), markup: `<tr data-filter="test"><td>test</td></tr>` },
   { name: "the Table row that a pane shows", drawn: tableRow([cell("test")], { selected: true, class: "issues-row" }), markup: `<tr class="row-selected issues-row"><td>test</td></tr>` },
   { name: "a Table row that no longer counts", drawn: tableRow([cell("test")], { muted: true }), markup: `<tr class="row-muted"><td>test</td></tr>` },
-  ...[["words", cell, ""], ["a time", mutedCell, "cell-muted"], ["a name in code", codeCell, "cell-mono"], ["a figure", numberCell, "cell-number"], ["a value that changes in place", menuCell, "cell-menu"], ["its row's actions", actionsCell, "cell-actions"]]
+  ...[["words", cell, ""], ["a time", mutedCell, "cell-muted"], ["a name in code", codeCell, "cell-mono"], ["a figure", numberCell, "cell-number"], ["an amount beside its share", amountCell, "cell-amount"], ["a value that changes in place", menuCell, "cell-menu"], ["its row's actions", actionsCell, "cell-actions"]]
     .map(([what, build, kind]) => ({ name: "a Table cell of " + what, drawn: build("35", { title: "Whole" }), markup: `<td${kind && ` class="${kind}"`} title="Whole">35</td>` })),
   { name: "a Table cell that takes the width there is", drawn: codeCell("api", { wide: true, class: "name" }), markup: `<td class="cell-mono cell-wide name">api</td>` },
   { name: "a Table cell whose words end where its column does", drawn: cell("api", { cut: true }), markup: `<td class="cell-cut">api</td>` },

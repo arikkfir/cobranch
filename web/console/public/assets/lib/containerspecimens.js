@@ -5,10 +5,11 @@
 import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
-import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
+import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl, valueButton } from "./ui/actions.js";
 import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
   pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
+import { cell, numberCell, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -60,6 +61,8 @@ export const containerSpecimens = (section) => [
       ["Words, with a footer", card({ title: "Clone", meta: "over HTTPS" },
         cardBody(h("p", { class: "muted-paragraph" }, "Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour.")),
         cardFooter(secondaryButton("Cancel"), primaryButton("Save")))],
+      ["Large", card({ large: true, title: "Where it went", meta: "Click a column to sort by it" }, cardBody("One of the few cards that a page of figures is made of."), cardFootnote("Its foot says what is worth knowing of them."))],
+      ["Large, a table", card({ large: true, title: "By agent" }, table("By agent", ["Agent", { name: "Tasks", number: true }], tableBody([["Builder", "24"], ["Reviewer", "15"]].map(([name, tasks]) => tableRow([cell(name), numberCell(tasks)])))), cardFootnote("A task ends at its agent’s cap."))],
       ["A notice at its head", card({}, notice("danger", "/cobranch.yaml doesn’t parse at 9f3c2e1", "Its jobs run nothing at this head until it does."),
         factsOf(facts()))],
       ["Rows", card({ title: "Members", meta: "3 people", actions: secondaryButton("Add", { glyph: "plus" }) }, listOf([noa(),
@@ -149,6 +152,7 @@ export const containerSpecimens = (section) => [
     [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
+      ["Hero, a control at its end", hero("December so far: 42 tasks and $41.20.", "Spend is 12% under November at this day.", { end: segmentedControl("Period", [{ value: "", words: "This month" }, { value: "last-month", words: "Last month" }], "", () => {}) })],
       ["Hero, M", hero("rotate.go changed 2 hours ago.", "Noa Levi: keep the old key alive until its grace ends.", { size: "m" })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
       ["Title", pageHeader({ title: "Artifacts" })],

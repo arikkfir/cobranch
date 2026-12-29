@@ -51,9 +51,9 @@ export const subject = ({ org, can, sub }) => agentID(sub) ? api("GET", "/orgs/"
 export const placement = ({ sub, rest }) => agentID(sub) && isConversation(rest) ? "page" : undefined;
 
 // heading is the Agents page's title, what it holds, New agent for a viewer holding agents.create, and the tabs; an
-// agent's page draws its own.
+// agent's page draws its own, and so does a tab that opens with a sentence (hasHero).
 export const heading = ({ org, can, sub, root }) => {
-  if (agentID(sub)) return null;
+  if (agentID(sub) || tabOf(sub)?.tab?.hasHero) return null;
   return pageHeading({ title: "Agents",
     description: "The agents " + org.name + " runs: what each one is for, the model it runs on, and what it is doing now. Give one a task and it works on it.",
     actions: can("agents.create") ? [primaryButton("New agent", { size: "m", glyph: "plus", onclick: () => newAgent(org, can) })] : [],
@@ -72,7 +72,7 @@ export default function show({ org, main, can, sub, rest, head }) {
   if (agentID(sub)) return rest.length ? redirect("/" + org.slug + "/agents/" + sub.toLowerCase()) : showAgent(org, main, can, sub.toLowerCase());
   const tab = tabsOf("org/agents", can).find(([p]) => p === (sub || ""));
   if (!tab) return redirect("/" + org.slug + "/agents");
-  return tab[1].default({ org, main, can, rest, actions: head.querySelector(".page-header-actions") });
+  return tab[1].default({ org, main, can, rest, actions: head?.querySelector(".page-header-actions") });
 }
 
 // readLatest reads the organization's agents, but the retired, who keep their avatar where they acted, each with the task

@@ -79,11 +79,21 @@ export const meter = (label, amount, rest, share = null, { tone = limitTone(shar
 export const shareMeter = (label, share, words, { tone = "inverse", fill = false, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);
 
+// amountMeter is a Meter, Kind=Amount: amount, before a track, which label names, of its share of the most in its column.
+// It is for a table's amountCell, whose amounts and tracks then stand in columns of their own.
+export const amountMeter = (label, amount, share, { tone = "inverse", whole, class: layoutClass, ...attrs } = {}) =>
+  h("span", { class: classes("meter-led", layoutClass), ...attrs }, h("span", { class: "meter-led-amount" }, amount), " ", meterTrack(label, share, tone, whole));
+
+// rowOfCounts is a row of Counts, which label names, that wraps. Each of counts is how many of a thing there are now, its
+// amount, the words after it, its icon, and its link's attributes where it leads to them.
+export const rowOfCounts = (label, counts) => h("ul", { class: "counts", "aria-label": label }, counts.map(({ glyph, amount, words, ...attrs }) => h("li", {},
+  h(attrs.href ? "a" : "span", { class: "count", ...attrs }, icon(glyph), h("span", { class: "count-amount" }, amount), " ", h("span", {}, words)))));
+
 // figure is a Figure: value, one number of a page, under label, which says what it counts, with note beside it: what it
-// is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it. Its label
-// is a heading of headingLevel where it titles a part of its page.
-export const figure = (label, value, note = null, { tone, headingLevel, class: layoutClass, ...attrs } = {}) =>
-  h("div", { class: classes("figure", layoutClass), ...attrs }, h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
+// is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it. A large one
+// is what its card is about. Its label is a heading of headingLevel where it titles a part of its page.
+export const figure = (label, value, note = null, { tone, large = false, headingLevel, class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: classes("figure", large && "figure-large", layoutClass), ...attrs }, h(headingLevel ? "h" + headingLevel : "span", { class: "figure-label" }, label), " ", h("span", { class: "figure-line" }, h("span", { class: "figure-value" }, value),
     note ? [" ", h("span", { class: classes("figure-note", tone && "tone-" + tone) }, note)] : null));
 
 // keepDay makes the day that takes the focus, from a key or a press, the plot's one stop of Tab.
@@ -96,11 +106,11 @@ function keepDay(e) {
 // focused. The bars are in tone: ai for agents' work and money, inverse for machines'. While at most one day has an
 // amount, one bar would say nothing that a number doesn't, so that day's words stand in the bars' place.
 // Stacked, a day has amounts, one for each of stack: a tone, and words with its total, which the legend shows after a
-// person's round mark or an agent's square one. headingLevel is the figure's.
-export function bars(label, total, note, days, { tone = "inverse", stack = null, headingLevel, class: layoutClass, ...attrs } = {}) {
+// person's round mark or an agent's square one. large and headingLevel are the figure's.
+export function bars(label, total, note, days, { tone = "inverse", stack = null, large, headingLevel, class: layoutClass, ...attrs } = {}) {
   const all = days.map(({ amount, amounts = [amount], ...day }) => ({ ...day, amounts, sum: amounts.reduce((sum, n) => sum + n, 0) }));
   const valued = all.filter(({ sum }) => sum), most = Math.max(...all.map(({ sum }) => sum)), last = all.length - 1;
-  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note, { headingLevel }), parts);
+  const frame = (...parts) => h("div", { class: classes("bars", layoutClass), role: "group", "aria-label": label, ...attrs }, figure(label, total, note, { large, headingLevel }), parts);
   if (valued.length < 2) {
     const [{ says, name }] = valued.length ? valued : all;
     return frame(h("div", { class: "bars-lone" }, h("span", { class: "bars-lone-value" }, says), " ", h("span", {}, valued.length || !last ? name : name + " \u2013 " + all[last].name)));
@@ -122,11 +132,11 @@ export const dropLineClasses = { before: "drop-line-before", after: "drop-line-a
 export const actionsColumn = { says: "Actions" };
 
 // headCell is a Table header cell: a column's name, or what it says where it shows none. number is for counts, sizes and
-// shares. sorted, ascending or descending, is for the column that the table is sorted by, and sort hears a press that
+// shares, and amount for those with a track beside them (amountMeter). sorted, ascending or descending, is for the column that the table is sorted by, and sort hears a press that
 // asks for its order. resize hears a press on the edge that sizes it. The other attributes are the cell's own.
-function headCell({ name, says, number = false, sorted, sort, resize, width, ...attrs }) {
+function headCell({ name, says, number = false, amount = false, sorted, sort, resize, width, ...attrs }) {
   const words = [name, sorted ? h("span", { class: "table-sorted", "aria-hidden": "true" }, sorted === "ascending" ? "\u2191" : "\u2193") : null];
-  return h("th", { class: number ? "cell-number" : null, "aria-label": says, "aria-sort": sorted, ...attrs }, sort ? h("button", { class: "table-sort", type: "button", onclick: sort }, words) : words,
+  return h("th", { class: number ? "cell-number" : amount ? "cell-amount" : null, "aria-label": says, "aria-sort": sorted, ...attrs }, sort ? h("button", { class: "table-sort", type: "button", onclick: sort }, words) : words,
     resize ? h("span", { class: "table-resize", "aria-hidden": "true", onpointerdown: resize }) : null);
 }
 
@@ -168,7 +178,7 @@ export const tableRow = (cells, { selected = false, muted = false, class: layout
   h("tr", { class: classes(selected && selectedRowClass, muted && "row-muted", layoutClass) || null, ...attrs }, cells);
 
 // The Table cells, by kind: cell holds words or a part below; mutedCell what only says when or where; codeCell a name in
-// code; numberCell a figure, under a column of numbers; menuCell a Value button, whose menu changes the value in place;
+// code; numberCell a figure, under a column of numbers; amountCell one with its track, an amountMeter; menuCell a Value button, whose menu changes the value in place;
 // and actionsCell the row's own actions. A cut one keeps its words on one line, which ends in an ellipsis where its
 // column does. A wide one is cut too, and takes the width that the other columns leave.
 const cellOf = (kind) => (content, { wide = false, cut = false, class: layoutClass, ...attrs } = {}) => h("td", { class: classes(kind, wide && "cell-wide", cut && "cell-cut", layoutClass) || null, ...attrs }, content);
@@ -176,6 +186,7 @@ export const cell = cellOf(null);
 export const mutedCell = cellOf("cell-muted");
 export const codeCell = cellOf("cell-mono");
 export const numberCell = cellOf("cell-number");
+export const amountCell = cellOf("cell-amount");
 export const menuCell = cellOf("cell-menu");
 export const actionsCell = cellOf("cell-actions");
 

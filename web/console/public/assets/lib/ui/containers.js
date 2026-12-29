@@ -57,11 +57,14 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
   actions.some(Boolean) ? h("div", { class: "section-header-actions" }, actions) : null);
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
-// it, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it, when and
-// where, and actions are what can be done about it. One with nothing more to say has no rest. size is l, or m for the page
-// of one thing among others, such as a file.
-export const hero = (now, rest, { over, waits = false, actions, size = "l" } = {}) => h("header", { class: size === "m" ? "hero hero-m" : "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
-  h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)] : null), actions ? h("div", { class: "hero-actions" }, actions) : null);
+// it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it,
+// when and where, and actions are what can be done about it. end is a control beside it that changes what it tells of,
+// such as the period. size is l, or m for the page of one thing among others, such as a file.
+export const hero = (now, rest, { over, waits = false, actions, end, size = "l" } = {}) => {
+  const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)] : null);
+  return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null, end ? h("div", { class: "hero-line" }, title, end) : title,
+    actions ? h("div", { class: "hero-actions" }, actions) : null);
+};
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
 // size l, with a note beside them.
@@ -99,9 +102,10 @@ export const panelSection = (title, ...body) => h("section", { class: "panel-sec
 export const panelButtons = (...buttons) => h("div", { class: "panel-buttons" }, buttons);
 
 // card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
-// has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.
-export const card = ({ lead, title, mark, meta, actions, tag, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
-  { class: classed("card", layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
+// has a title (cardHeader). One that is submitted is a form, and tag names another element than a section. A large one is
+// one of the few that a page of figures is made of, with a larger title and more room at its sides.
+export const card = ({ lead, title, mark, meta, actions, tag, large = false, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
+  { class: classed("card" + (large ? " card-large" : ""), layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
 
 // cardHeader is a Card header, for a card that draws its header by itself, or again: lead, such as an avatar, then the
 // title, with mark after it, such as a Status word, meta, a count or a few words on the card, and the actions at the end.
