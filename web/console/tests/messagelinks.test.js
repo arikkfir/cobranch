@@ -1,7 +1,7 @@
 // Tests of opening a message's link (#message-<id>), in the conversation pane (lib/chat.js conversation) and on the lines
 // of a branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or outdated
 // too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
-// doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the notice once it
+// doesn't hold says so. A file's link (#file-<n>) shows a file that Not viewed hides too. A link the address names after the pane drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
 // archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
@@ -30,6 +30,7 @@ class Element {
     };
     this.listeners = [];
   }
+  get id() { return this.getAttribute("id") ?? ""; }
   setAttribute(k, v) { this.attributes.set(k, String(v)); }
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; }
   removeAttribute(k) { this.attributes.delete(k); }
@@ -229,6 +230,29 @@ test("the file a message's link showed stays shown in another layout", async (t)
         const card = find(parts, hasClass("diff-card"));
         assert.deepEqual({ linked: card.classList.contains("diff-file-linked"), viewed: card.classList.contains("diff-file-viewed") }, { linked: true, viewed: false }, label);
       }
+    });
+  }
+});
+
+test("opening a file's link shows a file the viewer's choice hides, once", async (t) => {
+  // Each file drawn is its card's classes: viewed folds it, which Not viewed hides, and linked keeps it shown.
+  const cases = [
+    { name: "a file Not viewed hides", shown: "not-viewed", viewed: { "b.go": { object: "b1" } }, hash: "#file-2", want: [{ viewed: false, linked: false }, { viewed: false, linked: true }], again: { viewed: true, linked: false } },
+    { name: "a file With comments leaves out", shown: "with-comments", viewed: {}, hash: "#file-2", want: [{ viewed: false, linked: false }, { viewed: false, linked: true }], again: { viewed: false, linked: false } },
+    { name: "a file the diff doesn't have", shown: "not-viewed", viewed: { "b.go": { object: "b1" } }, hash: "#file-3", want: [{ viewed: false, linked: false }, { viewed: true, linked: false }], again: { viewed: true, linked: false } },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      pages = [[thread("t1")]];
+      viewed = c.viewed;
+      stored.set("cobranch.diff.shown", c.shown);
+      addressing(c.hash);
+      const drawn = async () => {
+        const [parts] = await diffView(branch + "/diff", at, null, subject, branch + "/viewed", null, null);
+        return all(parts, hasClass("diff-card")).map((card) => ({ viewed: card.classList.contains("diff-file-viewed"), linked: card.classList.contains("diff-file-linked") }));
+      };
+      assert.deepEqual(await drawn(), c.want);
+      assert.deepEqual((await drawn())[1], c.again, "drawn again");
     });
   }
 });

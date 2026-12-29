@@ -125,7 +125,7 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
     return previews.get(i);
   };
   const draw = () => {
-    // The file that a message's link showed stays shown, folded or not as it was.
+    // The file that a link showed stays shown, folded or not as it was.
     const linked = [...cards.children].findIndex((c) => c.classList.contains("diff-file-linked"));
     const viewed = linked >= 0 && cards.children[linked].classList.contains("diff-file-viewed");
     cards.replaceChildren(...d.files.map((f, i) => changedFileCard(f, i, at, d, drafting, threads, layout, marks, folds,
@@ -156,15 +156,31 @@ async function diffParts(url, at, drafting, chat, viewed, missing, folds, whites
   if (progress) keepPinnedHeight(stats);
   drawAgain();
   if (threads) revealLinked(threads);
+  showNamedFile(cards);
   // With room, the Files card sits left of the cards and scrolls on its own (diff.css); without, it stands above them.
   const body = list ? besideFiles(list, cards) : d.files.length ? cards : null;
   return [stats, unread, unmarked, problem, shown ? shown.note : null, body,
     d.filesLeftOut ? h("p", { class: "diff-left-out" }, plural(d.filesLeftOut, "more file") + " changed past the 3,000 a diff shows.") : null];
 }
 
-// revealedAt is the address whose message a diff last brought into view: the page drawn again leaves the viewer where
-// they scrolled since.
+// revealedAt is the address whose message or file a diff last showed: the page drawn again leaves the viewer where they
+// scrolled since, and the file as they folded it.
 let revealedAt = "";
+
+// showLinked shows card, the file a link leads to, unfolded, when Viewed folds it or the shown files leave it out.
+function showLinked(card) {
+  showViewed(card, false);
+  card.classList.add("diff-file-linked");
+}
+
+// showNamedFile shows the file among cards that the page's address names (#file-<n>). The page goes to it by itself
+// (lib/place.js).
+function showNamedFile(cards) {
+  const card = revealedAt === location.href ? null : [...cards.children].find((c) => "#" + c.id === location.hash);
+  if (!card) return;
+  revealedAt = location.href;
+  showLinked(card);
+}
 
 // revealLinked brings the message the page's address names into view, when threads (lib/diffthreads.js) hold it, once
 // the page shows the diff: it unfolds the file's card, which Viewed folds or the shown files leave out, and shows a Markdown
@@ -179,8 +195,7 @@ function revealLinked(threads, frames = 120) {
     }
     revealedAt = location.href;
     const card = el.closest(".diff-card");
-    showViewed(card, false);
-    card.classList.add("diff-file-linked");
+    showLinked(card);
     if (card.querySelector(".diff-source")?.hidden) card.querySelector(".diff-view").show("source");
     reveal(el, "center");
   });
