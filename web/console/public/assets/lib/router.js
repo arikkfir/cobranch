@@ -18,6 +18,16 @@ export function go(path, replace) {
   history[replace ? "replaceState" : "pushState"](null, "", base + path.replace(/^\//, ""));
   show("route");
 }
+// redirect goes to path in place of the address shown, whose page is at path now, and keeps that address's query and
+// fragment, so a link someone kept still opens the tab, the filters and the message it names. A parameter that path's own
+// query sets wins over the address's, and those of spentNames, which path says already, are left out.
+export function redirect(path, ...spentNames) {
+  const [pagePath, query = ""] = path.split("?");
+  const leftOut = [...new URLSearchParams(query).keys(), ...spentNames];
+  const kept = location.search.slice(1).split("&").filter((pair) => pair && !leftOut.includes([...new URLSearchParams(pair).keys()][0]));
+  const whole = [query, ...kept].filter(Boolean).join("&");
+  go(pagePath + (whole ? "?" + whole : "") + location.hash, true);
+}
 
 // The page views the Console times for the installation's metrics: how long each page took to show and how many
 // Git reads its API calls took, as their answers' Server-Timing names them. Nothing names who viewed what. view is

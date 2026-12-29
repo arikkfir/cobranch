@@ -5,7 +5,7 @@ import { icon } from "../lib/icons.js";
 import { frame } from "../lib/layout.js";
 import { lastOrganization, visibilityPill } from "../lib/organization.js";
 import { publicAccessAllowed } from "../lib/publication.js";
-import { go } from "../lib/router.js";
+import { redirect } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
 import { emptyCard, failure, pageHeader, sectionHeader } from "../lib/ui/containers.js";
@@ -22,7 +22,7 @@ export async function showHome() {
   try {
     [home, publicAccess] = await Promise.all([api("GET", "/home"), me ? publicAccessAllowed() : true]);
   } catch (err) {
-    if (!me && err.status === 401) return go("/sign-in", true);
+    if (!me && err.status === 401) return redirect("/sign-in");
     throw err;
   }
   const org = await lastOrganization();

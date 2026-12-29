@@ -52,7 +52,7 @@ function apiQuery(params) {
 // with follow(path, tag), until the viewer reads older runs, which a page drawn again would drop.
 async function jobsList(path, at, fail, follow) {
   const legacy = new URLSearchParams(location.search).get("sha");
-  if (legacy) history.replaceState(history.state, "", base + listPath({ sha: "", q: shortSHA(legacy) }).slice(1));
+  if (legacy) history.replaceState(history.state, "", base + listPath({ sha: "", q: shortSHA(legacy) }).slice(1) + location.hash);
   const params = new URLSearchParams(location.search);
   const list = runsTable(path, at, fail);
   list.more.addEventListener("click", () => follows(null));

@@ -310,6 +310,7 @@ test("a link to a branch only archived opens it, on the tab and at the message i
   const cases = [
     { name: "a message's link on Files changed", search: "?tab=changes", hash: "#message-t1m2", archived, want: ["/acme/web/archived/a1?tab=changes#message-t1m2"] },
     { name: "a message's link on the overview", search: "", hash: "#message-t1m2", archived, want: ["/acme/web/archived/a1#message-t1m2"] },
+    { name: "all that the address asks for", search: "?tab=changes&x=1", hash: "#file-2", archived, want: ["/acme/web/archived/a1?tab=changes&x=1#file-2"] },
     { name: "a tab's link without a message", search: "?tab=jobs", hash: "", archived, want: ["/acme/web/archived/a1?tab=jobs"] },
     { name: "a name no branch has had stays", search: "", hash: "#message-t1m2", archived: [], want: [] },
   ];

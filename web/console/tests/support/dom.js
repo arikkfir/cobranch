@@ -31,6 +31,8 @@ class Element {
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
   get firstChild() { return this.childNodes[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
+  get lastElementChild() { return this.children.at(-1) ?? null; }
+  get childElementCount() { return this.children.length; }
   get textContent() { return this.childNodes.map((node) => (node instanceof Element ? node.textContent : String(node))).join(""); }
   set textContent(text) { this.replaceChildren(...(text === "" ? [] : [text])); }
   // Markup set as text stays text, read back before the nodes appended after it.
@@ -82,8 +84,10 @@ class Element {
   querySelectorAll(selector) { return this.children.flatMap((el) => [...(el.matches(selector) ? [el] : []), ...el.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   get isConnected() { return document.body.contains(this); }
+  get ownerDocument() { return document; }
   focus() { document.activeElement = this; this.dispatchEvent({ type: "focusin", bubbles: true }); }
   getBoundingClientRect() { return { top: 0, right: 0, bottom: 0, left: 0 }; }
+  scrollTo() {}
   showModal() { this.open = true; }
   close() { this.open = false; this.dispatchEvent({ type: "close" }); }
 }

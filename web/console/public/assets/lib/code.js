@@ -12,7 +12,7 @@ import { documentOf, renderMDX, sentence } from "./mdx.js";
 import { mentionMenu } from "./mentionmenu.js";
 import { popover } from "./menu.js";
 import { authorFace, authorParts, principal } from "./principal.js";
-import { go } from "./router.js";
+import { go, redirect } from "./router.js";
 import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
@@ -269,7 +269,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
   try {
     directory = await api("GET", path + "/tree?" + query);
   } catch (err) {
-    if (err.code === "path.file") return go(at.blob(ref, dir).slice(base.length - 1), true), [];
+    if (err.code === "path.file") return redirect(at.blob(ref, dir).slice(base.length - 1)), [];
     return [card({}, unreadable(err, repo, ref, dir, false))];
   }
   const last = await reading;
@@ -344,7 +344,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   try {
     f = await api("GET", path + "/blob?" + new URLSearchParams({ ref, path: file }));
   } catch (err) {
-    if (err.code === "path.directory") return go(at.tree(ref, file).slice(base.length - 1), true), [];
+    if (err.code === "path.directory") return redirect(at.tree(ref, file).slice(base.length - 1)), [];
     const raw = ghostButton("Raw", { size: "xs", href: at.raw(ref, file), target: "_blank", rel: "noopener" });
     return [card("file-code", [language(name)], [raw, historyLink], unreadable(err, repo, ref, file, true))];
   }

@@ -1,5 +1,5 @@
 import { api } from "../lib/api.js";
-import { go } from "../lib/router.js";
+import { redirect } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { link } from "../lib/ui/actions.js";
 import { card, emptyCard, fact, factsOf, pageHeader } from "../lib/ui/containers.js";
@@ -21,7 +21,7 @@ export async function draw({ main, rest }) {
     throw err;
   });
   const org = holder && holder.organizations[0];
-  if (holder && holder.kind === "agent" && org) return go(org.slug + "/agents/" + holder.id, true);
+  if (holder && holder.kind === "agent" && org) return redirect("/" + org.slug + "/agents/" + holder.id);
   if (!holder || holder.kind !== "user") return main.replaceChildren(nobody(username));
   main.replaceChildren(header(holder), profile(holder));
 }

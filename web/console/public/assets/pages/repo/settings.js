@@ -1,5 +1,5 @@
 import { tabPages } from "../../lib/assets.js";
-import { go } from "../../lib/router.js";
+import { redirect } from "../../lib/router.js";
 import { tabBar, tabsOf } from "../../lib/tabs.js";
 
 // Settings: one of the repository's tabs, whose views are tabs too, each a module of pages/repo/settings/ (lib/tabs.js)
@@ -23,7 +23,7 @@ export default async (ctx) => {
   const part = rest[0] || "";
   const tab = tabs.find(([p]) => p === part);
   if (!tab) {
-    go("/" + org.slug + "/" + repo.slug + "/settings" + (tabs[0][0] ? "/" + tabs[0][0] : ""), true);
+    redirect("/" + org.slug + "/" + repo.slug + "/settings" + (tabs[0][0] ? "/" + tabs[0][0] : ""));
     return [];
   }
   return [tabBar(tabs, part, (p) => root + "/settings" + (p ? "/" + p : ""), ctx, "Settings"), ...await tab[1].default(ctx)];
