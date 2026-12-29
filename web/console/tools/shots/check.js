@@ -62,6 +62,8 @@ const movedPaths = {
   "/orchard/storefront/6?tab=changes": "/orchard/storefront/archived/*?tab=changes",
   "/orchard/storefront/6?tab=environment": "/orchard/storefront/archived/*?tab=environment",
   "/orchard/storefront/6?tab=jobs": "/orchard/storefront/archived/*?tab=jobs",
+  "/orchard/tasks/5": "/orchard/agents/*/tasks/5",
+  "/orchard/tasks/6": "/orchard/agents/*/tasks/6",
   "/orchard/tasks/9": "/orchard/agents/*/tasks/9",
 };
 

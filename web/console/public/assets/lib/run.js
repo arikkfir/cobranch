@@ -12,7 +12,7 @@ import { render } from "./router.js";
 import { annotationStatusOf, began, candidateParts, duration, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
-import { transcriptCard } from "./task.js";
+import { transcriptCard } from "./transcript.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logNote } from "./ui/code.js";
 import { card, cardNote, emptyCard, listOf, listRow, notice, rowAside } from "./ui/containers.js";
@@ -445,7 +445,7 @@ function followRun(runPath, view, refresh) {
 }
 
 // followAgentRun follows an agent's run that hasn't ended while its page shows. While the run's task works, it follows
-// the task's transcript stream (lib/task.js): the Task card draws again in place each time the task changes, and the
+// the task's transcript stream (lib/transcript.js): the Task card draws again in place each time the task changes, and the
 // transcript adds each new step. Before the task starts and after it ends, it follows the run's own stream, which sends
 // only the run's state, since an agent's run has no pod. The page draws again whole once the run's state changes or
 // the run ends. The run's line and the Task card also draw again every five seconds for their durations, without a

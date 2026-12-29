@@ -1,6 +1,7 @@
 // Tests of how the Console's rows and cards say how a thing stands and who is behind it, through the builders of
-// lib/ui/status.js and lib/ui/people.js: a task (lib/agent.js, lib/chat.js), a run (lib/runs.js, lib/runlist.js), a review
-// (lib/reviews.js) and an issue on the board (lib/issueboard.js). Run with `node --test web/console/tests/`.
+// lib/ui/status.js and lib/ui/people.js: a task (lib/agent.js, lib/agentpage.js, lib/chat.js), a run (lib/runs.js,
+// lib/runlist.js), a review (lib/reviews.js) and an issue on the board (lib/issueboard.js). Run with
+// `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -24,7 +25,8 @@ globalThis.fetch = async (url) => {
 };
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
-const { showAgent, taskWord } = await import("../public/assets/lib/agent.js");
+const { taskWord } = await import("../public/assets/lib/agent.js");
+const { showAgent } = await import("../public/assets/lib/agentpage.js");
 const { threadBoard } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { issueCard } = await import("../public/assets/lib/issueboard.js");
