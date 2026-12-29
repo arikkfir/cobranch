@@ -1,6 +1,6 @@
 // The popovers that open from an anchor: what a button opens (lib/menu.js), the @ menu (lib/mentionmenu.js), Go to
 // file's list (lib/code.js) and the Principal card (lib/principal.js). They all lie outside the page, wherever they
-// opened from, so this keeps which of them opened from the shell (the island, a phone's header and bar, the conversation pane): a
+// opened from, so this keeps which of them opened from the shell (the island, a phone's header and bar, the conversation): a
 // page that follows its lists draws itself again behind those, since the draw leaves the shell as it is, and waits for
 // any other to close (lib/live.js, lib/issuegroups.js).
 //
