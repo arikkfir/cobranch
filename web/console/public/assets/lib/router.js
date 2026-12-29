@@ -1,5 +1,6 @@
 import { consolePages, orgPages, repoPages } from "./assets.js";
 import { showMove } from "./layout.js";
+import { showFailure } from "./pagefailure.js";
 import { showConsolePage, showOrganization, showShellPage } from "./organization.js";
 import { arrive, goToPlace, keepPlace, keepPlaces } from "./place.js";
 import { inPreview, leavePreview, previewing } from "./preview.js";
@@ -48,7 +49,8 @@ let drawing = 0;
 const views = [];
 // show draws the page for the path as a page view: timed from the browser's navigation start for the Console's
 // first load, from now for a move inside it. A move that starts while another is in flight, as a redirect does,
-// continues that one's wait. A page that fails to draw reports nothing. A move inside the Console shows a line until
+// continues that one's wait. A page that fails to draw reports nothing, and what stands in its place says so
+// (lib/pagefailure.js). A move inside the Console shows a line until
 // its page shows (lib/progress.js): the last render ends it, or the shell as it shows the page it still holds back.
 // Every move is an arrival at its address, whose page opens at the part it names, or where it was left (lib/place.js),
 // and so is another try at the address shown. The shell says at once where a move leads (lib/layout.js showMove).
@@ -74,11 +76,11 @@ export function show(navigation) {
     views.push({ page: pageOf(route()), navigation: v.navigation, durationMs, gitReads: v.reads });
     if (views.length >= 20) reportViews();
   }, (err) => {
-    if (n === drawing) {
-      view = null;
-      drawnProgress(move, false);
-    }
-    throw err;
+    console.error(err);
+    if (n !== drawing) return;
+    view = null;
+    showFailure(err);
+    drawnProgress(move, pagePending());
   });
 }
 // countReads adds the Git reads an answer names in Server-Timing to the view in flight.

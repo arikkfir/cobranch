@@ -44,6 +44,9 @@ export function notFound(slug) {
     panelButtons(secondaryButton("Back", { size: "l", href: base, "data-nav": "" })));
 }
 
+// showUnreachable says, before there is a shell to say it in, that Cobranch doesn't answer.
+export const showUnreachable = () => showPanel({ title: "REST API unreachable", text: "The Console couldn't reach this installation's REST API. Try again in a moment." });
+
 // themeLooks are the icon and the name of each theme that lib/theme.js knows.
 const themeLooks = { light: ["sun", "Light"], dark: ["moon", "Dark"], system: ["monitor", "System"] };
 
@@ -63,8 +66,9 @@ export const pageHeading = ({ tabs, ...header }) => h("div", { class: "app-page-
 // The shell's elements, which every page shown in it keeps, the pane above all: it keeps following its conversation
 // while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).
 let shell = null;
-// latest is what the page that the shell drew last gave it: main, its main element, org, crumbs, its breadcrumbs, trail,
-// the element that holds them, and held, what the island and a phone's header and bar hold (lib/island.js shellOf).
+// latest is what the page that the shell drew last gave it: main, its main element, org, can, crumbs, its breadcrumbs,
+// trail, the element that holds them, subject, the conversation's, and held, what the island and a phone's header and bar
+// hold (lib/island.js shellOf); then pathname, the address it is at, and isLeft, once the viewer moves on from it.
 let latest = null;
 // movedFrom is what had the focus as the viewer last moved to another address, until the page there takes it.
 let movedFrom = null;
@@ -111,6 +115,7 @@ function focusPage(options) {
 // pane that covers the page too, and the place that the address is in becomes the current one.
 export function showMove() {
   movedFrom = document.activeElement;
+  if (latest) latest.isLeft = true;
   closeMenu();
   closeOverPage();
   if (shell?.root.isConnected) tellShell();
@@ -157,7 +162,7 @@ export function frame({ org, can, crumbs, subject, head }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
   main.replaceChildren = (...nodes) => replaceKeeping(main, nodes);
-  latest = { main, org, crumbs, trail: h("div", { class: "app-crumbs" }, trailOf(crumbs)), held: shellOf(org, can) };
+  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs" }, trailOf(crumbs)), subject, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
   shell ??= build();
   // What opened from the page before goes with it. What opened from the island since the move stays.
   closeMenuIn(shell.content);
@@ -174,3 +179,20 @@ export function frame({ org, can, crumbs, subject, head }) {
   converse(subject, can("agents.assign"));
   return main;
 }
+
+// frameAddress draws the shell for a page that nothing names but its address, under org, where the viewer acts with can,
+// or under no organization, and answers what frame does.
+export const frameAddress = (org, can) => frame({ org, can, subject: null,
+  crumbs: [...(org ? [{ label: org.name, href: base + org.slug }] : []), { label: location.pathname.slice(base.length), code: true }] });
+
+// frameAgain draws the shell for what stands in the place of a page that can't show, and answers its main element, with
+// org and can: under that page's own breadcrumbs once its address drew them, or else under the organization shown last;
+// null while there is no shell yet.
+export function frameAgain() {
+  if (!latest) return null;
+  const { org, can, crumbs, subject, pathname } = latest;
+  return { org, can, main: pathname === location.pathname ? frame({ org, can, crumbs, subject }) : frameAddress(org, can) };
+}
+
+// hasDrawn is whether the page of the address shown drew something in the shell since the viewer moved there.
+export const hasDrawn = () => !!latest && !latest.isLeft && latest.main.childElementCount > 0;

@@ -30,6 +30,8 @@ export const tellWindow = (event) => windowListeners.filter(({ type, signal }) =
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
+// statuses are the HTTP status of each path that the API refuses or fails to answer, 0 for one that nothing answers.
+export const statuses = {};
 // asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
 const holds = new Map(), waits = new Map();
@@ -61,6 +63,10 @@ globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
   const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
   const held = holds.get(path);
   if (held && held.readCount-- > 0) await held.released;
+  if (Object.hasOwn(statuses, path)) {
+    if (!statuses[path]) throw new TypeError("Failed to fetch");
+    return { status: statuses[path], ok: false, statusText: "", headers: { get: () => null }, json: async () => ({ title: "Refused" }) };
+  }
   return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: (name) => (name === "ETag" ? '"1"' : null) }, json: async () => body };
 };
 

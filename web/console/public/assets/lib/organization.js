@@ -146,11 +146,11 @@ const previewRefused = (err) => showPanel({ title: "No preview", text: err.messa
   panelButtons(secondaryButton("Exit preview", { size: "l", onclick: leavePreview })));
 
 // lastOrganization reads the organization this browser opened last, or the viewer's first: null for a viewer in none,
-// and for one the API no longer answers.
+// and for one they may no longer see.
 export function lastOrganization() {
   const last = (() => { try { return localStorage.getItem("cobranch.org"); } catch { return null; } })();
   const lastOrg = orgs.find((o) => o.slug === last) || orgs[0];
-  return lastOrg ? api("GET", "/orgs/" + encodeURIComponent(lastOrg.slug)).catch(() => null) : null;
+  return lastOrg ? api("GET", "/orgs/" + encodeURIComponent(lastOrg.slug)).catch((err) => { if (err.status < 500) return null; throw err; }) : null;
 }
 
 // showConsolePage draws one of the Console's own pages (consolePages, pages/<part>.js) in the app shell, with the

@@ -3,7 +3,7 @@
 // island.test.js, and the breadcrumbs in crumbs.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { app, hold } from "./support/shell.js";
+import { app, hold, settled } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -39,7 +39,7 @@ beforeEach(() => {
   page("Overview").draws(h("button", {}, "Period"));
 });
 
-test("a press of a link says at once where it leads, and the page follows once it draws", () => {
+test("a press of a link says at once where it leads, and the page follows once it draws", async () => {
   const release = hold("/orgs/acme");
   address("/acme/issues/ACME-2");
   go("/acme/issues/ACME-2");
@@ -50,6 +50,7 @@ test("a press of a link says at once where it leads, and the page follows once i
   draws();
   assert.deepEqual([currentPlaces(), titles()], [["Issues", "Issues"], ["Issues"]]);
   release();
+  await settled(); // the API of this test has no organization, which the Console says before the next one draws
 });
 
 test("the island, and what has it, stay as the page changes", () => {
