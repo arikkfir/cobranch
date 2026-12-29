@@ -3,7 +3,7 @@
 // too, the message comes into view, unfolded from a file Not viewed hides, and is marked; a message the conversation
 // doesn't hold says so. A link the address names after the pane drew moves the mark, or clears it and the notice once it
 // names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
-// archived opens it, on the tab and at the message the link names (pages/repo/branches.js noLiveBranch). And Copy link,
+// archived opens it, on the tab and at the message the link names (lib/branch.js noLiveBranch). And Copy link,
 // which copies the link the API answers. And a link inside a message, which keeps its title,
 // and opens in the Console, at its whole address, only when it names one of its pages. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
@@ -133,7 +133,7 @@ globalThis.fetch = (url) => {
 };
 const { conversation, messageNodes } = await import("../public/assets/lib/chat.js");
 const { diffView } = await import("../public/assets/lib/diff.js");
-const { noLiveBranch } = await import("../public/assets/pages/repo/branches.js");
+const { noLiveBranch } = await import("../public/assets/lib/branch.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
 const place = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
