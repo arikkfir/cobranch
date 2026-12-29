@@ -95,6 +95,45 @@ test("a new secret is shown until its reader says they copied it, over the page 
   }
 });
 
+test("a new secret is shown also when the dialog that asked for it was closed first", async () => {
+  const { button } = await keys();
+  button("New key").click();
+  opened().querySelector("input[name=name]").value = "export";
+  opened().querySelector("form").dispatchEvent({ type: "submit" });
+  opened().close();
+  assert.equal(opened(), null, "the API didn't answer yet");
+  await drawnAgain();
+  assert.equal(wordsOf(opened())[0], "export is ready");
+  assert.ok(opened().textContent.includes("cbk_new"));
+  opened().close();
+});
+
+test("a key's secret ends when its maker says", async (t) => {
+  const cases = [
+    { name: "as the API has it when nothing is said", choice: "365", ends: {} },
+    { name: "in 30 days", choice: "30", ends: { expiresAt: "2027-01-28T12:00:00.000Z" } },
+    { name: "in 90 days", choice: "90", ends: { expiresAt: "2027-03-29T12:00:00.000Z" } },
+    { name: "never", choice: "never", ends: { neverExpires: true } },
+    { name: "as a day begins where they are", choice: "date", day: "2027-02-01", ends: { expiresAt: new Date(2027, 1, 1).toISOString() } },
+  ];
+  for (const { name, choice, day, ends } of cases) {
+    await t.test(name, async () => {
+      sent.length = 0;
+      const { button } = await keys();
+      button("New key").click();
+      const pickEnd = opened().querySelector("select"), date = opened().querySelector("input[type=date]");
+      assert.deepEqual([pickEnd.value, date.hidden, date.getAttribute("min")], ["365", true, "2026-12-30"]);
+      pickEnd.value = choice;
+      pickEnd.dispatchEvent({ type: "change" });
+      assert.deepEqual([date.hidden, date.required], [!day, !!day]);
+      if (day) date.value = day;
+      await confirm();
+      assert.deepEqual(changes(), [["POST", "", { name: "", roleIDs: [], ...ends }]]);
+      opened().close();
+    });
+  }
+});
+
 test("a key that is not made shows no secret", async () => {
   const { button } = await keys();
   button("New key").click();

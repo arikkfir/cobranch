@@ -83,14 +83,15 @@ function showSecret({ apiKey, secret }, title) {
 }
 
 // giveSecret opens a dialog, drawn as openDialog takes it, whose action has give ask the API for a key with a new secret.
-// Then it shows that secret, over the page drawn again, under what titleOf makes of the key.
+// Then it shows that secret, over the page drawn again, under what titleOf makes of the key: also when the dialog was closed
+// before the API answered, since nobody else ever sees it.
 function giveSecret(drawn, give, titleOf, refresh) {
-  let given = null;
-  openDialog({ ...drawn, submit: async () => { given = await give(); } }).addEventListener("close", () => {
-    if (!given) return;
+  const asking = openDialog({ ...drawn, submit: async () => {
+    const given = await give();
+    asking.close();
     showSecret(given, titleOf(given.apiKey));
     refresh().catch(() => {}); // the page follows its keys, so a draw that fails here comes once the secret is copied
-  });
+  } });
 }
 
 // makeKey asks for a key's name, its roles and when its first secret ends, and makes it.

@@ -128,6 +128,7 @@ test("diagramDialog is named after its frame, and closes on a click outside its 
   const frame = documentFrame("", { title: "Diagram at full size" }), dialog = diagramDialog(frame, 640, () => closedCount++);
   assert.deepEqual([dialog.tagName, dialog.className, dialog.getAttribute("aria-label")], ["DIALOG", "dialog dialog-full-size", "Diagram at full size"]);
   assert.equal(frame.style.getPropertyValue("--document-width"), "640px");
+  dialog.showModal();
   const click = (target) => { for (const type of ["pointerdown", "click"]) dialog.dispatchEvent({ type, target }); };
   click(dialog.firstChild);
   assert.equal(closedCount, 0);
@@ -141,6 +142,7 @@ test("Escape closes a diagram at full size, whether the panel or the drawing in 
       let onclosed = false;
       const frame = documentFrame(""), dialog = diagramDialog(frame, 640, () => { onclosed = true; });
       assert.deepEqual(["tabindex", "autofocus"].map((attribute) => dialog.firstChild.getAttribute(attribute)), ["-1", ""]);
+      dialog.showModal();
       frame.contentDocument = new EventTarget();
       frame.dispatchEvent({ type: "load" });
       frame.contentDocument.dispatchEvent(Object.assign(new Event("keydown"), { key }));
