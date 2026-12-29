@@ -67,13 +67,18 @@ test("what a move to a page that can't show leaves", async (t) => {
 test("a viewer whose session ended signs in", async (t) => {
   const cases = [
     { name: "as the API says of the page's read", path: "/acme/things", fails: { "/orgs/acme/things": 401 } },
+    { name: "as the API says of the page's read, once their identity providers are read", path: "/acme/things", fails: { "/orgs/acme/things": 401 }, authURL: "https://cobranch.test/auth" },
     { name: "as the API says of the viewer, once it finds no organization", path: "/acme/things", fails: { "/me": 401, "/orgs/acme": 404 } },
   ];
-  for (const { name, path, fails } of cases) {
-    await t.test(name, async () => {
+  answers["/auth/providers"] = { providers: [{ id: "github", name: "GitHub" }], seeded: [] };
+  for (const { name, path, fails, authURL } of cases) {
+    await t.test(name, async (t) => {
+      state.setConfig({ ...state.config, authURL });
+      t.after(() => state.setConfig({ ...state.config, authURL: undefined }));
       Object.assign(statuses, fails);
       await moveTo(path);
       assert.deepEqual([app.querySelector("h1").textContent, document.title], ["Sign in", "Sign in · Cobranch"]);
+      assert.equal(document.body.querySelector(".app-page-progress"), null, "the line of the move ends with it");
     });
   }
 });

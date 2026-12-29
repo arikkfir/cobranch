@@ -10,9 +10,10 @@ import { closeMenu, closeMenuIn } from "./menu.js";
 import { closeOverPage, converse, leave, paneElement, paneToggle } from "./pane.js";
 import { arrival, openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
+import { endProgress } from "./progress.js";
 import { setScrollTop } from "./scroll.js";
 import { base, config, me } from "./state.js";
-import { showPage } from "./swap.js";
+import { dropPendingPage, showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
 import { secondaryButton, segmentedControl } from "./ui/actions.js";
 import { pageHeader, panel } from "./ui/containers.js";
@@ -21,13 +22,16 @@ import { crumbTrail, island, phoneBar, phoneHeader } from "./ui/shell.js";
 // outsideArrival is the arrival (lib/place.js) whose page was last drawn outside the shell.
 let outsideArrival = null;
 
-// showOutside draws nodes as a page outside the shell, in a body of the class given. It opens at its top, whatever page
-// the document scrolled before it, and one that draws itself again, as the welcome does, stays where it is read.
+// showOutside draws nodes as a page outside the shell, in a body of the class given, in place of the shell and of a page
+// that it still held back (lib/swap.js), and ends the line of the move there. It opens at its top, whatever page the
+// document scrolled before it, and one that draws itself again, as the welcome does, stays where it is read.
 export function showOutside({ class: className }, ...nodes) {
   leave();
   closeMenu();
+  dropPendingPage();
   document.body.className = className;
   app.replaceChildren(...nodes);
+  endProgress();
   if (outsideArrival !== arrival) setScrollTop(0);
   outsideArrival = arrival;
   takeFocus();
