@@ -8,7 +8,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { budgetOf, exceptions, shellLimit } from "./budget.js";
-import { chromium, consoleURL, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
+import { chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
 // After this many pages that don't draw, each of which takes as long as open waits, the others would tell nothing new.
@@ -88,7 +88,7 @@ function unstyledElements(properties) {
 }
 
 // withoutIDs is path with a * for each ID in it, which a stack may make anew.
-const withoutIDs = (path) => path.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "*");
+const withoutIDs = (path) => path.replace(new RegExp(idPattern, "g"), "*");
 
 // styleVariables runs in the page: the custom properties that it and the documents in its frames define, and those they
 // use without a fallback, each with where. One with no value isn't defined: a frame gets every token its style names
