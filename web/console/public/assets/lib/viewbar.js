@@ -61,7 +61,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   v.selection = { numbers: new Set(number ? [number] : []), anchor: number || null };
   v.head = viewHead(v);
   v.bar = viewBar(v);
-  v.body = issuesBody({ org, can, choices: v.choices, repository, epic, followKind: epic ? "epic" : "lists", viewID: v.view.id, fail: (err) => v.error.fail(err), empty: () => noneHint(v),
+  v.body = issuesBody({ org, can, choices: v.choices, repository, epic, followKind: epic ? "epic" : "issues", viewID: v.view.id, fail: (err) => v.error.fail(err), empty: () => noneHint(v),
     onChange: v.head.changed, onProperties: (properties) => change(v, { ...v.shown, properties }), selection: v.selection, onSelect: () => v.panel.show() });
   v.panel = issuePanel({ org, can, choices: v.choices, selection: v.selection, onName: (identifier) => { v.issueKey = identifier; keepAddress(v, location.hash); }, onClose: () => {
     Object.assign(v.selection, { numbers: new Set(), anchor: null });

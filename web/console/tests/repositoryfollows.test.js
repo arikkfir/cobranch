@@ -16,12 +16,13 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.requestAnimationFrame = () => 0;
+globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.MutationObserver = class { observe() {} disconnect() {} };
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
 
 const org = { id: "o1", slug: "acme", name: "Acme", visibility: "private", viewerPermissions: ["org.read"] };
-const repo = { id: "r1", slug: "web", name: "Website", description: "", visibility: "private", viewerPermissions: ["repo.read", "repo.manage"] };
+const repo = { id: "r1", slug: "web", name: "Website", description: "", visibility: "private", viewerPermissions: ["repo.read", "repo.manage", "issues.read"] };
 const answers = { "/orgs/acme/repos/web": repo, "/orgs/acme/repos/web/mirrors": { mirrors: [] }, "/orgs/acme/agents": { agents: [] },
   "/orgs/acme/spend": { agents: [] }, "/installation": { publicAccess: "allowed" } };
 let reads = []; // the API paths read outright, in order
@@ -98,6 +99,21 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   await new Promise((resolve) => setTimeout(resolve, 400)); // longer than a page waits before it draws again
   assert.equal(draws, 1);
   answers[list] = { mirrors: [] };
+  unfollow();
+});
+
+test("a repository's Issues follow how many issues each group holds, beside the mirrors the heading counts", async () => {
+  const views = "/orgs/acme/issue-views", groups = "/orgs/acme/issues/groups";
+  const view = { id: "all", name: "All issues", builtIn: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: ["status"], sort: [], properties: [] } };
+  Object.assign(answers, { [views]: { views: [view] }, [views + "/all"]: view, [groups]: { count: 0, groups: [] }, "/orgs/acme/members": { members: [] },
+    "/orgs/acme/labels": { labels: [] }, "/orgs/acme/repos": { repositories: [repo] }, "/orgs/acme/issues": { issues: [] }, "/orgs/acme/home": {} });
+  repoPages.set("issues", await import("../public/assets/pages/repo/issues.js"));
+  location.pathname = "/acme/web/issues";
+  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, {}, "web", "issues", []);
+  const followed = () => new Set(waits.map((w) => w.path));
+  assert.ok(await within(() => followed().has("/orgs/acme/repos/web/mirrors")), "the page doesn't follow the mirrors");
+  await new Promise((resolve) => setTimeout(resolve, 50)); // the page has drawn, and follows all it follows
+  assert.ok(followed().has(groups), "the page doesn't follow its groups, only " + [...followed()]);
   unfollow();
 });
 

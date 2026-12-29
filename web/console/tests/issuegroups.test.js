@@ -38,7 +38,7 @@ const { h } = await import("../public/assets/lib/dom.js");
 const { arrive, keepPlace, openAtPlace, settle } = await import("../public/assets/lib/place.js");
 const { showPopover } = await import("../public/assets/lib/popovers.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
-const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, showGroups, shownNumbers } = await import("../public/assets/lib/issuegroups.js");
+const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, showGroups, shownNumbers, stopGroups } = await import("../public/assets/lib/issuegroups.js");
 setConfig({ restURL: "https://api.cobranch.test" });
 
 const wait = (millis) => new Promise((resolve) => setTimeout(resolve, millis));
@@ -111,6 +111,23 @@ test("a layout reads a group as it comes into sight, and ahead of that only in a
       assert.deepEqual(lastSight, c.want);
     });
   }
+});
+
+// A page awaits more than its issues before it shows them, as an issue in its side panel.
+test("a layout that the page shows a while after its first read follows its counts", async () => {
+  const server = fakeAPI([{ number: 1 }]);
+  const { t } = layoutOf();
+  t.root.remove();
+  let syncCount = 0;
+  const { sync } = t;
+  t.sync = (...args) => { syncCount++; return sync(...args); };
+  await showGroups(t, shown, "");
+  await wait(50);
+  document.body.replaceChildren(t.root);
+  await until(() => server.held.size, "the layout follows its counts");
+  server.change([{ number: 1 }, { number: 2 }]);
+  await until(() => syncCount === 2, "the layout draws its new counts");
+  stopGroups(t);
 });
 
 test("isOpen", async (t) => {

@@ -34,7 +34,7 @@ const followedPageCount = 2, turnMillis = 2000;
 // starts at (anchor); onSelect hears that the viewer changed it. onChange hears that issues it shows, or their counts,
 // changed since it drew them. followKind is the kind of what the page follows that the groups are (lib/state.js follows).
 // selectedClass is the class of a selected issue's element.
-export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, onChange = () => null, followKind = "lists", ...options }) {
+export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, onChange = () => null, followKind = "issues", ...options }) {
   const t = { ...options, scroller, selection, onSelect, onChange, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap(), readInTurn: takingTurns(readTagged, followedPageCount, turnMillis) };
   // The observer watches each group's box, to read and follow the group while it is in sight, and its last issue, to
   // read its next page. Each group in sight takes its turn to be followed, so a board reads ahead in what scrolls it by one
@@ -81,12 +81,13 @@ export async function showGroups(t, shown, q) {
   followGroups(t, path, answer.tag, stop.signal);
 }
 
-// followGroups follows a layout's counts, and draws its groups again once they change. It starts a task later, once
-// the page that awaits the layout's first draw has put it in the page.
+// followGroups follows a layout's counts, and draws its groups again once they change, until the layout leaves the page.
+// A page shows the layout only once all else it awaits was read, so one it is yet to show is followed too.
 async function followGroups(t, path, tag, signal) {
-  await new Promise((resolve) => setTimeout(resolve));
+  let wasShown = false;
+  const still = () => t.root.isConnected ? (wasShown = true) : !wasShown;
   let delay = 1000;
-  while (!signal.aborted && await watchLists([[path, tag]], () => t.root.isConnected, signal)) {
+  while (!signal.aborted && await watchLists([[path, tag]], still, signal)) {
     await settled(t, signal);
     try {
       const answer = await readTagged(path);
