@@ -278,6 +278,7 @@ summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
 .terminal-call-went { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .terminal-call-failed { color: var(--color-status-danger-fg); }
 .terminal-answer { max-height: 480px; margin: var(--space-10) 0 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+@media print { .terminal-answer { max-height: none; overflow: visible; } }
 .terminal-answer + .terminal-note { display: block; margin-top: var(--space-8); font: var(--text-caption-regular); }
 /* Each character as it is written, as in a file's lines. */
 :is(.log-line, .log-bold, .terminal-prompt, .terminal-command .log-text, .terminal-call-name, .terminal-call-asked, .terminal-answer) { font-variant-ligatures: none; }

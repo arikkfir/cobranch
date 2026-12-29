@@ -73,9 +73,9 @@ test("paper keeps no room for the shell", () => {
   assert.equal(printed.find(({ selectorText }) => selectorText === ".app-body").declarations["padding-block"], "0");
 });
 
-test("what scrolls sideways on a screen is whole on paper", () => {
+test("what scrolls on a screen is whole on paper", () => {
   const whole = printed.filter(({ declarations }) => declarations.overflow === "visible").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(whole.sort(), [".code-lines", ".diff-lines", ".issues-board", ".issues-groups", ".table"]);
+  assert.deepEqual(whole.sort(), [".code-lines", ".delivery-roots > nav", ".diff-lines", ".document-table", ".issues-board", ".issues-groups", ".message-body pre", ".message-body table", ".tab-bar", ".table", ".terminal-answer", ":where(.document) pre"]);
 });
 
 test("an issue's side panel, which lies over a narrow window's page, lies over none on paper", () => {

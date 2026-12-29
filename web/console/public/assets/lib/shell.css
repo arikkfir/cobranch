@@ -76,7 +76,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-close { display: none; }
 
 /* A browser prints what is fixed on each sheet of paper, over the page's own words. Paper has no shell, so no room is
-   kept for one, and its width, a phone's or not, lays a page out as a wide window does. It has margins of its own, and
+   kept for one, and its width, a phone's or not, never lays a page out as a phone does. It has margins of its own, and
    nothing on it scrolls: what is wider than it is shows whole, and the browser shrinks the page to fit, by a third at most. */
 @media print {
   .app-pane, .app-popover { display: none; }

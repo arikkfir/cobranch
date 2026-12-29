@@ -32,16 +32,17 @@ function listed(selectorText) {
 }
 
 // isDocumentRule says whether a document draws with rule: one that names such a class, the turn of an In progress icon,
-// or a media query for what the reader prefers, less motion, whose rules are all a document's.
+// or a media query for paper or for what the reader prefers, less motion, whose rules are all a document's.
 const isDocumentRule = (rule) => rule.selectorText ? ownClasses.test(rule.selectorText) || listed(rule.selectorText).some((selector) => componentClasses.test(selector))
-  : rule.name === "icon-spin" || Boolean(rule.media?.mediaText.includes("prefers-")) && [...rule.cssRules].every(isDocumentRule);
+  : rule.name === "icon-spin" || /prefers-|print/.test(rule.media?.mediaText ?? "") && [...rule.cssRules].every(isDocumentRule);
 
 // documentRules are the rules of the page's own stylesheets that every document draws with, read once, so that it looks
 // as the page around it does.
 let rules = null;
-const documentRules = () => rules ??= [...document.styleSheets]
-  .flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }) // another origin's sheet keeps its rules
-  .filter(isDocumentRule).map((rule) => rule.cssText).join("");
+const documentRules = () => rules ??= rulesIn(document).filter(isDocumentRule).map((rule) => rule.cssText).join("");
+
+// rulesIn are the rules at the top of doc's stylesheets.
+const rulesIn = (doc) => [...doc.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }); // another origin's sheet keeps its rules
 
 // fonts is the Console's typefaces' stylesheet, which a frame loads from where the Console's modules come from.
 const fonts = new URL("../../fonts.css", import.meta.url);
@@ -102,6 +103,29 @@ export function documentTables(doc) {
     table.before(box);
     box.append(table);
   }
+}
+
+// markWideTables marks the tables of doc, a frame's document, that are wider than their box as it is now: on paper, where
+// no box scrolls, their words break anywhere, while a table that fits keeps its own whole.
+export function markWideTables(doc) {
+  for (const box of doc.querySelectorAll(".document-table")) {
+    box.classList.remove("document-table-wide");
+    box.classList.toggle("document-table-wide", box.scrollWidth > box.clientWidth + 1);
+  }
+}
+
+// heightOnPaper is how tall frame's loaded document is on a sheet with room for width pixels, by its rules for paper.
+export function heightOnPaper(frame, width) {
+  const doc = frame.contentDocument, printed = rulesIn(doc).filter((rule) => rule.media?.mediaText === "print");
+  const drawFor = (media, frameWidth) => {
+    for (const rule of printed) rule.media.mediaText = media;
+    frame.style.width = frameWidth;
+    markWideTables(doc);
+  };
+  drawFor("all", width + "px");
+  const { height } = doc.documentElement.getBoundingClientRect();
+  drawFor("print", "");
+  return Math.ceil(height);
 }
 
 // marksOf are the classes that the marks of a change gave an element (internal/adapters/markdown/diff.go).
