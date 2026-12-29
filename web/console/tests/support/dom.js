@@ -77,7 +77,7 @@ class Listening {
 class Element extends Listening {
   constructor(tagName) {
     super();
-    Object.assign(this, { tagName: tagName.toUpperCase(), className: "", hidden: false, disabled: false, checked: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), scrollLeft: 0, scrollTop: 0 });
+    Object.assign(this, { tagName: tagName.toUpperCase(), nodeType: 1, className: "", hidden: false, disabled: false, checked: false, innerMarkup: "", childNodes: [], parentElement: null, attributes: new Map(), scrollLeft: 0, scrollTop: 0 });
     if (tagName === "input" || tagName === "textarea") Object.assign(this, { value: "", defaultValue: "" });
     const properties = new Map();
     this.style = { setProperty: (name, value) => properties.set(name, value), getPropertyValue: (name) => properties.get(name) ?? "" };

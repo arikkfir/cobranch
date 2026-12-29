@@ -156,7 +156,7 @@ a.message-agent:hover { text-decoration: underline; }
 /* Ask menu: over the composer and as wide. The row that Enter picks is marked, in an @ menu while the text keeps the
    focus. */
 .ask-menu {
-  box-sizing: border-box; max-width: var(--pane-width); padding: var(--space-6); overflow-y: auto; border-radius: var(--radius-3xl);
+  box-sizing: border-box; max-width: 320px; padding: var(--space-6); overflow-y: auto; border-radius: var(--radius-3xl);
   background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
 }
 .ask-menu:focus { outline: none; }

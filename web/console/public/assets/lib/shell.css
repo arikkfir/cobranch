@@ -4,6 +4,10 @@
    components inside them are components.css's (tabs) and ui/'s (menus, avatars, pills, buttons, icon buttons, the
    segmented control). */
 
+/* The shell's measures, which the design system has no token for: the shell it draws next has neither a top bar nor a
+   sidebar, and they go with this one. */
+:root { --topbar-height: 48px; --sidebar-width: 240px; --pane-width: 320px; }
+
 /* What the shell covers of the window, on its own pages alone: its top bar with room for a focus ring under it, and
    nothing at the bottom. The document's scroll-padding keeps what comes into view clear of both, and lib/scroll.js tells
    the modules by it what shows. A part of a page that sticks, is fixed, or is as high as what shows goes by --sticky-top:

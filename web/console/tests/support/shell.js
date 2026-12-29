@@ -1,0 +1,64 @@
+// The stand-in for a browser that shows the Console's shell (lib/layout.js), for the tests of what the shell, an
+// organization's or a repository's frame and their pages do together: the page's elements (dom.js), an address, storage
+// and a REST API that the test fills in. It puts them in globalThis as it loads, so a test imports it before the
+// Console's modules.
+import "./dom.js";
+
+// app is the element the Console draws into.
+export const app = document.createElement("div");
+document.body.append(app);
+document.getElementById = (id) => (id === "app" ? app : null);
+const stored = new Map();
+Object.assign(globalThis, { window: globalThis, location: new URL("https://cobranch.test/acme"), history: { state: null, replaceState() {}, pushState() {} }, addEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
+  setInterval: () => 0,
+  // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
+  // page as soon as it draws.
+  MutationObserver: class {
+    constructor(tell) { this.tell = tell; }
+    observe(el) {
+      this.el = el;
+      el.append = (...nodes) => { Object.getPrototypeOf(el).append.call(el, ...nodes); this.tell(); };
+    }
+    disconnect() { delete this.el.append; }
+  } });
+
+// answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
+export const answers = {};
+// asked are the paths the API was asked for, in order, but for the reads that wait for a change.
+export const asked = [];
+const holds = new Map(), waits = new Map();
+
+// hold keeps the next readCount reads of path from answering until the function it returns is called. Each answers what
+// answers held as it was asked.
+export function hold(path, readCount = Infinity) {
+  const { promise, resolve } = Promise.withResolvers();
+  holds.set(path, { readCount, released: promise });
+  return resolve;
+}
+
+// change answers the read that waits for path to change, and says whether one did.
+export function change(path) {
+  const answer = waits.get(path);
+  waits.delete(path);
+  answer?.();
+  return !!answer;
+}
+
+globalThis.fetch = async (url, { headers = {}, signal } = {}) => {
+  const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
+  if (headers["If-None-Match"]) {
+    await new Promise((resolve, reject) => {
+      waits.set(path, resolve);
+      signal.addEventListener("abort", () => reject(signal.reason));
+    });
+  } else asked.push(path);
+  const found = Object.hasOwn(answers, path), body = found ? answers[path] : { title: "Not found" };
+  const held = holds.get(path);
+  if (held && held.readCount-- > 0) await held.released;
+  return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: () => null }, json: async () => body };
+};
+
+// settled answers once what a page does without waiting for the API's next answer is done.
+export const settled = () => new Promise((resolve) => setTimeout(resolve));

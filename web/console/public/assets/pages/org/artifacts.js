@@ -1,5 +1,5 @@
-import { artifactSubject, knowTitle, showArtifact, titleOf } from "../../lib/artifact.js";
-import { accessCell, artifactHref, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
+import { artifactItem, artifactSubject, showArtifact } from "../../lib/artifact.js";
+import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, listedOnly, nameCell, producer, readArtifacts, titleOf, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
@@ -26,10 +26,8 @@ export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, 
 // and the list they came from, which the sidebar follows.
 async function artifactItems({ org }) {
   const path = "/orgs/" + org.slug + "/artifacts";
-  const { data, tag } = await readTagged(path);
-  const list = data.artifacts;
-  list.forEach(knowTitle);
-  return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" })),
+  const { data: { artifacts: list }, tag } = await readArtifacts(path);
+  return { whole: true, count: list.length, items: list.filter((a) => !listedOnly(a)).map((a) => artifactItem(org, a)),
     follow: [[path, tag]] };
 }
 
@@ -45,10 +43,8 @@ async function showArtifacts(org, main) {
   if (query.get("repository")) params.set("repositoryID", query.get("repository"));
   if (query.get("kind")) params.set("kind", query.get("kind"));
   if (query.get("mine")) params.set("mine", "true");
-  const paths = ["/orgs/" + org.slug + "/artifacts" + (params.size ? "?" + params : ""), "/orgs/" + org.slug + "/repos"];
-  const answers = await Promise.all(paths.map((path) => readTagged(path)));
-  const [list, repos] = [answers[0].data.artifacts, answers[1].data.repositories];
-  list.forEach(knowTitle);
+  const artifactsPath = "/orgs/" + org.slug + "/artifacts" + (params.size ? "?" + params : ""), reposPath = "/orgs/" + org.slug + "/repos";
+  const [{ data: { artifacts: list }, tag }, { data: { repositories: repos }, tag: reposTag }] = await Promise.all([readArtifacts(artifactsPath), readTagged(reposPath)]);
   const reposByID = new Map(repos.map((r) => [r.id, r]));
   const repoCount = new Set(list.filter((a) => a.repository).map((a) => a.repository.id)).size;
   const description = list.length + (list.length === 1 ? " artifact" : " artifacts") + " across " + repoCount + (repoCount === 1 ? " repository" : " repositories") + " · what agents produced for you and your organization";
@@ -56,7 +52,7 @@ async function showArtifacts(org, main) {
   const follow = () => {
     const drawn = main.firstElementChild;
     const still = () => drawn.isConnected;
-    followLists(paths.map((path, i) => [path, answers[i].tag]), still, () => drawAgain(() => showArtifacts(org, main), still));
+    followLists([[artifactsPath, tag], [reposPath, reposTag]], still, () => drawAgain(() => showArtifacts(org, main), still));
   };
   if (!list.length && !query.size) {
     main.replaceChildren(header, emptyCard("file", "No artifacts yet", "Ask an agent in a conversation for a document, a diagram, a report or a page, and it shows here."));

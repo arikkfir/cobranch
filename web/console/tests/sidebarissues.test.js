@@ -1,10 +1,10 @@
-// Tests of the issues under Issues in the sidebar (pages/org/issues.js nav.items, lib/sidebar.js subItemsOf,
+// Tests of the issues under Issues in the sidebar (pages/org/issues.js nav.items, lib/sections.js subItemsOf,
 // lib/issues.js sidebarIssuePaths and sidebarIssueOrder): what the sidebar asks the API for, and which five issues it
 // shows, in which order. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-// lib/sidebar.js, lib/issues.js and what they import make a few elements as they load, which this test doesn't look at.
+// lib/issues.js, pages/org/issues.js and what they import make a few elements as they load, which this test doesn't look at.
 const element = () => ({ children: [], style: { setProperty() {} }, classList: { add() {}, toggle() {} }, setAttribute() {}, addEventListener() {}, append() {} });
 globalThis.document = { getElementById: () => null, createElement: element, createElementNS: element, addEventListener() {} };
 globalThis.window = globalThis;
@@ -15,7 +15,7 @@ globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { sidebarIssueOrder, sidebarIssuePaths } = await import("../public/assets/lib/issues.js");
-const { subItemsOf } = await import("../public/assets/lib/sidebar.js");
+const { subItemsOf } = await import("../public/assets/lib/sections.js");
 const { nav } = await import("../public/assets/pages/org/issues.js");
 
 const org = { slug: "acme", viewerPermissions: ["org.read", "issues.read"] };
