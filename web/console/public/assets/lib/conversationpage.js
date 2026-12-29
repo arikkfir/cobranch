@@ -102,6 +102,8 @@ export async function conversationPage(s, signal, drafts) {
       threads.append(v.el);
       list.hidden = false;
       drawCount();
+      // The first thread that starts elsewhere leaves the viewer in the composer of theirs, under words that say so.
+      if (items.size === 1 && !shown) drawNew();
     },
     drawn: (v) => {
       drawRow(v);
@@ -122,6 +124,10 @@ export async function conversationPage(s, signal, drafts) {
   const list = threadList(count, start, rows, more);
   list.hidden = true;
   const none = h("div", {});
+  const drawNew = () => {
+    drawHeader();
+    none.replaceChildren(noConversation(s, items.size > 0));
+  };
   const columns = conversationColumns([error, live, missing], list, openThread(header, [none, threads], foot));
 
   const isNamed = () => !!(linkedThread() || linkedMessage());
@@ -130,8 +136,10 @@ export async function conversationPage(s, signal, drafts) {
     const before = shown;
     shown = v;
     for (const other of board.views.values()) other.el.hidden = other !== v;
-    none.replaceChildren(...(v ? [] : [noConversation(s, items.size > 0)]));
-    drawHeader();
+    if (v) {
+      drawHeader();
+      none.replaceChildren();
+    } else drawNew();
     const box = boxOf(v);
     if (foot.firstElementChild !== box?.form) foot.replaceChildren(...(box ? [box.form] : []));
     showOnPhone(columns, isNamed() || !items.size);
@@ -180,7 +188,12 @@ export async function conversationPage(s, signal, drafts) {
     drawCount();
   } });
   followChat(s.chat, first.data.updatesCursor, board.apply, live, signal);
-  const isAtNamed = await open();
+  // The address may change while older threads are read for it, which nothing tells the page until the host shows it.
+  let hash, isAtNamed;
+  do {
+    ({ hash } = location);
+    isAtNamed = await open();
+  } while (hash !== location.hash && !signal.aborted);
   // The host shows it first.
   setTimeout(() => { if (isAtNamed && shows(columns)) bring(); }, 0);
   return Object.assign(columns, { reveal, compose: newBox && ((words, asks) => {

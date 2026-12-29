@@ -3,7 +3,7 @@
 // (lib/conversationhost.js), whose other places are in conversationhost.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { app, answers, asked, resizeWindow, settled, tellWindow } from "./support/shell.js";
+import { app, answers, asked, hold, resizeWindow, settled, tellWindow } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { privateSubject } = await import("../public/assets/lib/chat.js");
@@ -24,11 +24,14 @@ const moves = [];
 const moveTo = (address) => { if (address) location.href = new URL(address, location.href).href; };
 history.replaceState = (kept, title, address) => { history.state = kept; moveTo(address); };
 history.pushState = (kept, title, address) => { moves.push(address); history.replaceState(kept, title, address); };
-// requests are the changes that the API was sent, each { method, path, body }.
-const requests = [], read = globalThis.fetch;
+// requests are the changes that the API was sent, each { method, path, body }, and olderPaths the path of the next page
+// of each list that has one.
+const requests = [], olderPaths = {}, read = globalThis.fetch;
 globalThis.fetch = (url, options = {}) => {
-  if ((options.method ?? "GET") === "GET") return read(url, options);
   const path = new URL(url, location.href).pathname.replace(/^\/v1/, "");
+  if ((options.method ?? "GET") === "GET") {
+    return read(url, options).then((r) => ({ ...r, headers: { get: (name) => (name === "Link" && olderPaths[path] ? `</v1${olderPaths[path]}>; rel="next"` : r.headers.get(name)) } }));
+  }
   requests.push({ method: options.method, path, body: JSON.parse(options.body) });
   return Promise.resolve({ status: 201, ok: true, headers: { get: () => null }, json: async () => answers[options.method + " " + path] });
 };
@@ -180,6 +183,32 @@ test("New thread shows a composer, and the thread that it starts takes its addre
 test("a conversation without threads has no list, and says what would start one", async () => {
   await show("/acme/web/conversation", []);
   assert.deepEqual([page().querySelector(".thread-list").hidden, title(), !!page().querySelector(".empty-state"), !!composerText()], [true, null, true, true]);
+});
+
+test("the first thread that starts elsewhere joins one that its viewer is about to start", async (t) => {
+  t.after(() => { delete answers[web + "/updates"]; });
+  answers[web + "/updates"] = { updates: [{ kind: "thread.started", thread: mirror }], updatesCursor: "c2" };
+  const release = hold(web + "/updates", 1);
+  await show("/acme/web/conversation", []);
+  composerText().value = "Half a thought";
+  delete answers[web + "/updates"];
+  release();
+  await settled();
+  assert.deepEqual([rows().length, title(), page().querySelector(".empty-state").textContent.includes("Start another thread"), composerText().value], [1, "New thread", true, "Half a thought"]);
+  composerText().value = "";
+});
+
+test("the thread that the address names once older ones are read shows, whichever it named before", async (t) => {
+  t.after(() => { delete olderPaths[web]; });
+  olderPaths[web] = web + "/older";
+  answers[web + "/older"] = { threads: [mirror] };
+  const release = hold(web + "/older", 1);
+  await show("/acme/web/conversation#message-gone", [secrets]);
+  location.hash = "#thread-t1";
+  release();
+  await settled();
+  await settled();
+  assert.deepEqual([shownRow(), shownMessages()], [["The mirror"], ["message-m1", "message-m2"]]);
 });
 
 test("a phone shows the list, or the thread that the address names, whose way back is the list", async () => {
