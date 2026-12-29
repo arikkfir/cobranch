@@ -7,12 +7,13 @@ import { icon } from "./icons.js";
 import { branchStatusIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { states } from "./specimens.js";
 import { ghostButton, iconButton, valueButton } from "./ui/actions.js";
+import { card } from "./ui/containers.js";
 import { actionsCell, actionsColumn, bars, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellTags, codeCell, draggedRowClass, dropLineClasses, figure, groupHead, groupRow, limitTone, lineOfStops, menuCell, meter, mutedCell, numberCell, numberedSteps, rail, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // ground is the raised surface that a component stands on in Figma's section.
-const ground = (...parts) => h("section", { class: "card specimens-ground" }, parts);
+const ground = (...parts) => card({ class: "specimens-ground" }, parts);
 
 const pushes = [{ state: "done", word: "Push", note: "4 commits" }, { state: "failed", word: "Checks", note: "ci/test failed" }, { state: "needs-you", word: "Review", note: "Waits for you" },
   { state: "agent", word: "Preview", note: "Builder sets it up" }, { state: "now", word: "Queue", note: "Second in line" }, { state: "next", word: "Live" }];
@@ -114,11 +115,11 @@ export const dataSpecimens = (section) => [
       ["Pointed at", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 10, "hover"), { tone: "ai" })], ["Focused", bars("Tasks per day", "42", "in 30 days", pointedAt(tasks, 1, "focus"), { tone: "ai" })],
       ["One day", bars("Tasks per day", "3", "in 30 days", lone(3), { tone: "ai" })], ["No day", bars("Tasks per day", "0", "in 30 days", lone(0), { tone: "ai" })],
       ["Stacked", bars("Commits per day", "181", "in 30 days", commits, { stack: [{ tone: "inverse", words: "108 by people" }, { tone: "ai", words: "73 by agents", agent: true }] })]]
-      .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), h("section", { class: "card specimens-ground specimens-card" }, drawn))))),
+      .map(([words, drawn]) => h("div", { class: "specimens-stack" }, h("span", { class: "specimens-head" }, words), card({ class: "specimens-ground specimens-card" }, drawn))))),
   section("Tables", "Objects of one kind, a row each: branches, runs, members. The whole row answers the pointer, and a row that leads somewhere names it in its first cell. Names in code, such as a branch, are mono; figures align right, under a head that does. A group heads the rows that share a value, over a table of its own or as a row that opens and closes them. Narrower than its columns, a table scrolls sideways inside its ground, which the keyboard reaches when nothing in it takes the focus.",
     [["Table", "table(), tableBody()"], ["Table header cell", "a column"], ["Table row", "tableRow()"], ["Table cell", "cell(), mutedCell(), codeCell(), numberCell(), menuCell(), actionsCell()"], ["Table group", "groupHead(), groupRow()"]],
     repositories("Repositories"), repositories("Repositories, focused", { tabindex: "0", "data-held": "focus" }),
-    h("section", { class: "card specimens-wide" }, h("header", { class: "card-header" }, h("h3", { class: "card-title" }, "By repository"), h("span", { class: "card-meta" }, "this month")), repositories("By repository")),
+    card({ title: "By repository", meta: "this month", class: "specimens-wide" }, repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),
     table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" }),
     groupHead(...inReview()), table("Groups", ["Group", "Assignee"], tableBody(groups(2)), { class: "specimens-wide" })),

@@ -3,7 +3,7 @@ import { h } from "../lib/dom.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { link } from "../lib/ui/actions.js";
-import { emptyState, pageHeader } from "../lib/ui/containers.js";
+import { card, emptyState, pageHeader } from "../lib/ui/containers.js";
 import { personAvatar } from "../lib/ui/people.js";
 
 // A username's address, /@username (docs/cobranch/designs/mentions.mdx, "A username's address"): a person's page
@@ -34,11 +34,9 @@ const header = (p) => pageHeader({ lead: personAvatar(p.displayName, { size: 40 
 // viewer reads, each a link to it, which a viewer who reads none of theirs, on their own address, doesn't get.
 function profile(p) {
   const fact = (name, ...value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, name), h("div", { class: "fact-value" }, value));
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Profile")),
-    fact("Username", p.username),
-    p.organizations.length ? fact("Organizations", p.organizations.map((o) => link(o.name, base + o.slug, { "data-nav": "" }))) : null);
+  return card({ title: "Profile" }, fact("Username", p.username), p.organizations.length ? fact("Organizations", p.organizations.map((o) => link(o.name, base + o.slug, { "data-nav": "" }))) : null);
 }
 
 // nobody is what the address of a username shows when the viewer may see no one by it.
-const nobody = (username) => h("section", { class: "card" }, h("div", { class: "empty empty-centred" }, emptyState("at-sign", "No one goes by @" + username + " here",
-  "A username shows who holds it only to people who share an organization with them.")));
+const nobody = (username) => card({}, emptyState("at-sign", "No one goes by @" + username + " here",
+  "A username shows who holds it only to people who share an organization with them."));

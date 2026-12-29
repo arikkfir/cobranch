@@ -2,7 +2,6 @@
    and an issue's page, its main column and its description beside its properties; the components draw everything
    else. */
 .new-issue { max-width: calc(3 * var(--sidebar-width)); }
-.new-issue > .card-body { gap: var(--space-16); }
 .issue-columns { display: flex; align-items: flex-start; gap: var(--space-24); }
 .issue-main { display: flex; flex-direction: column; gap: var(--space-24); flex: 1; min-width: 0; }
 .issue-side { display: flex; flex-direction: column; gap: var(--space-24); flex: none; width: var(--pane-width); }
@@ -44,7 +43,6 @@
   max-height: calc(100vh - var(--inset-top) - var(--inset-bottom) - 2 * var(--space-24)); overflow-y: auto; }
 .issues-body:has(.issues-board) > .issue-panel { align-self: flex-start; max-height: 100%; }
 .issue-panel > * { flex: none; }
-.issue-panel > .card { border: 0; border-top: 1px solid var(--color-border-default); border-radius: 0; }
 .issue-panel-header { position: sticky; z-index: 1; top: 0; padding-right: var(--space-12); background: var(--color-bg-surface); }
 .issue-panel-subject { margin: 0; padding: var(--space-16) var(--space-16) var(--space-4); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
 .issue-panel-note { padding: var(--space-16) var(--space-16) 0; }

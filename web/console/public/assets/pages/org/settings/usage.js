@@ -3,7 +3,7 @@ import { size } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { base } from "../../../lib/state.js";
-import { emptyState, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, emptyState, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, codeCell, meter, numberCell, shareMeter, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Usage", order: 70 };
@@ -32,11 +32,11 @@ async function showUsage(org, main) {
   };
   main.replaceChildren(
     sectionHeader("Limits", "What the organization uses against the limits this installation sets."),
-    h("section", { class: "card" }, limitRow("Repositories", usage.repositories, String), limitRow("Git data", usage.gitData, bytes),
-      limitRow("Run artifacts", usage.runArtifacts, bytes), limitRow("Artifact storage", usage.artifacts, bytes)),
+    card({}, limitRow("Repositories", usage.repositories, String), limitRow("Git data", usage.gitData, bytes), limitRow("Run artifacts", usage.runArtifacts, bytes),
+      limitRow("Artifact storage", usage.artifacts, bytes)),
     sectionHeader("Git data per repository", "Each repository's packs as the object store keeps them, and its share of the organization's."),
     list.length ? table("Git data per repository", ["Repository", { name: "Total", number: true, sorted: "descending" }, "Share"], tableBody(list.map(row)))
-      : h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet", "Their Git data shows here once there are some.")),
+      : card({}, emptyState("folder-git-2", "No repositories yet", "Their Git data shows here once there are some.")),
     unread > 0 ? h("p", { class: "usage-unread" }, (unread === 1 ? "1 repository you can't read counts" : unread + " repositories you can't read count") + " toward these too.") : "");
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;

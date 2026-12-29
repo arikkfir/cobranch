@@ -5,7 +5,7 @@ import { ago, plural, shownTask } from "../../../lib/format.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
 import { principal } from "../../../lib/principal.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
-import { emptyState } from "../../../lib/ui/containers.js";
+import { card, emptyState } from "../../../lib/ui/containers.js";
 import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 
 export const tab = { label: "Activity", order: 10 };
@@ -47,7 +47,7 @@ async function showActivity(org, main) {
   const ended = (e) => !["queued", "started"].includes(e.kind);
   const total = all.filter(ended).reduce((sum, e) => sum + micros(e.task.spentUSD), 0);
   if (!all.length) {
-    main.replaceChildren(h("div", { class: "card" }, emptyState("activity", "Nothing in the last 24 hours",
+    main.replaceChildren(card({}, emptyState("activity", "Nothing in the last 24 hours",
       "When an agent's task is queued, starts or ends, it shows here.")));
     return follow();
   }

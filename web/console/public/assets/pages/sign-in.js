@@ -2,7 +2,7 @@ import { h } from "../lib/dom.js";
 import { showPanel } from "../lib/layout.js";
 import { config } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { notice } from "../lib/ui/containers.js";
+import { notice, panelSection } from "../lib/ui/containers.js";
 
 // What a failed sign-in's error code means, by the code the Auth server sent us back with.
 const signInErrors = {
@@ -37,7 +37,7 @@ export async function showSignIn(back) {
     if (providers.length === 0 && seeded.length === 0) card.push(h("p", { class: "muted-paragraph" }, "Sign-in isn't set up yet: this installation lists no identity provider."));
     card.push(h("div", { class: "buttons" }, providers.map((p) => primaryButton("Sign in with " + p.name, { size: "m", href: config.authURL + "/sign-in?" + new URLSearchParams({ provider: p.id, return: back }) }))));
     if (seeded.length) {
-      card.push(h("div", { class: "demo" }, h("p", { class: "muted-paragraph" }, "Demo data is on: sign in as one of its users."),
+      card.push(panelSection(null, h("p", { class: "muted-paragraph" }, "Demo data is on: sign in as one of its users."),
         h("div", { class: "buttons" }, seeded.map((u) => secondaryButton(u.displayName + " (" + u.subject + ")", { size: "m", href: config.authURL + "/sign-in?" + new URLSearchParams({ user: u.subject, return: back }) })))));
     }
   } catch {

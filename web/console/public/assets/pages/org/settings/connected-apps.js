@@ -3,7 +3,7 @@ import { h } from "../../../lib/dom.js";
 import { fromNow, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { rowSearch } from "../../../lib/rowsearch.js";
-import { emptyState, failure, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, emptyState, failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { personAvatar } from "../../../lib/ui/people.js";
 
@@ -34,7 +34,7 @@ async function showConnectedApps(org, main) {
   main.replaceChildren(error.el,
     sectionHeader("Connected apps", "Apps that members let act as them. An app acts as its person, within what they allowed, in the organizations they chose. A member ends an app's access from their account."),
     ...(apps.length ? [h("div", { class: "filters" }, rowSearch("Filter apps", rows, listing, none), h("span", { class: "filters-count" }, appsCount(apps))), listing, none]
-      : [h("div", { class: "card empty-centred" }, emptyState("link", "No connected apps",
+      : [card({ class: "empty-centred" }, emptyState("link", "No connected apps",
         "Apps that members let act as them show here, with who let them and what they may do."))]));
   const still = () => error.el.isConnected;
   followLists([[path, list.tag]], still, () => drawAgain(() => showConnectedApps(org, main), still));

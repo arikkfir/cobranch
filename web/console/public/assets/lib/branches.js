@@ -11,6 +11,7 @@ import { mentionMenu } from "./mentionmenu.js";
 import { principal } from "./principal.js";
 import { reviewerState, reviewerStates, reviewingShort } from "./reviewerdata.js";
 import { ghostButton } from "./ui/actions.js";
+import { card, cardBody } from "./ui/containers.js";
 import { formField, textArea } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -131,8 +132,8 @@ export function descriptionCard(path, b, can, live, onSaved) {
   const editable = live && can("repo.push");
   if (!d || (!d.description && !editable)) return null;
   const edit = editable ? ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: () => editDescription(path, b, onSaved) }) : null;
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Description"), edit),
-    h("div", { class: "card-body" }, d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "muted-paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
+  return card({ title: "Description", actions: edit },
+    cardBody(d.description ? writtenFrame(d.descriptionHTML) : h("p", { class: "muted-paragraph" }, "No description yet. Edit adds one: what this branch changes and why.")));
 }
 
 // editDescription opens Edit description, which replaces b's description with the one it holds, from the version

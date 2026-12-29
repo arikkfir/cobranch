@@ -6,7 +6,7 @@ import { icon } from "../../../lib/icons.js";
 import { followLists, readTagged } from "../../../lib/live.js";
 import { setRoles } from "../../../lib/state.js";
 import { ghostButton, primaryButton, secondaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { failure, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, cardFooter, failure, sectionHeader } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, optionsField, textField } from "../../../lib/ui/forms.js";
 import { pill } from "../../../lib/ui/status.js";
 
@@ -54,7 +54,7 @@ async function showRoles(org, main, can, actions, open = null) {
   const picked = roles.find((r) => r.id === open);
   main.replaceChildren(error.el,
     sectionHeader("Roles", "A role is a set of permissions. Built-in roles cannot change; a custom role can be edited, and deleted while nobody holds it."),
-    h("section", { class: "card" }, [...roles].sort(byWeight).map(row)),
+    card({}, [...roles].sort(byWeight).map(row)),
     ...(picked ? editor(org, picked, labels, editable(picked), error, redraw) : []));
   if (!picked || !editable(picked)) followLists([[path, list.tag]], () => error.el.isConnected, () => redraw().catch(error.fail));
 }
@@ -66,7 +66,7 @@ function editor(org, r, labels, editable, error, redraw) {
   const boxes = labels.map((p) => checkbox({ value: p.id, checked: r.permissions.includes(p.id), disabled: !editable }));
   const box = (id) => boxes.find((b) => b.value === id);
   const save = primaryButton("Save", { type: "submit" });
-  const form = h("form", { class: "card", onsubmit: async (e) => {
+  const form = card({ onsubmit: async (e) => {
     e.preventDefault();
     error.el.hidden = true;
     showBusy(save);
@@ -77,10 +77,9 @@ function editor(org, r, labels, editable, error, redraw) {
       error.fail(err);
       showReady(save);
     }
-  } },
-  [...groups].map(([group, perms]) => h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, group),
+  } }, [...groups].map(([group, perms]) => h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, group),
     h("div", { class: "card-row-picks" }, perms.map((p) => option(box(p.id), p.label))))),
-  editable ? h("footer", { class: "card-footer" }, secondaryButton("Discard", { onclick: () => redraw() }), save) : null);
+  editable ? cardFooter(secondaryButton("Discard", { onclick: () => redraw() }), save) : null);
   const line = r.builtIn ? "Built-in role · " + holdersLabel(r) + ". It cannot change." : "Custom role · " + holdersLabel(r) + "." + (editable ? " Tick what it may do: only what you hold here yourself." : "");
   return [
     sectionHeader(r.name, [r.description, line].filter(Boolean).join(" "), editable ? secondaryButton("Rename", { glyph: "pencil", onclick: () => renameRole(org, r, () => redraw()) }) : null),

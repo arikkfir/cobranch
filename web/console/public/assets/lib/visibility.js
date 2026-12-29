@@ -9,13 +9,13 @@ import { icon } from "./icons.js";
 import { previewButton } from "./preview.js";
 import { publicationGate } from "./publication.js";
 import { ghostButton, secondaryButton } from "./ui/actions.js";
+import { card } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
 // visibilityRow is a card of one row: who reads the organization or repository (title, over meta, which wraps), aside,
 // a Pill beside it, when there is one, and the action that changes it, when the viewer may take one.
-export const visibilityRow = ({ glyph, title, meta, aside, action }) => h("section", { class: "card" },
-  h("div", { class: "card-row card-row-wrapped" }, icon(glyph),
+export const visibilityRow = ({ glyph, title, meta, aside, action }) => card({}, h("div", { class: "card-row card-row-wrapped" }, icon(glyph),
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, title), h("span", { class: "card-row-meta" }, meta)),
     aside || null, action ? h("div", { class: "card-row-actions" }, action) : null));
 

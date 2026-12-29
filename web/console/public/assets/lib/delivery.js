@@ -17,7 +17,7 @@ import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { ghostButton, link } from "./ui/actions.js";
 import { logBlock, logLine, logNote } from "./ui/code.js";
-import { notice } from "./ui/containers.js";
+import { card, cardHeader, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -223,9 +223,8 @@ const pickedRoot = (roots) => roots.find((r) => r.name === new URLSearchParams(l
 
 // rootsCard is a delivery's Roots card: a stop for each root, picked's selected, and how long the delivery took.
 export function rootsCard(d, roots, picked, select) {
-  return h("section", { class: "card delivery-roots" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Roots"),
-    d.startedAt ? h("span", { class: "card-meta" }, took(d.startedAt, d.endedAt)) : null),
-  lineOfStops("Roots", roots.map((r) => rootStop(r, r === picked, () => select(r.name))), { size: "vertical", class: "run-line" }));
+  return card({ title: "Roots", meta: d.startedAt ? took(d.startedAt, d.endedAt) : null, class: "delivery-roots" },
+    lineOfStops("Roots", roots.map((r) => rootStop(r, r === picked, () => select(r.name))), { size: "vertical", class: "run-line" }));
 }
 
 // cardOf is the card of root r that a delivery's page shows above its log, or null for one with none.
@@ -272,12 +271,10 @@ function rootLog(path, view, r) {
   if (live) {
     const log = liveRootLog(live, r);
     view.shown = log;
-    return h("section", { class: "card" }, rootLogHeader(path, d, r, log, true),
-      log ? log.el : logBlock(logNote(noLog(view, r, log))));
+    return card({}, rootLogHeader(path, d, r, log, true), log ? log.el : logBlock(logNote(noLog(view, r, log))));
   }
   const log = shownLog(Array.isArray(logs) ? logs.filter((l) => l.root === r.name) : [], (l) => Boolean(l.text));
-  return h("section", { class: "card" }, rootLogHeader(path, d, r, log, false),
-    logBlock(log && log.text ? logLines(log.text) : logNote(noLog(view, r, log))));
+  return card({}, rootLogHeader(path, d, r, log, false), logBlock(log && log.text ? logLines(log.text) : logNote(noLog(view, r, log))));
 }
 
 // rootLogHeader is the header of a root's log card: the root's name, the container the log is of and how long the
@@ -288,10 +285,8 @@ function rootLogHeader(path, d, r, log, streamed) {
   const meta = [log ? log.container : null, r.startedAt ? duration(r) : null].filter(Boolean).join(" · ");
   const live = streamed ? r.state === "running" || r.state === "applying" : Boolean(log && log.live);
   const hasText = streamed ? Boolean(log && log.count) : Boolean(log && log.text);
-  return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, rootName(r)),
-    meta ? h("span", { class: "card-meta" }, meta) : null,
-    live ? statusWord("info", "activity", "Live") : null,
-    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }) : null);
+  return cardHeader({ title: rootName(r), meta, actions: [live ? statusWord("info", "activity", "Live") : null,
+    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }) : null] });
 }
 
 // logLines are a log's lines, numbered, each as its ANSI codes style it.

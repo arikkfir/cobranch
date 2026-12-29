@@ -1,14 +1,15 @@
-// What can't be undone, as a page offers it: a danger card (Card Tone) whose button opens a dialog that asks for a name
+// What can't be undone, as a page offers it: a card whose button opens a dialog that asks for a name
 // typed out before it does it. An organization's and a repository's Danger zones and an archived branch's Delete for
 // good draw theirs with these.
 
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { destructiveButton } from "./ui/actions.js";
+import { card } from "./ui/containers.js";
 import { formField, textField } from "./ui/forms.js";
 
-// dangerCard is a danger card of one row: what its button, labelled action, does (title, over meta), and opens.
-export const dangerCard = ({ title, meta, action, open }) => h("section", { class: "card card-danger" },
+// dangerCard is a card of one row: what its button, labelled action, does (title, over meta), and opens.
+export const dangerCard = ({ title, meta, action, open }) => card({},
   h("div", { class: "card-row card-row-wrapped" },
     h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, title), h("span", { class: "card-row-meta" }, meta)),
     h("div", { class: "card-row-actions" }, destructiveButton(action, { onclick: open }))));

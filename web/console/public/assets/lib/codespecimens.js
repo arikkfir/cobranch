@@ -13,12 +13,12 @@ import { ghostButton, iconButton, primaryButton } from "./ui/actions.js";
 import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
   fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "./ui/code.js";
-import { emptyState } from "./ui/containers.js";
+import { card, emptyState } from "./ui/containers.js";
 import { checkbox, option, textArea } from "./ui/forms.js";
 import { personAvatar } from "./ui/people.js";
 
 // ground is the raised surface that a part of a card stands on.
-const ground = (...parts) => h("section", { class: "card" }, parts);
+const ground = (...parts) => card({}, parts);
 // ghost is a Ghost button as high as the pages have one in a file's header or a thread.
 const ghost = (words, glyph) => ghostButton(words, { size: "xs", glyph });
 

@@ -4,7 +4,7 @@ import { copyBranchName, copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fact, healthWord, notesLog, releaseWord, section } from "./facts.js";
+import { fact, healthWord, notesLog, releaseWord } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
@@ -14,7 +14,7 @@ import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { cardNote, emptyState } from "./ui/containers.js";
+import { card, cardFootnote, cardNote, cardSection, emptyState } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
@@ -189,7 +189,7 @@ const facts = (e, list, live, visitor) => h("div", { class: "facts environment-f
 // objectsTable is what e holds, as its last apply recorded it, each with its kind, health, how much of it is ready and
 // its age.
 function objectsTable(objects) {
-  if (!objects.length) return [section("Objects"), cardNote("Nothing applied yet.", "environment-note")];
+  if (!objects.length) return [cardSection("Objects"), cardNote("Nothing applied yet.")];
   const latestDelivery = Math.max(...objects.map((o) => o.delivery || 0));
   const row = (o) => tableRow([
     codeCell(o.name, { cut: true, title: (o.namespace ? o.namespace + "/" : "") + o.name }),
@@ -197,7 +197,7 @@ function objectsTable(objects) {
     cell([healthWord(o.health), o.message ? h("p", { class: "environment-message" + (o.health === "degraded" ? " tone-danger" : "") }, o.message) : null]),
     cell(o.readiness || cellNothing()),
     mutedCell(o.createdAt ? age(o.createdAt) : cellNothing(), { title: o.createdAt ? whenExactly(o.createdAt) : null })]);
-  return [section("Objects", objects.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "")),
+  return [cardSection("Objects", objects.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "")),
     table("Objects", ["Object", "Kind", "Health", "Ready", "Age"], tableBody(objects.map(row)), { fixed: true, class: "environment-objects" })];
 }
 
@@ -220,7 +220,7 @@ function releasesTable(releases) {
     cell(String(r.revision)),
     cell(r.status ? releaseWord(r.status) : cellNothing()),
     actionsCell(r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null)]);
-  return [section("Releases", plural(releases.length, "release")),
+  return [cardSection("Releases", plural(releases.length, "release")),
     table("Releases", ["Release", "Namespace", "Chart", "Revision", "Status", actionsColumn], tableBody(releases.map(row)), { fixed: true, cut: true, class: "environment-releases" })];
 }
 
@@ -272,8 +272,8 @@ function deliveriesList(ctx, e, first, live) {
   } });
   const none = cardNote(candidateFor(e.candidate, e.branch)
     ? h("span", {}, "No deliveries yet. The merge queue delivers the candidate's commit here.")
-    : h("span", {}, "No deliveries yet. A push to ", h("code", {}, e.branch), " delivers it."), "environment-note");
-  return [section("Deliveries", "Commits and teardowns; resyncs are not listed", "environment-section-ruled"),
+    : h("span", {}, "No deliveries yet. A push to ", h("code", {}, e.branch), " delivers it."));
+  return [cardSection("Deliveries", "Commits and teardowns; resyncs are not listed"),
     first.data.deliveries.length ? list : none, older];
 }
 
@@ -324,11 +324,9 @@ export async function environmentCard(ctx, e, { page = false, head = "", live = 
   const objects = objectsAnswer.data.objects;
   const releases = releasesAnswer ? releasesAnswer.data.releases : [];
   const list = first.data.deliveries;
-  const title = h("h2", { class: "card-title" }, e.target.displayName, page ? [refIcon(e), environmentBranch(at, e)] : null);
-  return h("section", { class: "card environment-card", "aria-label": environmentName(e) },
-    h("div", { class: "card-header" }, title, actions(ctx, e, list, page)),
-    h("div", { class: "environment-status" }, statusLines(at, e, list, head)),
-    facts(e, list, live, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, live));
+  return card({ title: e.target.displayName, mark: page ? [refIcon(e), environmentBranch(at, e)] : null, actions: actions(ctx, e, list, page),
+    class: "environment-card", "aria-label": environmentName(e) },
+    h("div", { class: "environment-status" }, statusLines(at, e, list, head)), facts(e, list, live, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, live));
 }
 
 // shortStanding is how e stands on the Delivery page's row, from its newest delivery of any kind: its number, linking
@@ -386,9 +384,7 @@ const environmentRow = (at, e) => h("li", { class: "card-row environment-row" },
 // environmentsCard lists the repository's environments, by target and then branch.
 export function environmentsCard(at, envs) {
   const targets = new Set(envs.map((e) => e.target.id)).size;
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Environments"),
-    h("span", { class: "card-meta" }, envs.length + " across " + plural(targets, "target"))),
-  envs.length ? h("ul", { class: "list" }, envs.map((e) => environmentRow(at, e)))
+  return card({ title: "Environments", meta: envs.length + " across " + plural(targets, "target") }, envs.length ? h("ul", { class: "list" }, envs.map((e) => environmentRow(at, e)))
     : cardNote("No environments yet. Each target makes one for every branch it matches, on that branch's first push, or one for its tags, with the first that matches."));
 }
 
@@ -398,9 +394,9 @@ export function environmentsCard(at, envs) {
 export function targetsCard(at, targets, visitor) {
   const delivers = (t) => (t.tags.length ? "tags " + t.tags.join(", ") + (t.reachableFrom ? " on " + t.reachableFrom : "") : t.branches.join(", "));
   const row = (t) => tableRow([cell(cellLines(t.name)), codeCell(delivers(t)), visitor ? null : cell(clusterName(t)), codeCell(t.namespace), codeCell(t.url || cellNothing(), { title: t.url || null })]);
-  return h("section", { class: "card targets-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Targets")),
+  return card({ title: "Targets", class: "targets-card" },
     table("Targets", ["Target", "Delivers", visitor ? null : "Cluster", "Namespace", "URL"], tableBody(targets.map(row)), { fixed: true, cut: true, class: "targets-table" + (visitor ? " targets-table-public" : "") }),
-    cardNote(h("span", {}, "Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing."))));
+    cardFootnote(["Declared under ", h("code", {}, "delivery"), " in ", link(h("code", {}, "/cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" }), " on main." + (visitor ? "" : " Change the file on main to add, rename or drop a target; a branch’s own targets count for nothing.")]));
 }
 
 // emptyCentred is an Empty state, centred on the page: an icon in a sunken circle, a title and what would fill it.
@@ -414,8 +410,7 @@ export async function archivedDeliveries(ctx, b) {
   const first = await apiPage(deliveries);
   ctx.follow(deliveries, first.tag);
   if (!first.data.deliveries.length) return [emptyCentred("globe", "No environment", "No target delivered " + b.name + " while it lived.")];
-  return [h("section", { class: "card environment-card", "aria-label": "Deliveries of " + b.name },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Environments"), h("span", { class: "card-meta" }, "Torn down when the branch was archived")),
+  return [card({ title: "Environments", meta: "Torn down when the branch was archived", class: "environment-card", "aria-label": "Deliveries of " + b.name },
     deliveriesList({ ...ctx, can: () => false }, { branch: b.name }, first, false))];
 }
 

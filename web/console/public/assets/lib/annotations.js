@@ -6,6 +6,7 @@ import { principalFace } from "./principal.js";
 import { render } from "./router.js";
 import { me } from "./state.js";
 import { iconButton } from "./ui/actions.js";
+import { card, cardNote } from "./ui/containers.js";
 import { statusIcon } from "./ui/status.js";
 
 // The annotation statuses as the design system draws them: a word, a Lucide icon (ISC licence) and a tone.
@@ -53,8 +54,6 @@ export function commitAnnotations(path, c, can, fail, pageOf = () => null, at = 
       h("span", { class: "row-aside", title: (a.principal ? a.principal.displayName : "A principal since gone") + " · started " + whenExactly(a.startedAt) }, took(a)),
       deletable(a) ? iconButton("trash-2", "Delete " + a.name, { onclick: () => confirm("Delete annotation " + a.name + " of " + c.sha.slice(0, 7) + "?") && remove(a) }) : null);
   };
-  return h("section", { class: "card", id: "annotations" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Annotations"), h("code", { class: "card-meta" }, "on ", commitLink(at, c.sha))),
-    c.annotations.length ? h("ul", { class: "list" }, c.annotations.map(row))
-      : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet. Principals holding annotations.write set them through the API, such as a CI system's verdict on this commit.")));
+  return card({ title: "Annotations", meta: h("code", {}, "on ", commitLink(at, c.sha)), id: "annotations" }, c.annotations.length ? h("ul", { class: "list" }, c.annotations.map(row))
+      : cardNote("None yet. Principals holding annotations.write set them through the API, such as a CI system's verdict on this commit."));
 }

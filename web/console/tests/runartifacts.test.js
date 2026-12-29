@@ -67,7 +67,7 @@ test("expiry says when an artifact goes", () => {
 test("artifactsCard says when each artifact expires", () => {
   const nav = artifactsCard("/orgs/acme/repos/api", { number: 7 }, [{ name: "dist", sizeBytes: 1, held: true }, { name: "report", sizeBytes: 1, held: false }]).children[1];
   const [time] = nav.children[0].children.slice(2);
-  assert.equal(time.className, "card-meta");
+  assert.equal(time.className, "run-side-note");
   assert.equal(time.children[0], "kept while delivered");
   assert.equal(nav.children[1].children.slice(2).filter(Boolean).length, 0);
 });

@@ -15,7 +15,7 @@ import { commitReviews } from "../../lib/reviews.js";
 import { render } from "../../lib/router.js";
 import { me } from "../../lib/state.js";
 import { link, secondaryButton } from "../../lib/ui/actions.js";
-import { emptyState } from "../../lib/ui/containers.js";
+import { card, emptyState } from "../../lib/ui/containers.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
 export const under = "";
@@ -50,8 +50,8 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
       secondaryButton("Browse files", { glyph: "folder", href: at.tree(c.sha, ""), "data-nav": "" }), shaButton(c.sha)),
     body ? h("p", { class: "commit-body" }, body) : null, commitMeta(at, c), jobs.line);
   const branch = (c.push.branches || [])[0]; // a REST server of the release before answers none, mid-upgrade
-  const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail, null) : null;
-  if (reviews && branch) reviews.querySelector(".card-header").append(link("Review on " + branch, at.changes(branch), { "data-nav": "" }));
+  const reviews = c.reviews.length ? commitReviews(path, c, (p) => p !== "reviews.submit" && can(p), fail, null, null,
+    branch ? link("Review on " + branch, at.changes(branch), { "data-nav": "" }) : null) : null;
   const folds = foldedFiles(foldsKeyPrefix + path + "/commits/" + c.sha);
   // The page draws once its jobs are counted too, so its jobs line draws with them.
   const [diff] = await Promise.all([diffView(path + "/commits/" + c.sha + "/diff", at, null, null, null, null, folds), jobs.counted]);
@@ -63,7 +63,7 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
 const foldsKeyPrefix = "cobranch.diff.folded:";
 
 // noCommit is the Empty state a commit's page shows in place of a commit it can't read.
-const noCommit = (glyph, title, text) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, text));
+const noCommit = (glyph, title, text) => card({ class: "empty-centred" }, emptyState(glyph, title, text));
 
 // coAuthor is a Co-authored-by trailer: the meta line names its people, so the body leaves it out.
 const coAuthor = /^co-authored-by:\s*(.*?)\s*(<[^>]*>)?\s*$/i;

@@ -6,7 +6,7 @@ import { logo } from "./brand.js";
 import { icon } from "./icons.js";
 import { states } from "./specimens.js";
 import { iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { notice, noticeWith, pageHeader, panel, sectionHeader } from "./ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, notice, noticeWith, pageHeader, panel, panelSection, sectionHeader } from "./ui/containers.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -20,6 +20,20 @@ const toneNames = { neutral: "Neutral", info: "Info", success: "Success", warnin
 
 // containerSpecimens are the family's sections on the page, each as section(title, says, names, ...specimens) lays one out.
 export const containerSpecimens = (section) => [
+  section("Cards", "Card is the surface that most of a page is: its shadow alone sets it off, and it holds one table, one list, one form or a few words. Its header says what it holds, and what can be done with all of it at the end; its footer is a form's actions, primary last, or a word on what the card holds. A card that holds several things names each with a Section line, a notice at its head is as wide as it, and in place of what it doesn't hold yet it says so.",
+    [["Card", "card() cardBody() cardNote()"], ["Card header", "cardHeader() cardSection()"], ["Card footer", "cardFooter() cardFootnote()"]],
+    states(["Title", card({}, cardHeader({ title: "Merge queue" }))], ["Title and note", card({}, cardHeader({ title: "Commits", meta: "4 ahead of main" }))],
+      ["Title and action", card({}, cardHeader({ title: "Relations", meta: "2 issues", actions: secondaryButton("Add", { glyph: "plus" }) }))],
+      ["Led", card({}, cardHeader({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", meta: "works on it now", actions: secondaryButton("Pause") }))],
+      ["Marked", card({}, cardHeader({ title: "Kubernetes", mark: statusWord("success", "circle-check", "Healthy", { size: "s" }), meta: "reported 2 minutes ago" }))],
+      ["Section", card({}, cardSection("Objects", "12 in the release"))],
+      ["Footer", card({}, cardFooter(secondaryButton("Cancel"), primaryButton("Save")))], ["Footer, a note", card({}, cardFootnote("Each repository checks its own history, under its Publication setting."))],
+      ["Words, with a footer", card({ title: "Clone", meta: "over HTTPS" },
+        cardBody("Git asks for a user name and a password. The password is a personal token of yours, or a credential this page makes for an hour."),
+        cardFooter(secondaryButton("Cancel"), primaryButton("Save")))],
+      ["A notice at its head", card({}, notice("danger", "/cobranch.yaml doesn’t parse at 9f3c2e1", "Its jobs run nothing at this head until it does."),
+        cardBody("The jobs it declares, and what they run."))],
+      ["Nothing yet", card({ title: "Files" }, cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."))])),
   section("Notices", "What a page, a card or a form says about itself, in the tone of what it says: an icon, one line or a title over its words, and what can be done about it at the end. Danger is an alert, and the others are read out when there is time. AI is an agent's own note, or Cobranch's where a model wrote for it, and leads with the agent's face where one speaks. A dismissible one ends in an x.",
     [["Notice", "notice() noticeWith() failure()"]],
     states(...Object.entries(lines).map(([tone, words]) => [toneNames[tone], notice(tone, null, words)]),
@@ -29,7 +43,7 @@ export const containerSpecimens = (section) => [
       ["Led by an agent", noticeWith({ tone: "ai", lead: agentAvatar("Builder", { size: 32 }), title: "Builder’s plan waits for a yes",
         text: "Move the search’s index into a table of its own, in two branches. The plan binds Builder: for more, it posts a new one.", beneath: [primaryButton("Approve"), secondaryButton("Ask for changes")] })])),
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut, and a branch's name is in code type. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it.",
-    [["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel()"]],
+    [["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection()"]],
     states(["Title", pageHeader({ title: "Artifacts" })],
       ["Said, with actions", pageHeader({ title: "Agents", description: "Actors like people: each has its own name, its own access and its own work.", actions: [secondaryButton("Quotas"), primaryButton("New agent")] })],
       ["Led by an actor", pageHeader({ lead: agentAvatar("Builder", { size: 40, state: "working" }), title: "Builder", mark: [pill("Agent", { tone: "ai" }), statusWord("ai", "loader-circle", "Working", { size: "s" })], cut: true,
@@ -38,5 +52,7 @@ export const containerSpecimens = (section) => [
         description: "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi", actions: [secondaryButton("Environment"), primaryButton("Merge")] })],
       ["Section", sectionHeader("Deleted branches")],
       ["Section, with an action", sectionHeader("Webhooks", "Cobranch tells these addresses when something happens here.", secondaryButton("New webhook"))],
-      ["Panel", panel({ lead: logo(), title: "Sign in to Cobranch", text: "With the account your organization knows you by." }, primaryButton("Continue with GitHub", { size: "m" }), secondaryButton("Use an e-mail address", { size: "m" }))])),
+      ["Panel", panel({ lead: logo(), title: "Sign in to Cobranch", text: "With the account your organization knows you by." }, primaryButton("Continue with GitHub", { size: "m" }), secondaryButton("Use an e-mail address", { size: "m" }))],
+      ["Panel, asking several things", panel({ lead: logo(), title: "Welcome, Maya Peretz", text: "You belong to no organization yet." }, panelSection("Create an organization", primaryButton("Create", { size: "m" })),
+        panelSection("Ask to join", secondaryButton("Ask to join", { size: "m" })))])),
 ];

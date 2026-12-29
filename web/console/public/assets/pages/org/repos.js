@@ -6,7 +6,7 @@ import { drawAgain, followLists, readTagged } from "../../lib/live.js";
 import { visibilities, visibilityIcon, visibilityPill, visiting } from "../../lib/organization.js";
 import { base, me } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { emptyState, notice } from "../../lib/ui/containers.js";
+import { card, emptyState, notice } from "../../lib/ui/containers.js";
 import { cell, cellLed, cellLines, codeCell, mutedCell, table, tableBody, tableHead, tableRow } from "../../lib/ui/data.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { statusWord } from "../../lib/ui/status.js";
@@ -66,7 +66,7 @@ export default async function show({ org, main, can }) {
 }
 
 // noRepositories is the card a viewer who reads no repository sees, with New repository for one who may make one.
-const noRepositories = (org, can) => h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet",
+const noRepositories = (org, can) => card({}, emptyState("folder-git-2", "No repositories yet",
   can("repos.create") ? "Make " + org.name + "'s first repository and push to it." : "None of " + org.name + "'s repositories is shared with you yet.",
   can("repos.create") ? primaryButton("New repository", { glyph: "plus", href: base + org.slug + "/new", "data-nav": "" }) : null));
 

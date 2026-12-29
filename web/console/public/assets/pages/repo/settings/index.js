@@ -1,13 +1,12 @@
 import { api } from "../../../lib/api.js";
 import { confirmByName, dangerCard } from "../../../lib/danger.js";
-import { h } from "../../../lib/dom.js";
 import { groupsPath } from "../../../lib/issueviews.js";
 import { readTagged } from "../../../lib/live.js";
 import { visibilityPill } from "../../../lib/organization.js";
 import { publicAccessAllowed } from "../../../lib/publication.js";
 import { go, render } from "../../../lib/router.js";
 import { primaryButton, showBusy, showReady } from "../../../lib/ui/actions.js";
-import { failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
+import { card, cardBody, cardFooter, failure, notice, sectionHeader } from "../../../lib/ui/containers.js";
 import { formField, textArea, textField } from "../../../lib/ui/forms.js";
 import { changeVisibility, copiedText, makePrivate, makePublic, pausedPill, switchButton, visibilityRow } from "../../../lib/visibility.js";
 
@@ -62,14 +61,13 @@ function showGeneral(org, repo, path, manage, paused, publishable) {
   };
   return [error.el, savedNotice,
     sectionHeader("General", "Name, URL name and description. Visibility follows who holds the repository's roles, under Access."),
-    h("form", { class: "card repo-general", onsubmit: submit },
-      h("div", { class: "card-body" },
-        formField("Name", name, "How the repository is named in lists and titles."),
+    card({ class: "repo-general", onsubmit: submit },
+      cardBody([formField("Name", name, "How the repository is named in lists and titles."),
         formField("URL name", slug, org.slug + "/" + repo.slug + " · the URL and clone path. The old one keeps redirecting here until another repository takes it."),
         formField("Description", description),
         formField("Visibility", textField({ value: visibilityOf(org, repo, paused), readonly: true }),
-          "Decided by grants: Internal once others of " + org.name + " read it, under Access" + (publishable ? "; Public once made public below." : "."))),
-      manage ? h("footer", { class: "card-footer" }, save) : null)];
+          "Decided by grants: Internal once others of " + org.name + " read it, under Access" + (publishable ? "; Public once made public below." : "."))]),
+      manage ? cardFooter(save) : null)];
 }
 
 // publicAccess is whether anyone, signed in or not, reads the repository: Not public, Public, or Public and paused

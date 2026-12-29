@@ -5,7 +5,7 @@ import { icon } from "../lib/icons.js";
 import { go } from "../lib/router.js";
 import { base } from "../lib/state.js";
 import { primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { notice, pageHeader } from "../lib/ui/containers.js";
+import { card, notice, pageHeader } from "../lib/ui/containers.js";
 
 // GitHub's return: /connect/github, the installation's GitHub App's callback URL, where GitHub sends whoever installed
 // or authorized the App with a code and the state the Console handed it (lib/github.js). The mirror this tab kept under
@@ -44,7 +44,7 @@ export default async function show({ main, rest }) {
   if (!back.code) return showRefused(main, pending, unanswered(back, pending), true);
   const { org, slug } = pending.repository;
   main.replaceChildren(pageHeader({ title: "Adding the mirror", description: "GitHub sent you back: Cobranch now makes " + remoteName(pending) + " the mirror of " + org.slug + "/" + slug + "." }),
-    h("div", { class: "card" }, h("div", { class: "card-row" }, icon("loader-circle"), h("div", { class: "card-row-text" },
+    card({}, h("div", { class: "card-row" }, icon("loader-circle"), h("div", { class: "card-row-text" },
       h("span", { class: "card-row-title" }, "Asking GitHub who you are, whether you administer " + pending.github + ", and whether Cobranch's GitHub App covers it")))));
   try {
     await api("POST", repositoryPath(pending.repository) + "/mirrors", { ...pending.mirror, host: "github", githubCode: back.code });

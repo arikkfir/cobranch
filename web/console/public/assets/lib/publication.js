@@ -15,7 +15,7 @@ import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { cardNote, emptyState, notice, noticeWith, sectionHeader } from "./ui/containers.js";
+import { card, cardNote, emptyState, notice, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -101,7 +101,7 @@ export async function publicationReport(scope, { at, fail }) {
   const start = (button) => button("Start check", { onclick: () => api("POST", checks, {}).then(render).catch(fail) });
   if (!page.data.checks.length) {
     return { lists, elements: [h("div", { class: "publication-report" }, reportHeader(scope, previews, start(primaryButton)),
-      h("div", { class: "card empty-centred" }, emptyState("shield-check", "No check yet",
+      card({ class: "empty-centred" }, emptyState("shield-check", "No check yet",
         repo ? "Start one to see what publishing this repository would make public. Adding a public mirror starts one too."
           : "Start one to see what making " + org.name + " public would show of it.")), since)] };
   }
@@ -155,8 +155,7 @@ function checkCard(c, whoIs) {
       (c.unsearchedSecretCount ? "; " + count(c.unsearchedSecretCount) + " too short to search" : ""))]
     : c.reason ? [fact(c.state === "failed" ? "Why" : "Last attempt", c.reason + (c.state === "failed" ? "" : " It tries again.")), fact("Started", started)]
       : c.state === "failed" ? [fact("Started", started)] : [];
-  return h("section", { class: "card publication-check" },
-    h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Newest check")),
+  return card({ title: "Newest check", class: "publication-check" },
     h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
     facts.length ? h("div", { class: "facts" }, facts)
       : cardNote(c.repositoryID
@@ -195,7 +194,7 @@ function findingsCard(findings, whereOf, whoIs, decide) {
     actionsCell(f.decision ? ghostButton("Reopen", { size: "xs", title: "Take the decision back", onclick: () => decide(f, null) })
       : [ghostButton("Mark fixed", { size: "xs", title: "It's gone from what would be published, or rotated, so publishing it harms nobody", onclick: () => decide(f, "fixed") }),
         ghostButton("Dismiss", { size: "xs", title: "It's no secret", onclick: () => decide(f, "dismissed") })])]);
-  return h("div", { class: "card" }, findingsTable(tableBody(findings.map(row))));
+  return card({}, findingsTable(tableBody(findings.map(row))));
 }
 
 // findingsTable is the table of findings, a check's or a repository's logs', over body, their rows.
@@ -254,8 +253,8 @@ function logFindingsSection(list, first, at, whoIs, fail) {
   } });
   return h("section", { class: "publication-since" },
     sectionHeader("Since it turned public", "Cobranch searches each run's logs for what looks like a secret as it keeps them, once the run ends. A visitor may have read a log by then: rotate a secret it holds before you mark it fixed, or dismiss what is no secret, saying why."),
-    first.data.findings.length ? h("div", { class: "card" }, findingsTable(body))
-      : h("div", { class: "card" }, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
+    first.data.findings.length ? card({}, findingsTable(body))
+      : card({}, cardNote("Nothing in its runs' logs has looked like a secret since it turned public.")),
     older);
 }
 

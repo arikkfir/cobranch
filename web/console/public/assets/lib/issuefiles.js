@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 import { closeMenu, popover } from "./menu.js";
 import { config } from "./state.js";
 import { ghostButton, iconButton } from "./ui/actions.js";
-import { cardNote, failure, notice } from "./ui/containers.js";
+import { card, cardNote, failure, notice } from "./ui/containers.js";
 import { groupField, option, optionsField, radio, showHelp, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -40,12 +40,10 @@ export function filesCard(page, files) {
   const write = page.can("issues.write");
   if (!write && !files.length) return null;
   const add = (picked) => addFiles(page.org, page.issue.number, picked).then((added) => { if (added.length) page.refresh(); }, page.fail);
-  const card = h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Files"),
-    h("span", { class: "card-meta" }, plural(files.length, "file")), write ? addButton(page, files, add) : null),
-  files.length ? files.map((a) => fileRow(page, a, write))
+  const drawn = card({ title: "Files", meta: plural(files.length, "file"), actions: write ? addButton(page, files, add) : null }, files.length ? files.map((a) => fileRow(page, a, write))
     : cardNote("No file yet. Add a screenshot, a log or anything else, and say who may open it."));
-  if (write) takeDrops(card, add);
-  return card;
+  if (write) takeDrops(drawn, add);
+  return drawn;
 }
 
 // addButton is Add files, which opens a menu: files to upload, which add takes, or an artifact that exists.

@@ -27,7 +27,7 @@ import { base, me, setCarried } from "../../lib/state.js";
 import { subjectLine } from "../../lib/subjectline.js";
 import { countTabs } from "../../lib/tabs.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { emptyState, notice, noticeWith, pageHeader } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyState, notice, noticeWith, pageHeader } from "../../lib/ui/containers.js";
 import { mergeCard, repositoryBranches } from "./index.js";
 import { author as authorPrincipal, principal } from "../../lib/principal.js";
 import { checkbox, formField, groupField, option, optionsField, radio, textField } from "../../lib/ui/forms.js";
@@ -136,9 +136,7 @@ function reviewersCard({ org, path, at, can, fail }, b) {
       h("span", { class: "reviewer-row-detail" }, s.words, item.task ? [" · ", reviewTaskLink(org, item.task)] : null),
       label && can("repo.push") ? ghostButton(label, { size: "xs", onclick: (e) => ask(item.username, e.currentTarget) }) : null);
   };
-  return h("section", { class: "card", id: "reviewers" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Reviewers"), h("code", { class: "card-meta" }, "on ", commitLink(at, b.head))),
-    h("ul", { class: "list" }, reviewers.map(row)));
+  return card({ title: "Reviewers", meta: h("code", {}, "on ", commitLink(at, b.head)), id: "reviewers" }, h("ul", { class: "list" }, reviewers.map(row)));
 }
 
 // annotationPages answers the Console's page of each annotation on b's head that has one: a job's latest run there, or
@@ -248,7 +246,7 @@ function mergeStatus(ctx, b, tab, required, parts, headRuns) {
   const last = queueRows(ctx, b, required, parts);
   const rows = (checking.includes(b.status) ? [...checkRows(ctx, b, headRuns), last]
     : b.status === "empty" ? [last] : []).filter(Boolean);
-  return h("section", { class: "card tone-" + statusTones[shown] },
+  return card({ class: "tone-" + statusTones[shown] },
     h("div", { class: "merge-status-reason" }, icon(s.icon), h("div", { class: "merge-status-text" }, h("strong", { class: "merge-status-title" }, title),
       message ? h("p", {}, message) : null), action),
     rows.length ? h("ul", { class: "list" }, rows) : null);
@@ -461,26 +459,23 @@ function whyNot(at, b) {
 // branchCommits is the card of the commits b would merge: the first of its first-parent history, as many as it is
 // ahead of its base, which are exactly those while none of them is a merge; at most a page of them.
 async function branchCommits({ path, at }, b) {
-  const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
-    b.ahead === undefined ? null : h("span", { class: "card-meta" }, b.ahead + " ahead of " + b.base + (b.behind ? " · " + b.behind + " behind" : ""))));
+  const commits = card({ title: "Commits", meta: b.ahead === undefined ? null : b.ahead + " ahead of " + b.base + (b.behind ? " · " + b.behind + " behind" : "") });
   if (!b.ahead) {
-    card.append(h("div", { class: "card-body" }, h("p", { class: "caption" }, b.ahead === 0 ? "None to merge."
-      : "Cobranch counts them once it has processed the push that last moved the branch.")));
-    return card;
+    commits.append(cardNote(b.ahead === 0 ? "None to merge."
+      : "Cobranch counts them once it has processed the push that last moved the branch."));
+    return commits;
   }
   const limit = Math.min(b.ahead, 100);
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit }));
-  card.append(h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
-  if (b.ahead > limit) card.append(h("div", { class: "card-body" }, secondaryButton("All its history", { size: "xs", href: at.history(b.name), "data-nav": "" })));
-  return card;
+  commits.append(h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
+  if (b.ahead > limit) commits.append(cardBody(secondaryButton("All its history", { size: "xs", href: at.history(b.name), "data-nav": "" })));
+  return commits;
 }
 
 // recentCommits is the card of the default branch's newest commits, with a link to all its history.
 async function recentCommits({ path, at }, b) {
   const page = await apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: 10 }));
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Commits"),
-    link("History", at.history(b.name), { "data-nav": "" })),
-  h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
+  return card({ title: "Commits", actions: link("History", at.history(b.name), { "data-nav": "" }) }, h("ul", { class: "list" }, page.data.commits.map(commitListRow(at, b.name))));
 }
 
 // noLiveBranch is what a name no live branch has shows: the page of the branch archived last under it, which it opens

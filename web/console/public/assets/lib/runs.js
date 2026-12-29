@@ -10,7 +10,7 @@ import { principalFace } from "./principal.js";
 import { go, render } from "./router.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { cardNote, emptyState } from "./ui/containers.js";
+import { card, cardNote, emptyState } from "./ui/containers.js";
 import { cell, cellBranch, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { machineAvatar } from "./ui/people.js";
 import { statusIcon, statusWord } from "./ui/status.js";
@@ -275,9 +275,7 @@ async function pushCard(path, at, b, sha, can, fail) {
   const when = (head && b.updatedAt) || queuedAt || b.archivedAt;
   const countLabel = [runs.length ? plural(runs.length, "job") : "no jobs", manual.length ? manual.length + " manual" : null].filter(Boolean).join(" · ");
   const meta = [since(when), tookInAllKept(list.runs), countLabel].filter(Boolean);
-  return h("section", { class: "card push-card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "On ", commitLink(at, sha)),
-      h("span", { class: "card-meta", title: whenExactly(when) }, meta.flatMap((part, i) => (i ? [" · ", part] : [part]))), rerun),
+  return card({ title: ["On ", commitLink(at, sha)], meta: h("span", { title: whenExactly(when) }, meta.flatMap((part, i) => (i ? [" · ", part] : [part]))), actions: rerun, class: "push-card" },
     rows.length ? h("ul", { class: "list" }, rows)
       : cardNote(h("span", {}, "No jobs ran on this push: nothing in ", h("code", {}, "/cobranch.yaml"), " names it.")));
 }
@@ -310,7 +308,7 @@ function manualRow(path, at, b, job, can, fail) {
 }
 
 // noRuns is the card a list of runs shows when it has none: an Empty state saying why, and action under it, if any.
-export const noRuns = (glyph, title, text, action = null) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, text, action));
+export const noRuns = (glyph, title, text, action = null) => card({ class: "empty-centred" }, emptyState(glyph, title, text, action));
 
 // runRow is a run's row in the Jobs table: its job and number, linking to its page; its branch, linking to its page,
 // or tag; its commit; its status; when it started, or was queued while it waits; how long it waited, then ran, and

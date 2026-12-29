@@ -23,7 +23,7 @@ import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
 import { iconButton, valueButton } from "./ui/actions.js";
-import { cardNote, failure, notice } from "./ui/containers.js";
+import { card, cardHeader, cardNote, failure, notice } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -39,7 +39,7 @@ const changesAtOnce = 6;
 // it shows, or its number while a read of it fails, null for none or several, and onClose drops the selection.
 export function issuePanel({ org, can, choices, selection, onName, onClose }) {
   const p = { org, can, choices, selection, onName, onClose, key: "", conversationNumber: null, epicIssues: null, parts: new Map(), failures: null, error: failure(),
-    el: h("aside", { class: "card issue-panel", "aria-label": "Selected issues", hidden: true }) };
+    el: card({ tag: "aside", class: "issue-panel", "aria-label": "Selected issues", hidden: true }) };
   return { el: p.el, show: () => show(p) };
 }
 
@@ -123,7 +123,7 @@ function place(p, key, parts) {
 // closeButton closes the panel, which drops the selection.
 const closeButton = (p) => iconButton("x", "Close the side panel", { title: "Close", onclick: () => p.onClose() });
 // panelHeader is the panel's header where it shows no single issue.
-const panelHeader = (p, title) => h("header", { class: "card-header issue-panel-header" }, h("h2", { class: "card-title" }, title), closeButton(p));
+const panelHeader = (p, title) => cardHeader({ title, actions: closeButton(p), class: "issue-panel-header" });
 // note is a Notice at the top of the panel.
 const note = (el) => h("div", { class: "issue-panel-note" }, el);
 
@@ -199,7 +199,7 @@ async function drawIssues(p, numbers, signal) {
     ["header", [issues.length, kind], () => panelHeader(p, plural(issues.length, kind) + " selected")],
     ["failures", p.failures, () => (p.failures ? note(failuresNotice(p)) : null)],
     ["facts", issues, () => h("div", { class: "facts" }, sharedFacts(p, issues))],
-    ["issues", issues.map((i) => [i.identifier, i.title, i.status]), () => h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, kind === "epic" ? "Epics" : "Issues")), issues.map((i) => issueCardRow(p.org, i)))],
+    ["issues", issues.map((i) => [i.identifier, i.title, i.status]), () => card({ title: kind === "epic" ? "Epics" : "Issues" }, issues.map((i) => issueCardRow(p.org, i)))],
   ]);
   return paths.map((path, n) => [path, answers[n].tag]);
 }

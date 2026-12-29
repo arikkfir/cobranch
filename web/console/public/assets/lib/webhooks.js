@@ -2,11 +2,10 @@ import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { capitalized, fromNow } from "./format.js";
-import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
 import { render } from "./router.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton, segmentedControl } from "./ui/actions.js";
-import { emptyState, sectionHeader } from "./ui/containers.js";
+import { emptyState, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, table, tableBody, tableRow } from "./ui/data.js";
 import { checkbox, copyField, formField, groupField, option, optionsField, select, selectBox, textField } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -87,16 +86,12 @@ export async function webhooksSections(org, path, { actions, description, fail, 
   ];
 }
 
-// reveal shows a signing secret the API just answered in a Card (Tone=Success), with Copy, as the API never shows it
-// again; I copied it forgets it.
+// reveal shows a signing secret the API just answered in a success Notice, with Copy, as the API never shows it again;
+// I copied it forgets it.
 function reveal(shown) {
-  return h("section", { class: "card card-success" },
-    h("div", { class: "card-body" },
-      h("p", { class: "webhook-secret-title" }, icon("circle-check"),
-        (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now: it is shown this once."),
-      copyField(shown.secret, { name: "Signing secret" }),
-      h("p", { class: "webhook-secret-note" }, "Each post carries X-Cobranch-Signature: sha256= and the HMAC-SHA256 of its body with this secret. A lost secret can’t be recovered; make a new one with Change.")),
-    h("footer", { class: "card-footer" }, primaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } })));
+  return noticeWith({ tone: "success", title: (shown.replaced ? "New signing secret made." : "Webhook added.") + " Copy its signing secret now",
+    text: ["It is shown this once: a lost secret can’t be recovered, but Change makes a new one. Each post carries ", h("code", {}, "X-Cobranch-Signature: sha256="), " and the HMAC-SHA256 of its body with this secret."],
+    beneath: copyField(shown.secret, { name: "Signing secret" }) }, secondaryButton("I copied it", { onclick: () => { signedSecret = null; render(); } }));
 }
 
 // webhookForm is the fields of a webhook, as w holds them when it is changed: its receiver's URL, the events it wants,

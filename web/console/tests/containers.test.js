@@ -1,6 +1,6 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
-// title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of an Empty state, a
-// card's note, the headers of a page and of a section, and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed stays
+// title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
+// parts, an Empty state, the headers of a page and of a section, and a Panel; and what a form's failure shows of an error, in which tone, and that the element its page placed stays
 // the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { cardNote, emptyState, failure, notice, noticeWith, pageHeader, pageTitle, panel, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyState, failure, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
@@ -38,9 +38,24 @@ for (const { name, drawn, markup } of [
     markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h2 class="empty-title">No agents yet</h2><p class="empty-description">Make one.</p>${retry().outerHTML}</div>` },
   { name: "an Empty state for a whole page", drawn: emptyState("bot", "No such agent", "It is gone.", null, "h1"),
     markup: `<div class="empty"><div class="empty-icon">${glyph("bot")}</div><h1 class="empty-title">No such agent</h1><p class="empty-description">It is gone.</p></div>` },
-  { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-body card-note">No file yet.</p>` },
+  { name: "a card's note", drawn: cardNote("No file yet."), markup: `<p class="card-note">No file yet.</p>` },
   { name: "a card's note that a card sets apart", drawn: cardNote(["No agent yet.", h("a", { href: "/agents" }, "Make one")], "activity-none"),
-    markup: `<p class="card-body card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },
+    markup: `<p class="card-note activity-none">No agent yet.<a href="/agents">Make one</a></p>` },
+  { name: "a Card without a header", drawn: card({}, h("i"), null), markup: `<section class="card"><i></i></section>` },
+  { name: "a Card with a title, laid out by its page and named", drawn: card({ title: "Files", class: "diff-files", "aria-label": "Files", hidden: true }, h("i")),
+    markup: `<section class="card diff-files" aria-label="Files" hidden><header class="card-header"><h2 class="card-title">Files</h2></header><i></i></section>` },
+  { name: "a Card of another element", drawn: card({ tag: "aside" }), markup: `<aside class="card"></aside>` },
+  { name: "a Card that is submitted, a form", drawn: card({ title: "Name", onsubmit() {} }), markup: `<form class="card"><header class="card-header"><h2 class="card-title">Name</h2></header></form>` },
+  { name: "a Card header of all it may hold", drawn: cardHeader({ lead: h("i"), title: "Builder", mark: h("s"), meta: "works on it now", actions: [null, retry()], class: "task-header" }),
+    markup: `<header class="card-header task-header"><i></i><h2 class="card-title">Builder</h2><s></s><span class="card-meta">works on it now</span><div class="card-actions">${retry().outerHTML}</div></header>` },
+  { name: "a Card header without a title", drawn: cardHeader({ lead: h("i"), actions: h("s") }), markup: `<header class="card-header"><i></i><div class="card-actions"><s></s></div></header>` },
+  { name: "a card's Section line", drawn: cardSection("Objects", "12 applied"), markup: `<div class="card-section"><h3 class="card-section-title">Objects</h3><span class="card-meta">12 applied</span></div>` },
+  { name: "a card's Section line without a count", drawn: cardSection("Objects"), markup: `<div class="card-section"><h3 class="card-section-title">Objects</h3></div>` },
+  { name: "a card's body", drawn: cardBody(["Words", h("i")]), markup: `<div class="card-body">Words<i></i></div>` },
+  { name: "a card's body that is submitted, a form", drawn: cardBody("Words", { class: "review-form", onsubmit() {} }), markup: `<form class="card-body review-form">Words</form>` },
+  { name: "a Card footer", drawn: cardFooter(null, retry()), markup: `<footer class="card-footer">${retry().outerHTML}</footer>` },
+  { name: "a Card footer that says something", drawn: cardFootnote(["Declared in ", h("code", {}, "/cobranch.yaml")], retry()),
+    markup: `<footer class="card-footer"><p class="card-footnote">Declared in <code>/cobranch.yaml</code></p>${retry().outerHTML}</footer>` },
   { name: "a Page header of a title", drawn: pageHeader({ title: "Artifacts" }),
     markup: `<header class="page-header"><div class="page-header-text"><div class="page-header-line"><h1 class="page-header-title">Artifacts</h1></div></div></header>` },
   { name: "a Page header with a line and actions", drawn: pageHeader({ title: "Agents", description: ["Actors like ", h("b", {}, "people")], actions: [retry()] }),
@@ -56,6 +71,8 @@ for (const { name, drawn, markup } of [
   { name: "a Panel, the page's main", drawn: panel({ lead: h("i"), title: "Sign in", text: "With your account." }, retry()),
     markup: `<main class="panel"><i></i><div class="panel-text"><h1 class="panel-title">Sign in</h1><p>With your account.</p></div>${retry().outerHTML}</main>` },
   { name: "a Panel without a text", drawn: panel({ title: "Sign in" }), markup: `<main class="panel"><div class="panel-text"><h1 class="panel-title">Sign in</h1></div></main>` },
+  { name: "one of the things a Panel asks", drawn: panelSection("Ask to join", h("i")), markup: `<section class="panel-section"><h2 class="panel-section-title">Ask to join</h2><i></i></section>` },
+  { name: "one of them without a title", drawn: panelSection(null, h("i")), markup: `<section class="panel-section"><i></i></section>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }

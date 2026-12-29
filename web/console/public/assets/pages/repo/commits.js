@@ -8,7 +8,7 @@ import { icon } from "../../lib/icons.js";
 import { go } from "../../lib/router.js";
 import { base, follows } from "../../lib/state.js";
 import { secondaryButton, segmentedControl, showBusy, showReady } from "../../lib/ui/actions.js";
-import { emptyState, notice } from "../../lib/ui/containers.js";
+import { card, cardHeader, emptyState, notice } from "../../lib/ui/containers.js";
 import { clearSearch, searchField } from "../../lib/ui/forms.js";
 
 export const under = "";
@@ -30,7 +30,7 @@ export default ({ path, at, rest, fail, follow }) => repositoryHistory(path, at,
 // a page drawn again would drop.
 async function repositoryHistory(path, at, ref, fail, follow) {
   const [branches, tags] = await Promise.all([api("GET", path + "/branches").then((d) => d.branches), api("GET", path + "/tags").then((d) => d.tags)]);
-  if (!branches.length) return [h("section", { class: "card empty-centred" }, emptyState("git-commit-horizontal", "No commits yet", ["Push ", h("code", {}, "main"), " to start its history."]))];
+  if (!branches.length) return [card({ class: "empty-centred" }, emptyState("git-commit-horizontal", "No commits yet", ["Push ", h("code", {}, "main"), " to start its history."]))];
   const params = new URLSearchParams(location.search);
   const file = params.get("path") || "";
   let first = !file && params.get("parents") === "first";
@@ -83,9 +83,9 @@ async function repositoryHistory(path, at, ref, fail, follow) {
     for (const c of commits) {
       const day = dayOf(c.committer.at);
       if (!last || last.day !== day) {
-        const header = h("div", { class: "card-header" }, draw ? draw.through() : null, h("h2", { class: "card-title" }, dayName(c.committer.at)));
+        const header = cardHeader({ lead: draw ? draw.through() : null, title: dayName(c.committer.at), class: "commits-day" });
         last = { day, list: h("ul", { class: "list" }) };
-        days.append(h("section", { class: "card" }, header, last.list));
+        days.append(card({}, header, last.list));
       }
       const row = rowOf(c);
       if (draw) row.prepend(draw(first ? { ...c, parents: c.parents.slice(0, 1) } : c));
@@ -154,7 +154,7 @@ async function repositoryHistory(path, at, ref, fail, follow) {
 }
 
 // none is a card holding the Empty state of a history that shows no commits, with its action, if any.
-const none = (glyph, title, description, action) => h("section", { class: "card empty-centred" }, emptyState(glyph, title, description, action));
+const none = (glyph, title, description, action) => card({ class: "empty-centred" }, emptyState(glyph, title, description, action));
 
 // dayOf is the day, in the viewer's time zone, of a moment; dayName names it as a day's card does: Today, Yesterday,
 // or its date, with its year when that isn't this one.

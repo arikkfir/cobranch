@@ -1,9 +1,9 @@
 import { h } from "./dom.js";
-import { fact, healthWord, healths, notesLog, releaseWord, section } from "./facts.js";
+import { fact, healths, healthWord, notesLog, releaseWord } from "./facts.js";
 import { capitalized, fromNow, plural, whenExactly } from "./format.js";
 import { changesSentence, chartOf, releaseNoteText } from "./releases.js";
 import { ghostButton } from "./ui/actions.js";
-import { cardNote } from "./ui/containers.js";
+import { card, cardFootnote, cardNote, cardSection } from "./ui/containers.js";
 import { cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
@@ -54,10 +54,9 @@ const stateWord = (states, state) => statusWord(...(states[state] || unknownStat
 // shortDigest is a digest as a table shows it: its algorithm and its first twelve digits.
 const shortDigest = (digest) => digest.replace(/^(sha256:[0-9a-f]{12}).*$/, "$1");
 
-// card is a root's card: what it is and its state, when its pod reported, and its facts, sections and tables.
-const card = (title, state, reportedAt, ...body) => h("section", { class: "card root-card" },
-  h("div", { class: "card-header" }, h("h2", { class: "card-title" }, title, state),
-    reportedAt ? h("span", { class: "card-meta", title: whenExactly(reportedAt) }, "reported " + fromNow(reportedAt)) : null), body);
+// reportCard is a root's card: what it is and its state, when its pod reported, and its facts, sections and tables.
+const reportCard = (title, state, reportedAt, ...body) => card({ title, mark: state,
+  meta: reportedAt ? h("span", { title: whenExactly(reportedAt) }, "reported " + fromNow(reportedAt)) : null }, body);
 
 // rootTable is a root's Table of body, called label, under its columns' names; cls sizes its columns.
 const rootTable = (label, cls, columns, body) => table(label, columns, body, { fixed: true, class: "root-table " + cls });
@@ -90,12 +89,12 @@ function imageCard(r, image, look) {
   const row = (d) => tableRow([codeCell(d.reference, { cut: true, title: d.reference }), cell(stateWord(destinationStates, d.state)),
     dry ? mutedCell(would(d), { title: d.state === "differs" ? "It holds " + d.digest : null })
       : d.replacedDigest ? codeCell(shortDigest(d.replacedDigest), { title: d.replacedDigest }) : cell(cellNothing())]);
-  return card("Image", stateWord(imageStates, image.state), image.reportedAt,
+  return reportCard("Image", stateWord(imageStates, image.state), image.reportedAt,
     h("div", { class: "facts" }, fact("Source", image.source, true), image.sourceDigest ? fact("Digest", image.sourceDigest, true) : null,
       look && !dry && replacedCount ? fact("Drift", replacedCount + " of " + plural(destinations.length, "tag") + " held another image, and "
         + (replacedCount === 1 ? "was" : "were") + " put back") : null,
       dry ? fact("Dry run", "Nothing was copied") : null, dependsOn(r)),
-    section("Destinations", dry ? changeCount + " of " + plural(destinations.length, "tag") + " would change"
+    cardSection("Destinations", dry ? changeCount + " of " + plural(destinations.length, "tag") + " would change"
       : plural(destinations.length, "tag") + " · " + changeCount + " copied"),
     destinations.length ? rootTable("Destinations", "root-destinations", ["Destination", "State", dry ? "A delivery would" : "Replaced"], tableBody(destinations.map(row)))
       : cardNote("It reported no destinations."));
@@ -119,15 +118,14 @@ function bucketCard(r, bucket) {
     return tableRow([codeCell(o.key, { cut: true, title: o.key }), cell(statusWord(...st.status)), dry ? mutedCell(st.would || cellNothing()) : null]);
   };
   const body = tableBody(changed.slice(0, shownObjectCount).map(row));
-  const more = changed.length > shownObjectCount ? cardNote([
-    h("span", {}, "Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
-      + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : "")),
-    ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { body.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })], "root-more") : null;
-  return card("Bucket", stateWord(bucketStates, bucket.state), bucket.reportedAt,
+  const more = changed.length > shownObjectCount ? cardFootnote("Showing " + shownObjectCount + " of the " + plural(changedCount, "object") + " it " + (dry ? "would change" : "changed") + "."
+      + (counts.unchanged ? " The " + counts.unchanged + " unchanged are counted, not listed." : ""),
+    ghostButton("Show all " + changed.length, { size: "xs", onclick: () => { body.append(...changed.slice(shownObjectCount).map(row)); more.remove(); } })) : null;
+  return reportCard("Bucket", stateWord(bucketStates, bucket.state), bucket.reportedAt,
     h("div", { class: "facts" }, fact("Source", bucket.source, true),
       fact("Destination", (bucket.bucket ? bucket.bucket + " · " : "") + bucket.destination, true),
       fact("Objects", countsSentence(counts)), dry ? fact("Dry run", "Nothing was written or deleted") : null, dependsOn(r)),
-    section("Objects", changedCount + (dry ? " would change of " : " changed of ") + totalCount),
+    cardSection("Objects", changedCount + (dry ? " would change of " : " changed of ") + totalCount),
     changed.length ? [rootTable("Objects", dry ? "root-destinations" : "root-objects-written", ["Object", "State", dry ? "A delivery would" : null], body), more]
       : cardNote(changedCount ? "It reported none of the objects it changed." : "Every object already matched: nothing to write or delete."));
 }
@@ -168,13 +166,13 @@ function terraformCard(r, terraform) {
       : resources.length + (terraform.state === "planned" || terraform.state === "applying" ? " planned" : " touched") + " · the plan’s values are never shown";
   const reason = [r.reason ? capitalized(r.reason).replace(/[.!?]?$/, ".") : "", ended ? "" : "The log says how far the apply got."].filter(Boolean).join(" ");
   const sensitiveCount = outputs.filter((o) => o.sensitive).length;
-  return card("Terraform", stateWord(terraformStates, terraform.state), terraform.reportedAt,
+  return reportCard("Terraform", stateWord(terraformStates, terraform.state), terraform.reportedAt,
     h("div", { class: "facts" }, failed && reason ? fact("Reason", reason) : null, fact("Plan", planSentence(terraform)), dependsOn(r)),
-    section("Resources", meta),
+    cardSection("Resources", meta),
     resources.length ? [rootTable("Resources", ended ? "root-resources-applied" : "root-resources", ["Resource", "Action", "Changed attributes", ended ? "Apply" : null], tableBody(resources.map(row))),
     resources.length >= reportedResourceCount ? cardNote("Showing the first " + resources.length + " resources its plan touches; its log has them all.") : null]
       : cardNote(failed ? "It failed before its plan was reported." : "Its plan touches no resources: what is live matches the commit."),
-    outputs.length ? [section("Outputs", plural(outputs.length, "output") + (sensitiveCount ? " · " + sensitiveCount + " sensitive" : "")), outputsTable(outputs)] : null);
+    outputs.length ? [cardSection("Outputs", plural(outputs.length, "output") + (sensitiveCount ? " · " + sensitiveCount + " sensitive" : "")), outputsTable(outputs)] : null);
 }
 
 // touchedObjects are the objects a root's card lists: those its environment holds of it, held, each with what the
@@ -212,10 +210,10 @@ function kubernetesCard(r, e, objects) {
   const held = objects.filter((o) => o.action !== "pruned");
   const worst = worstFirst.find((health) => held.some((o) => (healths[o.health] ? o.health : "unknown") === health));
   const latestDelivery = Math.max(0, ...held.map((o) => o.delivery || 0));
-  return card("Kubernetes", worst ? healthWord(worst) : null, null,
+  return reportCard("Kubernetes", worst ? healthWord(worst) : null, null,
     h("div", { class: "facts" }, e && e.namespace ? fact("Namespace", e.namespace, true) : null,
       fact("Objects", held.length ? objectsSentence(held) : prunedSentence(objects)), dependsOn(r)),
-    section("Objects", held.length ? held.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "") : prunedSentence(objects)),
+    cardSection("Objects", held.length ? held.length + " applied" + (latestDelivery ? " by #" + latestDelivery : "") : prunedSentence(objects)),
     objectsTable(objects));
 }
 
@@ -229,12 +227,10 @@ function releaseCard(r, objects, ended) {
   const chart = chartOf(rel);
   const noteText = rel.notes ? null : releaseNoteText(rel, r.state, ended);
   const heldCount = objects.filter((o) => o.action !== "pruned").length;
-  return h("section", { class: "card root-card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Release", rel.status ? releaseWord(rel.status) : null),
-      rel.revision ? h("span", { class: "card-meta" }, "revision " + rel.revision) : null),
+  return card({ title: "Release", mark: rel.status ? releaseWord(rel.status) : null, meta: rel.revision ? "revision " + rel.revision : null },
     h("div", { class: "facts" }, fact("Name", rel.name, true), fact("Namespace", rel.namespace, true), chart ? fact("Chart", chart, true) : null,
       changes.length ? fact("Would change", changesSentence(changes)) : null, dependsOn(r)),
-    objects.length ? [section("Objects", heldCount ? heldCount + " in the release" : prunedSentence(objects)), objectsTable(objects)] : null,
-    rel.notes ? [section("Notes", rel.revision ? "NOTES.txt of revision " + rel.revision : "NOTES.txt as an install would render it"), notesLog(rel.notes)]
+    objects.length ? [cardSection("Objects", heldCount ? heldCount + " in the release" : prunedSentence(objects)), objectsTable(objects)] : null,
+    rel.notes ? [cardSection("Notes", rel.revision ? "NOTES.txt of revision " + rel.revision : "NOTES.txt as an install would render it"), notesLog(rel.notes)]
       : noteText ? cardNote(noteText) : null);
 }

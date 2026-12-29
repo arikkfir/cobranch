@@ -25,13 +25,13 @@
 .diff-stats-meter { position: absolute; right: 0; bottom: 0; left: 0; }
 
 /* Files: the card's header collapses it when clicked: a chevron in fg/muted, down while the list shows and right while it
-   doesn't, 8px before the title. Collapsed, the card is its header alone, without the line under it. */
+   doesn't, 8px before the title. Collapsed, the card is its header alone. */
 .diff-files-header { cursor: pointer; }
-.diff-files-toggle { display: flex; align-items: center; gap: var(--space-8); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.diff-files-toggle { display: flex; align-items: center; gap: var(--space-8); padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
 .diff-files-toggle:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--shadow-focus-ring); }
 .diff-files-toggle > .icon { flex: none; color: var(--color-fg-muted); }
-.diff-files-folded > :not(.card-header) { display: none; }
-.diff-files-folded > .card-header { border-bottom: 0; }
+.diff-files-folded > :not(.diff-files-header) { display: none; }
+.diff-files-folded > .diff-files-header { padding-bottom: var(--space-12); }
 /* Beside the cards (Branch · Files changed · Files beside), where the diff is wide enough: the Files card is 280 px
    wide, or as wide as its viewer drags the handle in the gap after it (Resize handle). It stays in view and scrolls on
    its own. Its header shows Collapse files, which narrows it to a 40 px strip with Expand files. Rows drop Copy path.
@@ -52,6 +52,6 @@
   .diff-body .diff-files-title { display: inline; }
   .diff-body .diff-files-side { display: inline-flex; }
   .diff-body .diff-files-folded > .diff-files-header { justify-content: center; padding: var(--space-8) var(--space-4); }
-  .diff-body .diff-files-folded .card-title { display: none; }
+  .diff-body .diff-files-folded > .diff-files-header > :first-child { display: none; }
   .diff-body .diff-files-copy { display: none; }
 }

@@ -9,6 +9,7 @@ import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { agents } from "./state.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
+import { card, cardBody, cardNote } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { formField, option, radio, textArea } from "./ui/forms.js";
 import { agentPill } from "./ui/people.js";
@@ -37,7 +38,7 @@ export function reviewDrafting(path, b, can) {
 // the one that counts, in the order they first reviewed it, with their earlier ones folded beneath; and, for a viewer
 // holding reviews.submit, a form to submit one, with the comments drafting holds. Its SHA links the commit's page
 // through at.commit, away from that page.
-export function commitReviews(path, c, can, fail, drafting, at = null) {
+export function commitReviews(path, c, can, fail, drafting, at = null, action = null) {
   const latest = [];
   for (const r of c.reviews) {
     const i = r.reviewer ? latest.findIndex((l) => l.reviewer && l.reviewer.id === r.reviewer.id) : -1;
@@ -47,14 +48,13 @@ export function commitReviews(path, c, can, fail, drafting, at = null) {
   const earlier = c.reviews.filter((r) => !latest.includes(r)).reverse();
   const tally = Object.entries(reviewStates).map(([state, s]) => [latest.filter((r) => r.state === state).length, s.count]).filter(([n]) => n)
     .map(([n, word]) => plural(n, word)).join(" · ");
-  const card = h("section", { class: "card", id: "reviews" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Reviews"),
-    tally ? h("span", { class: "card-meta" }, tally) : null));
-  if (!c.reviews.length) card.append(h("div", { class: "card-body" }, h("p", { class: "caption" }, "No reviews of ", commitLink(at, c.sha), " yet.")));
-  else card.append(h("ul", { class: "list" }, latest.map((r) => reviewItem(at, c, r))));
-  if (earlier.length) card.append(h("details", { class: "earlier-reviews" }, h("summary", {}, plural(earlier.length, "earlier review")),
+  const reviews = card({ title: "Reviews", meta: tally, actions: action, id: "reviews" });
+  if (!c.reviews.length) reviews.append(cardNote(["No reviews of ", commitLink(at, c.sha), " yet."]));
+  else reviews.append(h("ul", { class: "list" }, latest.map((r) => reviewItem(at, c, r))));
+  if (earlier.length) reviews.append(h("details", { class: "earlier-reviews" }, h("summary", {}, plural(earlier.length, "earlier review")),
     h("ul", { class: "list" }, earlier.map((r) => reviewItem(at, c, r, true)))));
-  if (can("reviews.submit")) card.append(reviewForm(path, c, fail, drafting));
-  return card;
+  if (can("reviews.submit")) reviews.append(reviewForm(path, c, fail, drafting));
+  return reviews;
 }
 
 // notPersonTitles say whether the approvals of a reviewer that is not a person count, by its kind.
@@ -106,9 +106,8 @@ function reviewForm(path, c, fail, drafting) {
       })
       .catch((err) => { showReady(button); fail(err); });
   };
-  return h("form", { class: "card-body review-form", onsubmit: submit },
-    formField("Your review of " + shortSHA(c.sha), markCode(mentionMenu(body))),
+  return cardBody([formField("Your review of " + shortSHA(c.sha), markCode(mentionMenu(body))),
     h("div", { class: "review-form-actions" }, h("div", { class: "review-states", role: "radiogroup", "aria-label": "Verdict" },
       states.map(([value, label], i) => option(radio({ name: "state", value, checked: i === 2, required: true }), label))),
-    drafted, button));
+    drafted, button)], { class: "review-form", onsubmit: submit });
 }

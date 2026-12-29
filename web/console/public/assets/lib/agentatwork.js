@@ -12,7 +12,7 @@ import { agentStateOf, agentStates } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { notice } from "./ui/containers.js";
+import { card, notice } from "./ui/containers.js";
 
 // planWords say what became of an issue's newest plan, after its version, on the agent's card.
 const planWords = { waiting: "waits for a yes", approved: "approved", changes_asked: "changes asked" };
@@ -42,8 +42,7 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
     api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { showReady(button); fail(err); });
   } });
   const plan = drive.plans.at(-1);
-  return h("section", { class: "card agent-at-work" }, h("header", { class: "card-header" }, avatar, h("h2", { class: "card-title" }, name), button),
-    h("div", { class: "facts" },
+  return card({ lead: avatar, title: name, actions: button, class: "agent-at-work" }, h("div", { class: "facts" },
       factRow("State", agentStateWord(state)),
       factRow("Plan", plan ? h("span", {}, messageLink(plan.messageID, "Version " + plan.number), ", " + planWords[plan.state]) : waitsForResume(drive) ? "None yet" : "Being written"),
       drive.task ? factRow("Task", link("#" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" })) : null,

@@ -18,7 +18,7 @@ import { followStream } from "./stream.js";
 import { transcriptCard } from "./task.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { codeLines, logBlock, logLine, logNote, relabelLog } from "./ui/code.js";
-import { cardNote, notice } from "./ui/containers.js";
+import { card, cardHeader, cardNote, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -205,8 +205,7 @@ function runBody(org, path, view, select) {
   if (r.definition.kind === "agent") return agentBody(org, view, select);
   if (r.definition.kind === "webhook") {
     const url = r.definition.webhook.url;
-    return [h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Webhook")),
-      cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
+    return [card({ title: "Webhook" }, cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
   }
   const shownSteps = steps.length ? steps : keptSteps(logs);
   if (!shownSteps.length) return [notStarted(r)];
@@ -232,7 +231,7 @@ export function expiry(a, now = Date.now()) {
 export function artifactsCard(path, r, artifacts) {
   const rows = artifacts.map((a) => sideRow("archive", a.name, expiry(a), { download: a.name + ".tar", title: "Download " + a.name + ", a tar of " + size(a.sizeBytes),
     href: config.restURL + "/v1" + path + "/runs/" + r.number + "/artifacts/" + encodeURIComponent(a.name) + "/content" }));
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Artifacts")), h("nav", { "aria-label": "Artifacts" }, rows));
+  return card({ title: "Artifacts" }, h("nav", { "aria-label": "Artifacts" }, rows));
 }
 
 // shownStep is the step whose log a run's page shows: the one the address names, else pick's; null while the page
@@ -245,7 +244,7 @@ function shownStep(steps) {
 // sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition. A name that
 // is longer than the row leaves ends in an ellipsis, before note.
 const sideRow = (glyph, name, note, attrs) => h("a", { class: "card-row run-side-row", ...attrs }, icon(glyph),
-  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, h("span", { class: "run-side-name" }, name))), note ? h("span", { class: "card-meta" }, note) : null);
+  h("span", { class: "card-row-text" }, h("span", { class: "card-row-title" }, h("span", { class: "run-side-name" }, name))), note ? h("span", { class: "run-side-note" }, note) : null);
 
 // definitionRow is the row that shows a run's definition, selected while the page does.
 const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", "aria-current": String(selected), onclick: (e) => { e.preventDefault(); select(null); } });
@@ -253,9 +252,8 @@ const definitionRow = (selected, select) => sideRow("file-code", "Definition", n
 // stepsCard is a run's Steps card: a stop for each step, picked's selected, and Definition, selected when picked is
 // null. Its header says how long the run ran once its first step started.
 export function stepsCard(r, steps, picked, select) {
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Steps"),
-    began(r, steps) ? h("span", { class: "card-meta" }, ran(r, steps)) : null),
-  lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), definitionRow(picked === null, select));
+  return card({ title: "Steps", meta: began(r, steps) ? ran(r, steps) : null },
+    lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), definitionRow(picked === null, select));
 }
 
 // runTask is the task an agent's run started, as {t, transcript}, its transcript read; null for another run, one
@@ -283,11 +281,9 @@ function agentBody(org, view, select) {
   const card = taskCard(view, select);
   if (new URLSearchParams(location.search).has("definition")) return [h("div", { class: "run-columns" }, card, definition(r))];
   transcript.redraw(t);
-  const head = transcript.el.querySelector(".card-header");
-  if (!head.querySelector("[data-open-task]")) {
-    // In a span, since a card's header draws a link of its own as the Card's link, and Open task is a Ghost button.
-    head.append(h("span", { "data-open-task": "" }, ghostButton("Open task", { size: "xs", href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number, "data-nav": "" })));
-  }
+  const actions = transcript.el.querySelector(".card-actions");
+  if (!actions.querySelector("[data-open-task]")) actions.append(ghostButton("Open task", { size: "xs", "data-open-task": "", "data-nav": "",
+    href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number }));
   return [h("div", { class: "run-columns" }, card, transcript.el)];
 }
 
@@ -296,9 +292,8 @@ export function taskCard(view, select) {
   const { t } = view.task;
   const picked = !new URLSearchParams(location.search).has("definition");
   const stop = stepStop({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt }, picked, () => select(""));
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Task"),
-    t.startedAt ? h("span", { class: "card-meta" }, duration(t)) : null),
-  lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), definitionRow(!picked, select));
+  return card({ title: "Task", meta: t.startedAt ? duration(t) : null },
+    lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), definitionRow(!picked, select));
 }
 
 // noTask is the Empty state of an agent's run with no task to show: it waits for a member or the controller, it ended
@@ -350,10 +345,9 @@ function notStarted(r) {
 // run's end stopped failed without an exit code, which it doesn't say. While the run's stream fills its logs (live),
 // the card holds the log the stream fills.
 function stepLog(path, r, s, logs, live) {
-  if (live) return h("section", { class: "card" }, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
+  if (live) return card({}, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
   const log = Array.isArray(logs) ? logs.find((l) => l.container === s.name) : null;
-  return h("section", { class: "card" }, stepLogHeader(path, r, s, log, false),
-    logBlock(log && log.text ? logLines(log, s) : logNote(noLog(r, s, logs, log))));
+  return card({}, stepLogHeader(path, r, s, log, false), logBlock(log && log.text ? logLines(log, s) : logNote(noLog(r, s, logs, log))));
 }
 
 // stepLogHeader is the header of a step's log card: its name, how long it ran and how it exited, Live while it's read
@@ -362,10 +356,8 @@ function stepLogHeader(path, r, s, log, streamed) {
   const failureNote = s.state === "failed" ? [s.reason || null, s.exitCode ? "exited " + s.exitCode : null].filter(Boolean).join(" · ") : null;
   const raw = config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(s.name);
   const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
-  return h("div", { class: "card-header" }, h("h2", { class: "card-title" }, s.name),
-    s.startedAt || failureNote ? h("span", { class: "card-meta" }, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · ")) : null,
-    streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
-    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null);
+  return cardHeader({ title: s.name, meta: [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · "), actions: [streamed || (log && log.live) ? statusWord("info", "activity", "Live") : null,
+    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + s.name + "'s log as text" }) : null] });
 }
 
 // noLog says why a step shows no log.
@@ -439,9 +431,7 @@ function clock(n, hours) {
 
 // definition is the card of a run's job as /cobranch.yaml declared it when the run was queued, its lines numbered.
 function definition(r) {
-  return h("section", { class: "card" },
-    h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Definition"), h("span", { class: "card-meta" }, "/cobranch.yaml · " + r.definition.name)),
-    codeLines(jobYAML(r.definition)).el);
+  return card({ title: "Definition", meta: "/cobranch.yaml · " + r.definition.name }, codeLines(jobYAML(r.definition)).el);
 }
 
 // downloadButton is Download logs: every step's log, read when pressed, in one text file, each under its name.

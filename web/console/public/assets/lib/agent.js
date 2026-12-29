@@ -15,7 +15,7 @@ import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { emptyState, notice, pageHeader } from "./ui/containers.js";
+import { card, emptyState, notice, pageHeader } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
@@ -160,10 +160,6 @@ export async function spendReport(org) {
   return api("GET", path + "?" + new URLSearchParams({ zone })).catch((err) => { if (err.status === 400) return api("GET", path); throw err; });
 }
 
-// card is a Card with a header of its title and its meta, holding body.
-export const card = (title, meta, ...body) => h("section", { class: "card" },
-  h("header", { class: "card-header" }, h("h2", { class: "card-title" }, title), meta ? h("span", { class: "card-meta" }, meta) : ""), ...body);
-
 // mayEdit is whether the viewer changes agent a: its creator does, and so does whoever manages the organization's
 // principals; nobody changes a repository's agent but its main's /cobranch.yaml.
 export const mayEdit = (a, can) => !a.repositoryID && ((a.createdBy && a.createdBy.id === me.id) || can("org.principals.manage"));
@@ -237,14 +233,14 @@ function taskCards(org, a, can, tasks, working, refresh) {
   const rows = (list) => h("div", {}, list.map((t) => taskRow(org, t)));
   const queuedTasks = tasks.filter((t) => t.state === "queued").sort((x, y) => x.number - y.number);
   const endedTasks = tasks.filter((t) => !activeTask(t)).slice(0, 10);
-  const history = card("History", endedTasks.length ? "latest " + endedTasks.length : "",
+  const history = card({ title: "History", meta: endedTasks.length ? "latest " + endedTasks.length : "" },
     endedTasks.length ? rows(endedTasks) : emptyState("circle-check", "Nothing ended yet", "The tasks " + a.name + " finished, failed or had cancelled show here."));
   if (a.retiredAt) return [history];
   const give = can("agents.assign") && a.model ? aiButton("Give it work", { size: "xs", onclick: () => assignTask(org, [a], a, refresh) }) : "";
   return [
-    card("Working on", working.length && working[0].startedAt ? "started " + ago(working[0].startedAt) : "",
+    card({ title: "Working on", meta: working.length && working[0].startedAt ? "started " + ago(working[0].startedAt) : "" },
       working.length ? rows(working) : emptyState("sparkles", "Nothing right now", "Give " + a.name + " a task, and it shows here while " + a.name + " works on it.", give)),
-    card("Queue", queuedTasks.length ? plural(queuedTasks.length, "task") : "",
+    card({ title: "Queue", meta: queuedTasks.length ? plural(queuedTasks.length, "task") : "" },
       queuedTasks.length ? rows(queuedTasks) : emptyState("clock", "No tasks queued", "Tasks wait here until " + a.name + " starts them.")),
     history,
   ];
@@ -267,7 +263,7 @@ function factsCard(a, providers, report) {
   const thisMonth = usd(spentNow) + (month && month.tasks ? " over " + plural(month.tasks, "task") : " · no tasks");
   const declared = a.repositoryID ? [fact("Image", a.image || "The installation's", !!a.image),
     fact("Permissions", a.permissions.length ? a.permissions.join(", ") : "None", a.permissions.length > 0)] : [];
-  return card("Agent", "", h("div", { class: "agent-facts" }, a.repositoryID ? fact("Repository", a.repositorySlug, true) : "",
+  return card({ title: "Agent" }, h("div", { class: "agent-facts" }, a.repositoryID ? fact("Repository", a.repositorySlug, true) : "",
     fact("Model", a.model || (a.retiredAt ? "None while retired" : "Not set"), !!a.model), ...declared, fact("Provider key", key, !!provider && !provider.broken && !!provider.secretName),
     fact("Secrets", secrets.length ? secrets.join(", ") : "None", secrets.length > 0), fact("Instructions", h("span", { class: "fact-row-clamp" }, a.instructions || "None")),
     fact("Acts as", "Whoever assigned the task; never more than them."),
@@ -285,7 +281,7 @@ function activityCard(a, tasks) {
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
   const event = (e) => messageBody(parts(e), { small: true, class: "fact-row-clamp", title: title(e) });
-  return card("Activity", "", latest.length ? h("div", { class: "agent-facts agent-activity" }, latest.map((e) => fact(ago(e.at), event(e))))
+  return card({ title: "Activity" }, latest.length ? h("div", { class: "agent-facts agent-activity" }, latest.map((e) => fact(ago(e.at), event(e))))
     : emptyState("activity", "No activity yet", a.name + " has not run a task."));
 }
 

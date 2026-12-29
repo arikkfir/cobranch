@@ -11,7 +11,7 @@ import { principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { facet, ghostButton, secondaryButton, segmentedControl, showBusy, showReady } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { card, emptyState } from "./ui/containers.js";
 import { formField, searchField, showError, textField } from "./ui/forms.js";
 import { pill } from "./ui/status.js";
 
@@ -81,9 +81,8 @@ function apiQuery(params) {
 export async function archivedList({ org, root, path, at, can, fail, follow }, activeCount) {
   const rows = h("ul", { class: "list" });
   const more = secondaryButton("Older branches", { size: "xs", hidden: true });
-  const card = h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Archived"), h("span", { class: "card-meta" }, "Newest first")),
-    rows, h("div", { class: "branch-older" }, more));
-  const none = h("section", { class: "card", hidden: true });
+  const listed = card({ title: "Archived", meta: "Newest first" }, rows, h("div", { class: "branch-older" }, more));
+  const none = card({ hidden: true });
   const switchSlot = h("div", {});
   let next = null;
   let loadCount = 0;
@@ -110,8 +109,8 @@ export async function archivedList({ org, root, path, at, can, fail, follow }, a
     rows.replaceChildren(...page.data.branches.map((b) => archivedRow({ path, at, can }, b)));
     next = page.next;
     more.hidden = !next;
-    card.hidden = !page.data.branches.length;
-    none.hidden = !card.hidden;
+    listed.hidden = !page.data.branches.length;
+    none.hidden = !listed.hidden;
     none.replaceChildren(...(none.hidden ? [] : [noneShown(params, total)]));
     // A repository with no archived branch has nothing to narrow.
     narrowing.hidden = total === 0;

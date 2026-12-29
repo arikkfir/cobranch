@@ -8,7 +8,7 @@ import { publicAccessAllowed } from "../lib/publication.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { emptyState, failure, pageHeader, sectionHeader } from "../lib/ui/containers.js";
+import { card, emptyState, failure, pageHeader, sectionHeader } from "../lib/ui/containers.js";
 import { cell, cellLed, cellLines, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 
 // The Console's home, at its root, for everyone (the homepage design,
@@ -40,16 +40,16 @@ export async function showHome() {
 }
 
 // nowhere is the card of a viewer who belongs to no organization: the way to the page that creates or joins one.
-const nowhere = () => h("div", { class: "card" }, emptyState("folder-git-2", "You don't belong to an organization yet",
+const nowhere = () => card({}, emptyState("folder-git-2", "You don't belong to an organization yet",
   "Create one to host your repositories, or ask to join one you work with.",
   primaryButton("Create or join an organization", { glyph: "plus", href: base + "new", "data-nav": "" })));
 
 // noneOfYours is the card of a member who reads no repository of their organizations yet.
-const noneOfYours = () => h("div", { class: "card" }, emptyState("folder-git-2", "No repositories yet", "None of your organizations hosts a repository you may read yet."));
+const noneOfYours = () => card({}, emptyState("folder-git-2", "No repositories yet", "None of your organizations hosts a repository you may read yet."));
 
 // nothingPublic is the card of an installation where no organization makes a repository public, or none besides the
 // viewer's own; signed out, it says what signing in shows.
-const nothingPublic = () => h("div", { class: "card" }, emptyState("globe", "Nothing public yet",
+const nothingPublic = () => card({}, emptyState("globe", "Nothing public yet",
   me ? "No other organization here has made a repository public." : "No organization here has made a repository public. Sign in to see what you belong to."));
 
 // group is one of the home's two groups: its Section header over its repositories as a Table, or the card empty()

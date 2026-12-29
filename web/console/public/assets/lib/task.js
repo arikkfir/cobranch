@@ -5,7 +5,7 @@
 
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, card, dollars, fact, micros, taskWord } from "./agent.js";
+import { activeTask, agentPage, dollars, fact, micros, taskWord } from "./agent.js";
 import { messageNodes } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
@@ -22,7 +22,7 @@ import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
-import { emptyState, notice, pageHeader } from "./ui/containers.js";
+import { card, cardHeader, emptyState, notice, pageHeader } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
@@ -143,7 +143,7 @@ function factsCard(org, t) {
   else if (links) rows.push(fact("Repository", link(t.repositorySlug, base + org.slug + "/" + t.repositorySlug, { "data-nav": "" }), true));
   rows.push(fact("Assigned by", t.assignedBy ? assigner(t) : "Someone since gone"));
   rows.push(t.startedAt ? fact("Started", moment(t.startedAt)) : fact("Queued", moment(t.createdAt)));
-  return card("Task", "", h("div", { class: "agent-facts" }, rows));
+  return card({ title: "Task" }, h("div", { class: "agent-facts" }, rows));
 }
 
 // spendCard is what t spent (Spend): against its agent's cap on a Meter, warning from 80% of it and danger once
@@ -153,8 +153,7 @@ export function spendCard(t, turns, calls) {
   const share = t.cap ? micros(t.spentUSD) / micros(t.cap) : null;
   const row = (key, value) => h("div", { class: "task-spend-row" }, h("dt", {}, key), h("dd", {}, value));
   const count = (n) => n === null ? "–" : n.toLocaleString("en-US");
-  return card("Spend", "",
-    h("div", { class: "task-spend" }, meter("Spend", dollars(t.spentUSD), t.cap ? " of " + dollars(t.cap) : ", without a cap", share, { tone: limitTone(share, "ai") })),
+  return card({ title: "Spend" }, h("div", { class: "task-spend" }, meter("Spend", dollars(t.spentUSD), t.cap ? " of " + dollars(t.cap) : ", without a cap", share, { tone: limitTone(share, "ai") })),
     h("dl", { class: "task-spend-facts" }, row("Input tokens", count(t.inputTokens)), row("Read from the cache", count(t.cacheReadTokens)),
       row("Written to the cache", count(t.cacheWriteTokens)), row("Output tokens", count(t.outputTokens)),
       row("Tool calls", count(calls)), row("Turns", count(turns))));
@@ -177,7 +176,7 @@ export function transcriptCard(t, org) {
   let following = activeTask(t);
   let stopWatching = null; // stops watchScroll, while it watches
   const list = terminal();
-  const meta = h("span", { class: "card-meta" });
+  const meta = h("span", {});
   const toggle = ghostButton([], { size: "xs", onclick: () => {
     setFollowing(!following);
     if (following) newest();
@@ -192,7 +191,7 @@ export function transcriptCard(t, org) {
   const body = h("div", { onclick: (e) => {
     if (e.target.closest("summary, button")) setFollowing(false);
   } }, list);
-  const el = h("section", { class: "card task-terminal" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Transcript"), meta, toggle), body);
+  const el = card({ class: "task-terminal" }, cardHeader({ title: "Transcript", meta, actions: toggle, class: "task-terminal-header" }), body);
   // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
   const newest = () => {
     if (stopWatching && el.getBoundingClientRect().bottom > viewport().bottom) reveal(el, "end");

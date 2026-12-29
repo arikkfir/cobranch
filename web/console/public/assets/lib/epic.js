@@ -14,7 +14,7 @@ import { base } from "./state.js";
 import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton } from "./ui/actions.js";
-import { cardNote, sectionHeader } from "./ui/containers.js";
+import { card, cardHeader, cardNote, sectionHeader } from "./ui/containers.js";
 import { selectedRowClass } from "./ui/data.js";
 import { formField, textField } from "./ui/forms.js";
 
@@ -34,7 +34,7 @@ export function epicHead(page, kind, words = null) {
   const meta = progress ? progressWords(progress) + " delivered" : words;
   const action = holdsIssues(page.org, "issues.write") ? addIssueButton(page) : null;
   return [kind === "section" ? sectionHeader("Issues", meta, action)
-    : h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Issues"), meta ? h("span", { class: "card-meta" }, meta) : null, action),
+    : cardHeader({ title: "Issues", meta, actions: action }),
     ...(progress ? [progressMeter(progress, null, { class: "epic-meter" })] : [])];
 }
 
@@ -46,7 +46,7 @@ export function epicIssues({ org, can, choices, issue: { number } }, scroller) {
   const head = h("div", {});
   const t = createGroups({ org, can, choices, epic: { number }, fail: (err) => page.fail(err), scroller, followKind: "epic", root: h("div", { class: "epic-issues" }), box: () => h("div", {}),
     itemOf: (_, i) => issueCardRow(org, i), selectedClass: selectedRowClass, onCount: () => null, sync: (_, first) => sync(first) });
-  const el = h("section", { class: "card" }, head, t.root);
+  const el = card({}, head, t.root);
   let page = null;
 
   // sync draws the card as the count of its issues says, keeping those it shows already.

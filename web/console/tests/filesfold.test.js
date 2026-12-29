@@ -78,7 +78,7 @@ async function filesCard() {
   const header = card.children[0];
   const toggle = header.children[0].children[0];
   // side is the button the header shows beside the cards: Collapse files, or Expand files.
-  const side = header.children[1];
+  const side = header.children[1].children[0];
   return {
     // state is how the card shows: collapsed or not, what the button tells assistive technology, and its chevron.
     state: () => ({

@@ -26,7 +26,7 @@ import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
-import { cardNote, notice, pageTitle, sectionHeader } from "./ui/containers.js";
+import { card, cardHeader, cardNote, notice, pageTitle, sectionHeader } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
@@ -237,7 +237,7 @@ export const issueHeader = (page) => h("header", { class: "issue-header" }, h("d
 
 // issuePanelHeader is the top of an issue in the side panel: its key line, whose key opens its page and whose end is
 // closeButton, then its subject line.
-export const issuePanelHeader = (page, closeButton) => [h("header", { class: "card-header issue-panel-header" }, issueKeyLine(page, true), closeButton),
+export const issuePanelHeader = (page, closeButton) => [cardHeader({ lead: issueKeyLine(page, true), actions: closeButton, class: "issue-panel-header" }),
   h("h2", { class: "issue-panel-subject" }, subjectLine(page.issue.title))];
 
 // relationKinds are the ways an issue relates to another, as the issue names each: the word and the icon of its row in
@@ -285,9 +285,8 @@ export function relationsCard(page, relations) {
       h("span", {}, r.issue.identifier, " ", subjectLine(r.issue.title))),
     h("span", { class: "card-row-meta" }, relationKinds[r.kind].word)),
   write ? ghostButton("Remove", { size: "xs", onclick: () => remove(r) }) : null);
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Relations"),
-    h("span", { class: "card-meta" }, relations.length === 1 ? "1 issue" : relations.length + " issues"),
-    write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null),
+  return card({ title: "Relations", meta: relations.length === 1 ? "1 issue" : relations.length + " issues",
+    actions: write ? ghostButton("Add relation", { size: "xs", glyph: "plus", onclick: () => relateDialog(page) }) : null },
     relations.length ? relations.map(row)
       : cardNote("No relation yet. A relation links another issue: one this one blocks, one that blocks it, one it duplicates, or one about the same thing."));
 }
@@ -314,9 +313,7 @@ export function branchesCard(org, issue, branches) {
     h("span", { class: "row-meta", title: "Linked " + whenExactly(b.linkedAt) }, b.repository.slug + " · " + linkVerbs[b.verb] + " · linked " + linkOrigins[b.linkOrigin])),
   b.deleted ? pill("Archived", { glyph: "archive" }) : b.status ? branchPill(b.status) : null);
   const key = issue.identifier;
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Fixed by"),
-    h("span", { class: "card-meta" }, branches.length === 1 ? "1 branch" : branches.length + " branches")),
-  branches.length ? h("ul", { class: "list" }, branches.map(row))
+  return card({ title: "Fixed by", meta: branches.length === 1 ? "1 branch" : branches.length + " branches" }, branches.length ? h("ul", { class: "list" }, branches.map(row))
     : cardNote("No branch works on it yet" + (visiting(org) ? "." : ": push one whose name holds " + key.toLowerCase() +
       ", write “Part of " + key + "” in a branch’s description, or link one from its page.")));
 }
@@ -337,9 +334,8 @@ export function sharedCard(page, grants) {
     return h("div", { class: "card-row" }, named.avatar, h("div", { class: "row-text" }, named.name), h("span", { class: "row-aside" }, issueRoles[g.role]),
       manage ? iconButton("x", "Stop sharing with " + g.displayName, { title: "Stop sharing", onclick: () => unshare(g) }) : null);
   };
-  return h("section", { class: "card" }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "Shared with"),
-    manage ? ghostButton("Share", { size: "xs", glyph: "users", onclick: () => shareDialog(page) }) : null),
-  grants.length ? grants.map(row) : cardNote("Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
+  return card({ title: "Shared with", actions: manage ? ghostButton("Share", { size: "xs", glyph: "users", onclick: () => shareDialog(page) }) : null },
+    grants.length ? grants.map(row) : cardNote("Nobody by name. Whoever may read the issues of " + (issue.repository?.slug || "its repository") + " reads it."));
 }
 
 // shareDialog gives a member or an agent of the organization a role on the issue alone, in place of any they held on it.

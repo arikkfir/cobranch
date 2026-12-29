@@ -20,7 +20,7 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
-import { emptyState, notice, sectionTitle } from "../lib/ui/containers.js";
+import { card, cardBody, cardFooter, emptyState, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
@@ -260,15 +260,10 @@ function surfaces() {
     destructiveButton("Delete"));
   for (const b of modal.querySelectorAll("button")) b.addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.close(); });
-  return section("Surfaces", "Containers and overlays: the card every list and table sits in, the dialog, the empty state and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
-    [["Card", ".card .card-header .card-title .card-meta .card-body, a link in .card-header"], ["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"],
+  return section("Surfaces", "Overlays, and what a list shows with nothing in it: the dialog, the empty state and the tooltip. Spacing, radius and colour are tokens; a page composes these and writes no surface CSS of its own.",
+    [["Dialog", ".dialog .dialog-header .dialog-title .dialog-body .dialog-footer"],
       ["Empty state", ".empty .empty-icon .empty-title .empty-description .empty-centred"], ["Tooltip", ".tooltip [data-tooltip]"]],
     h("div", { class: "specimens-row" },
-      h("div", { class: "card specimens-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Card title"), h("span", { class: "card-meta" }, "12 items"),
-        secondaryButton("Action", { size: "xs" })),
-        h("div", { class: "card-body" }, "The card holds a table, a list of rows or a form. When the card holds only a table, the table is the card: no header, no padding.")),
-      h("div", { class: "card specimens-card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Repositories"), link("View all", "#")),
-        h("div", { class: "card-body" }, "A header's action may be a link, to the whole of what the card shows part of.")),
       dialog("Dialog title", "What the dialog asks or shows. Keep it to a sentence or two; a form goes here as fields with labels above them.",
         primaryButton("Save"), { open: true })),
     h("div", { class: "specimens-row" }, secondaryButton("Open a dialog over the scrim", { onclick: () => modal.showModal() }), modal),
@@ -279,9 +274,7 @@ function surfaces() {
 }
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
-const agentAtWork = () => h("section", { class: "card agent-at-work" },
-  h("header", { class: "card-header" }, agentAvatar("Builder", { size: 24 }), h("h2", { class: "card-title" }, "Builder"),
-    ghostButton("Pause", { size: "xs", glyph: "pause" })),
+const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },
   h("div", { class: "facts" }, [["State", agentStateWord("needs_you")], ["Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")],
     ["Task", link("#41", "#")], ["Assigned", "12 minutes ago by Arik Kfir"]].map(([label, value]) =>
     h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value)))));
@@ -311,7 +304,7 @@ function patterns() {
   return section("Patterns", "Rows that recur across screens, composed from the components above. Lists are rows on bg/surface inside a border/default card with radius/4xl; each row is divided by border/default.",
     [["Commit row", ".commit-row .row-branch"], ["Annotation row", ".annotation-row"], ["Branch row", ".branch-row .row-name"], ["Archived branch row", ".archived-branch-row .row-name"], ["Repository row", ".repository-row"], ["Issue row", ".issue-row"], ["Member row", ".member-row"], ["the list", ".list .row-text .row-title .row-meta"],
       ["Filters", ".filters .filters-count"], ["Card/Row", ".card-row .card-row-wrapped .card-row-text .card-row-title .card-row-meta .card-row-actions .card-row-label"],
-      ["Card/Footer", ".card-footer"], ["Card Tone", ".card-success .card-danger"], ["Resize handle", ".resize-handle .resize-handle-grip"],
+      ["Resize handle", ".resize-handle .resize-handle-grip"],
       ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
       ["Drop line", "dropLineClasses"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"], ["Activity/Event", ".event-row"],
@@ -345,20 +338,13 @@ function patterns() {
         valueButton("Owner", { size: "xs", menu: true }), iconButton("ellipsis", "More actions"))),
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
-    h("section", { class: "card" },
-      h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", pill("Built-in")),
-        h("span", { class: "card-row-meta" }, "Everything · 2 hold it")), h("div", { class: "card-row-actions" }, ghostButton("View", { size: "xs" }))),
-      h("div", { class: "card-row", "aria-selected": "true" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Reviewer", pill("Custom", { tone: "info" })),
+    card({}, h("div", { class: "card-row" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Owner", pill("Built-in")),
+        h("span", { class: "card-row-meta" }, "Everything · 2 hold it")), h("div", { class: "card-row-actions" }, ghostButton("View", { size: "xs" }))), h("div", { class: "card-row", "aria-selected": "true" }, icon("key-round"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Reviewer", pill("Custom", { tone: "info" })),
         h("span", { class: "card-row-meta" }, "4 permissions · nobody holds it")), h("div", { class: "card-row-actions" }, ghostButton("Edit", { size: "xs", glyph: "pencil" }),
-        ghostButton("Delete", { size: "xs" }))),
-      h("div", { class: "card-row card-row-wrapped" }, icon("globe"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Public"),
+        ghostButton("Delete", { size: "xs" }))), h("div", { class: "card-row card-row-wrapped" }, icon("globe"), h("div", { class: "card-row-text" }, h("span", { class: "card-row-title" }, "Public"),
         h("span", { class: "card-row-meta" }, "Anyone reads its code and history, jobs and their logs, deliveries, issues, chats, reviews and the artifacts marked public: a wrapped meta takes as many lines as it needs.")),
-        visibilityPill("public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))),
-      h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, "Organization"), h("div", { class: "card-row-picks" },
-        option(checkbox({ checked: true }), "Read the organization"), option(checkbox(), "Manage members"))),
-      h("footer", { class: "card-footer" }, secondaryButton("Discard"), primaryButton("Save"))),
-    ["success", "danger"].map((t) => h("section", { class: "card card-" + t }, h("header", { class: "card-header" }, h("h2", { class: "card-title" }, t === "success" ? "Key made" : "Danger zone")),
-      h("div", { class: "card-body" }, t === "success" ? "A card that announces a thing done, shown once." : "Steps that can't be undone."))),
+        visibilityPill("public"), h("div", { class: "card-row-actions" }, ghostButton("Make private…", { size: "xs" }))), h("div", { class: "card-row" }, h("span", { class: "card-row-label" }, "Organization"), h("div", { class: "card-row-picks" },
+        option(checkbox({ checked: true }), "Read the organization"), option(checkbox(), "Manage members"))), cardFooter(secondaryButton("Discard"), primaryButton("Save"))),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
     h("div", { class: "specimens-row" }, h("div", { class: "board-cell" }, issueCard("KF-61", "Rotate API keys without a sign-out", " issue-card-selected"), issueCard("KF-42", "Show pushes before the client returns")),
       h("div", { class: "board-cell" }, h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, epicLine("KF-70"), personAvatar("Noa Levi", { alone: true })), h("span", { class: "issue-card-title" }, "Sign in with a passkey"),
@@ -366,7 +352,7 @@ function patterns() {
       h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, keyLink("KF-71")), h("span", { class: "issue-card-title" }, "Keep a passkey for each person"),
         h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
       h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " " + dropLineClasses.after))),
-    h("section", { class: "card" }, h("div", { class: "facts" },
+    card({}, h("div", { class: "facts" },
       h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Status"), h("div", { class: "fact-value" }, valueButton([propertyIcon("status", "in_progress", 14), "In progress"], { size: "xs", menu: true }))),
       h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Priority"), h("div", { class: "fact-value" }, valueButton(h("span", { class: "fact-mixed" }, "Mixed"), { size: "xs", glyph: "ellipsis", menu: true }))),
       h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Created"), h("div", { class: "fact-value" }, "Oct 27, 2026 by Arik Kfir")),
@@ -378,7 +364,7 @@ function patterns() {
     h("ol", { class: "list" }, h("li", { class: "event-row" }, h("span", {}, "Arik Kfir assigned Builder · moved it to In progress"), h("time", {}, "yesterday"))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
       h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
-    h("section", { class: "card" }, [["push-timeout.png", "Picture · 44 KiB · Arik Kfir, yesterday", true, true], ["push-worker.log", "Text · 1.8 MiB · Builder, 12 minutes ago", true],
+    card({}, [["push-timeout.png", "Picture · 44 KiB · Arik Kfir, yesterday", true, true], ["push-worker.log", "Text · 1.8 MiB · Builder, 12 minutes ago", true],
       ["customer-report.pdf", "File · 640 KiB · Arik Kfir, 2 minutes ago", false]].map(([name, meta, open, picture]) => h("div", { class: "file-row" },
       h("span", { class: "file-row-lead" }, picture ? h("img", { src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 32"><path fill="#0d1520" d="M0 0h48v32H0z"/></svg>'), alt: "" }) : icon("file")),
       h("div", { class: "file-row-text" }, h("a", { class: "file-row-name", href: "#" }, name), h("span", { class: "file-row-meta" }, meta)),
@@ -386,14 +372,14 @@ function patterns() {
         open ? null : ghostButton("Open to readers", { size: "xs" }), iconButton("ellipsis", "More for " + name))))),
     h("ul", { class: "list" }, [["Builder", "Implementing KF-57 on agent/kf-57-annotation-api", "working", "ai", "loader-circle", "Working"], ["Reviewer", "Reviews every push", "present", "ai", "eye", "Watching"],
       ["Researcher", "Waiting for a task", "free", "neutral", "circle", "Idle"]].map(([name, does, state, tone, glyph, word]) => h("li", { class: "agent-row" }, agentAvatar(name, { size: 24, state }), text(name, does), pill(word, { tone, glyph })))),
-    agentAtWork(), h("section", { class: "card" }, h("div", { class: "card-body" }, planAnswers())),
+    agentAtWork(), card({}, cardBody(planAnswers())),
     h("ul", { class: "list" }, [["circle-x", "danger", "dana", true, ["Hasn’t reviewed ", commitSample("9f3c2e1")], null],
       ["circle-alert", "warning", "Security", true, ["Changes requested on ", commitSample("9f3c2e1"), " · task #14"], "Review again"],
       ["loader-circle", "info", "Migrations", false, ["Reviewing ", commitSample("9f3c2e1"), " · task #16"], null],
       ["circle-pause", "neutral", "Reviewer", false, "Waiting for a member to start it · task #15", "Start review"]].map(([glyph, tone, name, required, detail, action]) =>
       h("li", { class: "reviewer-row" }, statusIcon(tone, glyph), principal({ id: name, displayName: name, username: name.toLowerCase() }, { agent: name !== "dana" }), required ? pill("Required") : null,
         h("span", { class: "reviewer-row-detail" }, detail), action ? ghostButton(action, { size: "xs" }) : null))),
-    h("section", { class: "card" }, h("ol", { class: "activity-list" },
+    card({}, h("ol", { class: "activity-list" },
       h("li", { class: "activity-item" }, personAvatar("Noa Levi"), h("span", {}, "Noa Levi approved ", commitSample("3c9d0e2"), " on fix/sign-in-redirect"), h("time", {}, "4 min")),
       h("li", { class: "activity-item" }, machineAvatar("deliver"), h("span", {}, "Job deliver synced environment main to ", commitSample("9f3c2e1")), h("time", {}, "1 h")))));
 }

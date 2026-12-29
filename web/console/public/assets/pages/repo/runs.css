@@ -22,6 +22,7 @@
 .run-line { padding: var(--space-8); }
 .run-line:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
 .run-side-row { text-decoration: none; }
+.run-side-note { margin-left: auto; color: var(--color-fg-subtle); font: var(--text-small-regular); }
 .run-side-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 760px) {
   .run-columns { grid-template-columns: minmax(0, 1fr); }
@@ -58,5 +59,4 @@
    XS button, a head nothing ran on in a line, and the link that opens the earlier pushes. */
 .push-card .manual-job { padding-block: var(--space-8); }
 .manual-job-icon { color: var(--color-fg-muted); }
-.push-card > .card-note { padding-block: var(--space-12); }
 .earlier-pushes { font: var(--text-small-regular); }

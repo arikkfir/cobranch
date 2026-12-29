@@ -15,10 +15,8 @@ body {
   letter-spacing: var(--text-body-regular-tracking);
 }
 body.centered { display: grid; place-items: center; }
-/* Text outside the components: a title in the Title large text style, the small uppercase heading of a card's part, a muted
-   paragraph and a muted line in Caption. */
+/* Text outside the components: a title in the Title large text style, a muted paragraph and a muted line in Caption. */
 .display-title { margin: 0; font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
-.overline { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-medium); letter-spacing: var(--text-caption-medium-tracking); text-transform: uppercase; }
 .muted-paragraph { margin: 0; color: var(--color-fg-muted); }
 .caption { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-tracking); color: var(--color-fg-default); }
@@ -27,7 +25,6 @@ code { font: var(--text-code-regular); letter-spacing: var(--text-code-regular-t
 /* A provider's or a person's name may be as long as it likes: its button wraps it, and grows with it. */
 .buttons > a { height: auto; min-height: var(--size-control-md); padding-block: var(--space-6); text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-12); flex-wrap: wrap; }
-.demo { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); display: grid; gap: var(--space-8); }
 :focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 main.page { width: min(880px, 100%); margin: 0 auto; padding: var(--space-24); display: grid; gap: var(--space-24); }
 .chip { display: inline-block; padding: 0 var(--space-8); border-radius: var(--radius-full); border: 1px solid var(--color-border-default); background: var(--color-bg-surface); font: var(--text-caption-regular); margin-right: var(--space-4); }

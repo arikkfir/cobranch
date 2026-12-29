@@ -17,7 +17,7 @@ import { reveal } from "./scroll.js";
 import { base, config } from "./state.js";
 import { chooseSegment, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { blameCell, codeLines, fileCard, fileDocument, fileLink, filePicture, fileText, tree, treeRow } from "./ui/code.js";
-import { emptyState, failure, notice, sectionTitle } from "./ui/containers.js";
+import { card, cardNote, emptyState, failure, notice, sectionTitle } from "./ui/containers.js";
 import { copyField, formField, groupField, searchField, showValue, textArea, textField } from "./ui/forms.js";
 import { key, pill, statusWord } from "./ui/status.js";
 
@@ -270,7 +270,7 @@ async function repositoryTree(repo, path, at, ref, dir) {
     directory = await api("GET", path + "/tree?" + query);
   } catch (err) {
     if (err.code === "path.file") return go(at.blob(ref, dir).slice(base.length - 1), true), [];
-    return [h("section", { class: "card empty-centred" }, unreadable(err, repo, ref, dir, false))];
+    return [card({ class: "empty-centred" }, unreadable(err, repo, ref, dir, false))];
   }
   const last = await reading;
   // Entries come directories first, each group by name as people sort them, whatever their case.
@@ -280,8 +280,8 @@ async function repositoryTree(repo, path, at, ref, dir) {
   const lastCommit = (name) => (last && last.entries[name] ? commits.get(last.entries[name]) : undefined);
   const up = dir ? treeRow("up", { href: at.tree(ref, dir.split("/").slice(0, -1).join("/")), name: ".." }) : null;
   return [latestCommit(at, ref, dir, directory.commitSHA, last, commits),
-    h("section", { class: "card" }, entries.length || up ? tree([up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name)))])
-      : h("div", { class: "card-body" }, h("p", { class: "caption" }, "This directory is empty."))),
+    card({}, entries.length || up ? tree([up, entries.map((e) => entryRow(at, ref, e, lastCommit(e.name)))])
+      : cardNote("This directory is empty.")),
     directory.readme ? readme(at, ref, directory.readme) : null].filter(Boolean);
 }
 
@@ -296,7 +296,7 @@ function latestCommit(at, ref, dir, commit, last, commits) {
   const text = c ? h("div", { class: "last-commit-text" }, h("a", { class: "last-commit-title", href: at.commit(c.sha), "data-nav": "" }, subject(c.message)),
     h("span", { class: "last-commit-meta" }, who.name, h("span", { title: whenExactly(c.author.at) }, " committed " + fromNow(c.author.at))))
     : h("div", { class: "last-commit-text" }, h("span", { class: "last-commit-meta" }, "At commit ", link(shortSHA(commit), at.commit(commit), { inSentence: true, "data-nav": "" })));
-  return h("section", { class: "card last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
+  return card({ class: "last-commit" }, h("div", { class: "last-commit-row" }, c ? who.avatar : null, text,
     c ? h("a", { class: "last-commit-sha", href: at.commit(c.sha), "data-nav": "" }, shortSHA(c.sha)) : null, historyLink));
 }
 
@@ -370,7 +370,7 @@ async function repositoryFile(repo, path, at, ref, file, branch, can, again) {
   }
   const lines = linePicker(path, at, branch, f, can, again);
   const count = f.text === "" ? 0 : f.text.replace(/\n$/, "").split("\n").length;
-  const { el: code, rows } = count ? lines.draw(f.text) : { el: h("div", { class: "card-body" }, h("p", { class: "caption" }, "This file is empty.")) };
+  const { el: code, rows } = count ? lines.draw(f.text) : { el: cardNote("This file is empty.") };
   const fileFacts = [plural(count, "line"), size(f.size), language(f.name), f.mode === "100755" ? "executable" : null];
   const fileView = f.html !== undefined ? markdownFile(f, code, lines, again) : /\.mdx$/i.test(f.name) ? await mdxFile(path, at, ref, f, code, lines, again)
     : { views: null, body: code, source: () => {} };
@@ -572,7 +572,6 @@ async function threadsCard(path, at, branch, f, can, start, end) {
     form = h("form", { class: "file-thread-form", onsubmit: startThread }, formField("From line", start), formField("To line", end),
       formField("Message", markCode(mentionMenu(body)), "Everyone who can see the branch reads it; @mention an agent to bring it in.", { class: "file-thread-message" }), h("div", { class: "file-thread-form-footer" }, button));
   }
-  return h("section", { class: "card" }, h("div", { class: "card-header" }, h("h2", { class: "card-title" }, "Threads on this file"),
-    h("span", { class: "card-meta" }, threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range")), error,
-  threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : h("div", { class: "card-body" }, h("p", { class: "caption" }, "None yet.")), form);
+  return card({ title: "Threads on this file", meta: threads.length ? threads.length + " on this branch" : "Shift-click two lines to pick a range" }, error,
+    threads.length ? h("ul", { class: "list file-threads" }, threads.map(row)) : cardNote("None yet."), form);
 }

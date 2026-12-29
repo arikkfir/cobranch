@@ -7,7 +7,7 @@ import { principal } from "../../../lib/principal.js";
 import { render } from "../../../lib/router.js";
 import { me } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { sectionHeader } from "../../../lib/ui/containers.js";
+import { card, sectionHeader } from "../../../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellNothing, mutedCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
 import { formField, select } from "../../../lib/ui/forms.js";
 
@@ -39,7 +39,7 @@ async function showAccess(org, repo, path, manage, listsKeys, fail, follow) {
   const grant = manage ? primaryButton("Grant role", { glyph: "plus", onclick: () => grantRole(org, path, listsKeys) }) : null;
   return [
     sectionHeader("Access", "Who holds this repository's roles: granted here, or through a role at " + org.name + ", which changes on its Members page.", grant),
-    h("div", { class: "card" }, table("Access", ["Who", "Role", "Through", "Since", actionsColumn], tableBody(access.flatMap((a) => grantsOf(a).map((g) => row(a, g)))), { fixed: true, class: "access-table" })),
+    card({}, table("Access", ["Who", "Role", "Through", "Since", actionsColumn], tableBody(access.flatMap((a) => grantsOf(a).map((g) => row(a, g)))), { fixed: true, class: "access-table" })),
   ];
 }
 

@@ -4,10 +4,7 @@
    and each Delivery row: its icon, its number and commit in Code small/Regular, its commit's subject in Body/Regular, and how
    it went at its end. The Delivery page's Environment and Target rows; the components draw everything else. */
 .environment-page { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-24); }
-.environment-page > .card { align-self: stretch; }
-.environment-card, .targets-card { container-type: inline-size; }
-.environment-card .card-title { display: flex; align-items: center; gap: var(--space-8); }
-.environment-card .card-title > .icon { color: var(--color-fg-muted); }
+.environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
 .environment-branch { font: var(--text-code-small-regular); }
 .environment-name:hover { text-decoration: underline; }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
@@ -21,11 +18,6 @@
 .environment-facts { padding: 0; }
 .environment-code { font: var(--text-code-small-regular); }
 .environment-quiet { color: var(--color-fg-muted); }
-.environment-section { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16) var(--space-8); }
-.environment-section > h3 { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-small-medium); }
-.environment-section-ruled { border-bottom: 1px solid var(--color-border-default); }
-.environment-section-ruled, .environment-objects + .environment-section { border-top: 1px solid var(--color-border-default); }
-.environment-card > .environment-note { padding-block: 0 var(--space-12); }
 .environment-objects th:nth-child(2) { width: 172px; }
 .environment-objects th:nth-child(3) { width: 252px; }
 .environment-objects th:nth-child(4) { width: 88px; }
@@ -37,7 +29,6 @@
 .environment-releases th:nth-child(4) { width: 80px; }
 .environment-releases th:nth-child(5) { width: 126px; }
 .environment-releases th:nth-child(6) { width: 96px; }
-.environment-releases + .environment-section { border-top: 1px solid var(--color-border-default); }
 .release-dialog { --dialog-width: 720px; }
 .environment-message { margin: var(--space-2) 0 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .environment-deliveries { margin: 0; padding: 0; list-style: none; }
@@ -65,7 +56,6 @@ a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underlin
 /* As the public reads it, without Cluster: Namespace takes its width. */
 .targets-table-public th:nth-child(3) { width: 282px; }
 .targets-table-public th:nth-child(4) { width: auto; }
-.targets-card > .card-note { padding-block: calc(var(--space-8) + var(--space-2)) var(--space-12); border-top: 1px solid var(--color-border-default); }
 /* Narrower, as beside the conversation pane, the objects' table narrows Kind and Health, and Targets drops URL. */
 @container (max-width: 1000px) {
   .environment-objects th:nth-child(2) { width: 120px; }
@@ -83,12 +73,7 @@ a.delivery-number:hover { color: var(--color-fg-link); text-decoration: underlin
 .delivery-root { display: flex; flex-direction: column; gap: var(--space-24); min-width: 0; }
 /* A root's card above its log (Delivery · Root · Image, Bucket, Terraform, Kubernetes, Helm): its tables' first column
    takes what the others leave, and a long list's line holds Show all at its end. */
-.root-card .card-title { display: flex; align-items: center; gap: var(--space-8); }
-.root-card > .card-note { padding-top: 0; }
-.root-card > :is(.environment-section, .root-table) + .card-note { padding-top: var(--space-12); }
-.root-card > .card-note.root-more { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding-block: var(--space-8); border-top: 1px solid var(--color-border-default); }
 .root-table td:last-child { overflow-wrap: anywhere; }
-.root-table + .environment-section { border-top: 1px solid var(--color-border-default); }
 .root-destinations th:nth-child(2) { width: 166px; }
 .root-destinations th:nth-child(3) { width: 202px; }
 .root-objects-written th:nth-child(2) { width: 182px; }

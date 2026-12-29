@@ -26,6 +26,33 @@
 .panel-text > p { margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
 .panel-title { margin: 0; color: var(--color-fg-default); font: var(--text-title-semibold); letter-spacing: var(--text-title-semibold-tracking); overflow-wrap: anywhere; }
 
+/* What a panel asks beside its first thing, a line between them. */
+.panel-section { display: grid; gap: var(--space-12); padding-top: var(--space-20); border-top: 1px solid var(--color-border-default); }
+.panel-section-title { margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+
+/* Card: a surface that its shadow alone sets off, without an edge, and without a line under its header. */
+.card { display: flex; flex-direction: column; min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); overflow: hidden; }
+/* A card in a card, as in the issues' side panel, is a part of it, under a line. */
+.card > .card { flex: none; border-top: 1px solid var(--color-border-default); border-radius: 0; box-shadow: none; }
+/* A table alone is a card of its own, so in a card it gives up its shadow, and has the card's corners where it starts or
+   ends it, so that the ring of one that scrolls follows them. */
+.card > .table { border-radius: 0; box-shadow: none; }
+.card > .table:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.card > .table:last-child { border-bottom-right-radius: inherit; border-bottom-left-radius: inherit; }
+/* A notice at the head of a card is as wide as it. */
+.card > .notice:first-child { border-radius: 0; }
+.card-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-10); box-sizing: border-box; min-height: var(--space-48); padding: var(--space-12) var(--space-16) var(--space-4); color: var(--color-fg-muted); }
+.card-title { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); overflow-wrap: anywhere; }
+.card-meta { color: var(--color-fg-subtle); font: var(--text-small-regular); }
+.card-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-left: auto; font: var(--text-small-regular); }
+.card-section { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-16) var(--space-16) var(--space-4); }
+.card-section-title { margin: 0; color: var(--color-fg-default); font: var(--text-small-semibold); letter-spacing: var(--text-small-semibold-tracking); }
+.card-body { display: grid; gap: var(--space-16); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
+.card-note { margin: 0; padding: var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
+.card-header + .card-body, .card-header + .card-note, .card-section + .card-body, .card-section + .card-note { padding-top: var(--space-8); }
+.card-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); }
+.card-footnote { flex: 1; margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }
+
 /* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
    the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */
 .notice-neutral { --notice-ground: var(--color-bg-sunken); --notice-glyph: var(--color-fg-subtle); --notice-title: var(--color-fg-default); }

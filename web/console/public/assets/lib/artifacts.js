@@ -9,7 +9,7 @@ import { principalParts } from "./principal.js";
 import { visibilityPill } from "./organization.js";
 import { base, me } from "./state.js";
 import { secondaryButton } from "./ui/actions.js";
-import { emptyState } from "./ui/containers.js";
+import { card, emptyState } from "./ui/containers.js";
 import { cell, cellLed, cellLines, cellNothing } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
 
@@ -118,4 +118,4 @@ export const kindOptions = (any) => [{ value: "", word: any }, ...Object.entries
 export const holdsWords = (a, words) => [a.title, a.summary || ""].some((text) => text.toLowerCase().includes(words.toLowerCase()));
 
 // emptyCard is B's Empty state in a card: a list with nothing in it, what would fill it, and the action that does.
-export const emptyCard = (title, description, action) => h("div", { class: "card" }, emptyState("file", title, description, action));
+export const emptyCard = (title, description, action) => card({}, emptyState("file", title, description, action));

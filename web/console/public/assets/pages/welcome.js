@@ -6,7 +6,7 @@ import { readOrganizations } from "../lib/orgs.js";
 import { go } from "../lib/router.js";
 import { base, me, orgs, setMe } from "../lib/state.js";
 import { link, primaryButton, secondaryButton } from "../lib/ui/actions.js";
-import { failure } from "../lib/ui/containers.js";
+import { failure, panelSection } from "../lib/ui/containers.js";
 import { formField, textField } from "../lib/ui/forms.js";
 import { usernameField } from "../lib/usernames.js";
 
@@ -20,7 +20,7 @@ export async function showWelcome() {
   if (orgs.length) sections.push(h("p", { class: "muted-paragraph" }, "You belong to ", orgs.map((o, i) => [i ? ", " : "", link(o.name, base + o.slug, { inSentence: true, "data-nav": "" })]), "."));
   else sections.push(usernameSection(fail));
   if (invitations.length) {
-    sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Invitations"), ...invitations.map((inv) => h("div", { class: "row" },
+    sections.push(panelSection("Invitations", ...invitations.map((inv) => h("div", { class: "row" },
       h("div", {}, h("strong", {}, inv.orgName), h("p", { class: "muted-paragraph" }, "as " + (inv.roleName || "a member") + ", to " + inv.email + ", until " + when(inv.expiresAt))),
       h("div", {}, primaryButton("Accept", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/accept").then(reloadTo).catch(fail) }), " ",
         secondaryButton("Decline", { size: "xs", onclick: () => api("POST", "/me/invitations/" + inv.id + "/decline").then(() => showWelcome()).catch(fail) }))))));
@@ -28,7 +28,7 @@ export async function showWelcome() {
   if (me.permissions.includes("orgs.create")) sections.push(await createOrganization(fail));
   const joinSlug = textField({ name: "slug", required: true, placeholder: "acme" });
   const note = textField({ name: "note", placeholder: "A word for its managers (optional)", maxlength: 500 });
-  sections.push(h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Ask to join"),
+  sections.push(panelSection("Ask to join",
     h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); api("POST", "/orgs/" + encodeURIComponent(joinSlug.value) + "/join-requests", { note: note.value }).then(() => showWelcome()).catch(fail); } },
       formField("Organization slug", joinSlug), formField("Note", note), h("div", {}, secondaryButton("Ask to join", { size: "m", type: "submit" }))),
     requests.length ? h("p", { class: "muted-paragraph" }, "Waiting: ", requests.map((r, i) => [i ? ", " : "", h("strong", {}, r.orgName)]), ".") : null));
@@ -45,7 +45,7 @@ function usernameSection(fail) {
     setMe(await api("PATCH", "/me", { username: username.input.value.trim() }, { "Content-Type": "application/merge-patch+json", "If-Match": `"${me.version}"` }));
     await showWelcome();
   };
-  return h("section", { class: "card card-body" }, h("h3", { class: "overline" }, "Choose your username"),
+  return panelSection("Choose your username",
     h("p", { class: "muted-paragraph" }, "People and agents name you by it, as a required reviewer for one. We made one from your email: keep it or pick another."),
     h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); save().catch(fail); } }, username.el, h("div", {}, primaryButton("Save username", { size: "m", type: "submit" }))));
 }
@@ -61,8 +61,8 @@ async function createOrganization(fail) {
   const submit = reached
     ? h("p", { class: "caption" }, "You created " + count(orgUsage.amount) + ", and a user may create at most " + orgUsage.limit + " here. An administrator can create more for you.")
     : h("div", {}, primaryButton("Create", { size: "m", type: "submit" }));
-  return h("section", { class: "card card-body" }, h("div", { class: "row" }, h("h3", { class: "overline" }, "Create an organization"),
-    orgUsage.limit > 0 && !reached ? h("span", { class: "caption" }, "You created " + orgUsage.amount + " of " + count(orgUsage.limit)) : null),
+  return panelSection("Create an organization",
+    orgUsage.limit > 0 && !reached ? h("p", { class: "caption" }, "You created " + orgUsage.amount + " of " + count(orgUsage.limit)) : null,
     h("form", { class: "welcome-form", onsubmit: (e) => { e.preventDefault(); if (!reached) api("POST", "/orgs", { slug: slug.value, name: name.value }).then(reloadTo).catch(fail); } },
       formField("Name", name), formField("Slug", slug, "Its URL: 2 to 39 lowercase letters, digits and hyphens."), submit));
 }

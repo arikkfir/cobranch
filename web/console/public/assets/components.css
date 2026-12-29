@@ -16,9 +16,9 @@
    (ui/status-and-people.css). */
 .tone-neutral { --tone-fg: var(--color-fg-muted); --tone-bg: var(--fill-bg, var(--color-bg-sunken)); --tone-solid: var(--color-fg-subtle); }
 .tone-info { --tone-fg: var(--color-status-info-fg); --tone-bg: var(--color-status-info-bg); --tone-solid: var(--color-status-info-solid); }
-.tone-success, .card-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-solid: var(--color-status-success-solid); }
+.tone-success { --tone-fg: var(--color-status-success-fg); --tone-bg: var(--color-status-success-bg); --tone-solid: var(--color-status-success-solid); }
 .tone-warning { --tone-fg: var(--color-status-warning-fg); --tone-bg: var(--color-status-warning-bg); --tone-solid: var(--color-status-warning-solid); }
-.tone-danger, .card-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-solid: var(--color-status-danger-solid); }
+.tone-danger { --tone-fg: var(--color-status-danger-fg); --tone-bg: var(--color-status-danger-bg); --tone-solid: var(--color-status-danger-solid); }
 .tone-ai { --tone-fg: var(--color-status-ai-fg); --tone-bg: var(--color-status-ai-bg); --tone-solid: var(--color-status-ai-solid); }
 .tone-inverse { --tone-fg: var(--color-fg-inverse); --tone-bg: var(--color-bg-inverse); --tone-solid: var(--color-bg-inverse); }
 
@@ -189,28 +189,6 @@
    branch's name, then which candidate it is, muted, in place of Copy branch name. */
 .candidate-tag { flex: none; color: var(--color-fg-muted); font: var(--text-small-regular); white-space: nowrap; }
 
-/* Card: the bordered surface every in-page list, table and form sits in, with an optional header of a title, a count
-   or state, and an action, such as a link (View all). A table or list alone is its own card, so in a card it drops its
-   border, or its shadow. */
-.card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); overflow: hidden; }
-/* The 8px between the parts of a form's card aren't Figma's: these cards' own look, until they are drawn as Figma draws
-   them. */
-form.card { gap: var(--space-8); }
-.card-header { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
-.card-title { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
-.card-meta { margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); white-space: nowrap; }
-.card-header > .link { font: var(--text-small-regular); white-space: nowrap; }
-.card-body { display: grid; gap: var(--space-12); padding: var(--space-16); color: var(--color-fg-default); font: var(--text-body-regular); }
-.card > :is(.table, .list) { border: 0; border-radius: 0; box-shadow: none; }
-/* A table that starts or ends a card has its corners there, so that the ring of one that scrolls follows them. */
-.card > .table:first-child { border-top-left-radius: inherit; border-top-right-radius: inherit; }
-.card > .table:last-child { border-bottom-right-radius: inherit; border-bottom-left-radius: inherit; }
-/* A card's note: the muted Small/Regular line a card shows in place of what it lists while it has none. */
-.card-body.card-note { margin: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
-/* Card, Tone=Success for a card that announces a thing done and shown once, Tone=Danger for a danger zone: the header
-   takes the tone's tint, with the title in the tone. */
-.card:is(.card-success, .card-danger) > .card-header { background: var(--tone-bg); }
-.card:is(.card-success, .card-danger) > .card-header :is(.card-title, .icon) { color: var(--tone-fg); }
 /* Card/Row: one object in a card: a 16px icon, its title over its meta, and trailing XS Ghost buttons; Hover and
    Selected tint it. A row may lead with a 200px label column (a group of permissions) instead of the icon. Rows divide
    with border/default. */
@@ -246,13 +224,6 @@ a.card-row-title:hover { text-decoration: underline; }
 a.file-row-name:hover { text-decoration: underline; }
 .file-row-meta { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .file-row-actions { display: flex; flex: none; align-items: center; gap: var(--space-8); margin-left: auto; }
-
-/* Card/Footer: a form's or an editor's actions under its card, on the sunken background, on the right with the primary
-   last. */
-.card-footer {
-  display: flex; align-items: center; justify-content: flex-end; gap: var(--space-8);
-  padding: var(--space-12) var(--space-16); border-top: 1px solid var(--color-border-default); background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface);
-}
 
 /* Swatch: one colour to pick for a label, drawn as the Pill it gives, in a wrapping row, padded inside 1px of
    transparent border; State=Chosen (.is-chosen) rings it 2px in border/focus, 1px over that border and 1px outside it,

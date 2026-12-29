@@ -14,7 +14,7 @@
    24px in; 2px lines, 45° bends and 10px dots ringed by the surface. Lane 0, history's main line, is border/strong
    with fg/muted dots, the others take the success, warning and info solids in turn, never agents' ai; the newest
    commit's dot is info's. */
-.commits-graphed :is(.card-header, .commit-row) { position: relative; padding-left: var(--commits-gutter, 64px); }
+.commits-graphed :is(.commits-day, .commit-row) { position: relative; padding-left: var(--commits-gutter, 64px); }
 .commits-graph { position: absolute; top: 0; bottom: -1px; left: 0; width: var(--commits-gutter, 64px); pointer-events: none; }
 .commit-row:last-child > .commits-graph { bottom: 0; }
 .graph-line { position: absolute; width: 2px; margin-left: -1px; background: currentColor; }

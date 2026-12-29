@@ -7,7 +7,7 @@ import { popover } from "../../lib/menu.js";
 import { go } from "../../lib/router.js";
 import { base } from "../../lib/state.js";
 import { primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { cardNote, emptyState } from "../../lib/ui/containers.js";
+import { card, cardBody, cardNote, emptyState } from "../../lib/ui/containers.js";
 import { bars, cellLed, codeCell, figure, numberCell, table, tableBody, tableRow } from "../../lib/ui/data.js";
 
 export const nav = { label: "Overview", order: 0, icon: "house" };
@@ -73,12 +73,12 @@ export default async function show({ org, main, can, head }) {
 
 // nothingYet is the Card an organization shows until a repository, an issue or a task gives it something to count,
 // with New repository for a viewer who may make one.
-const nothingYet = (org, can) => h("section", { class: "card empty-centred overview-empty" }, emptyState("folder-git-2", "Nothing to count yet",
+const nothingYet = (org, can) => card({ class: "empty-centred overview-empty" }, emptyState("folder-git-2", "Nothing to count yet",
   "Counters and charts fill in once a repository has commits, issues or agent tasks. Start with a repository, or invite the people who will.",
   can("repos.create") ? primaryButton("New repository", { href: base + org.slug + "/new", "data-nav": "" }) : null));
 
 // inCard is a Card of content alone.
-const inCard = (content) => h("section", { class: "card" }, h("div", { class: "card-body" }, content));
+const inCard = (content) => card({}, cardBody(content));
 
 // stats are the Overview's figures: open issues, for a viewer who reads them, with those opened in the period; the
 // branches Ready and Blocked; the agents at work and the tasks queued; and the period's spend and job minutes.
@@ -101,8 +101,6 @@ function byRepository(org, o, p) {
   const columns = ["Repository", { name: "Commits", number: true }, { name: "Merged", number: true }, { name: "Tasks", number: true }, { name: "Spend", number: true, sorted: "descending" }, { name: "Job minutes", number: true }];
   const row = (r) => tableRow([codeCell(cellLed(icon("folder-git-2"), r.repository, { href: base + org.slug + "/" + r.repository, "data-nav": "" })),
     [count(r.commits), count(r.merged), count(r.tasks), dollars(r.spentUSD), count(r.jobMinutes)].map((v) => numberCell(v))]);
-  return h("section", { class: "card" },
-    h("header", { class: "card-header" }, h("h2", { class: "card-title" }, "By repository"), h("span", { class: "card-meta" }, p.caption)),
-    o.byRepository.length ? table("By repository", columns, tableBody(o.byRepository.map(row)), { class: "overview-repositories" })
+  return card({ title: "By repository", meta: p.caption }, o.byRepository.length ? table("By repository", columns, tableBody(o.byRepository.map(row)), { class: "overview-repositories" })
       : cardNote("Nothing happened in the repositories you read " + p.phrase + "."));
 }

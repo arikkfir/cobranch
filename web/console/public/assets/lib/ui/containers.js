@@ -1,9 +1,13 @@
-// What holds a page's words and its lists, as Figma's Components page draws it (ui/containers.css): a Notice over what it
-// is about, an Empty state or a card's note in place of what isn't there, the headers of a page and of its sections, and
-// the Panel of a page that stands alone. Every page draws them here, so a change to their markup is one change.
+// What holds a page's words and its lists, as Figma's Components page draws it (ui/containers.css): the Card that most of
+// a page is, a Notice over what it is about, an Empty state or a card's note in place of what isn't there, the headers of
+// a page and of its sections, and the Panel of a page that stands alone. Every page draws them here, so a change to their
+// markup is one change.
 
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
+
+// classed is a component's class with layoutClass, which a page sets its layout by.
+const classed = (component, layoutClass) => component + (layoutClass ? " " + layoutClass : "");
 
 // pageTitle is the title of a page, its one h1; code sets a branch's name in code type.
 export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
@@ -31,6 +35,33 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 // page's title and a text under it, then what the page asks.
 export const panel = ({ lead, title, text }, ...body) => h("main", { class: "panel" }, lead,
   h("div", { class: "panel-text" }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
+
+// panelSection is one of the things a panel asks, set off by a line, under a title when it has one.
+export const panelSection = (title, ...body) => h("section", { class: "panel-section" }, title ? h("h2", { class: "panel-section-title" }, title) : null, body);
+
+// card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
+// has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.
+export const card = ({ lead, title, mark, meta, actions, tag, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
+  { class: classed("card", layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
+
+// cardHeader is a Card header, for a card that draws its header by itself, or again: lead, such as an avatar, then the
+// title, with mark after it, such as a Status word, meta, a count or a few words on the card, and the actions at the end.
+export const cardHeader = ({ lead, title, mark, meta, actions, class: layoutClass, ...attrs }) => h("header", { class: classed("card-header", layoutClass), ...attrs },
+  lead, title ? h("h2", { class: "card-title" }, title) : null, mark, meta ? h("span", { class: "card-meta" }, meta) : null,
+  actions ? h("div", { class: "card-actions" }, actions) : null);
+
+// cardSection is a card's Section line, the title of one of several things that a card holds, with what it holds.
+export const cardSection = (title, meta) => h("div", { class: "card-section" }, h("h3", { class: "card-section-title" }, title), meta ? h("span", { class: "card-meta" }, meta) : null);
+
+// cardBody is what a card holds that is neither a table nor a list: words, a figure or a form's fields. One that is
+// submitted is a form.
+export const cardBody = (content, { class: layoutClass, ...attrs } = {}) => h(attrs.onsubmit ? "form" : "div", { class: classed("card-body", layoutClass), ...attrs }, content);
+
+// cardFooter is a Card footer: what a form's or an editor's card can do, primary last.
+export const cardFooter = (...actions) => h("footer", { class: "card-footer" }, actions);
+
+// cardFootnote is a Card footer that says a word on what the card holds, and may end in an action.
+export const cardFootnote = (words, ...actions) => cardFooter(h("p", { class: "card-footnote" }, words), ...actions);
 
 // noticeGlyphs are the icon each tone of a Notice shows.
 const noticeGlyphs = { neutral: "lightbulb", info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x", ai: "sparkles" };
@@ -64,6 +95,6 @@ export function failure() {
 export const emptyState = (glyph, title, text, action, titleTag = "h2") => h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon(glyph)),
   h(titleTag, { class: "empty-title" }, title), h("p", { class: "empty-description" }, text), action);
 
-// cardNote is the muted line a card shows in place of what it would list, or under it; className sets it apart where
+// cardNote is the muted line a card shows in place of what it would list, or under it; layoutClass sets it apart where
 // a card spaces it otherwise.
-export const cardNote = (content, className) => h("p", { class: "card-body card-note" + (className ? " " + className : "") }, content);
+export const cardNote = (content, layoutClass) => h("p", { class: classed("card-note", layoutClass) }, content);

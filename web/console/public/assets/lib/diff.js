@@ -26,7 +26,7 @@ import { resizeHandle } from "./resizehandle.js";
 import { reveal } from "./scroll.js";
 import { chooseSegment, ghostButton, iconButton, secondaryButton, segmentedControl, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { changedFile, changedFiles, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, fileDocument, foldDiffCard, threadCount } from "./ui/code.js";
-import { notice } from "./ui/containers.js";
+import { card, cardHeader, notice } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
 import { documentTitles } from "./ui/document.js";
 import { checkbox, option, switchControl } from "./ui/forms.js";
@@ -350,10 +350,10 @@ function filesCard(d, cards, marks, threads) {
     paint();
     marks.listen(paint);
   }
-  const card = h("section", { class: "card diff-files", "aria-label": "Files" }, changedFiles(rows.map((row) => row.el), "diff-files-list"));
-  card.prepend(filesHeader(card));
-  card.rows = rows.map((row) => row.el);
-  return card;
+  const filesList = card({ class: "diff-files", "aria-label": "Files" }, changedFiles(rows.map((row) => row.el), "diff-files-list"));
+  filesList.prepend(filesHeader(filesList));
+  filesList.rows = rows.map((row) => row.el);
+  return filesList;
 }
 
 // filesHeader is the header of the Files card: a chevron and the card's title, which say whether card shows its list. A
@@ -384,9 +384,9 @@ function filesHeader(card) {
     e.stopPropagation();
     flip();
   });
-  return h("div", { class: "card-header diff-files-header", onclick: () => {
+  return cardHeader({ title: [toggle, h("span", { class: "diff-files-title" }, "Files")], actions: side, onclick: () => {
     if (getComputedStyle(toggle).display !== "none") flip();
-  } }, h("h2", { class: "card-title" }, toggle, h("span", { class: "diff-files-title" }, "Files")), side);
+  }, class: "diff-files-header" });
 }
 
 // pathsOf are the paths file f's threads name: its own, and for a renamed file its old one.
