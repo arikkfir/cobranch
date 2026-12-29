@@ -205,12 +205,14 @@ func (q *Queries) ReplaceSecret(ctx context.Context, arg ReplaceSecretParams) (R
 }
 
 const repositoryJobs = `-- name: RepositoryJobs :many
-SELECT j.principal_id AS id, j.name FROM jobs j WHERE j.org_id = $1 AND j.repo_id = $2 ORDER BY j.name
+SELECT j.principal_id AS id, j.name, r.slug AS repo_slug FROM jobs j JOIN repositories r ON r.id = j.repo_id
+WHERE j.org_id = $1 AND j.repo_id = $2 ORDER BY j.name
 `
 
 type RepositoryJobsRow struct {
-	ID   uuid.UUID
-	Name string
+	ID       uuid.UUID
+	Name     string
+	RepoSlug string
 }
 
 // RepositoryJobs lists a repository's jobs, the principals its secrets are granted to, by name.
@@ -223,7 +225,7 @@ func (q *Queries) RepositoryJobs(ctx context.Context, orgID uuid.UUID, repoID uu
 	var items []RepositoryJobsRow
 	for rows.Next() {
 		var i RepositoryJobsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.RepoSlug); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -340,20 +342,30 @@ func (q *Queries) SecretForUpdate(ctx context.Context, id uuid.UUID) (SecretForU
 }
 
 const secretGrantees = `-- name: SecretGrantees :many
-SELECT DISTINCT p.id, p.kind, p.display_name, p.username FROM grants g JOIN principals p ON p.id = g.principal_id
-WHERE g.scope = 'secret' AND g.scope_id = $1::uuid ORDER BY p.display_name, p.id
+SELECT DISTINCT g.scope_id::uuid AS secret_id, p.id, p.kind, p.display_name, p.username, r.id AS repo_id, r.slug AS repo_slug
+FROM grants g JOIN principals p ON p.id = g.principal_id
+LEFT JOIN jobs j ON j.principal_id = p.id
+LEFT JOIN delivery_targets t ON t.principal_id = p.id
+LEFT JOIN mirrors m ON m.principal_id = p.id
+LEFT JOIN agents a ON a.principal_id = p.id
+LEFT JOIN repositories r ON r.id = coalesce(j.repo_id, t.repo_id, m.repo_id, a.repo_id)
+WHERE g.scope = 'secret' AND g.scope_id = ANY ($1::uuid[]) ORDER BY p.display_name, p.id
 `
 
 type SecretGranteesRow struct {
+	SecretID    uuid.UUID
 	ID          uuid.UUID
 	Kind        string
 	DisplayName string
 	Username    *string
+	RepoID      *uuid.UUID
+	RepoSlug    *string
 }
 
-// SecretGrantees lists the principals holding a grant on a secret, by display name.
-func (q *Queries) SecretGrantees(ctx context.Context, secretID uuid.UUID) ([]SecretGranteesRow, error) {
-	rows, err := q.db.Query(ctx, secretGrantees, secretID)
+// SecretGrantees lists the principals holding a grant on each of the secrets, by display name, with the repository that a
+// job, a delivery target, a mirror or an agent belongs to; NULL for a principal of none.
+func (q *Queries) SecretGrantees(ctx context.Context, secretIds []uuid.UUID) ([]SecretGranteesRow, error) {
+	rows, err := q.db.Query(ctx, secretGrantees, secretIds)
 	if err != nil {
 		return nil, err
 	}
@@ -362,10 +374,13 @@ func (q *Queries) SecretGrantees(ctx context.Context, secretID uuid.UUID) ([]Sec
 	for rows.Next() {
 		var i SecretGranteesRow
 		if err := rows.Scan(
+			&i.SecretID,
 			&i.ID,
 			&i.Kind,
 			&i.DisplayName,
 			&i.Username,
+			&i.RepoID,
+			&i.RepoSlug,
 		); err != nil {
 			return nil, err
 		}

@@ -198,7 +198,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
-| `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name; adds one |
+| `list_secrets`, `list_repository_secrets`, `create_secret`, `create_repository_secret` | An organization's or a repository's secrets, by name, and who receives each; adds one |
 | `get_secret`, `replace_secret`, `delete_secret` | One secret, by its ID, without its value; renames it or replaces its value; deletes it |
 | `list_secret_access`, `grant_secret`, `revoke_secret` | Who receives a secret; lets a member, API key, job or agent receive it; takes that back |
 | `get_mirror_connection`, `create_mirror`, `list_mirrors`, `get_mirror` | How a repository would mirror to a remote, and the GitHub page a person opens for a GitHub one; adds a mirror; its mirrors; one of them |

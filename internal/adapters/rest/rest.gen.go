@@ -5563,6 +5563,9 @@ type Grantee struct {
 	Kind        GranteeKind        `json:"kind"`
 	PrincipalID openapi_types.UUID `json:"principalID"`
 
+	// Repository The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; absent for any other principal, and where the viewer doesn't read the repository.
+	Repository *string `json:"repository,omitempty"`
+
 	// Username The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
 	Username *string `json:"username,omitempty"`
 }
@@ -8881,7 +8884,9 @@ type SSHKeyInput struct {
 
 // Secret A secret of the organization's or of one of its repositories, as its manager sees it: never with its value, which only the jobs it is granted to receive.
 type Secret struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Access Who holds Secret reader on the secret itself, by name, in a list of secrets; absent from a secret read alone, whose listSecretAccess says it. Grants on its repository and at the organization reach it too.
+	Access    *[]Grantee `json:"access,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 
 	// CreatedByID Who added it; absent once they are gone.
 	CreatedByID *openapi_types.UUID `json:"createdByID,omitempty"`
@@ -12942,7 +12947,7 @@ type ServerInterface interface {
 	// GetRunSteps One of the repository's runs' steps, its pod's containers in the order they run (the checkout's, the job's init containers', then its containers'): as the controller kept them once it ended, from its pod while it runs; takes repo.read. A run that never started a pod, such as a webhook's, has none.
 	// (GET /orgs/{org}/repos/{repo}/runs/{number}/steps)
 	GetRunSteps(w http.ResponseWriter, r *http.Request, org Org, repo Repo, number RunNumber)
-	// ListRepositorySecrets The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// ListRepositorySecrets The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/secrets)
 	ListRepositorySecrets(w http.ResponseWriter, r *http.Request, org Org, repo Repo, params ListRepositorySecretsParams)
 	// CreateRepositorySecret Adds a secret to the repository's settings, sealed with the installation's secrets key; takes secrets.manage on the repository. Without a secrets key, the answer is 409.
@@ -12999,7 +13004,7 @@ type ServerInterface interface {
 	// UpdateRole Redefines a custom role, and with it every grant of it; takes org.grants.manage and every permission it listed or lists. Refused (409 agent.sees_organization) when it would leave an agent without a role at the organization that reads it.
 	// (PATCH /orgs/{org}/roles/{role})
 	UpdateRole(w http.ResponseWriter, r *http.Request, org Org, roleID RoleID)
-	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, org Org, params ListSecretsParams)
 	// CreateSecret Adds a secret to the organization's settings, sealed with the installation's secrets key; takes secrets.manage at the organization. Without a secrets key, the answer is 409.
@@ -73328,7 +73333,7 @@ type StrictServerInterface interface {
 	// GetRunSteps One of the repository's runs' steps, its pod's containers in the order they run (the checkout's, the job's init containers', then its containers'): as the controller kept them once it ended, from its pod while it runs; takes repo.read. A run that never started a pod, such as a webhook's, has none.
 	// (GET /orgs/{org}/repos/{repo}/runs/{number}/steps)
 	GetRunSteps(ctx context.Context, request GetRunStepsRequestObject) (GetRunStepsResponseObject, error)
-	// ListRepositorySecrets The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+	// ListRepositorySecrets The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/repos/{repo}/secrets)
 	ListRepositorySecrets(ctx context.Context, request ListRepositorySecretsRequestObject) (ListRepositorySecretsResponseObject, error)
 	// CreateRepositorySecret Adds a secret to the repository's settings, sealed with the installation's secrets key; takes secrets.manage on the repository. Without a secrets key, the answer is 409.
@@ -73385,7 +73390,7 @@ type StrictServerInterface interface {
 	// UpdateRole Redefines a custom role, and with it every grant of it; takes org.grants.manage and every permission it listed or lists. Refused (409 agent.sees_organization) when it would leave an agent without a role at the organization that reads it.
 	// (PATCH /orgs/{org}/roles/{role})
 	UpdateRole(ctx context.Context, request UpdateRoleRequestObject) (UpdateRoleResponseObject, error)
-	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+	// ListSecrets The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
 	// (GET /orgs/{org}/secrets)
 	ListSecrets(ctx context.Context, request ListSecretsRequestObject) (ListSecretsResponseObject, error)
 	// CreateSecret Adds a secret to the organization's settings, sealed with the installation's secrets key; takes secrets.manage at the organization. Without a secrets key, the answer is 409.

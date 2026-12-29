@@ -1847,7 +1847,7 @@ paths:
   /orgs/{org}/secrets:
     get:
       operationId: listSecrets
-      summary: The organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
+      summary: The organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage at the organization. With If-None-Match and wait, it waits up to wait seconds for the list to change before it answers 304, so a client follows the list by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/ifNoneMatch"
@@ -7425,7 +7425,7 @@ paths:
   /orgs/{org}/repos/{repo}/secrets:
     get:
       operationId: listRepositorySecrets
-      summary: The repository's own secrets, by name and never with their values; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
+      summary: The repository's own secrets, by name and never with their values, each with who holds Secret reader on it; takes secrets.manage on the repository. Each is read, changed and granted under /orgs/{org}/secrets/{id}. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/repo"
@@ -19789,6 +19789,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        access:
+          type: array
+          description: Who holds Secret reader on the secret itself, by name, in a list of secrets; absent from a secret read alone, whose listSecretAccess says it. Grants on its repository and at the organization reach it too.
+          items:
+            $ref: "#/components/schemas/Grantee"
     SecretList:
       type: object
       required: [secrets]
@@ -20629,6 +20634,9 @@ components:
         username:
           type: string
           description: The username that names them installation-wide, a person's or an agent's; absent for any other principal and for one that holds none.
+        repository:
+          type: string
+          description: The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; absent for any other principal, and where the viewer doesn't read the repository.
     ArtifactKind:
       type: string
       description: >-

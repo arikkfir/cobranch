@@ -526,9 +526,9 @@ var repositoryTools = []Tool{
 	// Secrets: an organization's, which its repositories' jobs share, and each repository's own, read, changed and
 	// granted alike by their IDs. A value goes in and never comes out.
 	{Name: "list_secrets", Operation: "listSecrets",
-		Description: "An organization's own secrets, which its repositories' jobs share, by name and never with their values; takes secrets.manage at the organization."},
+		Description: "An organization's own secrets, which its repositories' jobs share, by name and never with their values, each with who receives it; takes secrets.manage at the organization."},
 	{Name: "list_repository_secrets", Operation: "listRepositorySecrets",
-		Description: "A repository's own secrets, by name and never with their values; takes secrets.manage on the repository. get_secret and the other secret tools take their IDs."},
+		Description: "A repository's own secrets, by name and never with their values, each with who receives it; takes secrets.manage on the repository. get_secret and the other secret tools take their IDs."},
 	{Name: "create_secret", Operation: "createSecret",
 		Description: "Adds a secret to an organization's settings, sealed and never shown again; takes secrets.manage at the organization. Its value comes from the caller, so pass only one the person gave you for it."},
 	{Name: "create_repository_secret", Operation: "createRepositorySecret",

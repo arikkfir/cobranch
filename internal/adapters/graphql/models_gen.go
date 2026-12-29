@@ -1234,6 +1234,8 @@ type Grantee struct {
 	DisplayName string `json:"displayName"`
 	// The username that names them installation-wide, a person's or an agent's; null for any other principal and for one that holds none.
 	Username *string `json:"username,omitempty"`
+	// The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; null for any other principal, and where the viewer doesn't read the repository.
+	Repository *string `json:"repository,omitempty"`
 }
 
 // The installation's home as a viewer sees it. Each group is ordered by latest push, newest first, those never pushed to last, then by organization slug and repository slug.

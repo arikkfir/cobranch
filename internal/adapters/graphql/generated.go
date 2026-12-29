@@ -798,6 +798,7 @@ type ComplexityRoot struct {
 		DisplayName func(childComplexity int) int
 		Kind        func(childComplexity int) int
 		PrincipalID func(childComplexity int) int
+		Repository  func(childComplexity int) int
 		Username    func(childComplexity int) int
 	}
 
@@ -5983,6 +5984,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Grantee.PrincipalID(childComplexity), true
+	case "Grantee.repository":
+		if e.ComplexityRoot.Grantee.Repository == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Grantee.Repository(childComplexity), true
 	case "Grantee.username":
 		if e.ComplexityRoot.Grantee.Username == nil {
 			break
@@ -19591,6 +19598,8 @@ type Grantee {
   displayName: String!
   "The username that names them installation-wide, a person's or an agent's; null for any other principal and for one that holds none."
   username: String
+  "The slug of the repository that a job, a delivery target, a mirror or a repository's agent belongs to; null for any other principal, and where the viewer doesn't read the repository."
+  repository: String
 }
 
 "What makes a secret."
@@ -21530,6 +21539,8 @@ func (ec *executionContext) childFields_Grantee(ctx context.Context, field graph
 		return ec.fieldContext_Grantee_displayName(ctx, field)
 	case "username":
 		return ec.fieldContext_Grantee_username(ctx, field)
+	case "repository":
+		return ec.fieldContext_Grantee_repository(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Grantee", field.Name)
 }
@@ -43732,6 +43743,29 @@ func (ec *executionContext) _Grantee_username(ctx context.Context, field graphql
 	)
 }
 func (ec *executionContext) fieldContext_Grantee_username(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Grantee", field, false, false, "String")
+}
+
+func (ec *executionContext) _Grantee_repository(ctx context.Context, field graphql.CollectedField, obj *Grantee) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Grantee_repository(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Repository, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Grantee_repository(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Grantee", field, false, false, "String")
 }
 
@@ -85631,6 +85665,11 @@ func (ec *executionContext) _Grantee(ctx context.Context, sel ast.SelectionSet, 
 			}
 		case "username":
 			out.Values[i] = ec._Grantee_username(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "repository":
+			out.Values[i] = ec._Grantee_repository(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
