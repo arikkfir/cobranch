@@ -34,7 +34,7 @@ async function moveTo(path) {
 
 beforeEach(async () => {
   for (const path of Object.keys(statuses)) delete statuses[path];
-  Object.assign(answers, { "/orgs/acme": { slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, "/orgs/acme/roles": { roles: [] }, "/orgs/acme/agents": { agents: [] }, "/orgs/acme/things": { title: "A thing" } });
+  Object.assign(answers, { "/me": { username: "noa" }, "/orgs/acme": { slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, "/orgs/acme/roles": { roles: [] }, "/orgs/acme/agents": { agents: [] }, "/orgs/acme/things": { title: "A thing" } });
   state.setMe({ id: "u1", username: "noa", displayName: "Noa Levi", emails: [], permissions: [] });
   state.setOrgs([{ slug: "acme", name: "Acme" }]);
   await moveTo("/acme");
@@ -62,6 +62,31 @@ test("what a move to a page that can't show leaves", async (t) => {
       assert.equal(document.title, label + " · Cobranch");
     });
   }
+});
+
+test("a viewer whose session ended signs in", async (t) => {
+  const cases = [
+    { name: "as the API says of the page's read", path: "/acme/things", fails: { "/orgs/acme/things": 401 } },
+    { name: "as the API says of the viewer, once it finds no organization", path: "/acme/things", fails: { "/me": 401, "/orgs/acme": 404 } },
+  ];
+  for (const { name, path, fails } of cases) {
+    await t.test(name, async () => {
+      Object.assign(statuses, fails);
+      await moveTo(path);
+      assert.deepEqual([app.querySelector("h1").textContent, document.title], ["Sign in", "Sign in · Cobranch"]);
+    });
+  }
+});
+
+test("a page that didn't load draws once its viewer tries again", async () => {
+  statuses["/orgs/acme/things"] = 403;
+  await moveTo("/acme/things");
+  delete statuses["/orgs/acme/things"];
+  const button = main().querySelector("button");
+  assert.equal(button.textContent, "Try again");
+  button.click();
+  await turns();
+  assert.equal(says(), "A thing");
 });
 
 test("where nothing is, the ways on are the viewer's own", async (t) => {

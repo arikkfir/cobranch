@@ -107,7 +107,7 @@ function tabsOf(org, can, part, m) {
 //
 // A visitor (visiting) reads only what the organization makes public: the pages whose allowed admits them, its
 // repositories for its home, where its Overview is a member's. A signed-out browser that may not read the organization
-// signs in, since it may be one of its members.
+// signs in, since it may be one of its members, and so does a viewer whose session ended.
 export async function showOrganization(slug, page, sub, rest) {
   let org;
   try {
@@ -115,8 +115,10 @@ export async function showOrganization(slug, page, sub, rest) {
   } catch (err) {
     if (previewing() && err.code && err.code.startsWith("preview.")) return previewRefused(err);
     if (!me && (err.status === 401 || err.status === 404)) return showSignIn();
-    if (err.status === 404) return showNowhere();
-    throw err;
+    if (err.status !== 404) throw err;
+    // To a session that ended the API answers 404 too, as to anyone who may not read the organization, but 401 of its viewer.
+    await api("GET", "/me");
+    return showNowhere();
   }
   if (org.slug !== slug) return redirect("/" + [org.slug, page, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
   const visitor = visiting(org);
