@@ -2,4 +2,4 @@
    screens lay them out. Layout only; every component on them is drawn by components.css or ui/. */
 /* A token's notice gives half of its line to the token, for the whole of it to show. */
 .account-token { flex: 1; }
-@media (max-width: 767px) { .account-token { flex-basis: 100%; } }
+@media screen and (max-width: 767px) { .account-token { flex-basis: 100%; } }

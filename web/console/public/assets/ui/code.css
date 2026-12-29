@@ -43,6 +43,13 @@ button.code-line-number { cursor: pointer; }
 /* What is as tall as its line, or stands where the lines scroll, has its ring inside: around it, the ring would be cut. */
 :is(button.code-line-number, .code-line-link, .blame a, .diff-gap-button):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -2px; border-radius: var(--radius-sm); box-shadow: none; }
 .code-line-text { padding-right: var(--space-20); white-space: pre; tab-size: 4; }
+/* Paper doesn't scroll, so a long line wraps on it. */
+@media print {
+  .code-lines { overflow: visible; }
+  .code-lines-rows { width: auto; }
+  .code-line { height: auto; align-items: flex-start; line-height: 22px; }
+  .code-line-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
 .code-line-picked { background: var(--color-status-info-bg); }
 .code-line-picked > .code-line-text { padding-right: var(--space-8); }
 .code-line-link { display: grid; place-items: center; width: 30px; height: 22px; padding: 0; border: 0; background: none; color: var(--color-fg-link); cursor: pointer; }
@@ -78,7 +85,7 @@ button.code-line-number { cursor: pointer; }
 .tree-row :is(a.tree-row-name, a.tree-row-message):hover { text-decoration: underline; }
 .tree-row-when { min-width: 92px; color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: right; white-space: nowrap; }
 /* On a phone the name takes the room of the commit's title. */
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .tree { grid-template-columns: auto minmax(0, 1fr) auto; }
   .tree-row-name { min-width: 0; }
   .tree-row-message { display: none; }
@@ -96,7 +103,7 @@ button.code-line-number { cursor: pointer; }
 .diff-card-path { min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-bold); text-overflow: ellipsis; white-space: nowrap; }
 .diff-card-header > label { flex: none; font: var(--text-small-regular); }
 /* On a phone the header's controls go under the file's path, which they would push out. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .diff-card-header { flex-wrap: wrap; }
   .diff-card-path { flex: 1 1 50%; }
   .diff-card-spacer { display: none; }
@@ -138,6 +145,11 @@ button.code-line-number { cursor: pointer; }
 .diff-number { flex: none; box-sizing: border-box; width: 44px; padding-right: var(--space-10); color: var(--color-fg-subtle); font: var(--text-code-small-regular); text-align: right; user-select: none; }
 .diff-sign { flex: none; width: 22px; font: var(--text-code-bold); text-align: center; user-select: none; }
 .diff-text { padding-right: var(--space-20); white-space: pre; tab-size: 4; }
+@media print {
+  .diff-lines { overflow: visible; }
+  .diff-lines-rows { width: auto; }
+  .diff-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
 :is(.diff-line-added, .diff-half-added) { background: var(--color-status-success-bg); }
 :is(.diff-line-removed, .diff-half-removed) { background: var(--color-status-danger-bg); }
 :is(.diff-line-added, .diff-half-added) > .diff-sign { color: var(--color-status-success-fg); }

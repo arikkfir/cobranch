@@ -60,12 +60,28 @@ test("what is over the page isn't on its print", () => {
   assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-pane", ".app-popover"]);
 });
 
-test("paper keeps no room for the shell, and is laid out as a wide window whatever its width", () => {
-  const blocks = blocksOf(sourceOf("lib/shell.css"));
-  const printed = blocks.filter((block) => block.startsWith("@media print")).flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1)));
+// printed are the rules for paper alone.
+const printed = sheets.flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print")).flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1)));
+
+test("paper keeps no room for the shell", () => {
   assert.equal(printed.find(({ selectorText }) => selectorText === ".app-body").declarations["padding-block"], "0");
-  assert.deepEqual(blocks.filter((block) => block.includes("max-width: 767px")).map((block) => block.slice(0, block.indexOf("{")).trim()),
-    ["@media screen and (max-width: 767px)", "@media screen and (max-width: 767px)"]);
+});
+
+test("what scrolls sideways on a screen is whole on paper", () => {
+  const whole = printed.filter(({ declarations }) => declarations.overflow === "visible").flatMap(({ selectorText }) => selectorText.split(", "));
+  assert.deepEqual(whole.sort(), [".code-lines", ".diff-lines", ".issues-board", ".issues-groups", ".table"]);
+});
+
+test("an issue's side panel, which lies over a narrow window's page, lies over none on paper", () => {
+  const fixing = blocksOf(sourceOf("pages/org/issues.css")).filter((block) => /\.issue-panel \{ position: fixed/.test(block));
+  assert.deepEqual(fixing.map((block) => block.slice(0, block.indexOf("{")).trim()), ["@media screen and (max-width: 1100px)"]);
+});
+
+// A sheet of A4 is 718px wide between its margins: a phone's width, but no phone.
+test("paper is laid out as a wide window, whatever its width: a phone's rules are a screen's alone", () => {
+  const phones = sheets.flatMap((path) => blocksOf(sourceOf(path)).filter((block) => Number(/^@media[^{]*\(max-width: (\d+)px\)/.exec(block)?.[1]) < 768).map((block) => path + ": " + block.slice(0, block.indexOf("{")).trim()));
+  assert.ok(phones.length > 0);
+  assert.deepEqual(phones.filter((phone) => !phone.includes("@media screen and ")), []);
 });
 
 test("nothing of the shell's frame scrolls, or is as high as the window at most", () => {

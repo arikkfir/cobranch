@@ -89,11 +89,19 @@
 @media (max-width: 1100px) {
   .issue-columns { flex-direction: column; align-items: stretch; }
   .issue-side { width: auto; }
+}
+@media screen and (max-width: 1100px) {
   .issue-panel { position: fixed; z-index: var(--layer-panel); top: var(--inset-top); right: 0; bottom: var(--inset-bottom); width: min(400px, 100%); max-height: none; border-width: 0 0 0 1px; border-radius: 0;
     box-shadow: var(--shadow-floating); }
 }
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .issues-filters { flex-wrap: wrap; }
   .issues-search { flex-basis: 100%; }
   .labels-table :is(th, td):nth-child(2) { display: none; }
+}
+/* On paper, which scrolls nowhere, the groups and the board show as far as it goes, and the side panel follows them. */
+@media print {
+  .issues-groups, .issues-board { overflow: visible; }
+  .issues-body { flex-direction: column; align-items: stretch; }
+  .issue-panel { position: static; width: auto; max-height: none; }
 }
