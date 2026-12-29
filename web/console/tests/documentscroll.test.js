@@ -60,6 +60,14 @@ test("what is over the page isn't on its print", () => {
   assert.deepEqual(unprinted, [".island", ".phone-header", ".phone-bar", ".app-pane", ".app-popover"]);
 });
 
+test("paper keeps no room for the shell, and is laid out as a wide window whatever its width", () => {
+  const blocks = blocksOf(sourceOf("lib/shell.css"));
+  const printed = blocks.filter((block) => block.startsWith("@media print")).flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1)));
+  assert.equal(printed.find(({ selectorText }) => selectorText === ".app-body").declarations["padding-block"], "0");
+  assert.deepEqual(blocks.filter((block) => block.includes("max-width: 767px")).map((block) => block.slice(0, block.indexOf("{")).trim()),
+    ["@media screen and (max-width: 767px)", "@media screen and (max-width: 767px)"]);
+});
+
 test("nothing of the shell's frame scrolls, or is as high as the window at most", () => {
   const frame = ["body.app-body-shell", ".app", ".app-wide", ".app-phone", ".app-body", ".app-content"];
   const found = rules.filter(({ selectorText, declarations }) => frame.includes(selectorText) && Object.keys(declarations).some((name) => /^(overflow.*|height|max-height|contain|transform)$/.test(name)));

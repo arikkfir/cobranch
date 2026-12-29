@@ -12,7 +12,7 @@
 html:has(> body.app-body-shell) { --inset-top: var(--island-inset); --inset-bottom: 0px; scroll-padding-block: var(--inset-top) var(--inset-bottom); scrollbar-gutter: stable; }
 html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inset-with-sign-in); }
 .app-phone { display: none; }
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   html:has(> body.app-body-shell .app) { --inset-top: var(--phone-inset-top); --inset-bottom: var(--phone-inset-bottom); }
   .app-wide { display: none; }
   .app-phone { display: block; }
@@ -75,15 +75,19 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 .app-pane-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .app-pane-close { display: none; }
 
-/* A browser prints what is fixed on each sheet of paper, over the page's own words. */
-@media print { .app-pane, .app-popover { display: none; } }
+/* A browser prints what is fixed on each sheet of paper, over the page's own words. Paper has no shell, so no room is
+   kept for one, and its width, a phone's or not, lays a page out as a wide window does. */
+@media print {
+  .app-pane, .app-popover { display: none; }
+  .app-body { padding-block: 0; }
+}
 
 /* Narrower windows: below 1100px the pane lies over the page, with its close button, and on a phone all of it. */
 @media (max-width: 1100px) {
   .app-pane { box-shadow: var(--shadow-floating); }
   .app-pane-close { display: inline-flex; }
 }
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .app-content { --app-content-padding: var(--space-16); padding-top: calc(var(--space-14) - var(--space-4)); }
   .app-crumbs { display: none; } /* the header has the way back in their stead */
   .app-pane { inset: 0; width: auto; padding-block: var(--inset-top) var(--inset-bottom); border: 0; }
