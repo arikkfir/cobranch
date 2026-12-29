@@ -1,4 +1,4 @@
-/* The Agents pages (pages/org/agents.js, its tabs, lib/agent.js, lib/task.js): an agent's page with its header, task
+/* The Agents pages (pages/org/agents.js, its tabs, lib/agentpage.js, lib/task.js, lib/transcript.js): an agent's page with its header, task
    rows and facts, a task's page with its transcript and spend, the month's figures, an agent's costliest task against
    its cap, and the events of the Activity tab. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system. */
 
