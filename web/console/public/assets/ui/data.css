@@ -51,7 +51,14 @@ li:last-child > .line-stop::after { content: none; }
 :is(.line-stop-mini.line-stop-done, .line-stop-mini.line-stop-next)::before { width: 7px; height: 7px; }
 .line-stop-mini.line-stop-next::before { border: 1px solid var(--color-border-strong); }
 .line-stop-mini::after { position: static; width: var(--space-8); height: 2px; margin-right: var(--space-2); }
-.line-stop-mini:last-child::after { content: none; }
+/* Small, a picture of a line beside other words: a dot for each stop, over its word, which stays muted. */
+.line-stop-small { flex: 1 1 0; gap: var(--space-10); height: auto; }
+.line-stop-small:last-child { flex: none; }
+.line-stop-small::before { content: ""; box-sizing: border-box; width: var(--space-16); height: var(--space-16); border-radius: var(--radius-full); background: var(--stop-ground); }
+.line-stop-small.line-stop-next::before { border: 1.5px dashed var(--color-border-strong); }
+.line-stop-small > .line-stop-word { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.line-stop-small::after { top: 7px; right: var(--space-6); left: 22px; height: 2px; }
+:is(.line-stop-mini, .line-stop-small):last-child::after { content: none; }
 
 /* Line of stops. */
 .line-of-stops > ol { display: flex; margin: 0; padding: 0; list-style: none; }
@@ -59,6 +66,7 @@ li:last-child > .line-stop::after { content: none; }
 .line-of-stops-large > ol > li, .line-of-stops-medium > ol > li { flex: 1 1 0; }
 .line-of-stops-vertical > ol { flex-direction: column; gap: var(--space-8); }
 .line-of-stops-mini { display: inline-flex; align-items: center; vertical-align: middle; }
+.line-of-stops-small { display: flex; }
 /* A phone has no room for a page's own line across: there it runs down, each stop's word and note beside its disc. */
 @media screen and (max-width: 767px) {
   .line-of-stops-large > ol { flex-direction: column; gap: var(--space-8); }

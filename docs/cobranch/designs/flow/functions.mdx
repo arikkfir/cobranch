@@ -29,8 +29,8 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Agents and conversations | 59      | 30      | 29         | 0     | 0       |
 | Artifacts                | 23      | 15      | 8          | 0     | 0       |
 | Settings                 | 66      | 35      | 31         | 0     | 0       |
-| Sign-in and public       | 38      | 22      | 16         | 0     | 0       |
-| **All**                  | **601** | **286** | **308**    | **3** | **4**   |
+| Sign-in and public       | 38      | 34      | 4          | 0     | 0       |
+| **All**                  | **601** | **298** | **296**    | **3** | **4**   |
 
 ## Waiting for the owner's yes
 
@@ -896,33 +896,33 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 ### Sign-in, welcome
 
-| #   | Function                                                                                         | Fate       | In the new design                                                         | Slice   | Where today                            |
-| --- | ------------------------------------------------------------------------------------------------ | ---------- | ------------------------------------------------------------------------- | ------- | -------------------------------------- |
-| P1  | Sign in with each identity provider, back to the page one came from                              | Keep       | Sign in                                                                   | Sign-in | `pages/sign-in.js`                     |
-| P2  | Why it failed: refused, took too long, no sign-up here, email taken, unknown provider, our fault | Draw first | Not drawn                                                                 | Sign-in | `pages/sign-in.js`                     |
-| P3  | No provider set up; sign-in isn't answering                                                      | Draw first | Not drawn                                                                 | Sign-in | `pages/sign-in.js`                     |
-| P4  | Demo users of a seeded installation                                                              | Draw first | Not drawn                                                                 | Sign-in | `pages/sign-in.js`                     |
-| P5  | Choose or keep a username after signing up                                                       | Keep       | Pick your name; the server makes the account first, so it follows sign-in | Sign-in | `pages/welcome.js`, `lib/usernames.js` |
-| P6  | Accept an invitation, also from its link (`/invitations#<id>`)                                   | Keep       | Where will you work                                                       | Sign-in | `pages/welcome.js`                     |
-| P7  | Decline an invitation                                                                            | Draw first | Not drawn                                                                 | Sign-in | `pages/welcome.js`                     |
-| P8  | Create an organization                                                                           | Keep       | Start one                                                                 | Sign-in | `pages/welcome.js`                     |
-| P9  | The most one may create is reached; may not create any                                           | Draw first | Not drawn                                                                 | Sign-in | `pages/welcome.js`                     |
-| P10 | Ask to join, by slug, with a note                                                                | Keep       | Ask to join one; draw the note                                            | Sign-in | `pages/welcome.js`                     |
-| P11 | Requests that wait                                                                               | Draw first | Not drawn                                                                 | Sign-in | `pages/welcome.js`                     |
-| P12 | Account and Sign out, on the welcome page                                                        | Draw first | Not drawn                                                                 | Sign-in | `pages/welcome.js`                     |
+| #   | Function                                                                                         | Fate       | In the new design                                                                                                     | Slice   | Where today                            |
+| --- | ------------------------------------------------------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------- |
+| P1  | Sign in with each identity provider, back to the page one came from                              | Keep       | Drawn: Getting in, Sign in and Back again, a row each. The one this browser used last comes first and says so         | Sign-in | `pages/sign-in.js`                     |
+| P2  | Why it failed: refused, took too long, no sign-up here, email taken, unknown provider, our fault | Keep       | Drawn: Getting in, It didn't work, over the ways in. The way that failed is no longer the last one                    | Sign-in | `pages/sign-in.js`                     |
+| P3  | No provider set up; sign-in isn't answering                                                      | Keep       | Drawn: Getting in, No way in yet and Sign-in isn't answering, which asks again                                        | Sign-in | `pages/sign-in.js`                     |
+| P4  | Demo users of a seeded installation                                                              | Keep       | Drawn: Getting in, With demo users                                                                                    | Sign-in | `pages/sign-in.js`                     |
+| P5  | Choose or keep a username after signing up                                                       | Keep       | Drawn: The first organization, The username: a step of its own, asked once, of whoever is in no organization          | Sign-in | `pages/welcome.js`, `lib/usernames.js` |
+| P6  | Accept an invitation, also from its link (`/invitations#<id>`)                                   | Keep       | Drawn: The first organization, Invited by one organization and Invited twice. The one that the link names comes first | Sign-in | `pages/welcome.js`                     |
+| P7  | Decline an invitation                                                                            | Keep       | Drawn: beside Join, as wide as it                                                                                     | Sign-in | `pages/welcome.js`                     |
+| P8  | Create an organization                                                                           | Keep       | Drawn: The first organization, Start one of your own                                                                  | Sign-in | `pages/welcome.js`                     |
+| P9  | The most one may create is reached; may not create any                                           | Keep       | Drawn: The first organization, No more to start. Asking to join one stands in place of starting one                   | Sign-in | `pages/welcome.js`                     |
+| P10 | Ask to join, by slug, with a note                                                                | Keep       | Drawn: The first organization, Asking to join one, with a word for its managers                                       | Sign-in | `pages/welcome.js`                     |
+| P11 | Requests that wait                                                                               | Keep       | Drawn: a line over what they may do meanwhile                                                                         | Sign-in | `pages/welcome.js`                     |
+| P12 | Account and Sign out, on the welcome page                                                        | Keep       | Drawn: at the panel's foot, Your settings and Sign out                                                                | Sign-in | `pages/welcome.js`                     |
 
 ### Consent, GitHub's return
 
-| #   | Function                                                                                 | Fate       | In the new design                            | Slice               | Where today                            |
-| --- | ---------------------------------------------------------------------------------------- | ---------- | -------------------------------------------- | ------------------- | -------------------------------------- |
-| P13 | An app asks to act as you: its name, Allow, Deny                                         | Keep       | Consent; keep Deny as easy to press as Allow | Sign-in             | `pages/authorize.js`                   |
-| P14 | App, From, Sends you to, As                                                              | Draw first | Not drawn; how a person spots a hostile app  | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
-| P15 | A warning when it gets the approval on this computer                                     | Draw first | Not drawn                                    | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
-| P16 | Read only, read and write, or run the installation (administrators)                      | Draw first | Not drawn                                    | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
-| P17 | Only the organizations picked                                                            | Keep       | The chips                                    | Sign-in             | `pages/authorize.js`                   |
-| P18 | All your organizations, later ones too                                                   | Draw first | Not drawn                                    | Sign-in             | `pages/authorize.js`                   |
-| P19 | Why Cobranch can't ask: four reasons and a general one; the answer couldn't be recorded  | Draw first | Not drawn                                    | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
-| P20 | Back from GitHub: adding the mirror, added, refused with why, Try again, nothing waiting | Draw first | No artboard                                  | Repository settings | `pages/connect.js`, `lib/github.js`    |
+| #   | Function                                                                                 | Fate       | In the new design                                                                               | Slice               | Where today                            |
+| --- | ---------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- | ------------------- | -------------------------------------- |
+| P13 | An app asks to act as you: its name, Allow, Not now                                      | Keep       | Drawn: Letting an app in. Not now stands beside Allow, as wide as it                            | Sign-in             | `pages/authorize.js`                   |
+| P14 | App, From, Sends you to, As, Email                                                       | Keep       | Drawn: in a well, over what it may do; how a person spots a hostile app                         | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
+| P15 | A warning when it gets the approval on this computer                                     | Keep       | Drawn: Letting an app in, On this computer, right under those facts                             | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
+| P16 | Read only, read and write, or run the installation (administrators)                      | Keep       | Drawn: What it may do; the third stands to administrators alone                                 | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
+| P17 | Only the organizations picked                                                            | Keep       | Drawn: Where, a button each, which stays on. Allow waits for one                                | Sign-in             | `pages/authorize.js`                   |
+| P18 | All your organizations, later ones too                                                   | Keep       | Drawn: Where, picked at first                                                                   | Sign-in             | `pages/authorize.js`                   |
+| P19 | Why Cobranch can't ask: four reasons and a general one; the answer couldn't be recorded  | Keep       | Drawn: Letting an app in, Cobranch can't ask; an answer that wasn't recorded says so over Allow | Sign-in             | `pages/authorize.js`, `lib/consent.js` |
+| P20 | Back from GitHub: adding the mirror, added, refused with why, Try again, nothing waiting | Draw first | No artboard                                                                                     | Repository settings | `pages/connect.js`, `lib/github.js`    |
 
 ### Public pages, preview, a person, help
 

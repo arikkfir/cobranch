@@ -29,12 +29,13 @@ const lineStop = (size, { state, word, note, says = stopStates[state].says, glyp
 
 // lineOfStops is a Line of stops, which label names: steps in their order, and how far they are. Each of stops is a Line
 // stop's state, word, note, whether it is selected, and its link's attributes. size is large for a page's own line,
-// medium in a card, vertical down a narrow one, and mini for a row of a list, one picture of dots that says them all.
+// medium in a card and vertical down a narrow one. small, its words under its discs, and mini, dots alone for a row of a
+// list, are each one picture, which says them all and leads nowhere.
 export function lineOfStops(label, stops, { size = "large", class: layoutClass } = {}) {
   const className = classes("line-of-stops", "line-of-stops-" + size, layoutClass);
-  if (size === "mini") {
+  if (size === "mini" || size === "small") {
     return h("span", { class: className, role: "img", "aria-label": label + ": " + stops.map(({ word, state, says = stopStates[state].says }) => word + ", " + says).join("; ") },
-      stops.map(({ state }) => h("span", { class: "line-stop line-stop-mini line-stop-" + state })));
+      stops.map(({ state, word }) => h("span", { class: `line-stop line-stop-${size} line-stop-${state}` }, size === "small" ? h("span", { class: "line-stop-word" }, word) : null)));
   }
   return h(stops.some(({ href }) => href) ? "nav" : "div", { class: className, role: stops.some(({ href }) => href) ? null : "group", "aria-label": label },
     h("ol", {}, stops.map((stop) => h("li", {}, lineStop(size, stop)))));

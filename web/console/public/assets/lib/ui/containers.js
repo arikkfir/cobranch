@@ -3,10 +3,11 @@
 // of a page is, with its rows, facts, events and wells, a Notice over what it is about, and an Empty state in place of
 // what isn't there. Every page draws them here, so a change to their markup is one change.
 
-import { logo } from "../brand.js";
+import { logo, mark } from "../brand.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { replaceKeeping } from "../keepstate.js";
+import { initialsOf } from "./people.js";
 import { statusDisc } from "./status.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
@@ -86,16 +87,63 @@ const leadPart = (part) => {
   return words === undefined ? part : classes ? h(href ? "a" : "span", { class: classes, "data-key": key, href, ...attrs }, words) : words;
 };
 
-// panel is a Panel, the main of a page without a shell around it, such as signing in: the logo, with actions, what the
-// viewer's account can do, across from it, over the page's title and a text under it, then what the page asks.
-export const panel = ({ title, text, actions }, ...body) => h("main", { class: "panel" }, h("div", { class: "panel-lead" }, logo(), actions ? h("div", { class: "panel-actions" }, actions) : null),
-  h("div", { class: "panel-text" }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
+// panel is a Panel, the main of a page without a shell around it, such as signing in: lead, the logo unless it is given
+// something else or null, over the page's title and a text under it, then what the page asks. With centred, the title and
+// its text stand under the middle of lead.
+export const panel = ({ title, text, lead = logo(), centred = false }, ...body) => h("main", { class: "panel" }, lead,
+  h("div", { class: "panel-text" + (centred ? " panel-text-centred" : "") }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
 
-// panelSection is one of the things a panel asks, set off by a line, under a title when it has one.
-export const panelSection = (title, ...body) => h("section", { class: "panel-section" }, title ? h("h2", { class: "panel-section-title" }, title) : null, body);
+// panelForm is what a panel asks, as one form, its parts as far apart as the panel's own.
+export const panelForm = (attrs, ...body) => h("form", { class: "panel-form", ...attrs }, body);
 
-// panelButtons are the Buttons of size l that a panel, or one of the things it asks, ends with, each as wide as it.
+// panelSection is one of the things a panel asks, under a title, with a few words across from it, meta, if any. One that
+// is submitted is a form.
+export const panelSection = (title, { meta, ...attrs }, ...body) => h(attrs.onsubmit ? "form" : "section", { class: "panel-section", ...attrs },
+  h("div", { class: "panel-section-head" }, h("h2", { class: "panel-section-title" }, title), meta ? h("span", { class: "panel-section-meta" }, meta) : null), body);
+
+// panelButtons are the Buttons of size l that a panel, or one of the things it asks, ends with, primary first: side by
+// side, as wide as each other.
 export const panelButtons = (...buttons) => h("div", { class: "panel-buttons" }, buttons);
+
+// panelOr parts two things that a panel asks, of which its viewer does one.
+export const panelOr = () => h("p", { class: "panel-or" }, "or");
+
+// panelNote is a line under what a panel asks, on what comes of it; waits is for one on what waits for somebody else.
+export const panelNote = (words, { waits = false, centred = false } = {}) => h("p", { class: "panel-note" + (waits ? " panel-note-waits" : "") + (centred ? " panel-note-centred" : "") },
+  waits ? icon("clock") : null, h("span", {}, words));
+
+// panelViewer is a panel's foot, who is signed in, by face, their avatar, and name, with what they can do about it:
+// Buttons of size s.
+export const panelViewer = (face, name, ...actions) => h("div", { class: "panel-viewer" }, face, h("span", { class: "panel-viewer-name" }, name), actions);
+
+// waysIn are the Ways in of a panel, each a Way in: a link called name, led by lead, a person's avatar, or the name of an
+// identity provider, whose first letter stands for it, with end, a word on it, if any, at its end.
+export const waysIn = (ways) => h("ul", { class: "ways-in" }, ways.map((way) => h("li", {}, way)));
+export const wayIn = ({ lead, name, end, ...attrs }) => h("a", { class: "way-in", ...attrs },
+  typeof lead === "string" ? h("span", { class: "way-in-letter", "aria-hidden": "true" }, firstLetterOf(lead)) : lead, h("span", { class: "way-in-name" }, name), end);
+
+// inkTile is an Ink tile, what stands for a thing that has no picture: the icon that glyph names, or name's first letter.
+export const inkTile = ({ glyph, name }) => h("span", { class: "ink-tile", "aria-hidden": "true" }, glyph ? icon(glyph) : firstLetterOf(name));
+const firstLetterOf = (name) => initialsOf(name).slice(0, 1);
+
+// appAndPerson is an App and person, what an app that asks to act as someone is to them, at a glance: the app's tile, a line
+// that comes to a stop halfway, and face, that person's avatar of size 40.
+export const appAndPerson = (face) => h("div", { class: "app-and-person", "aria-hidden": "true" }, inkTile({ glyph: "square-terminal" }),
+  h("span", { class: "app-and-person-line" }), h("span", { class: "app-and-person-stop" }), h("span", { class: "app-and-person-line app-and-person-next" }), face);
+
+// invitations are the Invitations that wait for the viewer, in a Well under title, each an Invitation: name, the
+// organization that asks for them, over terms, as what it does, and their answers side by side, Buttons of size s.
+export const invitations = (title, rows) => h("section", { class: "well invitations" }, h("h2", { class: "invitations-title" }, title), h("ul", { class: "invitations-list" }, rows));
+export const invitation = (name, terms, ...answers) => h("li", { class: "invitation" }, inkTile({ name }),
+  h("div", { class: "invitation-text" }, h("h3", { class: "invitation-name" }, name), h("p", { class: "invitation-terms" }, terms)), h("div", { class: "invitation-answers" }, answers));
+
+// arrival is an Arrival, the page of whoever comes in: beside its panel, a Panel without a lead of its own, Cobranch's mark
+// over what it is for, lead and then rest, and line, a small Line of stops, which only pictures it; and foot, parts of the
+// line under both.
+export const arrival = ({ lead, rest, line }, panel, foot) => h("div", { class: "arrival" },
+  h("div", { class: "arrival-body" }, h("header", { class: "arrival-beside" }, h("div", { class: "arrival-brand" }, mark("Cobranch"), h("span", { class: "arrival-name", "aria-hidden": "true" }, "Cobranch")),
+    h("p", { class: "arrival-words" }, lead, " ", h("span", { class: "arrival-rest" }, rest)), h("div", { class: "arrival-line", "aria-hidden": "true" }, line)), panel),
+  h("footer", { class: "arrival-foot" }, foot.map((part) => h("span", {}, part))));
 
 // card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
 // has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.

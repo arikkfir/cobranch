@@ -6,9 +6,11 @@ import { h } from "./dom.js";
 import { renderedFrame } from "./markdown.js";
 import { states } from "./specimens.js";
 import { dangerButton, destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, leadSentence, listOf, listRow, mixedValue, notice, noticeWith,
-  pageHeader, pageHero, panel, panelButtons, panelSection, rowAside, sectionHeader, settingsCard, statusSentence, waysForward, well } from "./ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, hero, inkTile,
+  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
+  sectionHeader, settingsCard, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
+import { lineOfStops } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -39,6 +41,9 @@ const asIs = async () => {};
 const typedName = (value) => formField("Its value", textField({ size: "l", value }));
 // said is what happened at an Event's time.
 const said = (at, words) => ({ at, words, exactly: words });
+
+// way is the way of a change, which has come to its preview, as a Line of stops of size.
+const way = (size) => lineOfStops("The way of a change", ["Push", "Checks", "Preview", "Review", "Queue", "Live"].map((word, i) => ({ word, state: ["done", "done", "now"][i] ?? "next" })), { size });
 
 // report is an artifact's row on its page, held as attrs say. covered is a Cover card of kind, whose words and tone what it
 // is called and its Pill take.
@@ -146,7 +151,7 @@ export const containerSpecimens = (section) => [
       ["All of it in one part", leadSentence("Two issues are open.", [{ words: "Both wait for a person", waits: true }, "."])],
       ["Alone, a section's title", leadSentence("No issue is open.", [], { tag: "h2" })])),
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, and a task's number stands ahead of its title. Its buttons are of size m. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
-    [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelSection() panelButtons()"]],
+    [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"], ["Panel", "panel() panelButtons()"]],
     states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
       ["Hero, all that a page says", pageHero("Cobranch doesn’t answer.", "It has tried for 40 seconds, and tries again by itself.", primaryButton("Try now", { size: "l", glyph: "refresh-cw" }), "Next try in 8 seconds")],
@@ -160,8 +165,18 @@ export const containerSpecimens = (section) => [
         actions: [secondaryButton("Open branch", { size: "m", glyph: "git-branch" }), dangerButton("Cancel task", { size: "m", glyph: "x" })] })],
       ["Section", sectionHeader("Deleted branches")],
       ["Section, with an action", sectionHeader("Webhooks", "Cobranch tells these addresses when something happens here.", secondaryButton("New webhook"))],
-      ["Panel", panel({ title: "Sign in to Cobranch", text: "With the account your organization knows you by." },
-        panelButtons(primaryButton("Continue with GitHub", { size: "l" }), secondaryButton("Use an e-mail address", { size: "l" })))],
-      ["Panel, asking several things", panel({ title: "Welcome, Maya Peretz", text: "You belong to no organization yet.", actions: [secondaryButton("Your settings", { size: "xs" }), secondaryButton("Sign out", { size: "xs" })] },
-        panelSection("Create an organization", panelButtons(primaryButton("Create", { size: "l" }))), panelSection("Ask to join", panelButtons(secondaryButton("Ask to join", { size: "l" }))))])),
+      ["Panel", panel({ title: "This page didn’t load", text: "The server ran into a problem. Try again in a moment." }, panelButtons(secondaryButton("Try again", { size: "l" })))])),
+  section("Arrivals", "Arrival is the page of whoever comes in: signing in, the first organization, and letting an app in. What Cobranch is for stands beside its Panel, and where there is no room for both, the mark alone over it; on a phone the Panel is the page itself. The Panel has no logo then, or, for an app, the App and person. What it asks is one form, or several things under titles, with “or” between two of which its viewer does one, and its foot says who is signed in. A Way in is a link through an identity provider, by its first letter, or as a demo user, by their avatar. Invitations say who asks for the viewer, each over its two answers.",
+    [["Arrival", "arrival()"], ["Panel", "panel() panelForm() panelSection() panelButtons() panelOr() panelNote() panelViewer()"], ["Way in", "waysIn() wayIn()"], ["Ink tile", "inkTile()"], ["App and person", "appAndPerson()"], ["Invitations, Invitation", "invitations() invitation()"]],
+    [states(["Way in", waysIn([wayIn({ lead: "GitHub", name: "Continue with GitHub", href: "#" })])], ["Way in, pointed at", waysIn([wayIn({ lead: "GitHub", name: "Continue with GitHub", href: "#", "data-held": "hover" })])],
+      ["Way in, focused", waysIn([wayIn({ lead: "GitHub", name: "Continue with GitHub", href: "#", "data-held": "focus" })])], ["Way in, last time’s", waysIn([wayIn({ lead: "Google", name: "Continue with Google", end: pill("last time", { tone: "success" }), href: "#" })])],
+      ["Way in, a demo user", waysIn([wayIn({ lead: personAvatar("Noa Levi", { size: 24 }), name: "Noa Levi", end: h("code", {}, "noa"), href: "#" })])], ["Ink tile", h("div", { class: "specimens-row" }, inkTile({ glyph: "square-terminal" }), inkTile({ name: "Acme" }))],
+      ["App and person", appAndPerson(personAvatar("Noa Levi", { size: 40 }))], ["Panel, under them", panel({ lead: appAndPerson(personAvatar("Noa Levi", { size: 40 })), centred: true, title: "Claude Code wants to act as you", text: "If you allow it, Claude Code uses Cobranch as you." },
+        well(factsOf(fact("App", "Claude Code"), fact("From", "claude.ai"))), panelButtons(primaryButton("Allow", { size: "l" }), secondaryButton("Not now", { size: "l" })), panelNote("You can end its access at any time in your account.", { centred: true }))]),
+    h("div", { class: "specimens-arrival" }, arrival({ lead: "One place for the code,", rest: "the issues and the agents.", line: way("small") },
+      panel({ lead: null, title: "Where will you work?", text: "An organization holds repositories, issues and agents." },
+        invitations("Two organizations invited you", [invitation("Acme", "As Developer, to noa@example.com, until January 5", primaryButton("Join"), secondaryButton("Decline")), invitation("Orchard", "As Viewer, to noa@example.com, until January 9", secondaryButton("Join"), secondaryButton("Decline"))]),
+        panelNote(["You asked to join ", h("strong", {}, "Umbrella"), ". Its managers answer."], { waits: true }), panelOr(),
+        panelForm({ onsubmit: (e) => e.preventDefault() }, panelSection("Start one of your own", { meta: "You created 1 of 3" }, formField("Name", textField({ size: "l" })), panelButtons(secondaryButton("Start it", { size: "l" }), secondaryButton("Ask to join another", { size: "l" })))),
+        panelNote("Step 2 of 2."), panelViewer(personAvatar("Noa Levi"), "Noa Levi", ghostButton("Your settings"), ghostButton("Sign out"))), ["Cobranch is a Kfirs project", "·", "© 2026 Arik Kfir"]))]),
 ];
