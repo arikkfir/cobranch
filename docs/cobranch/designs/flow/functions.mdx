@@ -24,12 +24,12 @@ What the design plainly draws has no row, except where a behaviour could get los
 | Code                     | 43      | 21      | 22         | 0     |
 | Branch and review        | 76      | 23      | 53         | 0     |
 | Runs and delivery        | 71      | 23      | 48         | 0     |
-| Issues                   | 83      | 27      | 56         | 0     |
+| Issues                   | 83      | 28      | 55         | 0     |
 | Agents and conversations | 59      | 30      | 29         | 0     |
 | Artifacts                | 23      | 9       | 14         | 0     |
 | Settings                 | 66      | 27      | 39         | 0     |
-| Sign-in and public       | 38      | 20      | 18         | 0     |
-| **All**                  | **600** | **255** | **338**    | **7** |
+| Sign-in and public       | 38      | 22      | 16         | 0     |
+| **All**                  | **600** | **258** | **335**    | **7** |
 
 ## Waiting for the owner's yes
 
@@ -150,8 +150,8 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | #   | Function                                                                          | Fate | In the new design                                                                     | Slice                    | Where today                                                             |
 | --- | --------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------- |
 | S74 | Cmd+Enter, or Ctrl+Enter, sends the form of any text area, and its button says so | Keep | Unchanged; the ask bar's Enter is its own                                             | Restyle: forms           | `lib/shortcuts.js`, `console.js`                                        |
-| S75 | Menus: Up and Down move, Escape closes, focus returns                             | Keep | Same engine for the island's and hover menus, which the artboards open by hover alone | Restyle: overlay, Island | `lib/menu.js`                                                           |
-| S76 | Escape closes a dialog, a card, a reply and the side panel's selection            | Keep | Unchanged                                                                             | Restyle: overlay         | `lib/dialog.js`, `lib/principal.js`, `lib/chat.js`, `lib/issuetable.js` |
+| S75 | Menus: Up and Down move, Escape closes, focus returns                             | Keep | Drawn: Menu button. The island's menus, which open by hover alone, get this engine    | Restyle: overlay, Island | `lib/menu.js`                                                           |
+| S76 | Escape closes a dialog, a card, a reply and the side panel's selection            | Keep | Unchanged, one thing at a time                                                        | Restyle: overlay         | `lib/dialog.js`, `lib/principal.js`, `lib/chat.js`, `lib/issuetable.js` |
 | S77 | Issue lists: arrows move, Enter opens, Escape clears, Shift and Ctrl pick several | Keep | Beside the drawn tick boxes                                                           | Issue table, Issue board | `lib/issuetable.js`, `lib/issueboard.js`                                |
 | S78 | Go to file: arrows, Enter, Escape                                                 | Keep | Drawn, with T to open it                                                              | Code                     | `lib/code.js`                                                           |
 | S79 | The @ menu: arrows, Enter or Tab, Escape                                          | Keep | Drawn: Ask menu, An @; its keys are unchanged                                         | Restyle: conversation    | `lib/mentionmenu.js`                                                    |
@@ -320,7 +320,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | C37 | "Cobranch doesn't check signatures yet" on a signed commit          | Draw first | Not drawn                                                     | Code  | `pages/repo/commit.js`                                |
 | C38 | Parents, and the branch that brought it, live or archived           | Keep       | The stop In main, and facts                                   | Code  | `pages/repo/commit.js`                                |
 | C39 | Annotations and jobs, each to its page                              | Keep       | The stop Checked                                              | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
-| C40 | Delete an annotation, once asked, refused if it changed meanwhile   | Draw first | Not drawn; asked in our dialog, not the browser's `confirm()` | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
+| C40 | Delete an annotation, once asked, refused if it changed meanwhile   | Draw first | Not drawn, but for the Dialog that asks                       | Code  | `pages/repo/commit.js`, `lib/annotations.js`          |
 | C41 | Reviews of the commit, with Review on its branch                    | Draw first | The stop Reviewed says a word, not the reviews                | Code  | `pages/repo/commit.js`, `lib/reviews.js`              |
 | C42 | Its diff, each file folded or not, remembered for the commit        | Keep       | Drawn: Diff card, Folded                                      | Code  | `pages/repo/commit.js`, `lib/folds.js`, `lib/diff.js` |
 | C43 | No such commit; for a visitor, no public commit                     | Draw first | Not drawn                                                     | Code  | `pages/repo/commit.js`                                |
@@ -469,7 +469,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | D13 | Waited, ran, left; attempt n, a re-run of which, by whom                                | Draw first | Not drawn                                                     | Run               | `lib/run.js`                       |
 | D14 | ID tokens issued, and their audiences for members                                       | Draw first | Not drawn                                                     | Run               | `lib/run.js`                       |
 | D15 | Success rate over 7, 30 and 90 days                                                     | Draw first | The last 14 runs are drawn instead: keep both or choose       | Run               | `lib/run.js`, `lib/runs.js`        |
-| D16 | Start, for a run that waits for a member; Cancel, once asked                            | Draw first | Not drawn; asked in our dialog, not the browser's `confirm()` | Run               | `lib/runs.js`                      |
+| D16 | Start, for a run that waits for a member; Cancel, once asked                            | Draw first | Not drawn, but for the Dialog that asks                       | Run               | `lib/runs.js`                      |
 | D17 | Re-run                                                                                  | Keep       | Run again                                                     | Run               | `lib/runs.js`                      |
 | D18 | Download logs, every step in one file                                                   | Draw first | Not drawn                                                     | Run               | `lib/run.js`                       |
 | D19 | Waiting, queued, starting, running, cancelled, ended before it started, can't start     | Draw first | Failed and passed alone are drawn                             | Run               | `lib/run.js`                       |
@@ -579,7 +579,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | I20 | Agent, creator, epic, progress, repository, branches, created, updated and closed as columns | Draw first | The grid has fixed columns                                          | Issue table      | `lib/issuetable.js`                       |
 | I21 | Drag a column to move it, its edge to size it, kept per view in this browser                 | Draw first | Not drawn                                                           | Issue table      | `lib/issuetable.js`                       |
 | I22 | Open and close a group                                                                       | Keep       | A group's head                                                      | Issue table      | `lib/issuetable.js`                       |
-| I23 | What a menu shows while its change saves                                                     | Draw first | Saving is not drawn                                                 | Restyle: overlay | `lib/menu.js`, `lib/issuetable.js`        |
+| I23 | What a menu shows while its change saves                                                     | Keep       | Drawn: Menu button, Saving                                          | Restyle: overlay | `lib/ui/overlay.js`, `lib/issuetable.js`  |
 | I24 | Select by click, Shift and Ctrl or Cmd                                                       | Draw first | Tick boxes are drawn; keep both, and say what a click on a row does | Issue table      | `lib/issuegroups.js`, `lib/issuetable.js` |
 
 ### Board
@@ -940,7 +940,7 @@ Until a row here has a dated yes its function stays, and the slice that would re
 | #   | Function                                                                         | Fate       | In the new design                                              | Slice                       | Where today                                              |
 | --- | -------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------- | --------------------------- | -------------------------------------------------------- |
 | P29 | Markdown in a frame that runs nothing, in the theme's colours, sized to its text | Keep       | Unchanged, restyled; it draws with the page's own rules        | Tokens                      | `lib/markdown.js`, `lib/ui/document.js`                  |
-| P30 | Mermaid diagrams, in the theme's colours; opened at full size                    | Keep       | Unchanged; draw the full-size panel                            | Tokens, Restyle: overlay    | `lib/diagrams.js`, `lib/markdown.js`                     |
+| P30 | Mermaid diagrams, in the theme's colours; opened at full size                    | Keep       | Drawn: Dialog, Full size                                       | Tokens, Restyle: overlay    | `lib/diagrams.js`, `lib/markdown.js`                     |
 | P31 | A diagram that can't be drawn, with why and its source                           | Keep       | Drawn: Diagram, Failed                                         | Restyle: code               | `lib/diagrams.js`, `lib/ui/document.js`                  |
 | P32 | MDX pages with their own components, tabs, steps, cards and design diagrams      | Keep       | Drawn: Notice and Card; the document components sheet          | Tokens, Restyle: containers | `lib/mdx.js`, `frames/starlight.js`, `frames/designs.js` |
 | P33 | Links to branches and issues show their live status                              | Keep       | Drawn: Status icon                                             | Restyle: status and people  | `lib/branchlinks.js`, `lib/statusicons.js`               |
@@ -949,8 +949,8 @@ Until a row here has a dated yes its function stays, and the slice that would re
 
 | #   | Function                                                                         | Fate       | In the new design                                     | Slice            | Where today         |
 | --- | -------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------- | ---------------- | ------------------- |
-| P34 | A dialog's failure at its top, kept open to try again; its action busy           | Draw first | Failure and busy are not drawn                        | Restyle: overlay | `lib/dialog.js`     |
+| P34 | A dialog's failure at its top, kept open to try again; its action busy           | Keep       | Drawn: Dialog, Refused and Busy                       | Restyle: overlay | `lib/dialog.js`     |
 | P35 | Fields: help, error, disabled, read-only, Copy field                             | Keep       | Drawn: Form field and Field in each state, Copy field | Restyle: forms   | `lib/ui/forms.js`   |
-| P36 | What can't be undone asks for the name typed                                     | Keep       | Drawn                                                 | Restyle: overlay | `lib/danger.js`     |
+| P36 | What can't be undone asks for the name typed                                     | Keep       | Drawn: Dialog, Asks for a name                        | Restyle: overlay | `lib/danger.js`     |
 | P37 | Buttons disabled, with why on hover; busy                                        | Keep       | Drawn: Button and Icon button, Disabled and Busy      | Restyle: actions | `lib/ui/actions.js` |
-| P38 | Menus of several choices, saved on closing; the last one locked, with why; Mixed | Draw first | Not drawn                                             | Restyle: overlay | `lib/menu.js`       |
+| P38 | Menus of several choices, saved on closing; the last one locked, with why; Mixed | Keep       | Drawn: Menu, Several choices and Last choice          | Restyle: overlay | `lib/ui/overlay.js` |
