@@ -56,9 +56,10 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, muted, or with waits in the warning's ink, where the rest waits for the viewer. over is the line over it, when and
-// where, and actions are what can be done about it.
-export const hero = (now, rest, { over, waits = false, actions } = {}) => h("header", { class: "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
-  h("h1", { class: "hero-title" }, now, " ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)), actions ? h("div", { class: "hero-actions" }, actions) : null);
+// where, and actions are what can be done about it. One with nothing more to say has no rest. size is l, or m for the page
+// of one thing among others, such as a file.
+export const hero = (now, rest, { over, waits = false, actions, size = "l" } = {}) => h("header", { class: size === "m" ? "hero hero-m" : "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
+  h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") }, rest)] : null), actions ? h("div", { class: "hero-actions" }, actions) : null);
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
 // size l, with a note beside them.

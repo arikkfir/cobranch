@@ -29,6 +29,7 @@ for (const { name, drawn, markup } of [
     markup: `<button class="menu-item" type="button" role="menuitem">${glyph("boxes")}${words("Epics")}<span class="menu-item-tail">12</span></button>` },
   { name: "a Menu item that goes to a page is a link", drawn: menuItem("Settings", { lead: h("i", {}, "S"), href: "/settings", "data-nav": "" }),
     markup: `<a class="menu-item" role="menuitem" href="/settings" data-nav=""><i>S</i>${words("Settings")}</a>` },
+  { name: "a Menu item whose words are code", drawn: menuItem("rotate.go", { code: true }), markup: `<button class="menu-item" type="button" role="menuitem">${words("rotate.go").replace("menu-item-words", "menu-item-words menu-item-code")}</button>` },
   { name: "a Menu item for what can't be undone", drawn: menuItem("Delete", { glyph: "trash-2", danger: true }), markup: `<button class="menu-item menu-item-danger" type="button" role="menuitem">${glyph("trash-2")}${words("Delete")}</button>` },
   { name: "a Menu item that is the choice made", drawn: menuItem("Todo", { checked: true }), markup: `<button class="menu-item" type="button" role="menuitemradio" aria-checked="true">${words("Todo")}${mark("check")}</button>` },
   { name: "a Menu item that is another choice", drawn: menuItem("Todo", { checked: false }), markup: `<button class="menu-item" type="button" role="menuitemradio" aria-checked="false">${words("Todo")}${mark()}</button>` },

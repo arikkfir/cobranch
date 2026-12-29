@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { hintSend, paneKey, paneKeyARIA, paneKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, togglePane } from "../public/assets/lib/shortcuts.js";
+import { focusField, hintSend, paneKey, paneKeyARIA, paneKeyName, sendForm, sendKey, sendKeyARIA, sendKeyName, togglePane } from "../public/assets/lib/shortcuts.js";
 
 const key = (over) => ({ key: "j", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
@@ -24,6 +24,21 @@ test("paneKey", () => {
     { name: "an event with no key", e: key({ key: undefined, metaKey: true }), onMac: true, want: false },
   ];
   for (const c of cases) assert.equal(paneKey(c.e, c.onMac), c.want, c.name);
+});
+
+test("focusField", () => {
+  const cases = [
+    { name: "the field's letter", want: true }, { name: "its letter with Caps Lock", e: { key: "T" }, want: true }, { name: "another letter", e: { key: "u" } }, { name: "a held key", e: { repeat: true } },
+    { name: "with a modifier", e: { metaKey: true } }, { name: "typed in a field, a menu or a dialog", isTyped: true }, { name: "taken already", e: { defaultPrevented: true } }, { name: "a field that doesn't show", isHidden: true },
+  ];
+  for (const { name, e, isTyped, isHidden, want = false } of cases) {
+    const seen = { prevented: false, focused: false };
+    const field = { getAttribute: () => "T", getClientRects: () => (isHidden ? [] : [{}]), focus: () => { seen.focused = true; } };
+    globalThis.document = { querySelectorAll: () => [field] };
+    focusField({ ...key({ key: "t" }), target: { closest: () => (isTyped ? {} : null) }, preventDefault: () => { seen.prevented = true; }, ...e });
+    delete globalThis.document;
+    assert.deepEqual(seen, { prevented: want, focused: want }, name);
+  }
 });
 
 test("paneKeyName", () => {

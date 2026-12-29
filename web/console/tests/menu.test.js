@@ -42,6 +42,22 @@ test("a click opens a menu on its first row, and another closes it", () => {
   assert.deepEqual([shown(), sort.getAttribute("aria-expanded")], [null, "false"]);
 });
 
+test("a menu opens at the row that it says is chosen, wherever that is in it", async (t) => {
+  const cases = [
+    { name: "the page shown", chosen: { "aria-current": "true" }, want: "Row 9" }, { name: "the choice made", chosen: { checked: true }, want: "Row 9" },
+    { name: "one of several, which says nothing of where to start", chosen: { checked: true, several: true }, want: "Row 0" }, { name: "none", chosen: {}, want: "Row 0" },
+  ];
+  for (const { name, chosen, want } of cases) {
+    await t.test(name, () => {
+      const button = menuButton(secondaryButton("Go"), () => Array.from({ length: 12 }, (_, i) => Object.assign(menuItem("Row " + i, i === 9 ? chosen : {}), { offsetTop: 32 * i, offsetHeight: 32 })));
+      body.replaceChildren(button);
+      button.click();
+      assert.equal(focusedWords(), want);
+      closeMenu();
+    });
+  }
+});
+
 test("the arrows open a menu from its button, on its first row or its last, and nothing else", () => {
   for (const [key, words] of [["ArrowDown", "Name"], ["ArrowUp", "Date"]]) {
     sort.focus();

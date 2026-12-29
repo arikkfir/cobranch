@@ -60,6 +60,8 @@ for (const { name, drawn, markup } of [
   { name: "a Search field, which is as high as today's pages, and named by what it finds", drawn: searchField("Find a repository", () => {}, { value: "web", maxlength: 200, class: "repositories-search" }),
     markup: `<div class="search-field search-field-s repositories-search"><span class="icon" aria-hidden="true">…</span><input type="search" placeholder="Find a repository" aria-label="Find a repository" value="web" maxlength="200"></input>`
       + `<button class="icon-button icon-button-ghost icon-button-28 search-field-clear" type="button" aria-label="Clear" title="Clear"><span class="icon" aria-hidden="true">…</span></button></div>` },
+  { name: "a Search field that a key goes to, which it shows", drawn: searchField("Go to file", () => {}, { shortcut: "T" }).children[3], markup: '<kbd class="key search-field-key" aria-hidden="true">T</kbd>' },
+  { name: "the words of a Search field that a key goes to", drawn: searchField("Go to file", () => {}, { shortcut: "T" }).children[1], markup: '<input type="search" placeholder="Go to file" aria-label="Go to file" aria-keyshortcuts="T"></input>' },
   { name: "a Search field at M with a name of its own", drawn: searchField("Go to file", () => {}, { size: "m", "aria-label": "Go to a file", type: "text" }).children[1],
     markup: `<input type="text" placeholder="Go to file" aria-label="Go to a file"></input>` },
   { name: "a Checkbox", drawn: checkbox({ name: "shared", value: "yes" }), markup: `<input class="checkbox" type="checkbox" name="shared" value="yes"></input>` },

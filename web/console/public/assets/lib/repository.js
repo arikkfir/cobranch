@@ -4,7 +4,7 @@ import { privateSubject } from "./chat.js";
 import { cloneWays } from "./clone.js";
 import { h } from "./dom.js";
 import { plural } from "./format.js";
-import { frame, nameCrumb, pageHeading } from "./layout.js";
+import { frame, nameCrumb, pageHeading, recrumb } from "./layout.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { crumbsOf, subjectOf, visibilityPill, visiting } from "./organization.js";
 import { showNothing } from "./pagefailure.js";
@@ -31,7 +31,8 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // above it (a page about one branch, commit or run shows its own instead); its crumbs name it in the breadcrumbs after
 // the repository, and its subject the conversation the pane shows (lib/pane.js); its count(ctx), when it has one,
 // answers how many its tab holds, which the tab shows once it arrives. A page whose address doesn't hold the name of
-// what it shows names itself in the breadcrumbs with ctx.nameCrumb(crumb), once it has read it. A page follows the lists
+// what it shows names itself in the breadcrumbs with ctx.nameCrumb(crumb), once it has read it, or, where more than the
+// last of them is its to say, draws all after the organization's with ctx.recrumb(crumbs). A page follows the lists
 // it read with ctx.follow(path, tag), and draws itself again, with the tabs' counts, once one changes or is gone (lib/live.js); one
 // that shows only some of a list follows it with ctx.follow(path, tag, same), and is drawn again only once same(data)
 // answers false for the list as it is then. again says that the page is drawn again, in place of itself as it shows.
@@ -123,7 +124,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     const mirrorsRead = mirrorsCounted ? countMirrors(follow) : null;
     // A repository's first page keeps its heading hidden until its counts were read, so it draws once, with them.
     if (!again && head) busyUntil(head, settled, [...tabFacets.reads, mirrorsRead].filter(Boolean));
-    const sections = await pageModule.default({ ...ctx, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb) });
+    const sections = await pageModule.default({ ...ctx, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
     if (!still() || generation !== drawing) return;
     main.replaceChildren(error, ...sections.filter(Boolean));
     if (again) tabFacets.readAgain();

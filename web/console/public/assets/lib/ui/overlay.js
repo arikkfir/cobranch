@@ -18,9 +18,10 @@ const classed = (component, layoutClass) => component + (layoutClass ? " " + lay
 // icon or an avatar, with tail at its end, a count, a state or a Key. It is a link where its attributes hold an href, and otherwise a button. danger is for what
 // can't be undone. With checked, true, false or "mixed", it is a choice, one of several where several may be checked, and
 // its mark says so. why locks it: it stays, does nothing, and says why under its words. With keepsOpen its menu stays open
-// as it is taken, for one that has its menu drawn again. One whose page shows is aria-current.
-export function menuItem(words, { glyph, lead = glyph ? icon(glyph) : null, tail, danger = false, checked, several = false, why, keepsOpen = false, class: layoutClass, ...attrs } = {}) {
-  const isChoice = checked !== undefined, line = h("span", { class: "menu-item-words" }, words);
+// as it is taken, for one that has its menu drawn again. One whose page shows is aria-current. code is for words that are
+// code, such as a file's name.
+export function menuItem(words, { glyph, lead = glyph ? icon(glyph) : null, tail, code = false, danger = false, checked, several = false, why, keepsOpen = false, class: layoutClass, ...attrs } = {}) {
+  const isChoice = checked !== undefined, line = h("span", { class: "menu-item-words" + (code ? " menu-item-code" : "") }, words);
   const row = h(attrs.href ? "a" : "button", { class: classed("menu-item" + (danger ? " menu-item-danger" : ""), layoutClass), ...(attrs.href ? {} : { type: "button" }),
     role: isChoice ? (several ? "menuitemcheckbox" : "menuitemradio") : "menuitem", "data-keeps-open": keepsOpen ? "" : null, ...(attrs.title ? {} : cutWords(line)), ...attrs },
   lead, h("span", { class: "menu-item-text" }, line), tail ? h("span", { class: "menu-item-tail" }, tail) : null, isChoice ? h("span", { class: "menu-item-mark" }) : null);

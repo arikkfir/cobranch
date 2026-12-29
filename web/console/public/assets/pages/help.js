@@ -15,8 +15,8 @@ import { branchStatusIcon, issueStatuses, issueStatusIcon } from "../lib/statusi
 import { statusSpecimens } from "../lib/statusspecimens.js";
 import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
-import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
+import { aiButton, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+  showBusy, softButton, tile, tiles, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showError, showRefusal, switchControl, textArea,
@@ -111,8 +111,10 @@ function choices() {
     return el;
   };
   const chips = [chip(["Status", "is", "Todo"], "neutral"), chip(["Agent", "is", "Needs you"], "warning")];
-  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
-    [["Segmented control, Segment", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Filter chip", "filterChip()"]],
+  const fileTiles = () => tiles("What to read of a file", [["File", "102 lines of Go"], ["Blame", "Who last changed each line"], ["Commits", "Each one that changed it"]]
+    .map(([words, note], i) => ({ words, note, chosen: i === 0, onclick: (e) => chooseTile(e.currentTarget) })));
+  return section("Choices", "What a person picks from. A Segmented control holds two to five exclusive choices, one of them chosen, with a count after each where they count what they show. A Facet filters a line or a list, and Facets lead to the sections of a page, each at its address, by the arrow keys too. A Tile is a facet that also says how its part stands: the chosen one is inked. Tiles are the parts of one thing, on one surface. A Filter chip is a condition of a filter: its words open it and its x, or Delete, takes it away; Warning is a condition on what waits for a person.",
+    [["Segmented control, Segment", "segmentedControl() chooseSegment()"], ["Facet", "facet()"], ["Facets", "facets()"], ["Tile", "tile()"], ["Tiles", "tiles() chooseTile()"], ["Filter chip", "filterChip()"]],
     grid(["Segmented control", ""], [...["m", "s"].flatMap((size) => [[size.toUpperCase(), segmentedControl("States at " + size.toUpperCase(), segments, "On", () => {}, { size })],
       [size.toUpperCase() + ", on", segmentedControl("On at " + size.toUpperCase(), segmentsOn, null, () => {}, { size })]]),
       ["Theme", themeSwitch], ["Counts", segmentedControl("Branches shown", [{ value: "active", words: "Active", count: 12 }, { value: "archived", words: "Archived", count: 48 }, { value: "deleted", words: "Deleted", count: 3, disabled: true }], "active", () => {})]]),
@@ -121,6 +123,7 @@ function choices() {
       return [name + (chosen ? ", on" : ""), own({}), ...heldStates(own)];
     }))),
     grid(["Facets"], [[facets("A repository's sections", [{ words: "Branches", count: 7, current: true }, { words: "Files" }, { words: "Jobs", count: 2 }, { words: "Delivery" }].map((section) => ({ ...section, href: "#", "data-nav": null })))]]),
+    grid(["Tiles"], [[fileTiles()]]),
     grid(["Filter chip", "Neutral", "Warning"], ["Default", "Hover", "Pressed", "Focus"].map((state) => [state, ...chips.map((build) => build(state))])));
 }
 
@@ -161,14 +164,14 @@ function fields() {
     if (held) el.querySelector("button").dataset.held = held;
     return el;
   });
-  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows, and stands on the page rather than on a card. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
+  return section("Fields", "What a form's text, or its choice, is typed or picked in. A Form field sets one under its label and over its help: a press on the label goes to it, and what is wrong with it takes the help's place and says what to do. A group of Options stands under a label the same way. A value read as code, such as a key or a path, is in Code/Regular. A Text area is four lines at first, then as tall as its words up to 320, and past that they scroll in it. A Search field finds words in what the page shows, and stands on the page rather than on a card; one that a key goes to shows it until somebody is there. A Copy field holds a value to take away, which nobody changes there: a secret shown once, or in S an address in a menu; its button says Copied once it is. S keeps the height of the pages that still have today's layout.",
     [["Field", "textField() dateField() select() showChoices() selectBox() showValue()"], ["Text area", "textArea()"], ["Form field", "formField() groupField() optionsField() showError() showHelp()"], ["Search field", "searchField() clearSearch()"], ["Copy field", "copyField()"]],
     grid(["Field", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only"], sizes.map((size) => [size.toUpperCase(), ...row(textField)(size)])),
     grid(["Select", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(choice, states.slice(0, 6))(size)])),
     grid(["Date", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled"], sizes.map((size) => [size.toUpperCase(), ...row(date, states.slice(0, 6))(size)])),
     grid(["Text area", "Empty", "Filled", "Hover", "Focus", "Invalid", "Disabled", "Code", "Read-only", "Inline code"], sizes.map((size) => [size.toUpperCase(), ...row(textArea)(size),
       markCode(textArea({ "aria-label": "What it holds", size, value: "Its `value`" }))])),
-    grid(["Search field", "Empty", "Filled", "Hover", "Focus"], ["m", "s"].map((size) => [size.toUpperCase(), search({ size }), search({ size, value: "website" }), search({ size }, "hover"), search({ size, "data-held": "focus" })])),
+    grid(["Search field", "Empty", "Filled", "Hover", "Focus", "With its key"], ["m", "s"].map((size) => [size.toUpperCase(), search({ size }), search({ size, value: "website" }), search({ size }, "hover"), search({ size, "data-held": "focus" }), search({ size, shortcut: "T" })])),
     h("div", { class: "specimens-fields" }, formField("What it holds", textField({ value }), "What it is for"), refused[0],
       formField("What it holds", textField({ value, disabled: true }), "Why it can't be changed"),
       readers("Everyone"), refused[1],

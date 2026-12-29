@@ -62,9 +62,10 @@ const isMenu = (el) => el.getAttribute("role") === "menu";
 const stopsOf = (el) => [...el.querySelectorAll("a[href], button, select, input, textarea")].filter((stop) => !stop.disabled && !stop.closest("[hidden]"));
 
 // openOver opens el, a Menu or a panel, from anchor, a button, by which it stands (place, whose options the rest are), or
-// by box and as wide as it, when given. focusOn is which of a menu's rows takes the focus, first or last, or none for one
-// that opened under a resting mouse; a panel's first stop does. onClose hears it close, however it does, told whether
-// Escape closed it.
+// by box and as wide as it, when given. focusOn is which of a menu's rows takes the focus, first, which is the chosen one
+// where the menu says which that is, or last, or none for one that opened under a resting mouse; a panel's first stop
+// does. A menu longer than its room opens at its chosen row. onClose hears it close, however it does, told whether Escape
+// closed it.
 export function openOver(el, anchor, { align = "start", box = null, focusOn = "first", onClose = null, ...room } = {}) {
   open?.close();
   const listening = new AbortController();
@@ -87,7 +88,8 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
     close(escaped);
     if (isFocusHere) shown.anchor.focus({ preventScroll: true });
   };
-  const focusWithin = (which) => ((isMenu(el) ? rowsOf(el).at(which === "last" ? -1 : 0) : null) ?? stopsOf(el)[0] ?? el).focus();
+  const chosen = isMenu(el) ? el.querySelector('[aria-current="true"], [role=menuitemradio][aria-checked="true"]') : null;
+  const focusWithin = (which) => ((isMenu(el) ? (which === "last" ? rowsOf(el).at(-1) : chosen ?? rowsOf(el)[0]) : null) ?? stopsOf(el)[0] ?? el).focus({ preventScroll: Boolean(chosen) });
   const stand = () => {
     const by = box || shown.anchor;
     if (!by.isConnected) return;
@@ -100,6 +102,7 @@ export function openOver(el, anchor, { align = "start", box = null, focusOn = "f
   showPopover(el, anchor);
   if (bridge) el.before(bridge);
   stand();
+  if (chosen) el.scrollTop = chosen.offsetTop - (el.clientHeight - chosen.offsetHeight) / 2;
   open = shown;
   anchor.setAttribute("aria-expanded", "true");
   listen(document, "pointerdown", (e) => { if (!holds(e.target)) closeMenu(); });

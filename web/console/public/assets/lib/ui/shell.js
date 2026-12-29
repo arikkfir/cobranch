@@ -19,9 +19,11 @@ import { menu, menuButton, menuGroup, menuItem, menuNote, moreButton } from "./o
 import { agentAvatar, initialsOf, personAvatar } from "./people.js";
 import { statusWord } from "./status.js";
 
-// opening is how the island's menus open: on a hover too, 12 under the name, and at most 480 high. placeOpening is how a
-// place's does: centred on its name, and an Island menu.
-const opening = { hover: true, gap: 12, maxHeight: 480 };
+// menuMaxHeight is how high a menu of the way around grows before it scrolls.
+const menuMaxHeight = 480;
+// opening is how the island's menus open: on a hover too, and 12 under the name. placeOpening is how a place's does:
+// centred on its name, and an Island menu.
+const opening = { hover: true, gap: 12, maxHeight: menuMaxHeight };
 const placeOpening = { ...opening, align: "center", class: "island-menu" };
 
 // islandMenu is an Island menu, what the place name opens, as its rows are now.
@@ -162,10 +164,19 @@ export function latestRows(kind, rows, { heading, state, nothing, readAgain }) {
 // menuSetting is a row of a menu that sets something, such as the theme: its name, then control.
 export const menuSetting = (name, control) => h("div", { class: "island-menu-setting" }, h("span", {}, name), control);
 
-// crumbTrail is the Crumbs: steps, each { label, href, code }, from the organization to the page itself, the last. code says
-// that a step's name is code, and copyButton, an Icon button of 24, follows the last one's name.
-export const crumbTrail = (steps, { copyButton } = {}) => h("nav", { class: "crumbs", "aria-label": "Breadcrumb" }, h("ol", {}, steps.map(({ label, href, code }, i) => {
-  const isLast = i === steps.length - 1;
-  const step = h(isLast || !href ? "span" : "a", { class: "crumbs-step" + (code ? " crumbs-code" : ""), ...(isLast || !href ? {} : { href, "data-nav": "" }) }, label);
-  return h("li", { "aria-current": isLast ? "page" : null, ...(isLast ? cutWords(step) : {}) }, step, isLast && copyButton ? h("span", { class: "crumbs-copy" }, copyButton) : null);
-})));
+// crumbTrail is the Crumbs: steps, each { label, href, code, beside }, from the organization to the page itself, the last.
+// code says that a step's name is code, and copyButton, an Icon button of 24, follows the last one's name. beside, { name,
+// rows }, is what lies beside a step, such as a directory's other files: a Menu, called name, of what rows answers as it
+// opens (lib/ui/overlay.js menuButton), under the step's name, which leads on to its page as before. name says what the
+// steps lead through, where that is less than the way from the organization.
+export function crumbTrail(steps, { copyButton, name = "Breadcrumb" } = {}) {
+  const stepOf = ({ label, href, code, beside }, isLast) => {
+    const isLink = href && !isLast, className = "crumbs-step" + (code ? " crumbs-code" : "");
+    const el = h(isLink ? "a" : beside ? "button" : "span", { class: className, ...(isLink ? { href, "data-nav": "" } : beside ? { type: "button", "aria-label": beside.name } : {}) }, label);
+    return beside ? menuButton(el, beside.rows, { name: beside.name, hover: true, maxHeight: menuMaxHeight }) : el;
+  };
+  return h("nav", { class: "crumbs", "aria-label": name }, h("ol", {}, steps.map((held, i) => {
+    const isLast = i === steps.length - 1, step = stepOf(held, isLast);
+    return h("li", { "aria-current": isLast ? "page" : null, ...(isLast && !held.beside ? cutWords(step) : {}) }, step, isLast && copyButton ? h("span", { class: "crumbs-copy" }, copyButton) : null);
+  })));
+}

@@ -119,6 +119,16 @@
   .facets > [aria-current] { scroll-initial-target: nearest; }
 }
 
+/* Tiles: the parts of one thing, such as a file's lines, its blame and its commits, on one surface, each as wide as the
+   others. On a phone they are a row of Facets, on the page's own ground. */
+.tiles { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-6); border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+.tiles > .tile { flex: 1 1 150px; min-width: 0; }
+@media screen and (max-width: 767px) {
+  .tiles { flex-wrap: nowrap; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; overflow-y: hidden; border-radius: 0; background: none; box-shadow: none; }
+  .tiles > .tile { flex: none; height: var(--size-control-sm); padding: 0 var(--space-14); border-radius: var(--radius-full); font: var(--text-small-medium); }
+  .tiles .tile-note { display: none; }
+}
+
 /* Filter chip: a condition of a filter. Its words, which open it, fill it up to its x, so the whole chip shows their
    states. */
 .filter-chip { display: inline-flex; align-items: center; box-sizing: border-box; max-width: 100%; height: var(--size-control-md); padding-right: var(--space-6); border-radius: var(--radius-full); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }

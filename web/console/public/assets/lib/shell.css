@@ -25,7 +25,9 @@ body.app-body-shell { min-height: 0; }
 .app-body { display: flex; flex-direction: column; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
 .app-content { --app-content-padding: var(--space-32); flex: 1 0 auto; width: 100%; max-width: var(--page-width); margin-inline: auto; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
 .app-credit { flex: none; padding: 0 var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-caption-regular); text-align: center; }
-.app-crumbs { margin-bottom: calc(var(--space-14) - var(--space-24)); }
+.app-crumbs { display: flex; align-items: center; gap: var(--space-16); min-width: 0; margin-bottom: calc(var(--space-14) - var(--space-24)); }
+.app-crumbs > nav { flex: 1; min-width: 0; }
+.app-crumbs-tools { display: flex; flex: none; align-items: center; gap: var(--space-8); max-width: 100%; margin-block: calc(-1 * var(--space-8)); } /* as high as the line without them */
 .app-content > main.page { width: auto; margin: 0; padding: 0; grid-template-columns: minmax(0, 1fr); }
 :is(.app-content h1, .centered h1, main.page):focus { box-shadow: none; } /* where a move leaves the focus, for the keys to go on from */
 /* The next page's parts, until it has drawn (lib/swap.js): the page before shows in their place. */
@@ -94,6 +96,7 @@ code.app-pane-subject { font: var(--text-code-small-regular); color: var(--color
 }
 @media screen and (max-width: 767px) {
   .app-content { --app-content-padding: var(--space-16); padding-top: calc(var(--space-14) - var(--space-4)); }
-  .app-crumbs { display: none; } /* the header has the way back in their stead */
+  .app-crumbs > nav, .app-crumbs:not(:has(> .app-crumbs-tools)) { display: none; } /* the header has the way back in their stead */
+  .app-crumbs-tools { flex: 1; justify-content: space-between; margin-block: 0; }
   .app-pane { inset: 0; width: auto; padding-block: var(--inset-top) var(--inset-bottom); border: 0; }
 }

@@ -6,8 +6,8 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { aiButton, chooseFacet, chooseSegment, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
-  setIcon, showBusy, showFacetCount, showReady, softButton, tile, valueButton } from "../public/assets/lib/ui/actions.js";
+import { aiButton, chooseFacet, chooseSegment, chooseTile, copyingButton, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
+  setIcon, showBusy, showFacetCount, showReady, softButton, tile, tiles, valueButton } from "../public/assets/lib/ui/actions.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -69,6 +69,10 @@ for (const { name, drawn, markup } of [
     markup: `<a class="tile" aria-current="page" href="/changes"><span>Changes</span><span class="tile-note">6 files</span></a>` },
   { name: "a chosen Tile that is a button", drawn: tile("Changes", "6 files", { chosen: true }),
     markup: `<button class="tile" type="button" aria-pressed="true"><span>Changes</span><span class="tile-note">6 files</span></button>` },
+  { name: "Tiles, each a Tile with what its element takes", drawn: tiles("The file", [{ words: "File", note: "3 lines", chosen: true }, { words: "Commits", note: "Each change", href: "/c", "data-nav": "" }]),
+    markup: `<div class="tiles" role="group" aria-label="The file"><button class="tile" type="button" aria-pressed="true"><span>File</span><span class="tile-note">3 lines</span></button>` +
+      `<a class="tile" href="/c" data-nav=""><span>Commits</span><span class="tile-note">Each change</span></a></div>` },
+  { name: "a button that copies", drawn: copyingButton("Copy link", async () => {}, { glyph: "link" }), markup: `<button class="button button-ghost button-s" type="button">${glyph("link")}<span>Copy link</span></button>` },
   { name: "a Filter chip that opens its editor", drawn: filterChip(["Status", "is not", "Canceled"], { open() {}, remove() {} }),
     markup: `<span class="filter-chip" role="group" aria-label="Status is not Canceled"><button class="filter-chip-words" type="button" aria-haspopup="dialog" aria-expanded="false"><span>Status</span> <span>is not</span> ` +
       `<span class="filter-chip-value">Canceled</span></button>${removeButton}</span>` },
@@ -101,6 +105,24 @@ test("chooseFacet shows one of a filter's Facets chosen", () => {
   const facets = ["All", "Mine", "Agents"].map((words, i) => facet(words, { chosen: i === 0 }));
   chooseFacet(facets, facets[2]);
   assert.deepEqual(facets.map((el) => el.getAttribute("aria-pressed")), ["false", "false", "true"]);
+});
+
+test("chooseTile shows one of a row's Tiles chosen, and leaves those that lead elsewhere", () => {
+  const row = tiles("The file", [{ words: "File", chosen: true }, { words: "Blame", chosen: false }, { words: "Commits", href: "/c" }]);
+  chooseTile(row.children[1]);
+  assert.deepEqual(row.children.map((el) => el.getAttribute("aria-pressed")), ["false", "true", null]);
+});
+
+test("a button that copies says so with a check for two seconds, once it has", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const { name, copy, want } of [{ name: "copied", copy: async () => {}, want: "check" }, { name: "refused", copy: async () => { throw new Error("no clipboard"); }, want: "copy" }]) {
+    const el = copyingButton("Copy", copy);
+    el.click();
+    await new Promise(setImmediate);
+    assert.equal(el.firstChild.outerHTML, glyph(want), name);
+    t.mock.timers.tick(2000);
+    assert.equal(el.firstChild.outerHTML, glyph("copy"), name + ", after");
+  }
 });
 
 test("showFacetCount shows a count after a Facet's words, in place of the one before it, and none for one not known", () => {

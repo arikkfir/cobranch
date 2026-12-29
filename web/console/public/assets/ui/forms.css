@@ -72,6 +72,9 @@
 .search-field > input::-webkit-search-cancel-button { display: none; }
 .search-field-clear { margin: 0 calc((var(--space-14) - var(--size-control-xs)) / 2); }
 .search-field > input:placeholder-shown + .search-field-clear { display: none; }
+/* The key that goes to it, until somebody is there. A finger has no keys. */
+.search-field:focus-within > .search-field-key, .search-field > input:not(:placeholder-shown) ~ .search-field-key { display: none; }
+@media (hover: none) { .search-field > .search-field-key { display: none; } }
 
 /* Copy field: a value to copy, cut where it is longer than its box, and the button that copies it, which lays bg/veil
    on whichever ground the field has. */

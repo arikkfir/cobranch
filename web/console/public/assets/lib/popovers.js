@@ -6,8 +6,8 @@
 //
 // It imports nothing, so its tests run in Node (web/console/tests/live.test.js).
 
-// pageParts are what a page draws into: its heading and its content (lib/layout.js frame).
-const pageParts = ".app-page-heading, main.page";
+// pageParts are what a page draws into: its breadcrumbs, its heading and its content (lib/layout.js frame).
+const pageParts = ".app-crumbs, .app-page-heading, main.page";
 
 const shellPopovers = new WeakSet(); // the popovers that opened from the shell
 
