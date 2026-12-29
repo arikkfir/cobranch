@@ -20,7 +20,7 @@
 /* Menu: rows to do, to go to or to choose from, under the button that opens it. What opens it sets how high it can be,
    and it scrolls past that. */
 .menu {
-  box-sizing: border-box; width: max-content; min-width: min(260px, 100vw - 2 * var(--space-8)); max-width: min(320px, 100vw - 2 * var(--space-8)); padding: var(--space-8); overflow-y: auto;
+  box-sizing: border-box; width: max-content; min-width: min(260px, 100vw - 2 * var(--space-8)); max-width: min(320px, 100vw - 2 * var(--space-8)); padding: var(--space-8); overflow-y: auto; scroll-padding-block: var(--space-8);
   border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
 }
 .menu:focus { outline: none; }
@@ -43,16 +43,16 @@
 /* One that can't be taken now, and why. */
 .menu-item[aria-disabled="true"], .menu-item[aria-disabled="true"] > .menu-item-tail { color: var(--color-fg-disabled); cursor: default; }
 .menu-item:has(.menu-item-why) { padding-block: var(--space-6); }
-.menu-item-why { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: normal; }
+.menu-item-why { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: normal; overflow-wrap: anywhere; }
 
 /* What sets a menu's rows apart: the name of a group, a line between two, and what the menu says of itself. */
-.menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.menu-heading { padding: var(--space-8) var(--space-10) var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-semibold); overflow-wrap: anywhere; }
 .menu-divider { height: 1px; margin: var(--space-6) var(--space-4); border: 0; background: var(--color-border-default); }
-.menu-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-6) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.menu-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-6) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-regular); overflow-wrap: anywhere; }
 
 /* Popover: what a button opens under it that isn't a list of rows, such as a few fields or a value to copy. */
 .popover {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); box-sizing: border-box; width: min(var(--popover-width, 320px), 100vw - 2 * var(--space-8)); padding: var(--space-16); overflow-y: auto;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); box-sizing: border-box; width: min(var(--popover-width, 320px), 100vw - 2 * var(--space-8)); padding: var(--space-16); overflow-y: auto; scroll-padding-block: var(--space-16);
   border-radius: var(--radius-3xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
 }
 .popover:focus { outline: none; }
@@ -79,7 +79,7 @@
 .dialog-title { flex: 1; min-width: 0; margin: 0; padding-top: var(--space-2); color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); overflow-wrap: anywhere; }
 .dialog-body {
   --line: linear-gradient(var(--color-border-default) 0 0); --cover: linear-gradient(var(--color-bg-surface) 0 0);
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-height: 0; padding: var(--space-4) var(--space-28); overflow-y: auto; color: var(--color-fg-default); font: var(--text-body-regular);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); min-height: 0; padding: var(--space-4) var(--space-28); overflow-y: auto; scroll-padding-block: var(--space-4); color: var(--color-fg-default); font: var(--text-body-regular);
   background: var(--cover) top / 100% 1px no-repeat local, var(--cover) bottom / 100% 1px no-repeat local, var(--line) top / 100% 1px no-repeat, var(--line) bottom / 100% 1px no-repeat;
 }
 .dialog-body > p { margin: 0; color: var(--color-fg-muted); }
