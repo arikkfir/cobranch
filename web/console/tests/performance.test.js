@@ -1,5 +1,5 @@
 // Tests of how long a run or a delivery has left, estimated from how its job's runs or its target's deliveries usually
-// do, and of how often they succeeded (lib/format.js, lib/runs.js, lib/environments.js, lib/delivery.js). Run with
+// do, and of how often they succeeded (lib/format.js, lib/runs.js, lib/deliveries.js, lib/delivery.js). Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -25,7 +25,7 @@ globalThis.addEventListener = () => {};
 globalThis.setInterval = () => 0;
 const { secondsLeft, successRates, timeLeft } = await import("../public/assets/lib/format.js");
 const { ratesLine, runLeft, waitedThenRan } = await import("../public/assets/lib/runs.js");
-const { deliveryLeft, deliveryWaitedThenRan } = await import("../public/assets/lib/environments.js");
+const { deliveryLeft, deliveryWaitedThenRan } = await import("../public/assets/lib/deliveries.js");
 const { metaLine } = await import("../public/assets/lib/delivery.js");
 
 // textOf is what an element says: its text and its children's, in order.

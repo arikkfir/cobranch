@@ -9,7 +9,7 @@ import { copyBranchName } from "../../lib/code.js";
 import { openDialog } from "../../lib/dialog.js";
 import { diffView } from "../../lib/diff.js";
 import { h } from "../../lib/dom.js";
-import { environmentsOf } from "../../lib/environments.js";
+import { environmentsOf } from "../../lib/environment.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "../../lib/format.js";
 import { commitListRow } from "../../lib/history.js";
 import { icon } from "../../lib/icons.js";

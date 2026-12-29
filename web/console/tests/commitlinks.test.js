@@ -38,7 +38,8 @@ globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { transcriptCard } = await import("../public/assets/lib/task.js");
-const { environmentCard, environmentsCard } = await import("../public/assets/lib/environments.js");
+const { environmentCard } = await import("../public/assets/lib/environment.js");
+const { environmentsCard } = await import("../public/assets/lib/environments.js");
 const { branchIcon } = await import("../public/assets/lib/statusicons.js");
 const { subject } = await import("../public/assets/pages/repo/archived.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
