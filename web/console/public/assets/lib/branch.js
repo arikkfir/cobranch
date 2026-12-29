@@ -10,7 +10,7 @@ import { linkDialog } from "./branchissues.js";
 import { addToQueue, mergeCard, mergeDialog, mergeStatus, reviewTaskLink } from "./branchmerge.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
-import { environmentsOf } from "./environments.js";
+import { environmentsOf } from "./environment.js";
 import { commitLink, fromNow, plural, shortSHA, whenExactly } from "./format.js";
 import { commitListRow } from "./history.js";
 import { icon } from "./icons.js";

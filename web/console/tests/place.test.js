@@ -483,7 +483,7 @@ test("a page's scroll anchoring is off only while it goes back to its place", as
   assert.equal(scrolled.style.overflowAnchor, "");
 });
 
-// A log that grows keeps whoever reads the page's end there (lib/run.js, lib/delivery.js).
+// A log that grows keeps whoever reads the page's end there (lib/logview.js).
 test("readsEnd", async (t) => {
   const cases = [
     { name: "a page opened by a link, short until its log fills", moves: [() => linked("/acme/web/commits")], want: true },
