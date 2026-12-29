@@ -1,7 +1,5 @@
-import { knowTitle } from "../../lib/artifact.js";
-import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, updatedLabel } from "../../lib/artifacts.js";
+import { accessCell, filterMenu, formats, holdsWords, kindOptions, kinds, nameCell, producer, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
 import { h } from "../../lib/dom.js";
-import { readTagged } from "../../lib/live.js";
 import { compose } from "../../lib/pane.js";
 import { go } from "../../lib/router.js";
 import { aiButton } from "../../lib/ui/actions.js";
@@ -26,10 +24,8 @@ const accesses = [{ value: "", word: "Any access" }, { value: "organization", wo
 export default async ({ org, repo, path, orgCan, follow }) => {
   const query = new URLSearchParams(location.search);
   const listPath = path + "/artifacts" + (query.get("kind") ? "?" + new URLSearchParams({ kind: query.get("kind") }) : "");
-  const answer = await readTagged(listPath);
-  follow(listPath, answer.tag);
-  const list = answer.data.artifacts;
-  list.forEach(knowTitle);
+  const { data: { artifacts: list }, tag } = await readArtifacts(listPath);
+  follow(listPath, tag);
   const kind = kinds[query.get("kind")];
   const visitor = !orgCan("org.read");
   const ask = orgCan("agents.assign") ? aiButton("Ask an agent for one", { glyph: "sparkles", onclick: () => compose("Write a " + (kind ? kind.word.toLowerCase() : "document") + " about ", true) }) : null;

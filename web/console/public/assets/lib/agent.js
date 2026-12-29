@@ -8,11 +8,12 @@ import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, plural, separated, shownTask, whenExactly } from "./format.js";
+import { nameCrumb } from "./layout.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
 import { opensCard, principal, principalFace } from "./principal.js";
 import { go } from "./router.js";
-import { remember } from "./sidebar.js";
+import { remember } from "./sections.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
 import { card, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
@@ -66,6 +67,10 @@ export const retiredWord = (a) => a.retiredAt ? statusWord("neutral", "archive",
 
 // agentPage is the address of an agent's page.
 export const agentPage = (org, id) => base + org.slug + "/agents/" + id;
+// agentCrumbs are the breadcrumbs after the organization's that lead to the page of the agent of id, by its name.
+export const agentCrumbs = (org, id, name) => [{ label: "Agents", href: base + org.slug + "/agents" }, { label: name, href: agentPage(org, id) }];
+// agentItem is agent a as a sub item of the section Agents (lib/sections.js): it opens the agent's page.
+export const agentItem = (org, a) => ({ key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
 
 // agentCell is the cell of a table that names agent a of org: its avatar beside its name over line, all a link to its
 // page that opens its card. state is its avatar's, on a page that shows who works.
@@ -167,8 +172,8 @@ export const editorPage = (org, a) => base + org.slug + "/settings/agents?" + ne
 // showAgent draws one of the organization's agents (Agent): what it works on, its queue and its latest tasks, what it
 // runs on and what it spent this month, and what happened to its tasks; Edit opens it in Settings · Agents and Assign a
 // task gives it one, once it runs on a model. A repository's agent (Agent · Repository) opens its lines of main's
-// /cobranch.yaml instead of Edit; a retired one (Agent · Retired) says so and shows its history alone. It follows the
-// agent's tasks while it shows.
+// /cobranch.yaml instead of Edit; a retired one (Agent · Retired) says so and shows its history alone. Any other goes
+// first among the agents the viewer opened last. It follows the agent's tasks while it shows.
 export async function showAgent(org, main, can, id) {
   let a;
   try {
@@ -184,7 +189,8 @@ export async function showAgent(org, main, can, id) {
     api("GET", "/orgs/" + org.slug + "/model-providers").then((d) => d.modelProviders, () => []),
   ]);
   const tasks = data.tasks.map((t) => shownTask(t));
-  showName(org, a);
+  nameCrumb(main, { label: a.name });
+  if (!a.retiredAt) remember(org, "agents", agentItem(org, a));
   const refresh = () => showAgent(org, main, can, id);
   const working = tasks.filter(workingTask);
   main.replaceChildren(agentHeader(org, a, can, tasks, refresh),
@@ -198,15 +204,6 @@ export async function showAgent(org, main, can, id) {
   const drawn = main.firstElementChild;
   const still = () => drawn.isConnected;
   followLists([[queue, tag]], still, () => drawAgain(refresh, still));
-}
-
-// showName shows agent a's name in the breadcrumbs and the window's title once its page has read it, and puts it first
-// among the sidebar's agents unless it is retired.
-function showName(org, a) {
-  const last = document.querySelector(".app-crumbs [aria-current] code");
-  if (last) last.textContent = a.name;
-  document.title = a.name + " · Cobranch";
-  if (!a.retiredAt) remember(org, "agents", { key: a.id, label: a.name, href: agentPage(org, a.id), avatar: "agent" });
 }
 
 // agentHeader is the top of an agent's page: its avatar, name, Agent pill and status, what it runs on, who made it, or

@@ -5,7 +5,7 @@
 // one as Public, without who reaches it or the task it came from.
 
 import { api } from "./api.js";
-import { artifactHref, formats, isPublic, kinds, privateAudience, updatedLabel } from "./artifacts.js";
+import { artifactHref, formats, isPublic, kinds, privateAudience, readArtifact, updatedLabel } from "./artifacts.js";
 import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { markCode } from "./codemarks.js";
@@ -17,18 +17,15 @@ import { renderedFrame } from "./markdown.js";
 import { principal, principalParts } from "./principal.js";
 import { go, redirect } from "./router.js";
 import { visibilityPill, visiting } from "./organization.js";
-import { remember } from "./sidebar.js";
+import { remember } from "./sections.js";
 import { agents, base, config } from "./state.js";
 import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
 import { card, cardNote, cardSection, emptyCard, fact, factsOf, failure, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { pill, statusDisc, statusWord } from "./ui/status.js";
 
-// titles are the titles of the artifacts this browser read, by ID, which the breadcrumbs name before the page reads
-// its artifact again.
-const titles = new Map();
-export const titleOf = (id) => titles.get(id) || "Artifact";
-export const knowTitle = (a) => titles.set(a.id, a.title);
+// artifactItem is artifact a as a sub item of the section Artifacts (lib/sections.js): it opens the artifact's page.
+export const artifactItem = (org, a) => ({ key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" });
 
 // reading is the read of the artifact the page shows, and whether the viewer reads its repository, which its subject
 // starts and its body takes, so the two make one call each: { key, read, repo }.
@@ -46,7 +43,7 @@ function read(org, id) {
   const pendingRead = reading && reading.key === key ? reading : null;
   reading = null;
   if (pendingRead) return pendingRead;
-  const r = api("GET", "/orgs/" + org.slug + "/artifacts/" + encodeURIComponent(id));
+  const r = readArtifact(org.slug, id);
   return { read: r, repo: r.then((a) => repoOf(org, a), () => null) };
 }
 
@@ -234,14 +231,13 @@ export async function showArtifact(org, main, can, id) {
     if (err.status === 404 || err.status === 400) return gone(org, main);
     throw err;
   }
-  knowTitle(a);
   const repo = await reads.repo;
   const orgCrumb = { label: org.name, href: base + org.slug };
-  recrumb(repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug },
+  recrumb(main, repo ? [orgCrumb, { label: repo.slug, href: base + org.slug + "/" + repo.slug },
     { label: "Artifacts", href: base + org.slug + "/" + repo.slug + "/artifacts" }, { label: a.title }]
     : [orgCrumb, { label: "Artifacts", href: base + org.slug + "/artifacts" }, { label: a.title }]);
   const visitor = visiting(org);
-  if (!visitor) remember(org, "artifacts", { key: a.id, label: a.title, href: artifactHref(org, a), code: true, icon: "file" });
+  if (!visitor) remember(org, "artifacts", artifactItem(org, a));
   const askedVersion = Number(new URLSearchParams(location.search).get("version")) || 0;
   const path = "/orgs/" + org.slug + "/artifacts/" + a.id;
   let v;

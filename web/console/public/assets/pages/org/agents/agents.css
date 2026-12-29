@@ -3,7 +3,7 @@
    its cap, and the events of the Activity tab. Tokens and components only; the Turn is a frame of the task's screen, not a component of the design system. */
 
 /* An agent's page: its tasks beside what it runs on. */
-.agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-24); align-items: start; }
+.agent-columns { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside-width); gap: var(--space-24); align-items: start; }
 .agent-column { display: grid; gap: var(--space-24); min-width: 0; }
 @media (max-width: 1024px) {
   .agent-columns { grid-template-columns: minmax(0, 1fr); }

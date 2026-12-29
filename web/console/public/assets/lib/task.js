@@ -5,13 +5,14 @@
 
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, dollars, micros, taskWord } from "./agent.js";
+import { activeTask, agentCrumbs, dollars, micros, taskWord } from "./agent.js";
 import { messageNodes } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, cantStart, cantStartText, capitalized, commitLink, plural, separated, shownTask, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
+import { recrumb } from "./layout.js";
 import { drawInPlace, newEntries } from "./livetranscript.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
@@ -64,11 +65,11 @@ export async function showTask(org, main, can, agentID, number) {
     t = await api("GET", path);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    api("GET", "/orgs/" + org.slug + "/agents/" + encodeURIComponent(agentID)).then((a) => named(org, a.id, a.name), () => {});
     return main.replaceChildren(emptyCard("sparkles", "No such task", "There is no task #" + number + " in " + org.name + ", or you may not see it."));
   }
   if (t.agent.id !== agentID) return redirect("/" + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number);
-  named(org, t.agent.id, t.agent.displayName, "#" + t.number + " " + t.title);
+  // The agent may be one that the organization's agents, as this viewer reads them, don't name.
+  recrumb(main, [{ label: org.name, href: base + org.slug }, ...agentCrumbs(org, t.agent.id, t.agent.displayName), { label: "#" + t.number, windowTitle: "#" + t.number + " " + t.title }]);
   const transcript = transcriptCard(t, org);
   const head = h("div", { class: "task-head" });
   const side = h("div", { class: "agent-column" });
@@ -92,14 +93,6 @@ export async function showTask(org, main, can, agentID, number) {
   follows(stop, "own");
   transcript.follow(path, (task) => { t = task; draw(); }, stop.signal)
     .catch(() => {}); // the API refused the stream for good, as for a task the viewer may no longer see: the page stays as it was
-}
-
-// named shows the agent in the breadcrumbs by its name, linked to its page, and, once the task is read, its number and
-// title in the window's title.
-function named(org, id, name, title) {
-  const crumb = document.querySelector(".app-crumbs li:nth-last-child(2) a");
-  if (crumb) { crumb.textContent = name; crumb.href = agentPage(org, id); }
-  if (title) document.title = title + " · Cobranch";
 }
 
 // taskHeader is the top of t's page: its number, title and state, whose it is, where it came from, where it works,
