@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
-import { checkbox, clearSearch, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showRefusal, showValue, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -104,6 +104,24 @@ test("a Copy field copies its value and says so for two seconds, or selects it w
   clipboard.writeText = async () => { throw new Error("denied"); };
   await press(copyField("cbk_2"));
   assert.equal(selected, "cbk_2");
+});
+
+test("a Copy button copies the lines it is given, or selects those shown where the clipboard refuses", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const clipboard = { writeText: async (text) => { clipboard.text = text; } };
+  let selected = null;
+  Object.defineProperty(globalThis, "navigator", { value: { clipboard }, configurable: true });
+  globalThis.getSelection = () => ({ selectAllChildren: (el) => { selected = el; } });
+  const lines = "git branch -M main\ngit push -u origin main", shown = h("pre", {}, lines);
+  const button = copyButton(lines, shown);
+  const press = async () => { button.click(); await new Promise(setImmediate); };
+  await press();
+  assert.deepEqual([clipboard.text, button.textContent, selected], [lines, "Copied", null]);
+  t.mock.timers.tick(2000);
+  assert.equal(button.textContent, "Copy");
+  clipboard.writeText = async () => { throw new Error("denied"); };
+  await press();
+  assert.equal(selected, shown);
 });
 
 // A Sentence whose words change, one picked and one typed: their saves wait in saves, for the test to keep or refuse.

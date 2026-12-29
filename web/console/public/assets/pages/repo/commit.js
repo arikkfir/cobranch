@@ -16,7 +16,7 @@ import { emptyCard } from "../../lib/ui/containers.js";
 import { menuButton, menuItem } from "../../lib/ui/overlay.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
-export const under = "";
+export const under = "branches";
 export const accepts = (rest) => rest.length === 1;
 export const crumbs = ({ rest }) => [{ label: shortSHA(rest[0]), code: true }];
 export default ({ org, path, at, rest, can, fail, follow }) => repositoryCommit(org, path, at, rest[0], can, fail, follow);
