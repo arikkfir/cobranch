@@ -7,7 +7,7 @@ import { signOut, themeSwitch } from "../lib/layout.js";
 import { principal } from "../lib/principal.js";
 import { me, orgs, permissions, setMe } from "../lib/state.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "../lib/ui/actions.js";
-import { card, emptyState, failure, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
+import { card, emptyState, fact, factsOf, failure, listOf, listRow, notice, pageHeader } from "../lib/ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, codeCell, mutedCell, table, tableBody, tableRow } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, formField, option, optionsField, select, textArea, textField } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
@@ -67,13 +67,11 @@ async function showAccount(main, createdToken = null) {
 // changes it, and the organizations they are in; refresh draws the page again.
 function profile(refresh) {
   const email = me.emails && me.emails.length ? me.emails[0].email : "";
-  const fact = (name, kind, ...value) => h("div", { class: "fact-row" + (kind ? " fact-row-" + kind : "") }, h("span", { class: "fact-label" }, name), h("div", { class: "fact-value" }, value));
   const member = orgs.length ? orgs.map((o) => o.name).join(", ") : "No organization yet";
   return card({ title: "Profile", actions: secondaryButton("Log out", { size: "xs", glyph: "log-out", onclick: signOut }) },
-    fact("Name", "person", personAvatar(me.displayName, { size: 32 }),
-      h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, me.displayName), email ? h("span", { class: "fact-person-email" }, email) : null)),
-    fact("Username", null, valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
-    fact("Member of", null, member));
+    factsOf(fact("Name", [personAvatar(me.displayName), me.displayName]), email ? fact("Email", email) : null,
+      fact("Username", valueButton([me.username, icon("pencil")], { size: "xs", "aria-label": "Username " + me.username + ": change it", onclick: () => changeUsername(refresh) })),
+      fact("Member of", member)));
 }
 
 // changeUsername asks for the viewer's new username, checked as they type it, changes it from the version of them the

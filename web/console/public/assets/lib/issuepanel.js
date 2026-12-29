@@ -12,8 +12,7 @@ import { h } from "./dom.js";
 import { epicIssues, issueCardRow } from "./epic.js";
 import { plural } from "./format.js";
 import { icon } from "./icons.js";
-import { assigneeItems, assignToAgent, branchesCard, choiceItems, descriptionView, factMenu, factRow, issueActivity, issueContext, issueFacts, issuePanelHeader, labelChoices,
-  noDescription, propertyChoices, propertyValue, readIssue, relationsCard } from "./issue.js";
+import { assigneeItems, assignToAgent, branchesCard, choiceItems, descriptionView, factMenu, issueActivity, issueContext, issueFacts, issuePanelHeader, labelChoices, noDescription, propertyChoices, propertyValue, readIssue, relationsCard } from "./issue.js";
 import { filesCard } from "./issuefiles.js";
 import { changeIssue, settled } from "./issuegroups.js";
 import { epicItems, issuesPath } from "./issues.js";
@@ -23,7 +22,7 @@ import { readOnly, visiting } from "./organization.js";
 import { converseOn } from "./pane.js";
 import { follows } from "./state.js";
 import { iconButton, valueButton } from "./ui/actions.js";
-import { card, cardHeader, cardNote, failure, listOf, notice } from "./ui/containers.js";
+import { card, cardHeader, cardNote, fact, factsOf, failure, listOf, mixedValue, notice } from "./ui/containers.js";
 
 // settleMillis is how long, in milliseconds, the panel waits before it reads another selection, so holding an arrow
 // key reads only the issue it stops at.
@@ -155,7 +154,7 @@ async function drawIssue(p, number, signal, said) {
     ["header", issue, () => issuePanelHeader(page, closeButton(p))],
     ["notice", message, () => (message ? note(notice("warning", null, message)) : null)],
     ["error", "", () => note(p.error.el)],
-    ["facts", issue, () => h("div", { class: "facts" }, issueFacts(page))],
+    ["facts", issue, () => factsOf(issueFacts(page))],
     ["agent", [issue, read.drive], () => { const agent = agentAtWork(page, read.drive) || assignToAgent(page); return agent && h("div", { class: "issue-panel-agent" }, agent); }],
     ["description", [issue.description, issue.descriptionHTML], () => h("div", { class: "issue-panel-description" }, descriptionView(org, issue, noDescription(page.can)))],
     ["epic issues", [issue.kind], () => p.epicIssues?.el],
@@ -198,7 +197,7 @@ async function drawIssues(p, numbers, signal) {
   place(p, "issues", [
     ["header", [issues.length, kind], () => panelHeader(p, plural(issues.length, kind) + " selected")],
     ["failures", p.failures, () => (p.failures ? note(failuresNotice(p)) : null)],
-    ["facts", issues, () => h("div", { class: "facts" }, sharedFacts(p, issues))],
+    ["facts", issues, () => factsOf(sharedFacts(p, issues))],
     ["issues", issues.map((i) => [i.identifier, i.title, i.status]), () => card({ title: kind === "epic" ? "Epics" : "Issues" }, listOf(issues.map((i) => issueCardRow(p.org, i))))],
   ]);
   return paths.map((path, n) => [path, answers[n].tag]);
@@ -217,12 +216,12 @@ function failuresNotice(p) {
 }
 
 // mixed is the value of a property on which the issues selected differ.
-const mixed = () => [icon("ellipsis"), h("span", { class: "fact-mixed" }, "Mixed")];
+const mixed = () => [icon("ellipsis"), mixedValue()];
 
 // propertyOf is an issue's value of the field a patch names, as the patch would set it.
 const propertyOf = (issue, field) => (field === "assigneeID" ? issue.assignee?.id ?? null : field === "epicNumber" ? issue.epic?.number ?? null : issue[field]);
 
-// sharedFacts are the properties of issues that a change of several takes, as Fact rows: the value they share, or
+// sharedFacts are the properties of issues that a change of several takes, as Facts: the value they share, or
 // Mixed. For a viewer with issues.write on them all each opens the menu that an issue's own does, but Status offers no Duplicate,
 // since a duplicate names its original, and Assignee only the agents who work on what each of the issues is about,
 // whom the viewer assigns with agents.assign, beside the one they are all assigned to now. Epic shows for issues alone,
@@ -236,7 +235,7 @@ function sharedFacts(p, issues) {
     const shared = issues.every((i) => propertyOf(i, field) === propertyOf(issues[0], field));
     const value = shared ? propertyValue(property, issues[0]) : mixed();
     return write ? factMenu(label, value, (choose) => items(shared ? propertyOf(issues[0], field) : undefined, choose),
-      (patch) => changeAll(p, issues, (i) => (patch[field] === propertyOf(i, field) ? null : patch))) : factRow(label, value);
+      (patch) => changeAll(p, issues, (i) => (patch[field] === propertyOf(i, field) ? null : patch))) : fact(label, value);
   };
   const listRow = (label, property, offered = propertyChoices[property]) => row(label, property, property, (value, choose) => choiceItems(property, offered, value, choose));
   const agents = choices.agents.filter((a) => issues.every((i) => (can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id));
@@ -246,7 +245,7 @@ function sharedFacts(p, issues) {
     issues.some((i) => i.kind === "epic") ? null : row("Epic", "epic", "epicNumber", (epicNumber, choose) => epicItems(choices.epics, epicNumber, choose))];
 }
 
-// labelsRow is the labels of issues as a Fact row: those they share when each carries the same, or Mixed. Its check
+// labelsRow is the labels of issues as a Fact: those they share when each carries the same, or Mixed. Its check
 // menu marks a label only some of them carry as mixed, which leaves it as each has it until the viewer checks it, for
 // all of them, or then unchecks it, for none.
 function labelsRow(p, issues) {
@@ -254,12 +253,12 @@ function labelsRow(p, issues) {
   const carried = (id) => issues.filter((i) => labelIDs(i).includes(id)).length;
   const shared = issues.every((i) => labelIDs(i).every((id) => carried(id) === issues.length));
   const value = shared ? [issues[0].labels.map((l) => l.name).join(", ") || "None"] : mixed();
-  if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return factRow("Labels", value);
+  if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return fact("Labels", value);
   const button = valueButton(value, { size: "xs", menu: true, "aria-label": "Labels: change them" });
   button.addEventListener("click", () => saving(button) || checkMenu(button, "start",
     labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
     (added, removed) => showSaving(button, value, changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added.map((l) => l.id), removed.map((l) => l.id))))));
-  return factRow("Labels", button);
+  return fact("Labels", button);
 }
 
 // labelsPatch is the patch that gives an issue with labelIDs those added and takes off those removed, null when it

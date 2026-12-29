@@ -84,7 +84,7 @@ export function listRow({ lead, glyph, picture, title, mark, href, whole = false
 
 // rowAside is a few words at a row's end, such as who may read it or when it ran; code sets a SHA or an amount in code
 // type.
-export const rowAside = (content, { code = false, ...attrs } = {}) => h("span", { class: "list-row-aside" + (code ? " list-row-aside-code" : ""), ...attrs }, content);
+export const rowAside = (content, { code = false, class: layoutClass, ...attrs } = {}) => h("span", { class: classed("list-row-aside" + (code ? " list-row-aside-code" : ""), layoutClass), ...attrs }, content);
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
@@ -92,6 +92,17 @@ export const eventsOf = (rows) => h("ol", { class: "events" }, rows);
 // eventRow is an Event: the face of whoever did it, words for what they did, and when, { at, words, exactly }.
 export const eventRow = (face, content, when, attrs) => h("li", { class: "event", ...attrs }, face, h("span", { class: "event-words" }, content),
   h("time", { class: "event-time", datetime: when.at, title: when.exactly }, when.words));
+
+// factsOf is what a card says of its thing, a property to a line, each a Fact (fact).
+export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);
+
+// fact is a Fact: a property's name, then its value, such as words, a principal or the button that changes it; code
+// sets it in code type.
+export const fact = (label, value, { code = false } = {}) => h("div", { class: "fact" }, h("dt", { class: "fact-label" }, label),
+  h("dd", { class: "fact-value" + (code ? " fact-code" : "") }, value));
+
+// mixedValue is the value of a property on which several things differ.
+export const mixedValue = () => h("span", { class: "fact-mixed" }, "Mixed");
 
 // noticeGlyphs are the icon each tone of a Notice shows.
 const noticeGlyphs = { neutral: "lightbulb", info: "info", success: "circle-check", warning: "triangle-alert", danger: "circle-x", ai: "sparkles" };

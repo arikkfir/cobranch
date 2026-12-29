@@ -8,7 +8,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyState, eventRow, eventsOf, failure, listOf, listRow, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, emptyState, eventRow, eventsOf, fact, factsOf, failure, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelSection, rowAside, sectionHeader, sectionTitle } from "../public/assets/lib/ui/containers.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const retry = () => ghostButton("Retry", { size: "xs" });
@@ -65,7 +65,10 @@ for (const { name, drawn, markup } of [
     markup: `<li><a class="list-row list-row-line" aria-current="true" href="/run" data-nav=""><i></i><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Definition</span></div></div></a></li>` },
   { name: "a List row that wraps, led by a picture", drawn: listRow({ picture: "/a.png", title: "Public", meta: "Anyone reads it", wrapped: true, selected: false }),
     markup: `<li class="list-row list-row-wrapped"><img class="list-row-picture" src="/a.png" alt="" loading="lazy"></img><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">Public</span></div><div class="list-row-meta">Anyone reads it</div></div></li>` },
-  { name: "a SHA at a row's end", drawn: rowAside("9f3c2e1", { code: true, title: "The commit" }), markup: `<span class="list-row-aside list-row-aside-code" title="The commit">9f3c2e1</span>` },
+  { name: "a SHA at a row's end", drawn: rowAside("9f3c2e1", { code: true, class: "agent-task-spend", title: "The commit" }), markup: `<span class="list-row-aside list-row-aside-code agent-task-spend" title="The commit">9f3c2e1</span>` },
+  { name: "Facts", drawn: factsOf(fact("Reviews", "1 approval"), null, fact("Namespace", ["storefront", h("i")], { code: true })),
+    markup: `<dl class="facts"><div class="fact"><dt class="fact-label">Reviews</dt><dd class="fact-value">1 approval</dd></div><div class="fact"><dt class="fact-label">Namespace</dt><dd class="fact-value fact-code">storefront<i></i></dd></div></dl>` },
+  { name: "a Fact on which several things differ", drawn: mixedValue(), markup: `<span class="fact-mixed">Mixed</span>` },
   { name: "Events", drawn: eventsOf([eventRow(h("i"), "Noa pushed", { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" })]),
     markup: `<ol class="events"><li class="event"><i></i><span class="event-words">Noa pushed</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li></ol>` },
   { name: "a Page header of a title", drawn: pageHeader({ title: "Artifacts" }),

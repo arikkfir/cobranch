@@ -15,7 +15,7 @@ import { render } from "./router.js";
 import { base, follows, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { ghostButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardNote, emptyState, notice, noticeWith, sectionHeader } from "./ui/containers.js";
+import { card, cardNote, emptyState, fact, factsOf, notice, noticeWith, sectionHeader } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, table, tableBody, tableRow } from "./ui/data.js";
 import { formField, textArea } from "./ui/forms.js";
 import { statusWord } from "./ui/status.js";
@@ -155,9 +155,9 @@ function checkCard(c, whoIs) {
       (c.unsearchedSecretCount ? "; " + count(c.unsearchedSecretCount) + " too short to search" : ""))]
     : c.reason ? [fact(c.state === "failed" ? "Why" : "Last attempt", c.reason + (c.state === "failed" ? "" : " It tries again.")), fact("Started", started)]
       : c.state === "failed" ? [fact("Started", started)] : [];
-  return card({ title: "Newest check", class: "publication-check" },
+  return card({ title: "Newest check" },
     h("p", { class: "publication-status", title: whenExactly(c.finishedAt || c.startedAt || c.createdAt) }, statusWord(...standing(c)), h("span", {}, status)),
-    facts.length ? h("div", { class: "facts" }, facts)
+    facts.length ? factsOf(facts)
       : cardNote(c.repositoryID
         ? "It reads the whole history, every file, commit message and annotated tag its refs reach, and everything else a visitor would see. Its findings show once the scan ends."
         : "It reads what the organization says of itself. Its findings show once the scan ends."));
@@ -181,8 +181,6 @@ function rowsRead(c) {
   const list = read.length > 1 ? read.slice(0, -1).join(", ") + " and " + read.at(-1) : read[0] || "The repository's name and description";
   return list + (c.skippedLogCount ? "; " + many(c.skippedLogCount, "log") + " skipped, over 16 MiB" : "");
 }
-
-const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("span", { class: "fact-value" }, value));
 
 // findingsCard lists the check's findings, in the order it found them: what found each, where it sits, and what
 // someone decided of it, with the decisions it takes.

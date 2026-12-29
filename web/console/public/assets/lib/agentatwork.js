@@ -6,13 +6,12 @@ import { taskPage } from "./agent.js";
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { capitalized, since, whenExactly } from "./format.js";
-import { factRow } from "./issue.js";
 import { agentStateWord } from "./issues.js";
 import { agentStateOf, agentStates } from "./issueviews.js";
 import { openMessage, openThread } from "./pane.js";
 import { principal, principalParts } from "./principal.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, notice } from "./ui/containers.js";
+import { card, fact, factsOf, notice } from "./ui/containers.js";
 
 // planWords say what became of an issue's newest plan, after its version, on the agent's card.
 const planWords = { waiting: "waits for a yes", approved: "approved", changes_asked: "changes asked" };
@@ -33,7 +32,7 @@ const messageLink = (id, words) => link(words, "#message-" + id, { inSentence: t
 // button pauses the agent, or lets it go on, for a viewer who directs agents. Null without a drive.
 export function agentAtWork({ org, can, path, refresh, fail }, drive) {
   if (!drive) return null;
-  const moment = (label, at, who) => factRow(label, h("span", { title: whenExactly(at) }, capitalized(since(at))), " by ", who ? principal(who) : "someone since gone");
+  const moment = (label, at, who) => fact(label, [h("span", { title: whenExactly(at) }, capitalized(since(at))), " by ", who ? principal(who) : "someone since gone"]);
   const state = agentStateOf(drive);
   const { avatar, name } = principalParts(drive.agent, { agent: true, size: 24, state: agentStates[state].avatarState });
   const [act, glyph, word] = waitsForResume(drive) ? ["resume", "play", "Resume"] : ["pause", "pause", "Pause"];
@@ -42,10 +41,10 @@ export function agentAtWork({ org, can, path, refresh, fail }, drive) {
     api("POST", path + "/drive/" + act).then(() => refresh()).catch((err) => { showReady(button); fail(err); });
   } });
   const plan = drive.plans.at(-1);
-  return card({ lead: avatar, title: name, actions: button, class: "agent-at-work" }, h("div", { class: "facts" },
-      factRow("State", agentStateWord(state)),
-      factRow("Plan", plan ? h("span", {}, messageLink(plan.messageID, "Version " + plan.number), ", " + planWords[plan.state]) : waitsForResume(drive) ? "None yet" : "Being written"),
-      drive.task ? factRow("Task", link("#" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" })) : null,
+  return card({ lead: avatar, title: name, actions: button, class: "agent-at-work" }, factsOf(
+      fact("State", agentStateWord(state)),
+      fact("Plan", plan ? h("span", {}, messageLink(plan.messageID, "Version " + plan.number), ", " + planWords[plan.state]) : waitsForResume(drive) ? "None yet" : "Being written"),
+      drive.task ? fact("Task", link("#" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" })) : null,
       moment("Assigned", drive.createdAt, drive.assignedBy),
       drive.pausedAt ? moment("Paused", drive.pausedAt, drive.pausedBy) : null));
 }

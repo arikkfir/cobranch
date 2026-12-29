@@ -207,31 +207,7 @@ a.row-branch:hover { text-decoration: underline; }
 .swatch.is-chosen:has(> input:focus-visible) { box-shadow: 0 0 0 1px var(--color-border-focus), var(--shadow-focus-ring); }
 .swatch:not(.is-chosen) .icon { display: none; }
 
-/* Fact row: one property of an object, in a card of them (an issue's, beside it): its label in Small/Regular muted in a
-   104px column, then its value, which wraps. Kind=Text is the value as text; Kind=Editable, for whoever may change
-   it, an XS Value button holding the value and a chevron, which opens a menu. The value's own icon leads it
-   in either, 16px beside text and 12px in the button, where it has one (an issue's status, a person's avatar). The
-   card pads its rows by 8px above and below. */
-.facts { display: flex; flex-direction: column; padding: var(--space-8) 0; }
-.fact-row { display: flex; align-items: center; gap: var(--space-12); min-width: 0; padding: var(--space-8) var(--space-16); }
-.fact-label { flex: none; width: 104px; color: var(--color-fg-muted); font: var(--text-small-regular); }
-.fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); }
-/* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
-.fact-value > .button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
-/* The value of a property on which several objects differ, Mixed, is muted. */
-.fact-mixed { color: var(--color-fg-muted); }
-/* Kind=Person (.fact-row-person) is a person as the value: their 32px avatar, then their name in Body/Medium
-   over their email in Small/Regular muted (Account's Name). */
-.fact-row-person .fact-value { gap: var(--space-4) var(--space-8); }
-.fact-person { display: flex; flex-direction: column; min-width: 0; }
-.fact-person-name { color: var(--color-fg-default); font: var(--text-body-medium); }
-.fact-person-email { color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
-/* Kind=Code (.fact-row-code) is a value in Code small/Regular, which wraps: a slug, a branch, a SHA or an id. */
-.fact-row-code .fact-value { font: var(--text-code-small-regular); overflow-wrap: anywhere; }
-/* Kind=Who (.fact-row-who) is a principal as the value: their 20px avatar, then their name (an artifact's writer). */
-.fact-row-who .fact-value { gap: var(--space-4) var(--space-8); }
-
-/* Pattern/Agent at work: the agent that works on an issue, as a Card of Fact rows beside it and in the side panel: its
+/* Pattern/Agent at work: the agent that works on an issue, as a Card of Facts beside it and in the side panel: its
    24px avatar and its name in the header, with Pause or Resume (lib/agentatwork.js). */
 .agent-at-work .card-title > * { color: inherit; font: inherit; }
 

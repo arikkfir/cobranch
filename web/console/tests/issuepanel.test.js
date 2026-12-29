@@ -123,9 +123,9 @@ async function shown(numbers, permissions = ["issues.read", "issues.write"]) {
   await panel.show();
   return { panel, selection, names, el: panel.el };
 }
-// factsOf are what the panel's Fact rows say, by their label, and rowOf the row of one.
-const rowOf = (el, label) => all(el).find((x) => x.className === "fact-row" && x.children[0].textContent === label);
-const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className === "fact-row").map((row) => [row.children[0].textContent, row.children[1].textContent]));
+// factsOf are what the panel's Facts say, by their label, and rowOf the row of one.
+const rowOf = (el, label) => all(el).find((x) => x.className === "fact" && x.children[0].textContent === label);
+const factsOf = (el) => Object.fromEntries(all(el).filter((x) => x.className === "fact").map((row) => [row.children[0].textContent, row.children[1].textContent]));
 const menuItems = () => all(body).filter((x) => x.className === "menu-item");
 const pick = (word) => menuItems().find((x) => x.textContent === word).click();
 const buttonIn = (el) => all(el).find((x) => x.tagName === "BUTTON");

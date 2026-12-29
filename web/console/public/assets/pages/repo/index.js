@@ -14,7 +14,7 @@ import { reviewsWords } from "../../lib/reviewerdata.js";
 import { render } from "../../lib/router.js";
 import { config, me } from "../../lib/state.js";
 import { chooseFacet, facet, iconButton, link } from "../../lib/ui/actions.js";
-import { card, cardHeader, cardNote, emptyState, listOf, listRow } from "../../lib/ui/containers.js";
+import { card, cardHeader, cardNote, emptyState, fact, factsOf, listOf, listRow } from "../../lib/ui/containers.js";
 import { searchField } from "../../lib/ui/forms.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
 
@@ -163,21 +163,19 @@ function branchMeta(at, b) {
   return [plural(b.ahead, "commit") + " · updated " + fromNow(b.updatedAt), by, note ? " · " + note : ""];
 }
 
-// mergeCard is what a merge into main needs (Fact rows, until the Patterns page draws them): the annotations main's
+// mergeCard is what a merge into main needs: the annotations main's
 // /cobranch.yaml requires on a branch's head, the reviews, the merge queue's timeout, and
 // where to clone the repository from.
 export function mergeCard({ org, repo }, main) {
   const r = main.requirements;
-  const requires = r.annotations.length ? h("span", { class: "fact-row-pills" }, r.annotations.map((n) => pill(n)))
+  const requires = r.annotations.length ? r.annotations.map((n) => pill(n))
     : "Nothing besides the queue";
   const reviews = reviewsWords(r.reviews);
   const url = config.gitURL ? config.gitURL + "/" + org.slug + "/" + repo.slug + ".git" : config.gitSSHURL ? config.gitSSHURL + "/" + org.slug + "/" + repo.slug + ".git" : null;
-  return card({ title: "Merge into main" }, h("dl", { class: "fact-rows" }, factRow("Requires", requires), factRow("Reviews", reviews),
-      factRow("Queue", "Every merge, " + timeoutWords(r.mergeQueue.timeoutSeconds) + " timeout"),
-      url ? factRow("Clone", h("code", { class: "fact-row-mono", title: url }, url.replace(/^https?:\/\//, ""))) : null));
+  return card({ title: "Merge into main" }, factsOf(fact("Requires", requires), fact("Reviews", reviews),
+      fact("Queue", "Every merge, " + timeoutWords(r.mergeQueue.timeoutSeconds) + " timeout"),
+      url ? fact("Clone", url.replace(/^https?:\/\//, ""), { code: true }) : null));
 }
-// factRow is a label and its value, as a Fact row.
-const factRow = (label, value) => h("div", { class: "fact-row" }, h("dt", {}, label), h("dd", {}, value));
 
 // environmentsCard lists the environments the repository's branches deliver to, each its branch's name and how it
 // stands, with a link to Delivery. A merge queue candidate's

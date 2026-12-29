@@ -6,7 +6,7 @@ import { codeSpecimens } from "../lib/codespecimens.js";
 import { conversationSpecimens } from "../lib/conversationspecimens.js";
 import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
-import { agentStateWord, blockedByMark, progressMeter, propertyIcon } from "../lib/issues.js";
+import { agentStateWord, blockedByMark, progressMeter } from "../lib/issues.js";
 import { checkButton } from "../lib/menu.js";
 import { answerLine } from "../lib/plan.js";
 import { base } from "../lib/state.js";
@@ -16,7 +16,7 @@ import { subjectLine } from "../lib/subjectline.js";
 import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, chooseSegment, dangerButton, destructiveButton, facet, filterChip, ghostButton, iconButton, inverseButton, link, primaryButton, secondaryButton, segmentedControl,
   showBusy, softButton, tile, valueButton } from "../lib/ui/actions.js";
-import { card, cardBody, emptyState, notice, sectionTitle } from "../lib/ui/containers.js";
+import { card, cardBody, emptyState, fact, factsOf, notice, sectionTitle } from "../lib/ui/containers.js";
 import { dropLineClasses } from "../lib/ui/data.js";
 import { checkbox, copyField, dateField, editableWord, formField, groupField, option, optionsField, radio, searchField, select, selectBox, sentence, showError, showRefusal, switchControl, textArea,
   textField, wordPanel } from "../lib/ui/forms.js";
@@ -271,9 +271,8 @@ function surfaces() {
 
 // agentAtWork is the agent that works on an issue, whose plan waits for a yes.
 const agentAtWork = () => card({ lead: agentAvatar("Builder", { size: 24 }), title: "Builder", actions: ghostButton("Pause", { size: "xs", glyph: "pause" }), class: "agent-at-work" },
-  h("div", { class: "facts" }, [["State", agentStateWord("needs_you")], ["Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")],
-    ["Task", link("#41", "#")], ["Assigned", "12 minutes ago by Arik Kfir"]].map(([label, value]) =>
-    h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value)))));
+  factsOf(fact("State", agentStateWord("needs_you")), fact("Plan", h("span", {}, link("Version 1", "#", { inSentence: true }), ", waits for a yes")),
+    fact("Task", link("#41", "#")), fact("Assigned", "12 minutes ago by Arik Kfir")));
 
 // planAnswers are what became of a plan in each of its states: it waits, with its actions, then with what the viewer asks
 // for, then answered, replaced and closed.
@@ -292,7 +291,7 @@ function patterns() {
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
       ["an issue's key", ".issue-key-link"], ["an epic's icon", ".epic-icon"],
       ["Board/Cell", ".board-cell .board-cell-over"], ["Issue card", ".issue-card .issue-card-head .issue-card-title .issue-card-epic .issue-card-properties .issue-card-labels .issue-card-branch .issue-card-selected .issue-card-dragging"],
-      ["Drop line", "dropLineClasses"], ["Fact row", ".facts .fact-row .fact-label .fact-value .fact-mixed .fact-row-person .fact-person .fact-person-name .fact-person-email .fact-row-code .fact-row-who"],
+      ["Drop line", "dropLineClasses"],
       ["Swatch", ".swatches .swatch .is-chosen"], ["A branch beside what it brought", ".row-branch"], ["Pattern/Agent at work", ".agent-at-work"], ["Pattern/Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
       ["Pattern/Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
@@ -311,15 +310,6 @@ function patterns() {
       h("article", { class: "issue-card" }, h("div", { class: "issue-card-head" }, keyLink("KF-71")), h("span", { class: "issue-card-title" }, "Keep a passkey for each person"),
         h("div", { class: "issue-card-epic" }, icon("boxes"), subjectLine("Sign in with a passkey")))),
       h("div", { class: "board-cell board-cell-over" }, issueCard("KF-66", "Rotate a webhook's secret without losing an event", " issue-card-dragging"), issueCard("KF-67", "The card a dragged one would come after", " " + dropLineClasses.after))),
-    card({}, h("div", { class: "facts" },
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Status"), h("div", { class: "fact-value" }, valueButton([propertyIcon("status", "in_progress", 14), "In progress"], { size: "xs", menu: true }))),
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Priority"), h("div", { class: "fact-value" }, valueButton(h("span", { class: "fact-mixed" }, "Mixed"), { size: "xs", glyph: "ellipsis", menu: true }))),
-      h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, "Created"), h("div", { class: "fact-value" }, "Oct 27, 2026 by Arik Kfir")),
-      h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "Name"), h("div", { class: "fact-value" }, personAvatar("Noa Levi", { size: 32 }),
-        h("div", { class: "fact-person" }, h("span", { class: "fact-person-name" }, "Noa Levi"), h("span", { class: "fact-person-email" }, "noa@example.com")))),
-      h("div", { class: "fact-row fact-row-code" }, h("span", { class: "fact-label" }, "From task"), h("div", { class: "fact-value" }, "#16 · feature/push-worker")),
-      h("div", { class: "fact-row fact-row-who" }, h("span", { class: "fact-label" }, "Generated by"), h("div", { class: "fact-value" },
-        agentAvatar("Builder"), h("span", {}, "Builder"))))),
     h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
       h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
     agentAtWork(), card({}, cardBody(planAnswers())));

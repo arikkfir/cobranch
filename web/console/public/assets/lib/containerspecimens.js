@@ -5,8 +5,8 @@
 import { logo } from "./brand.js";
 import { icon } from "./icons.js";
 import { states } from "./specimens.js";
-import { destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, eventRow, eventsOf, listOf, listRow, notice, noticeWith, pageHeader, panel, panelSection, rowAside, sectionHeader } from "./ui/containers.js";
+import { destructiveButton, ghostButton, iconButton, primaryButton, secondaryButton, valueButton } from "./ui/actions.js";
+import { card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, eventRow, eventsOf, fact, factsOf, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, panel, panelSection, rowAside, sectionHeader } from "./ui/containers.js";
 import { agentAvatar, personAvatar, principal } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
@@ -53,12 +53,16 @@ export const containerSpecimens = (section) => [
       ["Outside a card", listOf(listRow({ title: "Acme", meta: "as Member, until Jan 1" }, secondaryButton("Accept")), { flush: true })],
       ["Events", card({ title: "Activity" }, eventsOf([eventRow(agentAvatar("Builder"), "Builder pushed 9f3c2e1 to feature/push-worker", said("2026-12-29T09:46:00Z", "14 minutes ago")),
         eventRow(personAvatar("Noa Levi"), "Noa Levi approved the plan", said("2026-12-29T08:00:00Z", "2 hours ago")), eventRow(null, "The first push made this branch", said("2026-12-28T10:00:00Z", "yesterday"))]))])),
+  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, and Mixed where several things differ.",
+    [["Fact", "factsOf() fact() mixedValue()"]],
+    states(["Default", card({}, factsOf(fact("Reviews", "1 approval"), fact("Namespace", "storefront-main", { code: true }), fact("Assignee", principal(personAvatar("Noa Levi"), "Noa Levi", { href: "#" })),
+      fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))])),
   section("Notices", "What a page, a card or a form says about itself, in the tone of what it says: an icon, one line or a title over its words, and what can be done about it at the end. Danger is an alert, and the others are read out when there is time. AI is an agent's own note, or Cobranch's where a model wrote for it, and leads with the agent's face where one speaks. A dismissible one ends in an x.",
     [["Notice", "notice() noticeWith() failure()"]],
     states(...Object.entries(lines).map(([tone, words]) => [toneNames[tone], notice(tone, null, words)]),
       ...Object.entries(titled).map(([tone, [title, words, action]]) => [toneNames[tone] + ", titled", notice(tone, title, words, action ? secondaryButton(action) : null)]),
       ["Dismissible", notice("danger", "Your theme wasn't saved", "It stays as you set it here; choose it again to retry.", iconButton("x", "Dismiss"))],
-      ["Led by a person", noticeWith({ tone: "info", lead: personAvatar("Maya Peretz", { size: 32 }), title: "Maya Peretz asked to join Acme", text: "maya@example.com, 2 hours ago" }, secondaryButton("Decline"), secondaryButton("Accept"))],
+      ["Led by a person", noticeWith({ tone: "info", lead: personAvatar("Maya Peretz", { size: 32 }), title: "Maya Peretz asked to join Acme", text: "maya@example.com, 2 hours ago" }, secondaryButton("Decline"), primaryButton("Accept"))],
       ["Led by an agent", noticeWith({ tone: "ai", lead: agentAvatar("Builder", { size: 32 }), title: "Builder’s plan waits for a yes",
         text: "Move the search’s index into a table of its own, in two branches. The plan binds Builder: for more, it posts a new one.", beneath: [primaryButton("Approve"), secondaryButton("Ask for changes")] })])),
   section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut, and a branch's name is in code type. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it.",

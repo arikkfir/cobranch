@@ -26,7 +26,7 @@ import { base, me } from "./state.js";
 import { issueIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
-import { card, cardHeader, cardNote, eventRow, eventsOf, listOf, listRow, notice, pageTitle, rowAside } from "./ui/containers.js";
+import { card, cardHeader, cardNote, eventRow, eventsOf, fact, listOf, listRow, notice, pageTitle, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
@@ -74,15 +74,12 @@ export function propertyValue(property, issue) {
 // propertyChoices are the values of the properties that take one of a few, each with its word.
 export const propertyChoices = { status: issueStatuses, priority: issuePriorities, estimate: issueEstimates };
 
-// factRow is a Fact row: a property's label, then its value.
-export const factRow = (label, ...value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value));
-
-// factMenu is a Fact row whose value is an XS Value button that opens a Menu of the items build(choose) returns;
+// factMenu is a Fact whose value is an XS Value button that opens a Menu of the items build(choose) returns;
 // choose(value, patch) closes it and saves patch with save, the button showing value saving meanwhile (showSaving).
 export function factMenu(label, value, build, save) {
   const button = valueButton(value, { size: "xs", menu: true, "aria-label": label + ": change it" });
   button.addEventListener("click", () => saving(button) || popover(button, "start", (close) => build((picked, patch) => { close(); showSaving(button, picked, save(patch)); })));
-  return factRow(label, button);
+  return fact(label, button);
 }
 
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
@@ -102,7 +99,7 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
 // saying how each is marked.
 export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, title: l.description, lead: labelPill(l), ...marks(l) }));
 
-// issueFacts are an issue's properties as Fact rows: its status, priority, estimate, assignee, the task its agent
+// issueFacts are an issue's properties as Facts: its status, priority, estimate, assignee, the task its agent
 // works on it in where no card of the agent's shows it (agentAtWork), labels, the epic it is in unless it is one itself, repository, and when and by whom it was created
 // and closed. Its status, priority, estimate, assignee, epic and repository lead with their icon, and so does an empty
 // one, which keeps the values in line. For a viewer with issues.write each of the first is an XS Value button that
@@ -114,7 +111,7 @@ export function issueFacts(page) {
   const { org, issue, can, choices, save } = page;
   const write = can("issues.write");
   // menu is a fact as a menu, or its value alone for a reader.
-  const menu = (label, value, build) => (write ? factMenu(label, value, build, save) : factRow(label, value));
+  const menu = (label, value, build) => (write ? factMenu(label, value, build, save) : fact(label, value));
   const listMenu = (label, property) => menu(label, propertyValue(property, issue), (choose) => choiceItems(property, propertyChoices[property], issue[property], choose));
   const { members, agents, repositories, labels, epics } = choices;
   const labelIDs = issue.labels.map((l) => l.id);
@@ -128,18 +125,18 @@ export function issueFacts(page) {
     listMenu("Priority", "priority"),
     listMenu("Estimate", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
-    !issue.drive && issue.task && taskAtWork[issue.task.state] ? factRow("Task", link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
-      statusWord(...taskAtWork[issue.task.state])) : null,
-    write && labels.length ? factRow("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
+    !issue.drive && issue.task && taskAtWork[issue.task.state] ? fact("Task", [link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
+      statusWord(...taskAtWork[issue.task.state])]) : null,
+    write && labels.length ? fact("Labels", checkButton({ choices: labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       save: (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.some((l) => l.id === id)), ...added.map((l) => l.id)] }),
       empty: "None", "aria-label": "Labels: change them" }))
       : menu("Labels", issue.labels.length ? issue.labels.map((l) => l.name).join(", ") : "None", () =>
         [h("a", { class: "menu-item", href: base + org.slug + "/issues/labels", "data-nav": "", role: "menuitem" }, h("span", {}, "No labels yet: make one"))]),
     issue.kind === "epic" ? null : menu("Epic", propertyValue("epic", issue), (choose) => epicItems(epics, issue.epic?.number ?? null, choose)),
     movable ? menu("Repository", repositoryValue, () => targets.map((r) => item(r.slug, r.id === issue.repository?.id, () => moveTo(r), propertyIcon("repository", r))))
-      : factRow("Repository", repositoryValue),
-    factRow("Created", [h("span", { title: whenExactly(issue.createdAt) }, createdLabel(issue.createdAt)), " by ", issue.createdBy ? principal(issue.createdBy, { org }) : "someone since gone"]),
-    issue.closedAt ? factRow("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt))) : null,
+      : fact("Repository", repositoryValue),
+    fact("Created", [h("span", { title: whenExactly(issue.createdAt) }, createdLabel(issue.createdAt)), " by ", issue.createdBy ? principal(issue.createdBy, { org }) : "someone since gone"]),
+    issue.closedAt ? fact("Closed", h("span", { title: whenExactly(issue.closedAt) }, when(issue.closedAt))) : null,
   ];
 }
 

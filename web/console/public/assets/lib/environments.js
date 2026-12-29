@@ -4,7 +4,7 @@ import { copyBranchName, copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { fact, healthWord, notesLog, releaseWord } from "./facts.js";
+import { healthWord, notesLog, releaseWord } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { readTagged } from "./live.js";
@@ -14,12 +14,12 @@ import { chartOf } from "./releases.js";
 import { render } from "./router.js";
 import { follows } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { card, cardFootnote, cardNote, cardSection, emptyState, listOf, listRow, rowAside } from "./ui/containers.js";
+import { card, cardFootnote, cardNote, cardSection, emptyState, fact, factsOf, listOf, listRow, rowAside } from "./ui/containers.js";
 import { actionsCell, actionsColumn, cell, cellLines, cellNothing, codeCell, mutedCell, table, tableBody, tableRow } from "./ui/data.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // An environment as the Figma file's Branch · Environment and Repository · Delivery screens draw it: its health and
-// how it stands as Status words, its facts as Fact rows, its objects in a table, and its deliveries, resyncs left out.
+// how it stands as Status words, its Facts, its objects in a table, and its deliveries, resyncs left out.
 
 // dryRunWord marks an environment in dry mode, and a delivery that ran in it: it observed its roots and applied nothing.
 export const dryRunWord = () => statusWord("info", "eye", "Dry run", { title: "Plans and compares, and applies nothing" });
@@ -179,10 +179,10 @@ const rendered = (r) => r.kind + " " + (!r.chart ? r.path : r.chart.name + " " +
 
 // facts are e's cluster, but to a visitor, its namespace, what its branch's head renders, when it is torn down, and,
 // in dry mode, that its deliveries apply nothing.
-const facts = (e, list, live, visitor) => h("div", { class: "facts environment-facts" },
+const facts = (e, list, live, visitor) => factsOf(
   visitor ? null : fact("Cluster", clusterName(e, "This installation’s cluster")),
-  fact("Namespace", e.namespace, true),
-  fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), e.renders.length > 0),
+  fact("Namespace", e.namespace, { code: true }),
+  fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), { code: e.renders.length > 0 }),
   fact("Torn down", tornDown(e, list, live)),
   e.dryRun ? fact("Mode", "Dry run: deliveries plan and compare, and apply nothing") : null);
 
@@ -247,7 +247,7 @@ function deliveryRow({ path, at, can, fail }, e, d, live) {
     } }) : null;
   return listRow({ lead: statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")), line: true,
     title: h("a", { href: at.delivery(d.environmentID, d.number), "data-nav": "", title: "Open #" + d.number + ": its roots and their logs" }, "#" + d.number), code: true, meta: what, metaTitle: d.subject },
-  d.dryRun ? dryRunWord() : null, rowAside(aside, { class: danger ? "environment-failed" : null, title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }), start);
+  d.dryRun ? dryRunWord() : null, rowAside(aside, { class: danger ? "delivery-failed" : null, title: whenExactly(d.endedAt || d.startedAt || d.queuedAt) }), start);
 }
 
 // deliveriesList is e's deliveries of commits and teardowns, newest first, with a button that lists older ones; the

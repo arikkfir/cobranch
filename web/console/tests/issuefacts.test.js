@@ -61,7 +61,7 @@ const choices = { members: [{ userID: "u1", displayName: "Alice" }], agents: [],
 const org = { id: "o1", slug: "acme" };
 const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null,
   repository: null, labels: [], createdAt: "2026-12-01T10:00:00Z", version: 1 };
-// factsOf are the issue's Fact rows by their label, for a viewer who holds permissions.
+// factsOf are the issue's Facts by their label, for a viewer who holds permissions.
 const factsOf = (permissions, changes = {}, { repositories = choices.repositories } = {}) => {
   const saved = [];
   const shown = { ...issue, ...changes };

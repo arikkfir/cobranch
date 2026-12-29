@@ -7,7 +7,7 @@ import { messageNodes } from "./chat.js";
 import { markCode } from "./codemarks.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { ago, plural, separated, shownTask } from "./format.js";
+import { ago, plural, separated, shownTask, whenExactly } from "./format.js";
 import { drawAgain, followLists, readTagged } from "./live.js";
 import { dollars, providerName } from "./modeldata.js";
 import { opensCard, principal, principalFace } from "./principal.js";
@@ -15,7 +15,7 @@ import { go } from "./router.js";
 import { remember } from "./sidebar.js";
 import { base, me, roles } from "./state.js";
 import { aiButton, link, secondaryButton } from "./ui/actions.js";
-import { card, emptyState, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
+import { card, emptyState, eventRow, eventsOf, fact, factsOf, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { cell, cellLed, cellLines, cellNothing, codeCell } from "./ui/data.js";
 import { checkbox, formField, groupField, option, optionsField, select, selectBox, showChoices, textArea, textField } from "./ui/forms.js";
@@ -244,26 +244,21 @@ function taskCards(org, a, can, tasks, working, refresh) {
   ];
 }
 
-// fact is one of a card's facts (Fact row): its label and its value, Kind=Code when the value is code (a slug, a
-// branch, a secret's name).
-export const fact = (label, value, code) => h("div", { class: "fact-row" + (code ? " fact-row-code" : "") },
-  h("span", { class: "fact-label" }, label), h("div", { class: "fact-value" }, value));
-
 // factsCard is what agent a runs on and as: a repository's agent's repository, its model, a repository's agent's image
 // and the permissions it declares, the secret its provider's key is in, the secrets its tasks receive, its standing
 // instructions, whom it acts as, its cap, and what it spent this month.
 function factsCard(a, providers, report) {
   const provider = providers.find((p) => p.name === a.provider);
-  const key = !provider ? "–" : provider.broken ? h("span", { class: "fact-row-danger" }, "Its key is gone") : provider.secretName || "A secret you don't manage";
+  const key = !provider ? "–" : provider.broken ? statusWord("danger", "circle-alert", "Its key is gone") : provider.secretName || "A secret you don't manage";
   const secrets = Object.keys(a.secrets);
   const month = report && report.agents.find((s) => s.agent.id === a.id);
   const spentNow = month ? micros(month.spentUSD) : 0;
   const thisMonth = usd(spentNow) + (month && month.tasks ? " over " + plural(month.tasks, "task") : " · no tasks");
-  const declared = a.repositoryID ? [fact("Image", a.image || "The installation's", !!a.image),
-    fact("Permissions", a.permissions.length ? a.permissions.join(", ") : "None", a.permissions.length > 0)] : [];
-  return card({ title: "Agent" }, h("div", { class: "agent-facts" }, a.repositoryID ? fact("Repository", a.repositorySlug, true) : "",
-    fact("Model", a.model || (a.retiredAt ? "None while retired" : "Not set"), !!a.model), ...declared, fact("Provider key", key, !!provider && !provider.broken && !!provider.secretName),
-    fact("Secrets", secrets.length ? secrets.join(", ") : "None", secrets.length > 0), fact("Instructions", h("span", { class: "fact-row-clamp" }, a.instructions || "None")),
+  const declared = a.repositoryID ? [fact("Image", a.image || "The installation's", { code: !!a.image }),
+    fact("Permissions", a.permissions.length ? a.permissions.join(", ") : "None", { code: a.permissions.length > 0 })] : [];
+  return card({ title: "Agent" }, factsOf(a.repositoryID ? fact("Repository", a.repositorySlug, { code: true }) : null,
+    fact("Model", a.model || (a.retiredAt ? "None while retired" : "Not set"), { code: !!a.model }), ...declared, fact("Provider key", key, { code: !!provider && !provider.broken && !!provider.secretName }),
+    fact("Secrets", secrets.length ? secrets.join(", ") : "None", { code: secrets.length > 0 }), fact("Instructions", h("div", { class: "agent-instructions" }, a.instructions || "None")),
     fact("Acts as", "Whoever assigned the task; never more than them."),
     fact("Spend cap", a.cap ? dollars(a.cap) + " a task" : a.model || a.retiredAt ? "None" : "None until a model is set"),
     fact("This month", report ? thisMonth : "–")));
@@ -278,8 +273,8 @@ function activityCard(a, tasks) {
     : eventParts(e, true, principal);
   const said = (html) => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
   const title = (e) => rendered(e) ? verbs[e.kind] + " #" + e.task.number + ": " + said(e.task.summaryHTML) : eventText(e, true);
-  const event = (e) => messageBody(parts(e), { small: true, class: "fact-row-clamp", title: title(e) });
-  return card({ title: "Activity" }, latest.length ? h("div", { class: "agent-facts agent-activity" }, latest.map((e) => fact(ago(e.at), event(e))))
+  const event = (e) => messageBody(parts(e), { small: true, class: "agent-event", title: title(e) });
+  return card({ title: "Activity" }, latest.length ? eventsOf(latest.map((e) => eventRow(null, event(e), { at: e.at, words: ago(e.at), exactly: whenExactly(e.at) })))
     : emptyState("activity", "No activity yet", a.name + " has not run a task."));
 }
 

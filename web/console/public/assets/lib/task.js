@@ -5,7 +5,7 @@
 
 import { api } from "./api.js";
 import { ansiLines } from "./ansi.js";
-import { activeTask, agentPage, dollars, fact, micros, taskWord } from "./agent.js";
+import { activeTask, agentPage, dollars, micros, taskWord } from "./agent.js";
 import { messageNodes } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { ask } from "./dialog.js";
@@ -22,7 +22,7 @@ import { followStream } from "./stream.js";
 import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 import { dangerButton, ghostButton, link, secondaryButton } from "./ui/actions.js";
 import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
-import { card, cardHeader, emptyState, notice, pageHeader } from "./ui/containers.js";
+import { card, cardHeader, emptyState, fact, factsOf, notice, pageHeader } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 import { limitTone, meter } from "./ui/data.js";
 import { statusWord } from "./ui/status.js";
@@ -137,13 +137,13 @@ function factsCard(org, t) {
   const links = t.repositorySlug ? repoLinks(org, { slug: t.repositorySlug }) : null;
   const rows = [fact("Agent", principal(t.agent, { agent: true, org })), fact("Kind", kindOf(t))];
   const run = runOf(org, t);
-  if (run) rows.push(fact("Run", link((t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run, run, { "data-nav": "" }), true));
+  if (run) rows.push(fact("Run", link((t.assignedBy ? t.assignedBy.displayName + " " : "") + "#" + t.run, run, { "data-nav": "" }), { code: true }));
   else if (links && t.branch) rows.push(fact("Branch", [links.branchIcon({ name: t.branch }), link(t.branch, links.branchPage(t.branch), { "data-nav": "", title: t.repositorySlug + " " + t.branch }),
-    copyBranchName(t.branch)], true));
-  else if (links) rows.push(fact("Repository", link(t.repositorySlug, base + org.slug + "/" + t.repositorySlug, { "data-nav": "" }), true));
+    copyBranchName(t.branch)], { code: true }));
+  else if (links) rows.push(fact("Repository", link(t.repositorySlug, base + org.slug + "/" + t.repositorySlug, { "data-nav": "" }), { code: true }));
   rows.push(fact("Assigned by", t.assignedBy ? assigner(t) : "Someone since gone"));
   rows.push(t.startedAt ? fact("Started", moment(t.startedAt)) : fact("Queued", moment(t.createdAt)));
-  return card({ title: "Task" }, h("div", { class: "agent-facts" }, rows));
+  return card({ title: "Task" }, factsOf(rows));
 }
 
 // spendCard is what t spent (Spend): against its agent's cap on a Meter, warning from 80% of it and danger once
@@ -151,12 +151,11 @@ function factsCard(org, t) {
 // cache, and those it wrote, and the tools it called and the turns it took, which only its transcript's readers know.
 export function spendCard(t, turns, calls) {
   const share = t.cap ? micros(t.spentUSD) / micros(t.cap) : null;
-  const row = (key, value) => h("div", { class: "task-spend-row" }, h("dt", {}, key), h("dd", {}, value));
   const count = (n) => n === null ? "–" : n.toLocaleString("en-US");
   return card({ title: "Spend" }, h("div", { class: "task-spend" }, meter("Spend", dollars(t.spentUSD), t.cap ? " of " + dollars(t.cap) : ", without a cap", share, { tone: limitTone(share, "ai") })),
-    h("dl", { class: "task-spend-facts" }, row("Input tokens", count(t.inputTokens)), row("Read from the cache", count(t.cacheReadTokens)),
-      row("Written to the cache", count(t.cacheWriteTokens)), row("Output tokens", count(t.outputTokens)),
-      row("Tool calls", count(calls)), row("Turns", count(turns))));
+    factsOf(fact("Input tokens", count(t.inputTokens), { code: true }), fact("Read from the cache", count(t.cacheReadTokens), { code: true }),
+      fact("Written to the cache", count(t.cacheWriteTokens), { code: true }), fact("Output tokens", count(t.outputTokens), { code: true }),
+      fact("Tool calls", count(calls), { code: true }), fact("Turns", count(turns), { code: true })));
 }
 
 // transcriptCard is t's transcript (Transcript), which reads as a terminal: what the model thought, the commands its

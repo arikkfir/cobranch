@@ -4,7 +4,7 @@ import { app, h } from "../lib/dom.js";
 import { leave } from "../lib/pane.js";
 import { base, config, me, orgs } from "../lib/state.js";
 import { primaryButton, secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
-import { card, failure, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
+import { card, fact, factsOf, failure, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
 import { checkbox, option, radio } from "../lib/ui/forms.js";
 import { personAvatar } from "../lib/ui/people.js";
 import { showSignIn } from "./sign-in.js";
@@ -53,14 +53,6 @@ function showCantAsk(code, clientID) {
     h("div", { class: "consent-actions" }, secondaryButton("Go to Cobranch", { size: "l", href: base, "data-nav": "" })));
 }
 
-// fact is a Fact row of the app's card: a label and its value.
-const fact = (label, value) => h("div", { class: "fact-row" }, h("span", { class: "fact-label" }, label), h("span", { class: "fact-value" }, value));
-
-// whoFact is the Fact row of the viewer the app would act as: their avatar, name and email.
-const whoFact = () => h("div", { class: "fact-row fact-row-person" }, h("span", { class: "fact-label" }, "As"),
-  h("div", { class: "fact-value" }, personAvatar(me.displayName, { size: 32 }), h("div", { class: "fact-person" },
-    h("span", { class: "fact-person-name" }, me.displayName), me.emails && me.emails.length ? h("span", { class: "fact-person-email" }, me.emails[0].email) : null)));
-
 // showConsent asks the viewer about the request the token names: the app, and what it may do where.
 function showConsent(token, request) {
   const name = request.client.name;
@@ -107,7 +99,8 @@ function showConsent(token, request) {
   deny.addEventListener("click", () => send(false));
   allow.addEventListener("click", () => send(true));
   showScreen(pageHeader({ title: name + " wants to act as you", description: "If you allow it, " + name + " uses Cobranch as you, within what you choose below." }),
-    card({}, fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), whoFact()),
+    card({}, factsOf(fact("App", name), fact("From", appHost(request.client.id)), fact("Sends you to", sendsTo(request.redirectURI)), fact("As", [personAvatar(me.displayName), me.displayName]),
+      me.emails && me.emails.length ? fact("Email", me.emails[0].email) : null)),
     onThisComputer(request.redirectURI) ? notice("warning", null, name + " gets your approval on this computer. Allow it only if you started it here just now.") : null,
     error.el, form, h("div", { class: "consent-actions consent-answer" }, deny, allow),
     h("p", { class: "consent-note" }, "You can end its access at any time in your account, under Connected apps."));

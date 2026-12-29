@@ -92,6 +92,19 @@
 .event-words { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 
+/* Fact: one property of a card's thing. The names of a card's facts share a column, 104px or as wide as the widest, and a
+   value wraps beside its own. */
+.facts { display: grid; grid-template-columns: minmax(104px, max-content) minmax(0, 1fr); column-gap: var(--space-12); margin: 0; padding: var(--space-8) var(--space-16); }
+.card-header + .facts, .card-section + .facts { padding-top: 0; }
+.fact { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: var(--space-6) 0; }
+.fact-label { color: var(--color-fg-subtle); font: var(--text-caption-semibold); }
+.fact-value { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-small-regular); overflow-wrap: anywhere; }
+/* A name in code keeps its icon and its copy button beside it, and breaks before they do. */
+.fact-code { flex-wrap: nowrap; column-gap: var(--space-4); font: var(--text-code-small-regular); }
+.fact-mixed { color: var(--color-fg-muted); }
+/* A long value, such as an epic's subject, wraps beside its icon, and its button grows with it. */
+.fact-value > button { justify-content: flex-start; height: auto; min-height: var(--size-control-xs); padding-block: var(--space-4); border-radius: var(--radius-2xl); text-align: left; white-space: normal; overflow-wrap: anywhere; }
+
 /* Notice: what a page, a card or a form says about itself, on the tint of what it says, with what can be done about it at
    the end, or under it where there is no room beside. Neutral's words are muted, and AI is what an agent says. */
 .notice-neutral { --notice-ground: var(--color-bg-sunken); --notice-glyph: var(--color-fg-subtle); --notice-title: var(--color-fg-default); }

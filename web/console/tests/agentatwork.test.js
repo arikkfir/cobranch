@@ -67,7 +67,7 @@ test("the agent's card says where it stands", async (t) => {
   for (const c of cases) {
     await t.test(c.name, () => {
       const card = agentAtWork(pageOf(directs), c.drive);
-      const facts = Object.fromEntries(all(card).filter((x) => x.className === "fact-row").map((row) => row.children.map(textOf)));
+      const facts = Object.fromEntries(all(card).filter((x) => x.className === "fact").map((row) => row.children.map(textOf)));
       const { Assigned: assigned, ...rest } = facts;
       assert.match(assigned, / by Dana$/);
       assert.deepEqual(Object.keys(rest), Object.keys(c.want));
