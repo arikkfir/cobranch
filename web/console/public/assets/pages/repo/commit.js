@@ -1,4 +1,4 @@
-import { annotationStatuses } from "../../lib/annotations.js";
+import { annotationStatuses, askToDeleteAnnotation, mayDeleteAnnotation } from "../../lib/annotations.js";
 import { plainText } from "../../lib/ansi.js";
 import { api, apiPage } from "../../lib/api.js";
 import { copyBranchName } from "../../lib/code.js";
@@ -12,8 +12,6 @@ import { popover } from "../../lib/menu.js";
 import { visiting } from "../../lib/organization.js";
 import { author, principal } from "../../lib/principal.js";
 import { commitReviews } from "../../lib/reviews.js";
-import { render } from "../../lib/router.js";
-import { me } from "../../lib/state.js";
 import { link, secondaryButton } from "../../lib/ui/actions.js";
 import { emptyCard } from "../../lib/ui/containers.js";
 import { pill, statusWord } from "../../lib/ui/status.js";
@@ -44,7 +42,7 @@ async function repositoryCommit(org, path, at, sha, can, fail, follow) {
   }
   const [first, ...rest] = c.message.split("\n");
   const body = rest.filter((line) => !coAuthor.test(line)).join("\n").trim();
-  const jobs = commitJobs(path, at, c, can, fail);
+  const jobs = commitJobs(path, at, c, can);
   const header = h("header", { class: "commit-header" },
     h("div", { class: "commit-title-line" }, h("h1", { class: "commit-title" }, first || "(no message)"),
       secondaryButton("Browse files", { glyph: "folder", href: at.tree(c.sha, ""), "data-nav": "" }), shaButton(c.sha)),
@@ -110,20 +108,16 @@ const annotationWords = { pending: "pending", in_progress: "running", failed: "f
 // commitJobs is the line of a commit's annotations, each a status word whose menu opens its details and deletes it for a
 // viewer who may (its principal with annotations.write, anyone with annotations.delete_any), then the jobs that ran
 // on it, once counted; with neither, it hides. It answers the line and the promise of its count, which never rejects.
-function commitJobs(path, at, c, can, fail) {
-  const deletable = (a) => can("annotations.delete_any") || (can("annotations.write") && a.principal && a.principal.id === me.id);
-  // It deletes the version it shows: one changed meanwhile is refused, saying so.
-  const remove = (a) => api("DELETE", path + "/commits/" + c.sha + "/annotations/" + encodeURIComponent(a.name), undefined, { "If-Match": `"${a.version}"` })
-    .then(render).catch(fail);
+function commitJobs(path, at, c, can) {
   const annotationWord = (a) => {
     const s = annotationStatuses[a.status];
     const label = a.name + " " + annotationWords[a.status];
     const title = (a.summary ? plainText(a.summary) + " · " : "") + (a.principal ? "Set by " + a.principal.displayName : "Set by a principal since gone");
-    if (!a.link && !deletable(a)) return statusWord(s.tone, s.icon, label, { title });
+    if (!a.link && !mayDeleteAnnotation(a, can)) return statusWord(s.tone, s.icon, label, { title });
     const button = statusWord(s.tone, s.icon, label, { title, "aria-haspopup": "menu", onclick: () => popover(button, "start", (close) => [
       a.link ? h("a", { class: "menu-item", href: a.link, target: "_blank", rel: "noopener noreferrer", role: "menuitem", onclick: close }, icon("link"), h("span", {}, "Open " + a.name)) : null,
-      deletable(a) ? h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem",
-        onclick: () => { close(); if (confirm("Delete annotation " + a.name + " of " + shortSHA(c.sha) + "?")) remove(a); } }, icon("trash-2"), h("span", {}, "Delete annotation")) : null])
+      mayDeleteAnnotation(a, can) ? h("button", { class: "menu-item menu-item-danger", type: "button", role: "menuitem",
+        onclick: () => { close(); askToDeleteAnnotation(path, c, a); } }, icon("trash-2"), h("span", {}, "Delete annotation")) : null])
       ?.classList.add("commit-annotation-menu") });
     return button;
   };

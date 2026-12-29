@@ -1,7 +1,8 @@
 import { plainText } from "./ansi.js";
 import { api } from "./api.js";
+import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { commitLink, whenExactly } from "./format.js";
+import { commitLink, shortSHA, whenExactly } from "./format.js";
 import { principalFace } from "./principal.js";
 import { render } from "./router.js";
 import { me } from "./state.js";
@@ -36,20 +37,25 @@ function annotationLink(a, pageOf) {
   return page ? { href: page } : a.link ? { href: a.link, external: true } : {};
 }
 
+// mayDeleteAnnotation is whether the viewer may delete a, an annotation: the principal that set it, or whoever may delete
+// any.
+export const mayDeleteAnnotation = (a, can) => can("annotations.delete_any") || (can("annotations.write") && !!a.principal && a.principal.id === me.id);
+
+// askToDeleteAnnotation asks before it deletes a, an annotation of commit c of the repository at path, at the version
+// shown: one changed meanwhile is refused, and the question says so.
+export const askToDeleteAnnotation = (path, c, a) => ask("Delete " + a.name + " of " + shortSHA(c.sha) + "?", "The commit loses it for everyone, and a branch that requires it is Blocked until it is set again.", "Delete annotation",
+  () => api("DELETE", path + "/commits/" + c.sha + "/annotations/" + encodeURIComponent(a.name), undefined, { "If-Match": `"${a.version}"` }).then(render));
+
 // commitAnnotations is the card of a commit's annotations: each its status, its name,
 // linking to its page (annotationLink), its summary, the principal that set it and how long its run took, and Delete
 // for a viewer who may. Its SHA links the commit's page through at.commit, away from that page.
-export function commitAnnotations(path, c, can, fail, { pageOf = () => null, at = null } = {}) {
-  const deletable = (a) => can("annotations.delete_any") || (can("annotations.write") && a.principal && a.principal.id === me.id);
-  // It deletes the version it shows: one changed meanwhile is refused, saying so.
-  const remove = (a) => api("DELETE", path + "/commits/" + c.sha + "/annotations/" + encodeURIComponent(a.name), undefined, { "If-Match": `"${a.version}"` })
-    .then(render).catch(fail);
+export function commitAnnotations(path, c, can, { pageOf = () => null, at = null } = {}) {
   const row = (a) => {
     const s = annotationStatuses[a.status];
     return listRow({ lead: statusIcon(s.tone, s.icon, s.word), title: a.name, ...annotationLink(a, pageOf), meta: plainText(a.summary), line: true },
       a.principal ? principalFace(a.principal) : null,
       rowAside(took(a), { title: (a.principal ? a.principal.displayName : "A principal since gone") + " · started " + whenExactly(a.startedAt) }),
-      deletable(a) ? iconButton("trash-2", "Delete " + a.name, { onclick: () => confirm("Delete annotation " + a.name + " of " + c.sha.slice(0, 7) + "?") && remove(a) }) : null);
+      mayDeleteAnnotation(a, can) ? iconButton("trash-2", "Delete " + a.name, { onclick: () => askToDeleteAnnotation(path, c, a) }) : null);
   };
   return card({ title: "Annotations", meta: ["on ", h("code", {}, commitLink(at, c.sha))], id: "annotations" }, c.annotations.length ? listOf(c.annotations.map(row))
     : cardNote("None yet. Principals holding annotations.write set them through the API, such as a CI system's verdict on this commit."));

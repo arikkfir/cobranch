@@ -109,7 +109,7 @@ async function tabContent(ctx, b, tab, envs) {
     ctx.follow(envs.path, tag);
     return environmentsOf(ctx, b, data.environments);
   }
-  const annotations = b.commit ? commitAnnotations(path, b.commit, can, fail, { pageOf: await annotationPages(ctx, b, envs), at }) : null;
+  const annotations = b.commit ? commitAnnotations(path, b.commit, can, { pageOf: await annotationPages(ctx, b, envs), at }) : null;
   if (!b.status) return [await recentCommits(ctx, b), mergeCard(ctx, b), annotations];
   return [descriptionCard(path, b, can, true, render), b.status === "merged" ? null : await branchCommits(ctx, b), annotations, reviewersCard(ctx, b),
     b.commit ? commitReviews(path, b.commit, can, fail, { drafting: reviewDrafting(path, b, can), at }) : null];
