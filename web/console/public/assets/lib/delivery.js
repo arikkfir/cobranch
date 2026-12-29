@@ -1,4 +1,4 @@
-import { ansiLines, ansiReader, plainText } from "./ansi.js";
+import { plainText } from "./ansi.js";
 import { api, apiPage } from "./api.js";
 import { copyBranchName } from "./code.js";
 import { h, replaceKeepingScroll } from "./dom.js";
@@ -7,20 +7,19 @@ import { rootCard } from "./deliveryroots.js";
 import { awaitedRuns, busyDelivery, rootWaitNote, waitParts, waitReason } from "./deliverywaits.js";
 import { deliveryGlyphs, deliveryLeft, deliveryWaitedThenRan, dryRunWord, ended, sha, tagLink, took, tries, wouldChange } from "./environments.js";
 import { icon } from "./icons.js";
-import { newLines, shownLog } from "./livelog.js";
+import { shownLog } from "./livelog.js";
+import { addLogLines, logHeader, numberedLog, streamedLog } from "./logview.js";
 import { candidateFor } from "./mergequeue.js";
-import { readsEnd } from "./place.js";
 import { principal } from "./principal.js";
 import { render } from "./router.js";
 import { candidateParts, duration, ratesLine } from "./runs.js";
-import { showEnd } from "./scroll.js";
 import { config, follows } from "./state.js";
 import { followStream } from "./stream.js";
-import { ghostButton, link } from "./ui/actions.js";
-import { logBlock, logLine, logNote } from "./ui/code.js";
-import { card, cardHeader, emptyCard, notice } from "./ui/containers.js";
+import { link } from "./ui/actions.js";
+import { logBlock, logNote } from "./ui/code.js";
+import { card, emptyCard, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
-import { pill, statusWord } from "./ui/status.js";
+import { pill } from "./ui/status.js";
 
 // A delivery's page (Delivery · Dry run, Delivery · Root failed): what it delivered and how it went, and its roots
 // beside the selected one's card, made for its kind (lib/deliveryroots.js), and its log.
@@ -263,7 +262,7 @@ function rootStop(r, selected, open) {
     href: "?root=" + encodeURIComponent(r.name), onclick: (e) => { e.preventDefault(); open(); } };
 }
 
-// rootLog is the card of a root's log (Log line): its header, and each line with its number. It shows the log of the
+// rootLog is the card of a root's log (lib/logview.js), its lines numbered. It shows the log of the
 // root's own container, or, when that logged nothing, of the last before it that did, which says why the root never
 // reached its own (shownLog). While the stream fills the logs (view.live), the card holds the log the stream fills,
 // and view.shown keeps it.
@@ -275,23 +274,19 @@ function rootLog(path, view, r) {
     return card({}, rootLogHeader(path, d, r, log, true), log ? log.el : logBlock(logNote(noLog(view, r, log))));
   }
   const log = shownLog(Array.isArray(logs) ? logs.filter((l) => l.root === r.name) : [], (l) => Boolean(l.text));
-  return card({}, rootLogHeader(path, d, r, log, false), logBlock(log && log.text ? logLines(log.text) : logNote(noLog(view, r, log))));
+  return card({}, rootLogHeader(path, d, r, log, false), log && log.text ? numberedLog(log.text) : logBlock(logNote(noLog(view, r, log))));
 }
 
 // rootLogHeader is the header of a root's log card: the root's name, the container the log is of and how long the
 // root ran, Live while it's read from the running pod, and Raw, which opens it as text, once it has text. A log the
 // stream fills is live while its root runs or applies.
 function rootLogHeader(path, d, r, log, streamed) {
-  const raw = log ? config.restURL + "/v1" + path + "/deliveries/" + d.number + "/logs/" + encodeURIComponent(r.name) + "/" + encodeURIComponent(log.container) : null;
   const meta = [log ? log.container : null, r.startedAt ? duration(r) : null].filter(Boolean).join(" · ");
   const live = streamed ? r.state === "running" || r.state === "applying" : Boolean(log && log.live);
-  const hasText = streamed ? Boolean(log && log.count) : Boolean(log && log.text);
-  return cardHeader({ title: rootName(r), meta, actions: [live ? statusWord("info", "activity", "Live") : null,
-    hasText ? ghostButton("Raw", { size: "xs", href: raw, target: "_blank", rel: "noopener", title: "Open " + rootName(r) + "'s log as text" }) : null] });
+  const hasText = Boolean(log && (streamed ? log.count : log.text));
+  return logHeader(rootName(r), meta, live,
+    hasText ? config.restURL + "/v1" + path + "/deliveries/" + d.number + "/logs/" + encodeURIComponent(r.name) + "/" + encodeURIComponent(log.container) : null);
 }
-
-// logLines are a log's lines, numbered, each as its ANSI codes style it.
-const logLines = (text) => ansiLines(text.replace(/\n$/, "")).map((runs, i) => logLine(i + 1, runs));
 
 // noLog says why a root shows no log.
 function noLog(view, r, log) {
@@ -311,20 +306,12 @@ function noLog(view, r, log) {
 // stream sent none of r's.
 const liveRootLog = (live, r) => shownLog([...live.values()].filter((l) => l.root === r.name), (l) => l.count > 0);
 
-// addRootLines adds a root's log's new lines, as the stream sends them, to the end of the log, which draws nothing
-// again. The logs the stream fills are kept in live by root and container: each one's element, which keeps its lines,
-// how many it holds, and its colours' state. A line the log already holds is left out. A viewer at the bottom of the
-// page stays there, and one who scrolled up stays where they are.
+// addRootLines adds a root's log's new lines, as the stream sends them, to the log that live keeps of its root and
+// container, which it makes when live holds none yet.
 export function addRootLines(live, lines) {
   const name = lines.root + "/" + lines.container;
-  if (!live.has(name)) live.set(name, { root: lines.root, container: lines.container, el: logBlock(), count: 0, read: ansiReader() });
-  const log = live.get(name);
-  const { texts } = newLines(log.count, lines);
-  if (!texts.length) return;
-  const atEnd = log.el.isConnected && readsEnd();
-  log.el.append(...log.read(texts.join("\n")).map((runs, i) => logLine(log.count + i + 1, runs)));
-  log.count += texts.length;
-  if (atEnd) showEnd();
+  if (!live.has(name)) live.set(name, { root: lines.root, container: lines.container, ...streamedLog() });
+  addLogLines(live.get(name), lines);
 }
 
 // followDelivery follows a delivery that hasn't ended through its stream (lib/stream.js), while its page shows. The
