@@ -19,7 +19,7 @@ Our designs are MDX pages, and the Console used to show each one as its source. 
 - **An `.mdx` file opens on its Preview**, with Source beside it, as a Markdown file does. A link to lines of the file opens its Source.
 - **The page's title is its heading.** The title comes from the page's frontmatter.
 - **The page's own components run.** A design imports `Flow` and `Sequence` from `./components`, and they draw its diagrams.
-- **Starlight's components show as the Console's.** A Badge is a Pill, an Aside is a Notice, and a Card is a Card. Steps are Steps, and Tabs are a Tab bar whose tabs switch.
+- **Starlight's components show as the Console's.** A Badge is a Pill, an Aside is a Notice, and a Card is a Card. Steps are Steps, and Tabs are Facets that switch.
 - **The page follows the Console's theme.** Its frame carries the theme the Console draws, light or dark, whether the person chose it or follows the system's. So the page's own rules for a theme apply, as on the docs site.
 - **The Preview says Rendering…** until the page shows. A design page takes 0.2 to 0.6 seconds. When a push draws the page again, the page shown stays until the new one is rendered ([live pages](./console.mdx#live-pages)).
 - **In Figma:** File · MDX, its Dark, Can't be shown, its Dark, and Rendering, on the [design system](./design-system.mdx)'s Screens page.
@@ -89,7 +89,7 @@ A changed `.mdx` file in a diff (a commit's, a branch's Files changed, an archiv
 | Frontmatter `title`                                            | As the page's heading                                                     |
 | `mermaid` blocks                                               | Drawn, as in a Markdown file ([Mermaid diagrams](./mermaid-diagrams.mdx)) |
 | Starlight's Badge, Aside, Card, LinkCard and CardGrid          | As the Console's Pill, Notice and Card                                    |
-| Starlight's Steps, Tabs and TabItem                            | As the Console's Steps and Tab bar                                        |
+| Starlight's Steps, Tabs and TabItem                            | As the Console's Steps and Facets                                         |
 | Starlight's other components                                   | Only what they hold                                                       |
 | Its repository's `.js`, `.mjs`, `.mdx` and `.md` files         | Run, or rendered where the page puts them                                 |
 | Its repository's `.css`, `.json` and image files               | Applied to the page, read as data, or shown                               |

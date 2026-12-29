@@ -2,8 +2,7 @@ import { readAgents } from "./agents.js";
 import { api } from "./api.js";
 import { consolePages, orgPages } from "./assets.js";
 import { privateSubject } from "./chat.js";
-import { h } from "./dom.js";
-import { frame, frameAddress, pageHeading, showPanel } from "./layout.js";
+import { frame, frameAddress, showPanel } from "./layout.js";
 import { showNothing } from "./pagefailure.js";
 import { leavePreview, previewing } from "./preview.js";
 import { showRepository } from "./repository.js";
@@ -80,25 +79,11 @@ export function subjectOf(m, ctx, fallback) {
 // viewer's own, private to them.
 const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, false, "/orgs/" + org.slug + "/conversation", can);
 
-// tabsOf is the tabs of an organization page that has pages under it, or that is under another (its nav's under): the
-// parent's, labelled by its nav's tab or its label, then those under it, in order of their nav; null for a page with
-// none.
-function tabsOf(org, can, part, m) {
-  const parent = m.nav && m.nav.under ? m.nav.under : part;
-  const allowed = (p) => !p.allowed || p.allowed(can, "", org);
-  const under = [...orgPages].filter(([, p]) => p.nav && p.nav.under === parent && allowed(p)).sort(([, a], [, b]) => a.nav.order - b.nav.order);
-  const top = orgPages.get(parent);
-  if (!under.length || !top || !top.nav) return null;
-  const tab = ([p, t]) => h("a", { class: "tab", href: base + org.slug + (p ? "/" + p : ""), "data-nav": "", "aria-current": p === part ? "page" : null }, t.nav.tab || t.nav.label);
-  return { title: top.nav.label, description: top.nav.description, tabs: [tab([parent, top]), ...under.map(tab)] };
-}
-
 // An organization's pages, each a module of pages/org/ (its home index.js), and its repositories' pages, in the app
 // shell (lib/layout.js). A page's module draws it into main from its default export, given the organization, main,
 // can, the route's part after its own (sub) and the parts after that (rest); its nav makes it a place of the island
 // ({ label, order, icon }, with items for a section, which its menu's rows draw, and inMenu for one that the menu of the
-// organization's name holds, "always" or on a "phone": lib/island.js) or puts it under another page, as one of its tabs
-// ({ label, order, under }); its allowed(can, sub, org), when it has one, says whether the viewer may
+// organization's name holds, "always" or on a "phone": lib/island.js); its allowed(can, sub, org), when it has one, says whether the viewer may
 // open it (with sub, the part it shows, "" for its own), which sends anyone else to the organization's home; its crumbs name it in the breadcrumbs after the
 // organization, its heading(ctx), when it has one, draws the heading above it (a page whose views are tabs of its
 // own, lib/tabs.js), which its default export is given too, and its subject the conversation the pane shows
@@ -137,8 +122,7 @@ export async function showOrganization(slug, page, sub, rest) {
   const crumb = { label: org.name, href: base + org.slug };
   if (!pageModule) return showRepository(org, can, crumb, orgSubject(org, can), page, sub, rest);
   const ctx = { org, can, sub, rest, root: base + org.slug };
-  const tabs = tabsOf(org, can, page, pageModule);
-  const head = tabs ? pageHeading({ title: tabs.title, description: tabs.description, tabs: tabs.tabs }) : pageModule.heading ? pageModule.heading(ctx) : null;
+  const head = pageModule.heading ? pageModule.heading(ctx) : null;
   const crumbs = home ? [crumb] : [crumb, ...crumbsOf(pageModule, ctx)];
   const main = frame({ org, can, crumbs, subject: subjectOf(pageModule, ctx, orgSubject(org, can)), head });
   return pageModule.default({ org, main, can, sub, rest, head });

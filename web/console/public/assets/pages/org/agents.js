@@ -11,7 +11,7 @@ import { readTagged } from "../../lib/live.js";
 import { monthOf } from "../../lib/month.js";
 import { redirect } from "../../lib/router.js";
 import { agents } from "../../lib/state.js";
-import { tabBar, tabsOf } from "../../lib/tabs.js";
+import { tabFacets, tabsOf } from "../../lib/tabs.js";
 import { showTask } from "../../lib/task.js";
 import { primaryButton } from "../../lib/ui/actions.js";
 import { menuDivider, menuItem } from "../../lib/ui/overlay.js";
@@ -46,11 +46,10 @@ export const subject = ({ org, can, sub }) => agentID(sub) ? api("GET", "/orgs/"
 // agent's page draws its own.
 export const heading = ({ org, can, sub, root }) => {
   if (agentID(sub)) return null;
-  const head = pageHeading({ title: "Agents",
+  return pageHeading({ title: "Agents",
     description: "The agents " + org.name + " runs: what each one is for, the model it runs on, and what it is doing now. Give one a task and it works on it.",
-    actions: can("agents.create") ? [primaryButton("New agent", { size: "m", glyph: "plus", onclick: () => newAgent(org, can) })] : [] });
-  head.append(tabBar(tabsOf("org/agents", can), sub || "", (p) => root + "/agents" + (p ? "/" + p : ""), { org, can }, "Agents"));
-  return head;
+    actions: can("agents.create") ? [primaryButton("New agent", { size: "m", glyph: "plus", onclick: () => newAgent(org, can) })] : [],
+    facets: tabFacets(tabsOf("org/agents", can), sub || "", (p) => root + "/agents" + (p ? "/" + p : ""), { org, can }, "Agents") });
 };
 
 // The tab the route names draws under the heading, or the agent its ID names, or one of its tasks; anything else opens

@@ -1,7 +1,7 @@
 import { tabPages } from "../../lib/assets.js";
 import { pageHeading } from "../../lib/layout.js";
 import { redirect } from "../../lib/router.js";
-import { tabBar, tabsOf } from "../../lib/tabs.js";
+import { tabFacets, tabsOf } from "../../lib/tabs.js";
 
 // Settings: one page with tabs, always about the organization shown, each tab a module of pages/org/settings/
 // (lib/tabs.js) at /<organization>/settings/<tab>, General (its index.js) at /<organization>/settings. The menu of the
@@ -17,12 +17,8 @@ export const crumbs = ({ root, sub }) => [{ label: "Settings", href: root + "/se
 export const view = (after) => tabOf(after[0])?.view || "organization.settings";
 
 // heading is Settings' title, what it holds, the slot a tab puts its actions in, and the tabs the viewer may open.
-export const heading = ({ org, can, sub, root }) => {
-  const head = pageHeading({ title: "Settings", actions: [],
-    description: org.name + " · organization settings" });
-  head.append(tabBar(tabsOf("org/settings", can), sub || "", (p) => root + "/settings" + (p ? "/" + p : ""), { org, can }, "Settings"));
-  return head;
-};
+export const heading = ({ org, can, sub, root }) => pageHeading({ title: "Settings", actions: [], description: org.name + " · organization settings",
+  facets: tabFacets(tabsOf("org/settings", can), sub || "", (p) => root + "/settings" + (p ? "/" + p : ""), { org, can }, "Settings") });
 
 // The tab the route names draws under the heading, given its actions' slot; a tab the viewer may not open, or none,
 // opens General.

@@ -1,5 +1,5 @@
 // What a person presses, as Figma's Components page draws it (ui/actions.css): a Button of each type, an Icon button, a
-// Link, a Segmented control, a Facet, a Tile and a Filter chip. Every page draws them here, so a change to their
+// Link, a Segmented control, a Facet, Facets, a Tile and a Filter chip. Every page draws them here, so a change to their
 // markup is one change. The attributes a builder takes are its element's own, such as onclick, title or disabled, and
 // class for what its page's layout says of it.
 
@@ -111,6 +111,29 @@ export const facet = (words, { chosen = false, count, glyph, ...attrs } = {}) =>
 export function chooseFacet(facets, chosen) {
   for (const el of facets) el.setAttribute("aria-pressed", String(el === chosen));
 }
+
+// showFacetCount shows count, how many el, a Facet, keeps, in place of the count it showed, or none for one not known.
+export function showFacetCount(el, count) {
+  el.querySelector(".facet-count")?.remove();
+  const shown = counted("facet-count", count);
+  if (shown) el.append(shown);
+}
+
+// Which way a key moves along a row.
+const rowSteps = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
+// moveAlong moves the focus from the part of a row that has it to the one that a key asks for. With Alt, Control or
+// Command the key is the browser's, as Alt and the left arrow go back a page.
+export function moveAlong(e) {
+  const parts = [...e.currentTarget.children], step = rowSteps[e.key];
+  if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  parts[Math.min(parts.length - 1, Math.max(0, parts.indexOf(e.target) + step))].focus();
+}
+
+// facets is Facets, a page's sections in a row that name says the purpose of: a Facet for each of sections, { words,
+// href, current, count } and its link's own attributes, current the one that shows.
+export const facets = (name, sections) => h("nav", { class: "facets", "aria-label": name, onkeydown: moveAlong },
+  sections.map(({ words, current, ...attrs }) => facet(words, { "data-nav": "", "aria-current": current ? "page" : null, ...attrs })));
 
 // tile is a Tile, a Facet that opens a part of its page and says how the part stands in note.
 export const tile = (words, note, { chosen = false, ...attrs } = {}) => pressable("tile", { ...chosenIn(attrs, chosen, "page"), ...attrs },
