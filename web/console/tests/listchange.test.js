@@ -74,6 +74,15 @@ test("watchLists", async (t) => {
   }
 });
 
+// A page that follows its lists anew at once stops the follower it had before that asked (lib/live.js followLists).
+test("watchLists stopped before it asks", async () => {
+  const { askedTags, read } = served([]);
+  const watching = watchLists(read, [["/branches", "t0"]], () => true, AbortSignal.abort());
+  const outcome = await Promise.race([watching, new Promise((resolve) => setTimeout(() => resolve("still waiting"), 20))]);
+  assert.equal(outcome, false);
+  assert.deepEqual(askedTags, []);
+});
+
 test("changeSettled", async (t) => {
   const changed = { tag: "t1", data: {} };
   const cases = [
